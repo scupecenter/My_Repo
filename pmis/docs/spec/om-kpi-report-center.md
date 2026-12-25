@@ -31,14 +31,17 @@ never 0, never 100. Counts (the N itself, DLP bucket sizes) stay counts.
 
 | Metric | Formula | N |
 | --- | --- | --- |
-| `uptime_pct` | `100 * (1 - unplanned_downtime_min / period_min)` | unplanned episodes |
+| `uptime_pct` | `(1 - T_unplanned / (T_total - T_approved_maintenance)) * 100` | unplanned episodes |
+| `approved_maintenance_minutes` | `T_approved_maintenance` clipped planned AND approved minutes | approved episodes |
 | `downtime_minutes` | clipped unplanned episode minutes | unplanned episodes |
-| `mttr_hours` | `avg(restored_at - started_at)` hours | restored episodes |
-| `mtbf_hours` | `(period_min - downtime_min) / 60 / failures` | unplanned episodes |
+| `mttr_hours` | `sum(restored_at - opened_at - paused) / N` hours | restored episodes |
+| `mtbf_hours` | `(T_total - T_approved_maintenance - T_unplanned) / N` hours | unplanned episodes |
 | `sla_response_pct` | `100 * responded_within_target / responded` | responded tickets |
 | `sla_response_avg_minutes` | `avg(first_response_at - opened_at)` | responded tickets |
 | `sla_resolution_pct` | `100 * resolved_within_target / resolved` | resolved tickets |
 | `sla_resolution_avg_minutes` | `avg(resolved_at - opened_at)` | resolved tickets |
+| `sla_response_pct_p1..p4` | `100 * within target / responded` per priority P1-P4 | responded tickets of that priority |
+| `sla_resolution_pct_p1..p4` | `100 * within target / resolved` per priority P1-P4 | resolved tickets of that priority |
 | `dlp_open_count` | open DLP tickets at period end | itself |
 | `dlp_avg_age_days` | `avg(as_of - opened_at)` days, open DLP | open DLP tickets |
 | `dlp_aging_bucket_1..4` | open DLP aged `<=30 / 31-60 / 61-90 / >90` days | open DLP tickets |
@@ -63,3 +66,15 @@ carries `owning_unit` and `custody_holder`; the run filters on both
 (`owning_unit`, `custody_holder` in the Report Center and the API) under
 FORCE RLS. AI execution stays hard `can_execute=false`; this report is
 read-only and adds no AI door.
+
+## Consolidation (part C)
+
+This carrier is the survivor for O&M KPI/metrics. #4467 (migration
+999742, metrics/reports) is folded into it below; see
+`docs/ops/om-metrics.md`. The KPI report above and the metrics snapshot
+door share the exact approved formulas and the same source door tables
+(`om_noc_events`/`om_tickets`, union schema with the operations carrier
+999724 so either may land first); no second metrics engine and no
+parallel dashboard. DLP aging here reads DLP-flagged `om_tickets`; the
+snapshot door additionally preserves #4467's `warranty_dlp` register
+aging. AI `can_execute=false` hard.

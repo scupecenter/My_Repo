@@ -18,12 +18,14 @@
 --   * Approved formulas (period = [from, to + 1 day), downtime clipped to
 --     the period, planned work excluded; every ratio/average is NULL when
 --     its denominator N = 0, never 0 and never 100):
---       uptime_pct        = 100 * (1 - unplanned_downtime_min / period_min)
+--       uptime_pct        = (1 - T_unplanned / (T_total - T_approved_maintenance)) * 100
 --                           N = unplanned NOC episodes in the period
---       mttr_hours        = avg(restored_at - started_at) in hours over
---                           restored unplanned episodes; N = restored count
---       mtbf_hours        = (period_min - unplanned_downtime_min) / 60 / N
---                           N = unplanned episodes in the period
+--       mttr_hours        = sum(restored_at - opened_at - paused) / N in hours
+--                           over restored unplanned episodes; N = restored count
+--       mtbf_hours        = (T_total - T_approved_maintenance - T_unplanned) / N
+--                           (minutes converted to hours); N = unplanned episodes
+--       SLA compliance is reported overall and per priority P1-P4
+--       (critical=P1, high=P2, medium=P3, low=P4) for response and resolution.
 --       sla_response_pct  = 100 * responded_within_target / responded
 --       sla_resolution_pct= 100 * resolved_within_target / resolved
 --                           targets per severity from Settings om.kpi
@@ -84,6 +86,12 @@ CREATE TABLE IF NOT EXISTS public.om_noc_events (
   CHECK (restored_at IS NULL OR restored_at >= started_at)
 );
 COMMENT ON TABLE public.om_noc_events IS 'O&M KPI 6/8 (999725): one NOC outage/alarm episode; written only by om_kpi_ingest_noc, read only by om_kpi_json. Only approved maintenance (planned AND approved_maintenance) is excluded from downtime; documented paused minutes are excluded too.';
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS project_id uuid;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS site_id uuid;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS approved_maintenance boolean NOT NULL DEFAULT false;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
 CREATE INDEX IF NOT EXISTS om_noc_events_scope_idx ON public.om_noc_events (region_id, started_at);
 CREATE INDEX IF NOT EXISTS om_noc_events_unit_idx ON public.om_noc_events (owning_unit, custody_holder);
 
@@ -108,6 +116,12 @@ CREATE TABLE IF NOT EXISTS public.om_tickets (
   CHECK (resolved_at IS NULL OR resolved_at >= opened_at)
 );
 COMMENT ON TABLE public.om_tickets IS 'O&M KPI 6/8 (999725): one O&M ticket; dlp=true marks a defects-liability ticket for DLP aging. Written only by om_kpi_ingest_ticket, read only by om_kpi_json.';
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS project_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS site_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS priority text CHECK (priority IS NULL OR priority IN ('P1','P2','P3','P4'));
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
 CREATE INDEX IF NOT EXISTS om_tickets_scope_idx ON public.om_tickets (region_id, opened_at);
 CREATE INDEX IF NOT EXISTS om_tickets_dlp_idx ON public.om_tickets (dlp, resolved_at) WHERE dlp;
 CREATE INDEX IF NOT EXISTS om_tickets_unit_idx ON public.om_tickets (owning_unit, custody_holder);
@@ -128,6 +142,10 @@ CREATE TABLE IF NOT EXISTS public.om_oncall_shifts (
   CHECK (acknowledged_at IS NULL OR acknowledged_at >= starts_at)
 );
 COMMENT ON TABLE public.om_oncall_shifts IS 'O&M KPI 6/8 (999725): one on-call shift and its acknowledgement; written only by om_kpi_ingest_oncall, read only by om_kpi_json.';
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS project_id uuid;
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS site_id uuid;
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
 CREATE INDEX IF NOT EXISTS om_oncall_shifts_scope_idx ON public.om_oncall_shifts (region_id, starts_at);
 CREATE INDEX IF NOT EXISTS om_oncall_shifts_unit_idx ON public.om_oncall_shifts (owning_unit, custody_holder);
 
@@ -184,10 +202,12 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_noc_events%ROWTYPE;
 BEGIN
   PERFORM public.om_kpi_region_guard((p ->> 'region_id')::int);
-  INSERT INTO public.om_noc_events (source_ref, region_id, site_code, severity, planned,
+  INSERT INTO public.om_noc_events (source_ref, region_id, project_id, site_id, site_code, severity, planned,
                                      approved_maintenance, documented_paused_minutes,
                                      owning_unit, custody_holder, started_at, restored_at)
-  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int, nullif(p ->> 'site_code', ''),
+  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
+          nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
+          nullif(p ->> 'site_code', ''),
           coalesce(nullif(p ->> 'severity', ''), 'medium'),
           coalesce((p ->> 'planned')::boolean, false),
           coalesce((p ->> 'approved_maintenance')::boolean, false),
@@ -195,7 +215,8 @@ BEGIN
           nullif(p ->> 'owning_unit', ''), nullif(p ->> 'custody_holder', ''),
           (p ->> 'started_at')::timestamptz, nullif(p ->> 'restored_at', '')::timestamptz)
   ON CONFLICT (source_ref) DO UPDATE
-     SET region_id = EXCLUDED.region_id, site_code = EXCLUDED.site_code,
+     SET region_id = EXCLUDED.region_id, project_id = EXCLUDED.project_id,
+         site_id = EXCLUDED.site_id, site_code = EXCLUDED.site_code,
          severity = EXCLUDED.severity, planned = EXCLUDED.planned,
          approved_maintenance = EXCLUDED.approved_maintenance,
          documented_paused_minutes = EXCLUDED.documented_paused_minutes,
@@ -211,11 +232,17 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_tickets%ROWTYPE;
 BEGIN
   PERFORM public.om_kpi_region_guard((p ->> 'region_id')::int);
-  INSERT INTO public.om_tickets (source_ref, region_id, site_code, severity, status, dlp,
+  INSERT INTO public.om_tickets (source_ref, region_id, project_id, site_id, site_code, severity, priority, status, dlp,
                                  documented_paused_minutes, owning_unit, custody_holder,
                                  opened_at, first_response_at, resolved_at, dlp_due_at)
-  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int, nullif(p ->> 'site_code', ''),
+  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
+          nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
+          nullif(p ->> 'site_code', ''),
           coalesce(nullif(p ->> 'severity', ''), 'medium'),
+          coalesce(nullif(p ->> 'priority', ''),
+                   CASE coalesce(nullif(p ->> 'severity', ''), 'medium')
+                     WHEN 'critical' THEN 'P1' WHEN 'high' THEN 'P2'
+                     WHEN 'low' THEN 'P4' ELSE 'P3' END),
           coalesce(nullif(p ->> 'status', ''), 'open'),
           coalesce((p ->> 'dlp')::boolean, false),
           greatest(coalesce((p ->> 'documented_paused_minutes')::numeric, 0), 0),
@@ -223,8 +250,10 @@ BEGIN
           (p ->> 'opened_at')::timestamptz, nullif(p ->> 'first_response_at', '')::timestamptz,
           nullif(p ->> 'resolved_at', '')::timestamptz, nullif(p ->> 'dlp_due_at', '')::timestamptz)
   ON CONFLICT (source_ref) DO UPDATE
-     SET region_id = EXCLUDED.region_id, site_code = EXCLUDED.site_code,
-         severity = EXCLUDED.severity, status = EXCLUDED.status, dlp = EXCLUDED.dlp,
+     SET region_id = EXCLUDED.region_id, project_id = EXCLUDED.project_id,
+         site_id = EXCLUDED.site_id, site_code = EXCLUDED.site_code,
+         severity = EXCLUDED.severity, priority = EXCLUDED.priority,
+         status = EXCLUDED.status, dlp = EXCLUDED.dlp,
          documented_paused_minutes = EXCLUDED.documented_paused_minutes,
          owning_unit = EXCLUDED.owning_unit, custody_holder = EXCLUDED.custody_holder,
          opened_at = EXCLUDED.opened_at, first_response_at = EXCLUDED.first_response_at,
@@ -239,14 +268,17 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.om_oncall_shifts%ROWTYPE;
 BEGIN
   PERFORM public.om_kpi_region_guard((p ->> 'region_id')::int);
-  INSERT INTO public.om_oncall_shifts (source_ref, region_id, user_id, owning_unit, custody_holder,
+  INSERT INTO public.om_oncall_shifts (source_ref, region_id, project_id, site_id, user_id, owning_unit, custody_holder,
                                        starts_at, ends_at, acknowledged_at)
-  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int, nullif(p ->> 'user_id', '')::uuid,
+  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
+          nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
+          nullif(p ->> 'user_id', '')::uuid,
           nullif(p ->> 'owning_unit', ''), nullif(p ->> 'custody_holder', ''),
           (p ->> 'starts_at')::timestamptz, (p ->> 'ends_at')::timestamptz,
           nullif(p ->> 'acknowledged_at', '')::timestamptz)
   ON CONFLICT (source_ref) DO UPDATE
-     SET region_id = EXCLUDED.region_id, user_id = EXCLUDED.user_id,
+     SET region_id = EXCLUDED.region_id, project_id = EXCLUDED.project_id,
+         site_id = EXCLUDED.site_id, user_id = EXCLUDED.user_id,
          owning_unit = EXCLUDED.owning_unit, custody_holder = EXCLUDED.custody_holder,
          starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
          acknowledged_at = EXCLUDED.acknowledged_at, updated_at = now()
@@ -273,7 +305,9 @@ DECLARE
   b1 int := coalesce((cfg -> 'dlp_bucket_days' ->> 0)::int, 30);
   b2 int := coalesce((cfg -> 'dlp_bucket_days' ->> 1)::int, 60);
   b3 int := coalesce((cfg -> 'dlp_bucket_days' ->> 2)::int, 90);
-  n_fail int; downtime_min numeric; n_restored int; mttr_h numeric;
+  n_fail int; downtime_min numeric; n_approved int; approved_min numeric;
+  n_restored int; mttr_h numeric;
+  sla_p jsonb;
   n_resp int; resp_ok int; resp_avg numeric;
   n_reso int; reso_ok int; reso_avg numeric;
   n_dlp int; dlp_avg numeric; dlp_b1 int; dlp_b2 int; dlp_b3 int; dlp_b4 int; dlp_overdue int;
@@ -307,6 +341,19 @@ BEGIN
      AND (p_region IS NULL OR region_id = p_region)
      AND started_at < t_to AND coalesce(restored_at, t_to) > t_from;
 
+  -- Approved maintenance (planned AND approved) clipped to the period:
+  -- T_approved_maintenance in the approved uptime/MTBF formulas.
+  SELECT count(*)::int,
+         coalesce(sum(extract(epoch FROM (least(coalesce(restored_at, t_to), t_to)
+                                          - greatest(started_at, t_from))) / 60), 0)
+    INTO n_approved, approved_min
+    FROM public.om_noc_events
+   WHERE planned AND approved_maintenance
+     AND (p_owning_unit IS NULL OR owning_unit = p_owning_unit)
+     AND (p_custody_holder IS NULL OR custody_holder = p_custody_holder)
+     AND (p_region IS NULL OR region_id = p_region)
+     AND started_at < t_to AND coalesce(restored_at, t_to) > t_from;
+
   -- Tickets opened in the period (cancelled tickets never enter SLA).
   SELECT count(first_response_at)::int,
          count(*) FILTER (WHERE first_response_at IS NOT NULL
@@ -329,6 +376,32 @@ BEGIN
      AND (p_custody_holder IS NULL OR custody_holder = p_custody_holder)
      AND (p_region IS NULL OR region_id = p_region)
      AND opened_at >= t_from AND opened_at < t_to;
+
+  -- SLA compliance per priority P1-P4 (response and resolution), NULL at N=0.
+  SELECT coalesce(jsonb_object_agg(pr, jsonb_build_object(
+           'resp_n', resp_n, 'resp_ok', resp_ok, 'reso_n', reso_n, 'reso_ok', reso_ok)),
+         '{}'::jsonb)
+    INTO sla_p
+    FROM (
+      SELECT coalesce(priority, CASE severity WHEN 'critical' THEN 'P1'
+                        WHEN 'high' THEN 'P2' WHEN 'low' THEN 'P4' ELSE 'P3' END) AS pr,
+             count(first_response_at)::int AS resp_n,
+             count(*) FILTER (WHERE first_response_at IS NOT NULL
+               AND greatest(extract(epoch FROM (first_response_at - opened_at)) / 60
+                            - documented_paused_minutes, 0)
+                   <= coalesce((resp_t ->> severity)::numeric, 240))::int AS resp_ok,
+             count(resolved_at)::int AS reso_n,
+             count(*) FILTER (WHERE resolved_at IS NOT NULL
+               AND greatest(extract(epoch FROM (resolved_at - opened_at)) / 60
+                            - documented_paused_minutes, 0)
+                   <= coalesce((reso_t ->> severity)::numeric, 1440))::int AS reso_ok
+        FROM public.om_tickets
+       WHERE status <> 'cancelled'
+         AND (p_owning_unit IS NULL OR owning_unit = p_owning_unit)
+         AND (p_custody_holder IS NULL OR custody_holder = p_custody_holder)
+         AND (p_region IS NULL OR region_id = p_region)
+         AND opened_at >= t_from AND opened_at < t_to
+       GROUP BY 1) q;
 
   -- DLP aging as of the period end: open DLP tickets, age in whole days.
   SELECT count(*)::int,
@@ -362,19 +435,22 @@ BEGIN
 
   rows := jsonb_build_array(
     jsonb_build_object('metric','uptime_pct','name_en','Uptime','name_ar','زمن التشغيل','state','noc_events','unit','%',
-      'value', CASE WHEN n_fail = 0 OR period_min <= 0 THEN NULL
-                    ELSE round((100 * (1 - downtime_min / period_min))::numeric, 4) END,
-      'n', n_fail, 'formula','100 * (1 - unplanned_downtime_min / period_min); NULL when N=0'),
+      'value', CASE WHEN n_fail = 0 OR period_min - approved_min <= 0 THEN NULL
+                    ELSE round(((1 - downtime_min / (period_min - approved_min)) * 100)::numeric, 4) END,
+      'n', n_fail, 'formula','(1 - T_unplanned / (T_total - T_approved_maintenance)) * 100; NULL when N=0'),
     jsonb_build_object('metric','downtime_minutes','name_en','Unplanned downtime','name_ar','زمن التوقف غير المخطط','state','noc_events','unit','min',
       'value', CASE WHEN n_fail = 0 THEN NULL ELSE round(downtime_min, 2) END,
-      'n', n_fail, 'formula','sum of clipped unplanned episode minutes; NULL when N=0'),
+      'n', n_fail, 'formula','T_unplanned: sum of clipped unplanned episode minutes net of documented paused; NULL when N=0'),
+    jsonb_build_object('metric','approved_maintenance_minutes','name_en','Approved maintenance','name_ar','الصيانة المعتمدة','state','noc_events','unit','min',
+      'value', CASE WHEN n_approved = 0 THEN NULL ELSE round(approved_min, 2) END,
+      'n', n_approved, 'formula','T_approved_maintenance: clipped planned AND approved minutes; NULL when N=0'),
     jsonb_build_object('metric','mttr_hours','name_en','MTTR','name_ar','متوسط زمن الإصلاح','state','noc_events','unit','h',
       'value', CASE WHEN n_restored = 0 THEN NULL ELSE round(mttr_h, 4) END,
-      'n', n_restored, 'formula','avg(restored_at - started_at) hours; NULL when N=0'),
+      'n', n_restored, 'formula','sum(restored_at - opened_at - paused) / N hours; NULL when N=0'),
     jsonb_build_object('metric','mtbf_hours','name_en','MTBF','name_ar','متوسط الزمن بين الأعطال','state','noc_events','unit','h',
       'value', CASE WHEN n_fail = 0 THEN NULL
-                    ELSE round(((period_min - downtime_min) / 60 / n_fail)::numeric, 4) END,
-      'n', n_fail, 'formula','(period_min - downtime_min) / 60 / failures; NULL when N=0'),
+                    ELSE round(((period_min - approved_min - downtime_min) / 60 / n_fail)::numeric, 4) END,
+      'n', n_fail, 'formula','(T_total - T_approved_maintenance - T_unplanned) / N hours; NULL when N=0'),
     jsonb_build_object('metric','sla_response_pct','name_en','SLA response within target','name_ar','الاستجابة ضمن الهدف','state','tickets','unit','%',
       'value', CASE WHEN n_resp = 0 THEN NULL ELSE round((100.0 * resp_ok / n_resp)::numeric, 4) END,
       'n', n_resp, 'formula','100 * responded_within_target / responded; NULL when N=0'),
@@ -387,6 +463,54 @@ BEGIN
     jsonb_build_object('metric','sla_resolution_avg_minutes','name_en','Average resolution time','name_ar','متوسط زمن الحل','state','tickets','unit','min',
       'value', CASE WHEN n_reso = 0 THEN NULL ELSE round(reso_avg, 2) END,
       'n', n_reso, 'formula','avg(resolved_at - opened_at) minutes; NULL when N=0'),
+    jsonb_build_object('metric','sla_response_pct_p1','name_en','SLA response P1','name_ar','استجابة P1','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P1' ->> 'resp_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P1' ->> 'resp_ok')::numeric
+                                / (sla_p -> 'P1' ->> 'resp_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P1' ->> 'resp_n')::int, 0),
+      'formula','100 * P1 responded within target / P1 responded; NULL when N=0'),
+    jsonb_build_object('metric','sla_resolution_pct_p1','name_en','SLA resolution P1','name_ar','حل P1','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P1' ->> 'reso_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P1' ->> 'reso_ok')::numeric
+                                / (sla_p -> 'P1' ->> 'reso_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P1' ->> 'reso_n')::int, 0),
+      'formula','100 * P1 resolved within target / P1 resolved; NULL when N=0'),
+    jsonb_build_object('metric','sla_response_pct_p2','name_en','SLA response P2','name_ar','استجابة P2','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P2' ->> 'resp_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P2' ->> 'resp_ok')::numeric
+                                / (sla_p -> 'P2' ->> 'resp_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P2' ->> 'resp_n')::int, 0),
+      'formula','100 * P2 responded within target / P2 responded; NULL when N=0'),
+    jsonb_build_object('metric','sla_resolution_pct_p2','name_en','SLA resolution P2','name_ar','حل P2','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P2' ->> 'reso_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P2' ->> 'reso_ok')::numeric
+                                / (sla_p -> 'P2' ->> 'reso_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P2' ->> 'reso_n')::int, 0),
+      'formula','100 * P2 resolved within target / P2 resolved; NULL when N=0'),
+    jsonb_build_object('metric','sla_response_pct_p3','name_en','SLA response P3','name_ar','استجابة P3','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P3' ->> 'resp_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P3' ->> 'resp_ok')::numeric
+                                / (sla_p -> 'P3' ->> 'resp_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P3' ->> 'resp_n')::int, 0),
+      'formula','100 * P3 responded within target / P3 responded; NULL when N=0'),
+    jsonb_build_object('metric','sla_resolution_pct_p3','name_en','SLA resolution P3','name_ar','حل P3','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P3' ->> 'reso_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P3' ->> 'reso_ok')::numeric
+                                / (sla_p -> 'P3' ->> 'reso_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P3' ->> 'reso_n')::int, 0),
+      'formula','100 * P3 resolved within target / P3 resolved; NULL when N=0'),
+    jsonb_build_object('metric','sla_response_pct_p4','name_en','SLA response P4','name_ar','استجابة P4','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P4' ->> 'resp_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P4' ->> 'resp_ok')::numeric
+                                / (sla_p -> 'P4' ->> 'resp_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P4' ->> 'resp_n')::int, 0),
+      'formula','100 * P4 responded within target / P4 responded; NULL when N=0'),
+    jsonb_build_object('metric','sla_resolution_pct_p4','name_en','SLA resolution P4','name_ar','حل P4','state','tickets','unit','%',
+      'value', CASE WHEN coalesce((sla_p -> 'P4' ->> 'reso_n')::int, 0) = 0 THEN NULL
+                    ELSE round((100.0 * (sla_p -> 'P4' ->> 'reso_ok')::numeric
+                                / (sla_p -> 'P4' ->> 'reso_n')::numeric)::numeric, 4) END,
+      'n', coalesce((sla_p -> 'P4' ->> 'reso_n')::int, 0),
+      'formula','100 * P4 resolved within target / P4 resolved; NULL when N=0'),
     jsonb_build_object('metric','dlp_open_count','name_en','Open DLP tickets','name_ar','تذاكر فترة العيوب المفتوحة','state','tickets_dlp','unit','count',
       'value', n_dlp, 'n', n_dlp, 'formula','open DLP tickets as of period end (the count itself)'),
     jsonb_build_object('metric','dlp_avg_age_days','name_en','DLP average age','name_ar','متوسط عمر تذاكر فترة العيوب','state','tickets_dlp','unit','days',

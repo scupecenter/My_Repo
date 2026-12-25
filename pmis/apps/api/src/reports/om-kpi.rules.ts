@@ -32,22 +32,27 @@ const round = (v: number, dp: number): number => {
   return Math.round(v * f) / f;
 };
 
-/** Uptime % = 100 * (1 - unplanned_downtime_min / period_min); NULL at N=0. */
-export function uptimePct(downtimeMin: number, periodMin: number, failures: number): number | null {
-  if (failures === 0 || periodMin <= 0) return null;
-  return round(100 * (1 - downtimeMin / periodMin), 4);
+/** Uptime % = (1 - T_unplanned / (T_total - T_approved_maintenance)) * 100; NULL at N=0. */
+export function uptimePct(
+  downtimeMin: number, periodMin: number, failures: number, approvedMaintenanceMin = 0,
+): number | null {
+  const denominator = periodMin - approvedMaintenanceMin;
+  if (failures === 0 || denominator <= 0) return null;
+  return round((1 - downtimeMin / denominator) * 100, 4);
 }
 
-/** MTTR hours = average restore duration of restored episodes; NULL at N=0. */
+/** MTTR hours = sum(restored - opened - paused) / N over restored episodes; NULL at N=0. */
 export function mttrHours(restoreMinutes: readonly number[]): number | null {
   if (restoreMinutes.length === 0) return null;
   return round(restoreMinutes.reduce((a, b) => a + b, 0) / restoreMinutes.length / 60, 4);
 }
 
-/** MTBF hours = (period_min - downtime_min) / 60 / failures; NULL at N=0. */
-export function mtbfHours(downtimeMin: number, periodMin: number, failures: number): number | null {
+/** MTBF hours = (T_total - T_approved_maintenance - T_unplanned) / N; NULL at N=0. */
+export function mtbfHours(
+  downtimeMin: number, periodMin: number, failures: number, approvedMaintenanceMin = 0,
+): number | null {
   if (failures === 0) return null;
-  return round((periodMin - downtimeMin) / 60 / failures, 4);
+  return round((periodMin - approvedMaintenanceMin - downtimeMin) / 60 / failures, 4);
 }
 
 /** SLA attainment % = 100 * within_target / measured; NULL at N=0. */
@@ -96,9 +101,14 @@ export function oncallCoveragePct(shiftMin: number, periodMin: number, shifts: n
 
 /** The metric keys of the pack, in report order (the SQL door emits these). */
 export const OM_KPI_METRICS = [
-  'uptime_pct', 'downtime_minutes', 'mttr_hours', 'mtbf_hours',
+  'uptime_pct', 'downtime_minutes', 'approved_maintenance_minutes',
+  'mttr_hours', 'mtbf_hours',
   'sla_response_pct', 'sla_response_avg_minutes',
   'sla_resolution_pct', 'sla_resolution_avg_minutes',
+  'sla_response_pct_p1', 'sla_resolution_pct_p1',
+  'sla_response_pct_p2', 'sla_resolution_pct_p2',
+  'sla_response_pct_p3', 'sla_resolution_pct_p3',
+  'sla_response_pct_p4', 'sla_resolution_pct_p4',
   'dlp_open_count', 'dlp_avg_age_days',
   'dlp_aging_bucket_1', 'dlp_aging_bucket_2', 'dlp_aging_bucket_3', 'dlp_aging_bucket_4',
   'dlp_overdue_count',

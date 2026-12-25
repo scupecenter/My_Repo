@@ -39,10 +39,11 @@ describe('om kpi formulas (pure rules)', () => {
   });
 
   it('uptime/mttr/mtbf arithmetic over a 31-day period', () => {
-    // 2 unplanned episodes, 60 + 120 = 180 downtime minutes, period 44640.
-    expect(uptimePct(180, 44640, 2)).toBe(99.5968);
+    // 2 unplanned episodes, 60 + 120 = 180 downtime minutes, period 44640,
+    // approved maintenance 1440: (1 - 180/43200)*100 and 43020/60/2.
+    expect(uptimePct(180, 44640, 2, 1440)).toBe(99.5833);
     expect(mttrHours([60, 120])).toBe(1.5);
-    expect(mtbfHours(180, 44640, 2)).toBe(370.5);
+    expect(mtbfHours(180, 44640, 2, 1440)).toBe(358.5);
   });
 
   it('sla, dlp aging and on-call arithmetic', () => {
@@ -147,9 +148,14 @@ describe('om kpi ready report in the Report Center (999725)', () => {
     expect(rows.map((r) => r.metric)).toEqual([...OM_KPI_METRICS]);
     const v = Object.fromEntries(rows.map((r) => [r.metric, r.value]));
     expect(v).toMatchObject({
-      uptime_pct: 99.5968, downtime_minutes: 180, mttr_hours: 1.5, mtbf_hours: 370.5,
+      uptime_pct: 99.5833, downtime_minutes: 180, approved_maintenance_minutes: 1440,
+      mttr_hours: 1.5, mtbf_hours: 358.5,
       sla_response_pct: 50, sla_response_avg_minutes: 55,
       sla_resolution_pct: 50, sla_resolution_avg_minutes: 350,
+      sla_response_pct_p1: 100, sla_resolution_pct_p1: 0,
+      sla_response_pct_p2: 0, sla_resolution_pct_p2: 100,
+      sla_response_pct_p3: null, sla_resolution_pct_p3: null,
+      sla_response_pct_p4: null, sla_resolution_pct_p4: null,
       dlp_open_count: 2, dlp_avg_age_days: 96,
       dlp_aging_bucket_1: 0, dlp_aging_bucket_2: 1, dlp_aging_bucket_3: 0, dlp_aging_bucket_4: 1,
       dlp_overdue_count: 1,
