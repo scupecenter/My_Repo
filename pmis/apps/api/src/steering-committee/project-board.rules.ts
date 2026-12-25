@@ -23,7 +23,7 @@ export const PROJECT_BOARD_EVENTS = [
 ] as const;
 
 export const ESCALATION_POLICIES = ["parent_steering", "pmo_then_parent", "manual"] as const;
-export type EscalationPolicy = (typeof ESCALATION_POLICIES)[number];
+type EscalationPolicy = (typeof ESCALATION_POLICIES)[number];
 
 export interface ProjectBoardSettings {
   enabled: boolean;

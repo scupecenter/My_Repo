@@ -17,8 +17,8 @@
  */
 import type { ErpItem, ErpProvider } from "./erp-providers";
 
-export type ErpSyncMode = "full" | "delta";
-export type SapOdataVersion = "v2" | "v4";
+type ErpSyncMode = "full" | "delta";
+type SapOdataVersion = "v2" | "v4";
 
 export interface ErpNativeConfig {
   provider: ErpProvider;

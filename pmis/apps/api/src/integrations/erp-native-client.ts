@@ -21,7 +21,7 @@ const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const PAGE_SIZE = 100;
 
-export interface NativeResponse {
+interface NativeResponse {
   status: number;
   body: string;
   headers: Record<string, string | string[] | undefined>;

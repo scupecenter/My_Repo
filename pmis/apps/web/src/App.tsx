@@ -219,7 +219,7 @@ function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
 const spec = (to: string, el: ReactNode) => <SpecialistGate to={to}>{el}</SpecialistGate>;
 
 /** A functional AI surface linked for ai.view holders (Ask draft): gated by that grant, not System Admin. */
-export function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
+function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
   const me = useMe(true);
   if (me.isLoading || !me.data) return <ScreenSkeleton />;
   if (!canViewModule(me.data, 'ai')) return <Navigate to={to} replace />;
@@ -227,7 +227,7 @@ export function AiViewGate({ to, children }: { to: string; children: ReactNode }
 }
 
 /** An old settings door landing on its canonical home, keeping the query string and hash. */
-export function DoorRedirect({ to }: { to: string }) {
+function DoorRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: to, search, hash }} replace />;
 }
