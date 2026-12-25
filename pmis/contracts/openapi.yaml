@@ -1,9 +1,11 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.12701
+  version: 0.15.999711
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999711 (2026-12-24, migration 999711): centralization items 66-68 de-mix, Field mode server validation, acceptance isolation. New `GET /registers/field_assignments/records/{record_id}/readiness` (the 999641 register's readiness; the Procurement route stays for legacy assignments).
+    - 0.15.999641 (2026-12-24, migration 999641, mirror `db/sql/999641_field_assignments_centralization.sql`): field assignments separated from Procurement into site-scoped `field_assignments` register, bookings site/project-scoped vehicles global, custody by project, unified Outbox + lifecycle.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -36140,6 +36142,27 @@ paths:
         0.15.0. `ready_to_mobilize` when the record is approved AND (vehicle not required with its reason, or every booking is `reserved`, `on_trip` or `returned`) AND
         (advance not required with its reason, or every individual advance is at least `disbursed`). Approval without disbursement does not count. `ready_date` is when
         the last condition became true (only while ready). `readiness` is null for a record without field work. Needs the Procurement module in the record's region.
+      parameters:
+      - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The readiness.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssignmentReadiness'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /registers/field_assignments/records/{record_id}/readiness:
+    get:
+      tags: [registers]
+      operationId: getFieldAssignmentReadiness
+      summary: The readiness of a field assignment (Ready to mobilize)
+      description: |
+        0.15.999641. Field assignments are their own register (999641), separated from Procurement; this is the same readiness
+        as the legacy Procurement route, read from the field_assignments record. `ready_to_mobilize` when the record is approved AND
+        (vehicle not required with its reason, or every booking is `reserved`, `on_trip` or `returned`) AND (advance not required
+        with its reason, or every individual advance is at least `disbursed`). Needs the Field Assignments module in the record's region.
       parameters:
       - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -77252,7 +77275,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, hse_indicators, tenders, corrective_work_orders, sites, milestones, tasks, project_status, rf_design, acquisition, permit_to_work, ehs_certificates, ppe_issues]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, hse_indicators, tenders, corrective_work_orders, sites, milestones, tasks, project_status, rf_design, acquisition, permit_to_work, ehs_certificates, ppe_issues, field_assignments]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -86236,6 +86259,8 @@ components:
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
+        record_types: { type: array, items: { type: string }, description: '0.15.999711. The record types this field belongs to (absent = every type).' }
+        deprecated_by: { type: string, description: '0.15.999711. The single source replacing this duplicated field; value kept.' }
         is_active: { type: boolean }
         is_system: { type: boolean, description: 'Protected: code or a derived rule depends on it.' }
         system_reason: { type: [string, 'null'] }
@@ -86374,7 +86399,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, hse_indicators, tenders, corrective_work_orders, permit_to_work, ehs_certificates, ppe_issues]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, hse_indicators, tenders, corrective_work_orders, permit_to_work, ehs_certificates, ppe_issues, field_assignments]
     RegisterField:
       type: object
       required: [code, label_en, type]
@@ -86396,6 +86421,8 @@ components:
         default_value: { description: '0.15.154. Prefilled on a new record by the form (absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the field from the latest record of the chosen site (absent = no); never applied by the server.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
+        record_types: { type: array, items: { type: string }, description: '0.15.999711. The record types this field belongs to (absent = every type).' }
+        deprecated_by: { type: string, description: '0.15.999711. The single source replacing this duplicated field; value kept, form hides it.' }
         is_custom: { type: boolean }
         section: { type: [string, 'null'], description: '0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields.' }
         section_ar: { type: [string, 'null'], description: '0.15.156. The Arabic name of the field section (register_sections.name_ar, migration 0422); the web falls back to `section`. Absent when the section has no Arabic name yet.' }
@@ -86648,6 +86675,8 @@ components:
         site_scoped: { type: boolean, description: 'false = global rows (risks, meetings, project-wide change requests). 0.15.69: only a site-scoped register offers the map layout (its records carry a site and its coordinates).' }
         multiple_per_site: { type: boolean }
         record_types: { type: array, items: { type: string }, description: 'For example pr, po, wo for procurement.' }
+        site_optional_types: { type: array, items: { type: string }, description: '0.15.999711. Record types that carry no site (global rows).' }
+        site_link: { type: string, enum: [required, optional, none], description: '0.15.999711. required/optional/none site link.' }
         approval_levels: { type: integer, const: 2, description: 'Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.' }
         triage_enabled: { type: boolean, description: '0.15.240. Intake triage on the register (the Issue Log and the Change Control Log): new records and new versions enter the queue (`pending`) and wait for a triage decision.' }
         fields: { type: array, items: { $ref: '#/components/schemas/RegisterField' }, description: 'Base fields plus active custom fields visible to the caller.' }

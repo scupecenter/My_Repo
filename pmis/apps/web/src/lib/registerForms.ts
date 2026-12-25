@@ -6,7 +6,7 @@ import type { PermitEntryType, RegisterDefinition, RegisterField } from '@/api/t
  * `GET /registers`, and `RegisterField.section` (contract 0.4.6) gives the section of each base field. The checks below
  * mirror the rules the server repeats at submit (V1 to V6), so Submit stays off until they pass.
  */
-export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'hse_indicators', 'tenders', 'corrective_work_orders'] as const;
+export const REGISTER_KEYS_LIVE = ['procurement', 'contractors', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness_handover', 'as_built', 'meetings', 'rf_design', 'acquisition', 'dismantle', 'car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'sms_connectors', 'calendar_connectors', 'site_daily_reports', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'hse_indicators', 'tenders', 'corrective_work_orders', 'field_assignments'] as const;
 /** Migration 0592: a custom register key is `custom_` and letters; the register definition list says whether it exists and is enabled. */
 export const isCustomKey = (k: string): boolean => /^custom_[a-z_]{2,24}$/.test(k);
 export const isLive = (k: string): k is (typeof REGISTER_KEYS_LIVE)[number] => (REGISTER_KEYS_LIVE as readonly string[]).includes(k);
@@ -65,6 +65,8 @@ const isHlcScope = (d: Data) => d.scope === HLC_SCOPE;
 const MEETING_LEGACY = ['attendees', 'linked_sites', 'minutes_ref', 'action_items', 'legacy_converted_at', 'legacy_converted_by'];
 
 export function isHidden(key: string, code: string, d: Data, def?: RegisterDefinition) {
+  const fld = def?.fields.find((f) => f.code === code);
+  if (fld?.deprecated_by && !fld.record_types?.length) return true;
   if (key === 'meetings' && MEETING_LEGACY.includes(code)) return d[code] === undefined || d[code] === null || d[code] === '';
   // 0181: PR No., PO / WO No. and the contractor of a receipt come from its Procurement order; shown only when there is one
   if (key === 'warehouse') return ['pr_no', 'po_wo_no', 'order_contractor'].includes(code) && (d[code] === undefined || d[code] === null || d[code] === '');
@@ -90,10 +92,11 @@ export function isHidden(key: string, code: string, d: Data, def?: RegisterDefin
  */
 const TYPE_FIELDS: Record<string, Record<string, { codes?: string[]; sections?: string[] }>> = {
   contractors: {
-    company: { codes: ['contractor_name', 'company_type', 'contract_ref', 'contract_start', 'contract_end', 'company_status'] },
+    company: { codes: ['contractor_name', 'company_type', 'company_status'] },
     team: { codes: ['team_name', 'team_type', 'contractor', 'specialization', 'team_status', 'more_specializations', 'safety_cert_expiry', 'team_lead_user'] },
     contract: { codes: ['contractor', 'contract_ref', 'contract_start', 'contract_end', 'contract_scopes', 'contract_status'] },
   },
+  field_assignments: { assignment: { sections: ['Assignment', 'Links'] }, renewal: { sections: ['Assignment', 'Links'] } },
   car_dispatcher: { vehicle: { sections: ['Vehicle'] }, booking: { sections: ['Booking'] } },
   financial_advances: { advance: { sections: ['Advance'] }, expense: { sections: ['Expense'] }, settlement: { codes: ['advance_id'], sections: ['Settlement'] } },
 };
@@ -103,6 +106,10 @@ export const typeRequired = (key: string): boolean => key in TYPE_FIELDS;
 
 /** True when the field is not one of the chosen record type's (always false for a register without per-type fields, and for custom fields). */
 export function typeHides(key: string, rtype: string, f: RegisterField): boolean {
+  // 999711: a field that declares its record types (applies_to_types) is shown only there;
+  // a deprecated duplicate is hidden everywhere (its single source is named in deprecated_by).
+  if (f.record_types?.length) return !!rtype && !f.record_types.includes(rtype);
+  if (f.deprecated_by) return true;
   const types = TYPE_FIELDS[key];
   if (!types || f.is_custom) return false;
   const rule = types[rtype];
@@ -136,7 +143,9 @@ export function visibleData(def: RegisterDefinition, d: Data): Data {
 export function patchData(def: RegisterDefinition, before: Data, after: Data): Data {
   const now = visibleData(def, after);
   const ro = new Set(def.fields.filter((f) => f.read_only).map((f) => f.code));
-  const cleared = Object.keys(before).filter((c) => !ro.has(c) && !(c in now) && before[c] !== null && before[c] !== undefined);
+  // 999711: a deprecated duplicate is never cleared by an edit; its stored value is kept.
+  const deprecated = new Set(def.fields.filter((f) => f.deprecated_by).map((f) => f.code));
+  const cleared = Object.keys(before).filter((c) => !ro.has(c) && !deprecated.has(c) && !(c in now) && before[c] !== null && before[c] !== undefined);
   return { ...now, ...Object.fromEntries(cleared.map((c) => [c, null])) };
 }
 
@@ -216,7 +225,7 @@ export type FieldIssue = { code: string; params?: Record<string, string>; messag
 export function validateRecord(def: RegisterDefinition, data: Data, siteId: string | null, today: string): Record<string, FieldIssue> {
   const key = def.register_key, out: Record<string, FieldIssue> = {};
   const fail = (c: string, code: string, params?: Record<string, string>) => { out[c] ??= { code, params }; };
-  if (def.site_scoped && !siteId) fail('site_id', 'site_required');
+  if (def.site_scoped && def.site_link !== 'optional' && !siteId) fail('site_id', 'site_required');
   for (const f of def.fields) {
     if (isHidden(key, f.code, data, def) || f.read_only) continue;
     const v = data[f.code];

@@ -26536,6 +26536,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/field_assignments/records/{record_id}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The readiness of a field assignment (Ready to mobilize)
+         * @description 0.15.999641. Field assignments are their own register (999641), separated from Procurement; this is the same readiness
+         *     as the legacy Procurement route, read from the field_assignments record. `ready_to_mobilize` when the record is approved AND
+         *     (vehicle not required with its reason, or every booking is `reserved`, `on_trip` or `returned`) AND (advance not required
+         *     with its reason, or every individual advance is at least `disbursed`). Needs the Field Assignments module in the record's region.
+         */
+        get: operations["getFieldAssignmentReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/site-master/sections": {
         parameters: {
             query?: never;
@@ -57733,7 +57756,7 @@ export interface components {
          * @description Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
          * @enum {string}
          */
-        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "permit_to_work" | "ehs_certificates" | "ppe_issues";
+        ExportPartKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "sites" | "milestones" | "tasks" | "project_status" | "rf_design" | "acquisition" | "permit_to_work" | "ehs_certificates" | "ppe_issues" | "field_assignments";
         ExportPart: {
             key: components["schemas"]["ExportPartKey"];
             label_en: string;
@@ -67086,6 +67109,10 @@ export interface components {
             prefill_from_last?: boolean;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
+            /** @description 0.15.999711. The record types this field belongs to (absent = every type). */
+            record_types?: string[];
+            /** @description 0.15.999711. The single source replacing this duplicated field; value kept, form hides it. */
+            deprecated_by?: string;
             is_active: boolean;
             /** @description Protected: code or a derived rule depends on it. */
             is_system: boolean;
@@ -67210,7 +67237,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "permit_to_work" | "ehs_certificates" | "ppe_issues";
+        RegisterKey: "procurement" | "contractors" | "gecol" | "hlc" | "permits_hse" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "dismantle" | "car_dispatcher" | "financial_advances" | "incidents" | "lessons_learned" | "invoices" | "deliverables" | "tools_equipment" | "sms_connectors" | "calendar_connectors" | "site_daily_reports" | "contract_boq" | "acceptance_tests" | "warranty_dlp" | "hse_indicators" | "tenders" | "corrective_work_orders" | "permit_to_work" | "ehs_certificates" | "ppe_issues" | "field_assignments";
         RegisterField: {
             code: string;
             label_en: string;
@@ -67234,6 +67261,10 @@ export interface components {
             prefill_from_last?: boolean;
             /** @description 0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only. */
             warn_duplicates?: boolean;
+            /** @description 0.15.999711. The record types this field belongs to (absent = every type). */
+            record_types?: string[];
+            /** @description 0.15.999711. The single source replacing this duplicated field; value kept, form hides it. */
+            deprecated_by?: string;
             is_custom?: boolean;
             /** @description 0.4.6. The form section of a base field (for example `Request`, `Validity`, `PTW checks`), in English, in the order of the fields. Absent for custom fields. */
             section?: string | null;
@@ -67483,6 +67514,10 @@ export interface components {
             multiple_per_site?: boolean;
             /** @description For example pr, po, wo for procurement. */
             record_types?: string[];
+            /** @description 0.15.999711. Record types that carry no site (global rows). */
+            site_optional_types?: string[];
+            /** @description 0.15.999711. required/optional/none site link. @enum {string} */
+            site_link?: "required" | "optional" | "none";
             /**
              * @description Always 2 since 0.6.1 (L1 Data Entry, L2 Data Reviewer & Approver), from the register row of the Responsibility Matrix.
              * @constant
@@ -129481,6 +129516,31 @@ export interface operations {
         };
     };
     getAssignmentReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The readiness. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentReadiness"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getFieldAssignmentReadiness: {
         parameters: {
             query?: never;
             header?: never;
