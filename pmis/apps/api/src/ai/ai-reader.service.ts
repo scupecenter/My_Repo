@@ -37,7 +37,7 @@ const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
 
 /**
  * The owning unit/module whose view right the caller must also hold
- * (999695): an ai_read scope alone never widens past the unit permission.
+ * (999698): an ai_read scope alone never widens past the unit permission.
  * Register records are dynamic: the unit is the record's own register_key,
  * checked per record and in list/count filters.
  */

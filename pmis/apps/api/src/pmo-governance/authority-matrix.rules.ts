@@ -125,7 +125,7 @@ export interface ChangeAuthorityResolution extends AuthorityResolution {
 }
 
 /**
- * Change-control authority (999695): the authority_matrix 'change' row and
+ * Change-control authority (999698): the authority_matrix 'change' row and
  * the approvals.limits level-2 (L2) cap both bind, the tighter wins. Inside
  * the limit the CCB decides; outside it a steering submission linked to the
  * change record must approve before the change can be approved. Mirrors

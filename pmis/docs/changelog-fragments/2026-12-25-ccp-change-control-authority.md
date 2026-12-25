@@ -1,4 +1,4 @@
-# CCP change-control authority loop (999695)
+# CCP change-control authority loop (999698)
 
 - Authority matrix (`change` row) + approvals L2 cap evaluated at submit and
   approve; inside L2 the CCB decides, outside it a steering submission linked

@@ -1,8 +1,8 @@
--- 999695_ccp_change_control_authority: CCP/change-control authority loop.
--- Mirror: db/sql/999695_ccp_change_control_authority.sql (kept byte-identical
--- to prisma/migrations/999695_ccp_change_control_authority/migration.sql).
+-- 999698_ccp_change_control_authority: CCP/change-control authority loop.
+-- Mirror: db/sql/999698_ccp_change_control_authority.sql (kept byte-identical
+-- to prisma/migrations/999698_ccp_change_control_authority/migration.sql).
 -- Sorts after 999694 and before the 9997 policy sweep / 9998 definer patch;
--- 999695 verified free on main c33874e39105 and in migration-reservations.
+-- 999698 verified free on main c33874e39105 and in migration-reservations.
 --
 -- WHAT. One loop over the existing owners, no parallel register/engine:
 --   steering_committees/steering_submissions/steering_decisions (12340),

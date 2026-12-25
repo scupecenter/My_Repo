@@ -5,11 +5,11 @@ import {
   DEFAULT_AUTHORITY_MATRIX, mergeAuthorityMatrix, resolveChangeAuthority,
 } from "../src/pmo-governance/authority-matrix.rules";
 
-/** CCP/change-control (999695): authority L2/steering, four gaps, Outbox
+/** CCP/change-control (999698): authority L2/steering, four gaps, Outbox
  * baseline-draft loop, dead links. Negative test per point. */
 const root = join(__dirname, "..", "..", "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
-const sql = () => read("db/sql/999695_ccp_change_control_authority.sql");
+const sql = () => read("db/sql/999698_ccp_change_control_authority.sql");
 
 const enabled = () => mergeAuthorityMatrix({
   enabled: true,
@@ -100,7 +100,7 @@ describe("Change Approved loop via Outbox to a baseline draft", () => {
     }
   });
   it("migration mirror is byte-identical", () => {
-    expect(read("apps/api/prisma/migrations/999695_ccp_change_control_authority/migration.sql"))
+    expect(read("apps/api/prisma/migrations/999698_ccp_change_control_authority/migration.sql"))
       .toBe(sql());
   });
 });
