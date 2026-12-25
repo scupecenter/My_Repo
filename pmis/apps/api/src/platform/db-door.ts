@@ -199,6 +199,11 @@ export class DbDoorService extends DoorService {
     return this.db;
   }
 
+  /** The savepoint `AS r` door shape with the caller's savepoint name, answering {} when no row answers. */
+  callSavepoint(savepoint: string, sql: Prisma.Sql): Promise<Record<string, unknown>> {
+    return runDbDoor(this.db, savepoint, sql, {});
+  }
+
   /** The savepoint `AS j` door shape with the caller's savepoint name, answering null when no row answers. */
   callJSavepoint(savepoint: string, sql: Prisma.Sql): Promise<unknown> {
     return runDbDoor(this.db, savepoint, sql, null, false, 'j');

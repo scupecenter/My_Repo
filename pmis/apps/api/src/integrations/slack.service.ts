@@ -48,7 +48,7 @@ interface WorkspaceRow {
   token_verified_at: string | null; token_hint: string;
 }
 
-export class SlackApiError extends Error {
+class SlackApiError extends Error {
   constructor(
     message: string,
     readonly status: number | null,

@@ -24,7 +24,7 @@ export const AI_CAPABILITY_POSTURE = {
 } as const;
 export type AiCapabilityPosture = typeof AI_CAPABILITY_POSTURE;
 
-export type Ai81CitationMode = "reject" | "flag";
+type Ai81CitationMode = "reject" | "flag";
 
 export interface Ai81Settings {
   enabled: boolean;
@@ -118,7 +118,7 @@ export interface Ai81ReadRecord {
   updated_at?: string | null;
 }
 
-export interface Ai81Citation {
+interface Ai81Citation {
   record_id: string;
   kind: string | null;
   display: string | null;

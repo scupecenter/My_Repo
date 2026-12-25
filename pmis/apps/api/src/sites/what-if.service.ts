@@ -2,8 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
-import { runDbDoor } from '../platform/db-door';
+import { DbDoorService } from '../platform/db-door';
 import { buildWhatIfAbCard, buildWhatIfInsights, type WhatIfInsightSettings } from './what-if-insights';
 
 type Json = Record<string, unknown>;
@@ -42,10 +41,10 @@ const completionBody = z.object({
  */
 @Injectable()
 export class WhatIfService {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly doorService: DbDoorService) {}
 
   private door(sql: Prisma.Sql): Promise<Json> {
-    return runDbDoor(this.db, 'what_if', sql, {});
+    return this.doorService.callSavepoint('what_if', sql) as Promise<Json>;
   }
 
   list(siteId: string): Promise<Json> {

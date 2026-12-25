@@ -10,7 +10,7 @@ graph LR
     style 6 fill:#999999,stroke:#6b6b6b,color:#ffffff
     7["<div style='font-weight: bold'>Notification Channels</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>SMS, WhatsApp, Telegram, web<br />push, webhook, chat<br />(notifications/channel-registry.ts)</div>"]
     style 7 fill:#999999,stroke:#6b6b6b,color:#ffffff
-    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.*</div>"]
+    8["<div style='font-weight: bold'>ERP</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/erp.* +<br />erp-sync/* (item-master<br />mirror, off by default)</div>"]
     style 8 fill:#999999,stroke:#6b6b6b,color:#ffffff
     9["<div style='font-weight: bold'>GitHub</div><div style='font-size: 70%; margin-top: 0px'>[Software System]</div><div style='font-size: 80%; margin-top:10px'>integrations/github.*</div>"]
     style 9 fill:#999999,stroke:#6b6b6b,color:#ffffff
@@ -21,7 +21,8 @@ graph LR
       subgraph 22 ["API"]
         style 22 fill:#ffffff,stroke:#444444,color:#444444
 
-        23["<div style='font-weight: bold'>Identity & Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>auth, sso, users, roles,<br />permissions, matrix,<br />security,<br />security-completion,<br />delegations, approvals (auth<br />26, security 17, sso 5 files)</div>"]        style 23 fill:#ffffff,stroke:#444444,color:#444444
+        23["<div style='font-weight: bold'>Identity & Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>auth, sso, users, roles,<br />permissions, matrix,<br />security,<br />security-completion,<br />delegations, approvals (auth<br />26, security 17, sso 5 files)</div>"]
+        style 23 fill:#ffffff,stroke:#444444,color:#444444
         24["<div style='font-weight: bold'>PMO Layer</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>pmo, pmo-foundation,<br />pmo-baseline, pmo-allocation,<br />pmo-benefits, pmo-demand,<br />pmo-wbs, pmo-wbs21, pmo14,<br />pmo-reports, pmo-exports,<br />pmo-features, pmo-governance,<br />pmo-integration, pmo-path,<br />pmo-risk, pmo-predictive,<br />rollout-plan,<br />sales-readiness,<br />steering-committee (3),<br />portfolios,<br />portfolio-insight, board-pack</div>"]
         style 24 fill:#ffffff,stroke:#444444,color:#444444
         25["<div style='font-weight: bold'>PMIS Execution</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>sites, site-master, workflow<br />(17), registers (29),<br />contractors, warehouse, gis,<br />maps, qc, sla, schedules,<br />templates, master-import (15)</div>"]
@@ -38,11 +39,11 @@ graph LR
         style 30 fill:#ffffff,stroke:#444444,color:#444444
         31["<div style='font-weight: bold'>Documents & Media</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>document-lifecycle, documents<br />(27), library, media,<br />file-limits</div>"]
         style 31 fill:#ffffff,stroke:#444444,color:#444444
-        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (30 files): ERP,<br />GitHub, SharePoint/OneDrive<br />files, inbound/outbound,<br />channels</div>"]
+        32["<div style='font-weight: bold'>Integrations</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>integrations (31) + erp-sync<br />(4): ERP, GitHub,<br />SharePoint/OneDrive files,<br />inbound/outbound, channels</div>"]
         style 32 fill:#ffffff,stroke:#444444,color:#444444
         33["<div style='font-weight: bold'>Jobs & Automation</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>jobs (12): in-process timers,<br />hourly policy tick; no<br />Redis/BullMQ on main</div>"]
         style 33 fill:#ffffff,stroke:#444444,color:#444444
-        34["<div style='font-weight: bold'>DB Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: Prisma, pg]</div><div style='font-size: 80%; margin-top:10px'>db (10): DbService ratchet<br />baseline 305 files (measured<br />306 on 2026-12-25; the growth<br />is sites/what-if.service.ts<br />from #4423, baseline never<br />raised), $queryRaw ratchet<br />baseline 245 files,<br />DbCallService gateway in 5<br />files</div>"]
+        34["<div style='font-weight: bold'>DB Access</div><div style='font-size: 70%; margin-top: 0px'>[Component: Prisma, pg]</div><div style='font-size: 80%; margin-top:10px'>db (10): DbService ratchet<br />baseline 305 files (measured<br />305 on 2026-12-25 after<br />sites/what-if.service.ts<br />moved to DbDoorService,<br />baseline never raised),<br />$queryRaw ratchet baseline<br />245 files, DbCallService<br />gateway in 5 files</div>"]
         style 34 fill:#ffffff,stroke:#444444,color:#444444
         35["<div style='font-weight: bold'>Connect Mobile API</div><div style='font-size: 70%; margin-top: 0px'>[Component: NestJS]</div><div style='font-size: 80%; margin-top:10px'>connect-mobile (5), push (2),<br />connect-advanced (2),<br />connect-ask (3)</div>"]
         style 35 fill:#ffffff,stroke:#444444,color:#444444
