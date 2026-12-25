@@ -111,8 +111,24 @@ BEGIN
   END IF;
 
   IF target_id IS NOT NULL THEN
-    PERFORM public.log_audit_write('register_effect_' || effect, 'register_record', src.entity_id::text,
-      NULL, jsonb_build_object('effect', effect, 'target_id', target_id), 'post-approval register effect via Outbox');
+    -- log_audit_write requires a signed-in actor: present on the inline
+    -- drain inside the approver's transaction, absent when the daily job
+    -- drains (via='job', no user), where it raised 'no signed-in actor'
+    -- and rolled the whole drain back. Audit through the one door when
+    -- an actor exists; in job context write the same row directly as
+    -- this definer (pmis_definer holds INSERT on audit_log, 0045), with
+    -- actor_id NULL -- the job, not a person, created the target -- and
+    -- the fill trigger stamps via/job_name/module from the signed job
+    -- context. Same action, entity, after and reason either way.
+    IF public.app_actor() IS NOT NULL THEN
+      PERFORM public.log_audit_write('register_effect_' || effect, 'register_record', src.entity_id::text,
+        NULL, jsonb_build_object('effect', effect, 'target_id', target_id), 'post-approval register effect via Outbox');
+    ELSE
+      INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+      VALUES ('register_effect_' || effect, 'register_record', src.entity_id::text,
+              jsonb_build_object('effect', effect, 'target_id', target_id),
+              'post-approval register effect via Outbox');
+    END IF;
   END IF;
   RETURN jsonb_build_object('status', CASE WHEN target_id IS NULL THEN 'duplicate_or_skipped' ELSE 'created' END,
                             'effect', effect, 'target_id', target_id);
