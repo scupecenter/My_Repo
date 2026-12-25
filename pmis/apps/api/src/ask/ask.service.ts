@@ -38,7 +38,7 @@ import {
   INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
   initiationReviewDecision, type InitiationProposal,
 } from './plc-draft-ask.rules';
-import { askDoorCapability, capabilityRegistryRefusal } from '../ai/ai-governance';
+import { askCapabilityGateRefusal, normalizeGovernance } from '../ai/ai-governance';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
@@ -152,19 +152,24 @@ export class AskService extends DoorService {
     super(db, { preconditionDetail: 'The Ask settings changed since you read them. Reload and try again.' });
   }
 
-  /** Capability registry gate (items 132-136), the same gate on every Ask
-   * door: the layer/capability pair this door runs under must be registered
-   * and the server-resolved roles internal, else the one 403 -- fail-closed
-   * for an unregistered pair, an external party and a caller with no
-   * internal role alike. The registry grants no execution: every entry
-   * stays can_execute=false (HITL). */
-  private assertCapabilityGate(
+  /** Capability registry gate (items 132-136, band 2), the one gate on
+   * every Ask door: the layer/capability pair this door runs under must be
+   * registered for the server-resolved internal roles, and the Ask
+   * capability family must be switched on in Settings > AI > governance,
+   * else the one 403 -- fail-closed for an unregistered pair, an external
+   * party, a caller with no internal role and a switched-off capability
+   * alike, before scope, queueing, deterministic answers or any model
+   * call. The registry grants no execution: every entry stays
+   * can_execute=false (HITL). */
+  private async assertCapabilityGate(
     door: AskDoorId,
     context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
     roles: readonly string[],
-  ): void {
-    const gate = askDoorCapability(door, context);
-    const refusal = capabilityRegistryRefusal(gate.layer, gate.capability, roles);
+  ): Promise<void> {
+    const pre = askCapabilityGateRefusal(null, door, context, roles);
+    if (pre) throw new ProblemException(403, 'action_forbidden', { detail: pre });
+    const cfg = await this.run<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
+    const refusal = askCapabilityGateRefusal(normalizeGovernance(cfg?.governance), door, context, roles);
     if (refusal) throw new ProblemException(403, 'action_forbidden', { detail: refusal });
   }
 
@@ -305,7 +310,7 @@ export class AskService extends DoorService {
     // Band 2: the capability registry gate runs at this sub-door too, under
     // the steering report-audit entry, before the Ask switch or any read.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityGate('ask', { surface: 'report' }, roles);
+    await this.assertCapabilityGate('ask', { surface: 'report' }, roles);
     await this.open();
     const b = parse(z.object({
       template_key: z.string().trim().min(1).max(60),
@@ -359,7 +364,7 @@ export class AskService extends DoorService {
     // Band 2: the capability registry gate runs at this sub-door too, under
     // the project draft entry, before the Ask switch or any proposal work.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityGate('ask', { surface: 'initiation' }, roles);
+    await this.assertCapabilityGate('ask', { surface: 'initiation' }, roles);
     const f = await this.open();
     const cfg = initiationAskSettings(f.initiation);
     const b = parse(z.object({
@@ -480,7 +485,7 @@ export class AskService extends DoorService {
     // before the Ask switch or any draft work. can_execute stays false.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
     const namedSurface = (raw as { surface?: unknown } | null)?.surface;
-    this.assertCapabilityGate('ask', {
+    await this.assertCapabilityGate('ask', {
       surface: typeof namedSurface === 'string'
         && (ASK_SUPPORT_SURFACES as readonly string[]).includes(namedSurface)
         ? namedSurface : 'global',
@@ -555,7 +560,7 @@ export class AskService extends DoorService {
     // register's own review entry) must be registered, fail-closed -- the
     // same gate POST /ai/ask and Connect Ask run, so no door is weaker.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityGate('ask', ctx, roles);
+    await this.assertCapabilityGate('ask', ctx, roles);
     // Item 131: the portfolio scope is proven/derived once and rides every
     // audit row below (null while unscoped); a named portfolio the caller
     // does not belong to, or a project outside it, is refused here.
@@ -821,7 +826,7 @@ export class AskService extends DoorService {
     // so the one engine can never answer past a refused capability even
     // when a door delegates without gating first.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityGate(opts.door ?? 'ask', input.context, roles);
+    await this.assertCapabilityGate(opts.door ?? 'ask', input.context, roles);
     // PMO39 membership-first on this path too (Connect bridge and anchored
     // questions land here): proven before caps, record reads or the model.
     const scopedProjectId = input.context?.project_id;
@@ -1031,7 +1036,7 @@ export class AskService extends DoorService {
     // writing action reaches runFeature, which gates again at the model
     // door), before the Ask switch, extension gates or any model call.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityGate('ask', null, roles);
+    await this.assertCapabilityGate('ask', null, roles);
     const f = await this.open();
     const b = parse(z.object({
       action: z.enum(['multi_step', 'research', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share', 'writing', 'feedback']),
@@ -1267,7 +1272,7 @@ export class AskService extends DoorService {
     // The registry gate runs at the same entry under the connect_ask entry,
     // before the thread history is read.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityGate('connect-ask', null, roles);
+    await this.assertCapabilityGate('connect-ask', null, roles);
     const threadId = z.string().uuid().parse(body.thread_id);
     const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
     const scopedPortfolioId = body.portfolio_id ? z.string().uuid().parse(body.portfolio_id) : undefined;

@@ -12,7 +12,7 @@ import { FeatureSettingsService } from '../platform/feature-settings.service';
 import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './connect-ask-bridge';
 import { ASK_DOORS, ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, resolveAskCaps, type AskCaps } from '../ask/ask-contract';
 import { assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from '../db/db-call.service';
-import { askDoorCapability, capabilityRegistryRefusal } from '../ai/ai-governance';
+import { askCapabilityGateRefusal, normalizeGovernance } from '../ai/ai-governance';
 
 /** 8080 (design docs/spec/connect-ask.md): the Connect Ask surface consumer. Read-only, per-person and private,
  * audited; asking itself belongs to the independent Ask module (its switch/settings/caps govern; the surface
@@ -167,8 +167,12 @@ export class ConnectAskService extends FeatureSettingsService {
     // never a queued question answered written:false. Same gate as
     // POST /ask and POST /ai/ask; can_execute stays false (HITL).
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    const gate = askDoorCapability('connect-ask', null);
-    const refusal = capabilityRegistryRefusal(gate.layer, gate.capability, roles);
+    const pre = askCapabilityGateRefusal(null, 'connect-ask', null, roles);
+    if (pre) throw new ProblemException(403, 'action_forbidden', { detail: pre });
+    const cfgRows = await this.db.tx.$queryRaw<{ r: { governance?: unknown } | null }[]>(
+      Prisma.sql`SELECT ai_cfg() AS r`);
+    const refusal = askCapabilityGateRefusal(
+      normalizeGovernance(cfgRows[0]?.r?.governance), 'connect-ask', null, roles);
     if (refusal) throw new ProblemException(403, 'action_forbidden', { detail: refusal });
     // Item 131: portfolio scope proven/derived before queueing; it rides
     // the queue audit row and the bridge to the one answer engine.

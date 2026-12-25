@@ -702,6 +702,29 @@ export function askDoorCapability(
   return askCapabilityForContext(context);
 }
 
+/** The one Ask capability gate (band 2), identical on POST /ask, POST
+ * /ai/ask and POST /connect/ask/questions: the door's layer/capability pair
+ * must be registered for the server-resolved internal roles, AND the Ask
+ * capability family (writing, can_draft) must be switched on in Settings >
+ * AI > governance. A registered capability an admin switched off -- or whose
+ * can_draft flag was withdrawn -- is refused here, at the door, before
+ * scope, queueing, deterministic answers or any model call; no door answers
+ * or queues past it. gov=null is the registry-only pre-check a door runs
+ * before loading governance, so an external/unregistered caller is refused
+ * without a settings read. The gate grants no execution: every registry
+ * entry and every switch stays can_execute=false (HITL). */
+export function askCapabilityGateRefusal(
+  gov: AiGovernance | null,
+  door: "ask" | "ai-ask" | "connect-ask",
+  context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
+  roles: readonly string[] | null | undefined,
+): string | null {
+  const gate = askDoorCapability(door, context);
+  const registry = capabilityRegistryRefusal(gate.layer, gate.capability, roles);
+  if (registry) return registry;
+  return gov ? capabilityRefusal(gov, "ask") : null;
+}
+
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */
 export function imageMagicOk(mime: string, bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;

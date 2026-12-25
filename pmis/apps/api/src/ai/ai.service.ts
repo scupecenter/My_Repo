@@ -669,6 +669,10 @@ export class AiService {
     const writeRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
     if (writeRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeRefusal });
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    // Band 2: a switched-off writing capability refuses the draft here too,
+    // before the write key is read -- the same refusal runFeature gives.
+    const writeCapRefusal = capabilityRefusal(normalizeGovernance((cfg as { governance?: unknown }).governance), "draft_text");
+    if (writeCapRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeCapRefusal });
     const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_write_key_enc(${scope}::text) AS r`);
     if (!enc[0]?.r) throw new ProblemException(409, 'invalid_transition', { detail: "This scope has no write token yet." });
     const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");

@@ -16,7 +16,7 @@ import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, 
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
-import { askDoorCapability, capabilityRegistryRefusal } from "./ai-governance";
+import { askCapabilityGateRefusal } from "./ai-governance";
 
 const askBody = z
   .object({
@@ -175,13 +175,22 @@ export class AiAskService {
     return (await this.askModule()) !== null;
   }
 
-  /** Capability registry gate (items 132-136): the layer/capability pair this
-   * request runs under must be registered and the server-resolved roles must
-   * be internal, else the one 403 -- fail-closed for an unregistered pair, an
-   * external party and a caller with no internal role alike. The registry
-   * grants no execution: every entry stays can_execute=false (HITL). */
-  private assertCapabilityRegistered(layer: string, capability: string, roles: readonly string[]): void {
-    const refusal = capabilityRegistryRefusal(layer, capability, roles);
+  /** Capability registry gate (items 132-136, band 2): the one gate every
+   * Ask door runs -- the layer/capability pair this request runs under must
+   * be registered for the server-resolved internal roles, and the Ask
+   * capability family must be switched on in Settings > AI > governance,
+   * else the one 403 -- fail-closed for an unregistered pair, an external
+   * party, a caller with no internal role and a switched-off capability
+   * alike. The registry grants no execution: every entry stays
+   * can_execute=false (HITL). */
+  private async assertCapabilityGate(
+    door: "ask" | "ai-ask" | "connect-ask",
+    context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
+    roles: readonly string[],
+  ): Promise<void> {
+    const pre = askCapabilityGateRefusal(null, door, context, roles);
+    if (pre) throw problems.forbidden("action_forbidden", pre);
+    const refusal = askCapabilityGateRefusal(await this.ai.governanceSettings(), door, context, roles);
     if (refusal) throw problems.forbidden("action_forbidden", refusal);
   }
 
@@ -194,8 +203,7 @@ export class AiAskService {
     // Item 131: external parties refused before scope or the bridge, and the
     // connect_ask capability must be registered for the caller's roles.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    const gate = askDoorCapability("connect-ask", null);
-    this.assertCapabilityRegistered(gate.layer, gate.capability, roles);
+    await this.assertCapabilityGate("connect-ask", null, roles);
     // PMO39 membership-first on the delegation door too, before the bridge.
     if (b.project_id) await this.assertProjectScope(b.project_id);
     await resolveAskPortfolioId(this.db.tx, { project_id: b.project_id, portfolio_id: b.portfolio_id });
@@ -341,8 +349,7 @@ export class AiAskService {
     // layer/capability the context names (a register_key names that
     // register's own review entry) must be registered, fail-closed.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    const gate = askDoorCapability("ai-ask", b.context);
-    this.assertCapabilityRegistered(gate.layer, gate.capability, roles);
+    await this.assertCapabilityGate("ai-ask", b.context, roles);
     // PMO39 membership-first: a project named in the envelope is proven
     // (project_members or System Admin, else the one 403) before the gate.
     // A non-member's selection is never read at all.
@@ -402,8 +409,7 @@ export class AiAskService {
     // so a stored context can never carry an unregistered register past the
     // entry gate.
     if (!b.context && priorContext) {
-      const priorGate = askDoorCapability("ai-ask", priorContext);
-      this.assertCapabilityRegistered(priorGate.layer, priorGate.capability, roles);
+      await this.assertCapabilityGate("ai-ask", priorContext, roles);
     }
     // PMO39: a scope carried only by the session's prior context is proven
     // before verifiedContext re-reads its selection; an envelope scope was
