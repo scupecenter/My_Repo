@@ -5,7 +5,7 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `65ffa1652afa`):
+Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `69ec9ff328cd`):
 exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
 only the 8 required checks; every other check runs on push to `main` and nightly, never on
 a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
@@ -13,9 +13,9 @@ required, dismiss stale approvals on (preparatory while the count is 0),
 `enforce_admins=false` as measured live on 2026-12-25. Activation
 (items 15/28, carrier #4428) happens only after `main` is proven green (0 failure, 0 pending),
 followed by protection read-back and direct-push refusal proof; the head measured here
-(`65ffa1652afa`, after merges #4441, #4405 and #4303) has 23 check runs = 14 success,
-4 failure (Knip/jscpd/Spectral, Structurizr/C4 drift, Dependency graph and Merge gate),
-3 skipped and 2 pending (Web and API), so `main` is red, the activation condition is not
+(`69ec9ff328cd`, the descriptive-files refresh on top of `65ffa1652afa` after merges #4441, #4405 and #4303) has 19 check runs reported so far = 4 success,
+2 failure (Installer scripts (syntax and shellcheck) and Merge gate),
+2 skipped and 11 pending (measured 2026-12-25 15:06 EET), so `main` is red, the activation condition is not
 met yet, and repair carrier #4453 is open with no baseline raised and no gate weakened. This document records the measurement, it does not
 change the setting. Required
 signatures off, conversation resolution required, force-push and branch deletion
