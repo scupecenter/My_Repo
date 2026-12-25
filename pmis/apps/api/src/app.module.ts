@@ -202,8 +202,7 @@ import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
-import { ErpSyncController } from './erp-sync/erp-sync.controller';
-import { ErpSyncService } from './erp-sync/erp-sync.service';
+import { ERP_SYNC_CONTROLLERS, ERP_SYNC_PROVIDERS } from './erp-sync/erp-sync.providers';
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
@@ -589,7 +588,7 @@ GuestAccessController,
       SsoAuthController, SamlProvidersController, // 9632 SSO + 9633 identity (own line); settings doors via SETTINGS_CONTROLLERS
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
-      ErpSyncController, // 0.15.12316 (own line)
+      ...ERP_SYNC_CONTROLLERS, // 0.15.12316 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
@@ -733,7 +732,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SsoService, // 9632 SSO (own line)
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
-      ErpSyncService, // 0.15.12316 (own line)
+      ...ERP_SYNC_PROVIDERS, // 0.15.12316 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
       ExternalIntegrationsService, SlackService, // 4296 (own line)
       M365FilesService, // 99966 sharepoint/onedrive (own line)
