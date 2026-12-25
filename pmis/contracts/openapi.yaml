@@ -84820,8 +84820,8 @@ components:
       description: 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register.
       required: [enabled, weight_computational, currency, rows]
       properties:
-        enabled: { type: boolean, description: finance_hub.payment_milestones of ui.features (default false, fields inert). }
-        weight_computational: { type: boolean, description: finance_hub.payment_milestone_weight_computational (default false, milestone weight display only). }
+        enabled: { type: boolean, description: 'finance_hub.payment_milestones of ui.features (default false, fields inert).' }
+        weight_computational: { type: boolean, description: 'finance_hub.payment_milestone_weight_computational (default false, milestone weight display only).' }
         currency: { type: string }
         rows:
           oneOf:
