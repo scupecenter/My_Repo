@@ -7,7 +7,10 @@ import {
   askCapabilityGateRefusal,
   askDoorCapability,
   capabilityRegistryRefusal,
+  customRegisterCapabilityEntry,
+  customRegisterCapabilityRefusal,
   normalizeGovernance,
+  validateGovernance,
 } from '../src/ai/ai-governance';
 import { AskService } from '../src/ask/ask.service';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
@@ -472,5 +475,95 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       await expect403(run(svc));
       expect(seen).toHaveLength(2); // caller context only
     }
+  });
+});
+
+describe('custom registers: general fail-closed AI capability policy', () => {
+  const KEY = 'site_survey_custom';
+  const ctx = { surface: 'register', filters: { register_key: KEY } };
+  const activated = () => normalizeGovernance({
+    capabilities: { custom_registers: { enabled: true, register_keys: [KEY] } },
+  });
+
+  it('negative: refused when the policy is not activated (default, off, unnamed, malformed)', () => {
+    // Default governance: policy shipped closed.
+    expect(normalizeGovernance(null).capabilities.custom_registers)
+      .toEqual({ enabled: false, register_keys: [] });
+    expect(customRegisterCapabilityRefusal(normalizeGovernance(null), KEY, INTERNAL))
+      .toContain('is not activated');
+    expect(askCapabilityGateRefusal(normalizeGovernance(null), 'ask', ctx, INTERNAL))
+      .toContain('is not activated');
+    expect(askCapabilityGateRefusal(normalizeGovernance(null), 'ai-ask', ctx, INTERNAL))
+      .toContain('is not activated');
+    // Enabled but this register not named: still refused.
+    const unnamed = normalizeGovernance({
+      capabilities: { custom_registers: { enabled: true, register_keys: ['other_custom'] } },
+    });
+    expect(askCapabilityGateRefusal(unnamed, 'ask', ctx, INTERNAL)).toContain('is not activated');
+    // Named but policy off: still refused.
+    const off = normalizeGovernance({
+      capabilities: { custom_registers: { enabled: false, register_keys: [KEY] } },
+    });
+    expect(askCapabilityGateRefusal(off, 'ask', ctx, INTERNAL)).toContain('is not activated');
+    // Malformed stored policy normalises closed, never open.
+    for (const raw of ['yes', { enabled: 'true', register_keys: [KEY] },
+      { enabled: true, register_keys: 'all' }, { enabled: true, register_keys: [42, 'Bad Key'] }]) {
+      const gov = normalizeGovernance({ capabilities: { custom_registers: raw } });
+      expect(askCapabilityGateRefusal(gov, 'ask', ctx, INTERNAL), JSON.stringify(raw))
+        .toContain('is not activated');
+    }
+    // No governance loaded: the policy function itself refuses.
+    expect(customRegisterCapabilityRefusal(null, KEY, INTERNAL)).toContain('is not activated');
+  });
+
+  it('negative: external and role-less callers refused even when activated', () => {
+    const gov = activated();
+    for (const roles of [['contractor'], [...INTERNAL, 'vendor'], [], null, undefined]) {
+      expect(customRegisterCapabilityRefusal(gov, KEY, roles), JSON.stringify(roles)).not.toBeNull();
+      expect(askCapabilityGateRefusal(gov, 'ask', ctx, roles), JSON.stringify(roles)).not.toBeNull();
+    }
+    // The gov=null pre-check still refuses them at entry.
+    expect(askCapabilityGateRefusal(null, 'ask', ctx, ['contractor'])).not.toBeNull();
+    expect(askCapabilityGateRefusal(null, 'ask', ctx, [])).not.toBeNull();
+    // Connect door never runs under a custom register capability.
+    expect(askCapabilityGateRefusal(gov, 'connect-ask', ctx, INTERNAL)).toBeNull();
+    expect(askDoorCapability('connect-ask', ctx))
+      .toEqual({ layer: 'mobile_connect', capability: 'connect_ask' });
+  });
+
+  it('positive: activated + named + internal passes, proposal-only, can_execute=false', () => {
+    const gov = activated();
+    expect(customRegisterCapabilityRefusal(gov, KEY, INTERNAL)).toBeNull();
+    expect(askCapabilityGateRefusal(gov, 'ask', ctx, INTERNAL)).toBeNull();
+    expect(askCapabilityGateRefusal(gov, 'ai-ask', ctx, INTERNAL)).toBeNull();
+    expect(customRegisterCapabilityEntry(KEY)).toEqual({
+      layer: 'registers', capability: `${KEY}_review`, register_key: KEY,
+      output: 'proposal', role_scope: 'internal_only', can_execute: false, approval: 'human',
+    });
+    // Activation does not widen execution or the writing switch.
+    const writingOff = normalizeGovernance({
+      capabilities: {
+        custom_registers: { enabled: true, register_keys: [KEY] },
+        switches: { writing: { enabled: false, approval: 'human', can_read: true, can_review: true, can_draft: true, can_execute: true } },
+      },
+    });
+    expect(askCapabilityGateRefusal(writingOff, 'ask', ctx, INTERNAL))
+      .toContain('AI capability writing is off');
+    expect(writingOff.capabilities.switches.writing.can_execute).toBe(false);
+  });
+
+  it('static registers and malformed keys never ride the custom policy', () => {
+    expect(customRegisterCapabilityEntry('risks')).toBeNull();
+    expect(customRegisterCapabilityEntry('Bad Key')).toBeNull();
+    expect(customRegisterCapabilityEntry('')).toBeNull();
+    // A static key named in the policy is a validation error, not a widening.
+    const gov = normalizeGovernance({
+      capabilities: { custom_registers: { enabled: true, register_keys: ['risks', KEY, KEY] } },
+    });
+    const errs = validateGovernance(gov);
+    expect(errs.some((e) => e.includes('already has a static registry entry'))).toBe(true);
+    // The static entry still governs risks regardless of the policy.
+    expect(askCapabilityGateRefusal(normalizeGovernance(null), 'ask',
+      { surface: 'register', filters: { register_key: 'risks' } }, INTERNAL)).toBeNull();
   });
 });
