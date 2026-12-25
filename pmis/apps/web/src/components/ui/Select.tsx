@@ -220,7 +220,7 @@ export const Select = forwardRef<HTMLButtonElement, SelectProps>(function Select
     };
     return (
       <>
-        <div role="listbox" aria-multiselectable="true" id={id} data-testid={testId} {...dataAttrs}
+        <div role="listbox" tabIndex={disabled ? -1 : 0} aria-multiselectable="true" id={id} data-testid={testId} {...dataAttrs}
           aria-label={ariaLabel} aria-describedby={describedBy} aria-invalid={ariaInvalid}
           aria-required={ariaReq} aria-disabled={disabled || undefined} title={title} dir={dir}
           className={['input ui-select ui-select-multiple', className].filter(Boolean).join(' ')}

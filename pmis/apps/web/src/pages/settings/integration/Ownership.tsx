@@ -22,7 +22,7 @@ export function IntegrationOwnership() {
   const [reason, setReason] = useState('');
   const cur = draft ?? q.data?.items ?? [];
 
-  const registers = [...new Set((q.data?.items ?? []).map((r) => r.register_key))].sort();
+  const registers = [...new Set((q.data?.items ?? []).map((r) => r.register_key))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const rows = cur.filter((r) => !register || r.register_key === register);
   const base = new Map((q.data?.items ?? []).map((r) => [`${r.register_key}.${r.field}`, r]));
   const changes = cur.filter((r) => { const before = base.get(`${r.register_key}.${r.field}`); return before && (r.owner !== before.owner || r.warn_on_edit !== before.warn_on_edit); });

@@ -136,7 +136,7 @@ export class EntityRelatedService {
     const flows = affectedFlows(registers, new Set(trig.map((t) => t.id)), flowRows);
     return {
       kind, id, depth, truncated,
-      registers: regs.sort(),
+      registers: regs.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
       paths,
       link_triggers: trig,
       automation_flows: flows,
