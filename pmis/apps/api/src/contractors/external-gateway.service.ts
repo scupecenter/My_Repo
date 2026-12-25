@@ -11,7 +11,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
-import { InvitationsService } from '../invitations/invitations.service';
+import { InvitationAcceptPort } from '../common/invitation-accept.port';
 import { MailService } from '../mail/mail.service';
 
 const reason = z.string().trim().min(3).max(900);
@@ -77,7 +77,7 @@ export class ExternalGatewayService {
     private readonly stepUp: StepUpService,
     private readonly states: UserStateService,
     private readonly limiter: RateLimiter,
-    private readonly invitations: InvitationsService,
+    private readonly invitations: InvitationAcceptPort,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {

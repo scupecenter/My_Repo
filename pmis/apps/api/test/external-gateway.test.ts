@@ -7,6 +7,7 @@ import { MailService, type MailMessage } from '../src/mail/mail.service';
 import { q } from './calc-helpers';
 import { Api, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
+import { regRow } from './legacy-rows';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
@@ -60,20 +61,6 @@ const disable = async () => {
 };
 const party = async (name = `Gateway Co ${uniq()}`): Promise<string> =>
   (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name])).rows[0].id as string;
-/** A live PO/WO order: the approved current procurement register record (3991
- * retired the typed table); its entity_id is the procurement_record_id. */
-const makeOrder = async (site: { id: string; region: number }, partyId: string, poNo: string): Promise<string> =>
-  (await db.query(
-    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, external_party_id, state, is_current, data)
-     VALUES (gen_random_uuid(), 'procurement', $1, $2, $3, 'approved', true,
-             jsonb_build_object('scope', 'CW', 'delivery', 'Outsourced', 'po_wo_no', $4::text, 'order_status', 'In Progress'))
-     RETURNING entity_id`,
-    [site.id, site.region, partyId, poNo])).rows[0].entity_id as string;
-const setOrderStatus = async (orderId: string, status: string): Promise<void> => {
-  await db.query(
-    `UPDATE register_records SET data = data || jsonb_build_object('order_status', $2::text)
-      WHERE register_key = 'procurement' AND entity_id = $1 AND is_current`, [orderId, status]);
-};
 const signedTokenOf = (to: string): string => {
   const m = [...sent].reverse().find((x) => x.to === to);
   const t = /\/external-invite\/([A-Za-z0-9_.-]+)/.exec(m?.m.text ?? '')?.[1];
@@ -174,7 +161,10 @@ describe('isolation: external_assignments is the only source', () => {
     const site = await makeSite(db, 5);
     const taskId = await makeTask(db, site, 'A1', 'open');
     await db.query(`UPDATE task_instances SET external_party_id = $1 WHERE id = $2`, [mine, taskId]);
-    const orderId = await makeOrder(site, mine, `PO-${uniq()}`);
+    // The PO/WO is the approved procurement register record (3991 retired the typed
+    // projection); procurement_record_id is its entity_id.
+    const orderId = (await regRow(db, 'procurement', site.id, site.region,
+      { scope: 'CW', delivery: 'Outsourced', po_wo_no: `PO-${uniq()}`, party_id: mine, order_status: 'In Progress' })).entity_id;
 
     // A task/order of another company can never be assigned to this identity.
     const foreignTask = await makeTask(db, site, 'A2', 'open');
@@ -201,7 +191,8 @@ describe('isolation: external_assignments is the only source', () => {
     expect(sub.status).toBe(201);
 
     // The PO/WO closes: the assignment locks by itself and the task disappears.
-    await setOrderStatus(orderId, 'Closed');
+    await db.query(`UPDATE register_records SET data = data || '{"order_status":"Closed"}'::jsonb
+                     WHERE register_key = 'procurement' AND entity_id = $1`, [orderId]);
     expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
     expect((await u.api.call('get', `/external-gateway/me/tasks/${taskId}`)).status).toBe(404);
     const row = (await q<{ state: string; lock_reason: string }>(db,
@@ -216,7 +207,8 @@ describe('isolation: external_assignments is the only source', () => {
     const other = await party();
     const u = await acceptedUser(mine, 'contractor');
     const site = await makeSite(db, 5);
-    const orderId = await makeOrder(site, mine, `WO-${uniq()}`);
+    const orderId = (await regRow(db, 'procurement', site.id, site.region,
+      { scope: 'CW', delivery: 'Outsourced', po_wo_no: `WO-${uniq()}`, party_id: mine, order_status: 'In Progress' })).entity_id;
 
     // Order-only assignment on a live PO/WO, no task at all: pending, invisible, no access.
     const made = await admin.api.call('post', '/external-gateway/assignments',
@@ -261,14 +253,32 @@ describe('isolation: external_assignments is the only source', () => {
     // started task never reopen a locked assignment.
     await db.query(`UPDATE task_instances SET actual_start = CURRENT_DATE WHERE id = $1`, [taskId]);
     expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(1);
-    await setOrderStatus(orderId, 'Suspended');
+    await db.query(`UPDATE register_records SET data = data || '{"order_status":"Suspended"}'::jsonb
+                     WHERE register_key = 'procurement' AND entity_id = $1`, [orderId]);
     expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
-    await setOrderStatus(orderId, 'In Progress');
+    await db.query(`UPDATE register_records SET data = data || '{"order_status":"In Progress"}'::jsonb
+                     WHERE register_key = 'procurement' AND entity_id = $1`, [orderId]);
     expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
     const locked = (await q<{ state: string; lock_reason: string }>(db,
       `SELECT state, lock_reason FROM external_assignments WHERE id = $1`, [made.body.id]))[0]!;
     expect(locked.state).toBe('locked');
     expect(locked.lock_reason).toContain('order_closed_suspended_or_cancelled');
+  });
+
+  it('same company but no assignment: a started task/order of the company stays invisible', async () => {
+    await enable();
+    const mine = await party();
+    const u = await acceptedUser(mine, 'contractor');
+    const site = await makeSite(db, 5);
+    const taskId = await makeTask(db, site, 'C1', 'open');
+    await db.query(`UPDATE task_instances SET external_party_id = $1, actual_start = CURRENT_DATE WHERE id = $2`, [mine, taskId]);
+    await regRow(db, 'procurement', site.id, site.region,
+      { scope: 'CW', delivery: 'Outsourced', po_wo_no: `PO-${uniq()}`, party_id: mine, order_status: 'In Progress' });
+    // Company membership and started work alone grant nothing: no external_assignments
+    // row names this user, so the task is invisible and submit is refused.
+    expect((await u.api.call('get', '/external-gateway/me/tasks')).body.items).toHaveLength(0);
+    expect((await u.api.call('get', `/external-gateway/me/tasks/${taskId}`)).status).toBe(404);
+    expect((await u.api.call('post', `/external-gateway/me/tasks/${taskId}/submit`, { note: 'No assignment' })).status).toBe(404);
   });
 
   it('a supplier viewer reads only: no submit, no internal route at all', async () => {

@@ -117,6 +117,7 @@ import { FileSourcesSettingsController } from './file-sources-settings.controlle
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
 import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
 
+import { ContractorsPortalSettingsController } from './contractors-portal.controller';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
@@ -153,5 +154,5 @@ export const SETTINGS_CONTROLLERS = [
   WikiSettingsController, SiteMergeController, BoardPackSettingsController, ReportSettingsInsightsController,
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
-  SsoSettingsController, M365SsoController, SamlAdminController,
+  SsoSettingsController, M365SsoController, SamlAdminController, ContractorsPortalSettingsController,
 ];
