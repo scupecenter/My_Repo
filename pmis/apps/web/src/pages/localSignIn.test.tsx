@@ -894,10 +894,11 @@ describe('hybrid mode list', () => {
       'POST /settings/integrations/external/google-meet/oauth/start', 'POST /settings/integrations/external/google-meet/sync',
       'GET /settings/integrations/external/google-meet/imported', 'GET /settings/connect-policies',
       'PUT /settings/connect-policies', 'GET /integrations/google-meet/oauth/callback',
-      'POST /integrations/oauth/callback', 'GET /integrations/oauth/callback', 'POST /integrations/teams/webhook',
+      'POST /integrations/oauth/callback', 'GET /integrations/oauth/callback', 'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test-message', 'POST /settings/integrations/external/slack/test-connection', 'GET /settings/integrations/external/slack/channels', 'POST /settings/integrations/external/slack/oauth/authorization', 'POST /settings/integrations/external/slack/deliveries', 'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events', 'POST /integrations/slack/interactions', 'POST /integrations/slack/commands', 'GET /integrations/slack/oauth/callback',
+      'POST /integrations/teams/webhook',
       'POST /settings/integrations/external/jira/sync-runs', 'GET /settings/integrations/external/jira/sync-runs', 'POST /settings/integrations/external/jira/test-connection', 'DELETE /settings/integrations/external/jira/connection', 'GET /settings/integrations/external/jira/import-template', 'POST /settings/integrations/external/jira/imports', 'GET /settings/integrations/external/jira/webhook-registrations', 'POST /settings/integrations/external/jira/webhook-registrations', 'DELETE /settings/integrations/external/jira/webhook-registrations/:id', 'POST /integrations/jira/webhook',
       'GET /integrations/teams/webhook',
-      'POST /settings/integrations/external/slack/notify', 'POST /settings/integrations/external/slack/test-message', 'POST /settings/integrations/external/slack/test-connection', 'GET /settings/integrations/external/slack/channels', 'POST /settings/integrations/external/slack/oauth/authorization', 'POST /settings/integrations/external/slack/deliveries', 'GET /settings/integrations/external/slack/messages', 'POST /integrations/slack/events', 'POST /integrations/slack/interactions', 'POST /integrations/slack/commands', 'GET /integrations/slack/oauth/callback',
+      'GET /integrations/slack/oauth/callback',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'GET /scim/v2/ServiceProviderConfig', 'GET /scim/v2/ResourceTypes', 'GET /scim/v2/Schemas',
@@ -1221,4 +1222,3 @@ describe('Users & Roles tabs', () => {
     expect(firstPeopleTab(me(['sites']))).toBeNull();
   });
 });
-
