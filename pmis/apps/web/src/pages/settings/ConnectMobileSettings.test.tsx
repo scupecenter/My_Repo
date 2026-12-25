@@ -17,7 +17,7 @@ describe('Connect Mobile settings', () => {
     await signIn('pm');
     render();
     expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
-    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance', 'branding', 'release']) {
+    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'interfaces', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance', 'branding', 'release']) {
       expect(screen.getByTestId(`cmset-section-${section}`)).toBeInTheDocument();
     }
     // Off by default: the app, external channels, location tracking, bearer scope.
@@ -72,6 +72,25 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-release-marketplace-androidState')).toHaveValue('test');
     expect(screen.getByTestId('cmset-f-release-marketplace-iosState')).toHaveValue('built');
     expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');
+    // Role interfaces (decision 557): all four off by default, start routes per role.
+    for (const role of ['field', 'contractor', 'reviewer', 'executive']) {
+      expect(screen.getByTestId(`cmset-f-interfaces-${role}-enabled`)).not.toBeChecked();
+    }
+    expect(screen.getByTestId('cmset-f-interfaces-field-startRoute')).toHaveValue('/field');
+    expect(screen.getByTestId('cmset-f-interfaces-contractor-startRoute')).toHaveValue('/portal');
+    expect(screen.getByTestId('cmset-f-interfaces-reviewer-startRoute')).toHaveValue('/approvals');
+    expect(screen.getByTestId('cmset-f-interfaces-executive-startRoute')).toHaveValue('/dashboard');
+    expect(screen.getByTestId('cmset-f-interfaces-field-tabOrder')).toHaveValue('field, my_work, sites, inbox');
+    expect(screen.getByTestId('cmset-f-interfaces-executive-executivePulse')).toBeChecked();
+    // Higher-role data is locked off on every lower interface.
+    for (const role of ['field', 'contractor', 'reviewer']) {
+      expect(screen.getByTestId(`cmset-f-interfaces-${role}-executivePulse`)).not.toBeChecked();
+      expect(screen.getByTestId(`cmset-f-interfaces-${role}-executivePulse`)).toBeDisabled();
+    }
+    expect(screen.getByTestId('cmset-f-interfaces-field-geofenceQcEnabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-interfaces-field-offlineEnabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-interfaces-reviewer-offlineEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-interfaces-reviewer-offlineEnabled')).toBeDisabled();
     expect(screen.getByTestId('cmset-f-attendance-enabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-attendance-offSiteClockEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-attendance-radiusM')).toHaveValue(50);
