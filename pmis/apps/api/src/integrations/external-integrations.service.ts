@@ -27,7 +27,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
@@ -430,7 +430,7 @@ function withoutJiraActivationProof(config: Json): Json {
 
 /** Jira credentials from the sealed secret: the envelope {api_token, webhook_secret},
  *  or a legacy plain API token (pre-envelope rows keep working unchanged). */
-export function jiraSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
+function jiraSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
   if (!raw) return { apiToken: '', webhookSecret: '' };
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -448,7 +448,7 @@ export function jiraSecrets(raw: string | null): { apiToken: string; webhookSecr
 
 /** REST API v3 auth: Basic email:api_token for Jira Cloud when auth_email is set,
  *  otherwise the Bearer personal access token (Data Center). */
-export function jiraAuthHeader(config: Json, rawSecret: string | null): string {
+function jiraAuthHeader(config: Json, rawSecret: string | null): string {
   const { apiToken } = jiraSecrets(rawSecret);
   const email = typeof config.auth_email === 'string' ? config.auth_email.trim() : '';
   return email ? `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}` : `Bearer ${apiToken}`;
@@ -456,7 +456,7 @@ export function jiraAuthHeader(config: Json, rawSecret: string | null): string {
 
 /** Verifies a native Jira webhook delivery: X-Hub-Signature is sha256=<HMAC-SHA256
  *  of the raw body with the webhook secret> (Jira Cloud dynamic webhooks). */
-export function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffer | undefined,
+function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffer | undefined,
   signature: string | undefined): boolean {
   if (!webhookSecret) return false;
   const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
@@ -468,7 +468,7 @@ export function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffe
 /** Translates one native Jira webhook payload (webhookEvent + issue{key,fields} +
  *  changelog) into the sync-inbound shape, through the stored type/status maps.
  *  Returns null when the payload carries no issue identity. */
-export function parseJiraWebhook(body: Json, config: Json): Json | null {
+function parseJiraWebhook(body: Json, config: Json): Json | null {
   const issue = (body.issue as Json) ?? {};
   const fields = (issue.fields as Json) ?? {};
   const externalKey = typeof issue.key === 'string' ? issue.key : '';

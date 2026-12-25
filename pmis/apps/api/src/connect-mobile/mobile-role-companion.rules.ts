@@ -217,7 +217,7 @@ export function withinQcGeofence(input: {
  * conflict, lock). Delivery, retry and DLQ stay with the existing Outbox
  * engine; the dedupe key makes re-emission safe.
  */
-export const MOBILE_COMPANION_EVENTS = [
+const MOBILE_COMPANION_EVENTS = [
   'mobile.interface.routed',
   'mobile.offline.applied',
   'mobile.offline.conflict',
@@ -264,7 +264,7 @@ export function sanitizePushPayload(payload: Record<string, unknown>): {
 }
 
 /** The settings-contract key carrying each server-resolved interface. */
-export const MOBILE_INTERFACE_SETTINGS_KEY: Readonly<
+const MOBILE_INTERFACE_SETTINGS_KEY: Readonly<
   Record<MobileInterfaceId, string>
 > = {
   field_internal: 'field',
