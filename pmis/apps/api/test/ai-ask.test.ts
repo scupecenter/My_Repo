@@ -298,7 +298,7 @@ describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () =
       ],
       context: { surface: 'global', project_id: projectA, selection: [], filters: {} },
     });
-    expect(scoped.status).toBe(200);
+    expect(scoped.status, JSON.stringify(scoped.body)).toBe(200);
     const scopedIds = (scoped.body as { sources: { id: string }[] }).sources.map((x) => x.id);
     expect(scopedIds).toEqual([recA]);
 

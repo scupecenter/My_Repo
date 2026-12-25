@@ -9,6 +9,8 @@ describe('IBM Plex weights', () => {
     const w = new Set([...css.matchAll(/font-weight:(\d+)/g)].map((m) => m[1]));
     expect([...w].sort()).toEqual(['400', '600', '700']);
     const cfg = readFileSync(join(__dirname, 'index.css'), 'utf8');
+    // 148: medium is 400 on purpose (no Arabic 500 face), documented at the definition
+    expect(cfg).toContain('font-medium is');
     expect(cfg).toMatch(/--font-weight-medium: 400;/);
     expect(cfg).toMatch(/--font-weight-semibold: 600;/);
   });

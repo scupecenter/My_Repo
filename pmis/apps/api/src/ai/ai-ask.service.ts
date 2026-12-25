@@ -533,12 +533,16 @@ export class AiAskService {
       { door: "ai-ask", preReadRecords: records, promptExtras },
     );
     const answerText = answer.text;
+    // A deterministic/no-record answer has no ai_calls row: its engine id
+    // ('ask-none') is not a call uuid and must never reach the turn append
+    // or the bundle request id as one.
+    const callId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(answer.id) ? answer.id : null;
     const readRecords = answer.records_read as AiRecordView[];
     // Item 81: verify citations against exactly the records read for this run,
     // persist cited_records/review flag linked to the run + audit, and block
     // the answer in reject mode. Inert (null) while the flag is OFF.
-    const verdict81 = this.registry81 && answer.engine === "ai"
-      ? await this.registry81.verifyAnswer(null, answer.id, answerText,
+    const verdict81 = this.registry81 && answer.engine === "ai" && callId
+      ? await this.registry81.verifyAnswer(null, callId, answerText,
           readRecords.map((x) => ({ kind: x.kind, id: x.id, display: x.display })))
       : null;
     this.registry81?.assertDeliverable(verdict81);
@@ -551,20 +555,20 @@ export class AiAskService {
         await this.setState(session.id, { ...(context ? { context } : {}), ...(b.clarification_answer ? { clarification_answer: b.clarification_answer } : {}) });
       }
       await this.db.tx.$queryRaw(
-        Prisma.sql`SELECT ai_ask_turn_append(${session.id}::uuid, ${redactText(b.question, redact)}::text, ${redactText(answerText, redact)}::text, ${JSON.stringify(sources)}::jsonb, ${answer.id}::uuid) AS seq`,
+        Prisma.sql`SELECT ai_ask_turn_append(${session.id}::uuid, ${redactText(b.question, redact)}::text, ${redactText(answerText, redact)}::text, ${JSON.stringify(sources)}::jsonb, ${callId}::uuid) AS seq`,
       );
       const fresh = await this.getSession(session.id);
       Object.assign(state, fresh.state ?? {});
     }
     return {
-      id: answer.engine === "ai" ? answer.id : null,
+      id: callId,
       text: answerText,
       can_execute: false,
       portfolio_id: answer.portfolio_id,
       sources,
       ...(verdict81 ? { citations81: verdict81 } : {}),
       bundle: buildBundle({
-        requestId: answer.engine === "ai" ? answer.id : null, answer: answerText,
+        requestId: callId, answer: answerText,
         records: readRecords, context, state, limit: max_records, semantic: !!b.semantic,
         clarification: null, proposalsEnabled: mem.proposals_enabled !== false, hasSession: !!session,
       }),

@@ -38,7 +38,7 @@ describe('Workflow Studio', () => {
     expect(screen.getByTestId('studio-lockpanel')).toBeInTheDocument();
     expect(screen.getByTestId('studio-tree-title')).toHaveTextContent('WORKFLOW, VERSION 2 (DRAFT)');
     expect(screen.getByTestId('studio-tree-counts')).toHaveTextContent('2 milestones, 5 tasks, 1 gates');
-    expect(screen.getByTestId('studio-pending')).toHaveTextContent('0 pending changes');
+    expect(screen.getByTestId('studio-pending')).toHaveTextContent('No pending changes');
     expect(screen.getByTestId('studio-gate-G1')).toBeInTheDocument();
     expect(screen.getByTestId('studio-frozen-banner')).toHaveTextContent(/locked until/i);
   }, 60_000);
