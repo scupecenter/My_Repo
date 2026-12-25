@@ -38,7 +38,8 @@ const off = () => problem(403, 'action_forbidden', 'QR labels are switched off i
 export const qrHandlers = [
   http.get(`${B}/qr-labels`, () => {
     const g = guard(); if (g) return g;
-    const { version, updated_at, updated_by, ...v } = setting;
+    const v = { ...setting } as Record<string, unknown>;
+    delete v.version; delete v.updated_at; delete v.updated_by;
     return HttpResponse.json(v);
   }),
   http.get(`${B}/settings/qr-labels`, () => {

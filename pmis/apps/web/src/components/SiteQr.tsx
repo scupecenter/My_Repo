@@ -20,14 +20,14 @@ const siteLink = (siteId: string, origin = window.location.origin) => `${origin}
 export function SiteQrButton({ site }: { site: SiteQrSite }) {
   const { t } = useTranslation();
   const qr = useQrLabelsView();
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   // 99968: with QR labels on, the site label is the opaque-token label (rotate/revoke,
   // scan log); off, the legacy sheet below is unchanged.
   if (qr.data?.enabled && qr.data.entities.includes('site')) {
     return <QrLabelButton entityType="site" entityId={site.id} code={site.site_code} />;
   }
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [failed, setFailed] = useState(false);
   const url = siteLink(site.id);
   const copy = async () => {
     try { await navigator.clipboard.writeText(url); setCopied(true); setFailed(false); } catch { setFailed(true); }
