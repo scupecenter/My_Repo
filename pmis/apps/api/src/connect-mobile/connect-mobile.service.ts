@@ -20,6 +20,18 @@ import {
 import { MobilePushService } from './mobile-push.service';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
+import {
+  admitOfflineEntry,
+  interfaceForPrincipal,
+  narrowInterfacesForPrincipal,
+  type MobileCompanionEvent,
+  type MobilePrincipal,
+} from './mobile-role-companion.rules';
+import {
+  emitMobileOutbox,
+  mobileSyncOutboxEvent,
+  mobileSyncRecordId,
+} from './mobile-outbox';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -29,6 +41,32 @@ import { classifyBuildToken } from '../security-completion/build-dispatch-policy
 // location tracking and the bearer-token write scope are off by default. Locked invariants (wrapper, approvals
 // online-only, push payloads IDs-only, central notifications unit topics, iOS IPA) are literals here, so a save
 // cannot weaken them. Unknown keys are refused, never silently dropped.
+
+/** One role interface of the contract: tab order and start route are confined to the role's own tabs. */
+const MOBILE_TAB_ROUTES: Record<string, string> = {
+  field: '/field', my_work: '/my-work', sites: '/sites', inbox: '/inbox', approvals: '/approvals',
+  dashboard: '/dashboard', steering_committee: '/steering-committee', portal: '/portal',
+  connect: '/connect/chat', attendance: '/attendance',
+};
+function mobileRoleInterface(
+  role: 'field' | 'contractor' | 'reviewer' | 'executive',
+  tabs: readonly string[],
+  defaults: { enabled: boolean; tabOrder: string[]; startRoute: string; executivePulse: boolean; geofenceQcEnabled: boolean; offlineEnabled: boolean },
+) {
+  return z.object({
+    enabled: z.boolean(),
+    tabOrder: z.array(z.enum(tabs as [string, ...string[]])).min(1).max(tabs.length)
+      .refine((v) => new Set(v).size === v.length, 'tab order must not repeat a tab'),
+    startRoute: z.enum(tabs.map((t) => MOBILE_TAB_ROUTES[t]) as [string, ...string[]]),
+    // Higher-role data is refused, never stored: the Executive Pulse
+    // belongs to the executive interface only, and approvals deciding /
+    // the live pulse are online-only, so reviewer and executive can
+    // never be given an offline queue (items 105, 114).
+    executivePulse: role === 'executive' ? z.boolean() : z.literal(false),
+    geofenceQcEnabled: z.boolean(),
+    offlineEnabled: role === 'reviewer' || role === 'executive' ? z.literal(false) : z.boolean(),
+  }).strict().default(defaults as never);
+}
 
 const settingsContract = z.object({
   enabled: z.boolean(),
@@ -111,6 +149,34 @@ const settingsContract = z.object({
     knowledgeEnabled: z.boolean(),
     weatherEnabled: z.boolean(),
   }).strict(),
+  // Role-aware companion interfaces (Master decision 557, items 104-117): the
+  // same roles, fields and defaults as the settings contract in
+  // apps/connectmobile/src/settings.ts and apps/web/src/api/connectMobile.ts.
+  // Optional with defaults so a stored value from before this section still
+  // saves; every interface stays off until an admin enables it.
+  interfaces: z.object({
+    field: mobileRoleInterface('field', ['field', 'my_work', 'sites', 'inbox', 'connect', 'attendance'], {
+      enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field',
+      executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true,
+    }),
+    contractor: mobileRoleInterface('contractor', ['portal', 'sites', 'inbox'], {
+      enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal',
+      executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false,
+    }),
+    reviewer: mobileRoleInterface('reviewer', ['approvals', 'inbox', 'my_work', 'dashboard', 'sites'], {
+      enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals',
+      executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false,
+    }),
+    executive: mobileRoleInterface('executive', ['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'], {
+      enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard',
+      executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false,
+    }),
+  }).strict().default({
+    field: { enabled: false, tabOrder: ['field', 'my_work', 'sites', 'inbox'], startRoute: '/field', executivePulse: false, geofenceQcEnabled: true, offlineEnabled: true },
+    contractor: { enabled: false, tabOrder: ['portal', 'sites', 'inbox'], startRoute: '/portal', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+    reviewer: { enabled: false, tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'], startRoute: '/approvals', executivePulse: false, geofenceQcEnabled: false, offlineEnabled: false },
+    executive: { enabled: false, tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'], startRoute: '/dashboard', executivePulse: true, geofenceQcEnabled: false, offlineEnabled: false },
+  }),
   server: z.object({
     productionUrl: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/[^\s/]+$/.test(v), 'https origin only'),
     apiPath: z.string().trim().max(100).regex(/^\/[A-Za-z0-9._~/-]*$/),
@@ -393,6 +459,137 @@ export class ConnectMobileService {
     }
   }
 
+  /**
+   * The narrow read every signed-in person (guest contractor included) may
+   * make to learn which role interface, tabs and start route apply to them:
+   * only the switches the shell enforces, never the release/signing/push-key
+   * metadata the full settings state carries. Defaults mirror the contract
+   * (all interfaces off) when nothing is stored yet.
+   */
+  async interfaceState(auth: AuthContext): Promise<Record<string, unknown>> {
+    const state = await this.featuresState();
+    const settings = (state.settings ?? {}) as Record<string, unknown>;
+    const section = (name: string): Record<string, unknown> => {
+      const v = settings[name];
+      return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+    };
+    const principal = await this.resolveMobilePrincipal(auth);
+    const interfaceId = interfaceForPrincipal(principal);
+    const result: Record<string, unknown> = {
+      enabled: settings.enabled === true || state.enabled === true,
+      kill_switch: settings.killSwitch === true,
+      // The server decides the employee's interface (items 105, 113)
+      // from the active role assignments it reads itself -- guest and
+      // external principals to the isolated contractor interface, staff
+      // to the most restrictive interface their roles allow, a revoked
+      // or unassigned principal to none. The shell only renders this
+      // decision; it never widens it.
+      interface: interfaceId,
+      locked:
+        settings.killSwitch === true || principal.revoked,
+      // Enforcement, not hiding: the answer carries the resolved
+      // interface's configuration only, so a field employee is refused
+      // the reviewer/executive configuration and a guest every staff
+      // configuration, whatever the client asks for.
+      interfaces: narrowInterfacesForPrincipal(
+        section('interfaces'),
+        interfaceId,
+      ),
+      employee: section('employee'),
+      connect: section('connect'),
+      notifications: { pushEnabled: section('notifications').pushEnabled === true },
+      offline: { enabled: section('offline').enabled !== false },
+      attendance: { enabled: section('attendance').enabled === true },
+    };
+    // Item 115 emission: one routed event per session while the module
+    // is on, one locked event per session under the kill switch; the
+    // outbox dedupe key makes repeat reads create nothing. While the
+    // module or the automation switches are off nothing is queued.
+    if (result.locked === true) {
+      await this.emitMobile('mobile.session.locked', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+    } else if (result.enabled === true) {
+      await this.emitMobile('mobile.interface.routed', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+    }
+    return result;
+  }
+
+  /**
+   * The mobile principal the authenticated session itself proves: guest
+   * and external-channel accounts are the isolated contractor identity,
+   * an ended guest or a suspended/disabled account is revoked.
+   */
+  private mobilePrincipal(
+    auth: AuthContext,
+    roles: readonly string[] = [],
+  ): MobilePrincipal {
+    const external = !!auth.state.guest || auth.state.externalGuest;
+    return {
+      userId: auth.user.id,
+      roles: external ? ['CONTRACTOR_TEAM_LEADER'] : roles,
+      companyId: null,
+      assignedRecordIds: [],
+      revoked:
+        auth.state.guest?.ended === true ||
+        auth.user.status === 'suspended' ||
+        auth.user.status === 'disabled',
+      companySuspended: false,
+      isSystemAdmin: auth.state.isAdmin,
+    };
+  }
+
+  /**
+   * The staff principal with the role codes the server itself reads
+   * from the caller's active assignments (valid now, the same window
+   * /me uses), inside the request transaction so row security applies
+   * beneath. Client-supplied role claims are never read: a tampered
+   * shell cannot promote a field employee to reviewer or executive.
+   */
+  private async resolveMobilePrincipal(
+    auth: AuthContext,
+  ): Promise<MobilePrincipal> {
+    const base = this.mobilePrincipal(auth);
+    // A pending-assignment account holds no interface yet, whatever a
+    // scheduled assignment will later grant it.
+    if (base.revoked || base.roles.length > 0 || auth.state.pending) {
+      return base;
+    }
+    const rows = await this.db.rows<{ roles: string[] | null }>(Prisma.sql`
+      SELECT ARRAY(
+        SELECT DISTINCT upper(r.code)
+        FROM public.user_role_assignments a
+        JOIN public.roles r ON r.id = a.role_id
+        WHERE a.user_id = ${auth.user.id}::uuid
+          AND a.valid_from <= now()
+          AND (a.valid_to IS NULL OR a.valid_to > now())
+        ORDER BY 1
+      ) AS roles`);
+    return this.mobilePrincipal(auth, rows[0]?.roles ?? []);
+  }
+
+  /**
+   * One companion event into the existing automation Outbox
+   * (automation_emit_event), inside this request transaction behind a
+   * savepoint so an intake refusal never poisons the door. IDs only;
+   * off until the automation.orchestration switches are activated.
+   */
+  private async emitMobile(
+    event: MobileCompanionEvent,
+    recordId: string,
+    idempotencyKey: string,
+    ids: Record<string, unknown>,
+  ): Promise<void> {
+    await emitMobileOutbox(async (e) => {
+      const rows = await this.db.guardedRows<{ r: unknown }>(Prisma.sql`
+        SELECT automation_emit_event(${e.source}::text, ${e.event}::text,
+          ${JSON.stringify(e.subject)}::jsonb, ${e.dedupeKey}::text) AS r`);
+      return rows[0]?.r;
+    }, event, recordId, idempotencyKey, ids);
+  }
+
   async setFeatures(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(featuresBody, raw);
     const etag = parseIfMatch(ifMatch);
@@ -499,12 +696,69 @@ export class ConnectMobileService {
   /** The queued offline actions, in the order sent. Each answer is the ledger row: done, or attention with a reason. */
   async syncActions(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.bearerGate(auth);
+    // The server resolves the principal from the caller's active role
+    // assignments itself (items 105, 113); a role claimed by the client
+    // in the body, query or headers is never read, so a tampered shell
+    // cannot widen a field employee into a higher interface here.
+    const principal = await this.resolveMobilePrincipal(auth);
+    // Item 108 lock: a revoked principal (ended guest, suspended or
+    // disabled account) applies nothing from the offline queue; the
+    // queued work stays on the device, locked, never sent or approved.
+    if (principal.revoked) {
+      await this.emitMobile('mobile.session.locked', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'This account is locked for Connect Mobile sync.',
+      });
+    }
     const b = parse(syncBody, raw);
     const items: Record<string, unknown>[] = [];
     for (const a of b.actions) {
-      items.push(await this.call<Record<string, unknown>>(Prisma.sql`
+      // Record enforcement at the one mobile write door (items 108,
+      // 113): every queued action is admitted by the server-side rules
+      // before the database ledger sees it. The record scope is derived
+      // here, never claimed by the client: the sync kinds touch only
+      // the actor's own notification/device rows (the database door
+      // scopes them to the actor) or apply nothing (online-only and
+      // unknown kinds), so the record is personal (companyId null) and
+      // no work order is closed by it. A principal the server resolved
+      // to no mobile interface -- no recognised role, or a pending
+      // assignment -- is refused outright, higher-role data included.
+      // Replay protection stays with the ledger's unique
+      // (user, client_action_id) row, which answers a resent queue
+      // with the first answer instead of applying it twice.
+      const admission = admitOfflineEntry({
+        principal,
+        record: {
+          id: mobileSyncRecordId(a),
+          companyId: null,
+          workOrderClosed: false,
+        },
+        idempotencyKey: a.id,
+        appliedKeys: new Set<string>(),
+      });
+      if (!admission.allowed) {
+        throw new ProblemException(403, 'action_forbidden', {
+          detail:
+            'This account has no Connect Mobile role interface for sync.',
+        });
+      }
+      const item = await this.call<Record<string, unknown>>(Prisma.sql`
         SELECT mobile_sync_action(${a.id}::text, ${a.kind}::text, ${a.group_id ?? null}::text,
-          ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`));
+          ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`);
+      items.push(item);
+      // Item 115: the answered action emits applied/conflict (or
+      // approval.decided for a done approval) with the client action
+      // id as the idempotency key, so a replayed queue dedupes in the
+      // Outbox to the one row of the first answer.
+      const event = mobileSyncOutboxEvent(a.kind, item.state);
+      if (event) {
+        const recordId = mobileSyncRecordId(a);
+        await this.emitMobile(event, recordId, a.id, {
+          user_id: auth.user.id, action_id: a.id, record_id: recordId,
+        });
+      }
     }
     return { items };
   }
@@ -1068,6 +1322,13 @@ export class ConnectMobileService {
       Prisma.sql`SELECT mobile_my_push_devices_for_test() AS r`);
     const out = await this.push.sendTest(r.items ?? []);
     const sent = out.apns.sent + out.fcm.sent;
+    if (sent > 0) {
+      // Item 115: one push.alerted per admin session for the test
+      // alert; the real notification alerts emit from the sender.
+      await this.emitMobile('mobile.push.alerted', auth.user.id, auth.session.id, {
+        user_id: auth.user.id, session_id: auth.session.id,
+      });
+    }
     return { ok: sent > 0, apns: out.apns, fcm: out.fcm, checked_at: new Date().toISOString() };
   }
 

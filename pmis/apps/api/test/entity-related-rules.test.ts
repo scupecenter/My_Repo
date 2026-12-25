@@ -73,4 +73,73 @@ describe('relationship and trigger impact', () => {
     const card = crossControlCard([{ depth: 1, nodes: [node('a'), n('b', 'pmo-baseline'), n('r', 'pmo-risk'), n('al', 'pmo-allocation'), n('c', 'change-requests')] }]);
     expect([card.baseline.length, card.risk.length, card.allocation.length, card.change.length, card.approval_required]).toEqual([1, 1, 1, 1, true]);
   });
+  it('Cross-Control card names a missing source explicitly and keeps approval required (item 30)', () => {
+    const n = (key: string, rk: string): ImpactNode => ({ key, kind: 'register', id: key, title: key, register_key: rk, href: null });
+    const card = crossControlCard([{ depth: 1, nodes: [node('a'), n('b', 'pmo-baseline')] }]);
+    expect(card.sources.baseline.state).toBe('present');
+    expect(card.sources.risk.state).toBe('missing');
+    expect(card.sources.allocation.state).toBe('missing');
+    expect(card.missing_sources).toEqual(['risk', 'allocation']);
+    expect(card.approval_required).toBe(true);
+    expect(card.summary).toContain('missing source(s): risk, allocation');
+    const empty = crossControlCard([]);
+    expect(empty.missing_sources).toEqual(['baseline', 'risk', 'allocation']);
+    expect(empty.approval_required).toBe(true);
+  });
+
+});
+
+describe('Cross-Control Change Impact acceptance (item 30, 6/6)', () => {
+  const n = (key: string, rk: string | null, title = key): ImpactNode =>
+    ({ key, kind: 'register', id: key, title, register_key: rk, href: null });
+  const anchor = n('a', null);
+  it('1/6 all three sources present: no missing source, counts exact', () => {
+    const card = crossControlCard([{ depth: 1, nodes: [anchor, n('b', 'pmo-baseline'), n('r', 'pmo-risk'), n('al', 'pmo-allocation')] }]);
+    expect(card.missing_sources).toEqual([]);
+    expect(card.counts).toEqual({ baseline: 1, risk: 1, allocation: 1, change: 0, total: 3 });
+    expect(card.sources.baseline.state).toBe('present');
+    expect(card.complete).toBe(true); expect(card.truncated).toBe(false);
+  });
+  it('2/6 a missing source is explicit, never a silent zero, approval stays required', () => {
+    const card = crossControlCard([{ depth: 1, nodes: [anchor, n('r', 'risks')] }]);
+    expect(card.missing_sources).toEqual(['baseline', 'allocation']);
+    expect(card.sources.baseline).toEqual({ state: 'missing', nodes: [] });
+    expect(card.complete).toBe(false);
+    expect(card.approval_required).toBe(true);
+  });
+  it('3/6 the same node reached by many paths is counted once', () => {
+    const b = n('b', 'baseline');
+    const card = crossControlCard([
+      { depth: 1, nodes: [anchor, b] },
+      { depth: 2, nodes: [anchor, n('x', 'procurement'), b] },
+    ]);
+    expect(card.baseline).toHaveLength(1);
+    expect(card.counts.total).toBe(2);
+  });
+  it('4/6 the anchor itself never appears on its own card', () => {
+    const card = crossControlCard([{ depth: 1, nodes: [n('a', 'pmo-baseline'), n('r', 'pmo-risk')] }]);
+    expect(card.baseline).toEqual([]);
+    expect(card.missing_sources).toContain('baseline');
+  });
+  it('5/6 register_key decides; a foreign register title cannot fake a source', () => {
+    const card = crossControlCard([{ depth: 1, nodes: [anchor,
+      n('p', 'procurement', 'risk baseline allocation'), n('e', 'finance', 'exchange rate')] }]);
+    expect(card.counts).toEqual({ baseline: 0, risk: 0, allocation: 0, change: 0, total: 2 });
+    const titled = crossControlCard([{ depth: 1, nodes: [anchor, n('t', null, 'Schedule baseline')] }]);
+    expect(titled.baseline).toHaveLength(1);
+    const ambiguous = crossControlCard([{ depth: 1, nodes: [anchor, n('u', null, 'Risk cost allocation')] }]);
+    expect(ambiguous.counts.baseline + ambiguous.counts.risk + ambiguous.counts.allocation).toBe(1);
+    expect(ambiguous.complete).toBe(false);
+  });
+  it('6/6 change nodes are named and the summary states counts before approval', () => {
+    const card = crossControlCard([{ depth: 1, nodes: [anchor, n('c', 'change-requests'), n('b', 'cost-baseline')] }]);
+    expect(card.change.map((x) => x.key)).toEqual(['c']);
+    expect(card.summary).toContain('Baseline 1, risk 0, allocation 0');
+    expect(card.summary).toContain('approval required before Change Request approval');
+    const capped = crossControlCard([{ depth: 1, nodes: [anchor, n('b', 'pmo-baseline'), n('r', 'pmo-risk'), n('al', 'pmo-allocation')] }], { truncated: true });
+    expect(capped.missing_sources).toEqual([]);
+    expect(capped.complete).toBe(false); expect(capped.truncated).toBe(true);
+    expect(capped.approval_required).toBe(true);
+    expect(capped.summary).toContain('impact paths capped, card incomplete');
+  });
 });
