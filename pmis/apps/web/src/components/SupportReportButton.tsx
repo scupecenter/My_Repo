@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { LifeBuoy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -10,6 +12,15 @@ import { useSupportConfig } from '@/api/supportCentre';
  * so the ticket starts with where the problem happened.
  */
 export function SupportReportButton({ testid = 'support-report' }: { testid?: string }) {
+  // Error screens can render outside the QueryClientProvider (a lazy chunk
+  // failure before the shell mounts); the report button is optional there and
+  // must never take the error state down with it.
+  const qc = useContext(QueryClientContext);
+  if (!qc) return null;
+  return <SupportReportButtonInner testid={testid} />;
+}
+
+function SupportReportButtonInner({ testid }: { testid: string }) {
   const { t } = useTranslation();
   const q = useSupportConfig();
   if (!q.data?.ticketing_enabled || !q.data.can_open_ticket) return null;

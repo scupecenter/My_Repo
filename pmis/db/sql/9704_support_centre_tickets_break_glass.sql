@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
   state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','sent','acknowledged','in_progress','resolved','closed')),
   reporter_id uuid NOT NULL,
   delivery_mode text NOT NULL DEFAULT 'email' CHECK (delivery_mode IN ('email','webhook','airgapped_file','multi')),
-  include_diagnostics boolean NOT NULL DEFAULT true,
+  include_diagnostics boolean NOT NULL DEFAULT false,
   diagnostics jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -125,7 +125,7 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('support.delivery_mode', '"email"'::jsonb, 'Ticket delivery: email (default), webhook, airgapped_file or multi.', now()),
   ('support.webhook_url', '""'::jsonb, 'HTTPS webhook URL for ticket delivery (HMAC-signed).', now()),
   ('support.allowed_roles_to_open_ticket', '[]'::jsonb, 'Role codes allowed to open a support ticket. Empty means System Admin only.', now()),
-  ('support.include_diagnostics_default', 'true'::jsonb, 'Include the redacted diagnostics bundle by default (previewed before sending).', now()),
+  ('support.include_diagnostics_default', 'false'::jsonb, 'Include the redacted diagnostics bundle by default (previewed before sending).', now()),
   ('support.max_attachment_mb', '10'::jsonb, 'Maximum support-ticket attachment size in MB.', now()),
   ('support.redact_extra_patterns', '[]'::jsonb, 'Extra regex patterns redacted from diagnostics before preview/send.', now()),
   ('support.break_glass_enabled', 'false'::jsonb, 'Temporary break-glass support access switch. Off by default.', now()),
@@ -146,7 +146,7 @@ INSERT INTO public.settings_registry
   ('support.delivery_mode', 'support', 'text', '"email"'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Ticket delivery: email (default), webhook, airgapped_file or multi.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"security/support-centre","label_en":"support.delivery_mode","label_ar":"support.delivery_mode"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.webhook_url', 'support', 'text', '""'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'HTTPS webhook URL for ticket delivery (HMAC-signed).', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"security/support-centre","label_en":"support.webhook_url","label_ar":"support.webhook_url"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.allowed_roles_to_open_ticket', 'support', 'array', '[]'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Role codes allowed to open a support ticket. Empty means System Admin only.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"array","section":"security/support-centre","label_en":"support.allowed_roles_to_open_ticket","label_ar":"support.allowed_roles_to_open_ticket"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
-  ('support.include_diagnostics_default', 'support', 'bool', 'true'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Include the redacted diagnostics bundle by default (previewed before sending).', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"security/support-centre","label_en":"support.include_diagnostics_default","label_ar":"support.include_diagnostics_default"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
+  ('support.include_diagnostics_default', 'support', 'bool', 'false'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Include the redacted diagnostics bundle by default (previewed before sending).', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"security/support-centre","label_en":"support.include_diagnostics_default","label_ar":"support.include_diagnostics_default"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.max_attachment_mb', 'support', 'int', '10'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Maximum support-ticket attachment size in MB.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"int","section":"security/support-centre","label_en":"support.max_attachment_mb","label_ar":"support.max_attachment_mb"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.redact_extra_patterns', 'support', 'array', '[]'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Extra regex patterns redacted from diagnostics before preview/send.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"array","section":"security/support-centre","label_en":"support.redact_extra_patterns","label_ar":"support.redact_extra_patterns"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.break_glass_enabled', 'support', 'bool', 'false'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Temporary break-glass support access switch. Off by default.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"security/support-centre","label_en":"support.break_glass_enabled","label_ar":"support.break_glass_enabled"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
@@ -203,7 +203,7 @@ BEGIN
     'emergency_note', coalesce(public.support_setting('support.emergency_note'), '""'::jsonb),
     'ticketing_enabled', coalesce((public.support_setting('support.ticketing_enabled'))::boolean, false),
     'delivery_mode', coalesce(public.support_setting('support.delivery_mode'), '"email"'::jsonb),
-    'include_diagnostics_default', coalesce((public.support_setting('support.include_diagnostics_default'))::boolean, true),
+    'include_diagnostics_default', coalesce((public.support_setting('support.include_diagnostics_default'))::boolean, false),
     'max_attachment_mb', coalesce((public.support_setting('support.max_attachment_mb'))::int, 10),
     'can_open_ticket', public.support_actor_may_open(),
     'is_system_admin', coalesce(public.app_actor_is_system_admin(), false));
@@ -246,7 +246,7 @@ BEGIN
   INSERT INTO public.support_tickets (ref, title, body, category, priority, reporter_id, delivery_mode, include_diagnostics, diagnostics)
   VALUES (v_ref, p_title, p_body, p_category, p_priority, public.app_actor(),
           coalesce(p_delivery_mode, (public.support_setting('support.delivery_mode')) #>> '{}', 'email'),
-          coalesce(p_include_diagnostics, true), CASE WHEN coalesce(p_include_diagnostics, true) THEN p_diagnostics END)
+          coalesce(p_include_diagnostics, false), CASE WHEN coalesce(p_include_diagnostics, false) THEN p_diagnostics END)
   RETURNING id INTO v_id;
   PERFORM public.support_emit('support.ticket_created', v_id, jsonb_build_object('ref', v_ref, 'priority', p_priority, 'category', p_category));
   PERFORM public.log_audit_write('support_ticket_created', 'support_ticket', v_id::text, NULL,
@@ -418,4 +418,33 @@ DO $$ BEGIN
     INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
     VALUES ('support_centre_applied', 'workflow', NULL, jsonb_build_object('migration', 9704), 'Support Centre, tickets and break-glass (migration 9704, items 124-129).');
   END IF;
+END $$;
+
+-- Data reset coverage (0152): support tickets and their attachments, deliveries
+-- and events are operational records deleted with the sites part (the
+-- support_cases precedent, 9965); break-glass grants are security evidence and
+-- the sealed webhook secret is configuration, both KEEP. The plan patch and
+-- the delete order (children before parents) are idempotent.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''support_tickets''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ', (''support_ticket_attachments'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_ticket_deliveries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_tickets'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_break_glass'', ''keep'', NULL, ''''''{}''''::text[]''), (''support_secrets'', ''keep'', NULL, ''''''{}''''::text[]'')');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0; marker text := '''baseline_entries'', ''baseline_versions'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''support_ticket_attachments''' IN def) = 0 THEN
+        EXECUTE replace(def, marker, '''support_ticket_attachments'', ''support_ticket_deliveries'', ''support_events'', ''support_tickets'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
 END $$;

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Support Centre + tickets + break-glass (items 124-129, migration 9704). */
-export interface SupportConfig {
+interface SupportConfig {
   company_name: string; company_email: string; company_phone: string; company_whatsapp: string;
   working_hours: string; portal_url: string; emergency_note: string;
   ticketing_enabled: boolean; delivery_mode: string; include_diagnostics_default: boolean;
@@ -15,7 +15,7 @@ export interface SupportTicket {
   attachments: { id: string; name: string; content_type: string; size_bytes: number; sha256: string; scan_state: string }[];
   deliveries: { id: string; channel: string; state: string; attempts: number; last_error: string | null }[];
 }
-export interface SupportAdminSettings { settings: Record<string, unknown>; webhook_secret_set: boolean }
+interface SupportAdminSettings { settings: Record<string, unknown>; webhook_secret_set: boolean }
 
 export const useSupportConfig = () => useQuery({ queryKey: ['support-config'], retry: false, staleTime: 60_000, queryFn: () => api.get<SupportConfig>('/support-centre/config') });
 export const useSupportTickets = () => useQuery({ queryKey: ['support-tickets'], retry: false, queryFn: () => api.get<{ items: SupportTicket[] }>('/support-centre/tickets').then((r) => r.items) });

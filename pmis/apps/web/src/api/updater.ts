@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** On-Prem Pull Updater (items 118-123, migration 9703). System Admin only; the host service outside the API applies updates. */
-export interface UpdaterRun { id: string; kind: string; state: string; from_version: string | null; to_version: string; source: string; detail: string | null; created_at: string; finished_at: string | null }
-export interface UpdaterState {
+/** On-Prem Pull Updater (items 118-123, migration 97031). System Admin only; the host service outside the API applies updates. */
+interface UpdaterRun { id: string; kind: string; state: string; from_version: string | null; to_version: string; source: string; detail: string | null; created_at: string; finished_at: string | null }
+interface UpdaterState {
   settings: Record<string, unknown>; report_token_set: boolean; runs: UpdaterRun[]; pending_events: number;
 }
-export interface UpdaterSettingsInput {
+interface UpdaterSettingsInput {
   mode: 'off' | 'manual_approve' | 'auto_in_window'; feed_url: string;
   maintenance_window: { days: number[]; start: string; end: string };
   require_backup: boolean; allow_airgapped_import: boolean; signing_public_key: string;

@@ -66,6 +66,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   // shared shells that register the guard for the pages using them (jscpd wave 3)
   'CompanyCodeList.tsx', 'DashSwitchSettings.tsx', 'RagSettingsShell.tsx', 'VersionedSelectSetting.tsx',
   'GlobalSettings.tsx', 'LinkPolicies.tsx', 'Ownership.tsx',
+  'SupportCentre.tsx', 'UpdaterSettings.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   'ExternalIntegrations.tsx',

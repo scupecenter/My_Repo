@@ -38,7 +38,7 @@ export function SupportCentre() {
   const admin = useSupportAdminSettings(cfg.data?.is_system_admin === true);
   const create = useCreateTicket(); const attach = useAttachTicket(); const send = useSendTicket();
   const transition = useTransitionTicket(); const preview = useDiagnosticsPreview(); const save = useSaveSupportSettings();
-  const [form, setForm] = useState({ title: '', body: params.get('from') ? `Screen: ${params.get('from')}\n` : '', category: 'incident', priority: 'P3', include_diagnostics: true });
+  const [form, setForm] = useState({ title: '', body: params.get('from') ? `Screen: ${params.get('from')}\n` : '', category: 'incident', priority: 'P3', include_diagnostics: false });
   const [diagPreview, setDiagPreview] = useState<string | null>(null);
   const [pending, setPending] = useState<{ kind: 'send' | 'transition' | 'save'; ticket?: SupportTicket; to?: string } | null>(null);
   const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
@@ -69,7 +69,7 @@ export function SupportCentre() {
             delivery_mode: String(sv('delivery_mode', 'email')), webhook_url: String(sv('webhook_url', '')),
             ...(draft?.webhook_secret ? { webhook_secret: String(draft.webhook_secret) } : {}),
             allowed_roles_to_open_ticket: sv('allowed_roles_to_open_ticket', []),
-            include_diagnostics_default: Boolean(sv('include_diagnostics_default', true)),
+            include_diagnostics_default: Boolean(sv('include_diagnostics_default', false)),
             max_attachment_mb: Number(sv('max_attachment_mb', 10)),
             redact_extra_patterns: sv('redact_extra_patterns', []),
             break_glass_enabled: Boolean(sv('break_glass_enabled', false)),
@@ -203,7 +203,7 @@ export function SupportCentre() {
               value={(sv('allowed_roles_to_open_ticket', []) as string[]).join(',')}
               onChange={(e) => setSv('allowed_roles_to_open_ticket', e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />
           </label>
-          <label className="flex items-center gap-2"><input type="checkbox" data-testid="support-set-diagnostics" checked={Boolean(sv('include_diagnostics_default', true))} onChange={(e) => setSv('include_diagnostics_default', e.target.checked)} />{t('supportcentre.set_include_diagnostics')}</label>
+          <label className="flex items-center gap-2"><input type="checkbox" data-testid="support-set-diagnostics" checked={Boolean(sv('include_diagnostics_default', false))} onChange={(e) => setSv('include_diagnostics_default', e.target.checked)} />{t('supportcentre.set_include_diagnostics')}</label>
           <label className="block">{t('supportcentre.set_max_attachment')}
             <input type="number" min={1} max={100} className="input ms-2 w-24" data-testid="support-set-max-attachment" value={Number(sv('max_attachment_mb', 10))} onChange={(e) => setSv('max_attachment_mb', Number(e.target.value))} />
           </label>

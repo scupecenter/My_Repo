@@ -166,3 +166,30 @@ DO $$ BEGIN
     VALUES ('onprem_pull_updater_applied', 'workflow', NULL, jsonb_build_object('migration', 97031), 'On-Prem Pull Updater (migration 97031, items 118-123).');
   END IF;
 END $$;
+
+-- Data reset coverage (0152): the updater run journal and its Outbox events are
+-- operational records deleted with the sites part (the installer_runs
+-- precedent, 9966), children before parents. Idempotent.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''updater_runs''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ', (''updater_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''updater_runs'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0; marker text := '''baseline_entries'', ''baseline_versions'',';
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    IF position(marker IN def) > 0 THEN
+      hit := hit + 1;
+      IF position('''updater_events''' IN def) = 0 THEN
+        EXECUTE replace(def, marker, '''updater_events'', ''updater_runs'', ' || marker);
+      END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found'; END IF;
+END $$;

@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Put, Res } from '@nestjs/
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
+import { downloadHeaders } from '../documents/naming';
 import { SupportCentreService } from './support-centre.service';
 
 /** Contract 0.15.9704 (migration 9704): Support Centre, tickets, break-glass. Ticket opening is role-gated in the database (403 otherwise). */
@@ -47,8 +48,7 @@ export class SupportCentreController {
   @Get('support-centre/tickets/:id/file')
   async file(@Param('id') id: string, @Res() res: Response): Promise<void> {
     const f = await this.svc.ticketFile(id);
-    res.setHeader('Content-Type', 'application/json');
-    res.setHeader('Content-Disposition', `attachment; filename="${f.filename}"`);
+    downloadHeaders(res, { name: f.filename, contentType: 'application/json' });
     res.send(f.content);
   }
 

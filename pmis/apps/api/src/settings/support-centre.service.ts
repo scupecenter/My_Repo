@@ -135,7 +135,7 @@ export class SupportCentreService {
     const b = parse(ticketBody, raw);
     const extra = (await this.setting('support.redact_extra_patterns')) as string[] | null;
     const patterns = Array.isArray(extra) ? extra : [];
-    const include = b.include_diagnostics ?? ((await this.setting('support.include_diagnostics_default')) !== false);
+    const include = b.include_diagnostics ?? ((await this.setting('support.include_diagnostics_default')) === true);
     const diagnostics = include ? redactDiagnostics(b.diagnostics ?? {}, patterns) : null;
     const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
       SELECT support_ticket_create(${b.title}::text, ${redactText(b.body, patterns)}::text, ${b.category}::text, ${b.priority}::text,
