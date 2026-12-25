@@ -8,8 +8,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock } from './types';
-
+import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
 export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
@@ -151,6 +150,27 @@ export const useSetSigninBlock = () => {
   const qc = useQueryClient();
   return useMutation<SigninBlock, ApiError, { version: number; enabled: boolean; text_en: string; text_ar: string; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/signin-block', { version, body }), onSettled: () => refresh(qc, 'signin-block', 'signin-block-public'),
+  });
+};
+/** SSO (migration 9632): Settings > Security > SSO (Microsoft 365 / Entra ID), off by default; secrets write-only. */
+export const useSsoSettings = () => useQuery({ queryKey: ['sso-settings'], queryFn: () => api.get<SsoSettings>('/settings/sso') });
+export const useSsoPublic = () => useQuery({ queryKey: ['sso-public'], queryFn: () => api.get<SsoPublic>('/settings/sso/public'), staleTime: 30_000, retry: 1 });
+export const useSetSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoSettings, ApiError, { version: number } & SsoSettingsInput>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/sso', { version, body }), onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
+export const useDeleteSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoSettings, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del<SsoSettings>('/settings/sso', { version, body: { reason } }),
+    onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
+export const useTestSsoConnection = () => {
+  return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' | 'ldap' }>({
+    mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),
   });
 };
 export const useSetLoginPage = () => {

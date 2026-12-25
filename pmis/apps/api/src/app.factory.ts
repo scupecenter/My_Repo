@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { json, raw } from 'express';
+import { json, raw, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
 import { NestFactory } from '@nestjs/core';
@@ -111,6 +111,11 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     if (bad === null) return next();
     res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
   });
+  app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
+  // 9632 SAML: the IdP posts the assertion as a form to the ACS and the LogoutRequest to the SLO
+  // endpoint; those two routes only, every other route keeps JSON only.
+  app.use(`/${API_PREFIX}/auth/sso/saml/acs`, urlencoded({ extended: false, limit: '512kb' }));
+  app.use(`/${API_PREFIX}/auth/sso/saml/slo`, urlencoded({ extended: false, limit: '512kb' }));
   app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) =>
     raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024) })(req, res, next));
   // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
