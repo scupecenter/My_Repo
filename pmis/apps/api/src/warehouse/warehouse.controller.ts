@@ -40,6 +40,12 @@ export class WarehouseController {
     return this.flow.flow();
   }
 
+  /** 999812: spare parts only: contract allocation, reorder state and issued - installed - returned = remaining, derived and read only. */
+  @Get("spare-parts/reconciliation")
+  sparePartsReconciliation() {
+    return this.flow.spareParts();
+  }
+
   /** 999726: contractual spare parts inside the one Warehouse (off by default). */
   @Get("spare-parts/settings")
   spareSettings() {
