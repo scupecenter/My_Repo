@@ -120,7 +120,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.register_effect_enqueue_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE effect text; dedupe text;
+DECLARE effect text; dedupe text; subj jsonb;
 BEGIN
   IF NEW.state <> 'approved' OR NOT NEW.is_current THEN RETURN NEW; END IF;
   effect := public.register_effect_code(NEW.register_key, NEW.data);
@@ -128,11 +128,15 @@ BEGIN
   dedupe := 'register-effect:' || effect || ':' || NEW.entity_id::text
             || CASE WHEN effect = 'warranty_cwo'
                     THEN ':' || coalesce(nullif(btrim(NEW.data ->> 'claim_ref'), ''), 'claim') ELSE '' END;
-  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject)
-  VALUES (dedupe, 'register_effect', 'record_approved',
-          jsonb_build_object('effect', effect, 'register_key', NEW.register_key,
+  subj := jsonb_build_object('effect', effect, 'register_key', NEW.register_key,
                              'entity_id', NEW.entity_id, 'record_id', NEW.id,
-                             'occurrence_key', dedupe))
+                             'occurrence_key', dedupe);
+  -- subject_key is NOT NULL since 4298 (defined order, head-of-line per
+  -- subject): stamp it through the one canonical helper, as the intake
+  -- door does, so register effects order per source record.
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+  VALUES (dedupe, 'register_effect', 'record_approved', subj,
+          public.automation_event_subject_key(subj, dedupe))
   ON CONFLICT (dedupe_key) DO NOTHING;
   IF public.automation_orchestration_enabled('event_intake')
      AND public.automation_orchestration_enabled('outbox') THEN
