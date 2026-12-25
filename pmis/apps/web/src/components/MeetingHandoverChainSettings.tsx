@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -19,16 +19,16 @@ export function MeetingHandoverChainSettings() {
   const q = useChainSettings();
   const save = useSaveChainSettings();
   const drain = useChainDrain();
-  const [draft, setDraft] = useState<ChainSettings | null>(null);
+  const [localDraft, setLocalDraft] = useState<ChainSettings | null>(null);
   const [reason, setReason] = useState('');
-  useEffect(() => { if (q.data && !draft) setDraft(q.data); }, [q.data, draft]);
+  const draft = localDraft ?? q.data ?? null;
   if (!draft) return null;
   const ma = draft.meeting_actions;
   const hc = draft.handover_chain;
   const setMa = (patch: Partial<typeof ma>) =>
-    setDraft({ ...draft, meeting_actions: { ...ma, ...patch } });
+    setLocalDraft({ ...draft, meeting_actions: { ...ma, ...patch } });
   const setHc = (patch: Partial<typeof hc>) =>
-    setDraft({ ...draft, handover_chain: { ...hc, ...patch } });
+    setLocalDraft({ ...draft, handover_chain: { ...hc, ...patch } });
   const check = (label: string, value: boolean, onChange: (v: boolean) => void, testid: string) => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" checked={value} data-testid={testid}
@@ -40,7 +40,7 @@ export function MeetingHandoverChainSettings() {
     if (reason.trim().length < 3) { toast(t('automation.chain_reason')); return; }
     const cfg = { enabled: draft.enabled, meeting_actions: ma, handover_chain: hc };
     save.mutate({ ...cfg, reason: reason.trim() }, {
-      onSuccess: (next) => { setDraft(next); setReason(''); toast(t('automation.chain_saved')); },
+      onSuccess: (next) => { setLocalDraft(next); setReason(''); toast(t('automation.chain_saved')); },
       onError: (e) => toast(errText(e, t), 'err'),
     });
   };
@@ -55,7 +55,7 @@ export function MeetingHandoverChainSettings() {
       )}
       <div className="grid gap-2 md:grid-cols-2">
         {check(t('automation.chain_enabled'), draft.enabled,
-          (v) => setDraft({ ...draft, enabled: v }), 'chain-enabled')}
+          (v) => setLocalDraft({ ...draft, enabled: v }), 'chain-enabled')}
         {check(t('automation.chain_meeting_enabled'), ma.enabled,
           (v) => setMa({ enabled: v }), 'chain-meeting-enabled')}
         {check(t('automation.chain_on_confirm'), ma.create_task_on_confirm,
