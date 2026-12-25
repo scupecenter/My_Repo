@@ -3,7 +3,12 @@
 One number, one migration, one owner. This file is the claim ledger for
 migration numbers from 9600 up; `pmis/tools/checks/check-migration-reservations.mjs`
 enforces it in CI (duplicate numbers in the tree, unreserved migrations, and
-registry/tree mismatches all fail).
+registry/tree mismatches all fail). Migration numbers may be four, five or
+six digits (six-digit numbers are late-bound guards, for example 999945);
+the checker and the merge gates read all three widths in migration
+directories, registry rows and `db/sql` mirrors, so a six-digit claim
+collides, reserves and orphans exactly like a shorter one (2026-12-25,
+item 33).
 
 ## How to reserve
 
