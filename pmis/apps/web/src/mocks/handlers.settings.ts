@@ -1,6 +1,64 @@
 import { threadCfg } from './commentThreads';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
+/** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never stored here. */
+export const sso: {
+  enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
+  allowed_domains: string[]; oidc_client_id: string; oidc_scopes: string; client_secret_set: boolean;
+  saml_entity_id: string; saml_idp_sso_url: string; saml_idp_entity_id: string; saml_nameid_format: string; saml_idp_cert_set: boolean;
+  saml_available: boolean; saml_idp_metadata_url: string; saml_idp_metadata_xml_set: boolean; saml_acs_url: string;
+  saml_require_signed_assertions: boolean; saml_clock_skew_seconds: number; saml_email_attribute: string;
+  saml_display_name_attribute: string; saml_groups_attribute: string; saml_group_sync_enabled: boolean;
+  saml_group_mapping: Array<{ idp_group: string; local_group: string }>; saml_jit_enabled: boolean;
+  oidc_group_sync_enabled: boolean; oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
+  oidc_client_secret_expires_at: string; oidc_issuer_url: string; saml_idp_slo_url: string;
+  saml_jit_require_allowed_domain: boolean; saml_button_text_en: string; saml_button_text_ar: string;
+  ldap_enabled: boolean; ldap_url: string; ldap_start_tls: boolean; ldap_bind_dn: string; ldap_bind_password_set: boolean;
+  ldap_ca_certificate_set: boolean; ldap_ca_certificate_expires_at: string | null;
+  ldap_base_dn: string; ldap_user_filter: string; ldap_username_attribute: string; ldap_email_attribute: string;
+  ldap_display_name_attribute: string; ldap_group_base_dn: string; ldap_group_filter: string;
+  ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean; ldap_group_name_attribute: string;
+  enforce_sso: boolean; link_consent_required: boolean; scim_enabled: boolean;
+  is_set: boolean;
+  version: number; updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+} = {
+  enabled: false, tenant_id: '', oidc_enabled: false, saml_enabled: false, jit_provision: false,
+  allowed_domains: [], oidc_client_id: '', oidc_scopes: 'openid profile email offline_access', client_secret_set: false,
+  saml_entity_id: '', saml_idp_sso_url: '', saml_idp_entity_id: '',
+  saml_nameid_format: 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress', saml_idp_cert_set: false,
+  saml_available: true, saml_idp_metadata_url: '', saml_idp_metadata_xml_set: false, saml_acs_url: '',
+  saml_require_signed_assertions: true, saml_clock_skew_seconds: 300, saml_email_attribute: 'email',
+  saml_display_name_attribute: 'displayName', saml_groups_attribute: 'groups', saml_group_sync_enabled: false,
+  saml_group_mapping: [], saml_jit_enabled: false, saml_jit_require_allowed_domain: true,
+  oidc_group_sync_enabled: false, oidc_group_mapping: [], oidc_client_secret_expires_at: '', oidc_issuer_url: '', saml_idp_slo_url: '',
+  saml_button_text_en: 'Sign in with SAML', saml_button_text_ar: 'تسجيل الدخول عبر SAML',
+  ldap_enabled: false, ldap_url: '', ldap_start_tls: true, ldap_bind_dn: '', ldap_bind_password_set: false, ldap_ca_certificate_set: false, ldap_ca_certificate_expires_at: null,
+  ldap_base_dn: '', ldap_user_filter: '(sAMAccountName={username})', ldap_username_attribute: 'sAMAccountName',
+  ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
+  ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
+  ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
+  enforce_sso: false, link_consent_required: true, scim_enabled: false,
+  is_set: false,
+  version: 1, updated_at: null, updated_by: null,
+};
+/** The off-by-default SSO preset the delete returns to (nothing deleted revives). */
+const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
+/** Identity completion (9633) mock state: SAML IdPs and link consent, in memory. */
+export const samlIdps: Array<Record<string, unknown> & { id: string; label: string; entity_id: string; enabled: boolean; version: number; button_text_en: string; button_text_ar: string }> = [];
+const ssoLinkAllowed = new Map<string, { oidc: boolean; saml: boolean; ldap: boolean }>();
+const ssoLinked = new Map<string, Array<{ provider: string; saml_idp_id: string | null; external_id: string }>>();
+const m365View = () => ({
+  config: {
+    enabled: sso.enabled, tenant_id: sso.tenant_id,
+    issuer_template: 'https://login.microsoftonline.com/{tenant}/v2.0',
+    oidc_enabled: sso.oidc_enabled, saml_enabled: sso.saml_enabled, scim_enabled: sso.scim_enabled,
+    jit_provision: sso.jit_provision, allowed_domains: sso.allowed_domains,
+  },
+  version: sso.version, updated_at: sso.updated_at, can_edit: true,
+});
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput } from '@/api/types';
@@ -331,6 +389,10 @@ import {
 } from './handlers.settings.state';
 export { cleanNavLayout, customWidgetItems, flowConfig, getUiFeaturesSection, outboundRecipientChannels, resetMarketplaceApprovalsMock, resetRegItems, resolveSpec, validateContractorRules, validatePolicy, validateScopeMatch, whLotsEnabled } from './handlers.settings.state';
 
+/** SSO (migration 9632): the read view of the SSO settings; the callback paths are fixed, the full redirect URIs need the app URL (null in the mock). */
+const ssoView = () => ({ ...sso, saml_available: true,
+  callback_paths: { oidc: '/api/v1/auth/sso/oidc/callback', saml_acs: '/api/v1/auth/sso/saml/acs', saml_metadata: '/api/v1/auth/sso/saml/metadata', saml_login: '/api/v1/auth/sso/saml/sign-in', saml_logout: '/api/v1/auth/sso/saml/sign-out', scim_users: '/api/v1/scim/v2/Users', scim_groups: '/api/v1/scim/v2/Groups', ldap_login: '/api/v1/auth/sso/ldap/sign-in', oidc_logout: '/api/v1/auth/sso/oidc/sign-out', saml_slo: '/api/v1/auth/sso/saml/slo' },
+  scim: { enabled: false, has_token: false }, redirect_uris: null, can_edit: isAdmin() });
 /** DIRECT-ACT-48: the PMO export settings with the PDF engine activation, kept like the API door. */
 let pmoExportState = { default_format: 'pdf', pdf_orientation: 'portrait', site_row_cap: 1500, bulk_max_sites: 50, include_cover: true, notify_on_done: false, pdf_engine_enabled: true, pdf_chromium_path: null as string | null, pdf_no_sandbox: false, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null, version: 1, can_edit: true };
 const pmoExportView = () => ({ ...pmoExportState });
@@ -792,7 +854,7 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/integrations/outbound/destinations`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
+    const b = (await request.json()) as { kind?: string; label?: string; target?: string; secret?: string; format?: string; events?: string[]; registers?: string[]; active?: boolean; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.kind === 'webhook' && !(b.target ?? '').startsWith('https://')) errs.push({ path: '/target', code: 'invalid' });
     if (b.kind === 'webhook' && (b.secret ?? '').length < 16) errs.push({ path: '/secret', code: 'required' });
@@ -800,8 +862,15 @@ export const settingsHandlers = [
     if (b.kind === 'chat' && (b.events ?? []).some((e) => e !== 'approval_due' && e !== 'sla_escalation')) errs.push({ path: '/events', code: 'invalid' });
     if (!(b.events ?? []).length) errs.push({ path: '/events', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.kind === 'chat') {
+      const host = (() => { try { const u = new URL(b.target ?? ''); return u.protocol === 'https:' && !u.username && !u.password && !u.port ? u.hostname : ''; } catch { return ''; } })();
+      const slack = host === 'hooks.slack.com';
+      const teams = /(\.webhook\.office\.com|\.logic\.azure\.com|\.environment\.api\.powerplatform\.com)$/.test(host);
+      if (!slack && !teams) errs.push({ path: '/target', code: 'invalid' });
+      else if (b.format && b.format !== (slack ? 'slack' : 'teams')) errs.push({ path: '/target', code: 'invalid' });
+    }
     if (errs.length) return fields(...errs);
-    setObState({ ...settingsState.obState, destinations: [...settingsState.obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${settingsState.obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] });
+    setObState({ ...settingsState.obState, destinations: [...settingsState.obState.destinations, { id: `d0000000-0000-4000-8000-00000000000${settingsState.obState.destinations.length + 1}`, kind: b.kind as ObDest['kind'], label: b.label ?? '', format: b.kind === 'chat' ? (new URL(b.target ?? 'https://x').hostname === 'hooks.slack.com' ? 'slack' : 'teams') : 'signed', target: b.kind === 'chat' ? `https://${new URL(b.target ?? 'https://x').hostname}/\u2026` : (b.target ?? ''), has_secret: b.kind === 'webhook' || b.kind === 'chat', events: b.events ?? [], registers: b.registers ?? [], active: b.active !== false, archived_at: null, updated_at: new Date().toISOString(), queued: 0, dead: 0 }] });
     return HttpResponse.json(obView());
   }),
   http.put(`${B}/settings/integrations/outbound/destinations/:id`, async ({ request, params }) => {
@@ -2410,6 +2479,227 @@ export const settingsHandlers = [
     const j = sblockView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never returned. */
+  http.get(`${B}/settings/sso/public`, () => { const samlOn = sso.enabled && sso.saml_enabled; return HttpResponse.json({ oidc_enabled: sso.enabled && sso.oidc_enabled, saml_enabled: samlOn, saml_login_url: samlOn ? `${B}/auth/sso/saml/sign-in` : null, saml_button_text_en: samlOn ? sso.saml_button_text_en : null, saml_button_text_ar: samlOn ? sso.saml_button_text_ar : null, ldap_enabled: sso.enabled && sso.ldap_enabled, oidc_login_url: sso.enabled && sso.oidc_enabled ? `${B}/auth/sso/oidc/sign-in` : null, ldap_login_url: sso.enabled && sso.ldap_enabled ? `${B}/auth/sso/ldap/sign-in` : null, saml_providers: sso.enabled && sso.saml_enabled ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/sign-in/${i.id}` })) : [], enforce_sso: sso.enabled && sso.enforce_sso }); }),
+  http.post(`${B}/auth/sso/ldap/sign-in`, () => (sso.enabled && sso.ldap_enabled
+    ? problem(401, 'invalid_credentials', 'The identifier or the password is not correct.')
+    : problem(403, 'action_forbidden', 'LDAP sign-in is off.'))),
+  http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; tenant_id?: unknown; oidc_enabled?: unknown; saml_enabled?: unknown; jit_provision?: unknown; allowed_domains?: unknown; oidc_client_id?: unknown; oidc_scopes?: unknown; client_secret?: unknown; clear_client_secret?: unknown; saml_entity_id?: unknown; saml_idp_sso_url?: unknown; saml_idp_entity_id?: unknown; saml_nameid_format?: unknown; saml_idp_cert?: unknown; clear_saml_cert?: unknown; ldap_enabled?: unknown; ldap_url?: unknown; ldap_start_tls?: unknown; ldap_bind_dn?: unknown; ldap_bind_password?: unknown; clear_ldap_bind_password?: unknown; ldap_base_dn?: unknown; ldap_user_filter?: unknown; ldap_username_attribute?: unknown; ldap_email_attribute?: unknown; ldap_display_name_attribute?: unknown; ldap_group_base_dn?: unknown; ldap_group_filter?: unknown; ldap_timeout_ms?: unknown; ldap_tls_reject_unauthorized?: unknown; ldap_bind_mode?: unknown; ldap_direct_bind_dn?: unknown; ldap_group_sync_enabled?: unknown; ldap_group_name_attribute?: unknown; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (typeof b.tenant_id !== 'string' || b.tenant_id.length > 253) errs.push({ path: '/tenant_id', code: 'required' });
+    if (typeof b.oidc_enabled !== 'boolean') errs.push({ path: '/oidc_enabled', code: 'required' });
+    if (typeof b.saml_enabled !== 'boolean') errs.push({ path: '/saml_enabled', code: 'required' });
+    if (typeof b.jit_provision !== 'boolean') errs.push({ path: '/jit_provision', code: 'required' });
+    if (!Array.isArray(b.allowed_domains)) errs.push({ path: '/allowed_domains', code: 'required' });
+    if (typeof b.oidc_client_id !== 'string' || b.oidc_client_id.length > 200) errs.push({ path: '/oidc_client_id', code: 'required' });
+    if (typeof b.oidc_scopes !== 'string' || b.oidc_scopes.length > 200) errs.push({ path: '/oidc_scopes', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    // Enabling SAML needs the complete IdP configuration; enabling OIDC needs its data.
+    if (b.saml_enabled && (!((b.saml_idp_sso_url as string) ?? '').trim() || !((b.saml_idp_entity_id as string) ?? '').trim() || (!sso.saml_idp_cert_set && !(b.saml_idp_cert as string)?.trim()))) return fields({ path: '/saml_enabled', code: 'invalid' });
+    if (b.enabled && b.oidc_enabled && (!(b.tenant_id as string).trim() || !(b.oidc_client_id as string).trim() || (!sso.client_secret_set && !(b.client_secret as string)?.trim()))) return fields({ path: '/oidc_client_id', code: 'required' });
+    const v = viewer()!;
+    Object.assign(sso, {
+      enabled: b.enabled as boolean, tenant_id: (b.tenant_id as string).trim(), oidc_enabled: b.oidc_enabled as boolean,
+      saml_enabled: b.saml_enabled as boolean, jit_provision: b.jit_provision as boolean, allowed_domains: b.allowed_domains as string[],
+      oidc_client_id: (b.oidc_client_id as string).trim(), oidc_scopes: (b.oidc_scopes as string).trim(),
+      client_secret_set: sso.client_secret_set || !!(b.client_secret as string)?.trim(),
+      saml_entity_id: ((b.saml_entity_id as string) ?? '').trim(), saml_idp_sso_url: ((b.saml_idp_sso_url as string) ?? '').trim(),
+      saml_idp_entity_id: ((b.saml_idp_entity_id as string) ?? '').trim(),
+      saml_nameid_format: (b.saml_nameid_format as string) ?? sso.saml_nameid_format,
+      saml_idp_cert_set: sso.saml_idp_cert_set || !!(b.saml_idp_cert as string)?.trim(),
+      ldap_enabled: b.ldap_enabled === true, ldap_url: ((b.ldap_url as string) ?? '').trim(),
+      ldap_start_tls: b.ldap_start_tls !== false, ldap_bind_dn: ((b.ldap_bind_dn as string) ?? '').trim(),
+      ldap_bind_password_set: b.clear_ldap_bind_password ? false : sso.ldap_bind_password_set || !!(b.ldap_bind_password as string)?.trim(),
+      ldap_base_dn: ((b.ldap_base_dn as string) ?? '').trim(),
+      ldap_user_filter: ((b.ldap_user_filter as string) ?? sso.ldap_user_filter).trim(),
+      ldap_username_attribute: ((b.ldap_username_attribute as string) ?? sso.ldap_username_attribute).trim(),
+      ldap_email_attribute: ((b.ldap_email_attribute as string) ?? sso.ldap_email_attribute).trim(),
+      ldap_display_name_attribute: ((b.ldap_display_name_attribute as string) ?? sso.ldap_display_name_attribute).trim(),
+      ldap_group_base_dn: ((b.ldap_group_base_dn as string) ?? '').trim(),
+      ldap_group_filter: ((b.ldap_group_filter as string) ?? sso.ldap_group_filter).trim(),
+      ldap_timeout_ms: typeof b.ldap_timeout_ms === 'number' ? b.ldap_timeout_ms : sso.ldap_timeout_ms,
+      ldap_tls_reject_unauthorized: b.ldap_tls_reject_unauthorized !== false,
+      ldap_bind_mode: b.ldap_bind_mode === 'direct' ? 'direct' : 'search',
+      ldap_direct_bind_dn: ((b.ldap_direct_bind_dn as string) ?? '').trim(),
+      ldap_group_sync_enabled: b.ldap_group_sync_enabled === true,
+      ldap_group_name_attribute: ((b.ldap_group_name_attribute as string) ?? sso.ldap_group_name_attribute).trim() || 'cn',
+      saml_idp_metadata_url: ((b as Record<string, unknown>).saml_idp_metadata_url as string ?? sso.saml_idp_metadata_url).trim(),
+      saml_idp_metadata_xml_set: sso.saml_idp_metadata_xml_set || !!((b as Record<string, unknown>).saml_idp_metadata_xml as string)?.trim(),
+      saml_acs_url: ((b as Record<string, unknown>).saml_acs_url as string ?? sso.saml_acs_url).trim(),
+      saml_require_signed_assertions: (b as Record<string, unknown>).saml_require_signed_assertions !== false,
+      saml_clock_skew_seconds: typeof (b as Record<string, unknown>).saml_clock_skew_seconds === 'number' ? (b as Record<string, unknown>).saml_clock_skew_seconds as number : sso.saml_clock_skew_seconds,
+      saml_email_attribute: ((b as Record<string, unknown>).saml_email_attribute as string ?? sso.saml_email_attribute).trim(),
+      saml_display_name_attribute: ((b as Record<string, unknown>).saml_display_name_attribute as string ?? sso.saml_display_name_attribute).trim(),
+      saml_groups_attribute: ((b as Record<string, unknown>).saml_groups_attribute as string ?? sso.saml_groups_attribute).trim(),
+      saml_group_sync_enabled: (b as Record<string, unknown>).saml_group_sync_enabled === true,
+      saml_group_mapping: Array.isArray((b as Record<string, unknown>).saml_group_mapping) ? (b as Record<string, unknown>).saml_group_mapping as Array<{ idp_group: string; local_group: string }> : sso.saml_group_mapping,
+      saml_jit_enabled: (b as Record<string, unknown>).saml_jit_enabled === true,
+      saml_jit_require_allowed_domain: (b as Record<string, unknown>).saml_jit_require_allowed_domain !== false,
+      saml_button_text_en: ((b as Record<string, unknown>).saml_button_text_en as string ?? sso.saml_button_text_en).trim(),
+      saml_button_text_ar: ((b as Record<string, unknown>).saml_button_text_ar as string ?? sso.saml_button_text_ar).trim(),
+      oidc_group_sync_enabled: (b as Record<string, unknown>).oidc_group_sync_enabled === true,
+      oidc_group_mapping: Array.isArray((b as Record<string, unknown>).oidc_group_mapping) ? (b as Record<string, unknown>).oidc_group_mapping as Array<{ idp_group: string; local_group: string }> : sso.oidc_group_mapping,
+      oidc_client_secret_expires_at: ((b as Record<string, unknown>).oidc_client_secret_expires_at as string ?? sso.oidc_client_secret_expires_at).trim(),
+      saml_idp_slo_url: ((b as Record<string, unknown>).saml_idp_slo_url as string ?? sso.saml_idp_slo_url).trim(),
+      oidc_issuer_url: ((b as Record<string, unknown>).oidc_issuer_url as string ?? sso.oidc_issuer_url).trim(),
+      ldap_ca_certificate_set: (b as Record<string, unknown>).clear_ldap_ca_certificate ? false : sso.ldap_ca_certificate_set || !!((b as Record<string, unknown>).ldap_ca_certificate as string)?.trim(),
+      enforce_sso: (b as Record<string, unknown>).enforce_sso === true,
+      link_consent_required: (b as Record<string, unknown>).link_consent_required !== false,
+      scim_enabled: (b as Record<string, unknown>).scim_enabled === true,
+      is_set: true,
+      version: sso.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id },
+    });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.delete(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request).catch(() => ({} as { reason?: string }));
+    const reason = (b.reason ?? new URL(request.url).searchParams.get('reason') ?? '').trim();
+    if (reason.length < 3 || reason.length > 1000) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (!sso.is_set) return problem(409, 'invalid_transition', 'The SSO settings are not saved, so there is nothing to delete.');
+    Object.assign(sso, JSON.parse(JSON.stringify(SSO_DEFAULTS)) as typeof sso, { is_set: false, version: 0, updated_at: null, updated_by: null });
+    const j = ssoView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.post(`${B}/settings/sso/test-connection`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: unknown }>(request);
+    if (b.provider !== 'oidc' && b.provider !== 'saml' && b.provider !== 'scim' && b.provider !== 'ldap') return fields({ path: '/provider', code: 'invalid' });
+    const ok = b.provider === 'oidc' ? !!(sso.tenant_id || sso.oidc_issuer_url) && !!sso.oidc_client_id && sso.client_secret_set
+      : b.provider === 'ldap' ? !!sso.ldap_url
+      : b.provider === 'saml' ? !!sso.saml_idp_sso_url && !!sso.saml_idp_entity_id && sso.saml_idp_cert_set
+      : false;
+    return HttpResponse.json({ provider: b.provider, ok, ...(b.provider === 'oidc' ? { client_secret_valid: ok } : {}), detail: ok ? 'Reachable.' : 'Not reachable.', checked_at: new Date().toISOString() });
+  }),
+  // Identity completion (9633): preset, multiple SAML IdPs, consent linking, Identity aggregate.
+  http.get(`${B}/settings/m365-sso`, () => { const g = needAdmin(); if (g) return g; const j = m365View(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/m365-sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ config?: Record<string, unknown>; reason?: string }>(request);
+    if (!b.config || (b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, sso.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    Object.assign(sso, {
+      enabled: b.config.enabled === true, tenant_id: String(b.config.tenant_id ?? ''),
+      oidc_enabled: b.config.oidc_enabled === true, saml_enabled: b.config.saml_enabled === true,
+      scim_enabled: b.config.scim_enabled === true, jit_provision: b.config.jit_provision === true,
+      allowed_domains: Array.isArray(b.config.allowed_domains) ? b.config.allowed_domains as string[] : [],
+      is_set: true, version: sso.version + 1, updated_at: new Date().toISOString(),
+    });
+    const j = m365View();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/sso/identity`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      preset: m365View(), settings: ssoView(),
+      saml: { sp: { entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version }, items: samlIdps },
+      scim: { enabled: false, has_token: false, endpoint: '/api/v1/scim/v2' },
+    });
+  }),
+  http.get(`${B}/settings/integrations/saml`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ sp: { entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version }, items: samlIdps });
+  }),
+  http.put(`${B}/settings/integrations/saml/sp`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ entity_id?: string; acs_url?: string; enabled?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    sso.saml_entity_id = (b.entity_id ?? '').trim(); sso.saml_acs_url = (b.acs_url ?? '').trim();
+    sso.saml_enabled = b.enabled === true; sso.version += 1;
+    return HttpResponse.json({ entity_id: sso.saml_entity_id, acs_url: sso.saml_acs_url, enabled: sso.saml_enabled, version: sso.version });
+  }),
+  http.put(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const id = params.id === 'new' ? `idp-${samlIdps.length + 1}` : String(params.id);
+    const existing = samlIdps.find((i) => i.id === id);
+    const row = {
+      id, label: String(b.label ?? ''), label_ar: String(b.label_ar ?? ''), sort_order: typeof b.sort_order === 'number' ? b.sort_order : 0, entity_id: String(b.entity_id ?? ''), sso_url: String(b.sso_url ?? ''),
+      slo_url: String(b.slo_url ?? ''), cert_set: b.clear_cert === true ? false : !!(b.certificate as string)?.trim() || !!existing?.cert_set,
+      cert_fingerprint: (b.certificate as string)?.trim() ? 'a'.repeat(64) : String(existing?.cert_fingerprint ?? ''),
+      cert_expires_at: (b.certificate as string)?.trim() ? new Date(Date.now() + 86400000).toISOString() : (existing?.cert_expires_at ?? null),
+      nameid_format: String(b.nameid_format ?? ''), email_attribute: String(b.email_attribute ?? 'email'),
+      display_name_attribute: String(b.display_name_attribute ?? 'displayName'),
+      first_name_attribute: String(b.first_name_attribute ?? 'givenName'),
+      last_name_attribute: String(b.last_name_attribute ?? 'surname'),
+      groups_attribute: String(b.groups_attribute ?? 'groups'),
+      group_sync_enabled: b.group_sync_enabled === true, group_mapping: Array.isArray(b.group_mapping) ? b.group_mapping : [],
+      jit_provision: b.jit_provision === true, jit_require_allowed_domain: b.jit_require_allowed_domain !== false,
+      enforce_sso: b.enforce_sso === true,
+      allowed_domains: Array.isArray(b.allowed_domains) ? b.allowed_domains as string[] : [],
+      require_signed_assertions: b.require_signed_assertions !== false,
+      clock_skew_seconds: typeof b.clock_skew_seconds === 'number' ? b.clock_skew_seconds : 300,
+      metadata_url: String(b.metadata_url ?? ''), metadata_xml_set: !!(b.metadata_xml as string)?.trim(),
+      button_text_en: String(b.button_text_en ?? 'Sign in with SAML'), button_text_ar: String(b.button_text_ar ?? 'تسجيل الدخول عبر SAML'),
+      enabled: b.enabled === true, version: (existing?.version ?? 0) + 1, linked_users: 0,
+      login_url: `${B}/auth/saml/sign-in/${id}`,
+    };
+    if (existing) Object.assign(existing, row); else samlIdps.push(row);
+    return HttpResponse.json(row);
+  }),
+  http.post(`${B}/settings/integrations/saml/idps/:id/test-connection`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = samlIdps.find((i) => i.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'Not found');
+    const ok = !!row.sso_url && !!row.entity_id && row.cert_set === true;
+    return HttpResponse.json({ provider: 'saml', idp_id: row.id, label: row.label, ok,
+      detail: ok ? `${row.label} is complete; certificate valid.` : `${row.label} is not fully configured.`,
+      cert_fingerprint: row.cert_fingerprint ?? '', cert_expires_at: row.cert_expires_at ?? null,
+      checked_at: new Date().toISOString() });
+  }),
+  http.delete(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request).catch(() => ({} as { reason?: string }));
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const at = samlIdps.findIndex((i) => i.id === String(params.id));
+    if (at < 0) return problem(404, 'not_found', 'Not found');
+    samlIdps.splice(at, 1);
+    return HttpResponse.json({ id: String(params.id), deleted: true });
+  }),
+  http.get(`${B}/auth/saml/providers`, () => HttpResponse.json({
+    items: sso.enabled && sso.saml_enabled
+      ? samlIdps.filter((i) => i.enabled).map((i) => ({ id: i.id, label: i.label, label_ar: i.label_ar ?? '', sort_order: i.sort_order ?? 0, button_text_en: i.button_text_en, button_text_ar: i.button_text_ar, login_url: `${B}/auth/saml/sign-in/${i.id}` }))
+      : [],
+  })),
+  http.put(`${B}/settings/sso/users/:user_id/link`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; allow?: boolean; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3 || !['oidc', 'saml', 'ldap'].includes(b.provider ?? '')) return fields({ path: '/provider', code: 'invalid' });
+    if (!stepUpValid()) return stepUp();
+    if (b.allow === true && (ssoLinked.get(String(params.user_id)) ?? []).some((l) => l.provider === b.provider)) {
+      return problem(409, 'invalid_transition', 'This account is already linked to single sign-on; consent cannot be granted again.');
+    }
+    const cur = ssoLinkAllowed.get(String(params.user_id)) ?? { oidc: false, saml: false, ldap: false };
+    cur[b.provider as 'oidc' | 'saml' | 'ldap'] = b.allow === true;
+    ssoLinkAllowed.set(String(params.user_id), cur);
+    return HttpResponse.json({ user_id: String(params.user_id), provider: b.provider, link_allowed: b.allow === true,
+      oidc_link_allowed: cur.oidc, saml_link_allowed: cur.saml, ldap_link_allowed: cur.ldap });
+  }),
+  http.get(`${B}/settings/sso/users/:user_id/link`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = ssoLinkAllowed.get(String(params.user_id)) ?? { oidc: false, saml: false, ldap: false };
+    return HttpResponse.json({ user_id: String(params.user_id), email: '', oidc_link_allowed: cur.oidc,
+      saml_link_allowed: cur.saml, ldap_link_allowed: cur.ldap, linked: ssoLinked.get(String(params.user_id)) ?? [] });
+  }),
   /** 0.15.899 (N-092): access transparency, in memory; the who-viewed types start empty. */
   http.get(`${B}/settings/access-explanation`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3225,6 +3515,7 @@ export const settingsHandlers = [
       else clean[k] = v;
     }
     if ((clean['session.absolute_hours'] ?? 12) < (clean['session.idle_hours'] ?? 8)) errs.push({ path: '/values/session.absolute_hours', code: 'invalid' });
+    if ((clean['password.max_length'] ?? 128) < (clean['password.min_length'] ?? 12)) errs.push({ path: '/values/password.max_length', code: 'invalid' });
     if (errs.length) return fields(...errs);
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, opsLimits.version); if (p) return p;
@@ -4610,6 +4901,10 @@ export const settingsHandlers = [
   http.put(`${B}/admin/mail/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'smtp', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
   http.get(`${B}/admin/web-push/transport`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ channel: 'vapid', enabled: false, config: {}, has_secret: false, version: 1, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
   http.put(`${B}/admin/web-push/transport`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await request.json() as Record<string, unknown>; return HttpResponse.json({ channel: 'vapid', enabled: b.enabled === true, config: b.config ?? {}, has_secret: typeof b.secret === 'string', version: 2, updated_at: null, effective_enabled: false, activation_gate: 'server_environment' }); }),
+  http.post(`${B}/admin/web-push/generate`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ enabled: true, public_key: 'B'.repeat(87), subject: 'mailto:admin@example.com', sender_name: null, version: 2 }); }),
+  http.post(`${B}/admin/web-push/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ sent: 1, failed: 0, browsers: 1 }); }),
+  http.get(`${B}/admin/web-push/subscriptions`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
+  http.delete(`${B}/admin/web-push/subscriptions/:id`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ removed: 1 }); }),
   http.get(`${B}/settings/notification-policy/catalogue`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
   http.get(`${B}/settings/notification-policy`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().policy, tag(C().policy.version)); }),
   http.put(`${B}/settings/notification-policy`, async ({ request }) => {
