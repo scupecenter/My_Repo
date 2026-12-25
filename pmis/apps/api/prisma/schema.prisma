@@ -827,11 +827,11 @@ model Site {
   // unchanged; parent/root/node_class/customer change only through om_site_hierarchy_set.
   parent_site_id       String?                @db.Uuid
   root_site_id         String                 @db.Uuid // derived by trigger, cascaded to descendants
-  node_class           String                 @default("root") // root | branch | site | sub_site
+  node_class           String                 @default("root") // root | branch | site | sub_site | HUB_SITE | CUSTOMER_SITE | REPEATER | EQUIPMENT_NODE
   customer_id          String?                @db.Uuid // external_parties, type customer only (guard trigger)
   hierarchy_verification String               @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | VERIFIED
   om_custody_phase     String                 @default("DELIVERY") // DELIVERY | OM | HANDED_BACK
-  acceptance_state     String                 @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | IN_EXECUTION | IN_DLP | FAC_READY | FAC_APPROVED | PARTIAL_HANDOVER (#4468 fold)
+  acceptance_state     String                 @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | IN_EXECUTION | IN_DLP | FAC_READY | FAC_APPROVED | PARTIAL_HANDOVER
 
   parent_site          Site?                  @relation("SiteHierarchy", fields: [parent_site_id], references: [id], onDelete: Restrict)
   child_sites          Site[]                 @relation("SiteHierarchy")
@@ -1593,26 +1593,38 @@ model CustodyTransfer {
   verification                     String    @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | VERIFIED | DISPUTED
   supersedes_id                    String?   @db.Uuid
   evidence_ref                     String?
+  // Union axes/keys (999722 + 999742 folded into survivor #4481): same ledger.
+  project_id                       String?   @db.Uuid
+  item_type                        String    @default("SITE") // SITE | SPARE_PART
+  spare_ref                        String?
+  contract_owner_axis              String?   @map("contract_owner") // DELIVERY | OM
+  operational_custody_axis         String?   @map("operational_custody") // DELIVERY | OM
+  custody_kind                     String? // OPERATIONAL | CONTRACT
+  batch_id                         String?   @db.Uuid
+  item_id                          String?   @db.Uuid
+  batch_item_id                    String?   @db.Uuid
+  contract_id                      String?   @db.Uuid
+  entity_type                      String?
+  entity_id                        String?
+  entity_ref                       String?
+  from_holder                      String?
+  to_holder                        String?
+  from_kind                        String?
+  to_kind                          String?
+  trigger_type                     String? // PAC | HOTO | FAC | LEGACY_HOTO_BACKFILL
+  decision                         String?
+  dlp_start_date                   DateTime? @db.Date
+  dlp_end_date                     DateTime? @db.Date
+  dlp_status                       String?
+  decided_by                       String?   @db.Uuid
+  decided_at                       DateTime  @default(now()) @db.Timestamptz(6)
+  transferred_by                   String?   @db.Uuid
+  transferred_at                   DateTime  @default(now()) @db.Timestamptz(6)
+  idempotency_key                  String?   @unique
   reason                           String
   effective_at                     DateTime  @default(now()) @db.Timestamptz(6)
   recorded_by                      String?   @db.Uuid
   created_at                       DateTime  @default(now()) @db.Timestamptz(6)
-  // #4468 fold (999742 -> 999721): dual DELIVERY|OM axes beside the party ids.
-  // batch_id / batch_item_id are added by 999733 and stay unmodelled, like the
-  // handover tables themselves.
-  project_id                       String?   @db.Uuid
-  item_type                        String    @default("SITE") // SITE | SPARE_PART
-  spare_ref                        String?
-  contract_owner                   String    @default("DELIVERY") // DELIVERY | OM
-  operational_custody              String    @default("DELIVERY") // DELIVERY | OM
-  trigger_type                     String? // PAC | HOTO | FAC | LEGACY_HOTO_BACKFILL
-  contract_id                      String?   @db.Uuid
-  dlp_start_date                   DateTime? @db.Date
-  dlp_end_date                     DateTime? @db.Date
-  dlp_status                       String? // UNKNOWN | ACTIVE | EXPIRED
-  decided_by                       String?   @db.Uuid
-  decided_at                       DateTime? @db.Timestamptz(6)
-  idempotency_key                  String?   @unique
 
   site                Site             @relation(fields: [site_id], references: [id], onDelete: Restrict)
   contract_owner      ExternalParty?   @relation("CustodyContractOwner", fields: [contract_owner_party_id], references: [id], onDelete: Restrict)
@@ -2873,8 +2885,6 @@ model WarehouseSerial {
   return_condition String?
   status           String?
   installed        Boolean       @default(false)
-  lifecycle_status String        @default("active") // active | replaced | retired (#4468 fold)
-  replaced_by_serial_id String?  @db.Uuid
   item             WarehouseItem @relation(fields: [item_id], references: [id])
   custom           Json          @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 

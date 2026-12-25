@@ -27,6 +27,9 @@ describe('om hierarchy/custody migration text (999721)', () => {
     expect(sql).not.toMatch(/GRANT[^;]*ON public\.custody_transfers TO (pmis_app|sham_app)/);
     expect(sql).not.toMatch(/UPDATE public\.sites SET[^;]*project_id\s*=/);
     expect(sql).toMatch(/LEGACY_UNVERIFIED/);
+    expect(sql).not.toMatch(/DROP\s+TRIGGER/i);
+    expect(sql).toMatch(/HUB_SITE/);
+    expect(sql).toMatch(/CUSTOMER_SITE/);
     expect(sql).toMatch(/'DELIVERY'/);
   });
 });
@@ -88,8 +91,8 @@ describe('om site hierarchy (999721)', () => {
   it('om.* settings are registered and off by default', async () => {
     const reg = await db.query(
       "SELECT key, owner_door FROM settings_registry WHERE key LIKE 'om.%' ORDER BY key");
-    expect(reg.rows.map((r: { key: string }) => r.key)).toEqual(
-      ['om.custody', 'om.enabled', 'om.hierarchy', 'om.roles']);
+    expect(reg.rows.map((r: { key: string }) => r.key)).toEqual(expect.arrayContaining(
+      ['om.custody', 'om.enabled', 'om.hierarchy', 'om.roles']));
     for (const r of reg.rows) expect(r.owner_door).toBe('admin_save_om_settings');
     const en = await db.query("SELECT value ->> 'enabled' AS e FROM settings WHERE key = 'om.enabled'");
     expect(en.rows[0].e).toBe('false');
@@ -279,5 +282,29 @@ describe('om roles and escalation guards (999721)', () => {
         'INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)', [admins, holder.id],
       )).rejects.toThrow(/System Admins/);
     }
+  });
+});
+
+describe('om hub/customer classes and eight seeds (999721)', () => {
+  it('HUB_SITE root with a CUSTOMER_SITE child keeps root/customer/project', async () => {
+    await db.query("SELECT set_config('app.user_id', $1, false)", [adminId]);
+    const hub = (await db.query(
+      "SELECT om_site_hierarchy_set($1, NULL, 'HUB_SITE', $2, true, 'hub root') AS j",
+      [rootSite, customerId])).rows[0].j;
+    expect(hub.node_class).toBe('HUB_SITE');
+    expect(hub.root_site_id).toBe(rootSite);
+    const cust = (await db.query(
+      "SELECT om_site_hierarchy_set($1, $2, 'CUSTOMER_SITE', NULL, true, 'customer site') AS j",
+      [childSite, rootSite])).rows[0].j;
+    expect(cust.node_class).toBe('CUSTOMER_SITE');
+    expect(cust.root_site_id).toBe(rootSite);
+    expect(cust.effective_customer_id).toBe(customerId);
+    expect(cust.project_id).toBe(hub.project_id);
+  });
+  it('the eight seeds exist: four OM roles and four om profiles', async () => {
+    const roles = await db.query("SELECT count(*)::int AS n FROM roles WHERE code LIKE 'OM\\_%'");
+    const profiles = await db.query("SELECT count(*)::int AS n FROM permission_profiles WHERE code LIKE 'om\\_%'");
+    expect(roles.rows[0].n).toBe(4);
+    expect(profiles.rows[0].n).toBe(4);
   });
 });
