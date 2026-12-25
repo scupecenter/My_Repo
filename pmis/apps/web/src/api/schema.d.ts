@@ -24579,6 +24579,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connect-mobile/interface": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which Connect Mobile role interface applies to the caller
+         * @description The narrow read every signed-in person (guest contractor included) may make to learn which
+         *     role interface, tabs and start route apply to them: only the switches the shell enforces
+         *     (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+         *     push, offline and attendance), never the release, signing or push-key metadata the full
+         *     settings state carries. Every interface is off until an admin enables it in
+         *     Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+         *     the client resolves it over the contract defaults.
+         */
+        get: operations["getConnectMobileInterface"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connect-mobile/push/register": {
         parameters: {
             query?: never;
@@ -71718,10 +71744,26 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
+        ConnectMobileRoleInterface: {
+            enabled: boolean;
+            tabOrder: ("field" | "my_work" | "sites" | "inbox" | "approvals" | "dashboard" | "steering_committee" | "portal" | "connect" | "attendance")[];
+            /** @enum {string} */
+            startRoute: "/field" | "/my-work" | "/sites" | "/inbox" | "/approvals" | "/dashboard" | "/steering-committee" | "/portal" | "/connect/chat" | "/attendance";
+            executivePulse: boolean;
+            geofenceQcEnabled: boolean;
+            offlineEnabled: boolean;
+        };
+        ConnectMobileRoleInterfaces: {
+            field?: components["schemas"]["ConnectMobileRoleInterface"];
+            contractor?: components["schemas"]["ConnectMobileRoleInterface"];
+            reviewer?: components["schemas"]["ConnectMobileRoleInterface"];
+            executive?: components["schemas"]["ConnectMobileRoleInterface"];
+        };
         ConnectMobileSettingsContract: {
             enabled: boolean;
             killSwitch: boolean;
             installPrompt: boolean;
+            interfaces?: components["schemas"]["ConnectMobileRoleInterfaces"];
             distribution: {
                 /** @enum {string} */
                 wrapper: "capacitor";
@@ -127119,6 +127161,82 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectMobileInterface: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The interface switches for the caller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        kill_switch: boolean;
+                        interfaces: components["schemas"]["ConnectMobileRoleInterfaces"];
+                        employee: {
+                            tasksEnabled?: boolean;
+                            taskCreateEnabled?: boolean;
+                            approvalsEnabled?: boolean;
+                            notificationsInboxEnabled?: boolean;
+                            calendarEnabled?: boolean;
+                            announcementsEnabled?: boolean;
+                            documentsEnabled?: boolean;
+                            documentUploadEnabled?: boolean;
+                            searchEnabled?: boolean;
+                            dashboardEnabled?: boolean;
+                            myDayEnabled?: boolean;
+                            delegationsEnabled?: boolean;
+                            absenceRequestsEnabled?: boolean;
+                            dailyPlanEnabled?: boolean;
+                            issuesEnabled?: boolean;
+                            fieldFormsEnabled?: boolean;
+                            sitesEnabled?: boolean;
+                            registersEnabled?: boolean;
+                            knowledgeEnabled?: boolean;
+                            weatherEnabled?: boolean;
+                        };
+                        connect: {
+                            chatEnabled?: boolean;
+                            channelsEnabled?: boolean;
+                            voiceNotesEnabled?: boolean;
+                            callsEnabled?: boolean;
+                            videoCallsEnabled?: boolean;
+                            meetingsEnabled?: boolean;
+                            screenShareEnabled?: boolean;
+                            presenceEnabled?: boolean;
+                            readReceiptsEnabled?: boolean;
+                            calendarEnabled?: boolean;
+                            emailInEnabled?: boolean;
+                            emailOutEnabled?: boolean;
+                            whatsappEnabled?: boolean;
+                            smsEnabled?: boolean;
+                            telegramEnabled?: boolean;
+                            callRecordingEnabled?: boolean;
+                            messageEditWindowMinutes?: number;
+                        };
+                        notifications: {
+                            pushEnabled: boolean;
+                        };
+                        offline: {
+                            enabled: boolean;
+                        };
+                        attendance: {
+                            enabled: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     registerConnectMobileDevice: {

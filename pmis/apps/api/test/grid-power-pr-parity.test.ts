@@ -104,24 +104,24 @@ describe('4224 grid_power pr parity behaviour', () => {
   });
 });
 
-/** G-B13/G-B14 remainder of #3103 (migration 999998): execution gate, pick adoption, ready-notify. */
-const sql998 = readFileSync(join(__dirname, '../../../db/sql/999998_grid_power_pr_execution_pick_notify.sql'), 'utf8');
-const mirror998 = readFileSync(join(__dirname, '../prisma/migrations/999998_grid_power_pr_execution_pick_notify/migration.sql'), 'utf8');
-describe('999998 grid power execution gate, pick adoption and ready-notify', () => {
+/** G-B13/G-B14 remainder of #3103 (migration 999999): execution gate, pick adoption, ready-notify. */
+const sql999 = readFileSync(join(__dirname, '../../../db/sql/999999_grid_power_pr_execution_pick_notify.sql'), 'utf8');
+const mirror999 = readFileSync(join(__dirname, '../prisma/migrations/999999_grid_power_pr_execution_pick_notify/migration.sql'), 'utf8');
+describe('999999 grid power execution gate, pick adoption and ready-notify', () => {
   it('is mirrored, adds no row trigger and checks every patch anchor', () => {
-    expect(mirror998).toBe(sql998);
-    expect(sql998).not.toMatch(/CREATE TRIGGER/);
-    expect((sql998.match(/expected one anchor/g) ?? []).length).toBeGreaterThanOrEqual(5);
+    expect(mirror999).toBe(sql999);
+    expect(sql999).not.toMatch(/CREATE TRIGGER/);
+    expect((sql999.match(/expected one anchor/g) ?? []).length).toBeGreaterThanOrEqual(5);
   });
   it('gates execution on the named requests only, at submit and at final approval', () => {
-    expect(sql998).toContain('no_approved_grid_power_pr');
-    expect(sql998).toContain("IF r.register_key = 'grid_power' THEN RETURN public.grid_power_pr_gate(r.id, r.data, r.site_id); END IF;");
-    expect(sql998).toContain('cardinality(links) = 0');
+    expect(sql999).toContain('no_approved_grid_power_pr');
+    expect(sql999).toContain("IF r.register_key = 'grid_power' THEN RETURN public.grid_power_pr_gate(r.id, r.data, r.site_id); END IF;");
+    expect(sql999).toContain('cardinality(links) = 0');
   });
   it('adopts a valid pick for both registers and notifies the naming row holders', () => {
-    expect(sql998).toContain("p2.data ->> ''scope'' = ''OPTICAL_FIBER''");
-    expect(sql998).toContain("p2.data ->> 'scope' = 'GRID_POWER'");
-    expect(sql998).toContain('proc_grid_power_ready_notify');
-    expect(sql998).toContain("reg_entry_holders('grid_power', p_new.region_id)");
+    expect(sql999).toContain("p2.data ->> ''scope'' = ''OPTICAL_FIBER''");
+    expect(sql999).toContain("p2.data ->> 'scope' = 'GRID_POWER'");
+    expect(sql999).toContain('proc_grid_power_ready_notify');
+    expect(sql999).toContain("reg_entry_holders('grid_power', p_new.region_id)");
   });
 });

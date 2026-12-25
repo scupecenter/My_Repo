@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999998
+  version: 0.15.999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.999998 (2026-12-25, migration 999998, mirror `db/sql/999998_grid_power_pr_execution_pick_notify.sql`): grid power purchase request remainder folded from #3103 into #2836. While registers.grid_power_parity is enabled, a grid power record naming purchase requests with an execution date is refused at submit and final approval until every named request is approved (`no_approved_grid_power_pr`); a valid explicit procurement link pick becomes the named set for optical fiber and grid power; approving a Procurement record notifies the entry holders of the grid power row that names it. No new path, operation or row trigger. Additive.
+    - 0.15.999999 (2026-12-25, migration 999999, mirror `db/sql/999999_grid_power_pr_execution_pick_notify.sql`): grid power purchase request remainder folded from #3103 into #2836. While registers.grid_power_parity is enabled, a grid power record naming purchase requests with an execution date is refused at submit and final approval until every named request is approved (`no_approved_grid_power_pr`); a valid explicit procurement link pick becomes the named set for optical fiber and grid power; approving a Procurement record notifies the entry holders of the grid power row that names it. No new path, operation or row trigger. Additive.
     - 0.15.999994 (2026-12-25, migration 999994, mirror `db/sql/999994_grid_power_pr_parity.sql`): grid power purchase request parity folded from #3177 into the #2836 rename survivor under generic names. Switch registers.grid_power_parity seeded OFF: enabled lets Procurement accept scope GRID_POWER in manual entry and derives the grid power record PR number/link from site requests (grid_power_pr_links, several requests per record); guard_approval holds approval until every required request is approved. New PUT /registers/grid_power/records/{record_id}/purchase-requests and GET/PUT /settings/grid-power-parity. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
     - 0.15.999993 (2026-12-25, migrations 7500/7501/8869/9366/9777/999993): generic register names completed on the union with current main: register keys grid_power/optical_fiber, scopes GRID_POWER/OPTICAL_FIBER, counts route /reports/grid-power-optical-fiber-counts and order-warnings route /settings/grid-power-order-warnings; old names accepted as input aliases only (legacyRegisterNames), nothing in a response or storage uses them. Forward fix renumbered from 99990 (sole owner google_meet_search_path in #4057) to 999993, verified free on main and in the reservation registry.
@@ -33540,6 +33540,98 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/interface:
+    get:
+      tags: [notifications]
+      operationId: getConnectMobileInterface
+      summary: Which Connect Mobile role interface applies to the caller
+      description: |
+        The narrow read every signed-in person (guest contractor included) may make to learn which
+        role interface, tabs and start route apply to them: only the switches the shell enforces
+        (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+        push, offline and attendance), never the release, signing or push-key metadata the full
+        settings state carries. Every interface is off until an admin enables it in
+        Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+        the client resolves it over the contract defaults.
+      x-db-path: mobile_features_state
+      responses:
+        '200':
+          description: The interface switches for the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, kill_switch, interfaces, employee, connect, notifications, offline, attendance]
+                properties:
+                  enabled: {type: boolean}
+                  kill_switch: {type: boolean}
+                  interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
+                  employee:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      tasksEnabled: {type: boolean}
+                      taskCreateEnabled: {type: boolean}
+                      approvalsEnabled: {type: boolean}
+                      notificationsInboxEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      announcementsEnabled: {type: boolean}
+                      documentsEnabled: {type: boolean}
+                      documentUploadEnabled: {type: boolean}
+                      searchEnabled: {type: boolean}
+                      dashboardEnabled: {type: boolean}
+                      myDayEnabled: {type: boolean}
+                      delegationsEnabled: {type: boolean}
+                      absenceRequestsEnabled: {type: boolean}
+                      dailyPlanEnabled: {type: boolean}
+                      issuesEnabled: {type: boolean}
+                      fieldFormsEnabled: {type: boolean}
+                      sitesEnabled: {type: boolean}
+                      registersEnabled: {type: boolean}
+                      knowledgeEnabled: {type: boolean}
+                      weatherEnabled: {type: boolean}
+                  connect:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      chatEnabled: {type: boolean}
+                      channelsEnabled: {type: boolean}
+                      voiceNotesEnabled: {type: boolean}
+                      callsEnabled: {type: boolean}
+                      videoCallsEnabled: {type: boolean}
+                      meetingsEnabled: {type: boolean}
+                      screenShareEnabled: {type: boolean}
+                      presenceEnabled: {type: boolean}
+                      readReceiptsEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      emailInEnabled: {type: boolean}
+                      emailOutEnabled: {type: boolean}
+                      whatsappEnabled: {type: boolean}
+                      smsEnabled: {type: boolean}
+                      telegramEnabled: {type: boolean}
+                      callRecordingEnabled: {type: boolean}
+                      messageEditWindowMinutes: {type: integer, minimum: 0, maximum: 1440}
+                  notifications:
+                    type: object
+                    additionalProperties: false
+                    required: [pushEnabled]
+                    properties:
+                      pushEnabled: {type: boolean}
+                  offline:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+                  attendance:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /connect-mobile/push/register:
     post:
       tags: [notifications]
@@ -90864,6 +90956,29 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    ConnectMobileRoleInterface:
+      type: object
+      additionalProperties: false
+      required: [enabled, tabOrder, startRoute, executivePulse, geofenceQcEnabled, offlineEnabled]
+      properties:
+        enabled: {type: boolean}
+        tabOrder:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: {type: string, enum: [field, my_work, sites, inbox, approvals, dashboard, steering_committee, portal, connect, attendance]}
+        startRoute: {type: string, enum: [/field, /my-work, /sites, /inbox, /approvals, /dashboard, /steering-committee, /portal, /connect/chat, /attendance]}
+        executivePulse: {type: boolean}
+        geofenceQcEnabled: {type: boolean}
+        offlineEnabled: {type: boolean}
+    ConnectMobileRoleInterfaces:
+      type: object
+      additionalProperties: false
+      properties:
+        field: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        contractor: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        reviewer: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        executive: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
     ConnectMobileSettingsContract:
       type: object
       additionalProperties: false
@@ -90872,6 +90987,7 @@ components:
         enabled: {type: boolean}
         killSwitch: {type: boolean}
         installPrompt: {type: boolean}
+        interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
         distribution:
           type: object
           additionalProperties: false
