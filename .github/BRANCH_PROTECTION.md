@@ -5,15 +5,18 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `3c56e2ce451e`):
+Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `65ffa1652afa`):
 exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
 only the 8 required checks; every other check runs on push to `main` and nightly, never on
 a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
 required, dismiss stale approvals on (preparatory while the count is 0),
 `enforce_admins=false` as measured live on 2026-12-25. Activation
-(items 15/28) happens only after `main` is proven green; the head measured here has 0 failures and 3 pending runs (Web, API and the mobile iOS build) and is not declared green until 0 failure and 0 pending are proven`,
-`Structurizr/C4 model and drift check`, `Knip + jscpd + Spectral (shrink-only ratchet gate)`),
-so the activation condition is not met yet. This document records the measurement, it does not
+(items 15/28, carrier #4428) happens only after `main` is proven green (0 failure, 0 pending),
+followed by protection read-back and direct-push refusal proof; the head measured here
+(`65ffa1652afa`, after merges #4441, #4405 and #4303) has 23 check runs = 14 success,
+4 failure (Knip/jscpd/Spectral, Structurizr/C4 drift, Dependency graph and Merge gate),
+3 skipped and 2 pending (Web and API), so `main` is red, the activation condition is not
+met yet, and repair carrier #4453 is open with no baseline raised and no gate weakened. This document records the measurement, it does not
 change the setting. Required
 signatures off, conversation resolution required, force-push and branch deletion
 forbidden, no rulesets.
@@ -72,7 +75,7 @@ reports blocks forever):
   recent push on.
 - `enforce_admins`: **intended on, measured live `false` on 2026-12-25**
   (GitHub API, `branches/main/protection`). Activation (items 15/28) is a one-time narrow
-  step taken only after `main` is proven green, never before; the open carrier #4428
+  step taken only after `main` is proven green (0 failure, 0 pending), never before; the open carrier #4428
   documents that activation. The recorded intent: binding admins does not hang the merging
   flow that already merges only on full green, and it removes the admin bypass for direct
   pushes and for merging past a red or missing required context or an unresolved
