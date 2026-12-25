@@ -74,7 +74,7 @@ async function seedRecord(key: string, rt: string | null, site: string | null, m
     const r = await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, data)
        VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, false, 'entry', $6::jsonb) RETURNING id, entity_id`,
-      [key, rt, site, site ? R : null, site === null, JSON.stringify({ demix_marker: marker, rfd_date: '2026-01-01' })]);
+      [key, rt, site, site ? R : null, site === null, JSON.stringify({ demix_marker: marker, rfd_date: '2026-01-01', request_kind: 'letter' })]);
     await db.query('COMMIT');
     return r.rows[0] as { id: string; entity_id: string };
   } catch (e) {
@@ -170,7 +170,7 @@ describe('automated acceptance: every definition/record_type (999711, item 68)',
 
     const aOnly = await scopedActor(modules, [projA]);
     const pmo = await scopedActor(modules, [projA, projB]);
-    const nobody = await actor(app, db, { level: 'view', grants: [], regions: [R], modules: [] });
+    const nobody = await actor(app, db, { level: 'view', grants: [], regions: [R], modules: null });
 
 
     let checked = 0;
@@ -221,6 +221,9 @@ describe('automated acceptance: every definition/record_type (999711, item 68)',
     const suffix = uniq().toUpperCase();
     const site = await makeSite(db, R, { prefix: 'DEMIXEV' });
     // enable the unified intake for this test, restore after
+    // same lock as automation-flows: the orchestration switch is global and
+    // that suite asserts it is OFF; never toggle it under their feet.
+    await db.query('SELECT pg_advisory_lock(7704297)');
     const prev = (await db.query(`SELECT value FROM settings WHERE key = 'automation.orchestration'`)).rows[0]?.value;
     await db.query(
       `UPDATE settings SET value = value || '{"enabled": true, "event_intake": true, "outbox": true}'::jsonb
@@ -269,6 +272,7 @@ describe('automated acceptance: every definition/record_type (999711, item 68)',
       }
     } finally {
       if (prev) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'automation.orchestration'`, [JSON.stringify(prev)]);
+      await db.query('SELECT pg_advisory_unlock(7704297)');
     }
   }, 600_000);
 });
