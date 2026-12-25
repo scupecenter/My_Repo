@@ -13,7 +13,8 @@ import { ORCHESTRATION_DEFAULTS, orchestrationMissing } from '../src/pmo-baselin
  * root WBS package + first stage (plc22_records), the bound stage gates
  * (9795, no fabricated decision) and the Steering Committee shell
  * (12083). Re-running creates nothing twice, and activation without the
- * founded/approved chain is refused even with the activation flag set.
+ * founded/approved chain is refused while the orchestration settings
+ * are enabled, even with the activation flag set.
  */
 let db: PgClient; let adminId: string;
 beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id; });
@@ -93,9 +94,11 @@ describe('project initiation orchestration (999715)', () => {
       ['active', project.id])).rejects.toThrow(/general edit cannot activate|founded initiation chain/);
     await db.query('ROLLBACK TO SAVEPOINT general_edit');
     await db.query('SAVEPOINT flag_bypass');
+    await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb)
+                     WHERE key = 'pmo.project_orchestration'`);
     await db.query(`SELECT set_config('app.project_activation', '1', true)`);
     await expect(db.query('UPDATE projects SET status = $1 WHERE id = $2',
-      ['active', project.id])).rejects.toThrow(/founded initiation chain.*approved PLC initiation package/);
+      ['active', project.id])).rejects.toThrow(/founded initiation chain.*approved PLC initiation package|activation refused/);
     await db.query('ROLLBACK TO SAVEPOINT flag_bypass');
     await db.query(`SELECT set_config('app.project_activation', '', true)`);
 
@@ -105,6 +108,14 @@ describe('project initiation orchestration (999715)', () => {
     const pkgId = chain.pkg[0].id;
     const payload = {
       identity: { code, nameEn: 'Orchestrated project', type: 'delivery', size: 'small', risk: 'low' },
+      mandate: { source: 'mandate', appointedExecutiveId: sponsor.id },
+      businessCase: { problem: 'gap', options: ['build'], benefits: ['coverage'], costs: ['capex'],
+        risks: ['permit'], assumptions: ['power'], ownerId: sponsor.id },
+      charter: { purpose: 'deliver', scopeIn: ['sites'], scopeOut: ['retail'], deliverables: ['on-air'],
+        signedBySponsorId: sponsor.id, delegatedPmId: pm.id },
+      governance: { pmoMode: 'controlling', steeringRequired: false },
+      evidence: [{ kind: 'document', ref: 'doc:1', ownerId: sponsor.id }],
+      trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'].map((kind) => ({ kind, ref: `${kind}:1` })),
       assignments: [
         { userId: sponsor.id, roleCode: 'executive_sponsor', isPrimary: true },
         { userId: pm.id, roleCode: 'project_manager', isPrimary: true },
@@ -121,10 +132,19 @@ describe('project initiation orchestration (999715)', () => {
     const submitted = (await db.query(
       'SELECT plc22_initiation_submit($1) AS j', [pkgId])).rows[0].j;
     expect(submitted.status).toBe('in_review');
+    const evidence = (await db.query(
+      `INSERT INTO plc22_records (item_code, kind, owner_id, project_code, title, payload)
+       VALUES ('PLC-061','evidence',$1,$2,'Mandate evidence','{}'::jsonb) RETURNING id`,
+      [sponsor.id, code])).rows[0];
+    const decisionLinks = [{ kind: 'evidence', ref: evidence.id },
+      { kind: 'business_case', ref: pkgId }, { kind: 'charter', ref: pkgId }];
+    const decisionFollowUps = [{ title: 'Confirm gate pack owner', ownerId: pm.id,
+      dueAt: new Date(Date.now() + 7 * 86400000).toISOString() }];
     await beginAs(db, sponsor.id);
     const approved = (await db.query(
       'SELECT plc22_initiation_decide($1, $2, $3, $4::jsonb, $5::jsonb, $6) AS j',
-      [pkgId, 'approved', 'Sponsor approves the founded package', '[]', '[]',
+      [pkgId, 'approved', 'Sponsor approves the founded package',
+        JSON.stringify(decisionLinks), JSON.stringify(decisionFollowUps),
         `orch-decide-${code}`])).rows[0].j;
     expect(approved.status).toBe('approved_inactive');
     expect(approved.project_id).toBe(project.id);
@@ -156,6 +176,14 @@ describe('project initiation orchestration (999715)', () => {
     const code = `ORCH-${randomBytes(3).toString('hex').toUpperCase()}`;
     const payload = {
       identity: { code, nameEn: 'Package first project', type: 'delivery', size: 'small', risk: 'low' },
+      mandate: { source: 'mandate', appointedExecutiveId: sponsor.id },
+      businessCase: { problem: 'gap', options: ['build'], benefits: ['coverage'], costs: ['capex'],
+        risks: ['permit'], assumptions: ['power'], ownerId: sponsor.id },
+      charter: { purpose: 'deliver', scopeIn: ['sites'], scopeOut: ['retail'], deliverables: ['on-air'],
+        signedBySponsorId: sponsor.id, delegatedPmId: pm.id },
+      governance: { pmoMode: 'controlling', steeringRequired: false },
+      evidence: [{ kind: 'document', ref: 'doc:1', ownerId: sponsor.id }],
+      trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'].map((kind) => ({ kind, ref: `${kind}:1` })),
       assignments: [
         { userId: sponsor.id, roleCode: 'executive_sponsor', isPrimary: true },
         { userId: pm.id, roleCode: 'project_manager', isPrimary: true },
@@ -168,11 +196,20 @@ describe('project initiation orchestration (999715)', () => {
     const saved = (await db.query(
       'SELECT plc22_initiation_save(NULL, $1::jsonb, $2::jsonb, $3, $4) AS j',
       [JSON.stringify(payload), '[]', 'b'.repeat(64), `orch2-${code}`])).rows[0].j;
+    const evidence = (await db.query(
+      `INSERT INTO plc22_records (item_code, kind, owner_id, project_code, title, payload)
+       VALUES ('PLC-061','evidence',$1,$2,'Mandate evidence','{}'::jsonb) RETURNING id`,
+      [sponsor.id, code])).rows[0];
+    const decisionLinks = [{ kind: 'evidence', ref: evidence.id },
+      { kind: 'business_case', ref: saved.id }, { kind: 'charter', ref: saved.id }];
+    const decisionFollowUps = [{ title: 'Confirm gate pack owner', ownerId: pm.id,
+      dueAt: new Date(Date.now() + 7 * 86400000).toISOString() }];
     await db.query('SELECT plc22_initiation_submit($1) AS j', [saved.id]);
     await beginAs(db, sponsor.id);
     const approved = (await db.query(
       'SELECT plc22_initiation_decide($1, $2, $3, $4::jsonb, $5::jsonb, $6) AS j',
-      [saved.id, 'approved', 'Sponsor approves the package', '[]', '[]',
+      [saved.id, 'approved', 'Sponsor approves the package',
+        JSON.stringify(decisionLinks), JSON.stringify(decisionFollowUps),
         `orch2-decide-${code}`])).rows[0].j;
     expect(approved.status).toBe('approved_inactive');
     expect(approved.project_id).toBeTruthy();

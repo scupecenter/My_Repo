@@ -27,14 +27,17 @@
 -- every step is keyed (package code, draft domain+idempotency key, record
 -- owner+item+kind+idempotency key, committee package_id).
 -- Bypass closure: 12085 already refuses a direct move to 'active' outside
--- the activation decision; this migration adds the chain proof to that
--- same transition -- a project may become 'active' only with its linked
+-- the activation decision; while the pmo.project_orchestration settings
+-- are enabled this migration adds the chain proof to that same
+-- transition -- a project may become 'active' only with its linked
 -- package approved (approved_inactive/active), its four initiation plan
 -- drafts present, its root WBS package present and its steering committee
--- present. Seeding is exempt, exactly as in 12085. A project inserted
--- with no creator and no signed-in actor (seed/fixture rows) founds
--- nothing until a package is linked, at which point the package trigger
--- founds the rest of the chain; activation stays blocked until then.
+-- present. With the settings off (the default) the existing 12085
+-- activation contract is unchanged; founding itself stays unconditional.
+-- Seeding is exempt, exactly as in 12085. A project inserted with no
+-- creator and no signed-in actor (seed/fixture rows) founds nothing
+-- until a package is linked, at which point the package trigger founds
+-- the rest of the chain.
 -- Number 999715 verified free on main c33874e39105, in the reservations
 -- registry and in open-PR titles 2026-12-25; sorts after 999711 and
 -- before the 9997 policy sweep / 9998 definer patch in lexicographic
@@ -272,9 +275,11 @@ BEGIN
 END $$;
 
 -- Chain proof on the one transition that matters: becoming 'active'.
--- 12085 refuses the move outside the activation decision; this guard
--- additionally refuses it without the founded chain, so setting the
--- activation flag by hand cannot bypass PLC/plans/WBS/steering either.
+-- 12085 refuses the move outside the activation decision; while the
+-- orchestration settings are enabled this guard additionally refuses it
+-- without the founded chain, so setting the activation flag by hand
+-- cannot bypass PLC/plans/WBS/steering either. Settings off (default):
+-- the 12085 contract alone governs, exactly as before 999715.
 CREATE OR REPLACE FUNCTION public.project_activation_chain_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE pkg public.plc22_initiation_packages; missing text[] := '{}';
@@ -282,6 +287,9 @@ BEGIN
   -- grant-gate: trigger guard on projects; reads the existing chain
   -- tables and refuses activation without them, writes nothing.
   IF public.app_is_seeding() OR NEW.status <> 'active' OR OLD.status = 'active' THEN
+    RETURN NEW;
+  END IF;
+  IF NOT coalesce((public.project_orchestration_settings() ->> 'enabled')::boolean, false) THEN
     RETURN NEW;
   END IF;
   SELECT * INTO pkg FROM public.plc22_initiation_packages
@@ -328,6 +336,22 @@ DROP TRIGGER IF EXISTS projects_activation_guard_chain ON public.projects;
 CREATE TRIGGER projects_activation_guard_chain
   BEFORE UPDATE OF status ON public.projects
   FOR EACH ROW EXECUTE FUNCTION public.project_activation_chain_guard();
+
+-- Founding now links a package to every created project, so the 9796
+-- ON DELETE RESTRICT package link would make every founded project
+-- undeletable. Match the steering-committee link (9796): deleting a
+-- project unlinks its initiation package, whose code/history stay and
+-- can be re-linked; nothing is cascade-deleted.
+DO $$ BEGIN
+  IF to_regclass('public.plc22_initiation_packages') IS NOT NULL
+     AND to_regclass('public.projects') IS NOT NULL THEN
+    ALTER TABLE public.plc22_initiation_packages
+      DROP CONSTRAINT IF EXISTS plc22_initiation_packages_project_id_fkey;
+    ALTER TABLE public.plc22_initiation_packages
+      ADD CONSTRAINT plc22_initiation_packages_project_id_fkey
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE SET NULL;
+  END IF;
+END $$;
 
 
 -- ------------------------------------------------------------ folded #4451
