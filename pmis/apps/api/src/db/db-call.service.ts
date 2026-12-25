@@ -85,6 +85,15 @@ export class DbCallService {
     return rows[0]!.r;
   }
 
+  /** One definer-function call in its own transaction under the signed job context, for job-only doors (for example jira_mirror_upsert). Returns the first column of the first row. */
+  async jobCall<T>(jobName: string, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      const rows = await tx.$queryRaw<Record<string, T>[]>(sql);
+      return Object.values(rows[0] ?? {})[0] as T;
+    });
+  }
+
   /** One statement under a signed job context in its own transaction, for doors that refuse any other context (for example the Slack event lookups). */
   async jobRows<T>(jobName: string, sql: Prisma.Sql): Promise<T[]> {
     return this.db.client.$transaction(async (tx) => {

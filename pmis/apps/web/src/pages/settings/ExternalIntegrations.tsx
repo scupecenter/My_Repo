@@ -1,8 +1,8 @@
 import { PlugZap } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -11,7 +11,7 @@ import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting'] as const;
 
@@ -110,6 +110,13 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'project_key', label: 'extint.project_key', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     ...SYNC_FIELDS,
+    { key: 'issue_type_map', label: 'extint.issue_type_map', type: 'map', options: ENTITY_TYPES.map((e) => ({ value: e, label: `extint.ent_${e}` })) },
+    { key: 'status_map', label: 'extint.status_map', type: 'map' },
+    { key: 'auth_email', label: 'extint.jira_auth_email', type: 'text' },
+    { key: 'webhook_enabled', label: 'extint.jira_webhook_enabled', type: 'bool' },
+    { key: 'webhook_url', label: 'extint.jira_webhook_url', type: 'text' },
+    { key: 'webhook_events', label: 'extint.jira_webhook_events', type: 'multi', options: ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'].map((v) => ({ value: v, label: v })) },
+    { key: 'webhook_jql', label: 'extint.jira_webhook_jql', type: 'text' },
   ],
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
@@ -208,6 +215,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 // credential, only the filled parts are sent, and the server merges them over the stored
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
+  jira: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
@@ -217,6 +225,50 @@ const SECRET_PARTS: Record<string, string[]> = {
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
 export function pruneConfig(config: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(config).filter(([, v]) => v !== '' && v !== undefined && v !== null));
+}
+
+/** A record editor (migration 9625): local value to provider value, one row per mapping. */
+function MapEditor({ value, keys, onChange }: { value: Record<string, string>; keys?: string[]; onChange: (v: Record<string, string>) => void }) {
+  const { t } = useTranslation();
+  const [newKey, setNewKey] = useState(keys?.[0] ?? '');
+  const [newValue, setNewValue] = useState('');
+  const entries = Object.entries(value);
+  const unused = (keys ?? []).filter((k) => !(k in value));
+  return (
+    <div className="space-y-1">
+      {entries.map(([k, v]) => (
+        <div key={k} className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{keys ? t(`extint.ent_${k}`) : k}</span>
+          <input className="input min-w-0 flex-1" value={v} onChange={(e) => onChange({ ...value, [k]: e.target.value })} aria-label={t('extint.map_value')} />
+          <button type="button" className="btn btn-secondary" onClick={() => { const next = { ...value }; delete next[k]; onChange(next); }}>{t('extint.map_remove')}</button>
+        </div>
+      ))}
+      <div className="flex items-center gap-2">
+        {keys ? (
+          <Select className="input min-w-0 flex-1" value={newKey} onChange={(e) => setNewKey(e.target.value)} aria-label={t('extint.map_key')}>
+            {unused.map((k) => <option key={k} value={k}>{t(`extint.ent_${k}`)}</option>)}
+          </Select>
+        ) : (
+          <input className="input min-w-0 flex-1" value={newKey} onChange={(e) => setNewKey(e.target.value)} placeholder={t('extint.map_key')} aria-label={t('extint.map_key')} />
+        )}
+        <input className="input min-w-0 flex-1" value={newValue} onChange={(e) => setNewValue(e.target.value)} placeholder={t('extint.map_value')} aria-label={t('extint.map_value')} />
+        <button type="button" className="btn btn-secondary" disabled={!newKey.trim() || !newValue.trim()} onClick={() => { onChange({ ...value, [newKey.trim()]: newValue.trim() }); setNewValue(''); }}>{t('extint.map_add')}</button>
+      </div>
+    </div>
+  );
+}
+
+/** The one entity-type select shared by the Jira link form and the Teams notify form. */
+function EntitySelect({ entity, onChange }: { entity: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block font-medium">{t('extint.entity')}</span>
+      <Select className="input w-full" value={entity} onChange={(e) => onChange(e.target.value)}>
+        {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
+      </Select>
+    </label>
+  );
 }
 
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
@@ -229,13 +281,34 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [secretParts, setSecretParts] = useState<Record<string, string>>({});
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
+  const jiraTest = useJiraTestConnection();
+  const jiraDelete = useDeleteJiraConnection();
+  const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
+  const [testProof, setTestProof] = useState<{ snapshot: string; expiresAt: number } | null>(null);
   const fields = KIND_FIELDS[item.kind] ?? [];
   const partKeys = SECRET_PARTS[item.kind] ?? [];
   const partsSecret = partKeys.some((k) => secretParts[k])
     ? JSON.stringify(Object.fromEntries(partKeys.filter((k) => secretParts[k]).map((k) => [k, secretParts[k]])))
     : secret;
   const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || partsSecret !== '' || clearSecret;
+  // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
+  // project key or secret while on, needs a successful test of exactly this draft, still fresh.
+  // Any change to those fields makes the snapshot differ and invalidates the proof at once.
+  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', partsSecret, clearSecret]);
+  const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
+    || (config.project_key ?? '') !== (item.config.project_key ?? '') || partsSecret !== '' || clearSecret;
+  const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
+  // The proof expires on a timer (the server enforces the same expiry), so render stays pure.
+  useEffect(() => {
+    if (!testProof) return undefined;
+    const ms = testProof.expiresAt - Date.now();
+    const id = setTimeout(() => setTestProof(null), Math.max(0, ms));
+    return () => clearTimeout(id);
+  }, [testProof]);
+  const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot;
+  const jiraBlocked = jiraNeedsTest && !jiraTestFresh;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -285,6 +358,9 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
                 })}
               </div>
             )}
+            {f.type === 'map' && (
+              <MapEditor value={typeof config[f.key] === 'object' && config[f.key] !== null ? (config[f.key] as Record<string, string>) : {}} keys={f.options ? f.options.map((o) => o.value) : undefined} onChange={(v) => setField(f.key, v)} />
+            )}
           </label>
         ))}
         {partKeys.length > 0 ? (
@@ -305,7 +381,6 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         </label>
         )}
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.secret')}</span>
           {item.has_secret && (
             <label className="mt-1 flex items-center gap-1 text-xs text-mute">
               <input type="checkbox" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />
@@ -314,13 +389,41 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           )}
         </label>
       </div>
-      <div className="mt-3 flex justify-end gap-2">
-        {partKeys.length > 0 && (
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {item.kind === 'jira' && (
+          <>
+            <button className="btn btn-secondary" disabled={jiraTest.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
+            <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
+          </>
+        )}
+        {partKeys.length > 0 && item.kind !== 'jira' && (
           <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
             onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
         )}
-        <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
+        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
+      {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
+      {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
+      {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
+      {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
+      <FormDialog open={testOpen && item.kind === 'jira'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-jira-test" onSubmit={async (reason) => {
+        const r = await jiraTest.mutateAsync({ config, secret: partsSecret || undefined, reason });
+        setTestProof(r.ok && r.activation_proof_expires_at
+          ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
+        setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
+        setTestOpen(false);
+      }} />
+      <FormDialog open={deleteOpen && item.kind === 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} testid="extint-jira-delete" onSubmit={async (reason) => {
+        await jiraDelete.mutateAsync({ reason });
+        setEnabled(false);
+        setConfig({});
+        setSecret('');
+        setClearSecret(false);
+        setTestResult(null);
+        setTestProof(null);
+        toast(t('extint.deleted'));
+        setDeleteOpen(false);
+      }} />
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.save')} testid={`extint-save-${item.kind}`} onSubmit={async (reason) => {
         await save.mutateAsync({ kind: item.kind, enabled, config: pruneConfig(config), secret: partsSecret || undefined, clear_secret: clearSecret || undefined, reason });
@@ -330,7 +433,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         setReasonOpen(false);
       }} />
       {partKeys.length > 0 && (
-        <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
+        <FormDialog open={deleteOpen && item.kind !== 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
           // Delete = wipe config and the sealed secret and switch off, in one audited save:
           // the kind returns unconfigured and nothing can send or receive until re-entered.
           await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
@@ -339,6 +442,190 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           setClearSecret(false);
           setDeleteOpen(false);
         }} />
+      )}
+    </div>
+  );
+}
+
+
+function JiraActivity({ ar }: { ar: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const links = useJiraLinks();
+  const runs = useJiraSyncRuns();
+  const saveLink = useSaveJiraLink();
+  const push = usePushJiraLink();
+  const syncNow = useJiraSyncNow();
+  const webhookRegs = useJiraWebhookRegistrations();
+  const createWebhookReg = useCreateJiraWebhookRegistration();
+  const deleteWebhookReg = useDeleteJiraWebhookRegistration();
+  const [webhookRegOpen, setWebhookRegOpen] = useState(false);
+  const [deleteWebhookRegId, setDeleteWebhookRegId] = useState<string | null>(null);
+  const importTemplate = useJiraImportTemplate();
+  const importLinks = useImportJiraLinks();
+  const [importFile, setImportFile] = useState<{ template: string; version: number; project_key: string; rows: unknown[] } | null>(null);
+  const [importMode, setImportMode] = useState<'preview' | 'apply'>('preview');
+  const [importOpen, setImportOpen] = useState(false);
+  const [importResult, setImportResult] = useState<JiraImportResult | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [entity, setEntity] = useState('task');
+  const [localId, setLocalId] = useState('');
+  const [extId, setExtId] = useState('');
+  const [extKey, setExtKey] = useState('');
+  const [direction, setDirection] = useState('two_way');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [pushId, setPushId] = useState<string | null>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
+  if (!links.data || !runs.data) return <QueryFallback queries={[links, runs]} testid="jira-links-loading" />;
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-jira">
+      <h3 className="font-semibold">{t('extint.kind_jira')}</h3>
+      <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
+        <EntitySelect entity={entity} onChange={setEntity} />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
+          <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_id')}</span>
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} required />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.external_key')}</span>
+          <input className="input w-full" value={extKey} onChange={(e) => setExtKey(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.direction')}</span>
+          <Select className="input w-full" value={direction} onChange={(e) => setDirection(e.target.value)}>
+            <option value="two_way">{t('extint.dir_two_way')}</option>
+            <option value="inbound">{t('extint.dir_inbound')}</option>
+            <option value="outbound">{t('extint.dir_outbound')}</option>
+          </Select>
+        </label>
+        <div className="flex items-end justify-end">
+          <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
+        </div>
+      </form>
+      {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-jira-new-link" onSubmit={async (reason) => {
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, external_key: extKey || undefined, direction, reason });
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
+      {links.data.items.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_links')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {links.data.items.map((l) => (
+            <li key={l.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span><span className="font-medium">{l.external_key || l.external_id}</span><span className="text-mute"> · {l.entity_type} · {l.direction} · {l.status}</span></span>
+              <button className="btn btn-secondary" disabled={push.isPending} onClick={() => setPushId(l.id)}>{t('extint.push')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormDialog open={pushId !== null} onClose={() => setPushId(null)} title={t('extint.push')} testid="extint-jira-push" onSubmit={async (reason) => {
+        if (pushId) await push.mutateAsync({ id: pushId, reason });
+        toast(t('settings.audited'));
+        setPushId(null);
+      }} />
+      {push.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(push.error, t)}</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button className="btn btn-secondary" onClick={() => setSyncOpen(true)} disabled={syncNow.isPending}>{t('extint.sync_now')}</button>
+        <button className="btn btn-secondary" disabled={importTemplate.isPending} onClick={async () => {
+          const tpl = await importTemplate.mutateAsync();
+          const url = URL.createObjectURL(new Blob([JSON.stringify(tpl, null, 2)], { type: 'application/json' }));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'jira-import-template.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        }}>{t('extint.import_template')}</button>
+        <label className="btn btn-secondary">
+          {t('extint.import_file')}
+          <input type="file" accept="application/json,.json" className="hidden" onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+              const parsed = JSON.parse(await file.text()) as { template?: unknown; version?: unknown; project_key?: unknown; rows?: unknown };
+              if (typeof parsed.template !== 'string' || typeof parsed.version !== 'number' || typeof parsed.project_key !== 'string' || !Array.isArray(parsed.rows)) {
+                setImportError(t('extint.import_bad_template'));
+                return;
+              }
+              setImportError(null);
+              setImportFile({ template: parsed.template, version: parsed.version, project_key: parsed.project_key, rows: parsed.rows });
+              setImportMode('preview');
+              setImportOpen(true);
+            } catch {
+              setImportError(t('extint.import_bad_template'));
+            }
+          }} />
+        </label>
+      </div>
+      {importError && <p className="mt-2 text-sm text-danger" role="alert">{importError}</p>}
+      {importLinks.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(importLinks.error, t)}</p>}
+      {importResult && (
+        <div className="mt-2 text-sm" role="status">
+          <p>{importResult.project_key} · {importResult.mode} · {importResult.status}</p>
+          <p>{t('extint.imported')}: {importResult.imported} · {t('ui.preview')}: {importResult.previewed} · {t('registers.duplicate')}: {importResult.duplicates} · {t('tmap.review_status_conflict')}: {importResult.conflicts} · {t('extint.rejected')}: {importResult.rejected}</p>
+          {importResult.items.length > 0 && (<ul className="mt-1 list-disc ps-5">{importResult.items.map((x) => <li key={x.row}>{x.row}: {x.external_id} · {x.status}</li>)}</ul>)}
+          {importResult.errors.length > 0 && (
+            <ul className="mt-1 list-disc ps-5 text-danger">
+              {importResult.errors.map((x) => <li key={x.row}>{x.row}: {x.error}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+      {importFile && importResult?.mode === 'preview' && (
+        <button className="btn btn-primary mt-2" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import_file')}</button>
+      )}
+      <FormDialog open={importOpen} onClose={() => setImportOpen(false)} title={importMode === 'preview' ? t('ui.preview') : t('extint.import_file')} testid="extint-jira-import" onSubmit={async (reason) => {
+        if (importFile) setImportResult(await importLinks.mutateAsync({ ...importFile, mode: importMode, confirm: importMode === 'apply', reason }));
+        toast(t('settings.audited'));
+        setImportOpen(false);
+      }} />
+      <div className="mt-3">
+        <h4 className="font-medium">{t('extint.jira_webhook_registrations')}</h4>
+        <p className="text-sm text-mute">{t('extint.jira_webhook_hint')}</p>
+        <ul className="mt-1 text-sm">
+          {((webhookRegs.data?.items ?? []) as Record<string, unknown>[]).map((w, i) => (
+            <li key={String(w.id ?? i)}>{String(w.id ?? '')} · {String(w.url ?? '')}{typeof w.id === 'string' && w.id !== '' && (<button className="btn btn-secondary ms-2" disabled={deleteWebhookReg.isPending} onClick={() => setDeleteWebhookRegId(w.id as string)}>{t('extint.jira_webhook_delete')}</button>)}</li>
+          ))}
+        </ul>
+        <button className="btn btn-secondary mt-2" disabled={createWebhookReg.isPending} onClick={() => setWebhookRegOpen(true)}>{t('extint.jira_webhook_register')}</button>
+        {createWebhookReg.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(createWebhookReg.error, t)}</p>}
+        {deleteWebhookReg.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(deleteWebhookReg.error, t)}</p>}
+      </div>
+      <FormDialog open={webhookRegOpen} onClose={() => setWebhookRegOpen(false)} title={t('extint.jira_webhook_register')} testid="extint-jira-webhook-register" onSubmit={async (reason) => {
+        await createWebhookReg.mutateAsync({ reason });
+        toast(t('settings.audited'));
+        setWebhookRegOpen(false);
+      }} />
+      <FormDialog open={deleteWebhookRegId !== null} onClose={() => setDeleteWebhookRegId(null)} title={t('extint.jira_webhook_delete')} testid="extint-jira-webhook-delete" onSubmit={async (reason) => {
+        if (deleteWebhookRegId !== null) await deleteWebhookReg.mutateAsync({ id: deleteWebhookRegId, reason });
+        toast(t('settings.audited'));
+        setDeleteWebhookRegId(null);
+      }} />
+      {syncNow.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(syncNow.error, t)}</p>}
+      <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} testid="extint-jira-sync" onSubmit={async (reason) => {
+        await syncNow.mutateAsync({ reason });
+        toast(t('settings.audited'));
+        setSyncOpen(false);
+      }} />
+      <h4 className="mt-4 font-semibold">{t('extint.sync_runs')}</h4>
+      {runs.data.runs.length === 0 ? (
+        <p className="text-sm text-mute">{t('extint.empty_runs')}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border">
+          {runs.data.runs.map((r) => (
+            <li key={r.id} className="py-2 text-sm">
+              <span className="font-medium">{r.trigger} · {r.direction}</span>
+              <span className="text-mute"> · {r.status} · {fmtDateTime(r.started_at, ar ? 'ar' : 'en')}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -446,12 +733,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
             {NOTIFY_EVENTS.map((e) => <option key={e} value={e}>{t(`extint.ev_${e}`)}</option>)}
           </Select>
         </label>
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.entity')}</span>
-          <Select className="input w-full" value={entity} onChange={(e) => setEntity(e.target.value)}>
-            {ENTITY_TYPES.map((e) => <option key={e} value={e}>{t(`extint.ent_${e}`)}</option>)}
-          </Select>
-        </label>
+        <EntitySelect entity={entity} onChange={setEntity} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.local_id')}</span>
           <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
@@ -1112,12 +1394,13 @@ function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
+  if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
   // __MORE_ACTIVITIES__
   return null;
 }
 
-/** External integrations (migrations 4296, 9619-9622): all kinds, off by default, admin-activated. */
+/** External integrations (migrations 4296, 9619, 9625): all kinds, off by default, admin-activated. */
 export function ExternalIntegrations() {
   const { t, i18n } = useTranslation();
   const list = useExternalIntegrations();

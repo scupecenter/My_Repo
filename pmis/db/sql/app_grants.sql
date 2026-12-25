@@ -18,6 +18,18 @@ GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
 
+-- 12730: contractors/vendors portal tables only through the definer doors; the
+-- blanket grant above must not reopen them (guarded: absent before 12730).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['external_portal_members','external_portal_companies',
+                           'external_portal_date_requests','external_portal_download_links',
+                           'external_portal_audit'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
+
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM sham_app, pmis_app;      -- 001: append-only
 SELECT idm_revoke_app_writes('sham_app');                         -- 008: identity tables only through idm_*
 SELECT idm_revoke_app_writes('pmis_app');
@@ -182,7 +194,7 @@ REVOKE ALL ON github_repos, github_links, github_events FROM sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM sham_app, pmis_app;  -- 4038 (N-063): the messenger channels and their encrypted key are written only through admin_save_outbound_channel (and admin_set_outbound_to_recipient, 4039), owner sham_definer
 REVOKE SELECT ON outbound_channels FROM sham_app, pmis_app;
 GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by, to_recipient) ON outbound_channels TO sham_app;  -- 4038 (N-063): every column but secret_enc; the encrypted key is read only by outbound_claim_channels (owner sham_definer)
-REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
+REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items, jira_sync_runs FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
 REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_decision_queue, m365_oauth_states, m365_sync_state FROM sham_app, pmis_app;  -- 99966: SharePoint/OneDrive files only through m365_* definer doors
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
@@ -318,6 +330,7 @@ REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protectio
 REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
 REVOKE ALL ON slack_workspaces, slack_user_links, slack_created_records FROM sham_app, pmis_app;  -- 4268: Slack secrets/links only through slack_* definer functions
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE ALL ON jira_issues FROM sham_app, pmis_app;  -- 7230: the mirrored Jira issues are read and written only through the jira_* definer functions
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
 

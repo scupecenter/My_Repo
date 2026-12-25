@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12730 (2026-12-24, migration 12730, mirror `db/sql/12730_contractors_vendors_portal_workspace.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
+    - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
     - 0.15.999693 (2026-12-25, migration 999693, mirror `db/sql/999693_ai_registry_citations_eval.sql`): AI registry + citations + eval enforcement (item 81, decision 551) folded into the #4268 Single AI Gateway carrier, can_execute=false hard with no auto-execution (items 130-131), external parties refused on every Ask door, and portfolio scope on all three Ask doors (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on POST /connect/ask/questions and POST /ai/ask/connect-thread): portfolio membership checked server-side before anything runs (403 for a non-member), only that portfolio projects records are read or cited, global kinds excluded, deterministic engines never run under the scope, and the ask_query audit row plus the ai_calls stamp carry portfolio_id. New paths: `GET /settings/ai/registry81`, `GET /settings/ai/runs/{id}/links`, `GET /settings/ai/review-flags`, `POST /settings/ai/review-flags/{id}/resolve`. Flag OFF by default, admin only, additive.
     - 0.15.999711 (2026-12-24, migration 999711): centralization items 66-68 de-mix, Field mode server validation, acceptance isolation. New `GET /registers/field_assignments/records/{record_id}/readiness` (the 999641 register's readiness; the Procurement route stays for legacy assignments).
     - 0.15.999641 (2026-12-24, migration 999641, mirror `db/sql/999641_field_assignments_centralization.sql`): field assignments separated from Procurement into site-scoped `field_assignments` register, bookings site/project-scoped vehicles global, custody by project, unified Outbox + lifecycle.
@@ -44,6 +45,8 @@ info:
     - 0.15.0884 (2026-12-19): site health score detail and weights (migration 0884, mirrors `db/sql/0884_site_health_score.sql` and `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health/{site_id}` (`getSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): the four factors behind one site's score (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the setting `dashboard.site_health_weights` (default 40, 20, 25, 15). The dashboard list colour stays the thresholds store of 0.15.9999; this score is the named second reading. No new table.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
     - 0.15.10602 (2026-12-19, migration 10602, #3980 reconciled over #4050): committee policy link report `GET /reports/committee-policy` (the 11 policies of #3321 as data with carrier, evidence, carrier state and owning records path; downstream reader of the one steering decision reference `steering_decisions.decision_ref`, latest 20 gated by `show_steering_link`, referral only to `/steering-committee`, no second committee/quorum/vote) and `PATCH /reports/committee-policy/{key}` (settings-edit, reason, step-up, If-Match version, audited, change notifies System Admins); multi-project layer `GET`/`POST /projects/{projectId}/register-links`, `DELETE /projects/{projectId}/register-links/{linkId}` and reverse `GET /registers/{key}/records/{id}/projects` (project identity `projects.id`, code display only, register module right plus project membership, foreign-project record refused, duplicate refused); settings `GET`/`PUT /settings/committee-policy-links` and `GET`/`PUT /settings/project-register-links` (System Admin, If-Match, reason, audited; `show_on_mobile` default true on both).
+    - 0.15.9625 (2026-12-11): Jira tracker sync mapping and the scheduled sync tick (migration 9625, mirror db/sql/9625_external_integrations_jira_sync.sql). Additive, off by default. The Jira kind gains issue_type_map and status_map in its config (PUT /settings/integrations/external/jira; unmapped values pass through unchanged). The stored direction, conflict_policy and sync_interval_minutes are now consumed: a tick every 5 minutes (registry code jira_sync) starts a pass only when the interval has elapsed, pushing due links and pulling Jira issues updated since the interval (JQL), honouring direction (two_way/outbound/inbound) and conflict_policy (manual/external_wins/local_wins); a per-link or per-issue failure never aborts the pass. POST /settings/integrations/external/jira/sync runs one pass now (reason, audited); GET .../jira/sync-runs lists the passes with counts. Table jira_sync_runs; guarded trigger, RLS definer-only, data-reset KEEP.
+    - 0.15.9625 (2026-12-19 completion): Jira direct activation completed in the same carrier: POST /settings/integrations/external/jira/test tests the draft or stored connection for real against the Jira project endpoint (pinned https, public-address check, secret never returned, ok:false with the reason on failure); Activation is gated server-side: PUT /settings/integrations/external/jira with enabled true is refused (422) unless a sealed secret exists and a successful connection test of the exact base_url, project_key and secret being saved completed less than 10 minutes earlier (the proof is server-only, never returned, and changing any of those three values invalidates it; other fields of an already-enabled unchanged connection save without a new test). DELETE /settings/integrations/external/jira/connection deletes the connection (disabled, config emptied, sealed secret wiped, reason audited); GET /settings/integrations/external/jira/import-template returns the system-generated jira-import v1 template with required/optional fields; POST /settings/integrations/external/jira/imports imports only that template (wrong identity refused whole, valid rows imported, refused rows returned with row number and reason). No migration, no new table.
     - 0.15.12316 (2026-12-19): FT-34, the ERP item-master mirror (migration 999501, mirror `db/sql/999501_erp_item_mirror.sql`). Additive, off by default, direct activation only: a System Admin enters the ERP base URL and secret in Settings > External integrations (kind `erp`, secret sealed and never returned), tests the connection and enables it; no environment variable and no restart. Doors need `admin.settings`: `GET /integrations/erp/status` and `GET /integrations/erp/items` (view), `POST /integrations/erp/test` (view, one read, nothing stored), `POST /integrations/erp/run` (edit, `reason` 3 to 1000). `DELETE /integrations/erp/connection` (edit, reason, audited) removes config and secret. The interval tick runs only while the `erp` integration is on and the configured interval has passed; the connection is pinned to validated public addresses, https only. Any ERP fits from the same screen: config `read_path`, `read_method` (GET or POST), `read_limit_param`, the field mapping `items_path` plus `field_item_code`/`field_name`/`field_unit`/`field_quantity_on_hand`/`field_erp_updated_at` (dotted ERP response field names), and `auth_type` (`bearer`, `api_key` with `auth_header`, `basic` with the secret as user:password, or `none`) with optional `auth_prefix`; unset keeps GET /api/v1/items?limit=N, the legacy field names and Bearer. The test read uses the same saved path, method, auth and mapping and answers the first mapped item as `sample`; status answers the applied read/auth/mapping (never the secret).
     - 0.15.9902 (2026-12-19, migration 9902, mirror `db/sql/9902_integration_outbox_reliability.sql`, plan 14 / decision 430): integration outbox reliability. One enqueue door with a stable `dedupe_key` (a repeated or no-op effect is one pending row), claim attempt counting with a lease, recorded `last_error` with backed-off retry (`outbox.max_attempts`/`outbox.base_seconds`), and a visible dead-letter state at the cap: `GET /integration/dead-letter` also answers `outbox_dead`, and `POST /integration/outbox/{id}/requeue` retries a dead outbox row (`admin.integrations` edit, reason, audited `integration_outbox_requeued`; no discard). The delta feed rows carry `dedupe_key`, `attempts`, `last_error` and `dead_at`. Migration 9572 is unchanged.
     - 0.15.12318 (2026-12-19, migration 12318, mirror `db/sql/12318_integration_value_maps_read.sql`): ERP linkage Mapping completion. `GET /settings/integration/links/{id}/value-maps` (the authoritative whole-set read the editor saves against; only the PUT existed, so the screen 404ed on the real API), the inbound overview gains link_id/match_mode/match_key/ops_enabled, and `PUT /settings/integration/inbound-sources/{id}/link` enforces the source revision in If-Match (stale editor refused). Destination masks (9780) are editable from the screen, a destination can be added (https target, sealed write-only secret, events) and archived, and a link can go live/test and be archived from the Links screen. No new table or permission.
@@ -355,6 +358,7 @@ info:
     - 0.15.8019 (2026-11-28): the link health panel (L3; migration 8019, mirror `db/sql/8019_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
     - 0.15.8020 (2026-11-28): auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9; migration 8020, mirror `db/sql/8020_link_derive.sql`). Additive. (1) `GET /settings/register-link-derive` (`getLinkDerive`, any signed-in user) and `PUT /settings/register-link-derive` (`setLinkDerive`, `admin.settings` edit for all regions, reason, If-Match, audited as `link_derive_update` with before and after): the new setting `registers.link_derive`, rules `{register_key, field, from_field, to_field, enabled}`; each rule names an active declared link, a field of the linked register and a field of this register of the same type that is not the link (422 `invalid_link`, `invalid`, `type_mismatch`), at most 100; a rule is switched off, never removed. (2) `GET /registers/{key}/link-derive/{field}?entity_id=` (`getRegisterLinkDerive`): the values (`fills`) of the picked record for the enabled rules of the link, under the caller's own register rights. Nothing is saved by the call; the web form fills only fields that are still empty. No new table, grant, role or permission change.
     - 0.15.4933 (2026-11-28): a draft purchase request from a low-stock item (automation item 3; web only, no migration, no new path). The Warehouse Reorder tab offers a Draft purchase request link on every item at or under its level; it opens the new Procurement form with the item, the available stock, the level and the reorder quantity in the remark. Nothing is saved until the person submits.
+    - 0.15.7230 (2026-12-09): FT-42, the external issue tracker sync (migration 7230, mirror `db/sql/7230_jira_sync.sql`). Additive. New paths: `GET /integrations/jira/status`, `GET /integrations/jira/issues`, `POST /integrations/jira/run` (reason, 3 to 1000 characters). The sync is off by default (system values group `jira`: `jira.enabled`, `jira.sync_interval_minutes`, `jira.max_items_per_run`); the connection comes from the environment, never the database. New schemas JiraSyncStatus, JiraIssueRow, JiraIssueList, JiraRunInput, JiraRunResult. New table `jira_issues` (definer-only, RLS forced). Reads need `admin.settings` view, the run needs `admin.settings` edit.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.962 (2026-12-07): the dashboard widget library gains the `list` kind (R2-5; migration 0962, mirror `db/sql/962_widget_list_kind.sql`). Additive. `CustomWidget.chart` (input and output) accepts `list`; a list widget's result gains `rows` (at most 10, the latest matching records, newest update first: `entity_id`, `site_code`, `state`, `updated_at`), read with the same filter, region scope and latest version as the number. `admin_save_custom_widgets` is changed in place; no table, no route, no permission change.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
@@ -4027,7 +4031,9 @@ paths:
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
+        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+        secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
+        earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
         - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive]}}
@@ -4143,6 +4149,219 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/sync-runs:
+    post:
+      tags: [settings]
+      operationId: jiraSyncNow
+      summary: Run one Jira sync pass now (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Synced.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listJiraSyncRuns
+      summary: The Jira sync runs and whether a tick is due
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The Jira sync runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/jira/test-connection:
+    post:
+      tags: [settings]
+      operationId: jiraTestConnection
+      summary: Test the Jira connection before activation (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested base_url, project_key and secret for 10 minutes and answers activation_proof_expires_at; enabling Jira without such a fresh proof is refused. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, minLength: 16, maxLength: 2000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok true or false with the reason).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/connection:
+    delete:
+      tags: [settings]
+      operationId: jiraDeleteConnection
+      summary: Delete the Jira connection and wipe its secret (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Disables Jira, empties its config and wipes the sealed secret in one audited save; sync links and run history stay as records. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/import-template:
+    get:
+      tags: [settings]
+      operationId: jiraImportTemplate
+      summary: The system-generated Jira import template
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns template jira-import version 1 with the exact row structure and required/optional fields the import accepts.
+      responses:
+        '200':
+          description: The import template.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/jira/imports:
+    post:
+      tags: [settings]
+      operationId: jiraImportLinks
+      summary: Import Jira links from the system template (reason, audited)
+      description: |
+        0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [template, version, rows, reason]
+              properties:
+                template: {type: string, enum: [jira-import]}
+                version: {type: integer, enum: [1]}
+                rows: {type: array, items: {type: object, additionalProperties: true}, minItems: 1, maxItems: 500}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Imported and rejected counts with per-row errors.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/webhook-registrations:
+    get:
+      tags: [settings]
+      operationId: listJiraWebhookRegistrations
+      summary: List dynamic webhooks registered at Jira (REST API v3)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Lists the app's dynamic webhook registrations at the configured Jira (GET /rest/api/3/webhook over pinned https); 502 when Jira refuses.
+      responses:
+        '200':
+          description: The registered webhooks.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createJiraWebhookRegistration
+      summary: Register the public Jira webhook callback (REST API v3, reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). Registers config webhook_url at Jira (POST /rest/api/3/webhook) for config webhook_events (default issue created/updated/deleted) and webhook_jql (default the configured project), signed with the sealed webhook secret. Missing webhook_url or webhook secret is 422; a Jira refusal is 502. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '201':
+          description: Registered at Jira.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/jira/webhook-registrations/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteJiraWebhookRegistration
+      summary: Delete one dynamic webhook registration at Jira (reason, audited)
+      description: |
+        System Admin (403 `action_forbidden` otherwise). Deletes the registration at Jira (DELETE /rest/api/3/webhook/{id}); a non-numeric id is 422 and a Jira refusal is 502. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200':
+          description: Deleted at Jira.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/jira/webhook:
+    post:
+      tags: [integrations]
+      operationId: jiraNativeWebhook
+      summary: Native Jira webhook delivery (public, X-Hub-Signature verified)
+      description: |
+        Public. A Jira dynamic-webhook delivery (webhookEvent, issue, changelog, comment) signed with X-Hub-Signature sha256 HMAC over the raw body with the sealed webhook secret, and X-Atlassian-Webhook-Identifier. Refused 401 when Jira or config webhook_enabled is off, no webhook secret is stored, or the signature does not match; 422 when the payload carries no issue identity or belongs to another project. The issue type and status translate through issue_type_map/status_map into the policy-aware sync inbound door; replay of the same signed bytes is a duplicate, never applied twice. Events outside config webhook_events are acknowledged and ignored.
+      parameters:
+      - {name: X-Hub-Signature, in: header, required: true, schema: {type: string}}
+      - {name: X-Atlassian-Webhook-Identifier, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Applied, duplicate, conflict or ignored per the conflict policy.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/teams/notify:
     post:
@@ -55831,6 +56050,60 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/jira/status:
+    get:
+      tags: [settings]
+      operationId: getJiraSyncStatus
+      summary: The state of the external issue tracker sync (0.15.7230)
+      description: |
+        0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
+      x-db-path: jira_sync_info_json
+      responses:
+        '200':
+          description: The sync state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraSyncStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/jira/issues:
+    get:
+      tags: [settings]
+      operationId: getJiraIssues
+      summary: The mirrored tracker issues, newest first (0.15.7230)
+      description: |
+        0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
+      x-db-path: jira_issues_json
+      responses:
+        '200':
+          description: The mirrored issues.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraIssueList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/jira/run:
+    post:
+      tags: [settings]
+      operationId: runJiraSync
+      summary: Run the external issue tracker sync now (reason required)
+      description: |
+        0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
+      x-db-path: jira_mirror_upsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/JiraRunInput'}
+      responses:
+        '200':
+          description: The run outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JiraRunResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/messages:
     get:
       tags: [mailbox]
@@ -75320,6 +75593,51 @@ components:
       properties:
         stored: {type: integer}
         status: {type: string, enum: [ok, error]}
+    JiraSyncStatus:
+      type: object
+      required: [enabled, sync_interval_minutes, max_items_per_run, connected, base_url, project_key, mirror]
+      properties:
+        enabled: {type: boolean}
+        sync_interval_minutes: {type: integer, minimum: 5, maximum: 1440}
+        max_items_per_run: {type: integer, minimum: 1, maximum: 200}
+        connected: {type: boolean}
+        base_url: {type: [string, 'null']}
+        project_key: {type: [string, 'null']}
+        mirror:
+          type: object
+          required: [count, last_synced_at]
+          properties:
+            count: {type: integer}
+            last_synced_at: {type: [string, 'null'], format: date-time}
+    JiraIssueRow:
+      type: object
+      required: [issue_key, project_key, summary, status, assignee, jira_updated_at, synced_at]
+      properties:
+        issue_key: {type: string}
+        project_key: {type: string}
+        summary: {type: string}
+        status: {type: string}
+        assignee: {type: [string, 'null']}
+        jira_updated_at: {type: string, format: date-time}
+        synced_at: {type: string, format: date-time}
+    JiraIssueList:
+      type: object
+      required: [items, count]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/JiraIssueRow'}}
+        count: {type: integer}
+    JiraRunInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    JiraRunResult:
+      type: object
+      required: [fetched, stored]
+      properties:
+        fetched: {type: integer}
+        stored: {type: integer}
     MailSyncLogRow:
       type: object
       required: [id, kind, status, detail, created_at]
