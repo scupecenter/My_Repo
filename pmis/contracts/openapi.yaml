@@ -8453,6 +8453,84 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/web-push/generate:
+    post:
+      tags: [notifications]
+      operationId: generateWebPushVapid
+      summary: Generate VAPID keys and switch Web Push on (System Admin)
+      description: '0.15.99980 (migration 99980, item 23). The server generates the pair, seals the private key in the transport store and enables the channel; the public key is returned. Reason required, audited.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject, reason]
+              properties:
+                subject: { type: string, maxLength: 320 }
+                sender_name: { type: string, maxLength: 200 }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                version: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: The generated public key and state.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/web-push/test:
+    post:
+      tags: [notifications]
+      operationId: testWebPush
+      summary: Send a test push to the admin's own browsers (System Admin)
+      description: '0.15.99980 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.'
+      responses:
+        '200':
+          description: Sent and failed counts.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/web-push/subscriptions:
+    get:
+      tags: [notifications]
+      operationId: listWebPushSubscriptions
+      summary: Every push subscription (System Admin)
+      description: '0.15.99980 (item 23). Masked endpoint host, owner and health; keys never returned.'
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        '200':
+          description: The subscriptions.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/web-push/subscriptions/{id}:
+    delete:
+      tags: [notifications]
+      operationId: deleteWebPushSubscription
+      summary: Remove one push subscription (System Admin)
+      description: '0.15.99980 (item 23). Reason required, audited.'
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Removed count.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/document-search-index:
     get:
       tags: [documents]

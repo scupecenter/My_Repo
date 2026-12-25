@@ -440,7 +440,7 @@ describe('hybrid mode list', () => {
       'GET /admin/notification-quiet-summary', 'PUT /admin/notification-quiet-summary', 'GET /admin/notification-channel-failure',
       'PUT /admin/notification-channel-failure', 'GET /admin/notification-alert-dedupe', 'PUT /admin/notification-alert-dedupe',
       'GET /admin/notification-escalation', 'PUT /admin/notification-escalation', 'GET /admin/web-push',
-      'GET /admin/web-push/transport', 'PUT /admin/web-push/transport', 'PATCH /me/preferences',
+      'GET /admin/web-push/transport', 'PUT /admin/web-push/transport', 'POST /admin/web-push/generate', 'POST /admin/web-push/test', 'GET /admin/web-push/subscriptions', 'DELETE /admin/web-push/subscriptions/:id', 'PATCH /me/preferences',
       'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change',
       'POST /me/two-factor/enrol/start', 'POST /me/two-factor/enrol/confirm', 'POST /me/two-factor/disable',
       'GET /email-change-requests', 'POST /email-change-requests/:id/decide', 'PUT /users/:id/two-factor/enforced',
