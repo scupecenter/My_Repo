@@ -47,7 +47,7 @@ flowchart TB
     njira["Jira sync and template import<br/>open #3908"]
     nerp["ERP template packs<br/>open #3790"]
     nmsproject["MS Project and P6 sync<br/>open #3886"]
-    nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>open #4058"]
+    nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>merged"]
     nai_providers["AI provider adapters<br/>open #4056"]
     nask["AI/Ask governance and cost caps<br/>merged"]
     nmobile["Mobile signed release via App Marketplace<br/>merged"]
@@ -109,7 +109,7 @@ flowchart TB
 | Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
 | Connect, notifications, AI, settings | ERP template packs | open | #3790 |
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
-| Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | open | #4058 |
+| Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | merged | #4058 |
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
 | Connect, notifications, AI, settings | AI/Ask governance and cost caps | merged | - |
 | Connect, notifications, AI, settings | Mobile signed release via App Marketplace | merged | #4066 |
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (28 merged, 25 open).
+Components: 53 (29 merged, 24 open).
