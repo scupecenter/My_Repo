@@ -49,14 +49,20 @@ ALTER TABLE grid_power_pr_links OWNER TO pmis_definer;
 REVOKE ALL ON grid_power_pr_links FROM PUBLIC;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON grid_power_pr_links FROM pmis_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.grid_power_pr_links FROM sham_app, pmis_app';
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('pmis_app', 'sham_app')) THEN
+    EXECUTE 'REVOKE ALL ON public.grid_power_pr_links FROM '
+      || (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('pmis_app', 'sham_app'));
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON grid_power_pr_links TO pmis_reset_owner; END IF;
 END $$;
 
 -- data reset: KEEP table (the reset role gets SELECT and UPDATE only, no DELETE). A link is removed with its GRID_POWER record by the foreign key cascade.
 -- The reset plan is patched in place, once, and raises when the anchor is gone.
 DO $$
-DECLARE def text; anchor text := '    ''departments'', ''pmis_context_keys'','; hits int;
+DECLARE def text; anchor text := '    ''departments'', ''sham_context_keys'','; hits int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''grid_power_pr_links''' IN def) = 0 THEN
