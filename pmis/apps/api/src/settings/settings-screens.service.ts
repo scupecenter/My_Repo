@@ -9,18 +9,7 @@ import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
 import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
-
-/** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
-function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
-  }
-  const { reason, ...rest } = raw as Record<string, unknown>;
-  if (reason !== undefined && typeof reason !== 'string') {
-    throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
-  }
-  return { reason: typeof reason === 'string' ? reason : null, rest };
-}
+import { splitSettingsBody as split } from './settings-system.service';
 
 
 /** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */

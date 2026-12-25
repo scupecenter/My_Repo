@@ -413,7 +413,7 @@ export function mapM365Library(raw: Record<string, unknown>, selectedDriveId: st
 }
 
 /** One path segment made safe for SharePoint: no reserved characters, no traversal, bounded. */
-export function m365SafeSegment(value: string): string {
+function m365SafeSegment(value: string): string {
   const clean = value.replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim()
     .replace(/^\.+/, '').replace(/\.+$/, '').slice(0, 120).trim();
   return clean || 'unnamed';

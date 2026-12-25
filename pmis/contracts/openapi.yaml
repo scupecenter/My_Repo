@@ -72339,15 +72339,19 @@ paths:
 
   /sites/{id}/what-if/scenarios:
     get:
+      tags: [sites]
       summary: Saved What-If scenarios of a site
       operationId: saved_what_if_scenarios_of_a_site
+      description: 'Saved What-If scenarios for the site with their adjustments and events (migration 9700).'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Scenario list with adjustments and events. }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
+      tags: [sites]
       summary: Save a What-If scenario (stage moves with delta days)
       operationId: save_a_what_if_scenario
+      description: 'Saves a draft What-If scenario: stage moves with delta days and a reason; the plan itself is not written.'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Saved scenario with base/scenario finish and shift. }
@@ -72355,16 +72359,20 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /sites/what-if/scenarios/{id}/compare:
     get:
+      tags: [sites]
       summary: Compare a scenario against the current plan, stage by stage
       operationId: compare_a_scenario_against_the_current_plan_stage_by_stage
+      description: 'Compares the saved scenario against the current plan stage by stage; insight adapters are fed server-side and raw inputs are never returned.'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: 'Current vs scenario dates with stale flags, insight adapters fed server-side by what_if_insight_inputs (raw inputs never returned) and four proposal-only AI drafts.' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /sites/what-if/scenarios/{a}/compare-ab/{b}:
     get:
+      tags: [sites]
       summary: One A/B comparison card for two saved scenarios (server deltas)
       operationId: compare_two_what_if_scenarios_ab_card
+      description: 'One A/B comparison card for two saved scenarios with server-computed finish-shift, moved and stale deltas.'
       parameters:
         - { name: a, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: b, in: path, required: true, schema: { type: string, format: uuid } }
@@ -72373,8 +72381,10 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /sites/what-if/scenarios/{id}/simulations:
     post:
+      tags: [sites]
       summary: Simulate a scenario (compare card, simulated lifecycle event)
       operationId: simulate_a_scenario_compare_card_simulated_event
+      description: 'Simulates the saved scenario and returns the compare card with insights; the plan itself is not written.'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: 'Simulated compare card with insights (adapters and AI drafts as on compare).' }
@@ -72382,6 +72392,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /sites/what-if/scenarios/{id}/decide:
     post:
+      tags: [sites]
       summary: Approve or reject a draft scenario (second person)
       operationId: approve_or_reject_a_draft_scenario_second_person
       description: 'Body: decision, reason, and optional change_request_id / steering_decision_id governance links (approval needs an approved change_control request; a strategic 30+ day shift also an approved steering decision).'
@@ -72392,30 +72403,38 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /sites/what-if/scenarios/{id}/apply:
     post:
+      tags: [sites]
       summary: Apply an approved scenario (planned dates only, stale plan refuses whole)
       operationId: apply_an_approved_scenario_planned_dates_only_stale_plan_ref
+      description: 'Applies an approved scenario to planned dates only; a stale plan refuses whole.'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Applied scenario with stages moved. }
         '409': { $ref: '#/components/responses/Conflict' }
   /sites/what-if/scenarios/{id}/hide:
     post:
+      tags: [sites]
       summary: Hide a scenario (audited, reversible in data)
       operationId: hide_a_scenario_audited_reversible_in_data
+      description: 'Hides a scenario; audited and reversible in data.'
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Hidden acknowledgement. }
         '403': { $ref: '#/components/responses/Forbidden' }
   /sites/what-if/completion:
     get:
+      tags: [sites]
       summary: What-If completion settings
       operationId: what_if_completion_settings
+      description: 'The What-If completion settings, off by default.'
       responses:
         '200': { description: 'Completion settings, off by default.' }
         '403': { $ref: '#/components/responses/Forbidden' }
     put:
+      tags: [sites]
       summary: Save What-If completion settings with a reason
       operationId: save_what_if_completion_settings
+      description: 'Saves the What-If completion settings with a reason and returns them read back.'
       responses:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
