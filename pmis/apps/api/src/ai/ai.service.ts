@@ -16,7 +16,7 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, capabilityRegistryRefusal, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, capabilityRegistryRefusal, CUSTOM_REGISTER_KEY_PATTERN, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
@@ -163,6 +163,13 @@ const configBody = z.object({
           can_read: z.boolean().optional(), can_review: z.boolean().optional(),
           can_draft: z.boolean().optional(), can_execute: z.boolean().optional(),
           allow_auto_publish: z.boolean(), allow_delete: z.boolean(), allow_financial_approval: z.boolean() }).strict()),
+      // Dynamic custom registers: the general fail-closed AI capability policy.
+      // Optional so older payloads still save (normalizeGovernance fills the
+      // closed default, and set() preserves a stored policy the save omits);
+      // strict, and keys must be register_keys, so nothing else can ride in.
+      // Activation is explicit here only: enabled + the exact register_key.
+      custom_registers: z.object({ enabled: z.boolean(),
+        register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)).max(200) }).strict().optional(),
     }).strict(),
     automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
       max_actions_per_hour: z.number().int().min(1).max(10000),
@@ -254,6 +261,10 @@ export class AiService {
     // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
     let input = raw;
+    // Whether this save itself names the custom-register AI policy. A save
+    // that omits it (an older client) must neither wipe an admin's stored
+    // activation nor open the policy: the stored value is preserved below.
+    let customPolicyNamed = false;
     if (raw && typeof raw === "object" && (raw as { governance?: unknown }).governance) {
       const govRaw = (raw as { governance: Record<string, unknown> }).governance;
       for (const [section, value] of Object.entries(govRaw)) {
@@ -264,6 +275,7 @@ export class AiService {
           if (!(field in known))
             throw problems.validation([{ path: `/governance/${section}/${field}`, code: "invalid", message: "Unknown AI governance field." }]);
       }
+      customPolicyNamed = !!(govRaw.capabilities as { custom_registers?: unknown } | undefined)?.custom_registers;
       input = { ...(raw as Record<string, unknown>), governance: normalizeGovernance(govRaw) };
     }
     const parsed = parse(putBody, input);
@@ -283,6 +295,9 @@ export class AiService {
     // keeps its stored value; only an explicit value in this save changes it.
     const cur = await this.one<AiConfig & { ask?: Partial<AiAskSettings>; governance?: unknown; memory?: Partial<AiMemorySettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
     const governance = normalizeGovernance(body.governance ?? cur.governance);
+    if (body.governance && !customPolicyNamed)
+      governance.capabilities.custom_registers =
+        normalizeGovernance(cur.governance).capabilities.custom_registers;
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the

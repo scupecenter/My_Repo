@@ -566,4 +566,23 @@ describe('custom registers: general fail-closed AI capability policy', () => {
     expect(askCapabilityGateRefusal(normalizeGovernance(null), 'ask',
       { surface: 'register', filters: { register_key: 'risks' } }, INTERNAL)).toBeNull();
   });
+
+  it('negative: the settings save door admits the policy field, never opens it implicitly', () => {
+    // The strict governance schema must name custom_registers, or every
+    // governance save (normalizeGovernance always fills the closed default)
+    // is refused and no admin could ever activate the policy. Keys stay
+    // register_keys only, and a save omitting the policy preserves the
+    // stored one instead of wiping or opening it.
+    const aiService = readFileSync(
+      join(__dirname, '..', 'src', 'ai', 'ai.service.ts'), 'utf8');
+    expect(aiService).toContain('custom_registers: z.object({ enabled: z.boolean(),');
+    expect(aiService).toContain('register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)).max(200)');
+    expect(aiService).toContain('if (body.governance && !customPolicyNamed)');
+    // Admitting the field changes nothing by itself: without explicit
+    // activation naming this key the gate still refuses, can_execute false.
+    const saved = normalizeGovernance({ capabilities: {} });
+    expect(saved.capabilities.custom_registers).toEqual({ enabled: false, register_keys: [] });
+    expect(askCapabilityGateRefusal(saved, 'ask', ctx, INTERNAL)).toContain('is not activated');
+    expect(customRegisterCapabilityEntry(KEY)!.can_execute).toBe(false);
+  });
 });
