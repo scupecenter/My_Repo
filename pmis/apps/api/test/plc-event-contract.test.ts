@@ -7,7 +7,7 @@ import {
   buildPlcTransitionEvent,
   simulatePlcTransitionEvent,
 } from '../src/pmo-path/plc-event-contract';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, restoreAutomationOrchestrationOff, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
@@ -33,7 +33,13 @@ beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(7704297)');
 });
 afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(7704297)');
+  // Restore OFF before releasing the lock, even when the test failed above
+  // its own restore: a leaked ON queues every parallel suite's core writes.
+  try {
+    await restoreAutomationOrchestrationOff(db);
+  } finally {
+    await db.query('SELECT pg_advisory_unlock(7704297)');
+  }
 });
 afterAll(async () => {
   await db.end();
@@ -148,7 +154,9 @@ describe('plc event contract (intake proof)', () => {
       const first = await emit();
       const second = await emit();
       expect(first.status).toBe('queued');
-      expect(first.outbox.done).toBe(1);
+      // The drain is global: a parallel suite's queued event may ride the same
+      // batch, so the count is at least this event; its own row is exact below.
+      expect(first.outbox.done).toBeGreaterThanOrEqual(1);
       expect(second.status).toBe('duplicate');
 
       const notes = await db.query(

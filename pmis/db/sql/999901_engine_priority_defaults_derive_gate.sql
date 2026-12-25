@@ -1,4 +1,4 @@
--- 99990 (item 29): one canonical engine priority in the database too, and
+-- 999901 (item 29): one canonical engine priority in the database too, and
 -- the tower switch governs derive_rules at read time.
 --
 -- WHAT. The four engines have one priority everywhere: link_triggers 10,
@@ -14,7 +14,7 @@
 -- the tower suppresses derived values exactly as dispatch suppresses a
 -- switched-off daily engine. No table, no grant or permission change;
 -- function owners and grants are restated exactly as in 0363/99962.
--- Mirror: db/sql/99990_engine_priority_defaults_derive_gate.sql (identical).
+-- Mirror: db/sql/999901_engine_priority_defaults_derive_gate.sql (identical).
 
 -- (1) Canonical cfg defaults (link 10, derive 20, automation 30, alert 40).
 CREATE OR REPLACE FUNCTION automation_tower_cfg() RETURNS jsonb

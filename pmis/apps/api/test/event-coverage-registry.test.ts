@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EVENT_COVERAGE_REGISTRY, EVENT_COVERAGE_SOURCES, AUTOMATION_ENGINE_PRIORITY, engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings, resolveEngineConflicts } from '../src/jobs/event-coverage-registry';
 import { RULE_ENGINE_KEYS, TOWER_DEFAULTS, orderedEngines, normalizeTowerSettings } from '../src/automation-tower/engine-adapters';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, restoreAutomationOrchestrationOff, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 
 /**
@@ -29,7 +29,15 @@ beforeAll(async () => {
   admin = await plainAdmin(app, db);
 });
 beforeEach(async () => { await db.query('SELECT pg_advisory_lock(7704297)'); });
-afterEach(async () => { await db.query('SELECT pg_advisory_unlock(7704297)'); });
+afterEach(async () => {
+  // Restore OFF before releasing the lock, even when the test failed above
+  // its own restore: a leaked ON queues every parallel suite's core writes.
+  try {
+    await restoreAutomationOrchestrationOff(db);
+  } finally {
+    await db.query('SELECT pg_advisory_unlock(7704297)');
+  }
+});
 afterAll(async () => { await db.end(); await app.close(); });
 
 async function setOrchestration(on: boolean) {

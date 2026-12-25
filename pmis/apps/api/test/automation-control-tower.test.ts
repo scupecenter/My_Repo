@@ -169,10 +169,10 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     expect(jobs).toContain("plan.order.includes('automation_flows')");
   });
 
-  it('database defaults are canonical and derive is gated by the tower switch (99990)', () => {
+  it('database defaults are canonical and derive is gated by the tower switch (999901)', () => {
     const root = join(__dirname, '..', '..', '..');
-    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/99990_engine_priority_defaults_derive_gate/migration.sql'), 'utf8');
-    const mirror = readFileSync(join(root, 'db/sql/99990_engine_priority_defaults_derive_gate.sql'), 'utf8');
+    const mig = readFileSync(join(root, 'apps/api/prisma/migrations/999901_engine_priority_defaults_derive_gate/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db/sql/999901_engine_priority_defaults_derive_gate.sql'), 'utf8');
     expect(mirror).toBe(mig);
     // Canonical cfg defaults: link 10, derive 20, automation 30, alert 40.
     expect(mig).toContain("(e -> 'link_triggers' ->> 'priority')::int, 10");
@@ -196,13 +196,13 @@ describe('engine conflict runtime completeness (item 29 acceptance)', () => {
     const mirror = readFileSync(join(root, 'db/sql/999995_automation_tower_emit_gate.sql'), 'utf8');
     expect(mirror).toBe(mig);
     // Numbering: lexicographically after the final bodies it patches
-    // (99990 tower cfg, 99994 drain), before 99999/9999 catalogue.
+    // (999901 tower cfg, 99994 drain), before 99999/9999 catalogue.
     expect('999995_automation_tower_emit_gate' > '99994_integration_circuit_deadletter').toBe(true);
-    expect('999995_automation_tower_emit_gate' > '99990_engine_priority_defaults_derive_gate').toBe(true);
+    expect('999995_automation_tower_emit_gate' > '999901_engine_priority_defaults_derive_gate').toBe(true);
     expect('999995_automation_tower_emit_gate' < '99999_arch46_upload_ai_memory').toBe(true);
     const registry = readFileSync(join(root, 'docs/reference/migration-reservations.md'), 'utf8');
     expect(registry).toContain('| 999995 | automation_tower_emit_gate | #4425');
-    expect(registry).toContain('| 99990 | engine_priority_defaults_derive_gate | #4425');
+    expect(registry).toContain('| 999901 | engine_priority_defaults_derive_gate | #4425');
     // One gate helper: tower master, automation_flows engine, and
     // unreadable tower settings all suppress, fail-closed.
     expect(mig).toContain('automation_tower_flows_gate()');

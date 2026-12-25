@@ -1,6 +1,6 @@
 -- 999995 (item 29, the proven remainder): the tower switch governs the
 -- synchronous database automation path too, not only the daily/hourly
--- TypeScript dispatch and derive_values (99990).
+-- TypeScript dispatch and derive_values (999901).
 --
 -- WHAT WAS OPEN. automation_emit_event / automation_emit_dispatch
 -- (4297/4298, envelope-guarded in 99958, audit-guarded in 99965,
@@ -15,7 +15,7 @@
 -- database): tower master off, automation_flows off, or tower settings
 -- unreadable (automation_tower_cfg() raises on a malformed stored value)
 -- suppresses the engine, fail-closed, audited, never fired. An absent
--- tower setting keeps the tower defaults (enabled), exactly as 99990 and
+-- tower setting keeps the tower defaults (enabled), exactly as 999901 and
 -- parseEngineConflictSettings. Events are not lost: with event_intake on,
 -- automation_emit_event queues the occurrence pending in the one Outbox
 -- even when the outbox switch is off (the synchronous path), the drain
@@ -40,12 +40,12 @@
 --
 -- NUMBER. 999995 sorts lexicographically after 99998 and before
 -- 99999/9999_site_health_card, hence after the final bodies it patches
--- (99958 emit, 99965/99977 dispatch, 99990 tower cfg, 99994 drain).
+-- (99958 emit, 99965/99977 dispatch, 999901 tower cfg, 99994 drain).
 -- Verified free 2026-12-25 on main 5e329e866c26 (tree + registry), on
 -- this carrier at a6140158e46d, and in the file lists of the open
 -- carriers checked (#4404-#4429, #4330, #4319, #4303, #4272, #4268,
 -- #4267; 999991 in #4272 and 999946/999947 in #4422/#4420 are other
--- numbers). Registry rows for 99990 and 999995 are added with this
+-- numbers). Registry rows for 999901 and 999995 are added with this
 -- migration in the same carrier.
 -- Mirror: db/sql/999995_automation_tower_emit_gate.sql (byte-identical).
 
@@ -291,7 +291,7 @@ BEGIN
   END IF;
 END $tower_drain_patch$;
 
--- (5) Gate helper ownership and grants, restated as in 99990/4298: the
+-- (5) Gate helper ownership and grants, restated as in 999901/4298: the
 -- definer owns it, PUBLIC has nothing, the definer and the app role may
 -- read the gate (switch state only, no record data). The patched doors
 -- keep their existing owners and grants.

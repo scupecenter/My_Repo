@@ -16,7 +16,7 @@ const repo = join(pmis, '..');
 const problems = [];
 const read = (p) => readFileSync(p, 'utf8');
 
-const apiRegistry = read(join(pmis, 'apps/api/src/settings/system-identifier.ts'));
+const apiRegistry = read(join(pmis, 'apps/api/src/common/system-identifier.ts'));
 const twin = read(join(pmis, 'packages/contracts/src/shared/system-identifier.ts'));
 if (apiRegistry !== twin) problems.push('system-identifier registry and contracts twin differ (must be byte-identical)');
 if ((apiRegistry.match(/= 'Sham' as const/g) ?? []).length !== 1) {
