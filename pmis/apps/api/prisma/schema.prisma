@@ -2775,15 +2775,13 @@ model WarehouseItem {
   unit       String?
   serialised Boolean           @default(false)
   expiry_date DateTime?        @db.Date // 1367: optional; feeds the expiry radar (setting expiry.radar, entry warehouse)
-  is_spare       Boolean  @default(false) // 999726
-  is_spare       Boolean  @default(false) // 999730
+  is_spare       Boolean  @default(false) // 999726/999730/999812: spare part inside Warehouse
   part_number    String?
   criticality    String?
   min_stock      Decimal? @db.Decimal(14, 3)
   max_stock      Decimal? @db.Decimal(14, 3)
   reorder_point  Decimal? @db.Decimal(14, 3)
   lead_time_days Int?
-  is_spare   Boolean           @default(false) // 999812: spare part; only spares carry a contract allocation
   contract_allocation_qty Decimal? @db.Decimal(14, 3) // 999812: allocated quantity under contract_ref
   contract_ref String? // 999812: contract of the spare allocation
   serials    WarehouseSerial[]
