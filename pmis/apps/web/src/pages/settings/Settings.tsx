@@ -213,7 +213,7 @@ import { markSectionRead, resolveSettingsHome, sanitizeSettingsSidebar, toggleCo
 import type { SettingsSidebarPrefs, SettingsSearchMatchCounts } from '@/api/settingsSidebar';
 import { SettingsHome } from './SettingsHome';
 import { SettingsGroupPage } from './SettingsGroupPage';
-import { SETTINGS_TABS, type SettingsTab } from './settingsTabs';
+import { SETTINGS_TABS, type SettingsTab, settingsSectionVisible } from './settingsTabs';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsTabs } from './settingsVisibility';
 
@@ -224,7 +224,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
+import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, OmWorkspaceSettingsCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -328,7 +328,7 @@ function Layout() {
   useEffect(() => { if (!dirtyKey) rec.current?.clear(); }, [dirtyKey]);
   const onSecurity = /^\/admin\/settings\/security(\/|$)/.test(pathname);
   const onHome = /^\/admin\/settings\/?$/.test(pathname);
-  const countOf = (tab: SettingsTab) => tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin).length;
+  const countOf = (tab: SettingsTab) => tab.sections.filter((s) => settingsSectionVisible(s, me.data)).length;
   // "/" jumps to the search, unless the person is typing somewhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -395,7 +395,7 @@ function TabFrame({ tab }: { tab: string }) {
   const { sections: changedSections } = useChangedSections();
   const sysPrefs = useSettingsPrefs();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
-  const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
+  const sections = (def?.sections ?? []).filter((s) => settingsSectionVisible(s, me.data));
   const location = useLocation();
   const section = location.pathname.split('/')[4] ?? '';
   // C2-9: reading-position tracking — the section just opened is marked read and remembered as the last section
@@ -423,7 +423,7 @@ function TabFrame({ tab }: { tab: string }) {
   }
   // A deep link to a setting of a section this role may not open shows the no-access notice and never the setting or its value.
   const sectionDef = def?.sections.find((s) => s.key === section);
-  if (deepKey && sectionDef?.adminOnly && me.data && !me.data.is_system_admin) return <SettingNoAccess />;
+  if (deepKey && sectionDef && me.data && !settingsSectionVisible(sectionDef, me.data)) return <SettingNoAccess />;
   return (
     // The Security tab keeps its own controls exactly as they are: the redesign (switch look, banners, countdown) does not touch security settings.
     <div data-sui-skip={tab === 'security' ? '' : undefined} data-testid={`settings-frame-${tab}`} data-settings-section={section ? `${tab}/${section}` : tab} data-setting-key={sectionSettingKey(tab, section || null)}>
@@ -481,7 +481,7 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
       {SETTINGS_GROUPS.map((g) => {
         const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is SettingsTab => !!x);
         if (tabs.length === 0) return null;
-        const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, isAdmin), 0);
+        const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, me.data), 0);
         return (
           <section key={g.key} className="space-y-3" aria-labelledby={`settings-index-hub-${g.key}`} data-testid={`settings-index-group-${g.key}`}>
             <h2 id={`settings-index-hub-${g.key}`} className="text-lg font-bold">
@@ -490,7 +490,7 @@ function SettingsIndex({ matchCounts }: { matchCounts?: SettingsSearchMatchCount
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {tabs.map((tab) => {
-                const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+                const sections = tab.sections.filter((s) => settingsSectionVisible(s, me.data));
                 const isCollapsed = collapsed.includes(tab.key);
                 const live = formatGroupValue(t, values.data?.tabs[tab.key]?.value ?? null);
                 return (
@@ -545,7 +545,7 @@ function SettingsHomeRedirect() {
     const def = SETTINGS_TABS.find((x) => x.key === tab);
     const s = def?.sections.find((x) => x.key === section);
     if (!def || !s) return false;
-    if (s.adminOnly && !me.data?.is_system_admin) return false;
+    if (!settingsSectionVisible(s, me.data)) return false;
     if (tab === 'security' && !secVisible) return false;
     return true;
   });
@@ -674,6 +674,7 @@ export function SettingsRoutes() {
           <Route path="contract-lifecycle" element={<ContractLifecycleSettings />} />
           <Route path="pmo-benefits" element={<PmoBenefitsSettings />} />
           <Route path="pmo-allocation" element={<PmoAllocationSettings />} />
+          <Route path="om-workspace" element={<OmWorkspaceSettingsCard />} />
         </Route>
         <Route path="pmo" element={<TabFrame tab="pmo" />}>
           <Route index element={<Navigate to="overview" replace />} />

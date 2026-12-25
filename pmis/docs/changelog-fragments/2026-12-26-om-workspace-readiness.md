@@ -1,0 +1,1 @@
+- O&M workspace (999744, PR8 of 8): Workspace Switcher over project membership, Site Hub aggregate with QR label presence, mobile delta sync with acknowledgement ledger, internal named-user sharing, Operational Readiness/Go-No-Go/Hypercare gates, web page at /om and PR5-PR8 acceptance; off by default, AI can_execute hard false.

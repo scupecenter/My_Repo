@@ -12,6 +12,7 @@ import { SavedViews } from './SavedViews';
 import { StandardTable, type StdCol } from './StandardTable';
 import { UnifiedFilter } from './UnifiedFilter';
 import { Select } from '@/components/ui/Select';
+import { SiteQrButton } from './SiteQr';
 
 type HubRow = SiteMasterRows['rows'][number];
 type HubCell = HubRow['cells'][string];
@@ -67,7 +68,20 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   const toggle = (k: string) => setScope(chosen.includes(k) ? chosen.filter((x) => x !== k) : [...chosen, k]);
   const pinned = Math.max(0, Math.min(6, hub?.pinned ?? 2));
   const columns = siteHubScopeColumns(menus, chosen, new Set(hub?.hidden_cols ?? []));
-  const cols: StdCol<HubRow>[] = columns.map((c, i) => {
+  const qrCol: StdCol<HubRow> = {
+    id: 'om_qr', label: t('workspace.om_qr'), w: 64, pinned: true,
+    text: (r) => r.site_code,
+    cell: (r) => (
+      <span onClick={(e) => e.stopPropagation()}>
+        <SiteQrButton
+          site={{ id: r.site_id, site_code: r.site_code, name: r.values['3'] ?? r.site_code, name_ar: r.values['4'] ?? null }}
+          testIdSuffix={r.site_code}
+          query="workspace=om&view=OM"
+        />
+      </span>
+    ),
+  };
+  const cols: StdCol<HubRow>[] = [qrCol, ...columns.map((c, i) => {
     const text = (r: HubRow) => { const v = r.values[String(c.ord)] ?? ''; return c.value_type === 'date' && v ? fmtDate(v.slice(0, 10), i18n.language) : v; };
     return {
       id: `c${c.ord}`, label: (ar && c.name_ar) || c.header, w: c.ord <= 4 ? 140 : 150, pinned: i < pinned,
@@ -87,7 +101,7 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
           : <>{text(r)}</>;
       },
     };
-  });
+  })];
   const name = (k: string) => siteHubName(lists, k, ar);
   if (noAssignment) {
     return (

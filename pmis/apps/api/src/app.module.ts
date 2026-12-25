@@ -47,6 +47,8 @@ import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
 import { OmWorkspaceController } from './om/om-workspace.controller'; // 999727 O&M workspace
 import { OmWorkspaceService } from './om/om-workspace.service'; // 999727
+import { OmWorkspaceReadinessController } from './om/om-workspace-readiness.controller'; // 999744 O&M PR8
+import { OmWorkspaceReadinessService } from './om/om-workspace-readiness.service'; // 999744 O&M PR8
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
@@ -247,6 +249,8 @@ import { WeatherService } from './weather/weather.service';
 import { WeatherSettingsController } from './settings/weather-settings.controller';
 import { WarrantyDefaultMonthsController } from './dashboard/warranty-default-months.controller';
 import { WarrantyDefaultMonthsService } from './dashboard/warranty-default-months.service';
+import { OmWorkspaceLifecycleController } from './dashboard/om-workspace.controller'; // 999746
+import { OmWorkspaceLifecycleService } from './dashboard/om-workspace.service'; // 999746
 import { FieldFormsController } from './field-forms/field-forms.controller';
 import { FieldFormsService } from './field-forms/field-forms.service';
 import { GoalsController } from './dashboard/goals.controller';
@@ -546,6 +550,7 @@ export function appModuleFor(config: AppConfig) {
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
       OmWorkspaceController, // 999727 O&M workspace (own line)
+      OmWorkspaceReadinessController, // 999744 O&M workspace PR8 (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -609,6 +614,7 @@ GuestAccessController,
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
       // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
+      OmWorkspaceLifecycleController, // 999746 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       SteeringCommitteeController, // 12340 steering committee (item 11, own line)
@@ -689,6 +695,7 @@ GuestAccessController,
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
       OmWorkspaceService, // 999727 O&M workspace (own line)
+      OmWorkspaceReadinessService, // 999744 O&M workspace PR8 (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
@@ -751,6 +758,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
+      OmWorkspaceLifecycleService, // 999746 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       SteeringCommitteeService, // 12340 steering committee (item 11, own line)

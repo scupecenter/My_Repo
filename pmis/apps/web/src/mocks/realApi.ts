@@ -515,6 +515,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
   // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
+  ['get', '/dashboard/om-workspace'], // 0.15.999990
+  ['post', '/dashboard/om-workspace/sites/:site_id/lifecycle'],
   ['get', '/dashboard/share-links'],
   ['post', '/dashboard/share-links'],
   ['post', '/dashboard/share-links/:id/revoke'],

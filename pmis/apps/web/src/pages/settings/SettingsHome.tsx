@@ -8,20 +8,20 @@ import { useSettingsStars } from '@/lib/settingsStars';
 import { fmtDateTime } from '@/lib/time';
 import { SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
 import { settingsTabPages, useSecurityVisible, useSettingsMode, visibleSettingsTabs } from './settingsVisibility';
-import { SETTINGS_TABS } from './settingsTabs';
+import { SETTINGS_TABS, settingsSectionVisible, type SettingsViewer } from './settingsTabs';
 import { SettingsSearch } from './SettingsSearch';
 import { buildSettingDeepLink, deepLinkForSectionId } from './settingsDeepLink';
 
 const WEEK_MS = 7 * 86_400_000;
 
 /** The label and link of a section id: `sla/rules` is a section, `access` a tab without sections. Returns null for an id the person cannot open. */
-export function sectionInfo(id: string, isAdmin: boolean): { tab: string; section: string | null; to: string } | null {
+export function sectionInfo(id: string, viewer: SettingsViewer | boolean | null | undefined): { tab: string; section: string | null; to: string } | null {
   const [tab, section] = id.split('/');
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   if (!def) return null;
   if (!section) return def.sections.length ? null : { tab, section: null, to: buildSettingDeepLink(tab, null) };
   const s = def.sections.find((x) => x.key === section);
-  if (!s || (s.adminOnly && !isAdmin)) return null;
+  if (!s || !settingsSectionVisible(s, viewer)) return null;
   return { tab, section, to: buildSettingDeepLink(tab, section) };
 }
 
@@ -55,14 +55,14 @@ export function SettingsHome() {
           {SETTINGS_GROUPS.map((g) => {
             const tabs = g.tabs.map((k) => visible.find((x) => x.key === k)).filter((x): x is (typeof visible)[number] => !!x);
             if (tabs.length === 0) return null;
-            const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, isAdmin), 0);
+            const pages = tabs.reduce((n, tab) => n + settingsTabPages(tab, me.data), 0);
             return (
               <div key={g.key} className="card sui-card-link space-y-1 p-3" data-testid={`settings-hub-${g.key}`}>
                 <h3 className="text-sm font-bold"><Link className="hover:underline" to={`/admin/settings/group/${g.key}`} data-testid={`settings-hub-link-${g.key}`}>{t(`settings.group_${g.key}`)}</Link></h3>
                 <p className="text-xs text-mute" data-testid={`settings-hub-count-${g.key}`}>{t('settings.hub_count', { tabs: tabs.length, pages })}</p>
                 <ul className="space-y-0.5 text-sm">
                   {tabs.map((tab) => (
-                    <li key={tab.key}><Link className="text-accentText hover:underline" to={buildSettingDeepLink(tab.key, null)} data-testid={`settings-hub-tab-${tab.key}`}>{t(`settings.tab_${tab.key}`)}</Link> <span className="text-xs tabular-nums text-mute" data-testid={`settings-hub-tab-count-${tab.key}`}>{settingsTabPages(tab, isAdmin)}</span></li>
+                    <li key={tab.key}><Link className="text-accentText hover:underline" to={buildSettingDeepLink(tab.key, null)} data-testid={`settings-hub-tab-${tab.key}`}>{t(`settings.tab_${tab.key}`)}</Link> <span className="text-xs tabular-nums text-mute" data-testid={`settings-hub-tab-count-${tab.key}`}>{settingsTabPages(tab, me.data)}</span></li>
                   ))}
                 </ul>
               </div>
@@ -74,7 +74,7 @@ export function SettingsHome() {
         <h2 id="sh-goals" className="mb-2 font-bold">{t('settings.goals_title')}</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {SETTINGS_GOALS.map((g) => {
-            const targets = g.targets.map((id) => ({ id, info: sectionInfo(id, isAdmin) })).filter((x) => x.info);
+            const targets = g.targets.map((id) => ({ id, info: sectionInfo(id, me.data) })).filter((x) => x.info);
             if (targets.length === 0) return null;
             return (
               <div key={g.key} className="card sui-card-link space-y-1 p-3" data-testid={`settings-goal-${g.key}`}>
@@ -93,7 +93,7 @@ export function SettingsHome() {
         {stars.length === 0 ? <p className="text-sm text-mute" data-testid="settings-stars-empty">{t('settings.stars_empty')}</p> : (
           <ul className="flex flex-wrap gap-2">
             {stars.map((id) => {
-              const info = sectionInfo(id, isAdmin);
+              const info = sectionInfo(id, me.data);
               if (!info) return null;
               return <li key={id}><Link className="btn px-2 py-1 text-xs" to={info.to} data-testid={`settings-star-link-${id.replace('/', '-')}`}>{name(info.tab, info.section)}</Link></li>;
             })}

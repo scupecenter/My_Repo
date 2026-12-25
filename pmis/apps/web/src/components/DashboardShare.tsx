@@ -2,12 +2,15 @@ import { LoadingSkeleton } from './States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Copy, Share2, Trash2 } from 'lucide-react';
-import { useCreateShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
+import {
+  useCreateShareLink, useRevokeShareLink, useSaveShareLinkSettings, useShareLinkKillSwitch,
+  useShareLinks, useShareLinkSettings, type DashboardShareLink, type ShareTargetKind,
+} from '@/api/dashboardShares';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
-const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
+const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides', 'workspace'] as const; // 999990: customer links carry the workspace perspective
 
 export const shareParamsOf = (sp: URLSearchParams): Record<string, string> =>
   Object.fromEntries(SHARE_KEYS.map((k) => [k, sp.get(k) ?? '']).filter(([, v]) => v !== ''));
@@ -21,14 +24,23 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
   const [label, setLabel] = useState('');
   const [days, setDays] = useState(30);
   const [reason, setReason] = useState('');
+  const [isPublic, setIsPublic] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [maxViews, setMaxViews] = useState('');
+  const shareSettings = useShareLinkSettings();
+  const publicAllowed = shareSettings.data?.public_enabled === true && shareSettings.data?.kill_switch !== true
+    && (shareSettings.data?.allowed_targets ?? []).includes('dashboard');
   const [made, setMade] = useState<{ url: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const params = shareParamsOf(sp);
 
-  const close = () => { setOpen(false); setMade(null); setLabel(''); setReason(''); setDays(30); };
+  const close = () => { setOpen(false); setMade(null); setLabel(''); setReason(''); setDays(30); setIsPublic(false); setPasscode(''); setMaxViews(''); };
   const submit = () => {
     create.mutate(
-      { label: label.trim() || undefined, params, days, reason: reason.trim() },
+      { label: label.trim() || undefined, params, days, reason: reason.trim(),
+        ...(isPublic ? { is_public: true, target_kind: 'dashboard' as const,
+          ...(passcode ? { passcode } : {}),
+          ...(maxViews ? { max_views: Number(maxViews) } : {}) } : {}) },
       {
         onSuccess: (r) => setMade({ url: `${window.location.origin}${r.path}` }),
         onError: () => toast(t('dashshare.create_failed')),
@@ -57,6 +69,25 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                     {[7, 30, 90, 365].map((d) => <option key={d} value={d}>{t('dashshare.days_n', { n: d })}</option>)}
                   </Select>
                 </label>
+                {publicAllowed && (
+                  <>
+                    <label className="flex items-center gap-2 text-sm font-semibold" htmlFor="dsh-public">
+                      <input id="dsh-public" data-testid="dashshare-public" type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} />
+                      {t('dashshare.public')}
+                    </label>
+                    {isPublic && <p className="text-sm text-mute">{t('dashshare.public_hint')}</p>}
+                    {isPublic && (
+                      <>
+                        <label className="block text-sm font-semibold" htmlFor="dsh-passcode">{t('dashshare.passcode')}
+                          <input id="dsh-passcode" data-testid="dashshare-passcode" type="password" className="input mt-1 w-full" value={passcode} onChange={(e) => setPasscode(e.target.value)} autoComplete="off" />
+                        </label>
+                        <label className="block text-sm font-semibold" htmlFor="dsh-maxviews">{t('dashshare.max_views')}
+                          <input id="dsh-maxviews" data-testid="dashshare-maxviews" type="number" min={1} className="input mt-1 w-full" value={maxViews} onChange={(e) => setMaxViews(e.target.value)} />
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
                 <label className="block text-sm font-semibold" htmlFor="dsh-reason">{t('dashshare.reason')}
                   <input id="dsh-reason" data-testid="dashshare-reason" className="input mt-1 w-full" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>
@@ -100,7 +131,8 @@ export function ShareLinksCard() {
   const locale = i18n.language === 'ar' ? 'ar-LY' : 'en-GB';
   const [now] = useState(() => Date.now()); // when the card was opened: a link that expires meanwhile shows as expired after the next load
   const stateOf = (l: DashboardShareLink) =>
-    l.revoked_at ? t('dashshare.st_revoked') : l.expires_at && Date.parse(l.expires_at) <= now ? t('dashshare.st_expired') : t('dashshare.st_active');
+    l.revoked_at ? t('dashshare.st_revoked') : l.expires_at && Date.parse(l.expires_at) <= now ? t('dashshare.st_expired')
+      : l.state === 'exhausted' ? t('dashshare.st_exhausted') : t('dashshare.st_active');
 
   return (
     <section className="card space-y-3 p-4" data-testid="dsettings-shares">
@@ -114,7 +146,7 @@ export function ShareLinksCard() {
           <thead><tr className="text-start text-mute">
             <th className="p-1 text-start">{t('dashshare.col_label')}</th><th className="p-1 text-start">{t('dashshare.col_by')}</th>
             <th className="p-1 text-start">{t('dashshare.col_created')}</th><th className="p-1 text-start">{t('dashshare.col_expires')}</th>
-            <th className="p-1 text-start">{t('dashshare.col_opens')}</th><th className="p-1 text-start">{t('dashshare.col_state')}</th><th className="p-1" />
+            <th className="p-1 text-start">{t('dashshare.col_target')}</th><th className="p-1 text-start">{t('dashshare.col_views')}</th><th className="p-1 text-start">{t('dashshare.col_opens')}</th><th className="p-1 text-start">{t('dashshare.col_state')}</th><th className="p-1" />
           </tr></thead>
           <tbody>
             {links.data.map((l) => (
@@ -123,7 +155,7 @@ export function ShareLinksCard() {
                 <td className="p-1">{l.created_by_name}</td>
                 <td className="p-1" dir="ltr">{fmt(l.created_at, locale)}</td>
                 <td className="p-1" dir="ltr">{fmt(l.expires_at, locale)}</td>
-                <td className="p-1">{l.open_count}</td>
+                <td className="p-1">{l.is_public ? t('dashshare.public') : t('dashshare.internal')} · {l.target_kind}{l.target_id ? ` · ${l.target_id}` : ''}</td><td className="p-1">{l.view_count}{l.max_views ? ` / ${l.max_views}` : ''}</td><td className="p-1">{l.open_count}</td>
                 <td className="p-1">{stateOf(l)}</td>
                 <td className="p-1">
                   {!l.revoked_at && (
@@ -137,6 +169,7 @@ export function ShareLinksCard() {
           </tbody>
         </table>
       )}
+      <ShareLinkSettingsPanel />
       {ask && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" data-testid="dashshare-revoke-dialog">
           <div className="card w-full max-w-sm space-y-3 p-4">
@@ -155,5 +188,70 @@ export function ShareLinksCard() {
         </div>
       )}
     </section>
+  );
+}
+
+const TARGET_KINDS: ShareTargetKind[] = ['dashboard', 'report', 'report_pack', 'board_pack'];
+
+/** Admin settings for public share links (999686): off by default, allowed targets, TTL, contacts/prices, kill switch. */
+function ShareLinkSettingsPanel() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const settings = useShareLinkSettings();
+  const save = useSaveShareLinkSettings();
+  const kill = useShareLinkKillSwitch();
+  const [reason, setReason] = useState('');
+  const d = settings.data;
+  if (!d) return null;
+  const base = {
+    public_enabled: d.public_enabled, allowed_targets: d.allowed_targets, max_ttl_days: d.max_ttl_days,
+    kill_switch: d.kill_switch, allow_contacts: d.allow_contacts, allow_prices: d.allow_prices,
+    passcode_required_sensitive: d.passcode_required_sensitive, rate_limit_per_min: d.rate_limit_per_min,
+    expiry_warning_days: d.expiry_warning_days,
+  };
+  const toggleTarget = (kind: ShareTargetKind, on: boolean) => {
+    const allowed = on ? [...new Set([...d.allowed_targets, kind])] : d.allowed_targets.filter((k) => k !== kind);
+    save.mutate({ ...base, allowed_targets: allowed, reason: reason.trim() }, { onError: () => toast(t('dashshare.settings_failed')) });
+  };
+  const patch = (body: Partial<typeof base>) =>
+    save.mutate({ ...base, ...body, reason: reason.trim() }, { onError: () => toast(t('dashshare.settings_failed')) });
+  const disabled = d.can_edit !== true || reason.trim().length < 3 || save.isPending;
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="dsettings-share-settings">
+      <h3 className="font-semibold">{t('dashshare.public_settings')}</h3>
+      <p className="text-sm text-mute">{t('dashshare.public_settings_hint')}</p>
+      <label className="block text-sm font-semibold" htmlFor="dsh-settings-reason">{t('dashshare.reason')}
+        <input id="dsh-settings-reason" data-testid="dashshare-settings-reason" className="input mt-1 w-full" value={reason} onChange={(e) => setReason(e.target.value)} disabled={d.can_edit !== true} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="dashshare-public-enabled" checked={d.public_enabled} disabled={disabled}
+          onChange={(e) => patch({ public_enabled: e.target.checked })} /> {t('dashshare.public_enabled')}
+      </label>
+      <div className="flex flex-wrap gap-3 text-sm">
+        {TARGET_KINDS.map((kind) => (
+          <label key={kind} className="flex items-center gap-1">
+            <input type="checkbox" data-testid={`dashshare-target-${kind}`} checked={d.allowed_targets.includes(kind)} disabled={disabled}
+              onChange={(e) => toggleTarget(kind, e.target.checked)} /> {kind}
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="dashshare-allow-contacts" checked={d.allow_contacts} disabled={disabled}
+          onChange={(e) => patch({ allow_contacts: e.target.checked })} /> {t('dashshare.allow_contacts')}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="dashshare-allow-prices" checked={d.allow_prices} disabled={disabled}
+          onChange={(e) => patch({ allow_prices: e.target.checked })} /> {t('dashshare.allow_prices')}
+      </label>
+      <label className="block text-sm font-semibold" htmlFor="dsh-max-ttl">{t('dashshare.max_ttl')}
+        <input id="dsh-max-ttl" data-testid="dashshare-max-ttl" type="number" min={1} max={365} className="input mt-1 w-32" defaultValue={d.max_ttl_days} disabled={disabled}
+          onBlur={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= 365 && v !== d.max_ttl_days) patch({ max_ttl_days: v }); }} />
+      </label>
+      <button className="btn" data-testid="dashshare-kill-switch" disabled={d.can_edit !== true || reason.trim().length < 3 || kill.isPending}
+        onClick={() => kill.mutate({ on: !d.kill_switch, reason: reason.trim() }, { onError: () => toast(t('dashshare.settings_failed')) })}>
+        {d.kill_switch ? t('dashshare.kill_off') : t('dashshare.kill_on')}
+      </button>
+      {d.kill_switch && <p className="text-sm" role="alert">{t('dashshare.kill_active')}</p>}
+    </div>
   );
 }
