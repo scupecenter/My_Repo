@@ -269,7 +269,6 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
     ? JSON.stringify(Object.fromEntries(partKeys.filter((k) => secretParts[k]).map((k) => [k, secretParts[k]])))
     : secret;
   const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || partsSecret !== '' || clearSecret;
-  const dirty = enabled !== item.enabled || JSON.stringify(config) !== JSON.stringify(item.config) || partsSecret !== '' || clearSecret;
   // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
   // project key or secret while on, needs a successful test of exactly this draft, still fresh.
   // Any change to those fields makes the snapshot differ and invalidates the proof at once.

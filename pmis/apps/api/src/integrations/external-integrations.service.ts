@@ -3574,6 +3574,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         counts.pull_error = (counts.pull_error ?? 0) + 1;
       }
     }
+  }
+
   // ---- Channel chat (migration 99959) ----
   private slackApiBase(config: Json): string {
     return (typeof config.base_url === 'string' && config.base_url ? config.base_url : 'https://slack.com/api').replace(/\/$/, '');
