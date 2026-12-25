@@ -1563,6 +1563,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Runs a sync now for one system (System Admin): pushes every link that is due, ignoring the schedule. */
   async runSyncNow(rawKind: string, raw: unknown): Promise<Json> {
     const system = this.syncKind(rawKind);
+    // Jira has its own pass (direction, conflict policy, pull, run record): the generic
+    // :kind/sync-runs route must never shadow it with the push-only ERP shape.
+    if (system === 'jira') return this.jiraSyncNow(raw);
     const b = parse(z.object({ reason }).strict(), raw);
     const s = await this.setting(system);
     if (!s.enabled) {
@@ -1588,7 +1591,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /**
-   * The timer's pass: one tick for ERP and Jira, one job_runs row (`ext_sync`) when anything was due.
+   * The timer's pass: one tick for ERP (Jira keeps its own jira_sync tick), one job_runs row (`ext_sync`) when anything was due.
    * Never throws; a failed system is logged and the other still runs.
    */
   runSyncTickPass(): Promise<{ systems: ExtSyncTickResult[] }> {
@@ -1625,7 +1628,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * has no sync_interval_minutes, or is not fully configured is skipped, never pushed.
    */
   async runSyncTick(rawKind?: string): Promise<{ systems: ExtSyncTickResult[] }> {
-    const systems = rawKind === undefined ? (['erp', 'jira'] as const) : [this.syncKind(rawKind)];
+    // ERP only: Jira's scheduled pass is the jira_sync registry tick (direction, pull, run record).
+    const systems = rawKind === undefined ? (['erp'] as const) : [this.syncKind(rawKind)];
     const out: ExtSyncTickResult[] = [];
     for (const system of systems) {
       try {
