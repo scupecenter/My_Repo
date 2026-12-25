@@ -44,7 +44,10 @@ SELECT set_config('app.region_ids', '*', true);
 
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 GRANT SELECT ON users, roles, permission_profiles, external_parties, external_teams,
-  task_instances, register_records, contractor_rules, user_invitations TO pmis_definer;
+  task_instances, register_records, contractor_rules TO pmis_definer;
+-- external_gateway_invite_record locks the invitation row (SELECT ... FOR UPDATE) and
+-- external_gateway_invite_revoke updates it: SELECT alone raises permission denied (42501).
+GRANT SELECT, UPDATE ON user_invitations TO pmis_definer;
 GRANT SELECT, UPDATE ON user_sessions, user_totp TO pmis_definer;
 GRANT SELECT ON user_role_assignments TO pmis_definer;
 
