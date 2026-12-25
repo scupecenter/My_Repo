@@ -53,6 +53,13 @@ SELECT v.register_key, v.code, v.label_en, v.label_ar, 'text', false, false, fal
  WHERE EXISTS (SELECT 1 FROM register_definitions d WHERE d.register_key = v.register_key)
 ON CONFLICT (register_key, code) DO NOTHING;
 
+INSERT INTO register_sections (register_key, name_en, name_ar, sort_order)
+SELECT v.register_key, 'Links', 'الروابط', 900
+  FROM (VALUES ('as_built'), ('lessons_learned')) AS v(register_key)
+ WHERE EXISTS (SELECT 1 FROM register_definitions d WHERE d.register_key = v.register_key)
+   AND NOT EXISTS (SELECT 1 FROM register_sections x
+                    WHERE x.register_key = v.register_key AND x.name_en = 'Links');
+
 INSERT INTO register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
 SELECT v.* FROM (VALUES
   ('as_built', 'handover_record_id', 'readiness_handover', NULL::text, true, ARRAY['om_acceptance_date', 'hoto_package_actual_date']::text[], false, 1710),
