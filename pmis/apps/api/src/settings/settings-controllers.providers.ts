@@ -80,6 +80,7 @@ import { ErpAdminController } from './erp-admin.controller';
 import { ExternalSettingsController } from './external-settings.controller';
 import { M365FilesController } from './m365-files-settings.controller'; // 99966 sharepoint/onedrive (own line)
 import { SlackSettingsController } from './slack-settings.controller';
+import { SlackAdminController } from './slack-admin.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
@@ -114,6 +115,7 @@ import { EntityKindsSettingsController } from './entity-kinds-settings.controlle
 import { LinkTypesSettingsController } from './link-types-settings.controller';
 import { FileSourcesSettingsController } from './file-sources-settings.controller';
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
+import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
 
 /**
  * Every settings controller confined under settings/ and wired through
@@ -143,7 +145,7 @@ export const SETTINGS_CONTROLLERS = [
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
   ExternalSettingsController, SlackSettingsController, TeamsSettingsController, ZoomSettingsController,
-  GoogleMeetSettingsController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
+  GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,
   ScenarioSettingsController, PmoDemandSettingsController, PmoBusinessCaseSettingsController, ContractorsSettingsController,
@@ -151,4 +153,5 @@ export const SETTINGS_CONTROLLERS = [
   WikiSettingsController, SiteMergeController, BoardPackSettingsController, ReportSettingsInsightsController,
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
+  SsoSettingsController, M365SsoController, SamlAdminController,
 ];

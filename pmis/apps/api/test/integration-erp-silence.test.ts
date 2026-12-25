@@ -50,7 +50,7 @@ describe('PMO-08: link silence is honoured by health and the expiry radar (9793)
     const srcId = (await db.query(`SELECT gen_random_uuid() AS id`)).rows[0].id as string;
     await db.query(`INSERT INTO inbound_sources (id, code, label, register_key, field_map, enabled, dry_run)
       VALUES ($1::uuid, 'erp-silence', 'ERP silence', $2, $3::jsonb, true, false)`, [srcId, reg.register_key, JSON.stringify([{ from: 'v', to: reg.field }])]);
-    await db.query(`SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, 'create', NULL, false, 'Bind the test source')`, [srcId, a.id]);
+    await db.query(`SELECT admin_save_inbound_source_link($1::uuid, $2::uuid, 'create', NULL, false, 'Bind the test source', (SELECT rev FROM inbound_sources WHERE id = $1::uuid))`, [srcId, a.id]);
     await db.query(`INSERT INTO inbound_keys (id, source_id, key_id, secret_enc, expires_at, created_by)
       VALUES (gen_random_uuid(), $1::uuid, 'ik_0123456789abcdef', 'enc:test', now() + interval '2 days', $2::uuid)`, [srcId, adminId]);
 

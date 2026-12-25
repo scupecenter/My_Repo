@@ -8,7 +8,7 @@ import { Ai48Surface } from '@/components/Ai48Surface';
 export function AiPlcExternal() {
   return (
     <>
-      <Ai48Surface client={plcExternal9Client} title="External data while creating a draft (PLC-117..125)" placeHref="/settings/ai/write" placeLabel="Settings > AI > Write" />
+      <Ai48Surface client={plcExternal9Client} title="External data while creating a draft (PLC-117..125)" placeHref="/admin/settings/ai/config" placeLabel="Settings > AI > Write" />
       <section aria-label="External read guardrails">
         <h2>Guardrails / الحواجز</h2>
         <ul>

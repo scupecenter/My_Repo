@@ -56,7 +56,7 @@ export class EntityRelatedService {
       if (projs === undefined) return false;
       if (projs === null || !r.site_id) return true;
       const projectId = siteProject.get(r.site_id) ?? null;
-      return projectId === null || projs.includes(projectId);
+      return r.is_global === true || (projectId !== null && projs.includes(projectId));
     });
     const raw: RawRow[] = visibleRows.map((r) => ({
       group: r.grp, register_key: r.register_key, region_id: r.region_id, is_global: r.is_global === true,
@@ -216,7 +216,7 @@ export class EntityRelatedService {
     const parts: Prisma.Sql[] = [];
     const reg = (where: Prisma.Sql) => Prisma.sql`SELECT 'register' AS grp, r.register_key, r.record_type, r.region_id, r.is_global, r.site_id::text AS site_id, r.task_id::text AS task_id, coalesce(nullif(r.data ->> 'procurement_record_id', ''), nullif(r.data ->> 'procurement_order_id', '')) AS order_ref, r.entity_id::text AS id,
         coalesce(nullif(r.data ->> 'record_code', ''), nullif(r.data ->> 'title', ''), r.entity_id::text) AS title, r.state, '/registers/' || r.register_key || '?record=' || r.entity_id::text AS href
-      FROM register_records r WHERE r.is_current AND ${where}`;
+      FROM register_records r WHERE r.is_current AND r.state <> 'voided' AND ${where}`;
     const tasks = (where: Prisma.Sql) => Prisma.sql`SELECT 'task' AS grp, NULL::text AS register_key, NULL::text AS record_type, t.region_id, false AS is_global, t.site_id::text AS site_id, t.id::text AS task_id, NULL::text AS order_ref, t.id::text AS id,
         coalesce(d.code || ' ' || d.name_en, t.id::text) AS title, t.state::text AS state, '/sites/' || t.site_id::text || '?task=' || t.id::text AS href
       FROM task_instances t JOIN task_definitions d ON d.id = t.task_def_id WHERE ${where}`;

@@ -174,7 +174,6 @@ apps/web/src/lib/findReplace.ts:FrOptions
 apps/web/src/lib/findReplace.ts:FrRow
 apps/web/src/lib/gantt.ts:GanttRow
 apps/web/src/lib/gantt.ts:StageFloat
-apps/web/src/lib/gantt.ts:WhatIf
 apps/web/src/lib/geoDistance.ts:DistanceUnit
 apps/web/src/lib/inboxTriage.ts:TriageGroup
 apps/web/src/lib/matrixLevels.ts:CellLevel

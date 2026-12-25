@@ -21,12 +21,12 @@ html[data-motion='reduced'] .sui-bar, html[data-motion='reduced'] .sui-pulse { a
  */
 [data-testid='page-settings'] input[type='checkbox']:not(.sui-plain):not(td input):not(th input):not([data-sui-skip] input):not([role='switch']) {
   appearance: none; -webkit-appearance: none; position: relative; flex: none; vertical-align: middle; cursor: pointer;
-  width: 2.25rem; height: 1.25rem; border-radius: 9999px; background: var(--line2, #cbd5e1); border: 1px solid transparent;
+  width: 2.25rem; height: 1.25rem; border-radius: 9999px; background: var(--line2); border: 1px solid transparent;
   transition: background-color var(--motion-fast, 120ms) ease;
 }
 [data-testid='page-settings'] input[type='checkbox']:not(.sui-plain):not(td input):not(th input):not([data-sui-skip] input):not([role='switch'])::before {
-  content: ''; position: absolute; top: 1px; inset-inline-start: 2px; width: 1rem; height: 1rem; border-radius: 9999px; background: var(--card, #fff);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: inset-inline-start var(--motion-fast, 120ms) ease;
+  content: ''; position: absolute; top: 1px; inset-inline-start: 2px; width: 1rem; height: 1rem; border-radius: 9999px; background: var(--card);
+  box-shadow: var(--sui-switch-thumb-shadow); transition: inset-inline-start var(--motion-fast, 120ms) ease;
 }
 [data-testid='page-settings'] input[type='checkbox']:not(.sui-plain):not(td input):not(th input):not([data-sui-skip] input):not([role='switch']):checked { background: var(--ui-accent); }
 [data-testid='page-settings'] input[type='checkbox']:not(.sui-plain):not(td input):not(th input):not([data-sui-skip] input):not([role='switch']):checked::before { inset-inline-start: calc(100% - 1rem - 2px); }
@@ -89,13 +89,13 @@ html[data-motion='reduced'] .sui-card-link { transition: none; }
  * unchanged; directional rules use logical properties so the rows mirror in right-to-left, and the
  * row spacing follows the existing density preference.
  */
-.sui-menu-list { border: 1px solid var(--line, #d1d9e0); border-radius: var(--radius-3, 0.375rem); overflow: hidden; }
+.sui-menu-list { border: 1px solid var(--line); border-radius: var(--radius-3, 0.375rem); overflow: hidden; }
 .sui-menu-row {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding-block: calc(var(--sui-nav-pad-block) + 0.25rem); padding-inline: calc(var(--sui-nav-pad-inline) + 0.5rem);
   background: var(--card, transparent);
 }
-.sui-menu-row + .sui-menu-row { border-top: 1px solid var(--line, #d1d9e0); }
+.sui-menu-row + .sui-menu-row { border-top: 1px solid var(--line); }
 .sui-menu-row:hover { background: var(--hover, var(--ui-accent-soft)); }
 .sui-menu-select { flex: none; width: 16rem; max-width: 55%; }
 .sui-profile-card { transition: border-color var(--motion-fast, 120ms) ease, background-color var(--motion-fast, 120ms) ease; }
