@@ -115,7 +115,7 @@ describe('dashboard share links (0561)', () => {
     const api = await person();
     const res = await api.call('post', '/dashboard/share-links', { params, reason: 'expiry', days: 1 });
     const token = (res.body as Record<string, unknown>).token as string;
-    await db.query("UPDATE dashboard_share_links SET expires_at = now() - interval '1 hour' WHERE token = $1", [token]);
+    await db.query("UPDATE dashboard_share_links SET expires_at = now() - interval '1 hour' WHERE token_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')", [token]);
     expect((await api.call('get', `/dashboard/shared/${token}`)).status).toBe(410);
 
     const bogus = await api.call('get', `/dashboard/shared/${'x'.repeat(32)}`);
@@ -137,17 +137,18 @@ describe('dashboard share links: row-level security (1120)', () => {
     await db.query('SET ROLE sham_app');
     try {
       expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
-      await db.query("SELECT set_config('app.dashboard_share_token', $1, false)", [token]);
-      const one = await db.query('SELECT id, token FROM dashboard_share_links');
+      await db.query("SELECT set_config('app.dashboard_share_token_hash', encode(sha256(convert_to($1, 'UTF8')), 'hex'), false)", [token]);
+      const one = await db.query('SELECT id, token_hash FROM dashboard_share_links');
       expect(one.rows).toHaveLength(1);
-      expect(one.rows[0].token).toBe(token);
-      await db.query("SELECT set_config('app.dashboard_share_token', $1, false)", ['x'.repeat(32)]);
+      expect(one.rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(one.rows[0].token_hash).not.toBe(token);
+      await db.query("SELECT set_config('app.dashboard_share_token_hash', $1, false)", ['0'.repeat(64)]);
       expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
-      await db.query("SELECT set_config('app.dashboard_share_token', '', false)");
+      await db.query("SELECT set_config('app.dashboard_share_token_hash', '', false)");
       expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
     } finally {
       await db.query('RESET ROLE');
-      await db.query("SELECT set_config('app.dashboard_share_token', '', false)");
+      await db.query("SELECT set_config('app.dashboard_share_token_hash', '', false)");
     }
 
     // the list (a definer door now) shows the caller's link without the token; the link still opens
@@ -164,5 +165,109 @@ describe('dashboard share links: row-level security (1120)', () => {
     const other = await person();
     const theirs = await other.call('get', '/dashboard/share-links');
     expect((theirs.body.items as Record<string, unknown>[]).some((l) => l.id === link.id)).toBe(false);
+  });
+});
+
+describe('public share links (999993, item 179)', () => {
+  const setShare = async (key: string, value: string) =>
+    db.query(`UPDATE settings SET value = $2::jsonb WHERE key = $1`, [key, value]);
+  const publicLink = async (api: Api, extra: Record<string, unknown> = {}) =>
+    api.call('post', '/dashboard/share-links', { params, reason: 'public snapshot', is_public: true, target_kind: 'dashboard', days: 7, ...extra });
+
+  it('public is off by default and dashboard-only until an admin enables it', async () => {
+    const api = await person();
+    const settings = await api.call('get', '/dashboard/share-links/settings');
+    expect(settings.status).toBe(200);
+    expect(settings.body.public_enabled).toBe(false);
+    expect(settings.body.allowed_targets).toEqual(['dashboard']);
+    expect(settings.body.max_ttl_days).toBe(30);
+    expect(settings.body.allow_contacts).toBe(false);
+    expect((await publicLink(api)).status).toBe(403);
+  });
+
+  it('enabled public link serves a scrubbed snapshot with noindex/strict headers; hash only in the table', async () => {
+    const api = await person();
+    await setShare('share_links.public_enabled', 'true');
+    try {
+      const res = await publicLink(api);
+      expect(res.status).toBe(201);
+      const token = res.body.token as string;
+      expect(token.length).toBeGreaterThanOrEqual(43); // 256-bit base64url
+      const row = await db.query('SELECT token_hash, is_public, snapshot FROM dashboard_share_links WHERE id = $1', [res.body.id]);
+      expect(row.rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
+      expect(JSON.stringify(row.rows[0])).not.toContain(token);
+      expect(row.rows[0].is_public).toBe(true);
+
+      const open = await request(app.getHttpServer()).get(`/api/v1/public/share/${token}`);
+      expect(open.status).toBe(200);
+      expect(open.headers['x-robots-tag']).toContain('noindex');
+      expect(open.headers['x-frame-options']).toBe('DENY');
+      expect(open.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+      expect(open.text).toContain('noindex, nofollow');
+      expect(open.text).not.toMatch(/price|cost|custody|margin|contact|email|phone/i);
+
+      // a swapped target/project never crosses: 404, and no snapshot leaks
+      const swapped = await request(app.getHttpServer()).get(`/api/v1/public/share/${token}?target_kind=report&target_id=invoices_overview`);
+      expect(swapped.status).toBe(404);
+      const guessed = await request(app.getHttpServer()).get(`/api/v1/public/share/${'A'.repeat(43)}`);
+      expect(guessed.status).toBe(404);
+
+      const audit = await db.query(
+        `SELECT action, after FROM audit_log WHERE entity_type = 'dashboard_share_link' AND entity_id = $1 ORDER BY id`, [res.body.id]);
+      expect(audit.rows.map((x) => x.action)).toContain('share_link_viewed');
+      expect(JSON.stringify(audit.rows)).not.toContain(token);
+    } finally {
+      await setShare('share_links.public_enabled', 'false');
+    }
+  });
+
+  it('expired and revoked public links answer 410; kill switch answers 403; rate limit answers 429', async () => {
+    const api = await person();
+    await setShare('share_links.public_enabled', 'true');
+    try {
+      const a = await publicLink(api);
+      await db.query("UPDATE dashboard_share_links SET expires_at = now() - interval '1 hour' WHERE id = $1", [a.body.id]);
+      expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${a.body.token}`)).status).toBe(410);
+
+      const b = await publicLink(api);
+      await api.call('post', `/dashboard/share-links/${b.body.id}/revoke`, { reason: 'close it' });
+      expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${b.body.token}`)).status).toBe(410);
+
+      const c = await publicLink(api, { rate_limit_per_min: 1 });
+      expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${c.body.token}`)).status).toBe(200);
+      expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${c.body.token}`)).status).toBe(429);
+
+      const d = await publicLink(api);
+      await setShare('share_links.kill_switch', 'true');
+      try {
+        expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${d.body.token}`)).status).toBe(403);
+      } finally {
+        await setShare('share_links.kill_switch', 'false');
+      }
+      expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${d.body.token}`)).status).toBe(200);
+    } finally {
+      await setShare('share_links.public_enabled', 'false');
+    }
+  });
+
+  it('a sensitive public link requires a passcode and opens only with it', async () => {
+    const api = await person();
+    await setShare('share_links.public_enabled', 'true');
+    try {
+      expect((await publicLink(api, { sensitive: true })).status).toBe(422);
+      const res = await publicLink(api, { sensitive: true, passcode: 'correct horse' });
+      expect(res.status).toBe(201);
+      const noPass = await request(app.getHttpServer()).get(`/api/v1/public/share/${res.body.token}`);
+      expect(noPass.status).toBe(401);
+      const wrong = await request(app.getHttpServer()).post(`/api/v1/public/share/${res.body.token}`).send({ passcode: 'wrong' });
+      expect(wrong.status).toBe(401);
+      const ok = await request(app.getHttpServer()).post(`/api/v1/public/share/${res.body.token}`).send({ passcode: 'correct horse' });
+      expect(ok.status).toBe(200);
+      const row = await db.query('SELECT passcode_hash FROM dashboard_share_links WHERE id = $1', [res.body.id]);
+      expect(row.rows[0].passcode_hash).toMatch(/^scrypt\$/);
+      expect(row.rows[0].passcode_hash).not.toContain('correct horse');
+    } finally {
+      await setShare('share_links.public_enabled', 'false');
+    }
   });
 });

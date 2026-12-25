@@ -89,6 +89,13 @@ describe('redactPathForLog (calendar-feed secret)', () => {
     expect(redactPathForLog('/api/v1/tasks?token=abc')).toBe('/api/v1/tasks');
     expect(redactPathForLog(undefined)).toBe('');
   });
+  it('masks share-link tokens in the path and in free text (999993)', () => {
+    const tok = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abc';
+    expect(redactPathForLog(`/api/v1/public/share/${tok}`)).toBe(`/api/v1/public/share/${REDACTED}`);
+    expect(redactPathForLog(`/dashboard/shared/${tok}?x=1`)).toBe(`/dashboard/shared/${REDACTED}`);
+    expect(redactString(`GET /api/v1/public/share/${tok} failed`)).not.toContain(tok);
+  });
+
   it('masks a calendar-feed secret quoted inside a free-text error line', () => {
     const line = redactString(`GET /api/v1/me/calendar-feed/${secret}.ics failed`);
     expect(line).toBe(`GET /api/v1/me/calendar-feed/${REDACTED} failed`);
