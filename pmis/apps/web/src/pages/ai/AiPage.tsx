@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AiWriteTab } from './AiWriteTab';
+import { AiActionsTab } from './AiActionsTab';
 import { AiVisualTab } from './AiVisualTab';
 import { useAiDataQuality, useAiDocReading, useAiDraftText, useAiSearch, useAiState, useAiSummarize, type AiAnswer } from '@/api/ai';
 import { useSites } from '@/api/sites';
@@ -9,7 +10,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY_FILTERS = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '' };
-const TABS = ['draft', 'summarize', 'search', 'quality', 'doc', 'visual', 'write'] as const;
+const TABS = ['draft', 'summarize', 'search', 'quality', 'doc', 'visual', 'write', 'actions'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -26,7 +27,7 @@ export function AiPage() {
       <h1 className="text-xl font-bold">{t('ai.title')}</h1>
       <div className="flex gap-2" role="tablist">
         {TABS.map((k) => (
-          <button key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : t(`ai.tab.${k}`)}</button>
+          <button key={k} role="tab" aria-selected={tab === k} data-testid={`ai-tab-${k}`} className="btn" onClick={() => setTab(k)}>{k === 'write' ? t('aiwrite.tab') : k === 'actions' ? t('aiactions.tab') : t(`ai.tab.${k}`)}</button>
         ))}
       </div>
       <QueryFallback queries={[state]} />
@@ -38,6 +39,7 @@ export function AiPage() {
       {state.data?.enabled && tab === 'doc' && <DocTab />}
       {state.data?.enabled && tab === 'visual' && <AiVisualTab />}
       {state.data?.enabled && tab === 'write' && <AiWriteTab />}
+      {state.data?.enabled && tab === 'actions' && <AiActionsTab />}
     </main>
   );
 }
