@@ -73126,6 +73126,35 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /om/core:
+    get:
+      tags: [sites]
+      operationId: getOmCore
+      summary: O&M core switch and defaults (999745)
+      responses:
+        '200': {description: The O&M core view., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/om-core:
+    get:
+      tags: [sites]
+      operationId: getOmCoreSettings
+      summary: O&M core settings (System Admin; 999745)
+      responses:
+        '200': {description: The setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [sites]
+      operationId: putOmCoreSettings
+      summary: Save O&M core settings (System Admin, reason, step-up, If-Match)
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [reason, enabled, default_transfer_trigger, default_dlp_months, dlp_expiry_alert_days, fac_requires_zero_critical_snags, auto_route_dlp_fault_to_contractor, enable_customer_sites_hierarchy], properties: {reason: {type: string}, enabled: {type: boolean}, default_transfer_trigger: {type: string, enum: [PAC, HOTO, FAC]}, default_dlp_months: {type: integer, minimum: 1, maximum: 120}, dlp_expiry_alert_days: {type: array, items: {type: integer}}, fac_requires_zero_critical_snags: {type: boolean}, auto_route_dlp_fault_to_contractor: {type: boolean}, enable_customer_sites_hierarchy: {type: boolean}}}}}}
+      responses:
+        '200': {description: The saved setting., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /om/custody:
     get:
       tags: [sites]
