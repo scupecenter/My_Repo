@@ -62,7 +62,7 @@ BEGIN
                           AND q.data ->> 'source_entity_id' = src.entity_id::text
                           AND q.state <> 'voided') THEN
       INSERT INTO public.register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, created_by, data, source)
-      VALUES (gen_random_uuid(), 'quality', 'snag', src.site_id, src.region_id, src.site_id IS NULL, true, 'entry', NULL,
+      VALUES (gen_random_uuid(), 'quality', 'snag', src.site_id, src.region_id, src.is_global, true, 'entry', NULL,
               jsonb_build_object('code', 'SNAG-' || coalesce(nullif(btrim(src.data ->> 'test_no'), ''), left(src.entity_id::text, 8)),
                                  'name', 'Snag from failed acceptance test ' || coalesce(src.data ->> 'test_no', ''),
                                  'source_register', 'acceptance_tests',
@@ -79,7 +79,7 @@ BEGIN
                       AND c.data ->> 'source_claim_ref' IS NOT DISTINCT FROM src.data ->> 'claim_ref'
                       AND c.state <> 'voided') THEN
       INSERT INTO public.register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, created_by, data, source)
-      VALUES (gen_random_uuid(), 'corrective_work_orders', src.site_id, src.region_id, src.site_id IS NULL, true, 'entry', NULL,
+      VALUES (gen_random_uuid(), 'corrective_work_orders', src.site_id, src.region_id, src.is_global, true, 'entry', NULL,
               jsonb_build_object('wo_no', 'CWO-W-' || left(src.entity_id::text, 8),
                                  'title', 'Warranty claim ' || coalesce(nullif(btrim(src.data ->> 'claim_ref'), ''), left(src.entity_id::text, 8)),
                                  'source', 'Defect', 'priority', 'Medium', 'status', 'Reported',

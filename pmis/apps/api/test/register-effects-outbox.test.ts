@@ -35,8 +35,10 @@ afterAll(async () => { await db.end(); await app.close(); });
 async function approved(registerKey: string, data: Record<string, unknown>, site: string | null = siteId): Promise<string> {
   const row = (await db.query(
     `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data, created_by)
-     VALUES (gen_random_uuid(), 1, $1, $2, 5, $3, 'entry', false, $4::jsonb, $5) RETURNING id`,
-    [registerKey, site, site === null, JSON.stringify(data), admin.user.id])).rows[0];
+     VALUES (gen_random_uuid(), 1, $1, $2, $3, $4, 'entry', false, $5::jsonb, $6) RETURNING id`,
+    // register_records_global_xor_site: a global record carries neither a
+    // site nor a region; a site record carries its region.
+    [registerKey, site, site === null ? null : 5, site === null, JSON.stringify(data), admin.user.id])).rows[0];
   await db.query(`UPDATE register_records SET state = 'approved', is_current = true WHERE id = $1`, [row.id]);
   return row.id as string;
 }
