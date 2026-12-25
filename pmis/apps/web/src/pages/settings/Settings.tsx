@@ -42,6 +42,7 @@ import { TeamScopeMatch } from './TeamScopeMatch';
 import { DeriveRulesScreen } from './DeriveRules';
 import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GridPowerOrderWarnings } from './GridPowerOrderWarnings';
+import { GridPowerParityScreen } from './GridPowerParity';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
@@ -743,6 +744,7 @@ export function SettingsRoutes() {
           <Route path="grid_power" element={<GridPowerOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="ready" element={<ReadyNotifyRulesScreen />} />
+          <Route path="grid-power-parity" element={<GridPowerParityScreen />} />
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />

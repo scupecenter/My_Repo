@@ -86,6 +86,27 @@ describe('Q150: the Optical fiber purchase requests of an Optical fiber record',
   });
 });
 
+describe('G-B13: the grid power purchase requests of a GRID_POWER record', () => {
+  it('shows the (empty) required set and refuses a request of another scope', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    // Procurement refuses scope GRID_POWER until the switch in Settings lifts it (Q56), so the set is empty here
+    const cw = await api.post<RegisterRecord>('/registers/procurement/records', { body: { site_id, data: { scope: 'CW', delivery: 'Outsourced', pr_no: 'GPR-T-CW', pr_date: '2026-10-01', order_status: 'Open' } } });
+    const rec = await api.post<RegisterRecord>('/registers/grid_power/records', { body: { site_id, data: {} } });
+    expect(rec.purchase_requests).toMatchObject({ enabled: false, linked_explicitly: false, required: 0, complete: false });
+    const saved = await api.put<RegisterRecord>(`/registers/grid_power/records/${rec.id}/purchase-requests`, { version: rec.version, body: { procurement_entity_ids: [] } });
+    expect(saved.purchase_requests).toMatchObject({ linked_explicitly: false });
+    expect(await errCode(api.put(`/registers/grid_power/records/${rec.id}/purchase-requests`, { version: saved.version, body: { procurement_entity_ids: [cw.entity_id] } }))).toBe('422:validation_failed');
+  });
+  it('shows the panel on the GRID_POWER form', async () => {
+    await signIn('pm');
+    const site_id = siteIdOf(6);
+    const rec = await api.post<RegisterRecord>('/registers/grid_power/records', { body: { site_id, data: {} } });
+    renderApp(<Routed />, at('grid_power', `?record=${rec.id}`));
+    expect(await screen.findByTestId('reg-grid-power-prs', {}, { timeout: 15000 })).toBeInTheDocument();
+  });
+});
+
 describe('Q114: the Dismantle contractor comes from the Procurement order', () => {
   it('lists the active orders of the part and shows the contractor of the one chosen', async () => {
     await signIn('pm');
@@ -170,5 +191,22 @@ describe('Derived values between registers (Settings, 0.15.260)', () => {
     await waitFor(async () => expect((await api.get<{ rules: unknown[] }>('/settings/derive-rules')).rules).toHaveLength(3));
     expect(await errCode(api.put('/settings/derive-rules', { version: 1, body: { reason: 'stale', rules: [] } }))).toBe('412:precondition_failed');
     expect(await errCode(api.put('/settings/derive-rules', { version: 2, body: { reason: 'bad', rules: [{ key: 'x', enabled: true, target_register: 'grid_power', output: 'o', source_register: 'grid_power', source: 'external_party', link_field: null }] } }))).toBe('422:validation_failed');
+  });
+});
+
+describe('Grid power purchase request switches (Settings, 999994)', () => {
+  it('is off by default, saves with a reason and refuses a stale version or an unknown key', async () => {
+    await signIn('pm');
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/registers/grid-power-parity' });
+    const u = userEvent.setup();
+    const on = (await screen.findByTestId('grid-power-parity-enabled')) as HTMLInputElement;
+    expect(on.checked).toBe(false);
+    await u.click(on);
+    await u.click(screen.getByTestId('grid-power-parity-save'));
+    await u.type(await screen.findByTestId('grid-power-parity-dialog-reason'), 'Grid power requests on');
+    await u.click(screen.getByTestId('grid-power-parity-dialog-submit'));
+    await waitFor(async () => expect((await api.get<{ enabled: boolean }>('/settings/grid-power-parity')).enabled).toBe(true));
+    expect(await errCode(api.put('/settings/grid-power-parity', { version: 0, body: { reason: 'stale', enabled: false } }))).toBe('412:precondition_failed');
+    expect(await errCode(api.put('/settings/grid-power-parity', { version: 1, body: { reason: 'bad', nope: true } }))).toBe('422:validation_failed');
   });
 });

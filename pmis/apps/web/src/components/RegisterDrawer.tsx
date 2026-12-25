@@ -35,7 +35,7 @@ import { AcquisitionSiteLocation } from './AcquisitionSiteLocation';
 import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
-import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, OpticalFiberPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, OpticalFiberPurchaseRequests, GridPowerPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
 import { fetchLinkDerive } from '@/api/registerLinks';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
@@ -447,6 +447,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record && key === 'meetings' && <MeetingCarryPanel recordId={record.id} state={record.state} />}
         {record && key === 'optical_fiber' && <OpticalFiberPurchaseRequest record={record} />}
         {record && key === 'optical_fiber' && <OpticalFiberPurchaseRequests record={record} />}
+        {record && key === 'grid_power' && <GridPowerPurchaseRequests record={record} />}
         {record && <Warnings record={record} labelOf={labelOf} />}
         {record && triageState && (
           <section className={`rounded-md p-3 text-sm ${triageWaiting ? 'bg-waitBg text-waitInk' : 'bg-card2'}`} data-testid="reg-triage" aria-label={t('registers.triage_title')}>

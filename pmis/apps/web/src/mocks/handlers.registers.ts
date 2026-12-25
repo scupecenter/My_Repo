@@ -13,7 +13,7 @@ import { holdersOf, rowOf } from './matrixData';
 import { REGISTER_DEFS, REGISTER_TEMPLATES, STREAM_TEMPLATES, recId, type MockBatch, type MockBatchRow, type MockRecord, type MockRun } from './registersData';
 import { SITE_COUNT, siteIdOf, siteIndex, siteMeta, TODAY } from './sites';
 import { isSystemAdmin, waiver } from './waiverData';
-import { deriveDismantle, gridPowerCfg, opticalFiberPrView, p4cWarnings } from './p4cData';
+import { deriveDismantle, gridPowerCfg, opticalFiberPrView, gridPowerPrView, p4cWarnings } from './p4cData';
 
 const B = API_BASE;
 const R = () => db().reg;
@@ -170,6 +170,7 @@ export function toRecord(r: MockRecord): RegisterRecord {
     warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gridPowerCfg())],
     // 0063 (Q150, Q114): the Optical fiber purchase requests of an Optical fiber record; the contractor of a record (derived from the order for an outsourced Dismantle part)
     ...(r.register_key === 'optical_fiber' && r.site_index !== null ? { purchase_requests: opticalFiberPrView(r, R().records) } : {}),
+    ...(r.register_key === 'grid_power' && r.site_index !== null ? { purchase_requests: gridPowerPrView(r, R().records) } : {}),
     ...(r.external_party ? { external_party: r.external_party } : {}),
     // 0.15.89: the Contractor of a Grid power / Optical fiber record comes from the latest approved Procurement record of the site that names a company
     ...((r.register_key === 'grid_power' || r.register_key === 'optical_fiber') && r.site_index !== null

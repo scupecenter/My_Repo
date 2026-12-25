@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999993
+  version: 0.15.999994
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999994 (2026-12-25, migration 999994, mirror `db/sql/999994_grid_power_pr_parity.sql`): grid power purchase request parity folded from #3177 into the #2836 rename survivor under generic names. Switch registers.grid_power_parity seeded OFF: enabled lets Procurement accept scope GRID_POWER in manual entry and derives the grid power record PR number/link from site requests (grid_power_pr_links, several requests per record); guard_approval holds approval until every required request is approved. New PUT /registers/grid_power/records/{record_id}/purchase-requests and GET/PUT /settings/grid-power-parity. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
     - 0.15.999993 (2026-12-25, migrations 7500/7501/8869/9366/9777/999993): generic register names completed on the union with current main: register keys grid_power/optical_fiber, scopes GRID_POWER/OPTICAL_FIBER, counts route /reports/grid-power-optical-fiber-counts and order-warnings route /settings/grid-power-order-warnings; old names accepted as input aliases only (legacyRegisterNames), nothing in a response or storage uses them. Forward fix renumbered from 99990 (sole owner google_meet_search_path in #4057) to 999993, verified free on main and in the reservation registry.
     - 0.15.999693 (2026-12-25, migration 999693, mirror `db/sql/999693_ai_registry_citations_eval.sql`): AI registry + citations + eval enforcement (item 81, decision 551) folded into the #4268 Single AI Gateway carrier, can_execute=false hard with no auto-execution (items 130-131), external parties refused on every Ask door, and portfolio scope on all three Ask doors (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on POST /connect/ask/questions and POST /ai/ask/connect-thread): portfolio membership checked server-side before anything runs (403 for a non-member), only that portfolio projects records are read or cited, global kinds excluded, deterministic engines never run under the scope, and the ask_query audit row plus the ai_calls stamp carry portfolio_id. New paths: `GET /settings/ai/registry81`, `GET /settings/ai/runs/{id}/links`, `GET /settings/ai/review-flags`, `POST /settings/ai/review-flags/{id}/resolve`. Flag OFF by default, admin only, additive.
@@ -455,6 +456,7 @@ info:
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
     - 0.15.781 (2026-11-28): no endpoint or field change (A5, web only, no migration). The task screen shows today as the default actual date when a task about to be submitted has none; Submit saves it with `PATCH /tasks/{id}` and then calls `POST /tasks/{id}/submit` with the new version. The rule that submit needs `actual_date` is unchanged.
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
+    - 0.15.4224 (2026-12-05, G-B13): grid power purchase requests (migration 4224, mirror `db/sql/4224_gecol_pr_parity.sql`). Additive. PUT /registers/gecol/records/{id}/purchase-requests names the GECOL requests a record covers; a grid power record carries `purchase_requests` (GecolPurchaseRequests). The link is derived only while the setting registers.grid_power_parity is on (off by default).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
@@ -34463,6 +34465,44 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/grid_power/records/{record_id}/purchase-requests:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    put:
+      tags: [registers]
+      operationId: setGridPowerPurchaseRequests
+      summary: Name the grid power purchase requests a grid power record covers (G-B13)
+      description: |
+        0.15.999994 (migration 999994). The entry holder of the grid power record, while it is in entry, names the Procurement records of scope GRID_POWER (same site) that it covers. The list replaces
+        the previous one; an empty list means every submitted grid power request of the site. Field errors: `not_grid_power_pr`, `too_many`. Works whether or not the switch `registers.grid_power_parity` is on.
+      x-db-path: grid_power_set_pr_links
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [procurement_entity_ids]
+              properties:
+                procurement_entity_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope GRID_POWER).' }
+      responses:
+        '200':
+          description: The record, with its `purchase_requests`.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /registers/optical_fiber/legacy-migration:
     post:
       tags: [registers]
@@ -36889,6 +36929,59 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/grid-power-parity:
+    get:
+      tags: [settings]
+      operationId: getGridPowerParity
+      summary: The grid power purchase request switches (0.15.999994)
+      description: |
+        0.15.999994. The setting `registers.grid_power_parity`: `enabled` lets Procurement accept scope GRID_POWER in manual entry and derives the PR number and link of a grid power record from the site requests;
+        `guard_approval` holds the approval of a grid power record until every required request is approved. Both are off by default. Reading needs the Settings screen.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GridPowerParity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setGridPowerParity
+      summary: Save the grid power switches (reason, If-Match, audited)
+      description: |
+        0.15.999994. System Admin, or a delegation of `admin.settings` edit for all regions. A key left out keeps its value. Field errors: `unknown_key`, `invalid`, `required`.
+      x-db-path: admin_save_gecol_parity
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                additionalProperties: false
+                properties:
+                  reason: {}
+                  enabled: { type: boolean }
+                  guard_approval: { type: boolean }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GridPowerParity'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/derive-rules:
     get:
       tags: [settings]
@@ -87188,7 +87281,7 @@ components:
               message: { type: string }
               related_path: { type: string, description: '0.12.11. The field the value is compared with (Grid Power `grid_power_order`, `billing_before_event`).' }
           description: '0.9.0. Ordering issues that do not block the record (Q96), shown to the reviewer: Optical Fiber `no_approved_optical_fiber_pr`, `optical_fiber_not_approved`, `before_optical_fiber_approval`, `before_link_received`, `test_without_installation`, `in_service_without_test`; Procurement scope Optical Fiber `approval_before_pr`. 0.12.5: `list_other` (a value that is not in its list, accepted while the list allows another value). 0.12.11: Optical Fiber `optical_fiber_prs_incomplete`, `optical_fiber_prs_not_linked`, `pr_exception_used`; Grid Power `grid_power_order`, `billing_before_event` (setting, off by default); Dismantle `execution_mode_missing`, `order_not_chosen`, `order_without_contractor`. Empty when there is none.'
-        purchase_requests: { $ref: '#/components/schemas/OpticalFiberPurchaseRequests' }
+        purchase_requests: { oneOf: [ { $ref: '#/components/schemas/OpticalFiberPurchaseRequests' }, { $ref: '#/components/schemas/GridPowerPurchaseRequests' } ], description: 'Optical fiber records (Q150) and, from 0.15.999994, grid power records.' }
         last_transition:
           type: object
           description: Present on the answer of a transition (submit, review, approve, reject, claim, release).
@@ -87224,6 +87317,50 @@ components:
               pr_date: { type: string, format: date }
               optical_fiber_approval_date: { type: string, format: date }
               approved: { type: boolean }
+              state: { $ref: '#/components/schemas/RegisterRecordState' }
+        candidates:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, linked, cancelled]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              pr_no: { type: string }
+              pr_date: { type: string, format: date }
+              state: { $ref: '#/components/schemas/RegisterRecordState' }
+              cancelled: { type: boolean }
+              linked: { type: boolean }
+    GridPowerParity:
+      type: object
+      description: '0.15.999994 (G-B11/12/13). The setting registers.grid_power_parity.'
+      required: [enabled, guard_approval, version]
+      properties:
+        enabled: { type: boolean }
+        guard_approval: { type: boolean }
+        version: { type: integer, description: 'ETag (If-Match).' }
+    GridPowerPurchaseRequests:
+      type: object
+      description: '0.15.999994 (G-B13), grid power records only. `items` = the required requests (the named ones, or every submitted one while none is named); `candidates` = every grid power request of the site the record may name.'
+      required: [enabled, linked_explicitly, complete, required, approved, items, candidates]
+      properties:
+        enabled: { type: boolean, description: 'The switch registers.grid_power_parity: the link is derived from these requests.' }
+        linked_explicitly: { type: boolean }
+        complete: { type: boolean }
+        required: { type: integer, minimum: 0 }
+        approved: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity_id, record_id, approved]
+            properties:
+              entity_id: { type: string, format: uuid }
+              record_id: { type: string, format: uuid }
+              pr_no: { type: string }
+              pr_date: { type: string, format: date }
+              approved: { type: boolean }
+              linked: { type: boolean }
               state: { $ref: '#/components/schemas/RegisterRecordState' }
         candidates:
           type: array

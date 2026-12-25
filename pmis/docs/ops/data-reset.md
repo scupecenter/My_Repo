@@ -447,6 +447,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_semantic_chunks | DELETE | Semantic index (9735): the embeddings chunks (derived data; masked fields omitted and redact[] applied at ingest) - wiped on every reset, rebuilt by the ingestion ticks. Door table, no app grant. |
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
 | ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
+| grid_power_pr_links | KEEP | The links between a grid power record and its Procurement requests (999994). The reset role gets SELECT and UPDATE only, no DELETE; a link is removed with its grid power record by the foreign key cascade. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | link_types | KEEP | The kinds of link between two records (0922, FR-2): configuration, edited in Settings through admin_save_link_type, with a reason and an audit row. |
 | record_links | KEEP | The record-to-record link mirror (0922, FR-2): derived from the declared register links and kept current by a trigger; a reset deletes register records and the trigger drops their links, so nothing is cleared here. |

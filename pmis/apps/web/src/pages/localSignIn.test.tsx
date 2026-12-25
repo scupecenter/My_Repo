@@ -741,7 +741,7 @@ describe('hybrid mode list', () => {
       'GET /time/week', 'PUT /time/entries', 'POST /time/week/submit',
       'POST /time/week/decide', 'GET /time/team', 'POST /time/timer/start',
       'POST /time/timer/stop', 'POST /tasks/:task_id/checklist', 'PATCH /tasks/:task_id/checklist/:item_id',
-      'DELETE /tasks/:task_id/checklist/:item_id', 'DELETE /matrix/cells/:id', 'PUT /registers/optical_fiber/records/:id/purchase-requests',
+      'DELETE /tasks/:task_id/checklist/:item_id', 'DELETE /matrix/cells/:id', 'PUT /registers/optical_fiber/records/:id/purchase-requests', 'PUT /registers/grid_power/records/:id/purchase-requests', 'GET /settings/grid-power-parity', 'PUT /settings/grid-power-parity',
       'GET /registers/dismantle/order-options', 'GET /registers/dismantle/rn-options', 'GET /registers/warehouse/order-options',
       'GET /registers/car_dispatcher/order-options', 'GET /registers/financial_advances/order-options', 'GET /registers/issues/order-options',
       'GET /registers/change_control/order-options', 'GET /registers/quality/order-options', 'GET /registers/financial_advances/advance-options',

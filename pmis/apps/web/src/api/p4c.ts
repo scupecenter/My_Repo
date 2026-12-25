@@ -9,6 +9,8 @@ import type { RegisterRecord } from './types';
  */
 type S = components['schemas'];
 export type OpticalFiberPurchaseRequests = S['OpticalFiberPurchaseRequests'];
+export type GridPowerPurchaseRequests = S['GridPowerPurchaseRequests'];
+export type GridPowerParity = S['GridPowerParity'];
 export type OpticalFiberLegacyMigration = S['OpticalFiberLegacyMigration'];
 export type DismantleOrderOption = S['DismantleOrderOption'];
 export type GridPowerOrderWarnings = S['GridPowerOrderWarnings'];
@@ -25,6 +27,26 @@ export function useSetOpticalFiberPurchaseRequests() {
     mutationFn: ({ record, ids }) => api.put(`/registers/optical_fiber/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
     onSuccess: (r) => qc.setQueryData(['register-record', 'optical_fiber', r.id], r),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'optical_fiber'] }),
+  });
+}
+
+/** PUT /registers/grid_power/records/{id}/purchase-requests (If-Match = record version): the grid power twin. */
+export function useSetGridPowerPurchaseRequests() {
+  const qc = useQueryClient();
+  return useMutation<RegisterRecord, ApiError, { record: RegisterRecord; ids: string[] }>({
+    mutationFn: ({ record, ids }) => api.put(`/registers/grid_power/records/${record.id}/purchase-requests`, { version: record.version, body: { procurement_entity_ids: ids } }),
+    onSuccess: (r) => qc.setQueryData(['register-record', 'grid_power', r.id], r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-records', 'grid_power'] }),
+  });
+}
+
+/** GET / PUT /settings/grid-power-parity (If-Match = version). */
+export const useGridPowerParity = () => useQuery({ queryKey: ['gridPowerParity'], queryFn: () => api.get<GridPowerParity>('/settings/grid-power-parity') });
+export function useSetGridPowerParity() {
+  const qc = useQueryClient();
+  return useMutation<GridPowerParity, ApiError, { version: number; body: { enabled?: boolean; guard_approval?: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/grid-power-parity', { version, body }),
+    onSuccess: (r) => qc.setQueryData(['gridPowerParity'], r),
   });
 }
 
