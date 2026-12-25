@@ -74,12 +74,20 @@ export const AI_ACTION_PAYLOAD_SCHEMAS = {
     site_id: uuid.optional(),
     due_at: z.string().datetime({ offset: true }).optional(),
   }).strict(),
-  // Medium, confirm-only: a draft change-control record (never approved here).
+  // Medium, confirm-only: a draft change-control record (never approved
+  // here). Typed register fields only (999695): a free-form data record
+  // could smuggle status/state/approved past the top-level hard-deny.
   "change_control.create_draft": z.object({
     title: shortText,
     description: z.string().trim().max(5000).optional(),
     site_id: uuid.optional(),
-    data: z.record(z.string().min(1).max(80), z.unknown()).default({}),
+    change_type: shortText.optional(),
+    change_scope: shortText.optional(),
+    field_item: shortText.optional(),
+    old_value: z.string().trim().max(2000).optional(),
+    new_value: z.string().trim().max(2000).optional(),
+    reason: z.string().trim().max(2000).optional(),
+    affected_task_code: z.string().trim().min(1).max(80).optional(),
   }).strict(),
   // Medium, confirm-only: action items extracted from a meeting, stored as
   // draft decisions on that meeting for a human to settle.

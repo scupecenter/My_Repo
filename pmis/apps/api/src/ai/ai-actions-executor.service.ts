@@ -225,10 +225,22 @@ export class AiActionsExecutorService implements OnApplicationBootstrap {
         return { result: { task_draft_id: r.id ?? null }, undoPayload: { record_id: r.id ?? null } };
       }
       case "change_control.create_draft": {
+        // Real change_control register fields only; state stays entry/draft
+        // through the register door, approval is a human CCB/steering act.
         const created = await this.registers.create(auth, "change_control", {
           ...(p.site_id ? { site_id: p.site_id } : {}),
-          data: { title: p.title, description: p.description ?? null,
-            ...((p.data ?? {}) as Json), ai_draft: true },
+          data: {
+            change_id: `AI-DRAFT-${proposalId.slice(0, 8)}`,
+            change_type: p.change_type ?? "Scope Change",
+            change_scope: p.change_scope ?? "Field",
+            field_item: p.field_item ?? p.title,
+            old_value: p.old_value ?? null,
+            new_value: p.new_value ?? p.description ?? null,
+            reason: p.reason ?? p.description ?? p.title,
+            request_date: new Date().toISOString().slice(0, 10),
+            ...(p.affected_task_code ? { affected_task_code: p.affected_task_code } : {}),
+            ai_draft: true, ai_draft_title: p.title,
+          },
         });
         return { result: { record_id: created.id ?? null },
           undoPayload: { register_key: "change_control", record_id: created.id ?? null,
@@ -283,7 +295,13 @@ export class AiActionsExecutorService implements OnApplicationBootstrap {
           // Withdraw the draft through the normal register door (a state
           // field, never a delete: delete is hard-denied for AI actions).
           const cur = await this.registers.get(auth, "change_control", String(undo.record_id));
-          const data = { ...((cur.data ?? {}) as Json), ai_draft_withdrawn: true };
+          const curData = (cur.data ?? {}) as Json;
+          // Never stomp a human move: withdraw only a still-entry AI draft.
+          if (curData.ai_draft !== true || curData.withdrawn === "Yes"
+              || (cur.state !== undefined && cur.state !== "entry" && cur.state !== "draft")) {
+            throw new NonRetryableJobError("change_control draft was moved by a human; undo refused");
+          }
+          const data = { ...curData, withdrawn: "Yes", ai_draft_withdrawn: true };
           await this.registers.update(auth, "change_control", String(undo.record_id),
             `"${String(cur.version)}"`, { data });
           break;

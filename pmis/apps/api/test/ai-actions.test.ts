@@ -273,3 +273,28 @@ describe('integrated web contract (edit / log / settings)', () => {
     }
   });
 });
+
+describe('change_control.create_draft typed fields (999695)', () => {
+  it('accepts typed register fields only', () => {
+    expect(parseAiActionPayload('change_control.create_draft',
+      { title: 'Move milestone', change_type: 'Schedule Change', field_item: 'M1',
+        old_value: '2026-01-01', new_value: '2026-01-15', reason: 'delay' }))
+      .toMatchObject({ change_type: 'Schedule Change', field_item: 'M1' });
+  });
+  it('negative: free-form data / status smuggling refuses', () => {
+    expect(() => parseAiActionPayload('change_control.create_draft',
+      { title: 'x', data: { status: 'approved' } })).toThrow();
+    expect(() => parseAiActionPayload('change_control.create_draft',
+      { title: 'x', status: 'approved' })).toThrow();
+    expect(aiActionHardDeny({ capability: 'change_control.create_draft', roles: INTERNAL,
+      payload: { title: 'x', state: 'approved' } })).not.toBeNull();
+  });
+  it('executor maps real register fields and undo never stomps a human move', () => {
+    const exec = read('ai/ai-actions-executor.service.ts');
+    for (const needle of ['AI-DRAFT-', 'change_type:', 'field_item:', 'request_date:',
+      'ai_draft: true', 'withdrawn: "Yes"', 'undo refused']) {
+      expect(exec).toContain(needle);
+    }
+    expect(exec).not.toContain('...((p.data ?? {}) as Json)');
+  });
+});
