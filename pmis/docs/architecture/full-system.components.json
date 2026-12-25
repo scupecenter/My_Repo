@@ -165,7 +165,7 @@
         {
           "id": "identity",
           "name": "Single SSO stack: Entra, OIDC, SAML, SCIM",
-          "state": "open",
+          "state": "merged",
           "pr": 4058
         },
         {

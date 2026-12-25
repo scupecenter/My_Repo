@@ -898,7 +898,6 @@ describe('hybrid mode list', () => {
       'POST /integrations/teams/webhook',
       'POST /settings/integrations/external/jira/sync-runs', 'GET /settings/integrations/external/jira/sync-runs', 'POST /settings/integrations/external/jira/test-connection', 'DELETE /settings/integrations/external/jira/connection', 'GET /settings/integrations/external/jira/import-template', 'POST /settings/integrations/external/jira/imports', 'GET /settings/integrations/external/jira/webhook-registrations', 'POST /settings/integrations/external/jira/webhook-registrations', 'DELETE /settings/integrations/external/jira/webhook-registrations/:id', 'POST /integrations/jira/webhook',
       'GET /integrations/teams/webhook',
-      'GET /integrations/slack/oauth/callback',
       'POST /scim/v2/Users', 'PUT /scim/v2/Users/:id', 'PATCH /scim/v2/Users/:id',
       'GET /scim/v2/Users/:id', 'GET /scim/v2/Users', 'DELETE /scim/v2/Users/:id',
       'GET /scim/v2/Groups', 'GET /scim/v2/ServiceProviderConfig', 'GET /scim/v2/ResourceTypes', 'GET /scim/v2/Schemas',
