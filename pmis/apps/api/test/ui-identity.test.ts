@@ -599,29 +599,6 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     }
   });
 
-  it('migration 999730 moves the default to Sham ALM, keeps a custom name, and drops no guard', async () => {
-    const root = join(__dirname, '..', '..', '..');
-    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999730_product_name_alm_default', 'migration.sql'), 'utf8');
-    const mirror = readFileSync(join(root, 'db', 'sql', '999730_product_name_alm_default.sql'), 'utf8');
-    expect(mig).toBe(mirror);
-    expect(mig).not.toContain('DROP TRIGGER');
-    const previousDefault = NAME.replace('ALM', ['E', 'P', 'M'].join(''));
-    try {
-      // A row still on the previous default follows the rename.
-      await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`, [JSON.stringify({ name: previousDefault })]);
-      await db.query(mig);
-      expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
-      const registry = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
-      expect(registry.default_value).toEqual({ name: NAME });
-      // A custom name an admin set is kept exactly as it is.
-      await db.query(`UPDATE settings SET value = '{"name": "Acme Custom"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
-      await db.query(mig);
-      expect((await pub()).body).toMatchObject({ name: 'Acme Custom', is_default: false });
-    } finally {
-      await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`, [JSON.stringify({ name: NAME })]);
-    }
-  });
-
   it('migration 999688 ends the registry default at Sham ALM from an old seed and keeps a custom default', async () => {
     const root = join(__dirname, '..', '..', '..');
     const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999688_product_name_alm_default', 'migration.sql'), 'utf8');

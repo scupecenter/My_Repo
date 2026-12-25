@@ -83,12 +83,6 @@ describe('identifier family upgrade compatibility', () => {
     expect(brand).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']");
     const registry = read('docs/reference/migration-reservations.md');
     expect(registry).toContain('| 9730 | product_name_default |');
-    const alm = read('db/sql/999730_product_name_alm_default.sql');
-    expect(read('apps/api/prisma/migrations/999730_product_name_alm_default/migration.sql')).toBe(alm);
-    expect(alm).toContain("d constant text := 'Sham ALM'");
-    expect(alm).toContain("'Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace'");
-    expect(alm).not.toContain('DROP TRIGGER');
-    expect(registry).toContain('| 999730 | product_name_alm_default |');
     // 999688 (folded from #4469) moves the ui.product_name default to Sham
     // ALM without touching 9730: former defaults read as the new default, a
     // custom name is kept, and no guard trigger is dropped.

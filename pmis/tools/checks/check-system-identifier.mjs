@@ -32,19 +32,6 @@ for (const derived of [
   if (!apiRegistry.includes(derived)) problems.push(`registry must derive: ${derived}`);
 }
 
-// The display-name default in the database: migration 999730 and its
-// byte-identical mirror move ui.product_name from the previous default to
-// Sham ALM, keep a custom name, and drop no guard trigger. The applied
-// migration 9730 stays exactly as it was.
-const almMigration = read(join(pmis, 'db/sql/999730_product_name_alm_default.sql'));
-const almMirror = read(join(pmis, 'apps/api/prisma/migrations/999730_product_name_alm_default/migration.sql'));
-if (almMigration !== almMirror) problems.push('migration 999730 and its db/sql mirror differ (must be byte-identical)');
-if (!almMigration.includes("d constant text := 'Sham ALM'")) problems.push('migration 999730 must set the ui_product_name_public default to Sham ALM');
-if (!almMigration.includes("'Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace'")) {
-  problems.push('migration 999730 must move only rows still on a previous default (a custom name is kept)');
-}
-if (almMigration.includes('DROP TRIGGER')) problems.push('migration 999730 must not drop a guard trigger');
-
 // Migration 999688 (folded from #4469) carries the same default on the read
 // door: former defaults read as Sham ALM, a custom name is kept, its mirror
 // is byte-identical and no guard trigger is dropped.
