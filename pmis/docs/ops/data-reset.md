@@ -888,6 +888,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
 | qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
 | qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
+| handover_batches | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
+| handover_items | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
+| handover_dossiers | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
+| custody_transfers | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
+| handover_readiness | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
+| handover_dlp_alerts | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

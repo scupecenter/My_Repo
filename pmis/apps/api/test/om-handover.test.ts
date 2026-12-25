@@ -1,0 +1,247 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  batchOutcome, custodyMoves, dlpThresholdsCrossed, isFrozenLink, OM_HANDOVER_AI,
+  readinessScore, scopeMatches,
+} from '../src/om/handover.rules';
+import { PASSWORD, loggedIn, makeAdmin, startApp, superDb } from './helpers';
+
+/**
+ * O&M/ALM PR3 (migration 999722): PAC/DLP/FAC batch handover. Independent per-item
+ * ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a mandatory reason, frozen dossier, atomic
+ * custody for accepted items only, DLP alerts 60/30/7, readiness/Go-No-Go/hypercare.
+ * Negative cases: reject 1 of 5 (partial, custody for 4), CW item in a TE batch,
+ * decision without a reason, finalize before Go/No-Go, legacy unsigned backfill.
+ */
+const sql = readFileSync(resolve(__dirname, '../../../db/sql/999722_om_pac_dlp_fac_handover.sql'), 'utf8');
+const mirror = readFileSync(
+  resolve(__dirname, '../prisma/migrations/999722_om_pac_dlp_fac_handover/migration.sql'), 'utf8');
+
+describe('om handover migration text (999722)', () => {
+  it('the Prisma copy is byte-identical to the db/sql mirror', () => {
+    expect(mirror).toBe(sql);
+  });
+  it('drops no trigger, forces RLS and grants no table right to the app roles', () => {
+    expect(sql).not.toMatch(/DROP\s+TRIGGER/i);
+    expect(sql).toMatch(/FORCE ROW LEVEL SECURITY/);
+    expect(sql).not.toMatch(/GRANT[^;]*ON public\.(handover_\w+|custody_transfers) TO (pmis_app|sham_app)/);
+  });
+  it('carries the closed vocabularies and the append-only custody ledger', () => {
+    for (const v of ['PAC', 'HOTO', 'FAC', 'LEGACY_HOTO_BACKFILL', 'ACCEPT_WITH_SNAGS',
+      'LEGACY_UNVERIFIED', 'PARTIAL_HANDOVER', 'custody_transfers', 'dlp_expiring',
+      'pac_issued', 'fac_issued']) {
+      expect(sql).toContain(v);
+    }
+    expect(sql).toMatch(/GRANT SELECT, INSERT ON public\.handover_dossiers, public\.custody_transfers/);
+  });
+});
+
+describe('om handover rules', () => {
+  const item = (decision: 'PENDING' | 'ACCEPT' | 'ACCEPT_WITH_SNAGS' | 'REJECT') =>
+    ({ decision, scope: 'CW' as const });
+  it('rejecting 1 of 5 is a partial handover and custody moves for the other 4', () => {
+    const items = [item('ACCEPT'), item('ACCEPT'), item('ACCEPT_WITH_SNAGS'), item('ACCEPT'), item('REJECT')];
+    expect(batchOutcome(items)).toBe('PARTIAL_HANDOVER');
+    expect(items.filter(custodyMoves)).toHaveLength(4);
+    expect(batchOutcome([item('ACCEPT'), item('PENDING')])).toBeNull();
+    expect(batchOutcome([item('REJECT')])).toBe('NO_HANDOVER');
+  });
+  it('CW and TE never mix in one batch', () => {
+    expect(scopeMatches('CW', 'TE')).toBe(false);
+    expect(scopeMatches('TE', 'CW')).toBe(false);
+    expect(scopeMatches('CW', 'CW')).toBe(true);
+  });
+  it('DLP thresholds cross at 60/30/7 and readiness ignores NA', () => {
+    expect(dlpThresholdsCrossed(61)).toEqual([]);
+    expect(dlpThresholdsCrossed(60)).toEqual([60]);
+    expect(dlpThresholdsCrossed(7)).toEqual([60, 30, 7]);
+    expect(dlpThresholdsCrossed(-1)).toEqual([]);
+    expect(readinessScore([{ state: 'PASS' }, { state: 'FAIL' }, { state: 'NA' }])).toBe(50);
+  });
+  it('a frozen link needs label, url and a lowercase SHA-256; AI cannot execute', () => {
+    expect(isFrozenLink({ label: 'PAC', url: '/docs/1', sha256: 'a'.repeat(64) })).toBe(true);
+    expect(isFrozenLink({ label: 'PAC', url: '/docs/1', sha256: 'A'.repeat(64) })).toBe(false);
+    expect(OM_HANDOVER_AI.can_execute).toBe(false);
+  });
+});
+
+let app: NestExpressApplication;
+let db: PgClient;
+let site: { id: string; project_id: string };
+const stamp = Date.now().toString(36);
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  const r = await db.query(
+    `SELECT id, project_id FROM sites WHERE project_id IS NOT NULL ORDER BY site_code LIMIT 1`);
+  site = r.rows[0];
+  expect(site?.id).toBeTruthy();
+});
+afterAll(async () => {
+  const admin = await makeAdmin(db);
+  const api = await loggedIn(app, admin);
+  await api.stepUp(PASSWORD);
+  const cur = await api.call('get', '/settings/om-handover');
+  if (cur.body.enabled) {
+    await api.call('put', '/settings/om-handover', {
+      reason: 'om handover test cleanup', enabled: false,
+      dlp_alert_days: cur.body.dlp_alert_days, hypercare_days: cur.body.hypercare_days,
+      require_go_no_go: cur.body.require_go_no_go, require_dossier: cur.body.require_dossier,
+    }, { 'if-match': `"${cur.body.version}"` });
+  }
+  await db.end();
+});
+
+describe('om handover doors (999722)', () => {
+  it('is off by default, then enables for the flow', async () => {
+    const admin = await makeAdmin(db);
+    const api = await loggedIn(app, admin);
+    await api.stepUp(PASSWORD);
+    const view = await api.call('get', '/om/handover');
+    expect(view.status).toBe(200);
+    const cur = await api.call('get', '/settings/om-handover');
+    const put = await api.call('put', '/settings/om-handover', {
+      reason: 'om handover test enable', enabled: true, dlp_alert_days: [60, 30, 7],
+      hypercare_days: 30, require_go_no_go: true, require_dossier: true,
+    }, { 'if-match': `"${cur.body.version}"` });
+    expect(put.status).toBe(200);
+    expect(put.body.enabled).toBe(true);
+  });
+
+  it('PAC batch: reject 1 of 5, custody for 4, DLP starts, hypercare opens', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const created = await api.call('post', '/om/handover/batches', {
+      site_id: site.id, code: `PAC-${stamp}`, title: 'PAC CW handover',
+      trigger_type: 'PAC', scope: 'CW', contract_owner: 'Delivery Co',
+      operational_custodian: 'OM Team', dlp_months: 12,
+    });
+    expect(created.status).toBe(201);
+    const batch = created.body;
+    expect(batch.project_id).toBe(site.project_id);
+    expect(batch.verification_status).toBe('VERIFIED');
+
+    // CW batch refuses a TE item (independent partial handovers).
+    const mixed = await api.call('post', `/om/handover/batches/${batch.id}/items`, {
+      items: [{ entity_type: 'ASSET', entity_id: 'te-1', entity_ref: 'TE-1', name: 'Radio', scope: 'TE' }],
+    });
+    expect(mixed.status).toBeGreaterThanOrEqual(400);
+
+    const added = await api.call('post', `/om/handover/batches/${batch.id}/items`, {
+      items: [1, 2, 3, 4, 5].map((n) => ({
+        entity_type: 'ASSET', entity_id: `cw-${stamp}-${n}`, entity_ref: `CW-${n}`,
+        name: `Tower section ${n}`, scope: 'CW',
+      })),
+    });
+    expect(added.status).toBe(200);
+    const items = added.body.items;
+    expect(items).toHaveLength(5);
+
+    // A decision without a reason is refused.
+    const noReason = await api.call('post', `/om/handover/items/${items[0].id}/decide`,
+      { decision: 'ACCEPT', reason: '' });
+    expect(noReason.status).toBeGreaterThanOrEqual(400);
+    // ACCEPT_WITH_SNAGS without snag refs is refused.
+    const noSnags = await api.call('post', `/om/handover/items/${items[2].id}/decide`,
+      { decision: 'ACCEPT_WITH_SNAGS', reason: 'minor paint damage', snag_refs: [] });
+    expect(noSnags.status).toBeGreaterThanOrEqual(400);
+
+    for (const [idx, decision] of [[0, 'ACCEPT'], [1, 'ACCEPT'], [3, 'ACCEPT'], [4, 'REJECT']] as const) {
+      const r = await api.call('post', `/om/handover/items/${items[idx].id}/decide`,
+        { decision, reason: decision === 'REJECT' ? 'foundation crack, rework required' : 'inspected and accepted' });
+      expect(r.status).toBe(200);
+    }
+    const snagged = await api.call('post', `/om/handover/items/${items[2].id}/decide`,
+      { decision: 'ACCEPT_WITH_SNAGS', reason: 'accepted with paint snag', snag_refs: ['SNAG-1'] });
+    expect(snagged.status).toBe(200);
+
+    // Finalize before dossier + Go/No-Go is refused.
+    const early = await api.call('post', `/om/handover/batches/${batch.id}/finalize`,
+      { reason: 'trying too early' });
+    expect(early.status).toBeGreaterThanOrEqual(400);
+
+    const readiness = await api.call('post', `/om/handover/batches/${batch.id}/readiness`, {
+      kind: 'OPERATIONAL_READINESS',
+      checklist: [{ key: 'power', state: 'PASS' }, { key: 'alarms', state: 'PASS' }, { key: 'spares', state: 'NA' }],
+    });
+    expect(readiness.status).toBe(200);
+    expect(Number(readiness.body.score_pct)).toBe(100);
+    const go = await api.call('post', `/om/handover/batches/${batch.id}/readiness`,
+      { kind: 'GO_NO_GO', decision: 'GO', reason: 'readiness complete' });
+    expect(go.status).toBe(200);
+
+    const dossier = await api.call('post', `/om/handover/batches/${batch.id}/dossier`, {
+      manifest: [{ label: 'PAC certificate', url: '/docs/pac.pdf', sha256: 'b'.repeat(64) }],
+      signed_by: 'Customer Rep',
+    });
+    expect(dossier.status).toBe(200);
+    expect(dossier.body.version).toBe(1);
+    expect(dossier.body.dossier_hash).toMatch(/^[0-9a-f]{64}$/);
+
+    const fin = await api.call('post', `/om/handover/batches/${batch.id}/finalize`,
+      { reason: 'PAC issued, DLP starts' });
+    expect(fin.status).toBe(200);
+    expect(fin.body.status).toBe('DECIDED');
+    expect(fin.body.outcome).toBe('PARTIAL_HANDOVER');
+    expect(fin.body.pac_date).toBeTruthy();
+    expect(fin.body.dlp_end > fin.body.dlp_start).toBe(true);
+    expect(fin.body.custody_transfers).toHaveLength(4);
+    expect(fin.body.custody_transfers.every(
+      (c: { custody_kind: string }) => c.custody_kind === 'OPERATIONAL')).toBe(true);
+    const rejected = fin.body.items.find((i: { decision: string }) => i.decision === 'REJECT');
+    expect(rejected.custody_status).toBe('RETAINED');
+    expect(fin.body.readiness.some(
+      (r: { kind: string; status: string }) => r.kind === 'HYPERCARE' && r.status === 'ACTIVE')).toBe(true);
+
+    // A repeat finalize creates nothing twice.
+    const again = await api.call('post', `/om/handover/batches/${batch.id}/finalize`,
+      { reason: 'repeat finalize' });
+    expect(again.status).toBeGreaterThanOrEqual(400);
+    const rows = await db.query(
+      `SELECT count(*)::int AS n FROM custody_transfers WHERE batch_id = $1`, [batch.id]);
+    expect(rows.rows[0].n).toBe(4);
+  });
+
+  it('legacy backfill stays LEGACY_UNVERIFIED until a signed dossier', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const created = await api.call('post', '/om/handover/batches', {
+      site_id: site.id, code: `LEG-${stamp}`, title: 'Legacy TE backfill',
+      trigger_type: 'LEGACY_HOTO_BACKFILL', scope: 'TE', contract_owner: 'Delivery Co',
+      operational_custodian: 'OM Team', dlp_months: 0,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.verification_status).toBe('LEGACY_UNVERIFIED');
+    const batch = created.body;
+    const added = await api.call('post', `/om/handover/batches/${batch.id}/items`, {
+      items: [{ entity_type: 'ASSET', entity_id: `leg-${stamp}`, entity_ref: 'LEG-1', name: 'Legacy radio', scope: 'TE' }],
+    });
+    const item = added.body.items[0];
+    await api.call('post', `/om/handover/items/${item.id}/decide`,
+      { decision: 'ACCEPT', reason: 'legacy asset verified on site' });
+    await api.call('post', `/om/handover/batches/${batch.id}/dossier`, {
+      manifest: [{ label: 'Legacy list', url: '/docs/legacy.pdf', sha256: 'c'.repeat(64) }],
+    });
+    const unsigned = await api.call('post', `/om/handover/batches/${batch.id}/finalize`,
+      { reason: 'unsigned legacy finalize' });
+    expect(unsigned.status).toBeGreaterThanOrEqual(400);
+    await api.call('post', `/om/handover/batches/${batch.id}/dossier`, {
+      manifest: [{ label: 'Signed legacy list', url: '/docs/legacy-signed.pdf', sha256: 'd'.repeat(64) }],
+      signed_by: 'Customer Rep',
+    });
+    const fin = await api.call('post', `/om/handover/batches/${batch.id}/finalize`,
+      { reason: 'signed legacy backfill' });
+    expect(fin.status).toBe(200);
+    expect(fin.body.verification_status).toBe('VERIFIED');
+    expect(fin.body.status).toBe('CLOSED');
+  });
+
+  it('refuses a direct write by the app role', async () => {
+    await expect(db.query(`SET ROLE pmis_app; INSERT INTO handover_batches
+      (project_id, site_id, code, title, trigger_type, scope, contract_owner, operational_custodian)
+      VALUES ($1, $2, 'X', 'X', 'PAC', 'CW', 'A', 'B')`, [site.project_id, site.id])).rejects.toThrow();
+    await db.query('RESET ROLE');
+  });
+});

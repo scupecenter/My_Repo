@@ -49,6 +49,8 @@ export interface DailyJobResult {
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
   assignmentLifecycleNotices?: number;
+  /** 999722: DLP expiry alerts (60/30/7) written by this run */
+  dlpAlerts?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -241,6 +243,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const assignmentLifecycle = await this.fieldAssignmentLifecycle();
         if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
+        const dlpAlerts = await this.omDlpAlerts();
+        if (dlpAlerts > 0) result.dlpAlerts = dlpAlerts;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
@@ -393,10 +397,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
-      // 999686: public share links ride the same hourly step (expiry warning, stop expired, revoke orphaned); no parallel cron
-      const share = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT share_link_tick() AS r`)[0]?.r ?? {};
-      const shareTotal = Object.values(share).reduce((x, y) => x + Number(y), 0);
-      if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
@@ -864,6 +864,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('field assignment lifecycle failed');
       await this.syslog.write('error', 'field assignment lifecycle failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999722: DLP expiry alerts at 60/30/7 days (setting om.handover; off by default). */
+  private async omDlpAlerts(): Promise<number> {
+    if (!(await this.jobEnabled('om_dlp_alerts'))) return 0;
+    const n = await this.runs.run('om_dlp_alerts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT om_dlp_alerts_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('om dlp alerts failed');
+      await this.syslog.write('error', 'om dlp alerts failed', {});
       return 0;
     }
     return n;

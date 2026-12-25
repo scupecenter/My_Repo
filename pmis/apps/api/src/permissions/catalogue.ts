@@ -47,7 +47,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'issues', name_en: 'Issue Log', actions: OPERATIONAL },
   { key: 'risks', name_en: 'Risk Register', actions: OPERATIONAL },
   { key: 'change_control', name_en: 'Change Control', actions: OPERATIONAL },
-  { key: 'readiness', name_en: 'Readiness and Handover', actions: OPERATIONAL },
+  { key: 'readiness', name_en: 'Readiness and Handover', screens: [{ key: 'readiness.handover', name_en: 'PAC/DLP/FAC handover' }], actions: OPERATIONAL }, // 999722 screen
   { key: 'as_built', name_en: 'As-Built', actions: OPERATIONAL },
   { key: 'meetings', name_en: 'Meetings', actions: OPERATIONAL },
   { key: 'dismantle', name_en: 'Dismantle', actions: OPERATIONAL },
