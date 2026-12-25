@@ -106,6 +106,33 @@ export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
   }
 }
 
+/**
+ * The automation orchestration switch (automation.orchestration) is one shared
+ * settings row on the one test database, and the event-coverage triggers on
+ * the core tables read it for every parallel suite's writes: while it is ON,
+ * unrelated suites queue Outbox events, their writes slow down through the
+ * drain, and an emit that must be 'off' answers 'queued'. The suites that
+ * switch it serialise on advisory lock 7704297, but a restore written at the
+ * end of a test body never runs when an assertion above it fails, so ON
+ * leaked for the rest of the run (#4423: one global drain count of 2 instead
+ * of 1 left it on, and the queued answers and 30s/180s timeouts followed).
+ * Every toggling suite therefore restores the shipped OFF value in afterEach,
+ * before releasing the lock, whatever the test outcome was. Direct update,
+ * like new-device's afterEach: cleanup must not depend on the admin session
+ * or the settings door surviving the failure it cleans up after. A leftover
+ * open transaction on the suite connection is rolled back first, so the
+ * restore commits instead of hiding inside it.
+ */
+export async function restoreAutomationOrchestrationOff(db: PgClient): Promise<void> {
+  await db.query('ROLLBACK');
+  await db.query(
+    `UPDATE settings SET value = value || '{"enabled": false, "assign": false, "transition": false,
+       "create": false, "fill": false, "comment": false, "escalate": false, "email": false,
+       "webhook": false, "event_intake": false, "outbox": false, "outbox_max_attempts": 5,
+       "outbox_retry_minutes": 15, "outbox_batch": 100}'::jsonb, updated_at = now()
+      WHERE key = 'automation.orchestration'`);
+}
+
 /** Superuser connection to the F20 counters database (migration 0113; see global-setup). */
 export async function superDbF20K(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_F20K });

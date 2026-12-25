@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, restoreAutomationOrchestrationOff, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { type Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
@@ -28,7 +28,13 @@ beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(7704297)');
 });
 afterEach(async () => {
-  await db.query('SELECT pg_advisory_unlock(7704297)');
+  // Restore OFF before releasing the lock, even when the test failed above
+  // its own restore: a leaked ON queues every parallel suite's core writes.
+  try {
+    await restoreAutomationOrchestrationOff(db);
+  } finally {
+    await db.query('SELECT pg_advisory_unlock(7704297)');
+  }
 });
 afterAll(async () => {
   await db.end();
@@ -242,7 +248,10 @@ describe('automation-flows routes (4297)', () => {
     } catch (e) { await db.query('ROLLBACK'); throw e; }
     // Outbox ON: first emit queues + drains (fires once), the repeat is a canonical duplicate.
     expect(first.rows[0].j.status).toBe('queued');
-    expect(first.rows[0].j.outbox.done).toBe(1);
+    // The drain is global: while orchestration is ON the event-coverage
+    // triggers queue parallel suites' core writes into the same batch, so
+    // the count is at least this event; its own row is exact below.
+    expect(first.rows[0].j.outbox.done).toBeGreaterThanOrEqual(1);
     expect(second.rows[0].j.status).toBe('duplicate');
     // Cross-layer dedupe: the same occurrence under other source/event words fires nothing again.
     await db.query('BEGIN');
@@ -474,9 +483,13 @@ describe('automation-flows routes (4297)', () => {
         for (const [source, ev, subject, dedupe] of emits) {
           const first = await emit(source, ev, subject, dedupe);
           expect(first.status, ev).toBe('queued');
-          expect(first.outbox?.done, ev).toBe(1);
+          // Global drain, as above: at least this event, its own row exact.
+          expect(first.outbox?.done, ev).toBeGreaterThanOrEqual(1);
           expect((await emit(source, ev, subject, dedupe)).status, ev).toBe('duplicate');
           expect((await emit('approval', ev, { ...subject, occurrence_key: dedupe }, `${dedupe}-other-layer`)).status, ev).toBe('duplicate');
+          const own = await db.query('SELECT status, attempts FROM automation_event_outbox WHERE dedupe_key = $1', [dedupe]);
+          expect(own.rows, ev).toHaveLength(1);
+          expect(own.rows[0], ev).toMatchObject({ status: 'done', attempts: 1 });
         }
         // The daily kinds have no event door: emitting their words fires no daily rule again.
         const dailyFiresBefore = await Promise.all(Object.values(daily).map(firesOf));
