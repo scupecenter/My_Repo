@@ -9,6 +9,7 @@ import { askProjectMemberQuery, askProjectScopeQuery } from '../src/db/db-call.s
 import { AskService } from '../src/ask/ask.service';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 import { AiAskService } from '../src/ai/ai-ask.service';
+import { normalizeGovernance } from '../src/ai/ai-governance';
 
 /** TEST2-36: the three Ask doors share one contract - same switch, caps and audit/cost counting. */
 describe('the one Ask contract', () => {
@@ -59,6 +60,7 @@ describe('the Connect Ask door spends the shared daily allowance', () => {
           const sql = sqlText(arg);
           if (sql.includes('connect.features.ask')) return [{ v: { enabled: true } }];
           if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: ['project_manager'] }];
+          if (sql.includes('ai_cfg()')) return [{ r: {} }]; // band 2 capability gate: governance defaults pass
           if (sql.includes('to_regprocedure')) return [{ present: true }];
           if (sql.includes('ask_questions_today')) return [{ used: 0 }];
           if (sql.includes('ask_features')) return [{ f: { enabled: true, daily_questions_per_user: 5, audit_all: true } }];
@@ -146,6 +148,7 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
           $queryRaw: async (arg: unknown) => {
             const sql = Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
             if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: ['project_manager'] }];
+            if (sql.includes('ai_cfg()')) return [{ r: {} }];
             if (sql.includes('ask_portfolio_scope')) {
               seen.push('project_members');
               if (!member) throw Object.assign(new Error('forbidden'), { code: 'action_forbidden' });
@@ -227,6 +230,7 @@ describe('PMO39 membership-first on every Ask door', () => {
             if (sql.includes('project_members')) {
               return [{ ok: (arg as { values: unknown[] }).values[0] === projectA }];
             }
+            if (sql.includes('ai_cfg()')) return [{ r: {} }];
             events.push('features');
             if (sql.includes('ask_features')) {
               return [{ r: { enabled: true, tier: 'deterministic', confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 0, audit_all: false } }];
@@ -299,6 +303,7 @@ describe('PMO39 membership-first on every Ask door', () => {
         openRecords: async () => { throw new Error('records read reached'); },
       };
       const ai = {
+        governanceSettings: async () => normalizeGovernance(undefined),
         askSettings: async () => ({}),
         assertCostHeadroom: async () => { events.push('cost-cap'); },
         runFeature: async () => { throw new Error('model reached'); },
@@ -347,6 +352,7 @@ describe('PMO39 membership-first on every Ask door', () => {
             if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: ['project_manager'] }];
             if (sql.includes('connect.features.ask')) return [{ v: { enabled: true } }];
             if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: ['project_manager'] }];
+            if (sql.includes('ai_cfg()')) return [{ r: {} }];
             if (sql.includes('ask_portfolio_scope')) {
               events.push('membership');
               if ((arg as { values: unknown[] }).values[0] !== projectA)
@@ -463,6 +469,7 @@ describe('portfolio scope + external refusal on every Ask door', () => {
           const sql = sqlText(arg);
           if (sql.includes('connect.features.ask')) return [{ v: { enabled: true } }];
           if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles: ['project_manager'] }];
+          if (sql.includes('ai_cfg()')) return [{ r: {} }];
           if (sql.includes('ask_portfolio_scope')) {
             events.push('membership');
             const named = (arg as { values: unknown[] }).values[1];
