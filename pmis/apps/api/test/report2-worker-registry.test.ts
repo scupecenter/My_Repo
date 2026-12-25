@@ -12,6 +12,8 @@ const migration9649 = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
 const mirror9649 = readFileSync(join(root, 'db', 'sql', '9649_pmo_reports.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '8040_worker_registry_complete.sql'), 'utf8');
 const seed1097 = readFileSync(join(root, 'db', 'sql', '1097_notify_pipeline.sql'), 'utf8');
+const seed99963 = readFileSync(join(root, 'db', 'sql', '999501_erp_item_mirror.sql'), 'utf8');
+const seed9901 = readFileSync(join(root, 'db', 'sql', '9901_inbound_retry_policy.sql'), 'utf8');
 const seed9920 = readFileSync(join(root, 'db', 'sql', '9920_engine_f_state_time_locks.sql'), 'utf8');
 const seed1662 = readFileSync(join(root, 'db', 'sql', '1662_ai_retention.sql'), 'utf8');
 const seed4297 = readFileSync(join(root, 'db', 'sql', '4297_automation_flows.sql'), 'utf8');
@@ -25,12 +27,15 @@ const seed9735 = readFileSync(join(root, 'db', 'sql', '9735_ai_semantic_index.sq
 const seed99901 = readFileSync(join(root, 'db', 'sql', '99901_test2_transport_activation_pmo14.sql'), 'utf8');
 const seed99991 = readFileSync(join(root, 'db', 'sql', '99991_steering_connect_bridge_guard.sql'), 'utf8');
 const seed4298 = readFileSync(join(root, 'db', 'sql', '4298_automation_event_bus_order.sql'), 'utf8');
+const seed99958 = readFileSync(join(root, 'db', 'sql', '99958_automation_reliability_ops01_05.sql'), 'utf8');
+const seed99966 = readFileSync(join(root, 'db', 'sql', '99966_m365_files_sharepoint_onedrive.sql'), 'utf8');
 const seed12644 = readFileSync(join(root, 'db', 'sql', '12644_notifications_mobile_retention.sql'), 'utf8');
 const seed99995 = readFileSync(join(root, 'db', 'sql', '99981_durable_job_queue.sql'), 'utf8');
 const seed9919 = readFileSync(join(root, 'db', 'sql', '9919_manual_links_steering_proposals_absence_delegation.sql'), 'utf8');
 const seed99962 = readFileSync(join(root, 'db', 'sql', '99962_automation_control_tower.sql'), 'utf8');
 const seed12702 = readFileSync(join(root, 'db', 'sql', '12702_outbound_suppression_self_healing.sql'), 'utf8');
 const seed99979 = readFileSync(join(root, 'db', 'sql', '99979_connector_activation_framework.sql'), 'utf8');
+const seed999641 = readFileSync(join(root, 'db', 'sql', '999641_field_assignments_centralization.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO (?:public\.)?job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
@@ -80,14 +85,18 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
   it('the migration and its db/sql mirror are byte-identical', () => {
     expect(mirror).toBe(migration);
   });
-  it('1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed plus the 99901 ai48_triggers seed plus the 99988 zoom_sync seed plus the 99991 steering_committee seed plus the 4298 automation_event_bus seed (seeded OFF) plus the 12644 notifications_retention seed plus the 99995 durable_jobs seed plus the 9919 absence_delegation seed plus the 12702 connector_self_healing seed plus the 99979 connector_maintenance seed plus the 99962 silent_failure_monitor seed are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
-    const all = [...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(seed99988), ...seeded(seed99901), ...seeded(seed99991), ...seeded(seed4298), ...seeded(seed12644), ...seeded(seed99995), ...seeded(seed9919), ...seeded(seed12702), ...seeded(seed99979), ...seeded(seed99962)];
+  it('999501 erp_sync seed plus 9901 inbound_retry seed plus 1097 seeds plus 8040 seeds plus the 9920 engine-F seeds plus the 1662 ai_retention seed plus the 4297 automation_flows seed plus the 9673 pmo_ticks seed plus the 9649 pmo_report_schedules seed plus the 9734 ai_ask_memory seed plus the 9735 ai_semantic seeds plus the 12234 ai_visual_retention seed plus the 9968 sales_readiness seed plus the 9976 client_setup_overdue seed plus the 99966 m365_files seed plus the 99901 ai48_triggers seed plus the 99988 zoom_sync seed plus the 99991 steering_committee seed plus the 4298 automation_event_bus seed (seeded OFF) plus the 12644 notifications_retention seed plus the 99995 durable_jobs seed plus the 9919 absence_delegation seed plus the 12702 connector_self_healing seed plus the 99958 automation_reliability seed (seeded OFF) plus the 99979 connector_maintenance seed plus the 99962 silent_failure_monitor seed plus the 999641 field_assignment_lifecycle seed are exactly the canonical code list (9968 and the 9920 PMO/approval loops seeded OFF by design: wiring complete, activation is the admin decision)', () => {
+    const all = [...seeded(seed99963), ...seeded(seed9901), ...seeded(seed1097), ...seeded(migration), ...seeded(seed9920), ...seeded(seed1662), ...seeded(seed4297), ...seeded(seed9673), ...seeded(migration9649), ...seeded(seed9734), ...seeded(seed9735), ...seeded(seed12234), ...seeded(seed9968), ...seeded(seed9976), ...seeded(seed99966), ...seeded(seed99988), ...seeded(seed99901), ...seeded(seed99991), ...seeded(seed4298), ...seeded(seed12644), ...seeded(seed99995), ...seeded(seed9919), ...seeded(seed12702), ...seeded(seed99958), ...seeded(seed99979), ...seeded(seed99962), ...seeded(seed999641)];
     // pmo_ticks is seeded by both 9673 and 9920 and client_setup_overdue by both 9920 and 9976 (ON CONFLICT DO NOTHING keeps the first row): the two expected duplicates.
     expect(all.filter((c, i) => all.indexOf(c) !== i)).toEqual(['pmo_ticks', 'client_setup_overdue']);
     expect(new Set(JOB_REGISTRY_CODES).size).toBe(JOB_REGISTRY_CODES.length);
     expect([...new Set(all)].sort()).toEqual([...JOB_REGISTRY_CODES].sort());
     expect(seeded(seed9968)).toEqual(['sales_readiness']);
     expect(seeded(seed99988)).toEqual(['zoom_sync']);
+    expect(seeded(seed99958)).toEqual(['automation_reliability']);
+    expect(seeded(seed99966)).toEqual(['m365_files']);
+    expect(seeded(seed999641)).toEqual(['field_assignment_lifecycle']);
+    expect(seed99958).toMatch(/'hourly', false\)/);
     expect(seed9968).toMatch(/'hourly', false\)/);
     expect(migration).toContain("'minutes'");
   });

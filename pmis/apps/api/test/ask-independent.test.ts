@@ -176,18 +176,25 @@ describe('Ask stage B (local model via AI, migrations 3220/3240)', () => {
     expect(r.status).toBe(422);
   });
 
-  it('an unavailable AI engine answers 503, never a made-up answer', async () => {
+  it('an unavailable AI engine answers the deterministic none, never a made-up answer', async () => {
     await askOn(MODEL_ON);
     const { uApi } = await pair();
     const r = await uApi.call('post', '/ask', { question: '??' });
-    expect(r.status).toBe(503);
+    // Items 130-139: a closed model gate (privacy local_only default with no
+    // local provider here) is the sourced deterministic 'none' answer on
+    // every door, can_execute=false, no model called -- not a bare 503.
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.engine).toBe('none');
+    expect(r.body.can_execute).toBe(false);
   });
 
-  it('tier local_model with the AI engine unavailable answers 503', async () => {
+  it('tier local_model with the AI engine unavailable answers the deterministic none', async () => {
     await askOn({ tier: 'local_model' });
     const { uApi } = await pair();
     const r = await uApi.call('post', '/ask', { question: '??' });
-    expect(r.status).toBe(503);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.engine).toBe('none');
+    expect(r.body.can_execute).toBe(false);
     await askOff();
   });
 });

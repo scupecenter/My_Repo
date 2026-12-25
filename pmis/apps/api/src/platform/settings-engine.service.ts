@@ -8,6 +8,7 @@ import { DbService } from "../db/db.service";
 import { settingsChangedDedupe, settingsChangedSubject } from "./settings-changed";
 import {
   settingsEngineDeleteSchema,
+  settingsEngineRollbackSchema,
   settingsEngineSaveSchema,
   settingsEngineSearchSchema,
 } from "./settings-engine.schema";
@@ -51,6 +52,26 @@ export class SettingsEngineService {
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT main_constants_json() AS j`);
     return r[0]!.j;
+  }
+
+  /** GET /settings/engine/matrix: every key in every domain — one definition, owner, default, consumers, rollback. */
+  async matrix(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_key_matrix_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /settings/engine/rollback: the declared rollback of every key — clear the layer, fall back to the registry default. */
+  async rollback(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(settingsEngineRollbackSchema, raw);
+    await this.requireStepUpIfDeclared(auth, b.key);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_delete_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
+        ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${b.reason}::text) AS j`);
+    await this.emitSettingsChanged(b.key, b.scope);
+    return { ...(r[0]!.j as Json), rolled_back: true, falls_back_to: "next_layer_then_registry_default" };
   }
 
   /** GET /settings/engine/search: registry search for web, mobile and Connect settings search. */

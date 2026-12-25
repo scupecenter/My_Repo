@@ -30,6 +30,18 @@ export class AutomationSuiteController {
     return r;
   }
 
+  @Get('settings/automation-suite/readiness')
+  @Header('Cache-Control', 'no-store')
+  readiness(@Auth() auth: AuthContext) {
+    return this.svc.readiness(auth);
+  }
+
+  @Post('settings/automation-suite/activate-all')
+  @HttpCode(200)
+  activateAll(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.activateAll(auth, body);
+  }
+
   @Post('automation-suite/runs')
   @HttpCode(200)
   @ExternalCall()

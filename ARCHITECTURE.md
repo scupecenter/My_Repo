@@ -59,11 +59,11 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 135 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 136 tracked module folders.
 
 | Group | Modules |
 |---|---|
-| Identity and access | `auth`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
+| Identity and access | `auth`, `sso`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
 | Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
 | Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
 | Documents and media | `document-lifecycle`, `documents`, `library`, `media`, `exports` |
@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1070, "mirrors": 1070, "models": 241, "enums": 35, "paths": 2319, "operations": 2888, "apiDirs": 135, "webPages": 468, "apiTests": 871, "webTests": 730} -->
-| Fact | Value on 2026-12-23 | Recount |
+<!-- architecture-snapshot: {"migrations": 1098, "mirrors": 1098, "models": 241, "enums": 35, "paths": 2438, "operations": 3025, "apiDirs": 136, "webPages": 469, "apiTests": 893, "webTests": 736} -->
+| Fact | Value on 2026-12-25 | Recount |
 |---|---|---|
-| Prisma migrations | 1070 folders, highest `99999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1070 files, highest `99999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1098 folders, highest `999945` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1098 files, highest `999945` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2319 and 2888 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 133 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 468 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 871 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 730 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API paths and operations | 2438 and 3025 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 136 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 469 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 893 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 736 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
@@ -142,9 +142,9 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-24)
+## 9. Latest audit state (2026-12-25)
 
-**Current state (2026-12-24):** Merged on `main` `d50d95fb9783`: #4391 (db grants), #4390 and #4392 (main-red repairs) and #4320 (connector activation framework). Open: #4393 (Spectral warnings, merges first), #4394 (the six automation items: dynamic `RETRYABLE_CODES` with retry test and `job_runs` heartbeat, `approval_link_base` derived from `APP_PUBLIC_URL`, connector `last_seen_at`, activation-readiness screen with Activate all, automation-suite dispatch completion, `lastNightlyKey` moved to the database). The 11-item Gemini list is registered in Master decisions 532-537; of it, the 4 new-coding items are the priority (Event Coverage Registry, Relationship & Trigger Impact View, settings-key matrix audit, E2E Business Simulation), executed complete with full features and settings and verified item by item before review. Merge order after #4393/#4394: #4380, #4268, #4303, #4272, #4302, #1812, #4330, #4066, #4058, duplicates closed only on 100% proof, #3497 absolutely last. `enforce_admins=true` is re-enabled once `main` is green, with a narrow bypass for the diagram bot (#4389). Live tests, ASVS 3, load and penetration testing run at the end of the work, after merging completes and the version is frozen, not now. The canonical Master record remains the source of truth for item ownership and status.
+**Current state (2026-12-25):** `main` is `ed327165baab` after merge #4431 (architecture gates inventory recount after #4426/#4423). Since the 2026-12-24 17:32 EET snapshot, 16 pull requests have merged on `main`: #4401 (Authority & Tolerance Matrix), #4396 (Relationship & Trigger Impact View), #4395 (E2E business simulation), #4402 (PMO Command Center and proposal-only Copilot templates), #4399 (architecture snapshot recount), #4397 (Event Coverage Registry), #4403 (link-trigger proposal loop), #4380 (automation reliability OPS-01..05), #4427 (main quality-gates repair), #4058 (SSO/SCIM completion: Entra OIDC, SAML, SCIM test/verify, single logout), #4330 (Push activation and mail API providers Resend/SendGrid/Mailgun), #1812 (Slack unification), #4406 (register centralization items 52-68: field assignments, isolation, lifecycle, de-mix), #4426 (UI/UX unification items 140-149), #4423 (What-If scenarios: save, compare, approve, apply) and #4431. The agreed ledger total is 145 and its Coding is executed and uploaded; checking, merging and operational acceptance continue separately in parallel, and uploaded is not merged, green-main or operationally accepted. `main` is red on its head check runs (29 runs: 25 success, 1 skipped, 3 failure): `SonarQube Community (temporary in-job server, ratchet gate)`, `Structurizr/C4 model and drift check` and `Knip + jscpd + Spectral (shrink-only ratchet gate)`; none of the 3 failures is one of the 8 required branch-protection contexts, and each red gate is a repair item to fix without weakening the gate or raising its baseline. Branch protection measured live on 2026-12-25: exactly the 8 required contexts, `strict=false`, required approving reviews 0, conversation resolution required, force-push and branch deletion forbidden, and `enforce_admins=false`; `enforce_admins=true` is enabled only after `main` is proven green (items 15/28 activation, open carrier #4428). Open pull requests measured live on 2026-12-25: 2486, with 0 drafts; open carriers include #4404 (Project Board), #4405 (governance roles), #4268 (AI/Ask governance), #4303 (Jira single carrier), #4272 (ERP union), #4408 (mobile companion), #4425 (automation engine priority and Cross-Control), #4424 (diagram regeneration), #4428 (enforce_admins activation) and #4429 (six-digit migration numbers in the reservation and merge gates). Merging continues one carrier at a time on exact-head 8/8 required checks and audit, duplicates close only on 100% proof, and #3497 (the `pmis/` to `sham/` rename) merges absolutely last. The canonical Master record remains the source of truth for item ownership and status.
 
 What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO (#4050), with committee decision links reading it (#3980 merged);
@@ -166,7 +166,7 @@ webhook replay protection; published worker and backup with restore drill
 monitoring (#2734), a blocking performance budget with no fixed system
 limit (#1488), declared permission precedence (#3455), and exact-head
 merge gates with generated hot files and reserved migration numbers.
-Component-by-component merged/open tags are in
+Since the 2026-12-24 snapshot, register centralization (#4406), UI/UX unification (#4426), What-If scenarios (#4423), SSO/SCIM completion (#4058), Slack unification (#1812) and Push/mail activation (#4330) have also merged on `main`; the section 8 counts were recounted after those merges in #4431. Component-by-component merged/open tags are in
 [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md).
 
 ## 10. Where to read next

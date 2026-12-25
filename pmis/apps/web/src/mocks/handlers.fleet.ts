@@ -37,6 +37,11 @@ export const fleetHandlers = [
     const r = find('procurement', params.id);
     return r ? HttpResponse.json({ readiness: r.data.vehicle_required ? 'awaiting_vehicle' : 'ready_to_mobilize', ready_date: null, approved: r.state === 'approved' }) : problem(404, 'not_found', 'Record not found');
   }),
+  http.get(`${B}/registers/field_assignments/records/:id/readiness`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const r = find('field_assignments', params.id);
+    return r ? HttpResponse.json({ readiness: r.data.vehicle_required ? 'awaiting_vehicle' : 'ready_to_mobilize', ready_date: null, approved: r.state === 'approved' }) : problem(404, 'not_found', 'Record not found');
+  }),
   http.post(`${B}/registers/car_dispatcher/records/:id/extend`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const r = find('car_dispatcher', params.id);

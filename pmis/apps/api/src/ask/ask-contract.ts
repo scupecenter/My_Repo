@@ -82,13 +82,46 @@ export function askAuditContext(
   engine: string,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  if (caps.audit_all) return { door, engine, ...extra };
+  // Item 131: every Ask request is audited under its portfolio scope.
+  // portfolio_id is scope metadata, not question content: it rides every
+  // row (null when the question named no project/portfolio), audit_all or
+  // not, beside project_id. can_execute is hard false on every row too.
+  const scope = {
+    portfolio_id: typeof extra.portfolio_id === 'string' ? extra.portfolio_id : null,
+    can_execute: false as const,
+  };
+  if (caps.audit_all) return { door, engine, ...extra, ...scope };
   // cap_counted=false is counting metadata, not question content: it rides
   // even with audit_all off, or the bridge answer row would double-count.
-  const kept: Record<string, unknown> = { door, engine };
+  const kept: Record<string, unknown> = { door, engine, ...scope };
   if (extra.project_id) kept.project_id = extra.project_id;
   if (extra.cap_counted === false) kept.cap_counted = false;
   return kept;
+}
+
+/** Item 131/139: contractors, vendors and guest access never reach AI/Ask.
+ * The one pure rule every door checks at its entry -- before queueing,
+ * clarification, any deterministic engine, record read or model call.
+ * Roles are resolved server-side (db door), never from the request body. */
+const EXTERNAL_PARTY_ROLES = new Set([
+  'contractor', 'vendor', 'guestaccess', 'guest_access', 'contractor_team_leader',
+  'external', 'supplier',
+]);
+export function externalPartyRefusal(input: {
+  role?: string | null; roles?: readonly string[] | null; party_type?: string | null;
+}): string | null {
+  const names = [input.role, input.party_type, ...(input.roles ?? [])]
+    .filter((x): x is string => typeof x === 'string')
+    .map((x) => x.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+  return names.some((n) => EXTERNAL_PARTY_ROLES.has(n))
+    ? 'AI/Ask is internal only; contractor, vendor and guest access are refused at the gateway'
+    : null;
+}
+
+/** The one external-party refusal, identical on every Ask door. */
+export function assertAskInternalCaller(roles: readonly string[]): void {
+  const refused = externalPartyRefusal({ roles });
+  if (refused) throw new ProblemException(403, 'action_forbidden', { detail: refused });
 }
 
 /**
@@ -153,4 +186,15 @@ export function filterToAskProjectScope<T extends AskProjectScopedRecord>(
     const source = ASK_PROJECT_RECORD_SOURCES[r.kind];
     return source !== undefined && inProject.has(`${source}:${r.id}`);
   });
+}
+
+/** Portfolio scope (item 131): the same record-kind mapping as the project
+ * scope -- a record belongs to a portfolio only through its site's project;
+ * global kinds never pass. Keys come from the ask_portfolio_record_keys
+ * definer door, so one portfolio's records never reach another's answer. */
+export function filterToAskPortfolioScope<T extends AskProjectScopedRecord>(
+  records: readonly T[],
+  inPortfolio: ReadonlySet<string>,
+): T[] {
+  return filterToAskProjectScope(records, inPortfolio);
 }

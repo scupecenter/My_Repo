@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
-import { useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
+import { useEntityImpact, useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
 import { LoadingSkeleton } from '@/components/States';
 
 /** 0.15.904: the records linked to a site, company, task, snag, document or warehouse item, read from the links that already exist (one reader on the
@@ -45,13 +45,66 @@ export function EntityRelated({ kind, id }: { kind: EntityKind; id: string }) {
   );
 }
 
+/** Relationship & Trigger Impact View: before editing, multi-level paths, affected link triggers and automation flows, and a value trace. */
+export function EntityImpactView({ kind, id }: { kind: EntityKind; id: string }) {
+  const { t } = useTranslation();
+  const [depth, setDepth] = useState(3);
+  const [field, setField] = useState('');
+  const [value, setValue] = useState('');
+  const q = useEntityImpact(kind, id, depth, field.trim(), value.trim(), true);
+  const d = q.data;
+  return (
+    <section aria-label={t('related.impact_title')} data-testid="entity-impact" className="space-y-2 text-sm">
+      <h4 className="font-semibold">{t('related.impact_title')}</h4>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1"><span className="text-mute">{t('related.impact_depth')}</span>
+          <div className="flex gap-1" data-testid="entity-impact-depth">
+            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" className={n === depth ? 'btn btn-primary' : 'btn'} aria-pressed={n === depth} onClick={() => setDepth(n)}>{n}</button>)}
+          </div></div>
+        <label className="space-y-1"><span className="text-mute">{t('related.impact_field')}</span>
+          <input className="input" data-testid="entity-impact-field" value={field} onChange={(e) => setField(e.target.value)} /></label>
+        <label className="space-y-1"><span className="text-mute">{t('related.impact_value')}</span>
+          <input className="input" data-testid="entity-impact-value" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+      </div>
+      {q.isLoading && <LoadingSkeleton rows={2} />}
+      {q.isError && <p className="text-mute" data-testid="entity-impact-error">{t('related.error')}</p>}
+      {d && (<>
+        <p className="text-mute" data-testid="entity-impact-summary">{t('related.impact_summary', { paths: d.paths.length, triggers: d.link_triggers.length, flows: d.automation_flows.length })}{d.truncated ? ` ${t('related.impact_truncated')}` : ''}</p>
+        <div data-testid="cross-control-card" className="rounded border p-2">
+          <strong>Cross-Control Change Impact</strong>
+          <p>{d.cross_control.summary}</p>
+          <p>Baseline: {d.cross_control.baseline.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Risk: {d.cross_control.risk.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Allocation: {d.cross_control.allocation.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Change: {d.cross_control.change.map((x) => x.title).join(', ') || '—'}</p>
+          <p>Approval required: {d.cross_control.approval_required ? 'yes' : 'no'}</p>
+        </div>
+        <ul className="space-y-1" data-testid="entity-impact-paths">
+          {d.paths.slice(0, 50).map((p, i) => (
+            <li key={i} className="mono">{p.nodes.slice(1).map((n) => n.title).join(' ← ') || '—'}</li>
+          ))}
+        </ul>
+        {d.link_triggers.length > 0 && <ul className="space-y-1" data-testid="entity-impact-triggers">
+          {d.link_triggers.map((x) => <li key={x.id} className="mono">{x.register_key}.{x.source_field} → {x.target_register}.{x.target_field} ({x.enabled ? t('related.impact_enabled') : t('related.impact_disabled')})</li>)}
+        </ul>}
+        {d.automation_flows.length > 0 && <ul className="space-y-1" data-testid="entity-impact-flows">
+          {d.automation_flows.map((x) => <li key={x.id} className="mono">{x.code}: {x.action_types.join(', ')} ({x.enabled ? t('related.impact_enabled') : t('related.impact_disabled')})</li>)}
+        </ul>}
+        {d.trace.length > 0 && <ol className="ms-4 list-decimal space-y-1" data-testid="entity-impact-trace">
+          {d.trace.map((x) => <li key={x.step}>{x.detail}</li>)}
+        </ol>}
+      </>)}
+    </section>
+  );
+}
+
 function EntityRelatedBody({ kind, id }: { kind: EntityKind; id: string }) {
   const { t } = useTranslation();
   const q = useEntityRelated(kind, id);
   if (q.isLoading) return <LoadingSkeleton rows={3} />;
   if (q.isError) return <p className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
   if (!q.data?.length) return <p className="text-mute" data-testid="entity-related-empty">{t('related.empty')}</p>;
-  return <div className="text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /></div>;
+  return <div className="space-y-4 text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /><EntityImpactView kind={kind} id={id} /></div>;
 }
 
 /** A "Related" button for a row of a list (snag, document, warehouse item): the panel is read only when it is opened, so a list does not fire one call per row. */

@@ -6,7 +6,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { type Actor, actor, plainAdmin } from './wf-helpers';
 import {
-  SECTOR_BLUEPRINTS, blueprintById, buildBlueprintFlows,
+  SECTOR_BLUEPRINTS, ZERO_CODE_STARTERS, blueprintById, buildBlueprintFlows,
 } from '../src/settings/day0-blueprints.catalogue';
 
 /**
@@ -40,7 +40,8 @@ const blueprintSettings = (enabled: boolean) => ({
 
 describe('sector blueprint catalogue (99980)', () => {
   it('puts telecom first, then general sectors, every pack with rule/loop/escalation/report kinds', () => {
-    expect(SECTOR_BLUEPRINTS[0]!.sector).toBe('telecom');
+    expect(SECTOR_BLUEPRINTS[0]!.id).toBe('zero-code-pmo-starters');
+    expect(SECTOR_BLUEPRINTS[1]!.sector).toBe('telecom');
     expect(new Set(SECTOR_BLUEPRINTS.map((b) => b.sector)).size).toBeGreaterThan(4);
     for (const b of SECTOR_BLUEPRINTS) {
       expect(b.name_ar.length).toBeGreaterThan(0);
@@ -58,7 +59,7 @@ describe('sector blueprint catalogue (99980)', () => {
       'acme-telecom-weekly-status', 'acme-telecom-report-digest',
     ]);
     expect(flows[0]!.trigger).toMatchObject({ kind: 'record_idle', register_key: 'issues', days: 5 });
-    expect(flows.every((f) => f.actions[0]!.title_ar.length > 0)).toBe(true);
+    expect(flows.every((f) => f.actions.every((a) => !('title_ar' in a) || typeof a.title_ar === 'string' && a.title_ar.length > 0))).toBe(true);
   });
 });
 
@@ -96,7 +97,7 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
   it('previews without writing, applies as automation flows, enables, disables and deletes', async () => {
     const list = await admin.api.call('get', '/settings/automation-blueprints');
     expect(list.status, JSON.stringify(list.body)).toBe(200);
-    expect(list.body.blueprints[0].sector).toBe('telecom');
+    expect(list.body.blueprints[0].id).toBe('zero-code-pmo-starters');
     const params = {
       instance_code: PREFIX, register_key: 'issues', idle_days: 5,
       report_every_hours: 168, audience_module: null, enabled_on_apply: false,
@@ -163,6 +164,38 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
       const now = await admin.api.call('get', '/settings/automation-blueprints/settings');
       await admin.api.call('put', '/settings/automation-blueprints/settings',
         blueprintSettings(false), { 'if-match': `"${now.body.version}"` });
+    }
+  });
+});
+describe('zero-code starters and portfolios default (99978)', () => {
+  it('ships the eight one-click starters over the existing engine, portfolios direct', () => {
+    expect(ZERO_CODE_STARTERS.rules.map((r) => r.suffix)).toEqual([
+      'intake', 'gate-completeness', 'change-impact', 'delay-critical-risk',
+      'resource-conflict', 'steering-prep', 'closure-conditions', 'benefits-followup',
+    ]);
+    const flows = buildBlueprintFlows(ZERO_CODE_STARTERS, {
+      instance_code: 'acme-starters', register_key: 'issues', idle_days: 5,
+      report_every_hours: 168, audience_module: null, enabled_on_apply: false,
+    });
+    expect(flows).toHaveLength(8);
+    expect(flows[0]!.trigger).toMatchObject({ kind: 'state_changed', to: ['submitted'] });
+    expect(flows[7]!.actions[0]).toMatchObject({ type: 'create', register_key: 'issues' });
+    expect(ZERO_CODE_STARTERS.description_en).toContain('no programme layer');
+  });
+
+  it('portfolios are enabled by default until an admin explicitly turns them off', async () => {
+    const saved = await db.query("SELECT value, updated_by FROM settings WHERE key = 'dashboard.portfolio'");
+    await db.query("DELETE FROM settings WHERE key = 'dashboard.portfolio'");
+    try {
+      const res = await admin.api.call('get', '/settings/dashboard/portfolio');
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body.enabled).toBe(true);
+    } finally {
+      if (saved.rows[0]) {
+        await db.query(
+          "INSERT INTO settings (key, value, description, updated_at, updated_by) VALUES ('dashboard.portfolio', $1::jsonb, 'restored by test', now(), $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by",
+          [JSON.stringify(saved.rows[0].value), saved.rows[0].updated_by]);
+      }
     }
   });
 });

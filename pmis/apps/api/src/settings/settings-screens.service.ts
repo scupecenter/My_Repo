@@ -199,6 +199,7 @@ export class SettingsScreensService {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
     await this.assertSiteHubIdentifiersExist(rest);
+    await this.assertFieldRegisters(rest);
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
@@ -242,6 +243,69 @@ export class SettingsScreensService {
     for (const code of pkgs) {
       const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT site_hub_package_code_exists(${code}::text) AS ok`);
       if (r[0]?.ok !== true) bad(`package_code ${code}`);
+    }
+    if (errs.length) throw problems.validation(errs);
+  }
+
+  /**
+   * Field mode (item 67, migration 999711): field_registers.keys defaults to [] (off).
+   * The database validator (1502) checks only the shape/regex; here every key must
+   * name a register that exists, is active and enabled, is allowed offline (not a
+   * matrix-only/scope row, rules.offline_allowed not false) and can actually be
+   * filled without a connection: every required writable field is a simple type,
+   * a list with values, or a list_code whose catalogue has an active value.
+   * A required user/file/multi/child/warehouse field needs a live picker/upload,
+   * so such a register is refused at save time instead of failing in the field.
+   */
+  private async assertFieldRegisters(rest: Record<string, unknown>): Promise<void> {
+    const sections = rest.sections as Record<string, unknown> | undefined;
+    const fr = sections?.field_registers as Record<string, unknown> | undefined;
+    if (!fr || fr.keys === undefined) return;
+    const path = '/sections/field_registers/keys';
+    const errs: FieldError[] = [];
+    const bad = (message: string) => errs.push({ path, code: 'invalid', message });
+    if (!Array.isArray(fr.keys)) { bad('A list of register keys.'); throw problems.validation(errs); }
+    const keys = fr.keys as unknown[];
+    if (keys.length > 20) bad('Up to 20 registers.');
+    for (const k of keys) {
+      if (typeof k !== 'string' || !/^[a-z0-9_]{2,40}$/.test(k)) bad(`Register key ${String(k)}: lower case letters, digits and underscore.`);
+    }
+    const strs = keys.filter((k): k is string => typeof k === 'string');
+    if (new Set(strs).size !== strs.length) bad('Each register once.');
+    if (errs.length) throw problems.validation(errs);
+    if (!strs.length) return;
+    const defs = await this.db.tx.$queryRaw<{ register_key: string; enabled: boolean; is_active: boolean; rules: Record<string, unknown> | null }[]>(Prisma.sql`
+      SELECT register_key, enabled, is_active, rules FROM register_definitions WHERE register_key = ANY(${strs}::text[])`);
+    const byKey = new Map(defs.map((d) => [d.register_key, d]));
+    for (const k of strs) {
+      const d = byKey.get(k);
+      if (!d) { bad(`Register ${k} does not exist.`); continue; }
+      if (!d.is_active || !d.enabled) bad(`Register ${k} is not enabled.`);
+      const rules = d.rules ?? {};
+      if (rules.offline_allowed === false || rules.matrix_only === true || typeof rules.scope_of === 'string') {
+        bad(`Register ${k} is not allowed for offline Field mode entry.`);
+      }
+    }
+    const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; field_type: string; options: unknown; list_catalogue: string | null; catalogue_values: number }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.field_type, f.options, f.list_catalogue,
+             (SELECT count(*)::int FROM list_values v WHERE v.catalogue_code = f.list_catalogue AND v.is_active) AS catalogue_values
+        FROM register_fields f
+       WHERE f.register_key = ANY(${strs}::text[]) AND f.is_active AND f.required AND NOT f.derived`);
+    const simple = new Set(['text', 'number', 'date', 'yes_no', 'external_team', 'currency', 'percentage']);
+    for (const f of fields) {
+      if (simple.has(f.field_type)) continue;
+      if (f.field_type === 'list') {
+        const opts = f.options;
+        const hasValues = (Array.isArray(opts) && opts.length > 0)
+          || (opts !== null && typeof opts === 'object' && (opts as { source?: string }).source === 'permit_types');
+        if (!hasValues) bad(`Register ${f.register_key} field ${f.code} is a list with no values to choose offline.`);
+        continue;
+      }
+      if (f.field_type === 'list_code') {
+        if (!f.list_catalogue || f.catalogue_values < 1) bad(`Register ${f.register_key} field ${f.code} is a list_code with no active catalogue value offline.`);
+        continue;
+      }
+      bad(`Register ${f.register_key} field ${f.code} (${f.field_type}) cannot be filled offline; user/file and live-picker fields need a connection.`);
     }
     if (errs.length) throw problems.validation(errs);
   }

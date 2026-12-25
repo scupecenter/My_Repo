@@ -548,6 +548,13 @@ export function AiSettings() {
               {['public', 'internal', 'sensitive'].map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.platform_privacy_mode')}</span>
+            <Select className="input" data-testid="aiset-platform-privacy-mode"
+              value={typeof platAt(plat, ['privacy_mode']) === 'string' ? (platAt(plat, ['privacy_mode']) as string) : 'local_only'}
+              onChange={(e) => setPlat(['privacy_mode'], e.target.value)}>
+              {['cloud_allowed', 'local_only', 'disabled'].map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          </label>
           {platNum('aiset.platform_max_steps', ['orchestrator', 'max_steps'], 'aiset-platform-max-steps')}
           {platNum('aiset.platform_max_records', ['limits', 'max_records'], 'aiset-platform-max-records')}
           {platNum('aiset.platform_max_cost_day', ['limits', 'max_cost_per_day'], 'aiset-platform-max-cost-day', '0.01')}
