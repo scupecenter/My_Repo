@@ -147,6 +147,22 @@ test('contractor A/B isolation on company and assignment (item 113)', () => {
     allowed: false,
     reason: 'outside_assignment',
   });
+  // A personal record (the caller's own notification/device row, scoped
+  // to the actor by the database door) carries no company: the sync
+  // door admits it for a resolved contractor interface, while company
+  // records above stay isolated. A principal with no interface is
+  // refused even the personal record.
+  const personal = { id: 'notification-1', companyId: null, workOrderClosed: false };
+  assert.deepEqual(authorizeMobileRecord(a, personal, 'write'), { allowed: true });
+  assert.deepEqual(
+    admitOfflineEntry({
+      principal: principal({ roles: ['WFR_UNKNOWN'] }),
+      record: personal,
+      idempotencyKey: 'key-no-interface',
+      appliedKeys: new Set<string>(),
+    }),
+    { allowed: false, reason: 'no_mobile_interface' },
+  );
 });
 
 test('lock on revoke, suspension and PO/WO close (items 108, 113)', () => {

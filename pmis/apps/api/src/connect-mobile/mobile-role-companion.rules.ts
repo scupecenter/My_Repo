@@ -122,7 +122,16 @@ export type AccessDecision =
         | 'work_order_closed';
     };
 
-/** Read/write gate for one record from the mobile surface. */
+/**
+ * Read/write gate for one record from the mobile surface. Company
+ * isolation binds company records (companyId set by the server from the
+ * record itself, never from a client claim): a contractor reaches only
+ * their own company's assigned records. A personal record
+ * (companyId null -- the caller's own notification or device row, which
+ * the database door already scopes to the actor) carries no company to
+ * isolate, so any principal the server resolved to a mobile interface
+ * may reach it, and a principal with no interface reaches nothing.
+ */
 export function authorizeMobileRecord(
   principal: MobilePrincipal,
   record: RecordScope,
@@ -134,7 +143,7 @@ export function authorizeMobileRecord(
   }
   const interfaceId = interfaceForPrincipal(principal);
   if (!interfaceId) return { allowed: false, reason: 'no_mobile_interface' };
-  if (interfaceId === 'contractor_external') {
+  if (interfaceId === 'contractor_external' && record.companyId !== null) {
     if (!principal.companyId || principal.companyId !== record.companyId) {
       return { allowed: false, reason: 'outside_company' };
     }

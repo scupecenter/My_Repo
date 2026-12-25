@@ -21,6 +21,7 @@ import { MobilePushService } from './mobile-push.service';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
+  admitOfflineEntry,
   interfaceForPrincipal,
   narrowInterfacesForPrincipal,
   type MobileCompanionEvent,
@@ -695,10 +696,15 @@ export class ConnectMobileService {
   /** The queued offline actions, in the order sent. Each answer is the ledger row: done, or attention with a reason. */
   async syncActions(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.bearerGate(auth);
+    // The server resolves the principal from the caller's active role
+    // assignments itself (items 105, 113); a role claimed by the client
+    // in the body, query or headers is never read, so a tampered shell
+    // cannot widen a field employee into a higher interface here.
+    const principal = await this.resolveMobilePrincipal(auth);
     // Item 108 lock: a revoked principal (ended guest, suspended or
     // disabled account) applies nothing from the offline queue; the
     // queued work stays on the device, locked, never sent or approved.
-    if (this.mobilePrincipal(auth).revoked) {
+    if (principal.revoked) {
       await this.emitMobile('mobile.session.locked', auth.user.id, auth.session.id, {
         user_id: auth.user.id, session_id: auth.session.id,
       });
@@ -709,6 +715,35 @@ export class ConnectMobileService {
     const b = parse(syncBody, raw);
     const items: Record<string, unknown>[] = [];
     for (const a of b.actions) {
+      // Record enforcement at the one mobile write door (items 108,
+      // 113): every queued action is admitted by the server-side rules
+      // before the database ledger sees it. The record scope is derived
+      // here, never claimed by the client: the sync kinds touch only
+      // the actor's own notification/device rows (the database door
+      // scopes them to the actor) or apply nothing (online-only and
+      // unknown kinds), so the record is personal (companyId null) and
+      // no work order is closed by it. A principal the server resolved
+      // to no mobile interface -- no recognised role, or a pending
+      // assignment -- is refused outright, higher-role data included.
+      // Replay protection stays with the ledger's unique
+      // (user, client_action_id) row, which answers a resent queue
+      // with the first answer instead of applying it twice.
+      const admission = admitOfflineEntry({
+        principal,
+        record: {
+          id: mobileSyncRecordId(a),
+          companyId: null,
+          workOrderClosed: false,
+        },
+        idempotencyKey: a.id,
+        appliedKeys: new Set<string>(),
+      });
+      if (!admission.allowed) {
+        throw new ProblemException(403, 'action_forbidden', {
+          detail:
+            'This account has no Connect Mobile role interface for sync.',
+        });
+      }
       const item = await this.call<Record<string, unknown>>(Prisma.sql`
         SELECT mobile_sync_action(${a.id}::text, ${a.kind}::text, ${a.group_id ?? null}::text,
           ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`);

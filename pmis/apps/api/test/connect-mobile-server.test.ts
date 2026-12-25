@@ -257,6 +257,33 @@ describe('connect mobile server (9732)', () => {
     return `${JSON.stringify(rows.rows[0])} probe_super=${await probe(null)} probe_app=${await probe('sham_app')} meta=${JSON.stringify(meta.rows[0])}`;
   }
 
+  // The sync door admits only a principal the server resolves to a
+  // mobile role interface (items 105, 113); actor a's setup role is not
+  // one, so sync tests grant the field role for their duration and end
+  // the assignment after, whatever happens.
+  async function grantFieldRole(userId: string): Promise<string> {
+    let siteRole = await db.query(
+      `SELECT id FROM roles WHERE code = 'SITE_ENG' ORDER BY id LIMIT 1`);
+    if (!siteRole.rows[0]) {
+      siteRole = await db.query(
+        `INSERT INTO roles (code, name_en, can_hold_matrix_levels)
+         VALUES ('SITE_ENG', 'SITE_ENG', true) RETURNING id`);
+    }
+    return addAssignment(db, userId, {
+      roleId: siteRole.rows[0].id as string,
+      level: 'entry',
+      regions: [5],
+      modules: null,
+      grants: G('sites', 'view'),
+    });
+  }
+
+  async function endAssignment(assignmentId: string): Promise<void> {
+    await db.query(
+      `UPDATE user_role_assignments SET valid_to = now() WHERE id = $1`,
+      [assignmentId]);
+  }
+
   it('mobile.features is declared in the settings registry when the registry has landed', async () => {
     const reg = await db.query(`SELECT to_regclass('public.settings_registry') AS t`);
     if (!reg.rows[0].t) return; // settings registry (#3907) not merged yet; 9732 declares the key when it is present
@@ -514,28 +541,56 @@ describe('connect mobile server (9732)', () => {
         { id: `act-unknown-${U}`, kind: 'teleport', group_id: 'g1', payload: {} },
       ],
     };
-    const r = await a.api.call('post', '/connect-mobile/sync/actions', body);
-    expect(r.status).toBe(200);
-    expect(r.body.items).toMatchObject([
-      { state: 'done', reason: null, replayed: false },
-      { state: 'attention', reason: 'online_only' },
-      { state: 'attention', reason: 'unknown_kind' },
-    ]);
-    const replay = await a.api.call('post', '/connect-mobile/sync/actions', body);
-    expect(replay.body.items[0]).toMatchObject({ state: 'done', replayed: true });
-    const row = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
-    expect(row.rows[0].read_at).not.toBeNull();
+    // Negative (items 105, 113): actor a holds no mobile role, so the
+    // server refuses the whole queue at the sync door -- and claiming a
+    // higher role in headers changes nothing. Nothing is applied: the
+    // notification stays unread and no ledger row is written.
+    const refused = await a.api.call('post', '/connect-mobile/sync/actions', body,
+      { 'x-mobile-role': 'executive', 'x-role': 'STEERING_CHAIR' });
+    expect(refused.status).toBe(403);
+    const unread = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
+    expect(unread.rows[0].read_at).toBeNull();
+    const ledger = await db.query(
+      `SELECT count(*)::int AS n FROM connect_mobile_sync_actions
+        WHERE user_id = $1 AND client_action_id = $2`,
+      [a.user.id, `act-read-${U}`]);
+    expect(ledger.rows[0].n).toBe(0);
+    // With the field role the server resolves field_internal itself and
+    // admits the same queue; approvals stay online-only in the ledger.
+    const assignmentId = await grantFieldRole(a.user.id);
+    try {
+      const r = await a.api.call('post', '/connect-mobile/sync/actions', body);
+      expect(r.status).toBe(200);
+      expect(r.body.items).toMatchObject([
+        { state: 'done', reason: null, replayed: false },
+        { state: 'attention', reason: 'online_only' },
+        { state: 'attention', reason: 'unknown_kind' },
+      ]);
+      const replay = await a.api.call('post', '/connect-mobile/sync/actions', body);
+      expect(replay.body.items[0]).toMatchObject({ state: 'done', replayed: true });
+      const row = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
+      expect(row.rows[0].read_at).not.toBeNull();
+    } finally {
+      await endAssignment(assignmentId);
+    }
   });
 
   it('the kill switch stops registration and sync but keeps the registry', async () => {
-    await setMobile({ settings: { killSwitch: true } });
-    expect((await a.api.call('post', '/connect-mobile/push/register',
-      { device_id: `ios2-${U}`, platform: 'ios', push_token: 'b'.repeat(64) })).status).toBe(403);
-    expect((await a.api.call('post', '/connect-mobile/sync/actions',
-      { actions: [{ id: `act-kill-${U}`, kind: 'device_heartbeat', payload: {} }] })).status).toBe(403);
-    const mine = await a.api.call('get', '/connect-mobile/devices');
-    expect(mine.body.items.length).toBeGreaterThanOrEqual(2);
-    await setMobile({ settings: { killSwitch: false } });
+    // Field role held, so the sync refusal below is the kill switch
+    // itself, not the role-interface admission at the same door.
+    const assignmentId = await grantFieldRole(a.user.id);
+    try {
+      await setMobile({ settings: { killSwitch: true } });
+      expect((await a.api.call('post', '/connect-mobile/push/register',
+        { device_id: `ios2-${U}`, platform: 'ios', push_token: 'b'.repeat(64) })).status).toBe(403);
+      expect((await a.api.call('post', '/connect-mobile/sync/actions',
+        { actions: [{ id: `act-kill-${U}`, kind: 'device_heartbeat', payload: {} }] })).status).toBe(403);
+      const mine = await a.api.call('get', '/connect-mobile/devices');
+      expect(mine.body.items.length).toBeGreaterThanOrEqual(2);
+      await setMobile({ settings: { killSwitch: false } });
+    } finally {
+      await endAssignment(assignmentId);
+    }
   });
 
 
@@ -558,6 +613,8 @@ describe('connect mobile server (9732)', () => {
             event_intake: saved.event_intake === true,
             outbox: saved.outbox === true,
           })]);
+    // Field role held so the sync door admits the queue (items 105, 113).
+    const assignmentId = await grantFieldRole(a.user.id);
     try {
       await setOrchestration(true);
       await setMobile({ settings: { enabled: true, killSwitch: false } });
@@ -617,6 +674,7 @@ describe('connect mobile server (9732)', () => {
         [`mobile.session.locked:${a.user.id}:%`]);
       expect(locked.rows[0].n).toBe(1);
     } finally {
+      await endAssignment(assignmentId);
       await setMobile({ settings: { enabled: true, killSwitch: false } });
       await setOrchestration(false);
     }
