@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, superDb } from './helpers';
 import { makeSite } from './wf-helpers';
 import {
-  CHAIN_SETTINGS_DEFAULT, chainDedupe, chainSettingsProblem, dlpMayClose,
+  CHAIN_SETTINGS_DEFAULT, chainDedupe, chainOutcomeIsRecoverable,
+  chainSettingsProblem, chainTowerSuppressed, dlpMayClose,
   handoverGateReasons, lessonsGeneratedOnWarrantyApproved,
   meetingTaskDecision, warrantyMayOpen, type ChainSettings,
 } from '../src/jobs/meeting-handover-chain.rules';
@@ -90,6 +91,17 @@ describe('meeting/handover chain policy (999996)', () => {
     expect(chainDedupe.connectAction(id)).toBe(`meeting-action:${id}`);
     expect(chainDedupe.connectAction(id)).toBe(chainDedupe.connectAction(id));
     expect(migration).toContain('ON CONFLICT (dedupe_key) DO NOTHING');
+    // Recovery + tower gate are in the SQL, not only in this mirror.
+    expect(migration).toContain('chain_reevaluate');
+    expect(migration).toContain('automation_tower_flows_gate()');
+    expect(migration).toContain("'infinity'::timestamptz");
+    expect(chainOutcomeIsRecoverable({ status: 'blocked', blocked: 'handover_gate' })).toBe(true);
+    expect(chainOutcomeIsRecoverable({ status: 'skipped', skipped: 'generate_lessons_off' })).toBe(true);
+    expect(chainOutcomeIsRecoverable({ status: 'done' })).toBe(false);
+    expect(chainTowerSuppressed({ enabled: false })).toBe(true);
+    expect(chainTowerSuppressed({ automation_flows_enabled: false })).toBe(true);
+    expect(chainTowerSuppressed({ readable: false })).toBe(true);
+    expect(chainTowerSuppressed({ enabled: true, automation_flows_enabled: true })).toBe(false);
     expect(migration).toContain('meeting_is_participant(x.meeting_id)');
     expect(migration).toContain("PERFORM public.wf_err('not_found')");
   });
@@ -101,11 +113,12 @@ describe('meeting/handover chain in the database (999996)', () => {
   let userId = '';
   let taskDefCode = '';
 
-  const setChain = async (enabled: boolean) => {
+  const setChain = async (enabled: boolean,
+    handoverOver: Partial<typeof CHAIN_SETTINGS_DEFAULT.handover_chain> = {}) => {
     const cfg = {
       enabled,
       meeting_actions: { ...CHAIN_SETTINGS_DEFAULT.meeting_actions, task_def_code: taskDefCode },
-      handover_chain: { ...CHAIN_SETTINGS_DEFAULT.handover_chain },
+      handover_chain: { ...CHAIN_SETTINGS_DEFAULT.handover_chain, ...handoverOver },
       version: 1,
     };
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now()
@@ -119,6 +132,21 @@ describe('meeting/handover chain in the database (999996)', () => {
        VALUES ($1, 1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
       [entity, isCurrent, register, site.id, site.region, state, JSON.stringify(data), userId]);
     return entity;
+  };
+  const outboxRow = async (dedupe: string) => (await db.query(
+    `SELECT status, result, last_error, available_at FROM automation_event_outbox
+      WHERE dedupe_key = $1`, [dedupe])).rows[0];
+  const setTower = async (master: boolean, flows: boolean) => {
+    await db.query(
+      `UPDATE settings SET value = jsonb_set(
+          jsonb_set(coalesce(value, '{}'::jsonb), '{enabled}', $1::jsonb),
+          '{engines,automation_flows,enabled}', $2::jsonb), updated_at = now()
+        WHERE key = 'automation.control_tower'`,
+      [JSON.stringify(master), JSON.stringify(flows)]);
+  };
+  const drainChain = async () => {
+    await db.query(`SELECT set_config('app.chain_emit', '1', true)`);
+    return (await db.query(`SELECT public.chain_outbox_drain(50) AS r`)).rows[0].r;
   };
   const generated = async (register: string, siteId: string) =>
     (await db.query(
@@ -295,4 +323,181 @@ describe('meeting/handover chain in the database (999996)', () => {
     expect(migration).toContain('open_critical_ncr');
     expect(migration).toContain('lessons_mandatory');
   });
+
+  it('folded negatives block pending (never done) and recover on date/NCR fix', () => inTx(async () => {
+    // Missing O&M date: blocked, no As-Built, then the date fix recovers.
+    const site = await makeSite(db, 5, { prefix: 'CHN' });
+    const handoverId = await rec('readiness_handover', site, 'approved', {
+      hoto_package_actual_date: '2026-12-21',
+    });
+    expect(await generated('as_built', site.id)).toHaveLength(0);
+    let row = await outboxRow(`handover-chain:readiness_handover:${handoverId}:handover_approved`);
+    expect(row.status).toBe('pending');
+    expect(row.result.status).toBe('blocked');
+    expect(row.result.reasons).toContain('om_acceptance_date_missing');
+    await db.query(`UPDATE register_records
+                       SET data = data || '{"om_acceptance_date": "2026-12-20"}'::jsonb
+                     WHERE entity_id = $1`, [handoverId]);
+    const asBuilt = await generated('as_built', site.id);
+    expect(asBuilt).toHaveLength(1);
+    expect(asBuilt[0].data.readiness_record_id).toBe(handoverId);
+    row = await outboxRow(`handover-chain:readiness_handover:${handoverId}:handover_approved`);
+    expect(row.status).toBe('done');
+
+    // N/A without its reason blocks; supplying the reason recovers.
+    const site2 = await makeSite(db, 5, { prefix: 'CHN' });
+    const h2 = await rec('readiness_handover', site2, 'approved', {
+      om_acceptance_date: '2026-12-20', hoto_package_actual_date: '2026-12-21',
+      om_checklist: 'N/A', na_reason: '',
+    });
+    expect(await generated('as_built', site2.id)).toHaveLength(0);
+    row = await outboxRow(`handover-chain:readiness_handover:${h2}:handover_approved`);
+    expect(row.status).toBe('pending');
+    expect(row.result.reasons).toContain('om_na_reason_missing');
+    await db.query(`UPDATE register_records
+                       SET data = data || '{"na_reason": "No O&M scope on this site"}'::jsonb
+                     WHERE entity_id = $1`, [h2]);
+    expect(await generated('as_built', site2.id)).toHaveLength(1);
+
+    // Open critical NCR blocks; closing it recovers without replay.
+    const site3 = await makeSite(db, 5, { prefix: 'CHN' });
+    const ncr = randomUUID();
+    await db.query(
+      `INSERT INTO register_records (entity_id, version_no, is_current, register_key, record_type,
+          site_id, region_id, state, data, created_by)
+       VALUES ($1, 1, true, 'quality', 'ncr', $2, $3, 'entry', $4::jsonb, $5)`,
+      [ncr, site3.id, site3.region,
+       JSON.stringify({ severity: 'critical', ncr_status: 'open' }), userId]);
+    const h3 = await rec('readiness_handover', site3, 'approved', {
+      om_acceptance_date: '2026-12-20', hoto_package_actual_date: '2026-12-21',
+    });
+    expect(await generated('as_built', site3.id)).toHaveLength(0);
+    row = await outboxRow(`handover-chain:readiness_handover:${h3}:handover_approved`);
+    expect(row.status).toBe('pending');
+    expect(row.result.reasons).toContain('open_critical_ncr');
+    const audit = (await db.query(
+      `SELECT count(*)::int AS n FROM audit_log
+        WHERE action = 'handover_chain_blocked' AND entity_id = $1`, [h3])).rows[0].n;
+    expect(audit).toBeGreaterThanOrEqual(1);
+    await db.query(`UPDATE register_records
+                       SET data = data || '{"ncr_status": "closed"}'::jsonb
+                     WHERE entity_id = $1`, [ncr]);
+    expect(await generated('as_built', site3.id)).toHaveLength(1);
+  }));
+
+  it('warranty blocked on incomplete handover recovers; lessons skipped recovers on enable', () => inTx(async () => {
+    const site = await makeSite(db, 5, { prefix: 'CHN' });
+    const handoverId = await rec('readiness_handover', site, 'approved', {
+      hoto_package_actual_date: '2026-12-21',
+    });
+    const asBuiltId = await rec('as_built', site, 'approved', {});
+    expect(await generated('warranty_dlp', site.id)).toHaveLength(0);
+    let row = await outboxRow(`handover-chain:as_built:${asBuiltId}:as_built_approved`);
+    expect(row.status).toBe('pending');
+    expect(row.result.status).toBe('blocked');
+    expect(row.result.blocked).toBe('handover_incomplete');
+    await db.query(`UPDATE register_records
+                       SET data = data || '{"om_acceptance_date": "2026-12-20"}'::jsonb
+                     WHERE entity_id = $1`, [handoverId]);
+    const warranty = await generated('warranty_dlp', site.id);
+    expect(warranty).toHaveLength(1);
+    expect(warranty[0].data.start_date).toBe('2026-12-20');
+    expect(warranty[0].data.readiness_record_id).toBe(handoverId);
+
+    // Lessons generation off + not mandatory: skipped pending, then
+    // enabling the setting and re-evaluating generates the draft.
+    await setChain(true, { generate_lessons_on_warranty_approved: false, lessons_mandatory: false });
+    await db.query(`UPDATE register_records SET state = 'approved', is_current = true,
+                      approved_at = now() WHERE entity_id = $1`, [warranty[0].entity_id]);
+    expect(await generated('lessons_learned', site.id)).toHaveLength(0);
+    row = await outboxRow(`handover-chain:warranty_dlp:${warranty[0].entity_id}:warranty_approved`);
+    expect(row.status).toBe('pending');
+    expect(row.result.status).toBe('skipped');
+    await setChain(true, { generate_lessons_on_warranty_approved: true, lessons_mandatory: false });
+    await db.query(`SELECT public.chain_reevaluate(NULL, NULL)`);
+    await drainChain();
+    const lessons = await generated('lessons_learned', site.id);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0].data.readiness_record_id).toBe(handoverId);
+  }));
+
+  it('mandatory lessons generate in the database even when generation is off', () => inTx(async () => {
+    await setChain(true, { generate_lessons_on_warranty_approved: false, lessons_mandatory: true });
+    const site = await makeSite(db, 5, { prefix: 'CHN' });
+    await rec('readiness_handover', site, 'approved', {
+      om_acceptance_date: '2026-12-20', hoto_package_actual_date: '2026-12-21',
+    });
+    const asBuilt = await generated('as_built', site.id);
+    await db.query(`UPDATE register_records SET state = 'approved', is_current = true,
+                      approved_at = now() WHERE entity_id = $1`, [asBuilt[0].entity_id]);
+    const warranty = await generated('warranty_dlp', site.id);
+    await db.query(`UPDATE register_records SET state = 'approved', is_current = true,
+                      approved_at = now() WHERE entity_id = $1`, [warranty[0].entity_id]);
+    expect(await generated('lessons_learned', site.id)).toHaveLength(1);
+  }));
+
+  it('tower gate suppresses the chain fail-closed and recovers on re-enable', () => inTx(async () => {
+    const site = await makeSite(db, 5, { prefix: 'CHN' });
+    await setTower(false, true);
+    const handoverId = await rec('readiness_handover', site, 'approved', {
+      om_acceptance_date: '2026-12-20', hoto_package_actual_date: '2026-12-21',
+    });
+    expect(await generated('as_built', site.id)).toHaveLength(0);
+    let row = await outboxRow(`handover-chain:readiness_handover:${handoverId}:handover_approved`);
+    expect(row.status).toBe('pending');
+    expect(row.result.status).toBe('parked');
+    expect(row.result.reason).toBe('tower_master_disabled');
+    const suppressed = await drainChain();
+    expect(suppressed.status).toBe('suppressed');
+    expect(await generated('as_built', site.id)).toHaveLength(0);
+    // automation_flows engine off suppresses the same way.
+    await setTower(true, false);
+    const suppressed2 = await drainChain();
+    expect(suppressed2.status).toBe('suppressed');
+    expect(suppressed2.tower_gate.reason).toBe('automation_flows_disabled');
+    expect(await generated('as_built', site.id)).toHaveLength(0);
+    await setTower(true, true);
+    const drained = await drainChain();
+    expect(drained.done).toBeGreaterThanOrEqual(1);
+    const asBuilt = await generated('as_built', site.id);
+    expect(asBuilt).toHaveLength(1);
+    expect(asBuilt[0].data.readiness_record_id).toBe(handoverId);
+    row = await outboxRow(`handover-chain:readiness_handover:${handoverId}:handover_approved`);
+    expect(row.status).toBe('done');
+  }));
+
+  it('provenance stamps pre-existing As-Built and picks the linked handover deterministically', () => inTx(async () => {
+    const site = await makeSite(db, 5, { prefix: 'CHN' });
+    const asBuiltId = await rec('as_built', site, 'entry', {}, true);
+    const linked = await rec('readiness_handover', site, 'approved', {
+      om_acceptance_date: '2026-01-01', hoto_package_actual_date: '2026-01-02',
+      as_built_id: asBuiltId,
+    });
+    // A later approved handover for the same site must not steal the
+    // stamp or the warranty start_date from the linked one.
+    await rec('readiness_handover', site, 'approved', {
+      om_acceptance_date: '2026-06-01', hoto_package_actual_date: '2026-06-02',
+    });
+    let asBuilt = await generated('as_built', site.id);
+    expect(asBuilt).toHaveLength(1);
+    expect(asBuilt[0].data.readiness_record_id).toBe(linked);
+    await db.query(`UPDATE register_records SET state = 'approved', is_current = true,
+                      approved_at = now() WHERE entity_id = $1`, [asBuiltId]);
+    const warranty = await generated('warranty_dlp', site.id);
+    expect(warranty).toHaveLength(1);
+    expect(warranty[0].data.start_date).toBe('2026-01-01');
+    expect(warranty[0].data.readiness_record_id).toBe(linked);
+    // Lessons fall back to the site handover when the warranty link
+    // is missing, and stamp the warranty back.
+    await db.query(`UPDATE register_records SET data = data - 'readiness_record_id'
+                     WHERE entity_id IN ($1, $2)`, [warranty[0].entity_id, asBuiltId]);
+    await db.query(`UPDATE register_records SET state = 'approved', is_current = true,
+                      approved_at = now() WHERE entity_id = $1`, [warranty[0].entity_id]);
+    const lessons = await generated('lessons_learned', site.id);
+    expect(lessons).toHaveLength(1);
+    expect(lessons[0].data.warranty_record_id).toBe(warranty[0].entity_id);
+    expect(lessons[0].data.readiness_record_id).toBe(linked);
+    asBuilt = await generated('as_built', site.id);
+    expect(asBuilt[0].data.readiness_record_id).toBe(linked);
+  }));
 });

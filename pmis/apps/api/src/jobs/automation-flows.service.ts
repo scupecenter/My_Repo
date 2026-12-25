@@ -351,11 +351,13 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
    * Runs inside the job's transaction (tx); the condition compile reads configuration on the plain client, as the KPI values of alertRules do.
    */
   async runDaily(tx: Tx): Promise<number> {
-    // P4: drain due transactional-outbox events first (no-op while the outbox switch is OFF).
-    const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
-    // Gaps 4+5 (999996): due meeting/handover chain events from the same
-    // Outbox (no-op while the chain settings are OFF).
+    // Gaps 4+5 (999996): chain events first, so the generic drain never
+    // fires a meeting/handover chain row as a flow. The chain drain
+    // passes the tower gate (999998) and parks blocked/skipped rows
+    // pending for re-evaluation instead of marking them done.
     const chain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT chain_outbox_drain() AS j`;
+    // P4: drain due transactional-outbox events (no-op while the outbox switch is OFF).
+    const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
     const pendingAll = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
     // Item 29: pending fires pass through the one conflict resolver before
     // any execution. An exact echo (same rule, period and target) is

@@ -60,6 +60,23 @@
 -- always-on generation are superseded by this carrier's complete
 -- automation.meeting_handover_chain settings (OFF by default,
 -- activation only) and its readiness_record_id link naming.
+-- RECOVERY + TOWER (audit fix, same carrier). A blocked/skipped step is
+-- never 'done': its Outbox row stays pending, parked (available_at
+-- infinity, result status blocked/skipped/escalated with the reasons),
+-- and is re-opened and re-evaluated when the blocking fact is fixed --
+-- a handover date/reason corrected, a critical NCR closed, the chain
+-- settings saved/enabled, the source record updated, or an admin
+-- replay. Re-emitting a dedupe whose row is blocked/skipped/dead
+-- re-opens it; only a genuinely completed step stays a duplicate.
+-- The chain drain also passes the one tower gate of 999998
+-- (automation_tower_flows_gate): tower master or automation_flows off,
+-- or the gate unreadable, suppresses the chain fail-closed -- rows
+-- stay pending parked, nothing is generated, and re-enabling the
+-- tower lets the next drain (daily job, admin door, or the emitting
+-- trigger) run them. Provenance is stamped on every path, including a
+-- pre-existing As-Built/Warranty/Lessons record, and the handover
+-- chosen for warranty start_date / lessons readiness is deterministic
+-- (the As-Built-linked handover first, then latest approved).
 -- SECURITY. Every door is SECURITY DEFINER owned by pmis_definer with
 -- EXECUTE only where named; internal handlers are never granted to the app
 -- role. A non-participant / user without the register rights sees nothing:
@@ -178,6 +195,18 @@ BEGIN
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
   PERFORM public.log_audit_write('chain_settings_update', 'setting', 'automation.meeting_handover_chain',
     before, after, btrim(p_reason));
+  -- Enabling/fixing the settings re-opens every blocked/skipped/dead
+  -- chain step and drains it now (the tower gate inside the drain
+  -- still suppresses fail-closed while the tower is off).
+  IF (after ->> 'enabled')::boolean THEN
+    PERFORM public.chain_reevaluate(NULL, NULL);
+    BEGIN
+      PERFORM set_config('app.chain_emit', '1', true);
+      PERFORM public.chain_outbox_drain(500);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE NOTICE 'chain drain after settings save deferred to the Outbox: %', SQLERRM;
+    END;
+  END IF;
   RETURN public.admin_chain_settings_json();
 END $$;
 
@@ -220,8 +249,9 @@ SELECT public.tpl_sync_all();
 CREATE OR REPLACE FUNCTION public.chain_enqueue(p_source text, p_event text, p_subject jsonb, p_dedupe text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_seq bigint;
+DECLARE v_seq bigint; o public.automation_event_outbox;
 BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   INSERT INTO public.automation_event_outbox
     (dedupe_key, source, event, subject, subject_key, origin_actor, correlation_id, hop_depth, max_hop_depth)
   VALUES (p_dedupe, p_source, p_event, coalesce(p_subject, '{}'::jsonb),
@@ -229,11 +259,47 @@ BEGIN
           coalesce(public.app_actor()::text, p_source), gen_random_uuid(), 0, 8)
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING seq INTO v_seq;
-  IF v_seq IS NULL THEN
-    SELECT seq INTO v_seq FROM public.automation_event_outbox WHERE dedupe_key = p_dedupe;
-    RETURN jsonb_build_object('status', 'duplicate', 'seq', v_seq, 'dedupe_key', p_dedupe);
+  IF v_seq IS NOT NULL THEN
+    RETURN jsonb_build_object('status', 'queued', 'seq', v_seq, 'dedupe_key', p_dedupe);
   END IF;
-  RETURN jsonb_build_object('status', 'queued', 'seq', v_seq, 'dedupe_key', p_dedupe);
+  SELECT * INTO o FROM public.automation_event_outbox WHERE dedupe_key = p_dedupe FOR UPDATE;
+  -- Recovery: a blocked/skipped step (parked pending, or a legacy
+  -- done row carrying a blocked/skipped result) and a dead step are
+  -- re-opened by re-emitting the same occurrence; only a genuinely
+  -- completed step is a duplicate.
+  IF o.status = 'dead'
+     OR coalesce(o.result ->> 'status', '') IN ('blocked', 'skipped', 'escalated', 'parked')
+     OR o.result ? 'blocked' OR o.result ? 'skipped' THEN
+    UPDATE public.automation_event_outbox
+       SET status = 'pending', attempts = 0, available_at = now(),
+           processed_at = NULL, updated_at = now()
+     WHERE id = o.id;
+    RETURN jsonb_build_object('status', 'requeued', 'seq', o.seq, 'dedupe_key', p_dedupe);
+  END IF;
+  RETURN jsonb_build_object('status', 'duplicate', 'seq', o.seq, 'dedupe_key', p_dedupe);
+END $$;
+
+-- Re-open blocked/skipped/dead chain steps for one site/record (or all
+-- of them when both are NULL, e.g. a settings save) so the next drain
+-- re-evaluates them against the fixed fact. Returns rows re-opened.
+CREATE OR REPLACE FUNCTION public.chain_reevaluate(p_site uuid, p_record uuid)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n int;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  UPDATE public.automation_event_outbox o
+     SET status = 'pending', attempts = 0, available_at = now(),
+         processed_at = NULL, updated_at = now()
+   WHERE o.source IN ('meeting_chain', 'handover_chain')
+     AND (o.status = 'dead'
+          OR coalesce(o.result ->> 'status', '') IN ('blocked', 'skipped', 'escalated', 'parked')
+          OR o.result ? 'blocked' OR o.result ? 'skipped')
+     AND (p_site IS NULL AND p_record IS NULL
+          OR (p_site IS NOT NULL AND o.subject ->> 'site_id' = p_site::text)
+          OR (p_record IS NOT NULL AND o.subject ->> 'record_id' = p_record::text));
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.chain_escalate(p_kind text, p_subject jsonb, p_reason text, p_recipients uuid[])
@@ -254,7 +320,7 @@ BEGIN
   PERFORM public.log_audit_write('chain_escalation', p_kind,
     coalesce(p_subject ->> 'subject_id', p_subject ->> 'record_id', p_subject ->> 'action_id'),
     NULL, p_subject || jsonb_build_object('reason', p_reason), left(p_reason, 2000));
-  RETURN jsonb_build_object('status', 'escalated', 'reason', p_reason);
+  RETURN jsonb_build_object('status', 'escalated', 'recoverable', true, 'reason', p_reason);
 END $$;
 
 -- One generated entry record of an existing register, or the one already
@@ -325,7 +391,7 @@ DECLARE
 BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   IF NOT (cfg ->> 'enabled')::boolean OR NOT (ma ->> 'enabled')::boolean THEN
-    RETURN jsonb_build_object('status', 'off');
+    RETURN jsonb_build_object('status', 'skipped', 'skipped', 'meeting_actions_off');
   END IF;
   IF kind = 'connect' THEN
     action_id := (p_subject ->> 'action_id')::uuid;
@@ -337,7 +403,7 @@ BEGIN
        AND (NOT x.extracted OR x.confirmed_by IS NOT NULL);
     IF NOT FOUND THEN
       -- Proposed (AI), rejected, done or unconfirmed: a human decides first.
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'not_confirmed_open_action');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'not_confirmed_open_action');
     END IF;
     IF existing IS NOT NULL THEN
       RETURN jsonb_build_object('status', 'done', 'task_id', existing, 'already_linked', true);
@@ -346,12 +412,15 @@ BEGIN
     SELECT * INTO rec FROM public.register_records
      WHERE entity_id = (p_subject ->> 'record_id')::uuid AND register_key = 'meetings'
        AND is_current AND state = 'approved';
-    IF NOT FOUND THEN RETURN jsonb_build_object('status', 'done', 'skipped', 'meeting_not_approved'); END IF;
+    IF NOT FOUND THEN RETURN jsonb_build_object('status', 'skipped', 'skipped', 'meeting_not_approved'); END IF;
     SELECT x INTO rowj FROM jsonb_array_elements(coalesce(rec.data -> 'action_items_list', '[]'::jsonb)) x
      WHERE x ->> 'id' = p_subject ->> 'row_id' LIMIT 1;
-    IF rowj IS NULL OR coalesce(rowj ->> 'task_id', '') <> ''
+    IF rowj IS NOT NULL AND coalesce(rowj ->> 'task_id', '') <> '' THEN
+      RETURN jsonb_build_object('status', 'done', 'skipped', 'row_already_linked');
+    END IF;
+    IF rowj IS NULL
        OR lower(coalesce(rowj ->> 'status', 'open')) IN ('closed', 'done', 'cancelled', 'rejected') THEN
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'row_closed_or_linked');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'row_closed_or_missing');
     END IF;
     title := nullif(btrim(rowj ->> 'description'), '');
     owner := CASE WHEN coalesce(rowj ->> 'owner', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -453,10 +522,11 @@ DECLARE
   cfg jsonb := public.chain_settings(); hc jsonb := cfg -> 'handover_chain';
   src public.register_records%ROWTYPE; child uuid; existing uuid; start_d date;
   reasons text[] := ARRAY[]::text[]; months int;
+  linked_handover uuid; readiness_id text; esc jsonb;
 BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   IF NOT (cfg ->> 'enabled')::boolean OR NOT (hc ->> 'enabled')::boolean THEN
-    RETURN jsonb_build_object('status', 'off');
+    RETURN jsonb_build_object('status', 'skipped', 'skipped', 'handover_chain_off');
   END IF;
   SELECT * INTO src FROM public.register_records
    WHERE entity_id = (p_subject ->> 'record_id')::uuid AND is_current AND state <> 'voided'
@@ -467,10 +537,10 @@ BEGIN
 
   IF p_event = 'handover_approved' AND src.register_key = 'readiness_handover' THEN
     IF NOT (hc ->> 'generate_as_built_on_handover_approved')::boolean THEN
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_as_built_off');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'generate_as_built_off');
     END IF;
     IF src.state <> 'approved' THEN
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'handover_not_approved');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'handover_not_approved');
     END IF;
     -- Handover gate (folded #4446): required dates, N/A reason, and no
     -- open critical NCR for the site. A failed gate generates nothing;
@@ -511,28 +581,30 @@ BEGIN
         'As-Built was not generated: the Handover gate refused (' ||
           array_to_string(reasons, ', ') || ').',
         ARRAY[src.created_by]);
-      RETURN jsonb_build_object('status', 'done', 'blocked', 'handover_gate',
+      RETURN jsonb_build_object('status', 'blocked', 'blocked', 'handover_gate',
         'reasons', to_jsonb(reasons));
     END IF;
     SELECT r.entity_id INTO existing FROM public.register_records r
      WHERE r.register_key = 'as_built' AND r.site_id = src.site_id AND r.state <> 'voided'
        AND (r.data ->> 'readiness_record_id' = src.entity_id::text
             OR src.data ->> 'as_built_id' = r.entity_id::text)
-     ORDER BY r.version_no DESC LIMIT 1;
+     ORDER BY r.is_current DESC, r.version_no DESC, r.created_at, r.entity_id LIMIT 1;
     IF existing IS NULL THEN
       -- Reuse/link the one-per-site As-Built record (folded #4446).
       SELECT r.entity_id INTO existing FROM public.register_records r
        WHERE r.register_key = 'as_built' AND r.site_id = src.site_id
          AND r.state <> 'voided' AND r.is_current
-       ORDER BY r.created_at LIMIT 1;
-      IF existing IS NOT NULL THEN
-        UPDATE public.register_records
-           SET data = coalesce(data, '{}'::jsonb)
-                      || jsonb_build_object('readiness_record_id', src.entity_id::text),
-               updated_at = now()
-         WHERE entity_id = existing AND is_current AND state = 'entry'
-           AND coalesce(data ->> 'readiness_record_id', '') = '';
-      END IF;
+       ORDER BY r.created_at, r.entity_id LIMIT 1;
+    END IF;
+    IF existing IS NOT NULL THEN
+      -- Provenance on the pre-existing path too: stamp the handover
+      -- link when it is missing (never overwrite an existing link).
+      UPDATE public.register_records
+         SET data = coalesce(data, '{}'::jsonb)
+                    || jsonb_build_object('readiness_record_id', src.entity_id::text),
+             updated_at = now()
+       WHERE entity_id = existing AND is_current AND state <> 'voided'
+         AND coalesce(data ->> 'readiness_record_id', '') = '';
     END IF;
     child := coalesce(existing, public.chain_ensure_record('as_built', src.site_id, src.region_id,
       jsonb_build_object('readiness_record_id', src.entity_id::text),
@@ -543,28 +615,57 @@ BEGIN
 
   ELSIF p_event = 'as_built_approved' AND src.register_key = 'as_built' THEN
     IF NOT (hc ->> 'generate_warranty_on_as_built_approved')::boolean THEN
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_warranty_off');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'generate_warranty_off');
     END IF;
     IF src.state <> 'approved' THEN
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'as_built_not_approved');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'as_built_not_approved');
     END IF;
     IF (hc ->> 'require_handover_complete_before_warranty')::boolean
        AND NOT public.chain_handover_complete(src.site_id, hc) THEN
-      RETURN public.chain_escalate('handover_chain', p_subject,
+      esc := public.chain_escalate('handover_chain', p_subject,
         'Warranty/DLP was not opened: Readiness/Handover for this site is incomplete (approved record with O&M acceptance and HOTO dates is required by the chain settings).',
         ARRAY[src.created_by]);
+      RETURN jsonb_build_object('status', 'blocked', 'blocked', 'handover_incomplete',
+        'reason', esc ->> 'reason');
     END IF;
     SELECT r.entity_id INTO existing FROM public.register_records r
      WHERE r.register_key = 'warranty_dlp' AND r.site_id = src.site_id AND r.state <> 'voided'
        AND r.data ->> 'as_built_record_id' = src.entity_id::text
-     ORDER BY r.version_no DESC LIMIT 1;
-    SELECT coalesce(nullif(r.data ->> 'om_acceptance_date', '')::date,
-                    nullif(r.data ->> 'hoto_package_actual_date', '')::date,
-                    src.approved_at::date, public.cal_today())
-      INTO start_d FROM public.register_records r
+     ORDER BY r.is_current DESC, r.version_no DESC, r.created_at, r.entity_id LIMIT 1;
+    -- Deterministic handover for start_date/provenance: the handover
+    -- linked to this As-Built first, then the latest approved one.
+    SELECT r.entity_id,
+           coalesce(
+             CASE WHEN coalesce(r.data ->> 'om_acceptance_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                  THEN (r.data ->> 'om_acceptance_date')::date END,
+             CASE WHEN coalesce(r.data ->> 'hoto_package_actual_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                  THEN (r.data ->> 'hoto_package_actual_date')::date END)
+      INTO linked_handover, start_d FROM public.register_records r
      WHERE r.register_key = 'readiness_handover' AND r.site_id = src.site_id
-       AND r.is_current AND r.state = 'approved' LIMIT 1;
-    start_d := coalesce(start_d, public.cal_today());
+       AND r.is_current AND r.state = 'approved'
+     ORDER BY (r.entity_id::text = coalesce(src.data ->> 'readiness_record_id', '')
+               OR coalesce(r.data ->> 'as_built_id', '') = src.entity_id::text) DESC,
+              r.approved_at DESC NULLS LAST, r.created_at, r.entity_id
+     LIMIT 1;
+    start_d := coalesce(start_d, src.approved_at::date, public.cal_today());
+    readiness_id := coalesce(nullif(src.data ->> 'readiness_record_id', ''),
+                             linked_handover::text);
+    IF readiness_id IS NOT NULL THEN
+      UPDATE public.register_records
+         SET data = coalesce(data, '{}'::jsonb)
+                    || jsonb_build_object('readiness_record_id', readiness_id),
+             updated_at = now()
+       WHERE entity_id = src.entity_id AND is_current
+         AND coalesce(data ->> 'readiness_record_id', '') = '';
+    END IF;
+    IF existing IS NOT NULL THEN
+      UPDATE public.register_records
+         SET data = jsonb_build_object('as_built_record_id', src.entity_id::text,
+                      'readiness_record_id', readiness_id)
+                    || coalesce(data, '{}'::jsonb),
+             updated_at = now()
+       WHERE entity_id = existing AND is_current AND state <> 'voided';
+    END IF;
     months := least(greatest(coalesce((hc ->> 'warranty_months')::int, 12), 1), 240);
     child := coalesce(existing, public.chain_ensure_record('warranty_dlp', src.site_id, src.region_id,
       jsonb_build_object('warranty_kind', 'SiteDlp',
@@ -574,7 +675,7 @@ BEGIN
         'end_date', (start_d + make_interval(months => months))::date::text,
         'claim_status', 'None',
         'as_built_record_id', src.entity_id::text,
-        'readiness_record_id', src.data ->> 'readiness_record_id',
+        'readiness_record_id', readiness_id,
         'remark', 'Generated from the approved As-Built record (handover chain 999996).'),
       'as_built:' || src.entity_id::text || ':warranty_dlp', src.entity_id));
     PERFORM public.chain_link(src.entity_id, child, 'as_built->warranty_dlp');
@@ -588,16 +689,52 @@ BEGIN
       -- Mandatory lessons (folded #4446): while lessons_mandatory is on,
       -- generate_lessons_on_warranty_approved=false cannot switch the
       -- draft off.
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_lessons_off');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'generate_lessons_off');
     END IF;
     IF p_event = 'dlp_closed'
        AND NOT (hc ->> 'generate_lessons_on_dlp_close')::boolean THEN
-      RETURN jsonb_build_object('status', 'done', 'skipped', 'generate_lessons_on_close_off');
+      RETURN jsonb_build_object('status', 'skipped', 'skipped', 'generate_lessons_on_close_off');
     END IF;
     SELECT r.entity_id INTO existing FROM public.register_records r
      WHERE r.register_key = 'lessons_learned' AND r.site_id = src.site_id AND r.state <> 'voided'
        AND r.data ->> 'warranty_record_id' = src.entity_id::text
-     ORDER BY r.version_no DESC LIMIT 1;
+     ORDER BY r.is_current DESC, r.version_no DESC, r.created_at, r.entity_id LIMIT 1;
+    -- Provenance: warranty link first, then the As-Built link, then
+    -- the site handover (linked to that As-Built first, latest
+    -- approved next) when the warranty carries no readiness link.
+    readiness_id := nullif(src.data ->> 'readiness_record_id', '');
+    IF readiness_id IS NULL AND coalesce(src.data ->> 'as_built_record_id', '') <> '' THEN
+      SELECT nullif(r.data ->> 'readiness_record_id', '') INTO readiness_id
+        FROM public.register_records r
+       WHERE r.entity_id::text = src.data ->> 'as_built_record_id'
+         AND r.register_key = 'as_built' AND r.state <> 'voided'
+       ORDER BY r.is_current DESC, r.version_no DESC LIMIT 1;
+    END IF;
+    IF readiness_id IS NULL THEN
+      SELECT r.entity_id::text INTO readiness_id FROM public.register_records r
+       WHERE r.register_key = 'readiness_handover' AND r.site_id = src.site_id
+         AND r.is_current AND r.state = 'approved'
+       ORDER BY (coalesce(r.data ->> 'as_built_id', '')
+                   = coalesce(src.data ->> 'as_built_record_id', '')) DESC,
+                r.approved_at DESC NULLS LAST, r.created_at, r.entity_id
+       LIMIT 1;
+    END IF;
+    IF readiness_id IS NOT NULL THEN
+      UPDATE public.register_records
+         SET data = coalesce(data, '{}'::jsonb)
+                    || jsonb_build_object('readiness_record_id', readiness_id),
+             updated_at = now()
+       WHERE entity_id = src.entity_id AND is_current
+         AND coalesce(data ->> 'readiness_record_id', '') = '';
+    END IF;
+    IF existing IS NOT NULL THEN
+      UPDATE public.register_records
+         SET data = jsonb_build_object('warranty_record_id', src.entity_id::text,
+                      'readiness_record_id', readiness_id)
+                    || coalesce(data, '{}'::jsonb),
+             updated_at = now()
+       WHERE entity_id = existing AND is_current AND state <> 'voided';
+    END IF;
     child := coalesce(existing, public.chain_ensure_record('lessons_learned', src.site_id, src.region_id,
       jsonb_build_object('lesson_date', public.cal_today()::text,
         'title', 'Lessons from handover, as-built and warranty/DLP',
@@ -606,7 +743,7 @@ BEGIN
         'description', 'Mandatory lessons draft generated when the Warranty/DLP record was approved; complete what happened, the lesson and the recommendation before approval.',
         'lesson', 'To be completed by the lesson owner.',
         'warranty_record_id', src.entity_id::text,
-        'readiness_record_id', src.data ->> 'readiness_record_id'),
+        'readiness_record_id', readiness_id),
       'warranty:' || src.entity_id::text || ':lessons_learned', src.entity_id));
     PERFORM public.chain_link(src.entity_id, child, 'warranty_dlp->lessons_learned');
     RETURN jsonb_build_object('status', 'done', 'lessons_entity_id', child,
@@ -634,8 +771,8 @@ RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   cfg jsonb; ocfg jsonb; lim int; max_att int; retry_min int;
-  o public.automation_event_outbox; res jsonb;
-  seen int := 0; done_n int := 0; retry_n int := 0; dead_n int := 0;
+  o public.automation_event_outbox; res jsonb; tower_gate jsonb; parked_n int := 0;
+  seen int := 0; done_n int := 0; retry_n int := 0; dead_n int := 0; blocked_n int := 0;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows'
      AND public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_event_bus'
@@ -645,9 +782,50 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
   cfg := public.chain_settings();
-  IF NOT (cfg ->> 'enabled')::boolean THEN
-    RETURN jsonb_build_object('status', 'off', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
+  -- Explicit tower gate (999998 policy): the tower master /
+  -- automation_flows switch governs the chain too, fail-closed when
+  -- the gate itself is unreadable. Suppressed rows stay pending,
+  -- parked so no other drain fires them, attempts unchanged in
+  -- meaning (never done, never dead); re-enabling the tower lets
+  -- the next chain drain unpark and run them.
+  BEGIN
+    tower_gate := public.automation_tower_flows_gate();
+  EXCEPTION WHEN OTHERS THEN
+    tower_gate := jsonb_build_object('allowed', false, 'suppressed', true,
+      'engine', 'automation_flows', 'decision', 'suppressed',
+      'reason', 'tower_gate_unavailable');
+  END;
+  IF NOT (cfg ->> 'enabled')::boolean
+     OR coalesce((tower_gate ->> 'allowed')::boolean, false) IS NOT TRUE THEN
+    UPDATE public.automation_event_outbox
+       SET available_at = 'infinity'::timestamptz, updated_at = now(),
+           result = jsonb_build_object('status', 'parked',
+             'reason', CASE WHEN NOT (cfg ->> 'enabled')::boolean
+                            THEN 'chain_off' ELSE tower_gate ->> 'reason' END,
+             'tower_gate', tower_gate)
+     WHERE source IN ('meeting_chain', 'handover_chain')
+       AND status = 'pending' AND available_at <= now();
+    GET DIAGNOSTICS parked_n = ROW_COUNT;
+    IF parked_n > 0 AND (cfg ->> 'enabled')::boolean THEN
+      PERFORM public.log_audit_write('chain_tower_suppressed', 'automation_flow', NULL,
+        NULL, jsonb_build_object('engine', 'automation_flows',
+          'decision', 'suppressed', 'reason', tower_gate ->> 'reason',
+          'parked', parked_n, 'can_execute', false),
+        'tower switch suppressed the meeting/handover chain drain (999996/999998)');
+    END IF;
+    RETURN jsonb_build_object('status',
+      CASE WHEN NOT (cfg ->> 'enabled')::boolean THEN 'off' ELSE 'suppressed' END,
+      'suppressed', (cfg ->> 'enabled')::boolean,
+      'tower_gate', tower_gate, 'parked', parked_n,
+      'seen', 0, 'done', 0, 'retry', 0, 'dead', 0, 'blocked', 0);
   END IF;
+  -- Tower and chain are on: unpark rows parked by an earlier
+  -- suppression/off period (blocked/skipped rows stay parked until
+  -- their blocking fact is fixed and they are re-opened).
+  UPDATE public.automation_event_outbox
+     SET available_at = now(), updated_at = now()
+   WHERE source IN ('meeting_chain', 'handover_chain')
+     AND status = 'pending' AND result ->> 'status' = 'parked';
   IF coalesce(current_setting('app.chain_draining', true), '') = '1' THEN
     RETURN jsonb_build_object('status', 'already_draining', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
   END IF;
@@ -662,7 +840,8 @@ BEGIN
      WHERE x.source IN ('meeting_chain', 'handover_chain')
        AND x.status = 'pending' AND x.available_at <= now()
        AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
-                        WHERE e.subject_key = x.subject_key AND e.status = 'pending' AND e.seq < x.seq)
+                        WHERE e.subject_key = x.subject_key AND e.status = 'pending'
+                          AND e.available_at <= now() AND e.seq < x.seq)
      ORDER BY x.seq LIMIT 1 FOR UPDATE SKIP LOCKED;
     EXIT WHEN NOT FOUND;
     seen := seen + 1;
@@ -671,10 +850,21 @@ BEGIN
     EXCEPTION WHEN OTHERS THEN
       res := jsonb_build_object('status', 'escalated', 'reason', left(SQLERRM, 500));
     END;
-    IF coalesce(res ->> 'status', '') IN ('done', 'off') THEN
+    IF coalesce(res ->> 'status', '') = 'done' THEN
       UPDATE public.automation_event_outbox SET status = 'done', attempts = attempts + 1,
         result = res, last_error = NULL, processed_at = now(), updated_at = now() WHERE id = o.id;
       done_n := done_n + 1;
+    ELSIF coalesce(res ->> 'status', '') IN ('blocked', 'skipped')
+       OR (res ->> 'status' = 'escalated' AND coalesce((res ->> 'recoverable')::boolean, false)) THEN
+      -- Blocked/skipped is never done: park the row pending with the
+      -- reasons visible; fixing the fact (date, NCR, settings, source
+      -- record) or an admin replay re-opens it for re-evaluation.
+      UPDATE public.automation_event_outbox SET status = 'pending', attempts = attempts + 1,
+        result = res, processed_at = NULL, available_at = 'infinity'::timestamptz,
+        last_error = left(coalesce(res ->> 'reason', res ->> 'blocked', res ->> 'skipped',
+          res -> 'reasons' ->> 0, 'blocked'), 500),
+        updated_at = now() WHERE id = o.id;
+      blocked_n := blocked_n + 1;
     ELSIF o.attempts + 1 >= max_att THEN
       UPDATE public.automation_event_outbox SET status = 'dead', attempts = attempts + 1,
         result = res, last_error = left(coalesce(res ->> 'reason', 'escalated'), 500),
@@ -689,7 +879,8 @@ BEGIN
   END LOOP;
   PERFORM set_config('app.chain_draining', '', true);
   RETURN jsonb_build_object('status', 'ok', 'seen', seen, 'done', done_n,
-    'retry', retry_n, 'dead', dead_n);
+    'retry', retry_n, 'dead', dead_n, 'blocked', blocked_n,
+    'tower_gate', tower_gate);
 END $$;
 
 -- Admin replay of one dead/escalated chain event (reason, audited, idempotent).
@@ -706,7 +897,9 @@ BEGIN
   SELECT * INTO o FROM public.automation_event_outbox
    WHERE seq = p_seq AND source IN ('meeting_chain', 'handover_chain') FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('status', 'not_found', 'seq', p_seq); END IF;
-  IF o.status = 'done' THEN
+  IF o.status = 'done'
+     AND coalesce(o.result ->> 'status', '') NOT IN ('blocked', 'skipped', 'escalated', 'parked')
+     AND NOT (o.result ? 'blocked') AND NOT (o.result ? 'skipped') THEN
     RETURN jsonb_build_object('status', 'already_done', 'seq', p_seq, 'result', o.result);
   END IF;
   UPDATE public.automation_event_outbox
@@ -805,15 +998,47 @@ CREATE TRIGGER z_chain_connect_action
   ON public.connect_meeting_action_items
   FOR EACH ROW EXECUTE FUNCTION public.chain_connect_action_trg();
 
+-- Setting/fixing the meeting site re-opens its blocked action steps.
+CREATE OR REPLACE FUNCTION public.chain_meeting_site_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.chain_settings(); ma jsonb; x record; enqueued boolean := false;
+BEGIN
+  -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  ma := cfg -> 'meeting_actions';
+  IF public.app_is_seeding() OR NOT (cfg ->> 'enabled')::boolean
+     OR NOT (ma ->> 'enabled')::boolean OR NEW.site_id IS NULL THEN RETURN NEW; END IF;
+  FOR x IN SELECT a.id FROM public.connect_meeting_action_items a
+            WHERE a.meeting_id = NEW.id AND a.status = 'open' AND a.item_kind = 'action'
+              AND a.task_id IS NULL AND (NOT a.extracted OR a.confirmed_by IS NOT NULL) LOOP
+    PERFORM public.chain_enqueue('meeting_chain', 'meeting_action_confirmed',
+      jsonb_build_object('kind', 'connect', 'action_id', x.id, 'subject_id', x.id::text,
+        'meeting_id', NEW.id, 'dedupe', 'meeting-action:' || x.id::text),
+      'meeting-action:' || x.id::text);
+    enqueued := true;
+  END LOOP;
+  IF enqueued THEN
+    BEGIN
+      PERFORM set_config('app.chain_emit', '1', true);
+      PERFORM public.chain_outbox_drain(50);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE NOTICE 'chain drain deferred to the Outbox: %', SQLERRM;
+    END;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS z_chain_meeting_site ON public.connect_meetings;
+CREATE TRIGGER z_chain_meeting_site
+  AFTER UPDATE OF site_id ON public.connect_meetings
+  FOR EACH ROW EXECUTE FUNCTION public.chain_meeting_site_trg();
+
 CREATE OR REPLACE FUNCTION public.chain_register_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.chain_settings(); hc jsonb; ma jsonb; rowj jsonb; ev text; dedupe text; enqueued boolean := false;
+DECLARE cfg jsonb := public.chain_settings(); hc jsonb; ma jsonb; rowj jsonb; ev text; dedupe text; enqueued boolean := false; reopened int := 0;
 BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   hc := cfg -> 'handover_chain'; ma := cfg -> 'meeting_actions';
   IF public.app_is_seeding() OR NOT (cfg ->> 'enabled')::boolean THEN RETURN NEW; END IF;
-  IF NEW.register_key = 'meetings' AND NEW.state = 'approved'
-     AND (TG_OP = 'INSERT' OR OLD.state IS DISTINCT FROM 'approved')
+  IF NEW.register_key = 'meetings' AND NEW.state = 'approved' AND NEW.is_current
      AND (ma ->> 'enabled')::boolean AND (ma ->> 'register_meetings_enabled')::boolean THEN
     FOR rowj IN SELECT x FROM jsonb_array_elements(coalesce(NEW.data -> 'action_items_list', '[]'::jsonb)) x LOOP
       IF coalesce(rowj ->> 'id', '') = '' OR coalesce(rowj ->> 'task_id', '') <> ''
@@ -828,8 +1053,11 @@ BEGIN
       enqueued := true;
     END LOOP;
   END IF;
-  IF (hc ->> 'enabled')::boolean AND NEW.state = 'approved'
-     AND (TG_OP = 'INSERT' OR OLD.state IS DISTINCT FROM 'approved') THEN
+  -- Approval, and every later fix to an approved source record (a
+  -- corrected handover date/reason, a completed warranty), re-emits
+  -- the step: a blocked/skipped row re-opens, a completed step is a
+  -- duplicate, so recovery needs no manual replay.
+  IF (hc ->> 'enabled')::boolean AND NEW.state = 'approved' AND NEW.is_current THEN
     ev := CASE NEW.register_key
       WHEN 'readiness_handover' THEN 'handover_approved'
       WHEN 'as_built' THEN 'as_built_approved'
@@ -845,9 +1073,8 @@ BEGIN
       enqueued := true;
     END IF;
   END IF;
-  IF (hc ->> 'enabled')::boolean AND NEW.register_key = 'warranty_dlp'
-     AND coalesce(NEW.data ->> 'fac_date', '') <> ''
-     AND (TG_OP = 'INSERT' OR coalesce(OLD.data ->> 'fac_date', '') = '') THEN
+  IF (hc ->> 'enabled')::boolean AND NEW.register_key = 'warranty_dlp' AND NEW.is_current
+     AND coalesce(NEW.data ->> 'fac_date', '') <> '' THEN
     dedupe := 'handover-chain:warranty_dlp:' || NEW.entity_id::text || ':dlp_closed';
     PERFORM public.chain_enqueue('handover_chain', 'dlp_closed',
       jsonb_build_object('record_id', NEW.entity_id, 'subject_id', NEW.entity_id::text,
@@ -856,7 +1083,15 @@ BEGIN
       dedupe);
     enqueued := true;
   END IF;
-  IF enqueued THEN
+  -- A fixed blocking fact elsewhere on the site re-opens the parked
+  -- steps: a critical NCR closed/verified/cancelled, or the handover
+  -- completed for a warranty step that was blocked on it.
+  IF TG_OP = 'UPDATE' AND NEW.site_id IS NOT NULL AND (
+       (NEW.register_key = 'quality' AND NEW.record_type = 'ncr')
+       OR NEW.register_key IN ('readiness_handover', 'as_built', 'warranty_dlp')) THEN
+    reopened := public.chain_reevaluate(NEW.site_id, NEW.entity_id);
+  END IF;
+  IF enqueued OR reopened > 0 THEN
     BEGIN
       PERFORM set_config('app.chain_emit', '1', true);
       PERFORM public.chain_outbox_drain(50);
@@ -923,7 +1158,7 @@ CREATE TRIGGER a_chain_gate
 -- ---------------------------------------------------------------------------
 DO $$ DECLARE f text; r text; BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'chain_settings()', 'admin_chain_settings_json()',
+    'chain_settings()', 'admin_chain_settings_json()', 'chain_reevaluate(uuid,uuid)',
     'admin_save_chain_settings(jsonb,text)', 'chain_enqueue(text,text,jsonb,text)',
     'chain_escalate(text,jsonb,text,uuid[])',
     'chain_ensure_record(text,uuid,integer,jsonb,text,uuid)',
@@ -931,7 +1166,7 @@ DO $$ DECLARE f text; r text; BEGIN
     'chain_meeting_task(jsonb)', 'chain_handover_step(text,jsonb)',
     'chain_handle(text,text,jsonb)', 'chain_outbox_drain(integer)',
     'admin_chain_replay(bigint,text)', 'chain_status_json(text,uuid)',
-    'chain_connect_action_trg()', 'chain_register_trg()', 'chain_gate_trg()'
+    'chain_connect_action_trg()', 'chain_meeting_site_trg()', 'chain_register_trg()', 'chain_gate_trg()'
   ] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);

@@ -15940,6 +15940,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/payment-milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
+         * @description Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+         */
+        get: operations["getFinancePaymentMilestones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -66049,6 +66069,26 @@ export interface components {
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
         };
+        /** @description 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register. */
+        FinancePaymentMilestones: {
+            /** @description finance_hub.payment_milestones of ui.features (default false, fields inert). */
+            enabled: boolean;
+            /** @description finance_hub.payment_milestone_weight_computational (default false, milestone weight display only). */
+            weight_computational: boolean;
+            currency: string;
+            rows: null | {
+                milestone_code: string;
+                tranches: number;
+                ipc_tranches: number;
+                total_pct: number;
+                approved_pct: number;
+                amount: number;
+                approved_amount: number;
+                milestone_weight_value: number | null;
+                computational_weight_pct: number | null;
+                earned_weight_pct: number | null;
+            }[];
+        };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
         FinanceControls: {
             tolerance_pct: number;
@@ -111777,6 +111817,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FinanceControls"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFinancePaymentMilestones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment-milestone summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancePaymentMilestones"];
                 };
             };
             401: components["responses"]["Unauthorized"];

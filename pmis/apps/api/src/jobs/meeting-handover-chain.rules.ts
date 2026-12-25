@@ -250,6 +250,29 @@ export function chainSettingsProblem(settings: ChainSettings): string | null {
   return null;
 }
 
+/** A blocked/skipped/escalated/parked chain outcome is recoverable:
+ * the Outbox row stays pending (parked) and is re-opened when the
+ * blocking fact is fixed (date corrected, critical NCR closed,
+ * settings enabled, source record updated) or replayed by an admin.
+ * Only a genuinely completed step is a duplicate / already_done. */
+export function chainOutcomeIsRecoverable(result: {
+  status?: string; blocked?: unknown; skipped?: unknown;
+} | null | undefined): boolean {
+  if (!result) return false;
+  return ['blocked', 'skipped', 'escalated', 'parked'].includes(result.status ?? '')
+    || result.blocked !== undefined || result.skipped !== undefined;
+}
+
+/** Tower gate (999998 policy): the chain drain is suppressed
+ * fail-closed while the tower master or the automation_flows engine
+ * is off, or the tower settings are unreadable. */
+export function chainTowerSuppressed(tower: {
+  enabled?: boolean; automation_flows_enabled?: boolean; readable?: boolean;
+}): boolean {
+  return tower.readable === false || tower.enabled === false
+    || tower.automation_flows_enabled === false;
+}
+
 /** Dedupe keys: one occurrence, one Outbox row, one created record/task. */
 export const chainDedupe = {
   connectAction: (actionId: string) => `meeting-action:${actionId}`,
