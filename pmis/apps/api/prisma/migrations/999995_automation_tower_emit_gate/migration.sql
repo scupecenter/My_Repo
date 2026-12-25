@@ -33,14 +33,16 @@
 -- HOW. One gate helper, automation_tower_flows_gate(), then the three
 -- doors are patched in place on their stored text (the 99965/99977/9998
 -- pattern; never rebuilt from an old copy, so the 99958 envelope, the
--- 99965 audit guard, the 99977 cross-register match and the 99994
--- dead-letter behaviour all survive). Anchors are exact; a missing anchor
+-- 99965 audit guard, the 999671 echo-depth counter, the 99977
+-- cross-register match and the 99994 dead-letter behaviour all
+-- survive). Anchors are exact; a missing anchor
 -- fails the migration loudly instead of silently skipping the gate.
 -- Signatures, owners and grants of the patched doors are unchanged.
 --
 -- NUMBER. 999995 sorts lexicographically after 99998 and before
 -- 99999/9999_site_health_card, hence after the final bodies it patches
--- (99958 emit, 99965/99977 dispatch, 999901 tower cfg, 99994 drain).
+-- (99958 emit, 99965/99977 dispatch, 999671 emit echo depth,
+-- 999901 tower cfg, 99994 drain).
 -- Verified free 2026-12-25 on main 5e329e866c26 (tree + registry), on
 -- this carrier at a6140158e46d, and in the file lists of the open
 -- carriers checked (#4404-#4429, #4330, #4319, #4303, #4272, #4268,
@@ -170,14 +172,14 @@ BEGIN
   -- occurrence pending below. While suppressed the drain fires
   -- nothing, so the event stays pending until the tower and the
   -- orchestration outbox switch allow it to drain in seq order.$r2$);
-    IF position($a3$  PERFORM set_config('app.automation_emit', '1', true);
+    IF position($a3$  PERFORM set_config('app.automation_emit_depth', (coalesce(nullif(current_setting('app.automation_emit_depth', true), ''), '0')::int + 1)::text, true); PERFORM set_config('app.automation_emit', '1', true);
   drain := public.automation_outbox_drain();
   RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'queued' ELSE 'duplicate' END,
     'source', p_source, 'event', p_event, 'dedupe_key', key, 'seq', v_seq,
     'subject_key', public.automation_event_subject_key(subj, key), 'outbox', drain, 'guard', guard);$a3$ IN def) = 0 THEN
       RAISE EXCEPTION 'automation_emit_event: tower gate return anchor was not found';
     END IF;
-    def := replace(def, $a3$  PERFORM set_config('app.automation_emit', '1', true);
+    def := replace(def, $a3$  PERFORM set_config('app.automation_emit_depth', (coalesce(nullif(current_setting('app.automation_emit_depth', true), ''), '0')::int + 1)::text, true); PERFORM set_config('app.automation_emit', '1', true);
   drain := public.automation_outbox_drain();
   RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'queued' ELSE 'duplicate' END,
     'source', p_source, 'event', p_event, 'dedupe_key', key, 'seq', v_seq,
@@ -195,7 +197,7 @@ BEGIN
         'reason', tower_gate ->> 'reason'),
       'engine settings suppressed automation dispatch; event queued pending');
   END IF;
-  PERFORM set_config('app.automation_emit', '1', true);
+  PERFORM set_config('app.automation_emit_depth', (coalesce(nullif(current_setting('app.automation_emit_depth', true), ''), '0')::int + 1)::text, true); PERFORM set_config('app.automation_emit', '1', true);
   drain := public.automation_outbox_drain();
   RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'queued' ELSE 'duplicate' END,
     'source', p_source, 'event', p_event, 'dedupe_key', key, 'seq', v_seq,
