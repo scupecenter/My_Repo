@@ -183,12 +183,12 @@ const toDto = (r: Row): InvitationDto => ({
 const INVITE_MAIL = {
   invite: (name: string, token: string, until: Date) => ({
     kind: "identity.user_invitation",
-    subject: "Sham EPM: you are invited to join",
+    subject: "Sham ALM: you are invited to join",
     sensitive: true,
     text:
-      `Hello ${name},\n\nYou are invited to Sham EPM. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
+      `Hello ${name},\n\nYou are invited to Sham ALM. Open this link once and choose your password; your account is created with the access an administrator prepared for you:\n` +
       `{{app_url}}/invite/${token}\n\nThe link works once and expires at ${until.toISOString()}. If you did not expect this invitation, ignore this message.\n\n` +
-      `تمت دعوتك للانضمام إلى نظام Sham EPM. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
+      `تمت دعوتك للانضمام إلى نظام Sham ALM. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور، وسيُنشأ حسابك بالصلاحيات التي جهّزها لك المسؤول. ` +
       "الرابط يعمل مرة واحدة وينتهي في الموعد المذكور أعلاه. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.\n",
   }),
 };

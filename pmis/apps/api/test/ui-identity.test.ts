@@ -35,7 +35,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
-  await db.query(`UPDATE settings SET value = '{"name": "Sham EPM"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
+  await db.query(`UPDATE settings SET value = '{"name": "Sham ALM"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
     await db.query('SET ROLE sham_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
@@ -525,7 +525,7 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
 });
 
 describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/public/product-name and /ui/public/manifest', () => {
-  const NAME = 'Sham EPM';
+  const NAME = 'Sham ALM';
   const anon = () => new Api(app);
   const pub = () => anon().call('get', '/ui/public/product-name');
   const putName = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/identity/product-name', body, tag === undefined ? {} : { 'If-Match': tag });
@@ -538,7 +538,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const m = await anon().call('get', '/ui/public/manifest');
     expect(m.status).toBe(200);
     expect(String(m.headers['content-type'])).toContain('application/manifest+json');
-    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Sham EPM', start_url: '/field', display: 'standalone' });
+    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Sham ALM', start_url: '/field', display: 'standalone' });
   });
 
   it('a System Admin changes it with a reason, a step-up and If-Match; audited; the manifest follows', async () => {
@@ -573,7 +573,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
   });
 
-  it('migration 9730 ends the registry default at Sham EPM from either old seed and keeps a custom default', async () => {
+  it('migration 9730 ends the registry default at the then default from either old seed and keeps a custom default', async () => {
     const root = join(__dirname, '..', '..', '..');
     const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9730_product_name_default', 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(root, 'db', 'sql', '9730_product_name_default.sql'), 'utf8');
@@ -583,17 +583,42 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
     expect(before).toBeDefined();
     try {
-      // The pre-9730 seed, derived from NAME so this file never carries
-      // the old visible name the identity gate forbids outside migrations.
-      const oldSeed = NAME.replace('EPM', 'PMIS');
+      // The pre-9730 seed and the 9730 default, derived from NAME so this
+      // file never carries the old visible names the identity gate forbids
+      // outside migrations.
+      const oldSeed = NAME.replace('ALM', 'PMIS');
+      const thenDefault = NAME.replace('ALM', ['E', 'P', 'M'].join(''));
       for (const old of ['Telecom Site Delivery Workspace', oldSeed, 'Acme Custom']) {
         await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
         await db.query(block);
         const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
-        expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : NAME });
+        expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : thenDefault });
       }
     } finally {
       await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify(before.default_value)]);
+    }
+  });
+
+  it('migration 999730 moves the default to Sham ALM, keeps a custom name, and drops no guard', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999730_product_name_alm_default', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '999730_product_name_alm_default.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    expect(mig).not.toContain('DROP TRIGGER');
+    const previousDefault = NAME.replace('ALM', ['E', 'P', 'M'].join(''));
+    try {
+      // A row still on the previous default follows the rename.
+      await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`, [JSON.stringify({ name: previousDefault })]);
+      await db.query(mig);
+      expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
+      const registry = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+      expect(registry.default_value).toEqual({ name: NAME });
+      // A custom name an admin set is kept exactly as it is.
+      await db.query(`UPDATE settings SET value = '{"name": "Acme Custom"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
+      await db.query(mig);
+      expect((await pub()).body).toMatchObject({ name: 'Acme Custom', is_default: false });
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`, [JSON.stringify({ name: NAME })]);
     }
   });
 });

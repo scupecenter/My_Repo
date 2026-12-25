@@ -235,7 +235,7 @@ describe('excel gateway relations (item 9)', () => {
 describe('one engine, real cycle through the gateway (item 9/10)', () => {
   it('template cycle: build, protect, validate, reopen, fill, read back', async () => {
     const wb = createExcelWorkbook('templates');
-    wb.creator = 'Sham EPM';
+    wb.creator = 'Sham ALM';
     wb.title = 'TPL-TEST v1';
     const data = wb.addWorksheet('Data', { views: [{ state: 'frozen', ySplit: 1, xSplit: 1 }] });
     data.columns = [{ header: 'Site ID', key: 'site', width: 14 }, { header: 'المنطقة', key: 'region', width: 18 }];
@@ -299,7 +299,7 @@ describe('one engine, real cycle through the gateway (item 9/10)', () => {
     try {
       const filename = joinPath(dir, 'master.xlsx');
       const writer = streamExcelWorkbookWriter('master-layout', filename);
-      writer.creator = 'Sham EPM';
+      writer.creator = 'Sham ALM';
       const ws = writer.addWorksheet('Master', { views: [{ state: 'frozen', xSplit: 2, ySplit: 4 }] });
       for (let r = 1; r <= 500; r++) {
         const row = ws.getRow(r);
