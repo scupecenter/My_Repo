@@ -275,18 +275,24 @@ describe('negative: refused capability is 403 at every Ask door', () => {
   };
 
   it('POST /ask: no internal role, and an unregistered register, both 403 at entry', async () => {
-    for (const [roles, body] of [
-      [[], { question: 'How many sites are there?' }],
-      [INTERNAL, { question: 'Review this register', context: { surface: 'register', filters: { register_key: 'cement' } } }],
-      [INTERNAL, { question: 'Review this register', context: { surface: 'register' } }],
-    ] as [string[], Record<string, unknown>][]) {
+    // 'cement' is a well-formed dynamic custom register_key with no static
+    // entry: the registry-only pre-check defers it to the governance-loaded
+    // check, which refuses it fail-closed while the custom-register policy
+    // is not activated (the closed default below) -- so that one case reads
+    // roles + ai_cfg() only, still before scope/features/engine.
+    for (const [roles, body, reads] of [
+      [[], { question: 'How many sites are there?' }, 1],
+      [INTERNAL, { question: 'Review this register', context: { surface: 'register', filters: { register_key: 'cement' } } }, 2],
+      [INTERNAL, { question: 'Review this register', context: { surface: 'register' } }, 1],
+    ] as [string[], Record<string, unknown>, number][]) {
       const seen: string[] = [];
       const svc = new AskService(
-        rolesOnlyDb(roles, seen) as never, {} as never, {} as never, {} as never,
+        rolesOnlyDb(roles, seen, {}) as never, {} as never, {} as never, {} as never,
         {} as never, {} as never, {} as never, { write: async () => undefined } as never,
       );
       await expect403(svc.ask(auth, body));
-      expect(seen).toHaveLength(1); // roles only: no scope/features/engine query
+      expect(seen).toHaveLength(reads); // roles (+ ai_cfg for a custom key): no scope/features/engine query
+      if (reads === 2) expect(seen[1]).toContain('ai_cfg()');
     }
   });
 
@@ -299,11 +305,14 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       const reached = async () => { throw new Error('reader/model reached past the registry gate'); };
       const svc = new AiAskService(
         { visibleRecords: reached, askRecords: reached, openRecords: reached } as never,
-        { askSettings: reached, runFeature: reached } as never,
+        // Closed-default governance: a well-formed custom register_key
+        // ('cement') is deferred by the pre-check to this loaded check,
+        // which refuses it while the custom-register policy is inactive.
+        { askSettings: reached, runFeature: reached, governanceSettings: async () => normalizeGovernance(undefined) } as never,
         rolesOnlyDb(roles, seen) as never,
       );
       await expect403(svc.ask(auth, body));
-      expect(seen).toHaveLength(1);
+      expect(seen).toHaveLength(1); // roles only; governance via AiService
     }
   });
 
