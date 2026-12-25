@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import test from 'node:test';
-import { applyUpdate, canonical, claimSettings, decideMode, parseAirGappedBundle, pollOnce, pullFromFeed, sha256Hex, verifyManifest } from './updater.mjs';
+import { applyUpdate, canonical, claimSettings, configFromEnv, decideMode, parseAirGappedBundle, pollOnce, pullFromFeed, serveHost, sha256Hex, verifyManifest } from './updater.mjs';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const pub = publicKey.export({ type: 'spki', format: 'pem' });
@@ -182,4 +182,39 @@ test('host poll: screen settings + approval claimed from the API drive the apply
   const out = await pollOnce(host, { ...d, fetch: claim('manual_approve') });
   assert.equal(out.status, 'succeeded');
   assert.deepEqual(d.calls, ['backup', 'expand', 'apply', 'restart', 'health', 'contract']);
+});
+
+test('host link (from #4409/#4418, narrowed): loopback + token only, /check is pollOnce so screen mode off applies nothing', async () => {
+  assert.throws(() => serveHost(config({ reportToken: 'host-token' }), { host: '0.0.0.0', port: 0 }), /loopback-only/);
+  assert.throws(() => serveHost(config({ reportToken: '' }), { port: 0 }), /requires the host token/);
+  const claimOff = async (url) => String(url).endsWith('/updater/claim')
+    ? { ok: true, json: async () => ({ settings: { mode: 'off' } }) }
+    : { ok: false, status: 500, json: async () => ({}) };
+  const server = serveHost(
+    config({ apiUrl: 'https://pmis.example.test', reportToken: 'host-token', mode: 'off' }),
+    { port: 0, deps: { ...deps(), fetch: claimOff } });
+  try {
+    await new Promise((res) => server.once('listening', res));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    assert.equal((await fetch(`${base}/health`)).status, 200);
+    assert.equal((await fetch(`${base}/status`)).status, 401); // no token
+    assert.equal((await fetch(`${base}/status`, { headers: { 'x-updater-token': 'wrong-token!' } })).status, 401);
+    const auth = { 'x-updater-token': 'host-token' };
+    const st = await (await fetch(`${base}/status`, { headers: auth })).json();
+    assert.equal(st.currentVersion, '1.0.0');
+    const chk = await (await fetch(`${base}/check`, { method: 'POST', headers: auth })).json();
+    assert.equal(chk.status, 'off'); // claimed screen mode off: nothing applied
+    assert.equal((await fetch(`${base}/apply`, { method: 'POST', headers: auth })).status, 404); // no bypass
+  } finally {
+    await new Promise((res) => server.close(res));
+  }
+});
+
+test('host env overrides (from #4409/#4418): activation values from env file, empty never clobbers', () => {
+  const out = configFromEnv(
+    { UPDATER_API_URL: 'https://pmis.example.test', UPDATER_REPORT_TOKEN: 'host-token', UPDATER_MODE: '' },
+    { mode: 'check_only', apiUrl: 'https://old.example.test' });
+  assert.equal(out.apiUrl, 'https://pmis.example.test');
+  assert.equal(out.reportToken, 'host-token');
+  assert.equal(out.mode, 'check_only');
 });

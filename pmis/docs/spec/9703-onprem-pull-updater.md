@@ -63,3 +63,12 @@ the host, run `updater.mjs poll` under systemd (`sham-updater.timer`) or
 Docker (`docker-compose.updater.yml`); every poll claims the screen
 settings + approved version, a wrong/rotated token refuses the poll, and
 mode `off` (default) pulls and applies nothing.
+
+Optional immediate trigger (ported from duplicate carriers #4409/#4418,
+narrowed): `updater.mjs serve` binds loopback only (127.0.0.1:8791,
+non-loopback refused), requires the host token, and exposes `/health`,
+`/status` and `/check` where `/check` is one claim poll — screen
+mode/approval still govern applying; no apply/import bypass exists.
+Activation values may come from `UPDATER_API_URL` /
+`UPDATER_REPORT_TOKEN` / `UPDATER_FEED_URL` / `UPDATER_MODE` /
+`UPDATER_CURRENT_VERSION` environment overrides on the host.

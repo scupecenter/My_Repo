@@ -16,7 +16,8 @@
  *
  * Zero dependencies: Node >= 24 standard library only (Ed25519 via node:crypto).
  */
-import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createHash, createPublicKey, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
+import { createServer } from 'node:http';
 import { appendFile, mkdir, readFile, statfs, writeFile } from 'node:fs/promises';
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -554,9 +555,56 @@ export async function pollOnce(config, deps = {}) {
   return { status: record.state, version: manifest.version, decision, record };
 }
 
-export async function loadConfig(path) {
+/** Host-local environment overrides (ported from the duplicate carriers
+ * #4409/#4418 configFromEnv): Docker/systemd env files can carry the
+ * activation values without editing updater.config.json. Empty values
+ * never clobber the file; screen settings claimed via poll still win
+ * for mode/feed/window/key/approval. */
+export function configFromEnv(env = process.env, base = {}) {
+  const out = { ...base };
+  const map = { UPDATER_API_URL: 'apiUrl', UPDATER_REPORT_TOKEN: 'reportToken',
+    UPDATER_FEED_URL: 'feedUrl', UPDATER_MODE: 'mode', UPDATER_CURRENT_VERSION: 'currentVersion' };
+  for (const [envKey, key] of Object.entries(map)) {
+    if (typeof env[envKey] === 'string' && env[envKey] !== '') out[key] = env[envKey];
+  }
+  return out;
+}
+
+export async function loadConfig(path, env = process.env) {
   const raw = JSON.parse(await readFile(path, 'utf8'));
-  return { mode: 'off', requireBackup: true, allowAirgappedImport: false, autoRollback: true, channel: 'stable', ...raw };
+  return configFromEnv(env, { mode: 'off', requireBackup: true, allowAirgappedImport: false, autoRollback: true, channel: 'stable', ...raw });
+}
+
+/** Optional loopback host link (ported from the duplicate carriers
+ * #4409/#4418 serve(), narrowed): binds 127.0.0.1/::1 only, requires the
+ * host token (timing-safe), and its only action is POST /check =
+ * pollOnce, so screen mode/approval still decide whether anything
+ * applies — there is deliberately no /apply or /import bypass. The
+ * default remains pull-only via the systemd timer / Docker poll. */
+export function serveHost(config, { host = '127.0.0.1', port = 8791, token = config.reportToken, deps = {} } = {}) {
+  if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error(`updater host link is loopback-only; refusing to bind ${host}`);
+  if (!token) throw new Error('updater host link requires the host token (activation: rotate it in the updater screen, set reportToken/UPDATER_REPORT_TOKEN on the host)');
+  const server = createServer(async (req, res) => {
+    const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    try {
+      if (req.url === '/health' && req.method === 'GET') return send(200, { status: 'ok', service: 'updater-host' });
+      const given = String(req.headers['x-updater-token'] ?? req.headers.authorization ?? '').replace(/^Bearer\s+/i, '');
+      const ok = given.length === token.length && timingSafeEqual(Buffer.from(given), Buffer.from(token));
+      if (!ok) return send(401, { code: 'unauthorized' });
+      if (req.url === '/status' && req.method === 'GET') {
+        return send(200, { currentVersion: config.currentVersion ?? null, mode: config.mode ?? 'off', feedConfigured: Boolean(config.feedUrl) });
+      }
+      if (req.url === '/check' && req.method === 'POST') {
+        const out = await pollOnce(config, deps);
+        return send(200, { status: out.status, version: out.version ?? null, decision: out.decision ?? null });
+      }
+      return send(404, { code: 'not_found' });
+    } catch (e) {
+      return send(500, { code: 'internal_error', detail: String(e?.message ?? e).slice(0, 500) });
+    }
+  });
+  server.listen(port, host);
+  return server;
 }
 
 async function main(argv) {
@@ -577,13 +625,20 @@ async function main(argv) {
     const out = await pollOnce(config);
     console.log(JSON.stringify(out)); return 0;
   }
+  if (command === 'serve') {
+    const host = process.env.UPDATER_HOST_BIND ?? '127.0.0.1';
+    const port = Number(process.env.UPDATER_HOST_PORT ?? 8791);
+    serveHost(config, { host, port });
+    console.log(JSON.stringify({ event: 'updater.host_link', host, port }));
+    return 0; // the listening server keeps the process alive
+  }
   if (command === 'import') {
     if (!arg) throw new Error('usage: updater.mjs import <bundle-file>');
     const { manifest, pkg } = parseAirGappedBundle(await readFile(arg), config);
     const record = await applyUpdate({ config, manifest, pkg });
     console.log(JSON.stringify(record)); return 0;
   }
-  throw new Error('usage: updater.mjs status|poll|check|apply|import <bundle-file>');
+  throw new Error('usage: updater.mjs status|poll|serve|check|apply|import <bundle-file>');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -7,6 +7,11 @@ services:
     working_dir: /opt/sham/tools/updater
     environment:
       UPDATER_CONFIG: /etc/sham/updater.config.json
+      # Optional env activation (empty = use updater.config.json):
+      UPDATER_API_URL: "${UPDATER_API_URL:-}"
+      UPDATER_REPORT_TOKEN: "${UPDATER_REPORT_TOKEN:-}"
+    # Optional immediate trigger: command ["node","updater.mjs","serve"]
+    # plus loopback-only ports ["127.0.0.1:8791:8791"] (token required).
     volumes:
       - ../../tools/updater:/opt/sham/tools/updater:ro
       - ./updater.config.json:/etc/sham/updater.config.json:ro

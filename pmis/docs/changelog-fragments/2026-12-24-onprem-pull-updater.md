@@ -15,3 +15,5 @@
 - API: `GET/PUT /settings/updater`, `POST /settings/updater/approve`,
   `POST /settings/updater/import`, `POST /updater/report` (token hash).
 - Host link folded from #4409: host-token rotation (shown once) + host claim of screen settings/approval; `updater.mjs poll`; Outbox `processed_at` consumer.
+
+- Host link ported from duplicate carriers #4409/#4418 into sole carrier #4417: loopback-only token-guarded `serve` (`/health`, `/status`, `/check` = pollOnce, no apply bypass) plus `UPDATER_*` env activation overrides; see tools/updater/README.md.

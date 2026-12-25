@@ -66,3 +66,20 @@ dump and files snapshot and switches back automatically
 strictly increase and its `channel` must match the configured channel.
 Nothing inbound is opened: the service only pulls, or imports one file the
 customer admin hands it.
+
+## Optional loopback host link + env activation (ported from #4409/#4418)
+
+The screen-to-host link is the claim/report poll above. For an immediate
+on-host trigger, `node updater.mjs serve` additionally listens on
+**127.0.0.1:8791 only** (non-loopback binds are refused) and requires the
+host token (`x-updater-token` or `Authorization: Bearer`, timing-safe
+compare): `GET /health`, `GET /status`, and `POST /check`, where `/check`
+is exactly one `pollOnce` — the claimed screen mode/approval still decide
+whether anything applies. There is deliberately no `/apply` or `/import`
+endpoint. Activation values may also come from the host environment
+(systemd `EnvironmentFile` / Docker `env_file`) instead of the JSON file:
+`UPDATER_API_URL`, `UPDATER_REPORT_TOKEN`, `UPDATER_FEED_URL`,
+`UPDATER_MODE`, `UPDATER_CURRENT_VERSION` (empty values never override
+the file). In Docker, publish the link loopback-only
+(`127.0.0.1:8791:8791`) and switch the command to `serve` only if the
+immediate trigger is wanted; the default stays `poll`.
