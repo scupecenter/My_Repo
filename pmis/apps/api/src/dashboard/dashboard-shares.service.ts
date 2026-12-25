@@ -142,7 +142,7 @@ export class DashboardSharesService {
     const { reason: r, ...cfg } = parse(settingsBody, raw);
     const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
     return this.door(
-      Prisma.sql`SELECT admin_set_share_links(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS r`,
+      Prisma.sql`SELECT admin_save_share_links(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS r`,
     );
   }
 
