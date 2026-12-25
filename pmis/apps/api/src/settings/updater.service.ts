@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { assertNotRollback, reportTokenMatches, verifyManifest, verifyPackage, type UpdateManifest } from './updater-core';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -52,7 +52,7 @@ type Json = Record<string, unknown>;
 @Injectable()
 export class UpdaterService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
   ) {}
@@ -62,13 +62,13 @@ export class UpdaterService {
   }
 
   private async setting(key: string): Promise<unknown> {
-    const rows = await this.db.tx.$queryRaw<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
+    const rows = await this.door.rows<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
     return rows[0]?.value ?? null;
   }
 
   async state(): Promise<Json> {
     await this.requireAdmin();
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT updater_state() AS r`);
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT updater_state() AS r`);
     return rows[0]!.r;
   }
 
@@ -88,13 +88,13 @@ export class UpdaterService {
     if (b.auto_rollback !== undefined) entries.push(['updater.auto_rollback', b.auto_rollback]);
     if (b.health_url !== undefined) entries.push(['updater.health_url', b.health_url]);
     for (const [key, value] of entries) {
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+      await this.door.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     }
     return this.state();
   }
 
   private async record(kind: string, state: string, from: string | null, to: string, source: string, detail: string | null, why: string): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT updater_record(${kind}::text, ${state}::text, ${from}::text, ${to}::text, ${source}::text, ${detail}::text, ${why}::text) AS r`);
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT updater_record(${kind}::text, ${state}::text, ${from}::text, ${to}::text, ${source}::text, ${detail}::text, ${why}::text) AS r`);
     return rows[0]!.r;
   }
 
@@ -121,7 +121,7 @@ export class UpdaterService {
       const manifest = await this.verified(b.manifest, b.allow_downgrade_override === true);
       if (manifest.version !== b.version) throw problems.validation([{ path: '/version', code: 'invalid', message: 'The approved version must equal the signed manifest version.' }]);
     }
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_setting('updater.approved_version'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(b.version)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    await this.door.rows(Prisma.sql`SELECT admin_save_setting('updater.approved_version'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(b.version)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     const current = String((await this.setting('updater.current_version')) ?? '') || null;
     return this.record('approve', 'approved', current, b.version, 'pull', b.allow_downgrade_override ? 'customer-admin downgrade override' : null, b.reason);
   }
@@ -140,7 +140,7 @@ export class UpdaterService {
     }
     const current = String((await this.setting('updater.current_version')) ?? '') || null;
     const run = await this.record('import', 'approved', current, manifest.version, 'airgapped', 'signed bundle validated; host service applies it', b.reason);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_setting('updater.approved_version'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(manifest.version)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    await this.door.rows(Prisma.sql`SELECT admin_save_setting('updater.approved_version'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(manifest.version)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     return run;
   }
 
@@ -152,7 +152,7 @@ export class UpdaterService {
     const state = b.state ?? b.event.replace('updater.', '');
     const kind = state === 'rolled_back' ? 'rollback' : state === 'available' ? 'check' : 'apply';
     // The database door re-checks: System Admin or the updater_report job context.
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT set_config('app.job_name', 'updater_report', true)`);
+    await this.door.rows(Prisma.sql`SELECT set_config('app.job_name', 'updater_report', true)`);
     return this.record(kind, state, b.from_version ?? null, b.version, 'host_report', b.detail ?? null, 'host updater report');
   }
 }

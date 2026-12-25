@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { ClamdScanner } from '../documents/clamav';
 import { makeVault } from '../integrations/framework/secret-vault';
 import { parseEncKey } from '../common/totp';
@@ -61,7 +61,7 @@ type Json = Record<string, unknown>;
 @Injectable()
 export class SupportCentreService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly mail: MailService,
@@ -70,7 +70,7 @@ export class SupportCentreService {
   ) {}
 
   private async setting(key: string): Promise<unknown> {
-    const rows = await this.db.tx.$queryRaw<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
+    const rows = await this.door.rows<{ value: unknown }[]>(Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
     return rows[0]?.value ?? null;
   }
   private async str(key: string): Promise<string> { const v = await this.setting(key); return typeof v === 'string' ? v : ''; }
@@ -80,8 +80,8 @@ export class SupportCentreService {
   private vault() { return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey)); }
 
   async config_(): Promise<Json> {
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT support_break_glass_sweep()`);
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT support_centre_config() AS r`);
+    await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT support_centre_config() AS r`);
     return rows[0]!.r;
   }
 
@@ -105,21 +105,21 @@ export class SupportCentreService {
       ['support.break_glass_require_ticket_ref', b.break_glass_require_ticket_ref],
     ];
     for (const [key, value] of entries) {
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+      await this.door.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     }
     if (b.webhook_secret) {
       const envelope = this.vault().encrypt('support.webhook_secret', b.webhook_secret);
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT support_secret_set('support.webhook_secret'::text, ${envelope}::text)`);
+      await this.door.rows(Prisma.sql`SELECT support_secret_set('support.webhook_secret'::text, ${envelope}::text)`);
     }
     return this.adminSettings();
   }
 
   async adminSettings(): Promise<Json> {
     await this.requireAdmin();
-    const rows = await this.db.tx.$queryRaw<{ key: string; value: unknown }[]>(
+    const rows = await this.door.rows<{ key: string; value: unknown }[]>(
       Prisma.sql`SELECT key, value FROM settings WHERE key LIKE 'support.%'`);
     const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-    const secret = await this.db.tx.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT support_secret_get('support.webhook_secret'::text) AS v`);
+    const secret = await this.door.rows<{ v: string | null }[]>(Prisma.sql`SELECT support_secret_get('support.webhook_secret'::text) AS v`);
     return { settings, webhook_secret_set: Boolean(secret[0]?.v) };
   }
 
@@ -137,7 +137,7 @@ export class SupportCentreService {
     const patterns = Array.isArray(extra) ? extra : [];
     const include = b.include_diagnostics ?? ((await this.setting('support.include_diagnostics_default')) === true);
     const diagnostics = include ? redactDiagnostics(b.diagnostics ?? {}, patterns) : null;
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`
       SELECT support_ticket_create(${b.title}::text, ${redactText(b.body, patterns)}::text, ${b.category}::text, ${b.priority}::text,
         ${b.delivery_mode ?? null}::text, ${include}::boolean, ${diagnostics === null ? null : JSON.stringify(diagnostics)}::jsonb,
         ${b.reason ?? 'Support ticket opened'}::text) AS r`);
@@ -145,13 +145,13 @@ export class SupportCentreService {
   }
 
   async listTickets(): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT support_ticket_list(100) AS r`);
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT support_ticket_list(100) AS r`);
     return { items: rows[0]!.r };
   }
 
   async getTicket(id: string): Promise<Json> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT support_ticket_json(${id}::uuid) AS r`);
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`SELECT support_ticket_json(${id}::uuid) AS r`);
     return rows[0]!.r;
   }
 
@@ -180,7 +180,7 @@ export class SupportCentreService {
         scanState = 'unscanned';
       }
     }
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`
       SELECT support_ticket_attach(${id}::uuid, ${b.name}::text, ${b.content_type}::text, ${sha256Hex(content)}::text,
         ${scanState}::text, ${content}::bytea) AS r`);
     return rows[0]!.r;
@@ -198,7 +198,7 @@ export class SupportCentreService {
   }
 
   private async recordDelivery(ticketId: string, channel: string, ok: boolean, error: string | null): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`
       SELECT support_delivery_record(${ticketId}::uuid, ${channel}::text, ${ok}::boolean, ${error}::text) AS r`);
     return rows[0]!.r;
   }
@@ -220,7 +220,7 @@ export class SupportCentreService {
           });
         } else if (channel === 'webhook') {
           const url = assertWebhookUrl(await this.str('support.webhook_url'));
-          const envelopeRows = await this.db.tx.$queryRaw<{ v: string | null }[]>(Prisma.sql`SELECT support_secret_get('support.webhook_secret'::text) AS v`);
+          const envelopeRows = await this.door.rows<{ v: string | null }[]>(Prisma.sql`SELECT support_secret_get('support.webhook_secret'::text) AS v`);
           const envelope = envelopeRows[0]?.v;
           if (!envelope) throw new Error('support webhook secret is not set in the Secret Vault');
           const secret = this.vault().decrypt('support.webhook_secret', envelope);
@@ -247,7 +247,7 @@ export class SupportCentreService {
     const b = parse(z.object({ reason }).strict(), raw);
     const t = await this.getTicket(id);
     if (t.state === 'draft') {
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT support_ticket_transition(${id}::uuid, 'sent'::text, ${b.reason}::text) AS r`);
+      await this.door.rows(Prisma.sql`SELECT support_ticket_transition(${id}::uuid, 'sent'::text, ${b.reason}::text) AS r`);
     }
     return this.deliver(id);
   }
@@ -256,7 +256,7 @@ export class SupportCentreService {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     const b = parse(transitionBody, raw);
     if (b.to === 'sent') return this.send(id, { reason: b.reason });
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`
       SELECT support_ticket_transition(${id}::uuid, ${b.to}::text, ${b.reason}::text) AS r`);
     return rows[0]!.r;
   }
@@ -270,14 +270,14 @@ export class SupportCentreService {
   /** Break-glass over the existing 0291 delegation: gate (switch/TTL/ticket ref) -> grant -> record + event. */
   async breakGlass(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(breakGlassBody, raw);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT support_break_glass_sweep()`);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT support_break_glass_check(${b.hours}::int, ${b.ticket_ref ?? null}::text) AS r`);
+    await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
+    await this.door.rows(Prisma.sql`SELECT support_break_glass_check(${b.hours}::int, ${b.ticket_ref ?? null}::text) AS r`);
     const grant = await this.supportAccess.grant(auth, {
       to_user_id: b.to_user_id, rights: b.rights, hours: b.hours,
       reason: `[break-glass ${b.ticket_ref ?? 'no-ref'}] ${b.reason}`,
     }) as unknown as Json;
     const expires = String(grant.valid_to ?? new Date(Date.now() + b.hours * 3_600_000).toISOString());
-    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
+    const rows = await this.door.rows<{ r: Json }[]>(Prisma.sql`
       SELECT support_break_glass_open(${String(grant.id)}::uuid, ${b.ticket_ref ?? null}::text, ${expires}::timestamptz, ${b.reason}::text) AS r`);
     return { ...rows[0]!.r, grant };
   }
