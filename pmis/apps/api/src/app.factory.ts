@@ -98,6 +98,8 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
   }));
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
+  // 999686: the public share-link passcode form posts url-encoded to that one path only.
+  app.use(`/${API_PREFIX}/public/share`, urlencoded({ extended: false, limit: '16kb' }));
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   // ARCH46-24: the general JSON ceiling is the upload.json_max_kb setting read
   // per request (0 removes it). The verify hook keeps the exact bytes as

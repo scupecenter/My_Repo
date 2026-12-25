@@ -49,6 +49,9 @@ const BOOL_TRUE_EXEMPT = new Set([
   // (updater.mode=off, support.break_glass_enabled=false) default off.
   "updater.require_backup", "updater.auto_rollback",
   "support.break_glass_require_ticket_ref",
+  // Safety sub-switch (999686): a sensitive public target requires a passcode by default;
+  // it tightens the public surface, whose master switch share_links.public_enabled defaults false.
+  "share_links.passcode_required_sensitive",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }

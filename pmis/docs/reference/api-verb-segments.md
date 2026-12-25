@@ -85,7 +85,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `assign` | 1 | `POST /labels/:id/assign` |
 | `unassign` | 1 | `POST /labels/:id/unassign` |
 | `transfer` | 3 | `POST /exports/schedules/:id/transfer` |
-| `share` | 1 | `POST /connect/ask/threads/:id/share` |
+| `share` | 3 | `POST /connect/ask/threads/:id/share`, `GET /public/share/:token` and `POST /public/share/:token` (public share-link snapshot page and passcode submission, item 179) |
 | `invite` | 1 | `POST /settings/integrations/external/:kind/files/items/:itemId/invite` |
 | `subscribe` | 1 | `POST /me/push/subscribe` |
 | `unsubscribe` | 1 | `POST /me/push/unsubscribe` |
@@ -171,6 +171,15 @@ file-transfer segments of the doors it fronts, on its own resources:
 `GET /document-engine/exports/:id/download`) and `run` 26 -> 27
 (`POST /document-engine/schedules/:id/run`). The gate baseline was raised to
 the measured counts in the same change, as the gate prescribes.
+
+## Public share links additions (999686, 2026-12-25)
+
+Public share links (Master item 179) reuse the classified sharing segment on
+their own public resource: `share` 1 -> 3 (`GET /public/share/:token`, the
+read-only scrubbed snapshot page, and `POST /public/share/:token`, its
+passcode submission; public sharing is off by default and the token is stored
+only as a hash). The gate baseline was raised to the measured count in the
+same change, as the gate prescribes.
 
 ## QR labels additions (999685, 2026-12-25)
 
