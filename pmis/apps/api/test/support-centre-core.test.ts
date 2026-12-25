@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { assertAttachmentContent, assertWebhookUrl, containsEicar, redactDiagnostics, redactText, sniffAttachment, validateAttachment, webhookSignature } from '../src/settings/support-centre-core';
+import { assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sniffAttachment, ticketDeliveryPayload, validateAttachment, webhookSignature } from '../src/settings/support-centre-core';
 
 describe('support centre core (9704)', () => {
   it('acceptance: diagnostics are secret-redacted, including nested and extra patterns', () => {
@@ -39,5 +39,24 @@ describe('support centre core (9704)', () => {
     expect(() => assertAttachmentContent('application/json', Buffer.from('not json'))).toThrow(/JSON/);
     expect(containsEicar(Buffer.from('X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'))).toBe(true);
     expect(containsEicar(png)).toBe(false);
+  });
+  it('negative: attachment scan is fail-closed; unscanned/infected never stored', () => {
+  expect(attachmentScanState('clamd', { infected: false })).toBe('clean');
+  expect(() => attachmentScanState('off', { infected: false })).toThrow(/no scanner is configured/);
+  expect(() => attachmentScanState('clamd', null)).toThrow(/fail closed/);
+  expect(() => attachmentScanState('clamd', { infected: true })).toThrow(/failed the virus scan/);
+  });
+  it('negative: break-glass rights outside the allowlist (or empty allowlist) refuse', () => {
+  expect(() => assertBreakGlassRights(['templates.edit'], ['templates.edit'])).not.toThrow();
+  expect(() => assertBreakGlassRights(['admin.all'], ['templates.edit'])).toThrow(/allowlist/);
+  expect(() => assertBreakGlassRights(['templates.edit'], [])).toThrow(/allowlist/);
+  expect(() => assertBreakGlassRights(['templates.edit'], null)).toThrow(/allowlist/);
+  });
+  it('negative: delivery payload carries attachment bytes and refuses non-clean attachments', () => {
+  const clean = { name: 'a.txt', content_type: 'text/plain', size_bytes: 3, sha256: 'x'.repeat(64), scan_state: 'clean', content_base64: 'YWJj' };
+  const payload = ticketDeliveryPayload({ ref: 'TKT-2026-0001' }, [clean]) as { ticket: { attachments: typeof clean[] } };
+  expect(payload.ticket.attachments[0]!.content_base64).toBe('YWJj');
+  expect(() => ticketDeliveryPayload({}, [{ ...clean, scan_state: 'unscanned' }])).toThrow(/not virus-scan clean/);
+  expect(() => ticketDeliveryPayload({}, [{ ...clean, content_base64: '' }])).toThrow(/no content/);
   });
 });

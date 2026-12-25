@@ -12684,7 +12684,10 @@
     "state_succeeded": "Succeeded",
     "state_failed": "Failed",
     "state_rolled_back": "Rolled back",
-    "state_refused": "Refused"
+    "state_refused": "Refused",
+    "rotate_token": "Rotate host token",
+    "confirm_rotate": "Generate a new host token? The old token stops working immediately. The new token is shown once.",
+    "rotate_token_note": "Shown once — put it in the host updater config as reportToken:"
   },
   "supportcentre": {
     "title": "Support Centre",
@@ -12762,7 +12765,8 @@
     "set_max_attachment": "Max attachment (MB)",
     "set_break_glass_enabled": "Break-glass enabled",
     "set_break_glass_ttl": "Break-glass max TTL (hours)",
-    "set_break_glass_ref": "Break-glass requires a ticket reference"
+    "set_break_glass_ref": "Break-glass requires a ticket reference",
+    "set_break_glass_rights": "Break-glass allowed rights (comma-separated; empty refuses every grant)"
   },
   "supportaccess": {
     "title": "Support access",
@@ -18703,7 +18707,8 @@
     "default_folder": "Create default folders",
     "default_folder_ready": "Default folder ready",
     "folder_entity_name": "Project/record name",
-    "folder_register": "Register code",    "webhook_notification_url": "Public webhook notification URL (https)",
+    "folder_register": "Register code",
+    "webhook_notification_url": "Public webhook notification URL (https)",
     "secret_expires_at": "Secret expiry date",
     "deployment_mode": "Deployment",
     "sync_attendance": "Sync attendance",

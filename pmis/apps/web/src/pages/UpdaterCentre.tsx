@@ -1,7 +1,7 @@
 import { DownloadCloud } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useApproveUpdate, useImportUpdateBundle, useSaveUpdaterSettings, useUpdaterState } from '@/api/updater';
+import { useApproveUpdate, useImportUpdateBundle, useRotateHostToken, useSaveUpdaterSettings, useUpdaterState } from '@/api/updater';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -24,9 +24,10 @@ export function UpdaterSettings() {
   const toast = useToast();
   const ar = i18n.language === 'ar';
   const q = useUpdaterState();
-  const save = useSaveUpdaterSettings(); const approve = useApproveUpdate(); const importBundle = useImportUpdateBundle();
+  const save = useSaveUpdaterSettings(); const approve = useApproveUpdate(); const importBundle = useImportUpdateBundle(); const rotate = useRotateHostToken();
   const [draft, setDraft] = useState<Record<string, string | boolean> | null>(null);
-  const [pending, setPending] = useState<'save' | 'approve' | 'import' | null>(null);
+  const [pending, setPending] = useState<'save' | 'approve' | 'import' | 'rotate' | null>(null);
+  const [hostToken, setHostToken] = useState('');
   const [version, setVersion] = useState('');
   const [bundleText, setBundleText] = useState('');
   if (q.isError && (q.error as { status?: number }).status === 403) {
@@ -91,6 +92,8 @@ export function UpdaterSettings() {
           <textarea className="input mt-1 w-full" rows={4} dir="ltr" data-testid="updater-public-key" value={String(v.signing_public_key)} onChange={(e) => set('signing_public_key', e.target.value)} />
         </label>
         <p className="text-xs text-mute">{t(q.data.report_token_set ? 'updater.report_token_set' : 'updater.report_token_unset')}</p>
+        <button type="button" className="btn" data-testid="updater-rotate-token" onClick={() => setPending('rotate')}>{t('updater.rotate_token')}</button>
+        {hostToken && <p className="text-xs" data-testid="updater-host-token"><span className="text-mute">{t('updater.rotate_token_note')}</span> <code dir="ltr" className="break-all">{hostToken}</code></p>}
         <button type="button" className="btn btn-accent" data-testid="updater-save" disabled={!draft} onClick={() => setPending('save')}>{t('updater.save')}</button>
       </div>
 
@@ -127,6 +130,12 @@ export function UpdaterSettings() {
         <FormDialog open onClose={() => setPending(null)} testid="updater-dialog" title={t('updater.title')} busy={save.isPending} error={err(save)}
           onSubmit={(reason) => save.mutate(payload(reason), { onSuccess: () => { toast(t('settings.audited')); setPending(null); setDraft(null); } })}>
           <p className="text-sm text-mute">{t('updater.confirm_save')}</p>
+        </FormDialog>
+      )}
+      {pending === 'rotate' && (
+        <FormDialog open onClose={() => setPending(null)} testid="updater-dialog" title={t('updater.rotate_token')} busy={rotate.isPending} error={err(rotate)}
+          onSubmit={(reason) => rotate.mutate({ reason }, { onSuccess: (d) => { setHostToken(d.token); toast(t('settings.audited')); setPending(null); } })}>
+          <p className="text-sm text-mute">{t('updater.confirm_rotate')}</p>
         </FormDialog>
       )}
       {pending === 'approve' && (

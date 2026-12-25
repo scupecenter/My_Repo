@@ -29,3 +29,14 @@ updater_events Outbox and the Automation Tower intake; no private cron).
 The host report door accepts only the token whose SHA-256 hash is stored,
 under the `updater_report` job context; a bare no-actor database call is
 refused. Acceptance: 8 cases in `pmis/tools/updater/updater.test.mjs`.
+
+Host link (loser-diff fold, #4409 into this carrier #4417; #4411 is the same
+updater already carried here): `POST /settings/updater/host-token` rotates the
+host token (shown once, SHA-256 hash stored) and `POST /updater/claim` lets
+the host poll claim the screen settings + approved version with that token, so
+the screen is the source of truth and the host config carries only `apiUrl`,
+`reportToken` and host-local commands. `updater.mjs poll` (systemd/compose)
+claims, decides and applies; activation is the host-side step in
+`tools/updater/README.md`. `updater_events` rows are delivered to the
+Automation intake with the correct jsonb-subject signature and stamped
+`processed_at` on success; `updater_events_consume` retries the rest.

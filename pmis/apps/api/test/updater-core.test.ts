@@ -1,6 +1,6 @@
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { assertNonDestructive, assertNotRollback, canonical, compareVersions, reportTokenMatches, verifyManifest, verifyPackage } from '../src/settings/updater-core';
+import { assertNonDestructive, assertNotRollback, canonical, compareVersions, hostClaimSettings, reportTokenMatches, verifyManifest, verifyPackage } from '../src/settings/updater-core';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const pub = publicKey.export({ type: 'spki', format: 'pem' }) as string;
@@ -40,5 +40,10 @@ describe('on-prem pull updater core (9703)', () => {
     expect(reportTokenMatches('host-token', hash)).toBe(true);
     expect(reportTokenMatches('wrong', hash)).toBe(false);
     expect(reportTokenMatches('host-token', '')).toBe(false);
+  });
+  it('negative: host claim settings never carry the report token hash or unknown keys', () => {
+  const out = hostClaimSettings({ 'updater.mode': 'manual_approve', 'updater.approved_version': '2.0.0', 'updater.report_token_hash': 'a'.repeat(64), 'support.company_email': 'x@example.com' });
+  expect(out).toEqual({ mode: 'manual_approve', approved_version: '2.0.0' });
+  expect(JSON.stringify(out)).not.toContain('a'.repeat(64));
   });
 });

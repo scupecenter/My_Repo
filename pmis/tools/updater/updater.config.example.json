@@ -1,4 +1,5 @@
 {
+  "apiUrl": "http://127.0.0.1:3000/api/v1",
   "mode": "off",
   "feedUrl": "https://updates.example.com/manifest.json",
   "publicKeyPem": "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----\n",

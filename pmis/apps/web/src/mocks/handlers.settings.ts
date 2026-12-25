@@ -3094,6 +3094,12 @@ export const settingsHandlers = [
     Object.assign(updaterMock.settings, rest);
     return HttpResponse.json(updaterMockView());
   }),
+  http.post(`${B}/settings/updater/host-token`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const body = await request.json() as { reason?: string };
+    if (!body.reason) return HttpResponse.json({ code: 'validation_failed' }, { status: 422 });
+    return HttpResponse.json({ token: 'mock-host-token-shown-once', note: 'Shown once.' }, { status: 201 });
+  }),
   http.post(`${B}/settings/updater/approve`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ version?: string; reason?: string } & Record<string, unknown>>(request);

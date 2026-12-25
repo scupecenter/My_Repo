@@ -18,7 +18,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `apply` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
 | `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
-| `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
+| `claim` | 6 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
 | `accept` | 1 | `POST /messages/external/accept` |
 | `complete` | 1 | `POST /contract-lifecycle/:id/renewal/complete` |

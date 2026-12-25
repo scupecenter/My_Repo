@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -7,7 +8,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
-import { assertNotRollback, reportTokenMatches, verifyManifest, verifyPackage, type UpdateManifest } from './updater-core';
+import { assertNotRollback, hostClaimSettings, reportTokenMatches, verifyManifest, verifyPackage, type UpdateManifest } from './updater-core';
 
 const reason = z.string().trim().min(3).max(1000);
 const putBody = z.object({
@@ -68,6 +69,7 @@ export class UpdaterService {
 
   async state(): Promise<Json> {
     await this.requireAdmin();
+    await this.door.rows(Prisma.sql`SELECT updater_events_consume(100)`).catch(() => []);
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT updater_state() AS r`);
     return rows[0]!.r;
   }
@@ -142,6 +144,32 @@ export class UpdaterService {
     const run = await this.record('import', 'approved', current, manifest.version, 'airgapped', 'signed bundle validated; host service applies it', b.reason);
     await this.door.rows(Prisma.sql`SELECT admin_save_setting('updater.approved_version'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(manifest.version)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
     return run;
+  }
+
+  /** Rotate the host token (folded from #4409): generated here, shown once, stored only as SHA-256. */
+  async rotateHostToken(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.requireAdmin();
+    const b = parse(z.object({ reason }).strict(), raw);
+    await this.stepUp.require(auth);
+    const token = randomBytes(32).toString('hex');
+    const hash = createHash('sha256').update(token).digest('hex');
+    await this.door.rows(Prisma.sql`SELECT admin_save_setting('updater.report_token_hash'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(hash)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    return { token, note: 'Shown once. Put it in the updater host config as reportToken (with apiUrl), never in the database.' };
+  }
+
+  /**
+   * Host claim (folded from #4409): the host service polls with its token and
+   * receives the screen settings + approved version, so the screen is the one
+   * source of truth and the host config file carries only apiUrl + token +
+   * host-local commands. The token hash itself is never returned.
+   */
+  async hostClaim(token: string | undefined): Promise<Json> {
+    const stored = String((await this.setting('updater.report_token_hash')) ?? '');
+    if (!reportTokenMatches(token ?? '', stored)) throw problems.forbidden('action_forbidden', 'The updater host token does not match.');
+    const rows = await this.door.rows<{ key: string; value: unknown }>(
+      Prisma.sql`SELECT key, value FROM settings WHERE key LIKE 'updater.%'`);
+    const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    return { settings: hostClaimSettings(settings), claimed_at: new Date().toISOString() };
   }
 
   /** Host report: no session, the report token (hash compared) is the proof; rate of trust is one exact hash. */

@@ -14,7 +14,8 @@ import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
 import { SupportAccessService } from '../security/support-access.service';
 import {
-  assertAttachmentContent, assertWebhookUrl, containsEicar, redactDiagnostics, redactText, sha256Hex, validateAttachment, webhookSignature,
+  assertAttachmentContent, assertBreakGlassRights, assertWebhookUrl, attachmentScanState, containsEicar, redactDiagnostics, redactText, sha256Hex, ticketDeliveryPayload, validateAttachment, webhookSignature,
+  type DeliveryAttachment,
   DELIVERY_MODES, TICKET_CATEGORIES, TICKET_PRIORITIES,
 } from './support-centre-core';
 
@@ -30,7 +31,7 @@ const settingsBody = z.object({
   include_diagnostics_default: z.boolean(), max_attachment_mb: z.number().int().min(1).max(100),
   redact_extra_patterns: z.array(z.string().max(500)).max(50),
   break_glass_enabled: z.boolean(), break_glass_max_ttl_hours: z.number().int().min(1).max(168),
-  break_glass_require_ticket_ref: z.boolean(), reason,
+  break_glass_require_ticket_ref: z.boolean(), break_glass_allowed_rights: z.array(z.string().trim().min(1).max(64)).max(50).optional(), reason,
 }).strict();
 const ticketBody = z.object({
   title: z.string().trim().min(3).max(300), body: z.string().trim().min(3).max(20000),
@@ -81,6 +82,7 @@ export class SupportCentreService {
 
   async config_(): Promise<Json> {
     await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
+    await this.door.rows(Prisma.sql`SELECT support_events_consume(100)`).catch(() => []);
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT support_centre_config() AS r`);
     return rows[0]!.r;
   }
@@ -103,6 +105,7 @@ export class SupportCentreService {
       ['support.break_glass_enabled', b.break_glass_enabled],
       ['support.break_glass_max_ttl_hours', b.break_glass_max_ttl_hours],
       ['support.break_glass_require_ticket_ref', b.break_glass_require_ticket_ref],
+      ['support.break_glass_allowed_rights', b.break_glass_allowed_rights ?? []],
     ];
     for (const [key, value] of entries) {
       await this.door.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
@@ -166,24 +169,29 @@ export class SupportCentreService {
     if (containsEicar(content)) {
       throw problems.validation([{ path: '/attachment', code: 'infected', message: 'The attachment failed the virus scan (EICAR signature) and was not stored.' }]);
     }
-    let scanState = 'unscanned';
+    // Fail closed always (folded from #4418): no scanner, scanner down, or an
+    // infected verdict refuse the upload; 'unscanned' is never stored.
+    let verdict: { infected: boolean } | null = null;
     if (this.config.scan.mode === 'clamd') {
       const scanner = new ClamdScanner({ socket: this.config.scan.socket, host: this.config.scan.host, port: this.config.scan.port, timeoutMs: this.config.scan.timeoutMs });
-      try {
-        const verdict = await scanner.scan(content);
-        if (verdict.infected) {
-          throw problems.validation([{ path: '/attachment', code: 'infected', message: 'The attachment failed the virus scan and was not stored.' }]);
-        }
-        scanState = 'clean';
-      } catch {
-        if (this.config.scan.onFailure === 'fail_closed') throw new ProblemException(503, 'service_unavailable', { detail: 'The virus scanner is unavailable; the attachment was refused (fail closed).' });
-        scanState = 'unscanned';
-      }
+      try { verdict = await scanner.scan(content); } catch { verdict = null; }
+    }
+    let scanState: 'clean';
+    try { scanState = attachmentScanState(this.config.scan.mode, verdict); } catch (e) {
+      const msg = e instanceof Error ? e.message : 'The attachment was refused.';
+      if (verdict?.infected) throw problems.validation([{ path: '/attachment', code: 'infected', message: msg }]);
+      throw new ProblemException(503, 'service_unavailable', { detail: msg });
     }
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`
       SELECT support_ticket_attach(${id}::uuid, ${b.name}::text, ${b.content_type}::text, ${sha256Hex(content)}::text,
         ${scanState}::text, ${content}::bytea) AS r`);
     return rows[0]!.r;
+  }
+
+  /** Attachment bytes for delivery (webhook/file); same visibility gate as the ticket itself. */
+  private async attachmentsPayload(id: string): Promise<DeliveryAttachment[]> {
+    const rows = await this.door.rows<{ r: DeliveryAttachment[] }>(Prisma.sql`SELECT support_ticket_attachments_payload(${id}::uuid) AS r`);
+    return rows[0]?.r ?? [];
   }
 
   private ticketText(t: Json): string {
@@ -224,7 +232,7 @@ export class SupportCentreService {
           const envelope = envelopeRows[0]?.v;
           if (!envelope) throw new Error('support webhook secret is not set in the Secret Vault');
           const secret = this.vault().decrypt('support.webhook_secret', envelope);
-          const body = JSON.stringify({ event: 'support.ticket', ticket: t });
+          const body = JSON.stringify(ticketDeliveryPayload(t, await this.attachmentsPayload(id)));
           const r = await fetch(url, {
             method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
             headers: { 'content-type': 'application/json', 'x-support-signature': webhookSignature(secret, body), 'x-support-ticket': String(t.ref) },
@@ -239,7 +247,10 @@ export class SupportCentreService {
       }
     }
     const anySent = deliveries.some((d) => d.state === 'sent');
-    return { ticket: await this.getTicket(id), deliveries, file_fallback: !anySent || mode === 'airgapped_file' || mode === 'multi' };
+    // The mail engine is text-only: with attachments, email carries the manifest
+    // (name/size/sha256/scan) and the file fallback carries the bytes.
+    const hasAttachments = ((t.attachments as Json[] | undefined) ?? []).length > 0;
+    return { ticket: await this.getTicket(id), deliveries, file_fallback: !anySent || mode === 'airgapped_file' || mode === 'multi' || (hasAttachments && mode === 'email') };
   }
 
   /** Send = draft->sent transition + delivery. A failed delivery keeps the ticket sent with DLQ + file fallback. */
@@ -264,7 +275,8 @@ export class SupportCentreService {
   /** One air-gapped ticket file (JSON) — the fallback when email/webhook fail, and the airgapped_file delivery itself. */
   async ticketFile(id: string): Promise<{ filename: string; content: string }> {
     const t = await this.getTicket(id);
-    return { filename: `${String(t.ref)}.json`, content: JSON.stringify({ ticket: t, exported_at: new Date().toISOString() }, null, 2) };
+    const payload = ticketDeliveryPayload(t, await this.attachmentsPayload(id));
+    return { filename: `${String(t.ref)}.json`, content: JSON.stringify({ ...payload, exported_at: new Date().toISOString() }, null, 2) };
   }
 
   /** Break-glass over the existing 0291 delegation: gate (switch/TTL/ticket ref) -> grant -> record + event. */
@@ -272,13 +284,23 @@ export class SupportCentreService {
     const b = parse(breakGlassBody, raw);
     await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
     await this.door.rows(Prisma.sql`SELECT support_break_glass_check(${b.hours}::int, ${b.ticket_ref ?? null}::text) AS r`);
+    try { assertBreakGlassRights(b.rights, await this.setting('support.break_glass_allowed_rights')); } catch (e) {
+      throw problems.validation([{ path: '/rights', code: 'not_allowed', message: e instanceof Error ? e.message : 'Right is not allowed.' }]);
+    }
     const grant = await this.supportAccess.grant(auth, {
       to_user_id: b.to_user_id, rights: b.rights, hours: b.hours,
       reason: `[break-glass ${b.ticket_ref ?? 'no-ref'}] ${b.reason}`,
     }) as unknown as Json;
     const expires = String(grant.valid_to ?? new Date(Date.now() + b.hours * 3_600_000).toISOString());
-    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`
-      SELECT support_break_glass_open(${String(grant.id)}::uuid, ${b.ticket_ref ?? null}::text, ${expires}::timestamptz, ${b.reason}::text) AS r`);
-    return { ...rows[0]!.r, grant };
+    try {
+      const rows = await this.door.rows<{ r: Json }>(Prisma.sql`
+        SELECT support_break_glass_open(${String(grant.id)}::uuid, ${b.ticket_ref ?? null}::text, ${expires}::timestamptz, ${b.reason}::text) AS r`);
+      return { ...rows[0]!.r, grant };
+    } catch (e) {
+      // Atomicity: a grant whose break-glass record failed must not stay live
+      // unrecorded; revoke it before surfacing the failure.
+      await this.supportAccess.revoke(auth, String(grant.id), { reason: `[break-glass] record failed, grant revoked: ${b.reason}` }).catch(() => undefined);
+      throw e;
+    }
   }
 }

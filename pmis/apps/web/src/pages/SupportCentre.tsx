@@ -78,6 +78,7 @@ export function SupportCentre() {
             break_glass_enabled: Boolean(sv('break_glass_enabled', false)),
             break_glass_max_ttl_hours: Number(sv('break_glass_max_ttl_hours', 24)),
             break_glass_require_ticket_ref: Boolean(sv('break_glass_require_ticket_ref', true)),
+            break_glass_allowed_rights: String(sv('break_glass_allowed_rights', '')).split(',').map((x) => x.trim()).filter(Boolean),
             reason,
           });
 
@@ -215,6 +216,11 @@ export function SupportCentre() {
             <input type="number" min={1} max={168} className="input ms-2 w-24" data-testid="support-set-break-glass-ttl" value={Number(sv('break_glass_max_ttl_hours', 24))} onChange={(e) => setSv('break_glass_max_ttl_hours', Number(e.target.value))} />
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" data-testid="support-set-break-glass-ref" checked={Boolean(sv('break_glass_require_ticket_ref', true))} onChange={(e) => setSv('break_glass_require_ticket_ref', e.target.checked)} />{t('supportcentre.set_break_glass_ref')}</label>
+          <label className="block">{t('supportcentre.set_break_glass_rights')}
+            <input className="input ms-2 w-96 max-w-full" data-testid="support-set-break-glass-rights" dir="ltr" placeholder="templates.edit, sites.view"
+              value={Array.isArray(sv('break_glass_allowed_rights', [])) ? (sv('break_glass_allowed_rights', []) as string[]).join(', ') : String(sv('break_glass_allowed_rights', ''))}
+              onChange={(e) => setSv('break_glass_allowed_rights', e.target.value)} />
+          </label>
           <button type="button" className="btn btn-accent" data-testid="support-settings-save" disabled={!draft} onClick={() => setPending({ kind: 'save' })}>{t('supportcentre.save_settings')}</button>
         </div>
       )}

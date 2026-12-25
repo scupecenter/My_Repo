@@ -26,3 +26,15 @@ parallel system: `support.break_glass_enabled=false` by default, TTL capped
 by `support.break_glass_max_ttl_hours`, ticket reference required by
 default, the gate is checked in the database before the grant, expiry and
 revoke close it, and `support.access_opened/expired/revoked` are audited.
+
+Loser-diff fold (#4418 into this carrier #4417): attachment virus scanning is
+fail-closed always (no scanner / scanner down / infected refuse the upload;
+`unscanned` is never stored, enforced in the API and the database door);
+break-glass rights must be in `support.break_glass_allowed_rights` (empty
+refuses every grant) and a grant whose break-glass record fails is revoked
+before the failure surfaces (no live unrecorded grant). Delivered tickets
+carry their attachments: webhook and air-gapped file include attachment
+bytes (`content_base64`, clean-scan only); email carries the manifest and the
+file fallback carries the bytes. `support_events` rows are delivered to the
+Automation intake with the correct jsonb-subject signature and stamped
+`processed_at` on success; `support_events_consume` retries the rest.

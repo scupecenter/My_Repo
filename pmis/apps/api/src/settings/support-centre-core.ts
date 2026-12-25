@@ -118,6 +118,44 @@ export function assertAttachmentContent(contentType: string, buf: Buffer): void 
   }
 }
 
+/**
+ * Fail-closed attachment scan verdict (folded from #4418): a support
+ * attachment is stored only with a clean ClamAV verdict. No scanner
+ * configured, scanner unavailable, or an infected verdict all refuse the
+ * upload; 'unscanned' is never stored, whatever SCAN_FAILURE says elsewhere.
+ */
+export function attachmentScanState(mode: string, verdict: { infected: boolean } | null): 'clean' {
+  if (mode !== 'clamd') throw new Error('virus scanning is required but no scanner is configured (MALWARE_SCAN=clamd); the attachment was not stored');
+  if (verdict === null) throw new Error('the virus scanner is unavailable; the attachment was not stored (fail closed)');
+  if (verdict.infected) throw new Error('the attachment failed the virus scan and was not stored');
+  return 'clean';
+}
+
+/** Break-glass rights allowlist (folded from #4418): empty allowlist refuses every right. */
+export function assertBreakGlassRights(rights: string[], allowed: unknown): void {
+  const list = Array.isArray(allowed) ? allowed.filter((r): r is string => typeof r === 'string') : [];
+  for (const r of rights) {
+    if (!list.includes(r)) throw new Error(`right ${r} is not in the break-glass allowlist (support.break_glass_allowed_rights)`);
+  }
+}
+
+export interface DeliveryAttachment {
+  name: string; content_type: string; size_bytes: number; sha256: string; scan_state: string; content_base64: string;
+}
+
+/**
+ * The delivered ticket payload (webhook + air-gapped file): attachments travel
+ * with their bytes, and a non-clean attachment refuses the whole delivery
+ * instead of being silently dropped or sent unscanned.
+ */
+export function ticketDeliveryPayload(ticket: Record<string, unknown>, attachments: DeliveryAttachment[]): Record<string, unknown> {
+  for (const a of attachments) {
+    if (a.scan_state !== 'clean') throw new Error(`attachment ${a.name} is not virus-scan clean (${a.scan_state}); delivery refused`);
+    if (!a.content_base64) throw new Error(`attachment ${a.name} has no content to deliver; delivery refused`);
+  }
+  return { event: 'support.ticket', ticket: { ...ticket, attachments } };
+}
+
 const EICAR = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
 /** The EICAR test signature is always refused, scanner or no scanner. */
 export function containsEicar(buf: Buffer): boolean {

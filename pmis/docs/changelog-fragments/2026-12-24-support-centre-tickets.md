@@ -14,3 +14,4 @@
   support.access_opened/expired/revoked via the support_events Outbox and the
   Automation Tower intake (no private cron).
 - support.* settings-engine keys; contact details from settings, no hardcode.
+- Folded from #4418: fail-closed attachment scanning, break-glass rights allowlist + revoke-on-record-failure, attachments delivered with the ticket, Outbox `processed_at` consumer.

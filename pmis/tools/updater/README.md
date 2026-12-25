@@ -33,14 +33,20 @@ A downgrade is refused unless the customer admin explicitly sets
 
 ## Install
 
-Copy `updater.config.example.json` to `updater.config.json` on the host, fill
-in the signing public key, feed URL, commands for your deployment
-(backup/expand/apply/restart/health/contract/restore as argv arrays, no shell),
-then run under systemd (`sham-updater.service` + timer) or Docker
-(`docker-compose.updater.yml`). Settings in Administration > Settings > Data >
-On-prem updater mirror the same values (`updater.mode`, `updater.feed_url`,
-`updater.maintenance_window`, `updater.require_backup`,
-`updater.allow_airgapped_import`); mode is `off` by default.
+Activation (host-side, outside the API security boundary — the API never
+touches the host): 1) In Administration > Settings > Data > On-prem updater,
+set mode/feed/window/signing key and press **Rotate host token** (shown once;
+only its SHA-256 hash is stored). 2) On the host, copy
+`updater.config.example.json` to `updater.config.json` and fill only the
+host-local values: `apiUrl`, `reportToken` (the token from step 1), install
+paths and commands for your deployment (backup/expand/apply/restart/health/
+contract/restore as argv arrays, no shell). 3) Run `node updater.mjs poll`
+under systemd (`sham-updater.service` + timer) or Docker
+(`docker-compose.updater.yml`). Every poll claims the screen settings +
+approved version from the API (`POST /updater/claim`, host-token proof), so
+mode/feed/window/key/approval changes in the screen reach the host with no
+manual config edit; a wrong or rotated token refuses the poll. Mode is `off`
+by default and nothing is pulled or applied while off.
 
 Tests: `node --test tools/updater/updater.test.mjs`.
 

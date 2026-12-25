@@ -12684,7 +12684,10 @@
     "state_succeeded": "نجح",
     "state_failed": "فشل",
     "state_rolled_back": "تم التراجع",
-    "state_refused": "مرفوض"
+    "state_refused": "مرفوض",
+    "rotate_token": "تدوير رمز المضيف",
+    "confirm_rotate": "إنشاء رمز مضيف جديد؟ يتوقف الرمز القديم فورًا، ويُعرض الرمز الجديد مرة واحدة.",
+    "rotate_token_note": "يُعرض مرة واحدة — ضعه في إعدادات محدّث المضيف باسم reportToken:"
   },
   "supportcentre": {
     "title": "مركز الدعم",
@@ -12762,7 +12765,8 @@
     "set_max_attachment": "أقصى مرفق (MB)",
     "set_break_glass_enabled": "تفعيل الوصول المؤقت",
     "set_break_glass_ttl": "أقصى مدة وصول مؤقت (ساعات)",
-    "set_break_glass_ref": "الوصول المؤقت يشترط مرجع تذكرة"
+    "set_break_glass_ref": "الوصول المؤقت يشترط مرجع تذكرة",
+    "set_break_glass_rights": "حقوق الوصول المؤقت المسموحة (مفصولة بفواصل؛ الفراغ يرفض كل منح)"
   },
   "supportaccess": {
     "title": "وصول الدعم",
@@ -18703,7 +18707,8 @@
     "default_folder": "إنشاء المجلدات الافتراضية",
     "default_folder_ready": "المجلد الافتراضي جاهز",
     "folder_entity_name": "اسم المشروع/السجل",
-    "folder_register": "رمز السجل",    "webhook_notification_url": "رابط إشعارات webhook العام (https)",
+    "folder_register": "رمز السجل",
+    "webhook_notification_url": "رابط إشعارات webhook العام (https)",
     "secret_expires_at": "تاريخ انتهاء السر",
     "deployment_mode": "النشر",
     "sync_attendance": "مزامنة الحضور",

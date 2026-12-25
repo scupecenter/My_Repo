@@ -130,6 +130,7 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('support.redact_extra_patterns', '[]'::jsonb, 'Extra regex patterns redacted from diagnostics before preview/send.', now()),
   ('support.break_glass_enabled', 'false'::jsonb, 'Temporary break-glass support access switch. Off by default.', now()),
   ('support.break_glass_max_ttl_hours', '24'::jsonb, 'Maximum break-glass TTL in hours (default 24).', now()),
+  ('support.break_glass_allowed_rights', '[]'::jsonb, 'Rights a break-glass grant may carry (allowlist, folded from #4418). Empty refuses every break-glass grant.', now()),
   ('support.break_glass_require_ticket_ref', 'true'::jsonb, 'A break-glass grant requires a support ticket reference.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -151,6 +152,7 @@ INSERT INTO public.settings_registry
   ('support.redact_extra_patterns', 'support', 'array', '[]'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Extra regex patterns redacted from diagnostics before preview/send.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"array","section":"security/support-centre","label_en":"support.redact_extra_patterns","label_ar":"support.redact_extra_patterns"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.break_glass_enabled', 'support', 'bool', 'false'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Temporary break-glass support access switch. Off by default.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"security/support-centre","label_en":"support.break_glass_enabled","label_ar":"support.break_glass_enabled"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.break_glass_max_ttl_hours', 'support', 'int', '24'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Maximum break-glass TTL in hours (default 24).', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"int","section":"security/support-centre","label_en":"support.break_glass_max_ttl_hours","label_ar":"support.break_glass_max_ttl_hours"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
+  ('support.break_glass_allowed_rights', 'support', 'array', '[]'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'Rights a break-glass grant may carry (allowlist). Empty refuses every break-glass grant.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"array","section":"security/support-centre","label_en":"support.break_glass_allowed_rights","label_ar":"support.break_glass_allowed_rights"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb),
   ('support.break_glass_require_ticket_ref', 'support', 'bool', 'true'::jsonb, 'admin_save_setting', '/admin/settings/security/support-centre', 'A break-glass grant requires a support ticket reference.', 'settings registry support key (9704)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"security/support-centre","label_en":"support.break_glass_require_ticket_ref","label_ar":"support.break_glass_require_ticket_ref"}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/support-centre","en":"Support Centre","ar":"مركز الدعم"},{"surface":"api","route":"support-centre","en":"Support tickets and break-glass","ar":"تذاكر الدعم والوصول المؤقت"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
@@ -176,15 +178,44 @@ END $$;
 CREATE OR REPLACE FUNCTION public.support_emit(p_event text, p_ticket uuid, p_payload jsonb) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_dedupe text := p_event || ':' || coalesce(p_ticket::text, md5(p_payload::text)) || ':' || extract(epoch FROM clock_timestamp())::bigint::text || ':' || substr(md5(random()::text), 1, 8);
+  v_id bigint;
 BEGIN
   INSERT INTO public.support_events (event, ticket_id, payload, dedupe_key) VALUES (p_event, p_ticket, coalesce(p_payload, '{}'::jsonb), v_dedupe)
-  ON CONFLICT (dedupe_key) DO NOTHING;
-  IF to_regprocedure('public.automation_emit_event(text,text,text,text)') IS NOT NULL THEN
+  ON CONFLICT (dedupe_key) DO NOTHING RETURNING id INTO v_id;
+  -- Deliver to the one Automation intake now (correct jsonb-subject signature;
+  -- event codes are underscore form there); success marks the Outbox row
+  -- processed, failure leaves it for support_events_consume to retry.
+  IF v_id IS NOT NULL AND to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
     BEGIN
-      PERFORM public.automation_emit_event('support', p_event, coalesce(p_ticket::text, p_event), v_dedupe);
-    EXCEPTION WHEN OTHERS THEN NULL;
+      PERFORM public.automation_emit_event('support', replace(p_event, '.', '_'),
+        coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('ticket_id', p_ticket, 'event', p_event), v_dedupe);
+      UPDATE public.support_events SET processed_at = now(), attempts = attempts + 1 WHERE id = v_id;
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.support_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = v_id;
     END;
   END IF;
+END $$;
+
+-- Outbox consumer: retry unprocessed support_events into the Automation
+-- intake and stamp processed_at only on success (attempts/last_error on
+-- failure). Called opportunistically by the API on config read; no cron.
+CREATE OR REPLACE FUNCTION public.support_events_consume(p_limit int) RETURNS int
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r record; n int := 0;
+BEGIN
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NULL THEN RETURN 0; END IF;
+  FOR r IN SELECT * FROM public.support_events WHERE processed_at IS NULL ORDER BY id
+           LIMIT least(greatest(coalesce(p_limit, 100), 1), 500) FOR UPDATE SKIP LOCKED LOOP
+    BEGIN
+      PERFORM public.automation_emit_event('support', replace(r.event, '.', '_'),
+        r.payload || jsonb_build_object('ticket_id', r.ticket_id, 'event', r.event), r.dedupe_key);
+      UPDATE public.support_events SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = r.id;
+      n := n + 1;
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.support_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = r.id;
+    END;
+  END LOOP;
+  RETURN n;
 END $$;
 
 -- Public-to-the-caller config: contact details from settings, switches, and
@@ -268,10 +299,28 @@ BEGIN
   IF octet_length(p_content) > v_max * 1024 * 1024 THEN
     PERFORM public.wfe_err1('/attachment', 'invalid', 'The attachment exceeds support.max_attachment_mb.');
   END IF;
-  IF p_scan_state = 'infected' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The attachment failed the virus scan and was refused.')); END IF;
+  IF p_scan_state <> 'clean' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a virus-scan-clean attachment is stored; unscanned/infected attachments are refused (fail closed).')); END IF;
   INSERT INTO public.support_ticket_attachments (ticket_id, name, content_type, size_bytes, sha256, scan_state, content)
   VALUES (p_ticket, p_name, p_content_type, octet_length(p_content), p_sha256, p_scan_state, p_content) RETURNING id INTO v_id;
   RETURN jsonb_build_object('id', v_id, 'ticket_id', p_ticket, 'name', p_name, 'scan_state', p_scan_state);
+END $$;
+
+-- Attachment bytes for delivery (webhook/air-gapped file): same visibility
+-- gate as support_ticket_json; content travels base64 so a delivered ticket
+-- actually carries its attachments.
+CREATE OR REPLACE FUNCTION public.support_ticket_attachments_payload(p_ticket uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE t public.support_tickets%ROWTYPE;
+BEGIN
+  SELECT * INTO t FROM public.support_tickets WHERE id = p_ticket;
+  IF t.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT (coalesce(public.app_actor_is_system_admin(), false) OR t.reporter_id = public.app_actor()) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This ticket is not visible to you.'));
+  END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'content_type', a.content_type,
+      'size_bytes', a.size_bytes, 'sha256', a.sha256, 'scan_state', a.scan_state,
+      'content_base64', encode(a.content, 'base64')) ORDER BY a.created_at)
+    FROM public.support_ticket_attachments a WHERE a.ticket_id = t.id), '[]'::jsonb);
 END $$;
 
 -- State machine: draft->sent->acknowledged->in_progress->resolved->closed,
@@ -402,7 +451,7 @@ DO $$ DECLARE f text; BEGIN
     'public.support_setting(text)', 'public.support_actor_may_open()', 'public.support_emit(text, uuid, jsonb)',
     'public.support_centre_config()', 'public.support_ticket_json(uuid)',
     'public.support_ticket_create(text, text, text, text, text, boolean, jsonb, text)',
-    'public.support_ticket_attach(uuid, text, text, text, text, bytea)',
+    'public.support_ticket_attach(uuid, text, text, text, text, bytea)', 'public.support_ticket_attachments_payload(uuid)', 'public.support_events_consume(int)',
     'public.support_ticket_transition(uuid, text, text)', 'public.support_ticket_list(int)',
     'public.support_delivery_record(uuid, text, boolean, text)',
     'public.support_break_glass_check(int, text)', 'public.support_break_glass_open(uuid, text, timestamptz, text)',

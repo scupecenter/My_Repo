@@ -14,3 +14,4 @@
   private cron): `updater.available/started/succeeded/failed/rolled_back`.
 - API: `GET/PUT /settings/updater`, `POST /settings/updater/approve`,
   `POST /settings/updater/import`, `POST /updater/report` (token hash).
+- Host link folded from #4409: host-token rotation (shown once) + host claim of screen settings/approval; `updater.mjs poll`; Outbox `processed_at` consumer.

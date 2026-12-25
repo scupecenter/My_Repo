@@ -75,6 +75,18 @@ export function reportTokenMatches(token: string, storedHash: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Settings the host service may claim (folded from #4409 host claim): screen values only, never the report token hash. */
+export const HOST_CLAIM_KEYS = [
+  'updater.mode', 'updater.feed_url', 'updater.maintenance_window', 'updater.require_backup',
+  'updater.allow_airgapped_import', 'updater.signing_public_key', 'updater.channel',
+  'updater.auto_rollback', 'updater.health_url', 'updater.approved_version', 'updater.current_version',
+] as const;
+export function hostClaimSettings(settings: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of HOST_CLAIM_KEYS) if (k in settings) out[k.replace('updater.', '')] = settings[k];
+  return out;
+}
+
 /** Destructive SQL is refused outside the contract phase (expand/migrate stay backward compatible). */
 export function assertNonDestructive(sql: string, phase: string): void {
   if (phase === 'contract') return;

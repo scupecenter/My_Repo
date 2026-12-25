@@ -32723,6 +32723,47 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/host-token:
+    post:
+      tags: [settings]
+      operationId: rotateUpdaterHostToken
+      summary: Rotate the host updater token, shown once (System Admin, reason, step-up) (0.15.97031)
+      description: Generates the host token in the API, stores only its SHA-256 hash (updater.report_token_hash) and returns the token once for the host config. The old token stops working immediately.
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '201':
+          description: The new host token, shown once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostToken'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /updater/claim:
+    post:
+      tags: [settings]
+      operationId: claimUpdaterSettings
+      summary: Host updater claims screen settings + approved version (host-token proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time. Returns mode/feed/window/signing key/channel/approved version from the screen settings; the token hash itself is never returned. A wrong or rotated token is 403.
+      x-db-path: updater_state
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      responses:
+        '200':
+          description: The claimed host settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostClaim'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /updater/report:
     post:
       tags: [settings]
@@ -90635,6 +90676,20 @@ components:
         from_version: { type: [string, 'null'] }
         state: { type: string, enum: [available, started, succeeded, failed, rolled_back] }
         detail: { type: [string, 'null'] }
+    UpdaterHostToken:
+      type: object
+      description: '0.15.97031. The rotated host token, shown once; only its SHA-256 hash is stored.'
+      required: [token, note]
+      properties:
+        token: { type: string }
+        note: { type: string }
+    UpdaterHostClaim:
+      type: object
+      description: '0.15.97031. Screen settings claimed by the host updater; never the token hash.'
+      required: [settings, claimed_at]
+      properties:
+        settings: { type: object, additionalProperties: true }
+        claimed_at: { type: string, format: date-time }
     SupportCentreConfig:
       type: object
       description: '0.15.9704. Contact details from support.* settings only, switches, and whether this caller may open a ticket.'
@@ -90681,6 +90736,7 @@ components:
             break_glass_enabled: {type: boolean, description: false by default.}
             break_glass_max_ttl_hours: {type: integer, minimum: 1, maximum: 168, description: Default 24.}
             break_glass_require_ticket_ref: {type: boolean, description: Default true.}
+            break_glass_allowed_rights: {type: array, items: {type: string}, description: 'Break-glass rights allowlist; empty refuses every grant.'}
     SupportDiagnosticsInput:
       type: object
       required: [diagnostics]

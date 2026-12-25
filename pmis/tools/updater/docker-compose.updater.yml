@@ -12,7 +12,7 @@ services:
       - ./updater.config.json:/etc/sham/updater.config.json:ro
       - updater-state:/var/lib/sham-updater
       - updater-logs:/var/log/sham-updater
-    command: ["node", "updater.mjs", "apply"]
+    command: ["node", "updater.mjs", "poll"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

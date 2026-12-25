@@ -35,7 +35,7 @@ export const BASELINE = {
   bypass: 1,
   cancel: 6,
   check: 1,
-  claim: 5,
+  claim: 6,
   close: 1,
   commit: 1,
   compare: 4,

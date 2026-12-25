@@ -1743,6 +1743,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/updater'],
   ['post', '/settings/updater/approve'],
   ['post', '/settings/updater/import'],
+  ['post', '/settings/updater/host-token'],
+  ['post', '/updater/claim'],
   ['post', '/updater/report'],
   ['get', '/support-centre/config'],
   ['get', '/settings/support-centre'],

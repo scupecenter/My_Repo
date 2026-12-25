@@ -28,6 +28,13 @@ export const useApproveUpdate = () => {
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 };
+export const useRotateHostToken = () => {
+  const qc = useQueryClient();
+  return useMutation<{ token: string; note: string }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/updater/host-token', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+};
 export const useImportUpdateBundle = () => {
   const qc = useQueryClient();
   return useMutation<UpdaterRun, ApiError, { manifest: Record<string, unknown>; package_base64: string; reason: string }>({

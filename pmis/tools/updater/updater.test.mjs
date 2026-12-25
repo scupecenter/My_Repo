@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import test from 'node:test';
-import { applyUpdate, canonical, decideMode, parseAirGappedBundle, pullFromFeed, sha256Hex, verifyManifest } from './updater.mjs';
+import { applyUpdate, canonical, claimSettings, decideMode, parseAirGappedBundle, pollOnce, pullFromFeed, sha256Hex, verifyManifest } from './updater.mjs';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const pub = publicKey.export({ type: 'spki', format: 'pem' });
@@ -143,4 +143,28 @@ test('acceptance 8: staged apply backs up, switches current, contracts after hea
     () => applyUpdate({ config: { ...cfg, installDir: root2 }, manifest: m, pkg: artifact, deps: d2 }),
     /unhealthy/);
   assert.equal(readFileSync(join(root2, 'current', 'app.txt'), 'utf8'), 'v1');
+});
+
+test('negative: host claim refused (wrong token) and unconfigured host stop the poll', async () => {
+  const refused = async () => ({ ok: false, status: 403, json: async () => ({}) });
+  await assert.rejects(() => claimSettings(config({ apiUrl: 'https://pmis.example.test', reportToken: 'wrong' }), { fetch: refused }), /host claim refused/);
+  await assert.rejects(() => claimSettings(config({ reportToken: 'x' }), { fetch: refused }), /apiUrl is not configured/);
+  await assert.rejects(() => claimSettings(config({ apiUrl: 'https://pmis.example.test' }), { fetch: refused }), /reportToken is not configured/);
+});
+
+test('host poll: screen settings + approval claimed from the API drive the apply; mode off applies nothing', async () => {
+  const m = manifest();
+  const claim = (mode) => async (url) => {
+    const u = String(url);
+    if (u.endsWith('/updater/claim')) return { ok: true, json: async () => ({ settings: { mode, feed_url: 'https://updates.example.test/manifest.json', approved_version: '2.0.0', signing_public_key: pub, require_backup: true } }) };
+    if (u.endsWith('manifest.json')) return { ok: true, json: async () => m };
+    return { ok: true, arrayBuffer: async () => pkg.buffer.slice(pkg.byteOffset, pkg.byteOffset + pkg.length) };
+  };
+  const host = config({ apiUrl: 'https://pmis.example.test', reportToken: 'host-token', mode: 'off', approvedVersion: '' });
+  const off = await pollOnce(host, { ...deps(), fetch: claim('off') });
+  assert.equal(off.status, 'off');
+  const d = deps();
+  const out = await pollOnce(host, { ...d, fetch: claim('manual_approve') });
+  assert.equal(out.status, 'succeeded');
+  assert.deepEqual(d.calls, ['backup', 'expand', 'apply', 'restart', 'health', 'contract']);
 });

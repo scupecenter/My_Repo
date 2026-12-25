@@ -22,6 +22,15 @@ export class UpdaterController {
   @HttpCode(201)
   importBundle(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> { return this.svc.importBundle(auth, body); }
 
+  @Post('settings/updater/host-token')
+  @HttpCode(201)
+  rotateHostToken(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> { return this.svc.rotateHostToken(auth, body); }
+
+  @Public()
+  @Post('updater/claim')
+  @HttpCode(200)
+  hostClaim(@Headers('x-updater-token') token: string | undefined): Promise<Record<string, unknown>> { return this.svc.hostClaim(token); }
+
   @Public()
   @Post('updater/report')
   @HttpCode(201)

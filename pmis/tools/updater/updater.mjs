@@ -505,6 +505,52 @@ export async function applyStagedPackage({ config, manifest, pkg, deps = {} }) {
   }
 }
 
+/**
+ * Host claim + poll (folded from #4409): the screen is the source of truth.
+ * The host config file carries only apiUrl, reportToken and host-local
+ * commands/install paths; mode, feed, window, signing key, channel and the
+ * approved version are claimed from the API with the host token on every
+ * poll, so an admin approval in the screen reaches the host with no manual
+ * config edit. A refused claim (wrong/rotated token) stops the poll.
+ */
+export async function claimSettings(config, deps = {}) {
+  const fetchFn = deps.fetch ?? globalThis.fetch;
+  if (!config.apiUrl) throw new Error('updater apiUrl is not configured on the host (activation: set apiUrl + reportToken in updater.config.json)');
+  if (!config.reportToken) throw new Error('updater reportToken is not configured on the host (activation: rotate the host token in the updater screen and put it in updater.config.json)');
+  const r = await fetchFn(`${String(config.apiUrl).replace(/\/$/, '')}/updater/claim`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-updater-token': config.reportToken },
+    body: '{}', signal: AbortSignal.timeout(30000),
+  });
+  if (!r.ok) throw new Error(`host claim refused: API answered ${r.status} (token mismatch or rotated; re-rotate in the screen)`);
+  const body = await r.json();
+  const s = body.settings ?? {};
+  return {
+    ...config,
+    mode: s.mode ?? config.mode,
+    feedUrl: s.feed_url || config.feedUrl,
+    maintenanceWindow: s.maintenance_window ?? config.maintenanceWindow,
+    requireBackup: s.require_backup !== false,
+    allowAirgappedImport: s.allow_airgapped_import === true,
+    publicKeyPem: s.signing_public_key || config.publicKeyPem,
+    channel: s.channel ?? config.channel,
+    autoRollback: s.auto_rollback !== false,
+    healthUrl: s.health_url || config.healthUrl,
+    approvedVersion: s.approved_version || config.approvedVersion,
+    reportUrl: config.reportUrl ?? `${String(config.apiUrl).replace(/\/$/, '')}/updater/report`,
+  };
+}
+
+export async function pollOnce(config, deps = {}) {
+  const claimed = await claimSettings(config, deps);
+  if ((claimed.mode ?? 'off') === 'off') return { status: 'off', decision: { action: 'none', reason: 'updater.mode is off in the screen settings' } };
+  const { manifest, fetchPackage } = await pullFromFeed(claimed, deps);
+  assertNotRollback(manifest, claimed.currentVersion, { allowDowngradeOverride: claimed.allowDowngradeOverride === true, currentSequence: claimed.currentSequence ?? 0, channel: claimed.channel ?? null });
+  const decision = decideMode(claimed, manifest, deps.now ? deps.now() : new Date());
+  if (decision.action !== 'apply') return { status: 'available', version: manifest.version, decision };
+  const record = await applyUpdate({ config: claimed, manifest, pkg: await fetchPackage(), deps });
+  return { status: record.state, version: manifest.version, decision, record };
+}
+
 export async function loadConfig(path) {
   const raw = JSON.parse(await readFile(path, 'utf8'));
   return { mode: 'off', requireBackup: true, allowAirgappedImport: false, autoRollback: true, channel: 'stable', ...raw };
@@ -524,13 +570,17 @@ async function main(argv) {
     const record = await applyUpdate({ config, manifest, pkg: await fetchPackage() });
     console.log(JSON.stringify(record)); return 0;
   }
+  if (command === 'poll') {
+    const out = await pollOnce(config);
+    console.log(JSON.stringify(out)); return 0;
+  }
   if (command === 'import') {
     if (!arg) throw new Error('usage: updater.mjs import <bundle-file>');
     const { manifest, pkg } = parseAirGappedBundle(await readFile(arg), config);
     const record = await applyUpdate({ config, manifest, pkg });
     console.log(JSON.stringify(record)); return 0;
   }
-  throw new Error('usage: updater.mjs status|check|apply|import <bundle-file>');
+  throw new Error('usage: updater.mjs status|poll|check|apply|import <bundle-file>');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

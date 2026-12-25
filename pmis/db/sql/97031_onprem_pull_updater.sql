@@ -90,15 +90,44 @@ ON CONFLICT (key) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.updater_emit(p_event text, p_run uuid, p_payload jsonb) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_dedupe text := p_event || ':' || coalesce(p_run::text, md5(p_payload::text)) || ':' || extract(epoch FROM clock_timestamp())::bigint::text;
+  v_id bigint;
 BEGIN
   INSERT INTO public.updater_events (event, run_id, payload, dedupe_key) VALUES (p_event, p_run, coalesce(p_payload, '{}'::jsonb), v_dedupe)
-  ON CONFLICT (dedupe_key) DO NOTHING;
-  IF to_regprocedure('public.automation_emit_event(text,text,text,text)') IS NOT NULL THEN
+  ON CONFLICT (dedupe_key) DO NOTHING RETURNING id INTO v_id;
+  -- Deliver to the one Automation intake now (correct jsonb-subject signature;
+  -- event codes are underscore form there); success marks the Outbox row
+  -- processed, failure leaves it for updater_events_consume to retry.
+  IF v_id IS NOT NULL AND to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
     BEGIN
-      PERFORM public.automation_emit_event('updater', p_event, coalesce(p_run::text, p_event), v_dedupe);
-    EXCEPTION WHEN OTHERS THEN NULL; -- the Outbox row above is the durable record
+      PERFORM public.automation_emit_event('updater', replace(p_event, '.', '_'),
+        coalesce(p_payload, '{}'::jsonb) || jsonb_build_object('run_id', p_run, 'event', p_event), v_dedupe);
+      UPDATE public.updater_events SET processed_at = now(), attempts = attempts + 1 WHERE id = v_id;
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.updater_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = v_id;
     END;
   END IF;
+END $$;
+
+-- Outbox consumer: retry unprocessed updater_events into the Automation
+-- intake and stamp processed_at only on success. Called opportunistically by
+-- the API on admin state read (host reports may carry no actor); no cron.
+CREATE OR REPLACE FUNCTION public.updater_events_consume(p_limit int) RETURNS int
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r record; n int := 0;
+BEGIN
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NULL THEN RETURN 0; END IF;
+  FOR r IN SELECT * FROM public.updater_events WHERE processed_at IS NULL ORDER BY id
+           LIMIT least(greatest(coalesce(p_limit, 100), 1), 500) FOR UPDATE SKIP LOCKED LOOP
+    BEGIN
+      PERFORM public.automation_emit_event('updater', replace(r.event, '.', '_'),
+        r.payload || jsonb_build_object('run_id', r.run_id, 'event', r.event), r.dedupe_key);
+      UPDATE public.updater_events SET processed_at = now(), attempts = attempts + 1, last_error = NULL WHERE id = r.id;
+      n := n + 1;
+    EXCEPTION WHEN OTHERS THEN
+      UPDATE public.updater_events SET attempts = attempts + 1, last_error = left(SQLERRM, 500) WHERE id = r.id;
+    END;
+  END LOOP;
+  RETURN n;
 END $$;
 
 -- Record one run. A signed-in System Admin (approval/import in the API) or the
@@ -149,14 +178,15 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION public.updater_emit(text, uuid, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.updater_events_consume(int) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.updater_record(text, text, text, text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.updater_state() FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.updater_record(text, text, text, text, text, text, text), public.updater_state() TO sham_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.updater_record(text, text, text, text, text, text, text), public.updater_state(), public.updater_events_consume(int) TO sham_app';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.updater_record(text, text, text, text, text, text, text), public.updater_state() TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.updater_record(text, text, text, text, text, text, text), public.updater_state(), public.updater_events_consume(int) TO pmis_app';
   END IF;
 END $$;
 

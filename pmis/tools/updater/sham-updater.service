@@ -8,7 +8,7 @@ Type=oneshot
 User=sham-updater
 WorkingDirectory=/opt/sham/tools/updater
 Environment=UPDATER_CONFIG=/etc/sham/updater.config.json
-ExecStart=/usr/bin/node /opt/sham/tools/updater/updater.mjs apply
+ExecStart=/usr/bin/node /opt/sham/tools/updater/updater.mjs poll
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/sham-updater /var/log/sham-updater /opt/sham
