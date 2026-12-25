@@ -6,6 +6,10 @@
 --     membership (pmo_portfolio_members) or System Admin; a named project needs
 --     project membership (project_members) or System Admin and yields its one
 --     portfolio (NULL while unassigned); both named must agree, else refused.
+--     When both are named and agree, project membership is the proof: the
+--     portfolio is the project's own (derived by the door on the first pass),
+--     and records stay narrowed to that one project, so portfolio membership
+--     is not demanded a second time.
 --     The pmo portfolio tables stay closed to the app role (9643); this door is
 --     the only read path and it answers for the signed-in actor alone.
 --   * ai_calls.portfolio_id + can_execute: every AI call audit row carries its
@@ -44,7 +48,14 @@ BEGIN
     WHERE pp.project_id = p_project;
   END IF;
   IF p_portfolio IS NOT NULL THEN
-    IF NOT EXISTS (
+    IF p_project IS NOT NULL AND v_portfolio IS DISTINCT FROM p_portfolio THEN
+      PERFORM public.wf_err('action_forbidden',
+        jsonb_build_object('detail', 'The named project does not belong to the named portfolio.'));
+    END IF;
+    -- Portfolio membership is demanded only for a portfolio-only scope; a
+    -- project-scoped request already proved project membership above and
+    -- reads that project's records alone.
+    IF p_project IS NULL AND NOT EXISTS (
       SELECT 1 FROM public.pmo_portfolios pf
       WHERE pf.id = p_portfolio
         AND (public.app_actor_is_system_admin()
@@ -53,10 +64,6 @@ BEGIN
     ) THEN
       PERFORM public.wf_err('action_forbidden',
         jsonb_build_object('detail', 'Ask portfolio scope needs membership in that portfolio.'));
-    END IF;
-    IF p_project IS NOT NULL AND v_portfolio IS DISTINCT FROM p_portfolio THEN
-      PERFORM public.wf_err('action_forbidden',
-        jsonb_build_object('detail', 'The named project does not belong to the named portfolio.'));
     END IF;
     RETURN p_portfolio;
   END IF;
