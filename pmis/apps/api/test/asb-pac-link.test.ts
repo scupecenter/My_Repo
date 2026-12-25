@@ -62,7 +62,9 @@ describe('CW PAC quantities from As-Built (RG-ASB)', () => {
        VALUES (gen_random_uuid(), 'as_built', 'cw_part', $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb)`,
       [flow.site.id, R, admin.user.id, JSON.stringify({ [`q_${asbCode.toLowerCase()}`]: 5 })]);
     expect(await mine()).toEqual([expect.objectContaining({ qty: '8', remark: '' })]);
-    const w = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;
+    await db.query(`UPDATE as_built_items SET is_active = true WHERE code = $1`, [asbCode]);
+    await db.query(`UPDATE register_records SET is_current = true, state = 'approved' WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id]);
+    const w = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' ORDER BY t.id LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;
     expect(w).toEqual([`IT-${TAG}: As-Built 5, net DN - RN 8`]);
     await db.query(`UPDATE register_records SET data = jsonb_build_object($2::text, 8) WHERE register_key = 'as_built' AND site_id = $1`, [flow.site.id, `q_${asbCode.toLowerCase()}`]);
     const same = (await db.query(`SELECT lib_cw_pac_asb_warnings((SELECT t.id FROM library_form_templates t WHERE lib_cw_form_kind(t.id) = 'pac' LIMIT 1), $1::uuid) AS j`, [flow.site.id])).rows[0].j;

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor, plainAdmin } from './wf-helpers';
+import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * Ask memory (contract 0.15.9734, migration 9734): short multi-turn sessions for the free-form ask. A session belongs
@@ -35,6 +35,11 @@ beforeAll(async () => {
   aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   otherAi = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   admin = await plainAdmin(app, db);
+  // Own readable record in the actor's region: the ask path refuses to answer
+  // with no matching records, and a shard subset may not contain the suite
+  // that used to seed one into the shared AI database.
+  const site = await makeSite(db, 5, { prefix: 'AIM' });
+  await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data) VALUES (gen_random_uuid(), 'issues', $1, 5, false, true, 'approved', 1, 3, 0, $2, '{"title":"Ask memory fixture"}'::jsonb)`, [site.id, admin.user.id]);
   server = createServer((req, res) => {
     req.resume();
     req.on('end', () => {
