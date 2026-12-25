@@ -16,11 +16,42 @@ const hours = 72;
 
 /** Test and demo helper: the token of the newest invitation to an email (the mail is not simulated). */
 export const mockInvitationToken = (email: string) => [...store].reverse().find((m) => m.inv.email === email)?.token ?? null;
-export const resetMockInvitations = () => { store = []; seq = 1; };
+export const resetMockInvitations = () => { store = []; seq = 1; domainsState = { domains: [], version: 1, updated_at: null, updated_by: null }; };
+/** Card 17 mock: allowed domains (empty = every domain) + activation state. */
+let domainsState: { domains: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =
+  { domains: [], version: 1, updated_at: null, updated_by: null };
+const domainsView = () => ({ ...domainsState, enabled: true, can_edit: db().admin });
+const domainAllowedMock = (email: string): boolean => {
+  if (domainsState.domains.length === 0) return true;
+  const host = email.split('@').pop() ?? '';
+  return domainsState.domains.some((d) => host === d || host.endsWith('.' + d));
+};
 
 const admin = () => guard() ?? (db().admin ? null : problem(403, 'action_forbidden', 'Administrators only'));
 
 export const invitationHandlers = [
+  http.get(`${B}/users/invitations/domains`, () => {
+    const g = admin(); if (g) return g;
+    return HttpResponse.json(domainsView());
+  }),
+  http.put(`${B}/users/invitations/domains`, async ({ request }) => {
+    const g = admin(); if (g) return g;
+    const b = (await request.json()) as { domains: string[]; reason: string };
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
+    const domains = [...new Set((b.domains ?? []).map((d) => d.trim().toLowerCase()))].sort();
+    if (domains.some((d) => !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d))) {
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/domains', code: 'invalid' }] });
+    }
+    domainsState = { domains, version: domainsState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: '00000000-0000-4000-8000-0000000000aa', display_name: 'Mock Admin', employee_id: null } };
+    return HttpResponse.json(domainsView());
+  }),
+  http.post(`${B}/users/invitations/domains/test`, async ({ request }) => {
+    const g = admin(); if (g) return g;
+    const b = (await request.json()) as { email: string };
+    const email = b.email.trim().toLowerCase();
+    if (!domainAllowedMock(email)) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/email', code: 'domain_not_allowed' }] });
+    return HttpResponse.json({ email, allowed: domainAllowedMock(email), enabled: true, domains: domainsState.domains });
+  }),
   http.get(`${B}/users/invitations`, ({ request }) => {
     const g = admin(); if (g) return g;
     const u = new URL(request.url), q = (u.searchParams.get('q') ?? '').toLowerCase(), st = u.searchParams.get('status');

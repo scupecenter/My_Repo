@@ -30,7 +30,7 @@ export class ExternalSettingsController {
   }
 
   @ExternalCall()
-  @Post(':kind/sync/runs')
+  @Post(':kind/sync-runs')
   runSync(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.runSyncNow(kind, body);
   }

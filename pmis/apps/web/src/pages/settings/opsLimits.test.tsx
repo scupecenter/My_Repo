@@ -19,6 +19,13 @@ describe('Settings, Limits', () => {
     expect(screen.getByTestId('oplimits-session_absolute_hours')).toHaveValue('12');
     expect(screen.getByTestId('oplimits-stepup_seconds')).toHaveValue('300');
     expect(screen.getByTestId('oplimits-export_max_rows')).toHaveValue('100000');
+    expect(screen.getByTestId('oplimits-group-security')).toBeInTheDocument();
+    expect(screen.getByTestId('oplimits-password_min_length')).toHaveValue('12');
+    expect(screen.getByTestId('oplimits-password_max_length')).toHaveValue('128');
+    expect(screen.getByTestId('oplimits-login_lock_attempts')).toHaveValue('5');
+    expect(screen.getByTestId('oplimits-login_lock_minutes')).toHaveValue('15');
+    expect(screen.getByTestId('oplimits-invitations_enabled')).toHaveValue('1');
+    expect(screen.getByTestId('oplimits-session_max_concurrent')).toHaveValue('0');
     expect(screen.getByTestId('oplimits-save')).toBeDisabled();
     await u.clear(screen.getByTestId('oplimits-stepup_seconds'));
     await u.type(screen.getByTestId('oplimits-stepup_seconds'), '5');
@@ -65,6 +72,21 @@ describe('Settings, Limits', () => {
     await u.clear(screen.getByTestId('oplimits-session_absolute_hours'));
     await u.type(screen.getByTestId('oplimits-session_absolute_hours'), '4');
     expect(screen.getByTestId('oplimits-session-error')).toBeInTheDocument();
+    expect(screen.getByTestId('oplimits-save')).toBeDisabled();
+  });
+});
+
+describe('Settings, Limits, password policy (card 17)', () => {
+  it('refuses a longest password length shorter than the shortest', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    await screen.findByTestId('page-ops-limits');
+    await u.clear(screen.getByTestId('oplimits-password_max_length'));
+    await u.type(screen.getByTestId('oplimits-password_max_length'), '32');
+    await u.clear(screen.getByTestId('oplimits-password_min_length'));
+    await u.type(screen.getByTestId('oplimits-password_min_length'), '40');
+    expect(screen.getByTestId('oplimits-password-error')).toBeInTheDocument();
     expect(screen.getByTestId('oplimits-save')).toBeDisabled();
   });
 });

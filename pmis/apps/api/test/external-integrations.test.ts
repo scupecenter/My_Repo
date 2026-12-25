@@ -3,19 +3,49 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import {
+  adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
+  releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
+  ssoSettingsLock, startApp, superDb, Api,
+} from './helpers';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
+let lockHeld = false;
+let ssoLock: Pg;
+let ssoLockHeld = false;
+let appStarted = false;
+let dbStarted = false;
+// Serialise on the external-integrations and SSO-settings advisory locks and reset
+// every kind on entry and exit: the suites share the global kind settings and the
+// security.m365_sso row on one test database.
 beforeAll(async () => {
+  lock = await externalIntegrationsLock();
+  lockHeld = true;
+  ssoLock = await ssoSettingsLock();
+  ssoLockHeld = true;
   app = await startApp();
+  appStarted = true;
   db = await superDb();
-});
+  dbStarted = true;
+  const { api } = await adminApi(app, db);
+  await resetExternalIntegrations(api, reason);
+}, 600_000);
 afterAll(async () => {
-  await app.close();
-  await db.end();
+  try {
+    if (appStarted && dbStarted) {
+      const { api } = await adminApi(app, db);
+      await resetExternalIntegrations(api, reason);
+    }
+  } finally {
+    if (appStarted) await app.close();
+    if (dbStarted) await db.end();
+    if (ssoLockHeld) await releaseSsoSettingsLock(ssoLock);
+    if (lockHeld) await releaseExternalIntegrationsLock(lock);
+  }
 });
 
 const SECRET = 'test-integration-secret-0123456789';
@@ -242,7 +272,7 @@ describe('external integrations and releases (4296)', () => {
     expect(link.status).toBe(201);
 
     // The manual run pushes the due link (the 127.0.0.1 provider URL is refused, so the failure is recorded).
-    const run = await api.call('post', '/settings/integrations/external/erp/sync/runs', { reason });
+    const run = await api.call('post', '/settings/integrations/external/erp/sync-runs', { reason });
     expect(run.status).toBe(201);
     expect(run.body.system).toBe('erp');
     expect(((run.body.results as Record<string, unknown>[]) ?? [])

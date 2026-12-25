@@ -30,7 +30,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'pmo_command_center', to: '/pmo/command-center', icon: 'dashboard', group: 'registers' },
   // Ask (3210/9939): drawn only while the one Ask gate (useAskGate) is visible (Shell and the command palette filter it otherwise)
   { key: 'ask', to: '/ask', icon: 'ask', group: 'ai' },
-  { key: 'messages', to: '/messages', icon: 'message', group: 'connect' },
+  { key: 'messages', to: '/connect/chat', icon: 'message', group: 'connect' },
   // 0.15.1661: the AI screen (one tab per feature); opens for anyone with the ai module view right
   { key: 'ai', to: '/ai', icon: 'message', group: 'ai' },
   { key: 'sites', to: '/sites', icon: 'site', group: 'site_register' },
@@ -71,6 +71,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'rf_design', to: '/registers/rf_design', icon: 'rf', group: 'registers' },
   { key: 'acquisition', to: '/registers/acquisition', icon: 'acquisition', group: 'registers' },
   { key: 'contractors', to: '/companies', icon: 'contractor', group: 'registers' },
+  { key: 'field_assignments', to: '/registers/field_assignments', icon: 'handover', group: 'registers' },
+  { key: 'staff_competencies', to: '/registers/staff_competencies', icon: 'handover', group: 'registers' },
   { key: 'car_dispatcher', to: '/registers/car_dispatcher', icon: 'dismantle', group: 'registers' },
   { key: 'finance_hub', to: '/finance-hub', icon: 'financeHub', group: 'registers' },
   { key: 'financial_advances', to: '/registers/financial_advances', icon: 'procurement', group: 'registers' },

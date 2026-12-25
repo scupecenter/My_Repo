@@ -250,6 +250,41 @@ BEGIN
 END $$;
 
 
+-- 9633 guard kept: 9633_sso_identity_completion sorts after 96311_erp_scheduled_sync and restates
+-- sync_event_mark without the ext_sync_tick branch, so this restatement (999501 sorts after 9633)
+-- carries the 9633 definition exactly, plus the signed ext_sync_tick job branch from 96311: the
+-- scheduled tick (no person) marks its pushes here; anyone else still needs the System Admin proof.
+-- The 9633 enabled/queued checks stay for every caller, the tick included.
+CREATE OR REPLACE FUNCTION public.sync_event_mark(p_event uuid, p_status text, p_note text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ev public.sync_events%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN
+    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick' THEN
+      RAISE EXCEPTION 'permission denied: this door runs only as the signed ext_sync_tick job' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
+  IF p_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  SELECT * INTO ev FROM public.sync_events WHERE id = p_event FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  PERFORM public.ext_require_enabled(ev.system);
+  IF ev.direction <> 'outbound' OR ev.status <> 'queued' THEN
+    PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'Only a queued outbound event can be marked.'));
+  END IF;
+  UPDATE public.sync_events SET status = p_status, note = p_note, processed_at = now()
+   WHERE id = p_event RETURNING * INTO ev;
+  IF ev.link_id IS NOT NULL THEN
+    UPDATE public.sync_links SET
+      status = CASE WHEN p_status = 'sent' THEN 'synced' ELSE 'error' END,
+      last_error = CASE WHEN p_status = 'sent' THEN NULL ELSE p_note END,
+      last_synced_at = CASE WHEN p_status = 'sent' THEN now() ELSE last_synced_at END,
+      updated_at = now() WHERE id = ev.link_id;
+  END IF;
+  RETURN jsonb_build_object('event_id', ev.id, 'status', ev.status, 'note', ev.note);
+END $$;
+
 /** Delete connection (activation card 05): removes the ERP config and sealed secret in one audited write; the item mirror stays. */
 CREATE OR REPLACE FUNCTION public.erp_connection_delete(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

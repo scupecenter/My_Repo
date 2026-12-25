@@ -483,6 +483,13 @@ process.env.TEST_DATABASE_URL_CSETUP = csetupDb.appUrl;
   // and the rl_reset door other suites call on the shared database is an unfiltered DELETE, so a parallel suite
   // wipes this suite's windows mid-assertion and the exact limit never answers 429 (the confirm red of
   // 2026-12-16, the same lesson as the rate-limiter database above). It shares no database.
+  // The SSO database (migrations 9632-9634): the suites enable OIDC/SAML/SCIM and Enforce SSO on the
+  // one shared security.m365_sso row; on the shared database that window refuses invitations and
+  // local sign-ins in parallel suites and leaves SSO on for the next suite. It shares no database.
+  const sso = `${dbName}_sso`;
+  const ssoDb = await buildDatabase(adminUrl, sso, appPassword);
+  process.env.TEST_DATABASE_URL_SSO = ssoDb.appUrl;
+  process.env.TEST_SUPER_URL_SSO = ssoDb.superUrl;
   const pwreset = `${dbName}_pwreset`;
   const pwresetDb = await buildDatabase(adminUrl, pwreset, appPassword);
 process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
@@ -568,6 +575,7 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pwreset} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${sso} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
     for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();

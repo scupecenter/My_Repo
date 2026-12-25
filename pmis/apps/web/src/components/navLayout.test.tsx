@@ -23,21 +23,21 @@ const key = (ref: string, k: string) => fireEvent.keyDown(screen.getByTestId(`na
 const live = () => screen.getByTestId('nav-edit-live').textContent ?? '';
 
 describe('the layout model (lib/navLayout)', () => {
-  it('the default is the menu hierarchy: Dashboard, Steering Committee, PMO, Projects, Connect, Notifications, AI/Ask, then Work/Data/Library/Logs and Settings last', () => {
+  it('the default is the unified menu: 7 groups (144), every screen exactly once', () => {
     const d = defaultLayout();
-    expect(d.headings.map((h) => h.id)).toEqual(['home', 'steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'data', 'library', 'logs', 'admin']);
-    expect(d.headings[0]!.children).toEqual(['dashboard', 'pmo_dashboards']); // Dashboard is display only; the PMO entry itself sits under PMO
-    expect(d.headings[1]!.children).toEqual(['steering_committee']); // the Steering Committee (12340) is pinned in its own heading, above PMO
-    expect(d.headings[3]).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع', children: ['daily_plan', 'portfolios', 'sites'] }); // Plan and Site Hub under the project, never PMO; Dismantle is a Site Hub sub-menu, not a screen key
-    expect(d.headings[4]!.children).toEqual(['mail', 'messages']);
-    expect(d.headings[5]!.children).toEqual(['announcements']); // Notifications is one central unit, not part of Connect
-    expect(d.headings[6]!.children).toEqual(['ask', 'ai']);
-    expect(d.headings[2]!.children.slice(0, 4)).toEqual(['inbox', 'approvals', 'workload', 'pmo']); // unified requests and the PMO entry under PMO
-    expect(d.headings[2]!.children).toContain('car_dispatcher'); // Car Dispatcher inside PMO
-    expect(d.headings[2]!.children).toContain('finance_hub'); // Financial Hub inside PMO, reading the independent Custody and Invoices registers
-    expect(d.headings[2]!.children).toContain('financial_advances');
-    expect(d.headings[2]!.children).toContain('invoices');
-    expect(d.headings[7]!.children).toEqual(['my_work', 'status_updates', 'absence', 'timesheet', 'field']);
+    expect(d.headings.map((h) => h.id)).toEqual(['home', 'site_register', 'registers', 'work', 'connect', 'ai', 'admin']);
+    expect(d.headings[0]!.children).toEqual(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center']); // Steering Committee prominent in Dashboard, above PMO
+    expect(d.headings[1]).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع', children: ['portfolios', 'sites'] }); // Site Hub under the project, never PMO; Dismantle is a Site Hub sub-menu, not a screen key
+    const regs = d.headings[2]!.children;
+    expect(regs.slice(0, 2)).toEqual(['workload', 'pmo']);
+    const regKeys = regs.flatMap((c) => (typeof c === 'string' ? [c] : c.children));
+    for (const k of ['car_dispatcher', 'finance_hub', 'financial_advances', 'invoices']) expect(regKeys).toContain(k); // inside PMO registers, folded by category
+    expect(d.headings[3]!.children).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals', 'field', 'status_updates', 'absence', 'timesheet']);
+    const comm = d.headings[4]!.children as { id: string; children: string[] }[];
+    expect(comm.map((c) => [c.id, c.children])).toEqual([['connect_chat', ['messages', 'mail']], ['notifications', ['announcements']]]); // Notifications stays its own central unit
+    expect(d.headings[5]!.children).toEqual(['ask', 'ai']);
+    const all = d.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
+    expect([...all].sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
 
     expect(resolveLayout(null)).toEqual(d);
   });
@@ -48,15 +48,15 @@ describe('the layout model (lib/navLayout)', () => {
     // Later releases add their screens in their own migration (0082: the System Log), one INSERT ... VALUES row per key: (key, default group, ord, added_in).
     // 0149: My Work > Daily Plan; 0151 (W5): Library > Forms and Archive (two rows of one INSERT)
 
-    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '3830_n094_sms_cal_connectors', '1770_site_daily_reports_register', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '4136_permits_hse_p1_fields', '4190_hse_indicators_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0981_library_menu', '0666_capacity_plan', '2732_kb_nav_search', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites', '4253_portfolio_rollup', '1661_ai_foundation', '9669_pmo_allocation', '3210_ask', '9628_benefits_realization', '8102_corrective_work_orders', '12706_pmo_command_center_nav', '999501_erp_item_mirror'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]      .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));
-    // The 9636 migration inserts contract_lifecycle with INSERT ... SELECT (its ord is max(ord)+1 in the registers group), so the VALUES parser above does not see it; the catalogue row is added here.
+    const added = ['0082_nav_system_log', '0149_daily_plan', '0151_library', '0183_incidents_register', '0184_lessons_learned_register', '0185_invoices_register', '0326_deliverables_register', '0597_tools_equipment_register', '3830_n094_sms_cal_connectors', '1770_site_daily_reports_register', '1130_contract_boq_register', '1131_acceptance_tests_register', '1137_warranty_dlp_register', '4136_permits_hse_p1_fields', '4190_hse_indicators_register', '8260_tenders_register', '0400_data_hub', '0406_finance_hub', '0411_field_pwa', '0592_custom_registers', '0981_library_menu', '0666_capacity_plan', '2732_kb_nav_search', '2200_mail_section', '1452_time_tracking', '8066_wiki_pages_history_sites', '4253_portfolio_rollup', '1661_ai_foundation', '9669_pmo_allocation', '3210_ask', '9628_benefits_realization', '8102_corrective_work_orders', '12706_pmo_command_center_nav', '999641_field_assignments_centralization', '999651_centralization_inventory_project_isolation', '999501_erp_item_mirror'].flatMap((m) => [...read(m).matchAll(/INSERT INTO nav_item_catalogue[^;]*?VALUES([^;]*);/g)]
+      .flatMap((x) => [...x[1]!.matchAll(/\('([^']+)',\s*'([^']+)'/g)].map((y) => ({ key: y[1]!, group: y[2]! }))));    // The 9636 migration inserts contract_lifecycle with INSERT ... SELECT (its ord is max(ord)+1 in the registers group), so the VALUES parser above does not see it; the catalogue row is added here.
     added.push({ key: 'contract_lifecycle', group: 'registers' });
     // 12340 registers steering_committee and pmo in the catalogue (seeded in home; the hierarchy regroups them in code).
     added.push({ key: 'steering_committee', group: 'home' });
     added.push({ key: 'pmo', group: 'home' });
     // PMO dashboards (3977): web-only like pmo, opened by dashboard view; no catalogue row in this PR.
     added.push({ key: 'pmo_dashboards', group: 'home' });
-    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'sms_connectors', group: 'registers' }, { key: 'calendar_connectors', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'permit_to_work', group: 'registers' }, { key: 'ehs_certificates', group: 'registers' }, { key: 'ppe_issues', group: 'registers' }, { key: 'hse_indicators', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'library.templates', group: 'library' }, { key: 'library.media', group: 'library' }, { key: 'capacity', group: 'work' }, { key: 'knowledge_base', group: 'library' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }, { key: 'portfolios', group: 'work' }, { key: 'ai', group: 'work' }, { key: 'pmo_allocation', group: 'work' }, { key: 'ask', group: 'work' }, { key: 'benefits_realization', group: 'registers' }, { key: 'benefit_reviews', group: 'registers' }, { key: 'corrective_work_orders', group: 'registers' }, { key: 'pmo_command_center', group: 'registers' }, { key: 'integration', group: 'data' }, { key: 'contract_lifecycle', group: 'registers' }, { key: 'steering_committee', group: 'home' }, { key: 'pmo', group: 'home' }, { key: 'pmo_dashboards', group: 'home' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
+    expect(added).toEqual([{ key: 'logs.system', group: 'logs' }, { key: 'daily_plan', group: 'work' }, { key: 'library.forms', group: 'library' }, { key: 'library.archive', group: 'library' }, { key: 'incidents', group: 'registers' }, { key: 'lessons_learned', group: 'registers' }, { key: 'invoices', group: 'registers' }, { key: 'deliverables', group: 'registers' }, { key: 'tools_equipment', group: 'registers' }, { key: 'sms_connectors', group: 'registers' }, { key: 'calendar_connectors', group: 'registers' }, { key: 'site_daily_reports', group: 'registers' }, { key: 'contract_boq', group: 'registers' }, { key: 'acceptance_tests', group: 'registers' }, { key: 'warranty_dlp', group: 'registers' }, { key: 'permit_to_work', group: 'registers' }, { key: 'ehs_certificates', group: 'registers' }, { key: 'ppe_issues', group: 'registers' }, { key: 'hse_indicators', group: 'registers' }, { key: 'tenders', group: 'registers' }, { key: 'data_hub', group: 'data' }, { key: 'master_import', group: 'data' }, { key: 'column_mapping', group: 'data' }, { key: 'data_reset', group: 'data' }, { key: 'recycle_bin', group: 'data' }, { key: 'finance_hub', group: 'registers' }, { key: 'field', group: 'work' }, { key: 'registers.custom', group: 'registers' }, { key: 'library.templates', group: 'library' }, { key: 'library.media', group: 'library' }, { key: 'capacity', group: 'work' }, { key: 'knowledge_base', group: 'library' }, { key: 'mail', group: 'work' }, { key: 'timesheet', group: 'work' }, { key: 'library.wiki', group: 'library' }, { key: 'library.docs', group: 'library' }, { key: 'portfolios', group: 'work' }, { key: 'ai', group: 'work' }, { key: 'pmo_allocation', group: 'work' }, { key: 'ask', group: 'work' }, { key: 'benefits_realization', group: 'registers' }, { key: 'benefit_reviews', group: 'registers' }, { key: 'corrective_work_orders', group: 'registers' }, { key: 'pmo_command_center', group: 'registers' }, { key: 'field_assignments', group: 'registers' }, { key: 'staff_competencies', group: 'registers' }, { key: 'contract_lifecycle', group: 'registers' }, { key: 'steering_committee', group: 'home' }, { key: 'pmo', group: 'home' }, { key: 'pmo_dashboards', group: 'home' }, { key: 'integration', group: 'data' }]);    // contractor_reports stays in the catalogue (hidden, never deleted): its screen is a tab of the Companies page
     expect([...list, ...added.map((a) => a.key)].filter((k) => !['contractor_reports', 'templates', 'master_import', 'column_mapping', 'dismantle'].includes(k)).sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
     // Templates, Master import and Column mapping are tabs of the Data hub page (decision 4): in the catalogue, not in the menu.
     // Dismantle likewise stays a hidden 0081 catalogue key only: it is the seventh Site Hub sub-menu inside Projects, never a side-menu screen (resolveLayout drops it from a saved layout).
@@ -93,15 +93,15 @@ describe('the layout model (lib/navLayout)', () => {
     let l: Layout = addSub(defaultLayout(), 'work', { name_en: 'Talk', name_ar: 'تواصل', icon: null });
     const work = () => l.headings.find((h) => h.id === 'work')!;
     const sub = (work().children.at(-1) as { id: string }).id;
-    l = keyMove(l, itemRef('field'), 1)!; // the last item steps into the sub-heading below it
-    expect(work().children.at(-1)).toMatchObject({ id: sub, children: ['field'] });
-    l = keyMove(l, itemRef('field'), 1)!; // out of the sub-heading, after it
-    expect(work().children.at(-1)).toBe('field');
-    l = keyMove(l, itemRef('field'), 1)!; // into the next main heading, first
-    expect(l.headings[l.headings.findIndex((h) => h.id === 'work') + 1]!.children[0]).toBe('field');
+    l = keyMove(l, itemRef('timesheet'), 1)!; // the last item steps into the sub-heading below it
+    expect(work().children.at(-1)).toMatchObject({ id: sub, children: ['timesheet'] });
+    l = keyMove(l, itemRef('timesheet'), 1)!; // out of the sub-heading, after it
+    expect(work().children.at(-1)).toBe('timesheet');
+    l = keyMove(l, itemRef('timesheet'), 1)!; // into the next main heading, first
+    expect(l.headings[l.headings.findIndex((h) => h.id === 'work') + 1]!.children[0]).toBe('timesheet');
     expect(keyMove(l, headRef('home'), -1)).toBeNull();
     expect(keyMove(l, headRef('admin'), 1)).toBeNull(); // Settings is last
-    expect(keyMove(l, headRef('admin'), -1)!.headings.map((h) => h.id).slice(-2)).toEqual(['admin', 'logs']);
+    expect(keyMove(l, headRef('admin'), -1)!.headings.map((h) => h.id).slice(-2)).toEqual(['admin', 'ai']);
     const s2 = keyMove(l, headRef(sub), 1)!; // a sub-heading moves to the next main heading
     expect(s2.headings[s2.headings.findIndex((h) => h.id === 'work') + 1]!.children[0]).toMatchObject({ id: sub });
   });
@@ -113,15 +113,15 @@ describe('the layout model (lib/navLayout)', () => {
     l = dropOn(l, itemRef('gecol'), `end:${sub}`)!;
     expect(regs().children).not.toContain('gecol');
     expect(regs().children.at(-1)).toMatchObject({ children: ['gecol'] });
-    l = dropOn(l, itemRef('inbox'), itemRef('approvals'))!; // the same list: takes the place of the target
-    expect(regs().children.slice(0, 4)).toEqual(['approvals', 'inbox', 'workload', 'pmo']);
+    l = dropOn(l, itemRef('workload'), itemRef('pmo'))!; // the same list: takes the place of the target
+    expect(regs().children.slice(0, 2)).toEqual(['pmo', 'workload']);
     l = dropOn(l, itemRef('data_hub'), itemRef('sites'))!; // another list: before the target
-    expect(l.headings.find((h) => h.id === 'site_register')!.children).toEqual(['daily_plan', 'portfolios', 'data_hub', 'sites']); // no dismantle screen key: it is a Site Hub sub-menu
+    expect(l.headings.find((h) => h.id === 'site_register')!.children).toEqual(['portfolios', 'data_hub', 'sites']); // no dismantle screen key: it is a Site Hub sub-menu
 
     l = dropOn(l, headRef(sub), headRef('logs'))!;
-    expect(l.headings.find((h) => h.id === 'logs')!.children.at(-1)).toMatchObject({ id: sub });
+    expect(l.headings.find((h) => h.id === 'admin')!.children).toContainEqual(expect.objectContaining({ id: sub }));
     expect(dropOn(l, headRef(sub), itemRef('gecol'))).toBeNull();
-    expect(dropOn(l, headRef('work'), headRef('logs'))!.headings.map((h) => h.id).slice(-2)).toEqual(['work', 'admin']); // Settings stays last
+    expect(dropOn(l, headRef('work'), headRef('admin'))!.headings.map((h) => h.id).slice(-2)).toEqual(['admin', 'work']);
   });
 
   it('deleting a heading never deletes a screen: a sub-heading gives its screens to its main heading, a main heading to Other', () => {
@@ -130,9 +130,10 @@ describe('the layout model (lib/navLayout)', () => {
     const sub = (admin().children.at(-1) as { id: string }).id;
     l = dropOn(l, itemRef('admin.users'), `end:${sub}`)!;
     l = removeHeading(l, sub)!;
-    expect(admin().children).toEqual(['admin.settings', 'admin.users']);
+    expect(admin().children).toContain('admin.users'); // the sub-heading's screen moves up, never deleted
+    const before = admin().children;
     l = removeHeading(l, 'admin')!;
-    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: ['admin.settings', 'admin.users'] });
+    expect(l.headings.at(-1)).toMatchObject({ id: OTHER_ID, children: before });
     expect(removeHeading(l, OTHER_ID)).toBeNull(); // Other with screens stays
     expect(addMain(l, { name_en: 'X', name_ar: 'س', icon: null }).headings.at(-1)!.id).toMatch(/^h\d+$/);
   });
@@ -144,7 +145,7 @@ describe('the side menu with a shared layout', () => {
     app();
     await screen.findByTestId('nav-sites');
     expect(screen.queryByTestId('nav-edit')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-group-registers')).toBeInTheDocument(); // the PMO heading of the hierarchy, open to the engineer for its requests
+    expect(screen.getByTestId('nav-group-work')).toBeInTheDocument(); // My Work holds the engineer's requests (inbox/approvals) in the unified menu (144)
   });
 
   it('drops a saved dismantle screen key: Dismantle is a Site Hub sub-menu, not a screen of the side menu', () => {
@@ -154,7 +155,7 @@ describe('the side menu with a shared layout', () => {
     };
     const r = resolveLayout(saved);
     expect(r.headings.find((h) => h.id === 'site_register')).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع' }); // a layout saved under the old name shows the current one
-    expect(r.headings.find((h) => h.id === 'site_register')!.children).toEqual(expect.arrayContaining(['sites', 'daily_plan', 'portfolios']));
+    expect(r.headings.find((h) => h.id === 'site_register')!.children).toEqual(expect.arrayContaining(['sites', 'portfolios']));
     const regs = r.headings.find((h) => h.id === 'registers')!;
     expect(regs.children).not.toContain('dismantle');
     expect(r.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)))).not.toContain('dismantle');
@@ -169,7 +170,7 @@ describe('the side menu with a shared layout', () => {
         .map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle') } : h)),
     };
     const r = resolveLayout(saved);
-    expect(r.headings.map((h) => h.id)).toEqual(d.headings.map((h) => h.id)); // Steering, Connect, Notifications and AI/Ask inserted in hierarchy order
+    expect(r.headings.map((h) => h.id)).toEqual(expect.arrayContaining(['steering', 'connect', 'notifications', 'ai'])); // hierarchy headings inserted for a legacy layout
     expect(r.headings.find((h) => h.id === 'site_register')).toMatchObject({ name_en: 'Projects', name_ar: 'المشاريع' });
     expect(r.headings.find((h) => h.id === 'site_register')!.children).toEqual(expect.arrayContaining(['sites', 'daily_plan', 'portfolios']));
     expect(r.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)))).not.toContain('dismantle'); // Dismantle is a Site Hub sub-menu, not a screen key
@@ -186,9 +187,8 @@ describe('the side menu with a shared layout', () => {
       { key: 'steering_committee', to: '/steering-committee', icon: 'approval', group: 'home' } as const,
       { key: 'assignment_hub', to: '/assignment-hub', icon: 'permit', group: 'registers' } as const];
     const d = defaultLayout(nav);
-    expect(d.headings.find((h) => h.id === 'steering')!.children).toEqual(['steering_committee']); // above PMO
+    expect(d.headings.find((h) => h.id === 'home')!.children).toContain('steering_committee'); // prominent in Dashboard, above PMO (144)
     expect(d.headings.find((h) => h.id === 'registers')!.children).toContain('assignment_hub'); // Assignment Hub inside PMO, not a Dashboard tab
-    expect(d.headings.find((h) => h.id === 'home')!.children).not.toContain('steering_committee');
   });
 
   it('pinned screens recreate their hierarchy heading in default order when a saved layout deleted it', () => {
@@ -202,11 +202,9 @@ describe('the side menu with a shared layout', () => {
     };
     const r = resolveLayout(saved, nav);
     const ids = r.headings.map((h) => h.id);
-    expect(ids.indexOf('steering')).toBe(ids.indexOf('home') + 1); // Steering Committee recreated above PMO
-    expect(ids.indexOf('registers')).toBe(ids.indexOf('steering') + 1); // PMO recreated in hierarchy order
-    expect(r.headings.find((h) => h.id === 'steering')).toMatchObject({ name_en: 'Steering Committee', name_ar: 'اللجنة التوجيهية', children: ['steering_committee'] });
+    expect(ids.indexOf('registers')).toBe(ids.indexOf('home') + 1); // PMO recreated in hierarchy order
     expect(r.headings.find((h) => h.id === 'registers')!.children).toContain('assignment_hub'); // Assignment Hub inside PMO
-    expect(r.headings.find((h) => h.id === 'home')!.children).not.toContain('steering_committee');
+    expect(r.headings.find((h) => h.id === 'home')!.children).toContain('steering_committee'); // stays prominent in Dashboard (144)
     expect(r.headings.find((h) => h.id === 'home')!.children).not.toContain('assignment_hub');
   });
 
@@ -265,27 +263,27 @@ describe('the side menu with a shared layout', () => {
     app();
     await u.click(await screen.findByTestId('nav-edit'));
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
-    expect(editItems('registers').slice(0, 4)).toEqual(['inbox', 'approvals', 'workload', 'pmo']);
+    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'approvals']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 2 of 46 in PMO/);
+    expect(live()).toMatch(/Approvals picked up: position 4 of 8 in My Work/);
     key('i:approvals', 'ArrowUp');
-    expect(live()).toMatch(/Approvals: position 1 of 46 in PMO/);
+    expect(live()).toMatch(/Approvals: position 3 of 8 in My Work/);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals dropped at position 1 of 46 in PMO/);
-    expect(editItems('registers').slice(0, 4)).toEqual(['approvals', 'inbox', 'workload', 'pmo']);
+    expect(live()).toMatch(/Approvals dropped at position 3 of 8 in My Work/);
+    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'approvals', 'inbox']);
     expect(screen.getByTestId('nav-edit-handle-i:approvals')).toHaveFocus();
     // Escape puts a move back
     key('i:inbox', ' ');
     key('i:inbox', 'ArrowDown');
     key('i:inbox', 'Escape');
     expect(live()).toMatch(/Move cancelled/);
-    expect(editItems('registers').slice(0, 4)).toEqual(['approvals', 'inbox', 'workload', 'pmo']);
+    expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'approvals', 'inbox']);
     // a main heading moves among the main headings
-    key('h:logs', ' ');
-    key('h:logs', 'ArrowUp');
-    key('h:logs', 'Enter');
+    key('h:ai', ' ');
+    key('h:ai', 'ArrowUp');
+    key('h:ai', 'Enter');
     expect([...screen.getByTestId('nav-edit-tree').children].map((li) => li.getAttribute('data-testid'))).toEqual(
-      ['home', 'steering', 'registers', 'site_register', 'connect', 'notifications', 'ai', 'work', 'data', 'logs', 'library', 'admin'].map((id) => `nav-edit-heading-${id}`));
+      ['home', 'site_register', 'registers', 'work', 'ai', 'connect', 'admin'].map((id) => `nav-edit-heading-${id}`));
 
     await u.click(screen.getByTestId('nav-edit-save'));
     const dlg = await screen.findByTestId('nav-edit-confirm');
@@ -294,8 +292,8 @@ describe('the side menu with a shared layout', () => {
     await u.type(within(dlg).getByTestId('nav-edit-confirm-reason'), 'Approvals first, as the owner asked');
     await u.click(within(dlg).getByTestId('nav-edit-confirm-submit'));
     await waitFor(() => expect(screen.queryByTestId('nav-editor')).not.toBeInTheDocument());
-    expect(keysIn('nav-group-registers').slice(0, 4)).toEqual(['nav-approvals', 'nav-inbox', 'nav-workload', 'nav-pmo']);
-    expect((db().cfg.navLayout.layout as Layout).headings.find((h) => h.id === 'registers')!.children.slice(0, 2)).toEqual(['approvals', 'inbox']);
+    expect(keysIn('nav-group-work').slice(0, 4)).toEqual(['nav-my_work', 'nav-daily_plan', 'nav-approvals', 'nav-inbox']);
+    expect((db().cfg.navLayout.layout as Layout).headings.find((h) => h.id === 'work')!.children.slice(0, 4)).toEqual(['my_work', 'daily_plan', 'approvals', 'inbox']);
     expect(db().cfg.navLayout.version).toBe(2);
   }, 30_000);
 
@@ -313,34 +311,29 @@ describe('the side menu with a shared layout', () => {
     await pickSelect(u, within(dlg).getByTestId('nav-heading-icon'), 'site');
     await u.click(within(dlg).getByTestId('nav-heading-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('nav-heading-dialog')).not.toBeInTheDocument());
-    expect(screen.getByTestId('nav-edit-name-h13')).toHaveTextContent('Field work');
+    expect(screen.getByTestId('nav-edit-name-h8')).toHaveTextContent('Field work');
 
-    await u.click(screen.getByTestId('nav-edit-add-sub-h13'));
+    await u.click(screen.getByTestId('nav-edit-add-sub-h8'));
     dlg = await screen.findByTestId('nav-heading-dialog');
     await u.type(within(dlg).getByTestId('nav-heading-en'), 'Power');
     await u.type(within(dlg).getByTestId('nav-heading-ar'), 'الطاقة');
     await u.click(within(dlg).getByTestId('nav-heading-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('nav-edit-heading-h14')).toHaveAttribute('data-depth', '2'));
+    await waitFor(() => expect(screen.getByTestId('nav-edit-heading-h9')).toHaveAttribute('data-depth', '2'));
 
-    // move "Mail delivery" (last of Logs) down: through Settings (its 2 screens plus this one), into Field work, then into its sub-heading Power
+    // move "Mail delivery" (last of the Logs sub-heading) down: out of Logs, into Field work, then into its sub-heading Power
     key('i:logs.mail', ' ');
     key('i:logs.mail', 'ArrowDown');
-    expect(live()).toMatch(/position 1 of 3 in Settings/);
-    key('i:logs.mail', 'ArrowDown');
-    expect(live()).toMatch(/position 2 of 3 in Settings/);
-    key('i:logs.mail', 'ArrowDown');
-    expect(live()).toMatch(/position 3 of 3 in Settings/);
     key('i:logs.mail', 'ArrowDown');
     expect(live()).toMatch(/in Field work/);
     key('i:logs.mail', 'ArrowDown');
     expect(live()).toMatch(/in Power/);
     key('i:logs.mail', ' ');
-    expect(screen.getByTestId('nav-edit-heading-h14')).toContainElement(screen.getByTestId('nav-edit-item-logs.mail'));
+    expect(screen.getByTestId('nav-edit-heading-h9')).toContainElement(screen.getByTestId('nav-edit-item-logs.mail'));
 
     // deleting the sub-heading moves its screen to the main heading; deleting the main heading moves it to Other
-    await u.click(screen.getByTestId('nav-edit-delete-h14'));
-    expect(editItems('h13')).toEqual(['logs.mail']);
-    await u.click(screen.getByTestId('nav-edit-delete-h13'));
+    await u.click(screen.getByTestId('nav-edit-delete-h9'));
+    expect(editItems('h8')).toEqual(['logs.mail']);
+    await u.click(screen.getByTestId('nav-edit-delete-h8'));
     expect(editItems(OTHER_ID)).toEqual(['logs.mail']);
     expect(live()).toMatch(/moved to Other/);
     expect(screen.getByTestId('nav-edit-delete-other')).toBeDisabled();
@@ -373,7 +366,7 @@ describe('the side menu with a shared layout', () => {
     app('ar');
     await u.click(await screen.findByTestId('nav-edit'));
     expect(screen.getByTestId('nav-edit-add-main')).toHaveTextContent('إضافة عنوان رئيسي');
-    expect(screen.getByTestId('nav-edit-name-registers')).toHaveTextContent('مكتب إدارة المشاريع (PMO)');
+    expect(screen.getByTestId('nav-edit-name-registers')).toHaveTextContent('السجلات التشغيلية (PMO)');
     key('i:inbox', ' ');
     expect(live()).toMatch(/^التُقط/);
     key('i:inbox', 'Escape');

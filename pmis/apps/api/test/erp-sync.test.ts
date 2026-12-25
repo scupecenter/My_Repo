@@ -18,6 +18,13 @@ describe('erp sync', () => {
     expect(mig).toContain("public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick'");
   });
 
+  it('the mark door keeps the 96311 ext_sync_tick guard over the 9633 restatement (9633 sorts after 96311 and wipes it; 999501 sorts after 9633)', () => {
+    const mark = mig.slice(mig.indexOf('CREATE OR REPLACE FUNCTION public.sync_event_mark'));
+    expect(mark).toContain("public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick'");
+    expect(mark).toContain("PERFORM public.calc_require_admin('admin.settings', true);");
+    expect(mark).toContain('PERFORM public.ext_require_enabled(ev.system);');
+  });
+
   it('direct activation only: no catalogue replacement, no environment connection, job seeded on', () => {
     expect(mig).not.toContain('system_values_catalogue');
     expect(mig).toContain("'erp_sync', 'ERP item mirror sync'");

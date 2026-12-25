@@ -18,8 +18,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'MediaSettings.tsx', 'MeetingCarrySettings.tsx', 'NewDeviceCode.tsx', 'Notifications.tsx',
   'OpsLimits.tsx', 'PartyTypeMap.tsx', 'Passkeys.tsx', 'PmSchedulesSettings.tsx',
   'ReadyNotifyRules.tsx', 'SchedulesSettings.tsx', 'ScopeFlags.tsx',
-  'EmailChannelSettings.tsx', 'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx',
-  'SlaRules.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
+  'EmailChannelSettings.tsx', 'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx', 'SsoSettings.tsx',  'SlaRules.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
   'StateKindColours.tsx', 'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
   'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
   'AiSettings.tsx',
@@ -69,6 +68,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'GlobalSettings.tsx', 'LinkPolicies.tsx', 'Ownership.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
+  'ExternalIntegrations.tsx',
   // dirty-only: each saves through its own dialog or button, never through the guard
   'AiWriteSettings.tsx', 'AttendanceSettings.tsx', 'ExpiryRadar.tsx', 'WarehouseLots.tsx', 'ApiPerfSettings.tsx', 'ClientErrorSettings.tsx',
   'Identities.tsx', 'Templates.tsx', 'Mapping.tsx',
