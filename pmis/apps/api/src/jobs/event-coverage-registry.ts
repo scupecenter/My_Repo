@@ -52,15 +52,123 @@ export const AUTOMATION_ENGINE_PRIORITY = [
 ] as const;
 export type AutomationEngine = typeof AUTOMATION_ENGINE_PRIORITY[number]['engine'];
 export interface EngineReaction { engine: AutomationEngine; target: string; field?: string | null; value?: unknown; refId: string }
-export function resolveEngineConflicts(reactions: EngineReaction[]): { accepted: EngineReaction[]; suppressed: EngineReaction[] } {
-  const order = new Map(AUTOMATION_ENGINE_PRIORITY.map((e) => [e.engine, e.priority]));
-  const sorted = [...reactions].sort((a, b) => (order.get(a.engine)! - order.get(b.engine)!) || a.refId.localeCompare(b.refId));
-  const claimed = new Set<string>(); const accepted: EngineReaction[] = []; const suppressed: EngineReaction[] = [];
+export interface EngineConflictSettings { masterEnabled?: boolean; enabled?: Partial<Record<AutomationEngine, boolean>>; priority?: Partial<Record<AutomationEngine, number>> }
+export interface EngineConflictAudit { refId: string; engine: AutomationEngine; target: string; field: string | null; decision: 'accepted' | 'suppressed'; reason: 'priority' | 'conflict' | 'duplicate' | 'disabled'; winnerRefId: string | null }
+/**
+ * One deterministic conflict resolution for reactions of the four engines to
+ * the same event, wired into the daily dispatch order (jobs.service runs the
+ * engine steps in AUTOMATION_ENGINE_PRIORITY order) and the Control Tower
+ * read model. Settings may disable an engine or reprioritise it; a disabled
+ * engine's reactions are suppressed, never executed. Data-writing reactions
+ * claim target+field once (highest priority wins, loser audited); exact
+ * duplicates (same engine, target, field and value) are echo-suppressed so a
+ * trigger loop or a repeated notification cannot fire twice.
+ */
+export function resolveEngineConflicts(
+  reactions: EngineReaction[],
+  settings: EngineConflictSettings = {},
+): { accepted: EngineReaction[]; suppressed: EngineReaction[]; audit: EngineConflictAudit[] } {
+  const order = new Map(AUTOMATION_ENGINE_PRIORITY.map((e) => [e.engine, settings.priority?.[e.engine] ?? e.priority]));
+  const canonical = new Map(AUTOMATION_ENGINE_PRIORITY.map((e, i) => [e.engine, i]));
+  const sorted = [...reactions].sort((a, b) => (order.get(a.engine)! - order.get(b.engine)!)
+    || (canonical.get(a.engine)! - canonical.get(b.engine)!) || a.refId.localeCompare(b.refId));
+  const claimed = new Map<string, string>();
+  const seen = new Set<string>();
+  const accepted: EngineReaction[] = []; const suppressed: EngineReaction[] = []; const audit: EngineConflictAudit[] = [];
   for (const r of sorted) {
-    const key = `${r.target}|${r.field ?? ''}`;
+    const field = r.field ?? null;
+    const base = { refId: r.refId, engine: r.engine, target: r.target, field };
+    if (settings.masterEnabled === false || settings.enabled?.[r.engine] === false) {
+      suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'disabled', winnerRefId: null }); continue;
+    }
+    const dupeKey = `${r.engine}|${r.target}|${field ?? ''}|${JSON.stringify(r.value ?? null)}`;
+    if (seen.has(dupeKey)) {
+      suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'duplicate', winnerRefId: null }); continue;
+    }
+    seen.add(dupeKey);
+    const key = `${r.target}|${field ?? ''}`;
     // Notifications do not claim a data field; every data-writing reaction claims target+field once.
-    if (r.engine !== 'alert_rules' && claimed.has(key)) suppressed.push(r);
-    else { accepted.push(r); if (r.engine !== 'alert_rules') claimed.add(key); }
+    if (r.engine !== 'alert_rules' && claimed.has(key)) {
+      suppressed.push(r); audit.push({ ...base, decision: 'suppressed', reason: 'conflict', winnerRefId: claimed.get(key)! });
+    } else {
+      accepted.push(r);
+      if (r.engine !== 'alert_rules') claimed.set(key, r.refId);
+      audit.push({ ...base, decision: 'accepted', reason: 'priority', winnerRefId: null });
+    }
   }
-  return { accepted, suppressed };
+  return { accepted, suppressed, audit };
+}
+
+/**
+ * Parse the tower settings JSON (automation_tower_cfg) into resolver
+ * settings. Unknown engines and malformed values are dropped, never
+ * trusted: a broken settings row falls back to the canonical order with
+ * every engine enabled, exactly the tower defaults.
+ */
+export function parseEngineConflictSettings(raw: unknown): EngineConflictSettings {
+  const root = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  // The tower master switch: off suppresses every engine, exactly as the
+  // per-engine switch suppresses one. Absent/malformed keeps the default on.
+  const master = typeof root.enabled === 'boolean' ? { masterEnabled: root.enabled } : {};
+  const engines = root.engines as Record<string, unknown> | null;
+  if (!engines || typeof engines !== 'object') return master;
+  const enabled: Partial<Record<AutomationEngine, boolean>> = {};
+  const priority: Partial<Record<AutomationEngine, number>> = {};
+  for (const e of AUTOMATION_ENGINE_PRIORITY) {
+    const v = engines[e.engine];
+    if (!v || typeof v !== 'object') continue;
+    const s = v as Record<string, unknown>;
+    if (typeof s.enabled === 'boolean') enabled[e.engine] = s.enabled;
+    if (typeof s.priority === 'number' && Number.isFinite(s.priority)) {
+      priority[e.engine] = Math.min(999, Math.max(1, Math.trunc(s.priority)));
+    }
+  }
+  return { ...master, enabled, priority };
+}
+
+/**
+ * The daily dispatch plan (item 29 runtime wiring): one reaction per
+ * engine step, resolved by resolveEngineConflicts under the live tower
+ * settings. Each engine claims its own dispatch target, so no engine
+ * suppresses another's step; a settings-disabled engine is suppressed
+ * (audited, never executed) and a settings reprioritisation reorders the
+ * steps. JobsService executes `order` exactly and audits `suppressed`.
+ */
+export function engineDispatchPlan(settings: EngineConflictSettings = {}) {
+  const resolved = resolveEngineConflicts(
+    AUTOMATION_ENGINE_PRIORITY.map((e) => ({
+      engine: e.engine, target: `engine:${e.engine}`, field: 'daily_dispatch',
+      value: e.writes, refId: `daily:${e.engine}`,
+    })), settings);
+  return {
+    order: resolved.accepted.map((r) => r.engine),
+    suppressed: resolved.suppressed.map((r) => r.engine),
+    audit: resolved.audit,
+  };
+}
+
+/**
+ * The live conflict policy under the tower settings: the canonical order as
+ * reprioritised/disabled in settings, plus the deterministic resolution of
+ * one competing reaction per engine on the same target+field. The Control
+ * Tower overview serves this so an admin sees exactly which engine wins a
+ * conflict before any write or notification, with the audit decision for
+ * every loser. Same resolver the dispatch order follows; no second policy.
+ */
+export function engineConflictPolicy(settings: EngineConflictSettings = {}) {
+  const order = AUTOMATION_ENGINE_PRIORITY
+    .map((e, i) => ({ engine: e.engine, writes: e.writes, canonical: i,
+      priority: settings.priority?.[e.engine] ?? e.priority,
+      enabled: settings.masterEnabled !== false && settings.enabled?.[e.engine] !== false }))
+    .sort((a, b) => a.priority - b.priority || a.canonical - b.canonical)
+    .map(({ canonical: _canonical, ...e }) => e);
+  const preview = resolveEngineConflicts(
+    AUTOMATION_ENGINE_PRIORITY.map((e) => ({ engine: e.engine, target: '*', field: '*', value: e.writes, refId: e.engine })),
+    settings);
+  return {
+    order,
+    accepted: preview.accepted.map((r) => r.engine),
+    suppressed: preview.suppressed.map((r) => r.engine),
+    audit: preview.audit,
+  };
 }

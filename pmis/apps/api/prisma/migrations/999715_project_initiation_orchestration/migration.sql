@@ -68,10 +68,10 @@ DECLARE
   proj public.projects;
   pkg public.plc22_initiation_packages;
   actor uuid;
-  policy jsonb;
+  steering_policy jsonb;
   gate_keys jsonb;
   first_gate jsonb;
-  domain text; n int;
+  plan_domain text; n int;
   created jsonb := '{"package":false,"plans":[],"wbs":false,"stage":false,"steering":false}'::jsonb;
 BEGIN
   -- grant-gate: founding chain over existing PLC/initiation/WBS/gate/
@@ -146,24 +146,24 @@ BEGIN
 
     -- 2. The four initiation plans (12221-12224) as governed drafts bound
     -- to the package, the project and the first gate. Drafts only.
-    FOREACH domain IN ARRAY ARRAY['risk','resource','quality','communications'] LOOP
+    FOREACH plan_domain IN ARRAY ARRAY['risk','resource','quality','communications'] LOOP
       INSERT INTO public.initiation_ai_drafts
         (domain, status, target_place, target_ref, initiation_card_ref,
          project_ref, plc_stage_ref, plc_gate_ref, payload, diff,
          idempotency_key, proposed_by, owner_ref)
-      VALUES (domain, 'draft',
-        'initiation_' || domain || '_plan', pkg.id::text, pkg.id::text,
+      VALUES (plan_domain, 'draft',
+        'initiation_' || plan_domain || '_plan', pkg.id::text, pkg.id::text,
         proj.id::text, first_gate ->> 'gate_key', first_gate ->> 'gate_key',
         jsonb_build_object('orchestration', jsonb_build_object('migration', 999715,
-            'source', 'project_creation', 'domain', domain),
+            'source', 'project_creation', 'domain', plan_domain),
           'identity', jsonb_build_object('code', proj.code, 'nameEn', proj.name_en),
           'plan', jsonb_build_object('status', 'draft', 'official', false)),
         '[]'::jsonb,
-        'orchestration:' || proj.id::text || ':' || domain, actor, actor::text)
+        'orchestration:' || proj.id::text || ':' || plan_domain, actor, actor::text)
       ON CONFLICT (domain, idempotency_key) DO NOTHING;
       IF FOUND THEN
         created := jsonb_set(created, '{plans}',
-          (created -> 'plans') || to_jsonb(domain));
+          (created -> 'plans') || to_jsonb(plan_domain));
       END IF;
     END LOOP;
 
@@ -198,18 +198,18 @@ BEGIN
     -- Formation (members, chair, formed/active) stays with the package
     -- save and the approval/activation decisions; an existing committee
     -- is only linked to the project, never reset.
-    policy := public.plc22_initiation_policy(proj.code);
+    steering_policy := public.plc22_initiation_policy(proj.code);
     INSERT INTO public.plc22_steering_committees
       (package_id, project_id, status, quorum_percent, majority_rule,
        meeting_cadence, authority, veto_interests, deputy_may_vote, policy)
     VALUES (pkg.id, proj.id, 'forming',
-      greatest(1, least(100, coalesce((policy ->> 'quorumPercent')::int, 50))),
-      coalesce(nullif(policy ->> 'majorityRule', ''), 'simple_majority_of_eligible_votes'),
-      coalesce(nullif(policy ->> 'meetingCadence', ''), 'monthly_and_exception'),
-      coalesce(policy -> 'authorityLimits', '{}'::jsonb),
-      coalesce(policy -> 'vetoInterests', '["executive"]'::jsonb),
-      coalesce((policy ->> 'deputyMayVote')::boolean, true),
-      policy)
+      greatest(1, least(100, coalesce((steering_policy ->> 'quorumPercent')::int, 50))),
+      coalesce(nullif(steering_policy ->> 'majorityRule', ''), 'simple_majority_of_eligible_votes'),
+      coalesce(nullif(steering_policy ->> 'meetingCadence', ''), 'monthly_and_exception'),
+      coalesce(steering_policy -> 'authorityLimits', '{}'::jsonb),
+      coalesce(steering_policy -> 'vetoInterests', '["executive"]'::jsonb),
+      coalesce((steering_policy ->> 'deputyMayVote')::boolean, true),
+      steering_policy)
     ON CONFLICT (package_id) DO UPDATE
       SET project_id = coalesce(public.plc22_steering_committees.project_id, EXCLUDED.project_id),
           updated_at = public.plc22_steering_committees.updated_at;
@@ -324,7 +324,8 @@ CREATE TRIGGER plc22_packages_initiation_orchestration
   AFTER INSERT OR UPDATE OF project_id, status ON public.plc22_initiation_packages
   FOR EACH ROW EXECUTE FUNCTION public.project_initiation_chain_trg();
 DROP TRIGGER IF EXISTS projects_activation_chain_guard ON public.projects;
-CREATE TRIGGER projects_activation_chain_guard
+DROP TRIGGER IF EXISTS projects_activation_guard_chain ON public.projects;
+CREATE TRIGGER projects_activation_guard_chain
   BEFORE UPDATE OF status ON public.projects
   FOR EACH ROW EXECUTE FUNCTION public.project_activation_chain_guard();
 

@@ -71,13 +71,25 @@ export function EntityImpactView({ kind, id }: { kind: EntityKind; id: string })
       {d && (<>
         <p className="text-mute" data-testid="entity-impact-summary">{t('related.impact_summary', { paths: d.paths.length, triggers: d.link_triggers.length, flows: d.automation_flows.length })}{d.truncated ? ` ${t('related.impact_truncated')}` : ''}</p>
         <div data-testid="cross-control-card" className="rounded border p-2">
-          <strong>Cross-Control Change Impact</strong>
+          <strong>{t('related.cross_control_title', { defaultValue: 'Cross-Control Change Impact' })}</strong>
           <p>{d.cross_control.summary}</p>
-          <p>Baseline: {d.cross_control.baseline.map((x) => x.title).join(', ') || '—'}</p>
-          <p>Risk: {d.cross_control.risk.map((x) => x.title).join(', ') || '—'}</p>
-          <p>Allocation: {d.cross_control.allocation.map((x) => x.title).join(', ') || '—'}</p>
-          <p>Change: {d.cross_control.change.map((x) => x.title).join(', ') || '—'}</p>
-          <p>Approval required: {d.cross_control.approval_required ? 'yes' : 'no'}</p>
+          {!d.cross_control.complete && (
+            <p role="alert" data-testid="cross-control-incomplete">
+              {t('related.cross_control_incomplete', { defaultValue: 'Incomplete card: approval must not proceed until every source is present.' })}
+              {d.cross_control.missing_sources.length > 0 && <> {t('related.cross_control_missing', { defaultValue: 'Missing source(s):' })} {d.cross_control.missing_sources.join(', ')}</>}
+              {d.cross_control.truncated && <> {t('related.cross_control_truncated', { defaultValue: 'Impact paths were capped, so a missing source is unproven.' })}</>}
+            </p>
+          )}
+          {(['baseline', 'risk', 'allocation'] as const).map((source) => (
+            <p key={source} data-testid={`cross-control-${source}`}>
+              {t(`related.cross_control_${source}`, { defaultValue: source[0]!.toUpperCase() + source.slice(1) })}:{' '}
+              {d.cross_control.sources[source].state === 'missing'
+                ? t('related.cross_control_source_missing', { defaultValue: 'missing source' })
+                : d.cross_control[source].map((x) => x.title).join(', ')}
+            </p>
+          ))}
+          <p data-testid="cross-control-change">{t('related.cross_control_change', { defaultValue: 'Change' })}: {d.cross_control.change.map((x) => x.title).join(', ') || '—'}</p>
+          <p>{t('related.cross_control_approval', { defaultValue: 'Approval required' })}: {d.cross_control.approval_required ? t('common.yes', { defaultValue: 'yes' }) : t('common.no', { defaultValue: 'no' })}</p>
         </div>
         <ul className="space-y-1" data-testid="entity-impact-paths">
           {d.paths.slice(0, 50).map((p, i) => (
