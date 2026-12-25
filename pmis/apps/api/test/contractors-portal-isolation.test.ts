@@ -242,7 +242,7 @@ describe('portal isolation: company + live assignment + work actually started', 
       `SELECT tablename, policyname FROM pg_policies
         WHERE schemaname = 'public' AND tablename LIKE 'external_portal_%' ORDER BY tablename, policyname`);
     expect(policies.map((p) => `${p.tablename}.${p.policyname}`)).toEqual(expect.arrayContaining([
-      'external_portal_date_proposals.external_portal_proposals_self',
+      'external_portal_date_requests.external_portal_date_requests_self',
       'external_portal_download_links.external_portal_links_self',
       'external_portal_members.external_portal_members_self',
     ]));
@@ -253,7 +253,7 @@ describe('portal isolation: company + live assignment + work actually started', 
       `SELECT policyname, qual FROM pg_policies
         WHERE schemaname = 'public' AND tablename LIKE 'external_portal_%'`);
     const qualOf = (n: string) => quals.find((p) => p.policyname === n)?.qual ?? '';
-    expect(qualOf('external_portal_proposals_self')).toContain('portal_task_visible');
+    expect(qualOf('external_portal_date_requests_self')).toContain('portal_task_visible');
     expect(qualOf('external_portal_links_self')).toContain('portal_file_visible');
     const gate = await q<{ def: string }>(db,
       `SELECT pg_get_functiondef('public.portal_member_gate(uuid,uuid)'::regprocedure) AS def`);
@@ -272,7 +272,7 @@ describe('portal isolation: company + live assignment + work actually started', 
     await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`SELECT * FROM external_portal_members`)).rejects.toThrow(/permission denied/);
-      await expect(db.query(`SELECT * FROM external_portal_date_proposals`)).rejects.toThrow(/permission denied/);
+      await expect(db.query(`SELECT * FROM external_portal_date_requests`)).rejects.toThrow(/permission denied/);
       await expect(db.query(`SELECT * FROM external_portal_download_links`)).rejects.toThrow(/permission denied/);
     } finally {
       await db.query('RESET ROLE');

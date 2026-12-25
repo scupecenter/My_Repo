@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS public.external_portal_companies (
   CHECK ((suspended_at IS NULL) = (suspension_reason IS NULL))
 );
 
-CREATE TABLE IF NOT EXISTS public.external_portal_date_proposals (
+CREATE TABLE IF NOT EXISTS public.external_portal_date_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   task_id uuid NOT NULL REFERENCES public.task_instances(id) ON DELETE CASCADE,
   party_id uuid NOT NULL REFERENCES public.external_parties(id) ON DELETE RESTRICT,
@@ -85,10 +85,10 @@ CREATE TABLE IF NOT EXISTS public.external_portal_date_proposals (
   CHECK (forecast_start IS NULL OR forecast_date IS NULL OR forecast_date >= forecast_start),
   CHECK ((status = 'pending') = (decided_at IS NULL))
 );
-CREATE INDEX IF NOT EXISTS external_portal_proposals_party_idx
-  ON public.external_portal_date_proposals (party_id, status, created_at DESC);
-CREATE INDEX IF NOT EXISTS external_portal_proposals_task_idx
-  ON public.external_portal_date_proposals (task_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS external_portal_date_requests_party_idx
+  ON public.external_portal_date_requests (party_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS external_portal_date_requests_task_idx
+  ON public.external_portal_date_requests (task_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.external_portal_download_links (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -121,7 +121,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['external_portal_members', 'external_portal_companies',
-                           'external_portal_date_proposals', 'external_portal_download_links',
+                           'external_portal_date_requests', 'external_portal_download_links',
                            'external_portal_audit'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
@@ -136,11 +136,11 @@ BEGIN
       EXECUTE format('CREATE POLICY rls_sham_definer ON public.%I TO sham_definer USING (true) WITH CHECK (true)', t);
     END IF;
   END LOOP;
-  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.external_portal_members, public.external_portal_companies, public.external_portal_date_proposals, public.external_portal_download_links TO pmis_definer';
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.external_portal_members, public.external_portal_companies, public.external_portal_date_requests, public.external_portal_download_links TO pmis_definer';
   EXECUTE 'GRANT SELECT, INSERT ON public.external_portal_audit TO pmis_definer';
   EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE public.external_portal_audit_id_seq TO pmis_definer';
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.external_portal_members, public.external_portal_companies, public.external_portal_date_proposals, public.external_portal_download_links TO sham_definer';
+    EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.external_portal_members, public.external_portal_companies, public.external_portal_date_requests, public.external_portal_download_links TO sham_definer';
     EXECUTE 'GRANT SELECT, INSERT ON public.external_portal_audit TO sham_definer';
     EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE public.external_portal_audit_id_seq TO sham_definer';
   END IF;
@@ -325,7 +325,7 @@ BEGIN
      AND a.state IN ('pending', 'open')
      AND a.valid_from <= now() AND a.valid_to > now()
      AND public.external_assignment_work_started(a.id)
-    LEFT JOIN LATERAL public.external_order(a.procurement_record_id) pr ON true
+    LEFT JOIN LATERAL public.external_procurement_order(a.procurement_record_id) pr ON true
     LEFT JOIN public.external_teams et ON et.id = pr.team_id
     WHERE t.id = p_task
       AND t.external_party_id = p_party
@@ -352,7 +352,7 @@ BEGIN
   IF NOT public.portal_member_gate(p_user, p_party) THEN RETURN false; END IF;
   RETURN EXISTS (
     SELECT 1
-    FROM public.external_order(p_order) pr
+    FROM public.external_procurement_order(p_order) pr
     JOIN public.external_identities g
       ON g.user_id = p_user AND g.party_id = p_party AND g.status = 'active'
     JOIN public.external_assignments a
@@ -417,8 +417,8 @@ BEGIN
   IF roles IS NOT NULL THEN
     EXECUTE 'DROP POLICY IF EXISTS external_portal_members_self ON public.external_portal_members';
     EXECUTE format('CREATE POLICY external_portal_members_self ON public.external_portal_members FOR SELECT TO %s USING (user_id = public.app_actor())', roles);
-    EXECUTE 'DROP POLICY IF EXISTS external_portal_proposals_self ON public.external_portal_date_proposals';
-    EXECUTE format('CREATE POLICY external_portal_proposals_self ON public.external_portal_date_proposals FOR SELECT TO %s USING (proposed_by = public.app_actor() AND public.portal_task_visible(public.app_actor(), party_id, task_id))', roles);
+    EXECUTE 'DROP POLICY IF EXISTS external_portal_date_requests_self ON public.external_portal_date_requests';
+    EXECUTE format('CREATE POLICY external_portal_date_requests_self ON public.external_portal_date_requests FOR SELECT TO %s USING (proposed_by = public.app_actor() AND public.portal_task_visible(public.app_actor(), party_id, task_id))', roles);
     EXECUTE 'DROP POLICY IF EXISTS external_portal_links_self ON public.external_portal_download_links';
     EXECUTE format('CREATE POLICY external_portal_links_self ON public.external_portal_download_links FOR SELECT TO %s USING (issued_to = public.app_actor() AND public.portal_file_visible(public.app_actor(), party_id, file_id))', roles);
   END IF;
@@ -532,7 +532,7 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------------ date proposals
-CREATE OR REPLACE FUNCTION public.portal_proposal_json(p public.external_portal_date_proposals) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.portal_proposal_json(p public.external_portal_date_requests) RETURNS jsonb
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', p.id, 'task_id', p.task_id, 'party_id', p.party_id,
     'proposed_by', p.proposed_by, 'actual_start', p.actual_start, 'actual_date', p.actual_date,
@@ -545,7 +545,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.portal_propose_dates(p_task uuid, p_body jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m public.external_portal_members := public.portal_require_member();
-        t public.task_instances; pr public.external_portal_date_proposals;
+        t public.task_instances; pr public.external_portal_date_requests;
 BEGIN
   -- grant-gate: an active member proposes actual/forecast dates only for a
   -- task their own live assignment opens after work actually started
@@ -558,7 +558,7 @@ BEGIN
   SELECT * INTO t FROM public.task_instances WHERE id = p_task AND external_party_id = m.party_id
     AND public.portal_task_visible(m.user_id, m.party_id, id);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  INSERT INTO public.external_portal_date_proposals
+  INSERT INTO public.external_portal_date_requests
     (task_id, party_id, proposed_by, actual_start, actual_date, forecast_start, forecast_date, note, baseline_date_snapshot)
   VALUES (p_task, m.party_id, m.user_id,
           nullif(p_body ->> 'actual_start', '')::date, nullif(p_body ->> 'actual_date', '')::date,
@@ -578,7 +578,7 @@ BEGIN
   -- grant-gate: an active member reads only their own proposals, and only
   -- while the task is still opened for them by a live started assignment.
   RETURN coalesce((SELECT jsonb_agg(public.portal_proposal_json(p) ORDER BY p.created_at DESC)
-    FROM public.external_portal_date_proposals p
+    FROM public.external_portal_date_requests p
     WHERE p.party_id = m.party_id AND p.proposed_by = m.user_id
       AND public.portal_task_visible(m.user_id, m.party_id, p.task_id)), '[]'::jsonb);
 END $$;
@@ -599,7 +599,7 @@ BEGIN
                          'current_actual_date', t.actual_date, 'current_planned_start', t.planned_start,
                          'current_planned_date', t.planned_date)
       ORDER BY p.created_at)
-    FROM public.external_portal_date_proposals p
+    FROM public.external_portal_date_requests p
     JOIN public.external_parties ep ON ep.id = p.party_id
     JOIN public.task_instances t ON t.id = p.task_id
     JOIN public.task_definitions d ON d.id = t.task_def_id
@@ -609,7 +609,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.portal_decide_proposal(p_id uuid, p_approve boolean, p_note text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); pr public.external_portal_date_proposals; base_before date;
+DECLARE a uuid := public.app_actor(); pr public.external_portal_date_requests; base_before date;
 BEGIN
   -- grant-gate: internal approval (API checks Contractors/Procurement edit);
   -- a portal member never decides, and approval writes actual/forecast only:
@@ -617,7 +617,7 @@ BEGIN
   IF a IS NULL OR EXISTS (SELECT 1 FROM public.external_portal_members WHERE user_id = a) THEN
     RAISE EXCEPTION 'internal approver only' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT * INTO pr FROM public.external_portal_date_proposals WHERE id = p_id FOR UPDATE;
+  SELECT * INTO pr FROM public.external_portal_date_requests WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF pr.status <> 'pending' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This proposal was already decided.'));
@@ -635,7 +635,7 @@ BEGIN
       RAISE EXCEPTION 'baseline_date must never change from a portal proposal' USING ERRCODE = 'check_violation';
     END IF;
   END IF;
-  UPDATE public.external_portal_date_proposals SET
+  UPDATE public.external_portal_date_requests SET
     status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
     decided_by = a, decided_at = now(), decision_note = nullif(btrim(coalesce(p_note, '')), ''),
     version = version + 1
@@ -907,7 +907,7 @@ BEGIN
     END IF;
   END LOOP;
   -- Internal helpers: never granted to the app role.
-  FOREACH f IN ARRAY ARRAY['portal_require_member()', 'portal_proposal_json(public.external_portal_date_proposals)'] LOOP
+  FOREACH f IN ARRAY ARRAY['portal_require_member()', 'portal_proposal_json(public.external_portal_date_requests)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;

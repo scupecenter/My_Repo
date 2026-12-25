@@ -4999,7 +4999,7 @@ model ExternalPortalDateProposal {
 
   @@index([party_id, status, created_at(sort: Desc)])
   @@index([task_id, created_at(sort: Desc)])
-  @@map("external_portal_date_proposals")
+  @@map("external_portal_date_requests")
 }
 
 model ExternalPortalDownloadLink {

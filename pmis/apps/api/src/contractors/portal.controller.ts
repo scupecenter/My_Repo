@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseInterceptors,
+  Body, Controller, Get, HttpCode, Param, Post, Query, Res, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
@@ -7,7 +7,6 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { StepUpService } from '../auth/step-up.service';
-import { etagHeader } from '../common/etag';
 import { HARD_MAX_BYTES } from '../documents/documents.service';
 import { PortalService } from './portal.service';
 
@@ -122,30 +121,5 @@ export class PortalController {
   async setSuspension(@Auth() auth: AuthContext, @Param('partyId') partyId: string, @Body() body: unknown) {
     await this.stepUp.require(auth);
     return this.svc.adminSetSuspension(partyId, body);
-  }
-
-  // ---------------------------------------------------------- settings (all off until activation)
-  @Get('settings/contractors-portal')
-  async getSettings(@Res({ passthrough: true }) res: Response) {
-    const s = await this.svc.settings();
-    res.setHeader('ETag', etagHeader(s.version));
-    return s;
-  }
-
-  @Get('settings/contractors/portal')
-  async getSettingsAlias(@Res({ passthrough: true }) res: Response) {
-    return this.getSettings(res);
-  }
-
-  @Put('settings/contractors-portal')
-  @HttpCode(200)
-  async putSettings(
-    @Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined,
-    @Body() body: unknown, @Res({ passthrough: true }) res: Response,
-  ) {
-    await this.stepUp.require(auth);
-    const s = await this.svc.saveSettings(ifMatch, body);
-    res.setHeader('ETag', etagHeader(s.version));
-    return s;
   }
 }
