@@ -53140,10 +53140,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Saved What-If scenarios of a site */
+        /**
+         * Saved What-If scenarios of a site
+         * @description Saved What-If scenarios for the site with their adjustments and events (migration 9700).
+         */
         get: operations["saved_what_if_scenarios_of_a_site"];
         put?: never;
-        /** Save a What-If scenario (stage moves with delta days) */
+        /**
+         * Save a What-If scenario (stage moves with delta days)
+         * @description Saves a draft What-If scenario: stage moves with delta days and a reason; the plan itself is not written.
+         */
         post: operations["save_a_what_if_scenario"];
         delete?: never;
         options?: never;
@@ -53158,7 +53164,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Compare a scenario against the current plan, stage by stage */
+        /**
+         * Compare a scenario against the current plan, stage by stage
+         * @description Compares the saved scenario against the current plan stage by stage; insight adapters are fed server-side and raw inputs are never returned.
+         */
         get: operations["compare_a_scenario_against_the_current_plan_stage_by_stage"];
         put?: never;
         post?: never;
@@ -53175,7 +53184,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One A/B comparison card for two saved scenarios (server deltas) */
+        /**
+         * One A/B comparison card for two saved scenarios (server deltas)
+         * @description One A/B comparison card for two saved scenarios with server-computed finish-shift, moved and stale deltas.
+         */
         get: operations["compare_two_what_if_scenarios_ab_card"];
         put?: never;
         post?: never;
@@ -53194,7 +53206,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Simulate a scenario (compare card, simulated lifecycle event) */
+        /**
+         * Simulate a scenario (compare card, simulated lifecycle event)
+         * @description Simulates the saved scenario and returns the compare card with insights; the plan itself is not written.
+         */
         post: operations["simulate_a_scenario_compare_card_simulated_event"];
         delete?: never;
         options?: never;
@@ -53231,7 +53246,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Apply an approved scenario (planned dates only, stale plan refuses whole) */
+        /**
+         * Apply an approved scenario (planned dates only, stale plan refuses whole)
+         * @description Applies an approved scenario to planned dates only; a stale plan refuses whole.
+         */
         post: operations["apply_an_approved_scenario_planned_dates_only_stale_plan_ref"];
         delete?: never;
         options?: never;
@@ -53248,7 +53266,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Hide a scenario (audited, reversible in data) */
+        /**
+         * Hide a scenario (audited, reversible in data)
+         * @description Hides a scenario; audited and reversible in data.
+         */
         post: operations["hide_a_scenario_audited_reversible_in_data"];
         delete?: never;
         options?: never;
@@ -53263,9 +53284,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What-If completion settings */
+        /**
+         * What-If completion settings
+         * @description The What-If completion settings, off by default.
+         */
         get: operations["what_if_completion_settings"];
-        /** Save What-If completion settings with a reason */
+        /**
+         * Save What-If completion settings with a reason
+         * @description Saves the What-If completion settings with a reason and returns them read back.
+         */
         put: operations["save_what_if_completion_settings"];
         post?: never;
         delete?: never;
