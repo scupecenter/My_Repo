@@ -43,6 +43,9 @@ const BOOL_TRUE_EXEMPT = new Set([
   "sales.setup.show_wizard", "sales.backup.require_before_restore",
   // Seeded true by 10301 before registration in 9989 (impact preview availability, on by default in the spec).
   "reports.impact_preview_enabled",
+  // Safety sub-switch (999686): a sensitive public target requires a passcode by default;
+  // it tightens the public surface, whose master switch share_links.public_enabled defaults false.
+  "share_links.passcode_required_sensitive",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }

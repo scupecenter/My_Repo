@@ -61,7 +61,7 @@ describe("P-25 forced row security on the six tables (migration 9151)", () => {
     it("no policy was added or dropped", async () => {
       const expected: Record<string, number> = {
         access_requests: 0,
-        dashboard_share_links: 2,
+        dashboard_share_links: 3, // + rls_token_read_sham (999686: sham_app token-hash read, same predicate)
         entity_aliases: 2,
         intake_staged: 1,
         register_header_aliases: 2,
