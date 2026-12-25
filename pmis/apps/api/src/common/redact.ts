@@ -51,7 +51,7 @@ export function redactString(line: string): string {
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${REDACTED}`)
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, REDACTED)
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, REDACTED)
-    .replace(/([a-z][a-z0-9+.-]*:\/\/[^:\s/@]+:)([^@\s/]+)(@)/gi, `$1${REDACTED}$3`)
+    .replace(/(\w+:\/\/[^:\s/@]+:)[^@\s/]+(@)/gi, `$1${REDACTED}$2`)
     .replace(KV_QUOTED, (_m, pre, _v, post) => `${pre}${REDACTED}${post}`)
     .replace(KV_BARE, (_m, pre) => `${pre}${REDACTED}`);
 }

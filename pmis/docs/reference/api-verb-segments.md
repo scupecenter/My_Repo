@@ -15,7 +15,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
-| `revoke` | 14 | `POST /dashboard/share-links/:id/revoke` |
+| `revoke` | 15 | `POST /dashboard/share-links/:id/revoke`, `POST /qr-labels/:id/revoke` (QR label revocation, item 178) |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 5 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
@@ -118,7 +118,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `dissolve` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/dissolve` |
 | `end` | 2 | `POST /admin/sessions/:id/end` |
 | `enrol` | 4 | `POST /auth/local/2fa/enrol/start` |
-| `ensure` | 1 | `POST /connect/advanced/project-channels/ensure` |
+| `ensure` | 2 | `POST /connect/advanced/project-channels/ensure`, `POST /qr-labels/ensure` (idempotent QR label issue, item 178) |
 | `extend` | 1 | `POST /registers/car_dispatcher/records/:id/extend` |
 | `extract` | 1 | `POST /connect/advanced/meetings/:id/actions/extract` |
 | `follow` | 5 | `PUT /sites/:id/follow` |
@@ -141,7 +141,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `reinspect` | 1 | `POST /registers/quality/records/:id/reinspect` |
 | `render` | 1 | `POST /engines/templates/render` |
 | `resend` | 2 | `POST /me/email-change/resend` |
-| `resolve` | 4 | `POST /connect/advanced/reports/:id/resolve` |
+| `resolve` | 5 | `POST /connect/advanced/reports/:id/resolve`, `POST /qr-labels/resolve` (authenticated QR scan resolution, item 178) |
 | `retire` | 1 | `POST /library/form-templates/:id/retire` |
 | `revert` | 4 | `POST /document-overrides/:override_id/revert` |
 | `rollback` | 25 | `POST /ai/design48/ask29/settings/rollback` |
@@ -178,3 +178,16 @@ read-only scrubbed snapshot page, and `POST /public/share/:token`, its
 passcode submission; public sharing is off by default and the token is stored
 only as a hash). The gate baseline was raised to the measured count in the
 same change, as the gate prescribes.
+
+## QR labels additions (999685, 2026-12-25)
+
+QR labels (Master item 178) reuse the classified workflow-transition and
+operation segments on their own resource: `ensure` 1 -> 2
+(`POST /qr-labels/ensure`, idempotent label issue), `resolve` 4 -> 5
+(`POST /qr-labels/resolve`, authenticated scan resolution that grants no
+access by token alone) and `revoke` 14 -> 15
+(`POST /qr-labels/:id/revoke`). The new segment `rotate` 1
+(`POST /qr-labels/:id/rotate`) is classified here as a workflow transition:
+it atomically retires the active opaque token and issues its replacement,
+with no CRUD resource to rename it to. The gate baseline was raised to the
+measured counts in the same change, as the gate prescribes.

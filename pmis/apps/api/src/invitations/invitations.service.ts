@@ -280,7 +280,7 @@ export class InvitationsService {
     const etag = parseIfMatch(ifMatch);
     await this.access.requireAdmin("users", "create");
     await this.stepUp.require(auth);
-    const domains = [...new Set(body.domains.map(normaliseDomain))].sort();
+    const domains = [...new Set(body.domains.map(normaliseDomain))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     const rows = await this.db.tx.$queryRaw<{ r: Omit<InvitationDomainsDto, "enabled"> }[]>(
       Prisma.sql`SELECT admin_set_inv_domains(${JSON.stringify(domains)}::jsonb, ${body.reason}::text, ${etag}::int) AS r`);
     return { ...rows[0]!.r, enabled: limit("invitations.enabled") === 1 };

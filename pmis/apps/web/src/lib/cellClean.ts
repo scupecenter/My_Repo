@@ -93,7 +93,7 @@ export function cleanCell(col: WizCol, raw: unknown, opts: CleanOpts): Cleaned {
     return { value: v, fixes, unmatched: d === null && !/^\d{4}-\d{2}-\d{2}$/.test(v) };
   }
   if (col.type === 'number' && opts.dates) {
-    const n = toLatinDigits(v).replace(/[,\s]/g, (c) => (c === ',' ? '' : ''));
+    const n = toLatinDigits(v).replace(/[,\s]/g, '');
     if (n !== v && Number.isFinite(Number(n)) && n !== '') { fixes.push({ kind: 'number', before: v, after: n }); return { value: Number(n), fixes, unmatched: false }; }
     return { value: Number.isFinite(Number(v)) && v !== '' ? Number(v) : v, fixes, unmatched: !Number.isFinite(Number(v)) };
   }
