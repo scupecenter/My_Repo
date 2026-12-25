@@ -14,7 +14,7 @@
  * 520 single-owner: extend the one Event -> Condition -> Action engine for
  * new rule behaviour, never add another engine beside these adapters.
  */
-export const RULE_ENGINE_KEYS = ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers'] as const;
+const RULE_ENGINE_KEYS = ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers'] as const;
 export type RuleEngineKey = (typeof RULE_ENGINE_KEYS)[number];
 
 export interface RuleEngineAdapter {
@@ -37,7 +37,7 @@ export const RULE_ENGINE_ADAPTERS: readonly RuleEngineAdapter[] = [
   { key: 'link_triggers', label_en: 'Link triggers', label_ar: 'محفزات الربط', list_sql: 'link_triggers_json()', save_door: 'link_trigger_save', job_code: 'link_triggers', default_priority: 40 },
 ] as const;
 
-export interface EngineSetting { enabled: boolean; priority: number }
+interface EngineSetting { enabled: boolean; priority: number }
 export interface TowerSettings {
   enabled: boolean;
   silent_enabled: boolean;
@@ -141,13 +141,15 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   client_setup_overdue: 'runs inside the daily pass', integrity_chain: 'security loop, scheduler-owned',
   storage_purge: 'destructive purge, scheduler-owned', malware_rescan: 'security loop, scheduler-owned',
   mail_send: 'queue drain is continuous', web_push: 'queue drain is continuous',
-  outbound_send: 'queue drain is continuous', document_text_index: 'queue drain is continuous',
+  outbound_send: 'queue drain is continuous', inbound_retry: 'inbound retry queue drain is continuous, retry policy owns its backoff',
+  document_text_index: 'queue drain is continuous',
   document_ocr: 'queue drain is continuous', import_batch_resume: 'resumes on its own tick',
   export_schedules: 'scheduled exports own their runs', weather_refresh: 'external refresh tick',
   data_reset_cooloff: 'cool-off notice tick', ai_retention: 'runs inside the daily pass',
   pmo_ticks: 'runs inside the daily pass', ai_ask_memory: 'runs inside the daily pass',
   pmo_report_schedules: 'scheduled reports own their runs', task_due: 'runs inside the daily pass',
   ext_sync: 'fail-closed loop, activation screen owns it', jira_sync: 'fail-closed loop, activation screen owns it',
+  erp_sync: 'ERP item-mirror sync tick, activation screen owns it',
   approval_escalation: 'fail-closed loop, activation screen owns it', zoom_sync: 'queue drain is continuous',
   m365_files: 'SharePoint/OneDrive connector sync tick, queue drain is continuous, activation screen owns it',
   ai_semantic_ingest_documents: 'ingest queue drain', ai_semantic_ingest_messages: 'ingest queue drain',
@@ -159,6 +161,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   durable_jobs: 'durable queue drain is continuous', absence_delegation: 'runs inside the daily pass',
   connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
+  field_assignment_lifecycle: 'runs inside the daily pass',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */

@@ -33,9 +33,9 @@ describe('site_daily_reports register', () => {
     expect(tpl.rowCount).toBe(1);
   });
 
-  it('seeds no matrix holder and is a part of the data reset', async () => {
+  it('seeds L1/L2 matrix holders (999671) and is a part of the data reset', async () => {
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'site_daily_reports' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    expect(holders.rows[0].n).toBe(2);
     const part = await db.query(`SELECT 1 FROM data_reset_parts() p WHERE p.code = 'site_daily_reports'`);
     expect(part.rowCount).toBe(1);
   });

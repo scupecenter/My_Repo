@@ -97,6 +97,24 @@ export class MeController {
     return this.mySessions.end(auth, id);
   }
 
+  /** 9632 (card 16): my trusted (known) devices and forgetting them. Own rows only; forgetting only narrows access. */
+  @Get('trusted-devices')
+  listTrustedDevices() {
+    return this.mySessions.trustedDevices();
+  }
+
+  @Post('trusted-devices/revoke-all')
+  @HttpCode(200)
+  revokeAllTrustedDevices() {
+    return this.mySessions.revokeAllTrustedDevices();
+  }
+
+  @Post('trusted-devices/:id/revocation')
+  @HttpCode(200)
+  revokeTrustedDevice(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.mySessions.revokeTrustedDevice(auth, id);
+  }
+
   // ------------------------------------------------------------------ self-service profile (contract 0.9.2, migration 0044)
   @Get('profile')
   async getProfile(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<ProfileDto> {

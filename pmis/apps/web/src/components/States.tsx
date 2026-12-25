@@ -15,14 +15,16 @@ type SkeletonVariant = 'list' | 'table' | 'cards';
  * Fixed-size loading shape: every block has the height of the content it stands for, so the page does
  * not shift when data arrives. Announced once (role=status, aria-busy); the blocks themselves are hidden.
  */
-export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
+/** `decorative` is a permanent preview of the shape (Settings > Performance): it must not announce "Loading…" or stay aria-busy for ever. */
+export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height, decorative = false }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number; decorative?: boolean }) {
   const { t } = useTranslation();
   const count = rows ?? perfSettings().skeletonRows;
   const block = 'motion-shimmer rounded-md bg-card2';
   return (
-    <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} data-variant={variant}
+    <div role={decorative ? undefined : 'status'} aria-busy={decorative ? undefined : true} aria-live={decorative ? undefined : 'polite'}
+      aria-label={decorative ? undefined : t('common.loading')} aria-hidden={decorative || undefined} data-testid={testid} data-variant={variant}
       style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
-      <span className="sr-only">{t('common.loading')}</span>
+      {!decorative && <span className="sr-only">{t('common.loading')}</span>}
       {variant === 'cards' && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
           {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} style={{ height: perfSettings().skeletonCardHeightPx }} className={block} />)}

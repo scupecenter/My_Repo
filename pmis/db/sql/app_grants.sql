@@ -316,6 +316,7 @@ REVOKE ALL ON installation, installer_runs, installation_licenses, installation_
 REVOKE ALL ON vendor_support_contracts, diagnostics_packages, offline_packages FROM sham_app, pmis_app;  -- 9966/9967: vendor support, diagnostics and signed offline packages only through the sales_entitlements_* definer doors
 REVOKE ALL ON protection_events FROM sham_app, pmis_app;  -- 9968: the protection rejection/tamper log only through protection_record_event / protection_status_json
 REVOKE ALL ON rollout_plans, rollout_plan_lines, rollout_plan_events, rollout_setting_overrides FROM sham_app, pmis_app; -- 9799: ISDP-01 rollout plan only through the rollout_* definer doors (owner pmis_definer)
+REVOKE ALL ON slack_workspaces, slack_user_links, slack_created_records FROM sham_app, pmis_app;  -- 4268: Slack secrets/links only through slack_* definer functions
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
@@ -492,3 +493,5 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
+REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group_links, sso_oidc_group_links, sso_saml_group_links, sso_ldap_group_links, sso_used_assertions, saml_idps FROM sham_app, pmis_app;  -- 9632/9633: SSO identities, login states, sign-in proofs, SCIM group links and SAML IdPs only through the sso_* / scim_group_* / saml_idp_* definer doors
+REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is read and written only through its SECURITY DEFINER functions

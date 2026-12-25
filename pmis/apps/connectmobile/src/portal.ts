@@ -2,7 +2,8 @@
  * Contractors/vendors portal workspace on the existing Android/iOS shell
  * (carrier 2, migration 12730): the same one workspace as web, routed by the
  * account's company binding (one sign-in, no internal/external selector, no
- * second app). My company's tasks only; actual/forecast proposals enter
+ * second app). Only the started tasks/PO/WO a live assignment opens for
+ * this user (company membership alone shows nothing); actual/forecast proposals enter
  * internal approval and never move baseline; documents/photos go through the
  * existing documents engine (scan quarantine, EXIF/GPS, versions, hash,
  * signed links refused after suspension).
@@ -49,13 +50,17 @@ export function portalCanQueue(kind: string, switches: PortalSwitches): boolean 
 }
 
 export type PortalFlushRefusal =
-  | 'portal_off' | 'member_suspended' | 'company_suspended' | 'po_wo_ended' | 'not_a_member';
+  | 'portal_off' | 'member_suspended' | 'company_suspended' | 'po_wo_ended' | 'not_a_member'
+  | 'no_active_assignment';
 
 export interface PortalFlushState {
   switches: PortalSwitches;
   identity: PortalIdentity | null;
   /** End date (YYYY-MM-DD) of the PO/WO the queued action names, if known. */
   poWoEndedOn?: string | null;
+  /** Whether a live assignment with work actually started covers this user,
+   * when the shell knows it; undefined = the server flush-check decides. */
+  hasActiveAssignment?: boolean;
   today: string;
 }
 
@@ -71,6 +76,7 @@ export function portalFlushDecision(
   if (!state.identity) return { allowed: false, reason: 'not_a_member' };
   if (state.identity.member_status !== 'active') return { allowed: false, reason: 'member_suspended' };
   if (state.identity.company_suspended) return { allowed: false, reason: 'company_suspended' };
+  if (state.hasActiveAssignment === false) return { allowed: false, reason: 'no_active_assignment' };
   if (state.poWoEndedOn && state.poWoEndedOn < state.today) return { allowed: false, reason: 'po_wo_ended' };
   return { allowed: true };
 }

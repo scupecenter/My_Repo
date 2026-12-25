@@ -17,7 +17,7 @@ import { Prisma } from '../generated/prisma/client';
 import { EntityRelatedService } from '../relations/entity-related.service';
 import {
   classifyRelated, dateProposalErrors, normalizePortalSettings, portalFeatureOn,
-  relatedKindVisible, type PortalSettings,
+  relatedInScope, relatedKindVisible, type PortalSettings, type PortalVisibleScope,
 } from './portal.rules';
 
 type Json = Record<string, unknown>;
@@ -65,7 +65,10 @@ export interface PortalMe {
  * One sign-in, no internal/external selector: the account's binding
  * (external_portal_members, written by carrier 1 invitations or the admin
  * door here) routes it. Everything is off until Settings activation.
- * Own tasks only; actual/forecast proposals enter internal approval and never
+ * Isolation is the carrier 1 gate, applied in every door: company + a live
+ * external_assignments row of this user + work actually started on the
+ * task/PO/WO (portal_task_visible / portal_order_visible in 12730). Company
+ * membership alone shows nothing. Actual/forecast proposals enter internal approval and never
  * touch baseline; documents go through the existing documents engine
  * (storage scan/quarantine, EXIF, media_geo GPS, versions, sha256); related
  * procurement records come from EntityRelated only, with the live 3-way match
@@ -151,17 +154,30 @@ export class PortalService {
     return { items: await this.door<Json[]>(Prisma.sql`SELECT portal_my_proposals() AS r`, []) };
   }
 
-  /** Related procurement/records of my company, from EntityRelated only. */
+  /**
+   * Related procurement/records, from EntityRelated only, filtered to the
+   * caller's visible scope (portal_visible_scope): only rows that are, or
+   * link to, a task/PO/WO opened for this user by a live assignment with
+   * work actually started. A same-company user with no such assignment
+   * gets an empty list, never the company's records.
+   */
   async relatedRecords(): Promise<Json> {
     const s = await this.requireFeature('related_enabled', 'Portal related records');
     const me = await this.me();
     if (!me || me.member_status !== 'active' || me.company_suspended || !me.party_active) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Your portal access is suspended.' });
     }
+    const scope = await this.door<PortalVisibleScope>(
+      Prisma.sql`SELECT portal_visible_scope() AS r`, { task_ids: [], order_ids: [] });
     const rows = await this.related.relatedForParty(me.party_id);
     const items = rows
       .map((r) => ({ ...r, kind: classifyRelated(r.group, r.register_key, r.record_type) }))
-      .filter((r) => relatedKindVisible(r.kind, s));
+      .filter((r) => relatedKindVisible(r.kind, s) && relatedInScope(r, scope))
+      // Linkage fields were for the scope filter only; they are not portal output.
+      .map((r) => ({
+        group: r.group, register_key: r.register_key, record_type: r.record_type,
+        id: r.id, title: r.title, state: r.state, kind: r.kind,
+      }));
     const poIds = items.filter((r) => r.kind === 'po_wo').map((r) => r.id);
     const match = await this.finance.portalMatch(poIds);
     const flags = new Map((match?.rows ?? []).map((r) => [r.order_id, r.flags]));

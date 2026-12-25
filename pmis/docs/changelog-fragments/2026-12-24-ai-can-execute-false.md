@@ -1,0 +1,1 @@
+- AI write proposals (items 130-131, decision 562): can_execute=false is hard server-side; the low-risk auto-execution path is removed, every proposal waits for explicit human approval, and a scope saved with approval_required=false is stored as true.

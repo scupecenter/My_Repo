@@ -19,7 +19,11 @@
 --      a PO/WO order only through a live row here (party must match the task/order party).
 --      The assignment opens only after work actually started (task actual_start set and the
 --      task in an open state) and locks automatically when the PO/WO is closed, suspended or
---      cancelled (procurement_records.order_status), when the task leaves the open states, or
+--      cancelled (the procurement register record's data.order_status; 3991 retired the
+--      typed procurement_records projection, so a PO/WO order is the approved current
+--      register_records row with register_key='procurement' and procurement_record_id
+--      is its entity_id, the same id EntityRelated and the 3-way match use), when the
+--      task leaves the open states, or
 --      when the company is deactivated. A PO/WO order alone never opens access while the order
 --      is merely live: an order-only assignment stays pending until a task of the same company
 --      on the order site has actually started, and an open assignment returns to pending if
@@ -41,7 +45,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 GRANT SELECT ON users, roles, permission_profiles, external_parties, external_teams,
-  task_instances, procurement_records, contractor_rules, user_invitations TO pmis_definer;
+  task_instances, register_records, contractor_rules, user_invitations TO pmis_definer;
 GRANT SELECT, UPDATE ON user_sessions, user_totp TO pmis_definer;
 GRANT SELECT ON user_role_assignments TO pmis_definer;
 
@@ -141,7 +145,10 @@ CREATE TABLE external_assignments (
   user_id uuid NOT NULL REFERENCES users (id),
   party_id uuid NOT NULL REFERENCES external_parties (id),
   task_id uuid REFERENCES task_instances (id),
-  procurement_record_id uuid REFERENCES procurement_records (id),
+  -- No FK: a PO/WO order is a procurement register entity (entity_id has one row
+  -- per version in register_records); the create door proves the approved current
+  -- order exists and belongs to the company, and every read re-proves it live.
+  procurement_record_id uuid,
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'open', 'locked', 'closed')),
   valid_from timestamptz NOT NULL DEFAULT now(),
   valid_to timestamptz NOT NULL,
@@ -429,14 +436,33 @@ $$;
 -- a started task of the same company on the order site -- the same site+party link the create
 -- door enforces between a task and its order -- so a live PO/WO by itself, with no task
 -- actually started, never opens access.
+-- One PO/WO order, read live from the procurement register (3991: the typed
+-- procurement_records table is retired; the order is the approved, current,
+-- unvoided register_records version, named by entity_id). No row means the
+-- order does not exist in that state, and every caller fails closed.
+CREATE OR REPLACE FUNCTION external_order(p_id uuid)
+RETURNS TABLE (id uuid, site_id uuid, party_id uuid, team_id uuid,
+               po_wo_no text, order_status text, scope text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  RETURN QUERY
+    SELECT r.entity_id, r.site_id, r.external_party_id,
+           NULLIF(r.data ->> 'team_id', '')::uuid,
+           r.data ->> 'po_wo_no', r.data ->> 'order_status', r.data ->> 'scope'
+      FROM public.register_records r
+     WHERE r.register_key = 'procurement' AND r.entity_id = p_id
+       AND r.state = 'approved' AND r.is_current AND r.voided_at IS NULL
+     ORDER BY r.version_no DESC
+     LIMIT 1;
+END $$;
+
 CREATE OR REPLACE FUNCTION external_assignment_work_started(p_id uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT CASE
     WHEN a.task_id IS NOT NULL THEN public.external_task_openable(a.task_id)
-    ELSE EXISTS (SELECT 1 FROM public.procurement_records pr
+    ELSE EXISTS (SELECT 1 FROM public.external_order(a.procurement_record_id) pr
                  JOIN public.task_instances t ON t.site_id = pr.site_id
-                 WHERE pr.id = a.procurement_record_id
-                   AND t.external_party_id = a.party_id
+                 WHERE t.external_party_id = a.party_id
                    AND public.external_task_openable(t.id))
     END
   FROM public.external_assignments a WHERE a.id = p_id
@@ -461,9 +487,9 @@ BEGIN
     dead := true; why := 'company_inactive';
   ELSIF a.valid_to <= now() THEN
     dead := true; why := 'assignment_expired';
-  ELSIF a.procurement_record_id IS NOT NULL AND EXISTS (
-      SELECT 1 FROM public.procurement_records pr WHERE pr.id = a.procurement_record_id
-      AND public.external_order_dead(pr.order_status)) THEN
+  ELSIF a.procurement_record_id IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM public.external_order(a.procurement_record_id) pr
+      WHERE NOT public.external_order_dead(pr.order_status)) THEN
     dead := true; why := 'order_closed_suspended_or_cancelled';
   ELSIF a.task_id IS NOT NULL AND EXISTS (
       SELECT 1 FROM public.task_instances t WHERE t.id = a.task_id
@@ -517,15 +543,16 @@ BEGIN
                AND (a.task_id = NEW.id
                     OR (a.task_id IS NULL
                         AND a.party_id IN (NEW.external_party_id, OLD.external_party_id)
-                        AND EXISTS (SELECT 1 FROM public.procurement_records pr
-                                    WHERE pr.id = a.procurement_record_id
-                                      AND pr.site_id IN (NEW.site_id, OLD.site_id)))) LOOP
+                        AND EXISTS (SELECT 1 FROM public.external_order(a.procurement_record_id) pr
+                                    WHERE pr.site_id IN (NEW.site_id, OLD.site_id)))) LOOP
       PERFORM public.external_assignment_refresh(x, 'task ' || NEW.state::text);
     END LOOP;
-  ELSIF TG_TABLE_NAME = 'procurement_records' THEN
+  ELSIF TG_TABLE_NAME = 'register_records' THEN
+    -- A new approved version, a void, or a status change of a procurement
+    -- order refreshes its assignments in the same transaction.
     FOR x IN SELECT id FROM public.external_assignments
-             WHERE procurement_record_id = NEW.id AND state IN ('pending', 'open') LOOP
-      PERFORM public.external_assignment_refresh(x, 'order_status ' || coalesce(NEW.order_status, ''));
+             WHERE procurement_record_id = NEW.entity_id AND state IN ('pending', 'open') LOOP
+      PERFORM public.external_assignment_refresh(x, 'order_status ' || coalesce(NEW.data ->> 'order_status', ''));
     END LOOP;
   ELSIF TG_TABLE_NAME = 'external_parties' THEN
     FOR x IN SELECT id FROM public.external_assignments
@@ -538,9 +565,10 @@ END $$;
 DROP TRIGGER IF EXISTS z_external_task_lifecycle ON task_instances;
 CREATE TRIGGER z_external_task_lifecycle AFTER UPDATE OF state, actual_start, external_party_id, site_id ON task_instances
   FOR EACH ROW EXECUTE FUNCTION external_lifecycle_trigger();
-DROP TRIGGER IF EXISTS z_external_order_lifecycle ON procurement_records;
-CREATE TRIGGER z_external_order_lifecycle AFTER UPDATE OF order_status, site_id, party_id, team_id ON procurement_records
-  FOR EACH ROW EXECUTE FUNCTION external_lifecycle_trigger();
+DROP TRIGGER IF EXISTS z_external_order_lifecycle ON register_records;
+CREATE TRIGGER z_external_order_lifecycle AFTER INSERT OR UPDATE ON register_records
+  FOR EACH ROW WHEN (NEW.register_key = 'procurement')
+  EXECUTE FUNCTION external_lifecycle_trigger();
 DROP TRIGGER IF EXISTS z_external_party_lifecycle ON external_parties;
 CREATE TRIGGER z_external_party_lifecycle AFTER UPDATE OF is_active ON external_parties
   FOR EACH ROW EXECUTE FUNCTION external_lifecycle_trigger();
@@ -801,8 +829,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT jsonb_build_object('id', a.id, 'user_id', a.user_id, 'display_name', u.display_name,
     'party_id', a.party_id, 'party_name', p.name, 'task_id', a.task_id,
     'procurement_record_id', a.procurement_record_id,
-    'po_wo_no', (SELECT pr.po_wo_no FROM public.procurement_records pr WHERE pr.id = a.procurement_record_id),
-    'order_status', (SELECT pr.order_status FROM public.procurement_records pr WHERE pr.id = a.procurement_record_id),
+    'po_wo_no', (SELECT pr.po_wo_no FROM public.external_order(a.procurement_record_id) pr),
+    'order_status', (SELECT pr.order_status FROM public.external_order(a.procurement_record_id) pr),
     'task_state', (SELECT t.state::text FROM public.task_instances t WHERE t.id = a.task_id),
     'task_actual_start', (SELECT t.actual_start FROM public.task_instances t WHERE t.id = a.task_id),
     'work_started', public.external_assignment_work_started(a.id),
@@ -864,15 +892,14 @@ BEGIN
   END IF;
   IF p_order IS NOT NULL THEN
     SELECT coalesce(pr.party_id, et.party_id) INTO order_party
-    FROM public.procurement_records pr LEFT JOIN public.external_teams et ON et.id = pr.team_id
-    WHERE pr.id = p_order;
+    FROM public.external_order(p_order) pr LEFT JOIN public.external_teams et ON et.id = pr.team_id;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     IF order_party IS DISTINCT FROM g.party_id THEN
       PERFORM public.wfe_err1('/procurement_record_id', 'invalid', 'The PO/WO order does not belong to the identity company in the contractors register.');
     END IF;
     IF p_task IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM public.procurement_records pr JOIN public.task_instances t ON t.site_id = pr.site_id
-        WHERE pr.id = p_order AND t.id = p_task) THEN
+        SELECT 1 FROM public.external_order(p_order) pr JOIN public.task_instances t ON t.site_id = pr.site_id
+        WHERE t.id = p_task) THEN
       PERFORM public.wfe_err1('/procurement_record_id', 'invalid', 'The PO/WO order and the task are not on the same site.');
     END IF;
   END IF;
@@ -937,7 +964,7 @@ BEGIN
         ORDER BY a.created_at DESC)
       FROM public.external_assignments a
       LEFT JOIN public.task_instances t ON t.id = a.task_id
-      LEFT JOIN public.procurement_records pr ON pr.id = a.procurement_record_id
+      LEFT JOIN LATERAL public.external_order(a.procurement_record_id) pr ON true
       WHERE a.user_id = me AND a.state = 'open' AND a.valid_to > now()), '[]'::jsonb));
 END $$;
 
@@ -1019,7 +1046,8 @@ BEGIN
       'external_gateway_cfg()', 'external_gateway_modules(text)', 'external_gateway_role_kind(text)',
       'external_gateway_guarded()', 'external_role_guard()', 'external_profile_guard()',
       'external_assignment_guard()', 'external_assignment_child_guard()', 'external_target_guard()',
-      'external_mfa_guard()', 'external_order_dead(text)', 'external_task_openable(uuid)',
+      'external_mfa_guard()', 'external_order_dead(text)', 'external_order(uuid)',
+      'external_task_openable(uuid)',
       'external_assignment_work_started(uuid)',
       'external_assignment_refresh(uuid,text)', 'external_lifecycle_trigger()',
       'external_invitation_accepted()', 'external_gateway_require_admin()',

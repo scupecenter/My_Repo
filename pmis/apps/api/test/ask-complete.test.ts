@@ -61,7 +61,8 @@ describe('Ask complete bundle (9939)', () => {
     expect(svc).toContain('answerQuestion');
     expect(svc).toContain('answerConnectThread');
     const iface = readFileSync(join(root, 'ai-interface.ts'), 'utf8');
-    expect(iface).toContain("'ask'");
+    expect(iface).toContain("f === 'ask' ? 'ask'");
+    expect(iface).not.toContain("'nl_search'");
     expect(iface).toContain("'draft_text'");
   });
 });

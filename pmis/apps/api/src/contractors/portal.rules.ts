@@ -141,7 +141,7 @@ export function relatedKindVisible(kind: RelatedKind, s: PortalSettings): boolea
   return portalFeatureOn(s, 'related_enabled');
 }
 
-export type FlushRefusal = 'portal_off' | 'member_suspended' | 'company_suspended' | 'po_wo_ended' | 'not_a_member';
+export type FlushRefusal = 'portal_off' | 'member_suspended' | 'company_suspended' | 'po_wo_ended' | 'not_a_member' | 'no_active_assignment';
 
 export interface FlushState {
   settings: PortalSettings;
@@ -149,6 +149,11 @@ export interface FlushState {
   companySuspended: boolean;
   /** End date (YYYY-MM-DD) of the PO/WO the queued action names, if known. */
   poWoEndedOn?: string | null;
+  /** Whether a live assignment with work actually started covers this user
+   * (server door portal_flush_guard / portal_task_visible). Company
+   * membership alone is never enough; undefined = not known locally, the
+   * server decides. */
+  hasActiveAssignment?: boolean;
   today: string;
 }
 
@@ -162,6 +167,42 @@ export function flushDecision(state: FlushState): { allowed: true } | { allowed:
   if (state.memberStatus === null) return { allowed: false, reason: 'not_a_member' };
   if (state.memberStatus !== 'active') return { allowed: false, reason: 'member_suspended' };
   if (state.companySuspended) return { allowed: false, reason: 'company_suspended' };
+  if (state.hasActiveAssignment === false) return { allowed: false, reason: 'no_active_assignment' };
   if (state.poWoEndedOn && state.poWoEndedOn < state.today) return { allowed: false, reason: 'po_wo_ended' };
   return { allowed: true };
+}
+
+/** The caller's visible scope from the server door portal_visible_scope():
+ * only the tasks and PO/WO orders opened for this user by a live assignment
+ * with work actually started (12708 gate applied in 12730). */
+export interface PortalVisibleScope {
+  task_ids: string[];
+  order_ids: string[];
+}
+
+export interface RelatedScopeRow {
+  group: string;
+  kind: RelatedKind;
+  id: string;
+  task_id?: string | null;
+  order_ref?: string | null;
+}
+
+/**
+ * Isolation of the related-records read: a company row is shown only when
+ * it is, or is linked to, a task or PO/WO order in the caller's visible
+ * scope. Company membership alone shows nothing -- a same-company user
+ * with no live started assignment has an empty scope and sees no task,
+ * PO/WO, delivery, invoice or contract row of the company, and a row of
+ * an unassigned order/task of the same company stays hidden even when
+ * another assignment is open. Site alone never widens the scope.
+ */
+export function relatedInScope(row: RelatedScopeRow, scope: PortalVisibleScope): boolean {
+  const tasks = new Set(scope.task_ids);
+  const orders = new Set(scope.order_ids);
+  if (row.group === 'task') return tasks.has(row.id);
+  if (row.kind === 'po_wo') return orders.has(row.id) || (row.order_ref != null && orders.has(row.order_ref));
+  if (row.task_id != null && tasks.has(row.task_id)) return true;
+  if (row.order_ref != null && orders.has(row.order_ref)) return true;
+  return false;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { portalMayCall } from '../src/auth/guest-routes';
 import {
   classifyRelated, dateProposalErrors, flushDecision, normalizePortalSettings,
-  PORTAL_DEFAULTS, portalFeatureOn, relatedKindVisible,
+  PORTAL_DEFAULTS, portalFeatureOn, relatedInScope, relatedKindVisible,
 } from '../src/contractors/portal.rules';
 
 describe('contractors/vendors portal rules (12730)', () => {
@@ -59,6 +59,30 @@ describe('contractors/vendors portal rules (12730)', () => {
     expect(flushDecision({ ...base, poWoEndedOn: '2026-12-23' })).toEqual({ allowed: false, reason: 'po_wo_ended' });
     expect(flushDecision({ ...base, poWoEndedOn: '2026-12-24' })).toEqual({ allowed: true });
     expect(flushDecision({ ...base, settings: PORTAL_DEFAULTS })).toEqual({ allowed: false, reason: 'portal_off' });
+    // Company membership alone never flushes: no live started assignment, no flush.
+    expect(flushDecision({ ...base, hasActiveAssignment: false })).toEqual({ allowed: false, reason: 'no_active_assignment' });
+    expect(flushDecision({ ...base, hasActiveAssignment: true })).toEqual({ allowed: true });
+  });
+
+  it('related records show only the assigned, actually-started scope (same company is not enough)', () => {
+    const task = 'task-started';
+    const order = 'order-live';
+    const scope = { task_ids: [task], order_ids: [order] };
+    // The assigned started task and its PO/WO, and rows linked to them, show.
+    expect(relatedInScope({ group: 'task', kind: 'task', id: task }, scope)).toBe(true);
+    expect(relatedInScope({ group: 'register', kind: 'po_wo', id: order }, scope)).toBe(true);
+    expect(relatedInScope({ group: 'register', kind: 'invoice', id: 'inv-1', order_ref: order }, scope)).toBe(true);
+    expect(relatedInScope({ group: 'snag', kind: 'snag', id: 'snag-1', task_id: task }, scope)).toBe(true);
+    // Another task/order of the SAME company, unassigned or not yet started, stays hidden.
+    expect(relatedInScope({ group: 'task', kind: 'task', id: 'task-unassigned' }, scope)).toBe(false);
+    expect(relatedInScope({ group: 'register', kind: 'po_wo', id: 'order-unassigned' }, scope)).toBe(false);
+    expect(relatedInScope({ group: 'register', kind: 'invoice', id: 'inv-2', order_ref: 'order-unassigned' }, scope)).toBe(false);
+    expect(relatedInScope({ group: 'register', kind: 'contract', id: 'contract-1' }, scope)).toBe(false);
+    // A same-company user with no live started assignment has an empty scope: nothing shows.
+    const empty = { task_ids: [], order_ids: [] };
+    expect(relatedInScope({ group: 'task', kind: 'task', id: task }, empty)).toBe(false);
+    expect(relatedInScope({ group: 'register', kind: 'po_wo', id: order }, empty)).toBe(false);
+    expect(relatedInScope({ group: 'register', kind: 'invoice', id: 'inv-1', order_ref: order }, empty)).toBe(false);
   });
 
   it('a portal account is confined to the workspace routes', () => {
