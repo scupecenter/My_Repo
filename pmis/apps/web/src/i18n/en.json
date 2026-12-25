@@ -21693,7 +21693,9 @@
     "join_left": "All rows of this report",
     "join_inner": "Matches only",
     "join_add": "Join",
-    "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})"
+    "join_active": "Joined with {{source}} on {{left}} = {{right}} ({{type}})",
+    "owning_unit": "Owning unit",
+    "custody_holder": "Custody holder"
   },
   "reportExternal": {
     "title": "External data sources",

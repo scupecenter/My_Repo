@@ -21693,7 +21693,9 @@
     "join_left": "كل صفوف هذا التقرير",
     "join_inner": "المطابقات فقط",
     "join_add": "ربط",
-    "join_active": "مرتبط بـ {{source}} على {{left}} = {{right}} ({{type}})"
+    "join_active": "مرتبط بـ {{source}} على {{left}} = {{right}} ({{type}})",
+    "owning_unit": "الوحدة المالكة",
+    "custody_holder": "حامل العهدة"
   },
   "reportExternal": {
     "title": "مصادر البيانات الخارجية",

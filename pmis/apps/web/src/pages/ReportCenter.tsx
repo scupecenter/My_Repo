@@ -57,6 +57,8 @@ export function ReportCenter() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [by, setBy] = useState('');
+  const [owningUnit, setOwningUnit] = useState('');
+  const [custodyHolder, setCustodyHolder] = useState('');
   const [join, setJoin] = useState<ReportJoin | undefined>(undefined);
   const [calculated, setCalculated] = useState<CalculatedField[]>([]);
   const [layout, setLayout] = useState<ReportLayout>({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true });
@@ -70,7 +72,7 @@ export function ReportCenter() {
   const result = run.data && run.data.key === key ? run.data : undefined;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
-  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
+  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(key === 'om_kpi' && owningUnit.trim() ? { owning_unit: owningUnit.trim() } : {}), ...(key === 'om_kpi' && custodyHolder.trim() ? { custody_holder: custodyHolder.trim() } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -104,6 +106,10 @@ export function ReportCenter() {
             </label>
             <label className="text-sm">{t('reportCenter.from')}<input type="date" className="input block" data-testid="rc-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.to')}<input type="date" className="input block" data-testid="rc-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            {key === 'om_kpi' && (<>
+              <label className="text-sm">{t('reportCenter.owning_unit')}<input className="input block" data-testid="rc-owning-unit" value={owningUnit} onChange={(e) => setOwningUnit(e.target.value)} maxLength={120} /></label>
+              <label className="text-sm">{t('reportCenter.custody_holder')}<input className="input block" data-testid="rc-custody-holder" value={custodyHolder} onChange={(e) => setCustodyHolder(e.target.value)} maxLength={120} /></label>
+            </>)}
             <label className="text-sm">{t('reportCenter.group_by')}
               <Select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
                 <option value="">{t('reportCenter.by_default')}</option>
@@ -123,7 +129,7 @@ export function ReportCenter() {
       <ReportExternalSourcesPanel />
       {!!allItems.length && (
         <ReportJoinPanel
-          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
+          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack', 'om_kpi'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
           columns={result ? result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en })) : [{ code: 'site_code', label: ar ? 'رقم الموقع' : 'Site ID' }, { code: 'state', label: ar ? 'الحالة' : 'State' }, { code: 'region', label: ar ? 'المنطقة' : 'Region' }]}
           join={join} onChange={setJoin} />
       )}

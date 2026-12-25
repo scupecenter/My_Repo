@@ -4,6 +4,8 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999725 (2026-12-26, migration 999725, mirror `db/sql/999725_om_kpi_report_center.sql`): O&M KPI ready report `om_kpi` inside the existing Report Center (Operations group, dashboard view right + membership regions, no parallel dashboard): Uptime/MTTR/MTBF/SLA response+resolution/DLP aging/on-call from the one `om_kpi_json` computation door over FORCE-RLS door tables; approved maintenance and documented paused minutes excluded; every ratio/average NULL when N=0; `owning_unit` and `custody_holder` run filters. Read-only; AI can_execute stays hard false.
+    - 0.15.999748 (2026-12-26, migration 999748, mirror `db/sql/999748_om_metrics_reports.sql`): O&M metrics/reports folded from #4467 into the KPI survivor: exact Uptime/MTTR/MTBF formulas NULL when N=0, SLA response/resolution compliance overall and per priority P1-P4, DLP aging, snapshots per project/period; om.metrics off by default, AI can_execute=false.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
@@ -3468,7 +3470,7 @@ paths:
       tags: [reports]
       operationId: runReport
       summary: Run a ready report (0.15.10810)
-      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
+      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics, the board pack and the O&M KPI report (`om_kpi`, 999725, Uptime/MTTR/MTBF/SLA response+resolution/DLP aging/on-call, approved maintenance and documented paused minutes excluded, every ratio NULL when N=0, `owning_unit`/`custody_holder` filters under FORCE RLS) intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -73226,6 +73228,90 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /settings/om-metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsSettings
+      summary: O&M metrics settings (signed-in user)
+      responses:
+        '200':
+          description: The setting with version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [om-metrics]
+      operationId: putOmMetricsSettings
+      summary: Save O&M metrics settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmMetricsSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsReport
+      summary: Uptime, MTTR, MTBF, SLA compliance and DLP aging for one project and period (Report Center scope)
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: period_from, in: query, required: true, schema: {type: string, format: date-time}}
+      - {name: period_to, in: query, required: true, schema: {type: string, format: date-time}}
+      responses:
+        '200':
+          description: The metrics report with the approved formulas.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/metrics/snapshots:
+    get:
+      tags: [om-metrics]
+      operationId: listOmMetricsSnapshots
+      summary: Stored metrics snapshots of one project (reports scope)
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The snapshots, newest period first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsSnapshotList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [om-metrics]
+      operationId: createOmMetricsSnapshot
+      summary: Compute and store a metrics snapshot (exports scope, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmMetricsPeriodInput'}
+      responses:
+        '200':
+          description: The stored snapshot metrics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmMetricsReport'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -74777,13 +74863,15 @@ components:
         freshness: {type: string, enum: [live, cached]}
         params:
           type: object
-          required: [region_id, from, to, company_id, group_by]
+          required: [region_id, from, to, company_id, owning_unit, custody_holder, group_by]
           additionalProperties: false
           properties:
             region_id: {type: [integer, 'null']}
             from: {type: [string, 'null']}
             to: {type: [string, 'null']}
             company_id: {type: [string, 'null']}
+            owning_unit: {type: [string, 'null']}
+            custody_holder: {type: [string, 'null']}
             group_by: {type: string}
         columns:
           type: array
@@ -74846,6 +74934,8 @@ components:
         from: {type: string, format: date}
         to: {type: string, format: date}
         company_id: {type: string, format: uuid}
+        owning_unit: {type: string, minLength: 1, maxLength: 120, description: 'O&M KPI report (999725) owning-unit filter; omitted = all units the caller may see.'}
+        custody_holder: {type: string, minLength: 1, maxLength: 120, description: 'O&M KPI report (999725) custody filter; omitted = all custody holders the caller may see.'}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
         join: {$ref: '#/components/schemas/ReportJoin'}
         definition_version: {type: integer, minimum: 1, description: 'The real current definition version; any other pin is 422.'}
@@ -108183,3 +108273,105 @@ components:
         recipe:
           type: array
           items: {type: string}
+    OmMetricsSettings:
+      type: object
+      required: [version, enabled, uptime_target_pct, dlp_aging_days, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          items: {type: integer}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmMetricsSettingsInput:
+      type: object
+      required: [reason, enabled, uptime_target_pct, dlp_aging_days, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: {type: integer, minimum: 1}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmMetricsPeriodInput:
+      type: object
+      required: [project_id, period_from, period_to]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+    OmMetricsReport:
+      type: object
+      required: [project_id, period_from, period_to, formula_version, period_hours, downtime_hours, failures, restored_total, restored_on_time, dlp_aging, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+        formula_version: {type: integer}
+        period_hours: {type: number}
+        approved_maintenance_hours: {type: number}
+        downtime_hours: {type: number}
+        uptime_pct: {type: [number, 'null']}
+        uptime_target_pct: {type: number}
+        failures: {type: integer}
+        mttr_hours: {type: [number, 'null']}
+        mtbf_hours: {type: [number, 'null']}
+        restored_total: {type: integer}
+        restored_on_time: {type: integer}
+        sla_compliance_pct: {type: [number, 'null']}
+        sla_response_pct: {type: [number, 'null']}
+        sla_by_priority:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              response_total: {type: integer}
+              response_on_time: {type: integer}
+              response_pct: {type: [number, 'null']}
+              resolution_total: {type: integer}
+              resolution_on_time: {type: integer}
+              resolution_pct: {type: [number, 'null']}
+        dlp_aging:
+          type: object
+          required: [bucket_0_30, bucket_31_60, bucket_61_90, bucket_91_plus, open_total]
+          properties:
+            bucket_0_30: {type: integer}
+            bucket_31_60: {type: integer}
+            bucket_61_90: {type: integer}
+            bucket_91_plus: {type: integer}
+            open_total: {type: integer}
+        ai_can_execute: {type: boolean, enum: [false]}
+        snapshot_id: {type: string, format: uuid}
+        computed_at: {type: string, format: date-time}
+    OmMetricsSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, period_from, period_to, metrics, computed_at]
+            properties:
+              id: {type: string, format: uuid}
+              period_from: {type: string, format: date-time}
+              period_to: {type: string, format: date-time}
+              metrics: {$ref: '#/components/schemas/OmMetricsReport'}
+              computed_at: {type: string, format: date-time}
