@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { settingsChangedDedupe, settingsChangedSubject } from "../src/settings/settings-changed";
+import { settingsChangedDedupe, settingsChangedSubject } from "../src/platform/settings-changed";
 
 /** Keys seeded before the guard whose screen is still owed (audit debt, 2026-12-12). */
 const NO_SCREEN_EXEMPT = new Set([

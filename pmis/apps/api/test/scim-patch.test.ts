@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import {
   adminApi, API, externalIntegrationsLock, releaseExternalIntegrationsLock,
-  resetExternalIntegrations, startApp, superDb,
+  releaseSsoSettingsLock, resetExternalIntegrations, ssoSettingsLock, startApp, superDb,
 } from './helpers';
 
 /** Migration 8109: SCIM PATCH deprovision/reactivate (the Entra form) and the M365 preset seeded off. */
@@ -12,13 +12,18 @@ let app: NestExpressApplication;
 let db: Pg;
 let lock: Pg;
 let lockHeld = false;
+let ssoLock: Pg;
+let ssoLockHeld = false;
 let appStarted = false;
 let dbStarted = false;
-// Serialise on the external-integrations advisory lock and reset every kind on entry
-// and exit: the suites share the global kind settings on one test database.
+// Serialise on the external-integrations and SSO-settings advisory locks and reset
+// every kind on entry and exit: the suites share the global kind settings and the
+// security.m365_sso row on one test database.
 beforeAll(async () => {
   lock = await externalIntegrationsLock();
   lockHeld = true;
+  ssoLock = await ssoSettingsLock();
+  ssoLockHeld = true;
   app = await startApp();
   appStarted = true;
   db = await superDb();
@@ -35,6 +40,7 @@ afterAll(async () => {
   } finally {
     if (appStarted) await app.close();
     if (dbStarted) await db.end();
+    if (ssoLockHeld) await releaseSsoSettingsLock(ssoLock);
     if (lockHeld) await releaseExternalIntegrationsLock(lock);
   }
 });

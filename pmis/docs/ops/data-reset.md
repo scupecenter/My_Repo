@@ -736,6 +736,15 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| saml_idps | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_auth_states | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_identities | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_ldap_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_oidc_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_saml_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_scim_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_signin_proofs | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_used_assertions | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
 | gis_networks | GIS networks of a project (migration 12308): project data, deleted with the sites part. |
 | gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
 | gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |

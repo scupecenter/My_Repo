@@ -56,6 +56,16 @@ export async function superDbFor(suffix: string): Promise<PgClient> {
   return c;
 }
 
+/** The SSO suites' own database (see global-setup): Enforce SSO there refuses nobody else. */
+export async function superDbSso(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_SSO });
+  await c.connect();
+  return c;
+}
+export async function startSsoApp(): Promise<NestExpressApplication> {
+  return startApp({ databaseUrl: process.env.TEST_DATABASE_URL_SSO as string, appBaseUrl: 'https://sp.example.invalid' });
+}
+
 export async function superDb(solo = false): Promise<PgClient> {
   const c = new PgClient({ connectionString: solo ? process.env.TEST_SUPER_URL_SOLO : process.env.TEST_SUPER_URL });
   await c.connect();
@@ -98,6 +108,21 @@ export async function uiFeaturesLock(): Promise<PgClient> {
   await c.query(`SELECT pg_advisory_lock(hashtext('ui.features.suites'))`);
   return c;
 }
+/** The SSO suites switch the one shared security.m365_sso row (and the SCIM ext setting) that
+ * each of them asserts as seeded-off; they serialise on this lock for their whole file. */
+export async function ssoSettingsLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('sso.settings.suites'))`);
+  return c;
+}
+export async function releaseSsoSettingsLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('sso.settings.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
 export async function releaseUiFeaturesLock(c: PgClient): Promise<void> {
   try {
     await c.query(`SELECT pg_advisory_unlock(hashtext('ui.features.suites'))`);

@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import {
   adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
-  releaseExternalIntegrationsLock, resetExternalIntegrations, startApp, superDb, Api,
+  releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
+  ssoSettingsLock, startApp, superDb, Api,
 } from './helpers';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */
@@ -13,13 +14,18 @@ let app: NestExpressApplication;
 let db: Pg;
 let lock: Pg;
 let lockHeld = false;
+let ssoLock: Pg;
+let ssoLockHeld = false;
 let appStarted = false;
 let dbStarted = false;
-// Serialise on the external-integrations advisory lock and reset every kind on entry
-// and exit: the suites share the global kind settings on one test database.
+// Serialise on the external-integrations and SSO-settings advisory locks and reset
+// every kind on entry and exit: the suites share the global kind settings and the
+// security.m365_sso row on one test database.
 beforeAll(async () => {
   lock = await externalIntegrationsLock();
   lockHeld = true;
+  ssoLock = await ssoSettingsLock();
+  ssoLockHeld = true;
   app = await startApp();
   appStarted = true;
   db = await superDb();
@@ -36,6 +42,7 @@ afterAll(async () => {
   } finally {
     if (appStarted) await app.close();
     if (dbStarted) await db.end();
+    if (ssoLockHeld) await releaseSsoSettingsLock(ssoLock);
     if (lockHeld) await releaseExternalIntegrationsLock(lock);
   }
 });

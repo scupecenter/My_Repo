@@ -11,7 +11,7 @@ import {
   SYSTEM_HEADER_PREFIX,
   SYSTEM_IDENTIFIER,
   SYSTEM_STORAGE_PREFIX,
-} from '../src/settings/system-identifier';
+} from '../src/common/system-identifier';
 
 /**
  * Upgrade compatibility of the one identifier family: the code identifier is
@@ -32,7 +32,7 @@ describe('identifier family upgrade compatibility', () => {
     expect(DEFAULT_DISPLAY_NAME).toBe('Sham EPM');
     expect(EPM_EXPANSION).toBe('Enterprise Project Management (EPM)');
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
-      .toBe(read('apps/api/src/settings/system-identifier.ts'));
+      .toBe(read('apps/api/src/common/system-identifier.ts'));
   });
 
   it('environment reads the canonical name first and the alternate name on upgrade', () => {

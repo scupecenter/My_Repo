@@ -141,7 +141,7 @@
         {
           "id": "sharepoint",
           "name": "Connect: SharePoint and OneDrive",
-          "state": "open",
+          "state": "merged",
           "pr": 4302
         },
         {
