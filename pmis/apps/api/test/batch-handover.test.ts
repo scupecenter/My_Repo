@@ -54,7 +54,7 @@ interface Batch {
 }
 
 async function makeBatch(trigger: string, suffix: string): Promise<Batch> {
-  return door<Batch>('SELECT handover_batch_create($1::jsonb) AS r', [JSON.stringify({
+  return door<Batch>('SELECT batch_handover_create($1::jsonb) AS r', [JSON.stringify({
     code: `${PREFIX}-${suffix}`, title: `Batch ${suffix}`, trigger_kind: trigger, region_id: REGION,
   })]);
 }
@@ -68,7 +68,7 @@ async function addItems(batchId: string, items: Record<string, unknown>[]): Prom
 
 async function decide(itemId: string, decision: string, reason?: string,
   signoff?: { name: string; date: string }): Promise<Item> {
-  return door<Item>('SELECT handover_item_decide($1::uuid, $2::text, $3::text, $4::jsonb) AS r',
+  return door<Item>('SELECT batch_handover_item_decide($1::uuid, $2::text, $3::text, $4::jsonb) AS r',
     [itemId, decision, reason ?? null, JSON.stringify(signoff ?? {})]);
 }
 
@@ -143,7 +143,7 @@ describe('batch handover (999733)', () => {
       expect(spareDone.spare_transferred_at).not.toBeNull();
       expect(spareDone.dlp_entity_id).toBeNull();
 
-      const after = await door<Batch>('SELECT handover_batch_get($1::uuid) AS r', [batch.id]);
+      const after = await door<Batch>('SELECT batch_handover_get($1::uuid) AS r', [batch.id]);
       expect(after.counts).toMatchObject({ total: 6, decided: 6, accepted: 5, rejected: 1 });
       expect(after.status).toBe('decided');
 

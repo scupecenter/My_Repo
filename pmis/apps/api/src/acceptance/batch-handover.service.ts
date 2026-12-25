@@ -130,7 +130,7 @@ export class BatchHandoverService {
   async createBatch(raw: unknown) {
     const b = parse(createBatch, raw);
     return this.door(Prisma.sql`
-      SELECT handover_batch_create(${JSON.stringify(b)}::jsonb) AS r`);
+      SELECT batch_handover_create(${JSON.stringify(b)}::jsonb) AS r`);
   }
 
   async listBatches(trigger?: string) {
@@ -139,7 +139,7 @@ export class BatchHandoverService {
   }
 
   async getBatch(id: string) {
-    return this.door(Prisma.sql`SELECT handover_batch_get(${id}::uuid) AS r`);
+    return this.door(Prisma.sql`SELECT batch_handover_get(${id}::uuid) AS r`);
   }
 
   async readiness(id: string) {
@@ -162,7 +162,7 @@ export class BatchHandoverService {
   async decide(itemId: string, raw: unknown) {
     const b = parse(decide, raw);
     return this.door(Prisma.sql`
-      SELECT handover_item_decide(${itemId}::uuid, ${b.decision}::text,
+      SELECT batch_handover_item_decide(${itemId}::uuid, ${b.decision}::text,
         ${b.reason ?? null}::text, ${JSON.stringify(b.om_signoff ?? {})}::jsonb) AS r`);
   }
 }
