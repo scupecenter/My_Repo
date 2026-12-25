@@ -795,14 +795,15 @@ export class AiService {
   }> {
     // Item 131 first: external isolation before keys, cost or model.
     const caller = await this.assertInternalCaller();
-    // Capability registry gate at the model door for the ask feature: the
-    // same registered project_draft entry every Ask door runs under, on the
-    // server-resolved roles, so a direct runFeature('ask') call can never
-    // bypass the door gate. can_execute stays false (HITL).
-    if (feature === "ask") {
-      const askRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
-      if (askRefusal) throw new ProblemException(403, "action_forbidden", { detail: askRefusal });
-    }
+    // Capability registry gate at the model door for every feature, not
+    // only ask: the same registered project_draft entry every Ask door runs
+    // under, on the server-resolved roles, so no direct runFeature call
+    // (ask, writing, summarize or any other feature) can bypass the door
+    // gate -- a caller the registry grants nothing is refused 403 here,
+    // before feature switches, keys, cost or any model call, exactly as
+    // runWrite refuses. can_execute stays false (HITL).
+    const featureRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (featureRefusal) throw new ProblemException(403, "action_forbidden", { detail: featureRefusal });
     // The model gate as a typed 403 before keys are read: AI mode off, the
     // feature switch off, or no ai view. ai_call_begin stays the authority
     // and checks again; this early typed refusal is what lets the one Ask

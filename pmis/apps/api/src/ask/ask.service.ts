@@ -302,7 +302,10 @@ export class AskService extends DoorService {
    */
   async pmiReportContext(auth: AuthContext, raw: unknown): Promise<Json> {
     // Item 131: external parties refused at entry, like every Ask door.
-    await assertAskCallerInternal(this.db.tx, auth);
+    // Band 2: the capability registry gate runs at this sub-door too, under
+    // the steering report-audit entry, before the Ask switch or any read.
+    const roles = await assertAskCallerInternal(this.db.tx, auth);
+    this.assertCapabilityGate('ask', { surface: 'report' }, roles);
     await this.open();
     const b = parse(z.object({
       template_key: z.string().trim().min(1).max(60),
@@ -353,7 +356,10 @@ export class AskService extends DoorService {
    */
   async initiationProposal(auth: AuthContext, raw: unknown): Promise<Json> {
     // Item 131: external parties refused at entry, like every Ask door.
-    await assertAskCallerInternal(this.db.tx, auth);
+    // Band 2: the capability registry gate runs at this sub-door too, under
+    // the project draft entry, before the Ask switch or any proposal work.
+    const roles = await assertAskCallerInternal(this.db.tx, auth);
+    this.assertCapabilityGate('ask', { surface: 'initiation' }, roles);
     const f = await this.open();
     const cfg = initiationAskSettings(f.initiation);
     const b = parse(z.object({
@@ -468,7 +474,17 @@ export class AskService extends DoorService {
    */
   async supportingDraft(auth: AuthContext, raw: unknown): Promise<Json> {
     // Item 131: external parties refused at entry, like every Ask door.
-    await assertAskCallerInternal(this.db.tx, auth);
+    // Band 2: the capability registry gate runs at this sub-door too, under
+    // the entry its named surface maps to (an unnamed/invalid surface keeps
+    // the global project draft gate here and its 422 from the schema below),
+    // before the Ask switch or any draft work. can_execute stays false.
+    const roles = await assertAskCallerInternal(this.db.tx, auth);
+    const namedSurface = (raw as { surface?: unknown } | null)?.surface;
+    this.assertCapabilityGate('ask', {
+      surface: typeof namedSurface === 'string'
+        && (ASK_SUPPORT_SURFACES as readonly string[]).includes(namedSurface)
+        ? namedSurface : 'global',
+    }, roles);
     const f = await this.open();
     void f;
     const b = parse(z.object({
@@ -1011,7 +1027,11 @@ export class AskService extends DoorService {
    */
   async extension(auth: AuthContext, raw: unknown): Promise<Json> {
     // Item 131: external parties refused at entry, like every Ask door.
-    await assertAskCallerInternal(this.db.tx, auth);
+    // Band 2: the capability registry gate runs at this sub-door too (the
+    // writing action reaches runFeature, which gates again at the model
+    // door), before the Ask switch, extension gates or any model call.
+    const roles = await assertAskCallerInternal(this.db.tx, auth);
+    this.assertCapabilityGate('ask', null, roles);
     const f = await this.open();
     const b = parse(z.object({
       action: z.enum(['multi_step', 'research', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share', 'writing', 'feedback']),

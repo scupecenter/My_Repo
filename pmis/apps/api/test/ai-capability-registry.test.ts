@@ -10,6 +10,7 @@ import {
 import { AskService } from '../src/ask/ask.service';
 import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
 import { AiAskService } from '../src/ai/ai-ask.service';
+import { AiService } from '../src/ai/ai.service';
 
 /**
  * Coding point 1 acceptance: the capability registry enumerates register
@@ -188,9 +189,16 @@ describe('production caller wiring', () => {
     expect(connect).toContain('capabilityRegistryRefusal(gate.layer, gate.capability, roles)');
     expect(connect.indexOf('capabilityRegistryRefusal(gate.layer, gate.capability, roles)'))
       .toBeLessThan(connect.indexOf('ask_ask('));
-    // The model doors cannot bypass it either: runFeature('ask') and
-    // runWrite run the registry gate on the server-resolved caller roles.
+    // The model doors cannot bypass it either: runFeature (every feature,
+    // not only ask) and runWrite run the registry gate on the
+    // server-resolved caller roles.
     expect(aiService).toContain('capabilityRegistryRefusal("project", "project_draft", caller.roles)');
+    expect(aiService).not.toContain('if (feature === "ask") {');
+    // The Ask sub-doors run the same gate at entry, none weaker.
+    expect(engine).toContain("this.assertCapabilityGate('ask', { surface: 'report' }, roles)");
+    expect(engine).toContain("this.assertCapabilityGate('ask', { surface: 'initiation' }, roles)");
+    expect(engine).toContain('ASK_SUPPORT_SURFACES as readonly string[]');
+    expect(engine).toContain("this.assertCapabilityGate('ask', null, roles)");
   });
 
   it('the door map is one map: connect always connect_ask, others by context', () => {
@@ -310,5 +318,54 @@ describe('negative: refused capability is 403 at every Ask door', () => {
       thread_id: '11111111-1111-4111-8111-111111111111', question: 'Where is site X?',
     }));
     expect(seen).toHaveLength(1);
+  });
+
+  it('the Ask sub-doors refuse a caller with no internal role before any downstream read', async () => {
+    const doors: [string, (svc: AskService) => Promise<unknown>][] = [
+      ['pmi-report-context', (svc) => svc.pmiReportContext(auth, {})],
+      ['initiation-proposal', (svc) => svc.initiationProposal(auth, {})],
+      ['supporting-draft', (svc) => svc.supportingDraft(auth, { surface: 'risks' })],
+      ['extensions', (svc) => svc.extension(auth, { action: 'writing' })],
+    ];
+    for (const [name, run] of doors) {
+      const seen: string[] = [];
+      const svc = new AskService(
+        rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+      );
+      await expect403(run(svc));
+      expect(seen, name).toHaveLength(1); // roles only: no switch/scope/model query
+    }
+  });
+
+  it('runFeature (any feature) and runWrite refuse a caller with no internal role', async () => {
+    // Only the caller-context queries may run; keys/config/model are downstream.
+    const callerOnlyDb = (seen: string[]) => ({
+      inRequestTx: false,
+      tx: {
+        $queryRaw: async (arg: unknown) => {
+          const sql = sqlText(arg);
+          seen.push(sql);
+          if (sql.includes('user_role_assignments'))
+            return [{ user_id: 'u1', roles: [], is_admin: false }];
+          if (sql.includes('project_directory_json')) return [{ r: {} }];
+          throw new Error(`downstream reached past the registry gate: ${sql}`);
+        },
+        $executeRaw: async () => { throw new Error('write reached past the registry gate'); },
+      },
+    });
+    for (const run of [
+      (svc: AiService) => svc.runFeature('ask', 'How many sites are there?'),
+      (svc: AiService) => svc.runFeature('summarize', 'Summarize this.'),
+      (svc: AiService) => svc.runFeature('draft_text', 'Draft this.'),
+      (svc: AiService) => svc.runWrite('project', 'Draft a proposal.'),
+    ]) {
+      const seen: string[] = [];
+      const svc = new AiService(
+        callerOnlyDb(seen) as never, {} as never, {} as never, {} as never, {} as never,
+      );
+      await expect403(run(svc));
+      expect(seen).toHaveLength(2); // caller context only
+    }
   });
 });
