@@ -336,6 +336,7 @@ import {
   srStatus,
   setORCHESTRATION,
   setGOVERNANCE,
+  setCHAIN,
   setPmfSettings,
   setPmfSources,
   setPmfRates,
@@ -4907,6 +4908,31 @@ export const settingsHandlers = [
     const cfg = { ...b }; delete cfg.reason;
     setGOVERNANCE({ ...settingsState.GOVERNANCE, ...(cfg as typeof settingsState.GOVERNANCE), version: settingsState.GOVERNANCE.version + 1 });
     return HttpResponse.json(settingsState.GOVERNANCE);
+  }),
+  http.get(`${B}/settings/automation-flows/chain-settings`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(settingsState.CHAIN);
+  }),
+  http.put(`${B}/settings/automation-flows/chain-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const cfg = { ...b }; delete cfg.reason;
+    setCHAIN({ ...settingsState.CHAIN, ...(cfg as typeof settingsState.CHAIN), version: settingsState.CHAIN.version + 1 });
+    return HttpResponse.json(settingsState.CHAIN);
+  }),
+  http.post(`${B}/settings/automation-flows/chain-drain`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ status: settingsState.CHAIN.enabled ? 'ok' : 'off', seen: 0, done: 0, retry: 0, dead: 0 });
+  }),
+  http.post(`${B}/settings/automation-flows/chain/:seq/replay`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    return HttpResponse.json({ status: 'requeued', seq: Number(params.seq), drain: { status: 'ok', done: 0 } });
+  }),
+  http.get(`${B}/settings/automation-flows/chain-status/:kind/:id`, ({ params }) => {
+    return HttpResponse.json({ kind: params.kind, id: params.id, can_execute: false, outbox: null });
   }),
   http.get(`${B}/settings/automation-flows/governance-preview`, () => {
     const g = needAdmin(); if (g) return g;

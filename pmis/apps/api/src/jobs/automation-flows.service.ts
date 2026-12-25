@@ -205,6 +205,80 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       SELECT admin_automation_event_replay(${seq}::bigint, ${b.reason}::text) AS j`))[0]!.j;
   }
 
+  /**
+   * Gaps 4+5 (999996): Meeting Action Items -> Tasks and the
+   * Readiness/Handover -> As-Built -> Warranty/DLP -> Lessons chain.
+   * Settings are complete and OFF by default; execution is the database
+   * chain over the one automation_event_outbox (dedupe, retry, dead-letter,
+   * mandatory gates). AI-extracted items create nothing until a human
+   * confirms them (HITL, can_execute=false).
+   */
+  async chainSettings() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_chain_settings_json() AS j`))[0]!.j;
+  }
+
+  async saveChainSettings(raw: unknown) {
+    await this.requireAdmin();
+    const bool = z.boolean();
+    const schema = z.object({
+      enabled: bool,
+      meeting_actions: z.object({
+        enabled: bool, create_task_on_confirm: bool, create_task_on_manual_add: bool,
+        register_meetings_enabled: bool,
+        task_def_code: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$/).nullable(),
+        require_owner: bool, require_due: bool,
+        default_due_days: z.number().int().min(1).max(365),
+        missing_owner_policy: z.enum(['escalate', 'block']),
+        missing_due_policy: z.enum(['default', 'escalate', 'block']),
+        missing_site_policy: z.enum(['escalate', 'block']),
+        notify_owner: bool, notify_organizer_on_escalation: bool,
+      }).strict(),
+      handover_chain: z.object({
+        enabled: bool, generate_as_built_on_handover_approved: bool,
+        generate_warranty_on_as_built_approved: bool,
+        generate_lessons_on_warranty_approved: bool,
+        generate_lessons_on_dlp_close: bool,
+        require_handover_complete_before_warranty: bool,
+        handover_requires_om_acceptance: bool, handover_requires_hoto: bool,
+        require_as_built_approved_before_warranty: bool,
+        require_lessons_before_dlp_close: bool, lessons_must_be_approved: bool,
+        lessons_mandatory: bool, block_on_open_critical_ncr: bool,
+        warranty_months: z.number().int().min(1).max(240),
+        warranty_start_basis: z.enum(['PAC', 'Install', 'OnAir']),
+      }).strict(),
+      reason,
+    }).strict();
+    const b = parse(schema, raw);
+    const { reason: r, ...cfg } = b;
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_save_chain_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`))[0]!.j;
+  }
+
+  /** POST /settings/automation-flows/chain-drain: drain due chain Outbox events now (System Admin). */
+  async chainDrain() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT chain_outbox_drain(100) AS j`))[0]!.j;
+  }
+
+  /** POST /settings/automation-flows/chain/{seq}/replay: re-queue one dead chain event (reason, audited). */
+  async chainReplay(seq: string, raw: unknown) {
+    await this.requireAdmin();
+    if (!/^[0-9]{1,18}$/.test(seq)) throw problems.validation([{ path: '/seq', code: 'invalid', message: 'The event sequence.' }]);
+    const b = parse(z.object({ reason }).strict(), raw);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_chain_replay(${seq}::bigint, ${b.reason}::text) AS j`))[0]!.j;
+  }
+
+  /** GET /settings/automation-flows/chain-status/{kind}/{id}: chain state; visibility re-checked in the database. */
+  async chainStatus(kind: string, id: string) {
+    if (!['meeting_action', 'record'].includes(kind) || !/^[0-9a-f-]{36}$/i.test(id)) {
+      throw problems.validation([{ path: '/kind', code: 'invalid', message: 'kind is meeting_action or record, with a record id.' }]);
+    }
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT chain_status_json(${kind}::text, ${id}::uuid) AS j`))[0]!.j;
+  }
+
   /** GET /settings/automation-flows/governance-preview: candidate counts, writes nothing. */
   async governancePreview() {
     await this.requireAdmin();
@@ -277,7 +351,12 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
    * Runs inside the job's transaction (tx); the condition compile reads configuration on the plain client, as the KPI values of alertRules do.
    */
   async runDaily(tx: Tx): Promise<number> {
-    // P4: drain due transactional-outbox events first (no-op while the outbox switch is OFF).
+    // Gaps 4+5 (999996): chain events first, so the generic drain never
+    // fires a meeting/handover chain row as a flow. The chain drain
+    // passes the tower gate (999998) and parks blocked/skipped rows
+    // pending for re-evaluation instead of marking them done.
+    const chain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT chain_outbox_drain() AS j`;
+    // P4: drain due transactional-outbox events (no-op while the outbox switch is OFF).
     const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
     const pendingAll = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
     // Item 29: pending fires pass through the one conflict resolver before
@@ -292,7 +371,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     }));
     const acceptedPending = new Set(resolveEngineConflicts(pendingReactions).accepted);
     const pending = pendingAll.filter((_, i) => acceptedPending.has(pendingReactions[i]!));
-    let total = Number(drained[0]?.j?.done ?? 0);
+    let total = Number(drained[0]?.j?.done ?? 0) + Number(chain[0]?.j?.done ?? 0);
     const gov = await tx.$queryRaw<{ j: { total?: number } }[]>`SELECT governance_automation_run() AS j`;
     total += Number(gov[0]?.j?.total ?? 0);
     const byRule = new Map<string, PendingRow[]>();
