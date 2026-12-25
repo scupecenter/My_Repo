@@ -109,7 +109,7 @@ describe('reader migration: gateway door (import surfaces)', () => {
 describe('reader migration: weekly-pack base reopen', () => {
   it('reopens a generated base, adds sheets and rewrites it through the internal engine', async () => {
     const base = writeExcelWorkbook({
-      creator: 'Sham EPM',
+      creator: 'Sham ALM',
       protection: { structure: false, sheets: false },
       sheets: [
         {

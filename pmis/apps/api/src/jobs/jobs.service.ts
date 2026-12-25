@@ -630,7 +630,7 @@ Open the app or reply to this email to answer.
 
 رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
 `;
-          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham EPM: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham ALM: new messages in "${d.channel}"`}::text, ${body}::text)`);
           mailed += 1;
         }
         await tx.$executeRaw`SELECT msg_external_expire_due()`;

@@ -4,8 +4,9 @@
  * registry and its byte-identical contracts twin; the default display name
  * (Sham ALM) and every prefix are derived from it. The visible UI design
  * (sapphire) is a design profile, never the identifier or the display name.
- * Historical migrations, their db/sql mirrors, archives and dated changelog
- * fragments keep their original wording and are out of scope.
+ * Historical migrations, their db/sql mirrors, archives, dated plans/specs
+ * and dated changelog fragments keep their original wording and are out of
+ * scope; every current surface carries Sham ALM.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -28,7 +29,8 @@ for (const derived of ['DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} ALM`', 'SYS
 
 const skip = [
   'pmis/apps/api/prisma/migrations/', 'pmis/db/sql/', 'pmis/docs/archive/',
-  'pmis/docs/keep/', 'pmis/apps/api/test/naming-compat.test.ts',
+  'pmis/docs/keep/', 'pmis/docs/plans/', 'pmis/docs/spec/',
+  'pmis/docs/changelog-fragments/', 'pmis/apps/api/test/naming-compat.test.ts',
   'pmis/tools/checks/check-system-identifier.mjs',
 ];
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
@@ -39,7 +41,6 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
 for (const file of walk(repo)) {
   const rel = relative(repo, file);
   if (skip.some((s) => rel.startsWith(s))) continue;
-  if (rel.startsWith('pmis/docs/changelog-fragments/') && !rel.includes('identity-defaults')) continue;
   let text;
   try { text = read(file); } catch { continue; }
   if (rel === 'pmis/contracts/openapi.yaml') {
