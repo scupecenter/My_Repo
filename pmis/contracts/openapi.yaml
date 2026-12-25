@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.999722 (2026-12-26, migration 999722, mirror `db/sql/999722_om_pac_dlp_fac_handover.sql`, O&M/ALM PR3 of 8): PAC/DLP/FAC batch handover per site + discipline (CW/TE independent PARTIAL_HANDOVER), same site row and project_id (never changed), off by default (`om.handover`, enabled=false, dlp_alert_days [60,30,7], hypercare_days, require_go_no_go, require_dossier; System Admin, reason, step-up, If-Match, audited). trigger_type PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL (legacy stays LEGACY_UNVERIFIED until a signed dossier freezes it); every item decided independently ACCEPT/ACCEPT_WITH_SNAGS/REJECT with a mandatory reason (snag refs required for ACCEPT_WITH_SNAGS); handover_dossiers frozen versioned links+SHA-256 hashes, append-only; custody_transfers append-only dual custody (OPERATIONAL DELIVERY->OM at PAC/HOTO, CONTRACT ends at FAC), written atomically at finalize for accepted items only (rejected keep custody)", the compatible integration point while the PR2 custody core is not on main; Operational Readiness checklist score, Go/No-Go GO/CONDITIONAL_GO/NO_GO gate and Hypercare window; Outbox pac_issued/fac_issued/handover_completed/item_decided/dossier_frozen/go_no_go_decided/dlp_expiring through the one automation_emit_event, DLP alerts 60/30/7 in the daily job om_dlp_alerts; FORCE RLS definer doors only; AI om_handover_review proposal-only can_execute=false. New paths: `GET /om/handover`, `GET`/`PUT /settings/om-handover`, `GET`/`POST /om/handover/batches`, `GET /om/handover/batches/{id}`, `POST /om/handover/batches/{id}/items`, `POST /om/handover/items/{itemId}/decide`, `POST /om/handover/batches/{id}/dossier`, `POST /om/handover/batches/{id}/readiness`, `POST /om/handover/batches/{id}/finalize`. New permission screen `readiness.handover`. Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
+    - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
@@ -53114,8 +53115,19 @@ paths:
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
                 reason: { type: string }
+                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
+                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
+                target_id: { type: string, description: '999686 report key or report-pack id.' }
+                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
+                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
+                sensitive: { type: boolean }
+                max_views: { type: integer, minimum: 1 }
+                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
+                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -53170,6 +53182,95 @@ paths:
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
+  /dashboard/share-links/settings:
+    get:
+      tags: [dashboard]
+      operationId: getShareLinkSettings
+      summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [dashboard]
+      operationId: saveShareLinkSettings
+      summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareLinkSettingsInput' }
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/share-links/kill-switch:
+    post:
+      tags: [dashboard]
+      operationId: shareLinkKillSwitch
+      summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on, reason]
+              properties:
+                on: { type: boolean }
+                reason: { type: string }
+      responses:
+        '200':
+          description: The settings after the toggle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /public/share/{token}:
+    get:
+      tags: [dashboard]
+      operationId: openPublicShareLink
+      summary: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: target_kind, in: query, required: false, schema: { type: string } }
+        - { name: target_id, in: query, required: false, schema: { type: string } }
+        - { name: project_id, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
+        '401': { description: 'Passcode required (text/html form).' }
+        '403': { description: 'Kill switch on or public sharing disabled.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
+        '429': { description: 'Rate limit per IP and token.' }
+    post:
+      tags: [dashboard]
+      operationId: openPublicShareLinkWithPasscode
+      summary: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passcode: { type: string }
+      responses:
+        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
+        '401': { description: 'Passcode required or wrong.' }
+        '403': { description: 'Kill switch on or public sharing disabled.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
+        '429': { description: 'Rate limit per IP and token.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -98358,6 +98459,19 @@ components:
         last_opened_at: { type: [string, 'null'], format: date-time }
         created_by_name: { type: string }
         mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
+        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
+        target_id: { type: [string, 'null'] }
+        project_id: { type: [string, 'null'], format: uuid }
+        is_public: { type: boolean }
+        view_count: { type: integer }
+        max_views: { type: [integer, 'null'] }
+        rate_limit_per_min: { type: integer }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        sensitive: { type: boolean }
+        has_passcode: { type: boolean }
+        snapshot_as_of: { type: [string, 'null'], format: date-time }
+        state: { type: string, enum: [active, expired, revoked, exhausted] }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -98368,6 +98482,36 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+    ShareLinkSettings:
+      type: object
+      description: '0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more.'
+      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, version, can_edit]
+      properties:
+        public_enabled: { type: boolean }
+        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
+        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        kill_switch: { type: boolean }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        passcode_required_sensitive: { type: boolean }
+        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    ShareLinkSettingsInput:
+      type: object
+      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, reason]
+      properties:
+        public_enabled: { type: boolean }
+        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
+        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        kill_switch: { type: boolean }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        passcode_required_sensitive: { type: boolean }
+        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        reason: { type: string }
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]
