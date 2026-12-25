@@ -5,6 +5,7 @@ info:
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
+    - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
     - 0.15.999693 (2026-12-25, migration 999693, mirror `db/sql/999693_ai_registry_citations_eval.sql`): AI registry + citations + eval enforcement (item 81, decision 551) folded into the #4268 Single AI Gateway carrier, can_execute=false hard with no auto-execution (items 130-131), external parties refused on every Ask door, and portfolio scope on all three Ask doors (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on POST /connect/ask/questions and POST /ai/ask/connect-thread): portfolio membership checked server-side before anything runs (403 for a non-member), only that portfolio projects records are read or cited, global kinds excluded, deterministic engines never run under the scope, and the ask_query audit row plus the ai_calls stamp carry portfolio_id. New paths: `GET /settings/ai/registry81`, `GET /settings/ai/runs/{id}/links`, `GET /settings/ai/review-flags`, `POST /settings/ai/review-flags/{id}/resolve`. Flag OFF by default, admin only, additive.
@@ -36721,6 +36722,170 @@ paths:
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels:
+    get:
+      tags: [qr-labels]
+      operationId: getQrLabels
+      summary: The QR labels switch and display choices (any signed-in user)
+      responses:
+        '200':
+          description: The setting view.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/qr-labels:
+    get:
+      tags: [qr-labels]
+      operationId: getQrLabelsSettings
+      summary: QR labels settings (System Admin)
+      responses:
+        '200':
+          description: The setting with version and updater.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [qr-labels]
+      operationId: putQrLabelsSettings
+      summary: Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelsSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/ensure:
+    post:
+      tags: [qr-labels]
+      operationId: ensureQrLabel
+      summary: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelEnsureInput'}
+      responses:
+        '200':
+          description: The label, with its scan path for the authorised printer.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/print-batch:
+    post:
+      tags: [qr-labels]
+      operationId: printQrLabels
+      summary: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelPrintInput'}
+      responses:
+        '200':
+          description: The labels to print; any item the caller may not print refuses the batch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelPrintResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/resolve:
+    post:
+      tags: [qr-labels]
+      operationId: resolveQrLabel
+      summary: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelResolveInput'}
+      responses:
+        '200':
+          description: The record to open, without the token.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelResolveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/{id}/rotate:
+    post:
+      tags: [qr-labels]
+      operationId: rotateQrLabel
+      summary: Rotate the token immediately (the old code opens nothing from that moment)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelReasonInput'}
+      responses:
+        '200':
+          description: The label with its new scan path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/{id}/revoke:
+    post:
+      tags: [qr-labels]
+      operationId: revokeQrLabel
+      summary: Revoke the label immediately
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelReasonInput'}
+      responses:
+        '200':
+          description: The revoked label, without a scan path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/{id}/scans:
+    get:
+      tags: [qr-labels]
+      operationId: listQrLabelScans
+      summary: The scan history of one label (entity edit right)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The latest scan attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelScans'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fleet/availability:
     get:
       tags: [registers]
@@ -73332,6 +73497,119 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    QrEntityType:
+      type: string
+      enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]
+    QrLabelSize:
+      type: string
+      enum: [small, medium, large, thermal_58, thermal_80]
+    QrLabelsView:
+      type: object
+      required: [enabled, entities, label_size, include_name, allow_offline_scan_cache]
+      properties:
+        enabled: {type: boolean}
+        entities: {type: array, items: {$ref: '#/components/schemas/QrEntityType'}}
+        label_size: {$ref: '#/components/schemas/QrLabelSize'}
+        include_name: {type: boolean}
+        allow_offline_scan_cache: {type: boolean}
+    QrLabelsSettings:
+      allOf:
+      - {$ref: '#/components/schemas/QrLabelsView'}
+      - type: object
+        required: [version, updated_at, updated_by]
+        properties:
+          version: {type: integer}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by:
+            type: [object, 'null']
+            required: [id, display_name]
+            properties:
+              id: {type: string, format: uuid}
+              display_name: {type: string}
+    QrLabelsSettingsInput:
+      allOf:
+      - {$ref: '#/components/schemas/QrLabelsView'}
+      - type: object
+        required: [reason]
+        properties:
+          reason: {type: string, minLength: 3, maxLength: 1000}
+    QrLabelEnsureInput:
+      type: object
+      required: [entity_type, entity_id]
+      properties:
+        entity_type: {$ref: '#/components/schemas/QrEntityType'}
+        entity_id: {type: string, format: uuid}
+    QrLabel:
+      type: object
+      required: [id, entity_type, entity_id, code, name, name_ar, project_id, status, generation, label_size, include_name, scan_path, target_path]
+      properties:
+        id: {type: string, format: uuid}
+        entity_type: {$ref: '#/components/schemas/QrEntityType'}
+        entity_id: {type: string}
+        code: {type: string}
+        name: {type: [string, 'null']}
+        name_ar: {type: [string, 'null']}
+        project_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [active, revoked]}
+        generation: {type: integer}
+        label_size: {$ref: '#/components/schemas/QrLabelSize'}
+        include_name: {type: boolean}
+        scan_path: {type: [string, 'null'], description: 'Only for the authorised ensure/print doors; never on resolve.'}
+        target_path: {type: string}
+        created: {type: boolean}
+    QrLabelPrintInput:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {$ref: '#/components/schemas/QrLabelEnsureInput'}
+        format: {type: string, enum: [sheet, pdf, thermal_58, thermal_80], default: sheet}
+    QrLabelPrintResult:
+      type: object
+      required: [format, label_size, include_name, items]
+      properties:
+        format: {type: string, enum: [sheet, pdf, thermal_58, thermal_80]}
+        label_size: {$ref: '#/components/schemas/QrLabelSize'}
+        include_name: {type: boolean}
+        items: {type: array, items: {$ref: '#/components/schemas/QrLabel'}}
+    QrLabelResolveInput:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string, minLength: 1, maxLength: 200}
+        project_id: {type: [string, 'null'], format: uuid}
+        source: {type: string, enum: [web, mobile, offline], default: web}
+    QrLabelResolveResult:
+      allOf:
+      - {$ref: '#/components/schemas/QrLabel'}
+      - type: object
+        required: [allow_offline_scan_cache, scan_count]
+        properties:
+          allow_offline_scan_cache: {type: boolean}
+          scan_count: {type: integer}
+    QrLabelReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    QrLabelScans:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, result, source, actor_id, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              result: {type: string, enum: [allowed, denied, revoked, unknown]}
+              source: {type: string, enum: [web, mobile, offline]}
+              actor_id: {type: [string, 'null'], format: uuid}
+              created_at: {type: string, format: date-time}
     SsoSettings:
       type: object
       description: 'SSO settings (migration 9632): OIDC, SAML 2.0, LDAP (off by default) and SCIM status. Secrets are write-only and never returned; only *_set flags say whether one is stored.'
