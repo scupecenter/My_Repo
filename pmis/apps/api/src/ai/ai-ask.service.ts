@@ -16,7 +16,7 @@ import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, 
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
-import { askCapabilityForContext, capabilityRegistryRefusal } from "./ai-governance";
+import { askDoorCapability, capabilityRegistryRefusal } from "./ai-governance";
 
 const askBody = z
   .object({
@@ -194,7 +194,8 @@ export class AiAskService {
     // Item 131: external parties refused before scope or the bridge, and the
     // connect_ask capability must be registered for the caller's roles.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    this.assertCapabilityRegistered("mobile_connect", "connect_ask", roles);
+    const gate = askDoorCapability("connect-ask", null);
+    this.assertCapabilityRegistered(gate.layer, gate.capability, roles);
     // PMO39 membership-first on the delegation door too, before the bridge.
     if (b.project_id) await this.assertProjectScope(b.project_id);
     await resolveAskPortfolioId(this.db.tx, { project_id: b.project_id, portfolio_id: b.portfolio_id });
@@ -340,7 +341,7 @@ export class AiAskService {
     // layer/capability the context names (a register_key names that
     // register's own review entry) must be registered, fail-closed.
     const roles = await assertAskCallerInternal(this.db.tx, auth);
-    const gate = askCapabilityForContext(b.context);
+    const gate = askDoorCapability("ai-ask", b.context);
     this.assertCapabilityRegistered(gate.layer, gate.capability, roles);
     // PMO39 membership-first: a project named in the envelope is proven
     // (project_members or System Admin, else the one 403) before the gate.
@@ -401,7 +402,7 @@ export class AiAskService {
     // so a stored context can never carry an unregistered register past the
     // entry gate.
     if (!b.context && priorContext) {
-      const priorGate = askCapabilityForContext(priorContext);
+      const priorGate = askDoorCapability("ai-ask", priorContext);
       this.assertCapabilityRegistered(priorGate.layer, priorGate.capability, roles);
     }
     // PMO39: a scope carried only by the session's prior context is proven

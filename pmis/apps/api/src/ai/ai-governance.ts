@@ -656,16 +656,29 @@ export function askCapabilityForContext(
   if (typeof registerKey === "string" && registerKey.trim())
     return { layer: "registers", capability: `${registerKey.trim()}_review` };
   switch (context?.surface ?? "global") {
-    case "global": case "record": case "task": case "document": case "company":
+    // The documented Ask surfaces (ask visibility + supporting-draft surface
+    // lists) all map to a registered entry; POST /ask carries the surface as
+    // free text, so every surface the system itself names is listed here.
+    case "global": case "record": case "records": case "task": case "tasks":
+    case "document": case "documents": case "company": case "tables":
+    case "forms": case "maps": case "field": case "centres": case "projects":
+    case "milestones": case "workflow": case "wbs": case "resources":
+    case "contracts": case "initiation":
       return { layer: "project", capability: "project_draft" };
     case "warehouse":
       return { layer: "registers", capability: "warehouse_review" };
-    case "dashboard":
+    case "quality":
+      return { layer: "registers", capability: "quality_review" };
+    case "risks":
+      return { layer: "registers", capability: "risks_review" };
+    case "dashboard": case "pmo": case "finance":
       return { layer: "pmo", capability: "portfolio_evaluation" };
-    case "report":
+    case "report": case "reports":
       return { layer: "steering", capability: "steering_report_audit" };
     case "connect": case "mobile":
       return { layer: "mobile_connect", capability: "connect_ask" };
+    case "settings":
+      return { layer: "support", capability: "support_draft" };
     case "register":
       // No register_key named: no registered capability covers a generic
       // register review, so the gate refuses this fail-closed.
@@ -673,6 +686,20 @@ export function askCapabilityForContext(
     default:
       return { layer: "unknown", capability: "unknown" };
   }
+}
+
+/** The one registry pair for one Ask door (ASK_DOORS): every door -- POST
+ * /ask, POST /ai/ask and POST /connect/ask/questions -- runs the same
+ * capabilityRegistryRefusal gate at entry, on the server-resolved roles.
+ * The Connect door always runs under its own registered connect_ask entry,
+ * whatever context a caller claims; the other two doors run under the pair
+ * their validated context names. No door has a weaker or second gate. */
+export function askDoorCapability(
+  door: "ask" | "ai-ask" | "connect-ask",
+  context?: { surface?: string | null; filters?: { register_key?: unknown } | null } | null,
+): { layer: string; capability: string } {
+  if (door === "connect-ask") return { layer: "mobile_connect", capability: "connect_ask" };
+  return askCapabilityForContext(context);
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

@@ -16,7 +16,7 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, capabilityRegistryRefusal, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
@@ -662,6 +662,12 @@ export class AiService {
    * a read call. No ai_calls row: the proposal itself is the audit row (ai_write_requests). Throws when no model answers.
    */
   async runWrite(scope: string, prompt: string): Promise<{ text: string; provider: AiProviderKind; model: string }> {
+    // Item 131 at this model door too: external parties are refused before
+    // keys are read or any model drafts, exactly as runFeature refuses.
+    // The draft stays a proposal for human approval: can_execute=false.
+    const caller = await this.assertInternalCaller();
+    const writeRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (writeRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeRefusal });
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
     const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_write_key_enc(${scope}::text) AS r`);
     if (!enc[0]?.r) throw new ProblemException(409, 'invalid_transition', { detail: "This scope has no write token yet." });
@@ -789,6 +795,14 @@ export class AiService {
   }> {
     // Item 131 first: external isolation before keys, cost or model.
     const caller = await this.assertInternalCaller();
+    // Capability registry gate at the model door for the ask feature: the
+    // same registered project_draft entry every Ask door runs under, on the
+    // server-resolved roles, so a direct runFeature('ask') call can never
+    // bypass the door gate. can_execute stays false (HITL).
+    if (feature === "ask") {
+      const askRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+      if (askRefusal) throw new ProblemException(403, "action_forbidden", { detail: askRefusal });
+    }
     // The model gate as a typed 403 before keys are read: AI mode off, the
     // feature switch off, or no ai view. ai_call_begin stays the authority
     // and checks again; this early typed refusal is what lets the one Ask

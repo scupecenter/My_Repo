@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   AI_CAPABILITY_REGISTRY,
   askCapabilityForContext,
+  askDoorCapability,
   capabilityRegistryRefusal,
 } from '../src/ai/ai-governance';
+import { AskService } from '../src/ask/ask.service';
+import { ConnectAskService } from '../src/connect-ask/connect-ask.service';
+import { AiAskService } from '../src/ai/ai-ask.service';
 
 /**
  * Coding point 1 acceptance: the capability registry enumerates register
@@ -153,22 +157,158 @@ describe('ask context to capability mapping', () => {
 describe('production caller wiring', () => {
   const src = join(__dirname, '..', 'src');
   const askService = readFileSync(join(src, 'ai', 'ai-ask.service.ts'), 'utf8');
+  const engine = readFileSync(join(src, 'ask', 'ask.service.ts'), 'utf8');
+  const connect = readFileSync(join(src, 'connect-ask', 'connect-ask.service.ts'), 'utf8');
+  const aiService = readFileSync(join(src, 'ai', 'ai.service.ts'), 'utf8');
   const dbCall = readFileSync(join(src, 'db', 'db-call.service.ts'), 'utf8');
 
   it('AiAskService.ask and answerConnectThread run the registry gate at entry', () => {
     expect(askService).toContain('capabilityRegistryRefusal(layer, capability, roles)');
-    // ask(): the pair comes from the validated context envelope.
-    expect(askService).toContain('const gate = askCapabilityForContext(b.context)');
+    // ask(): the pair comes from the validated context envelope, one door map.
+    expect(askService).toContain('const gate = askDoorCapability("ai-ask", b.context)');
     expect(askService).toContain('this.assertCapabilityRegistered(gate.layer, gate.capability, roles)');
     // A prior session context is gated on the same roles before re-read.
-    expect(askService).toContain('askCapabilityForContext(priorContext)');
+    expect(askService).toContain('askDoorCapability("ai-ask", priorContext)');
     // answerConnectThread(): the registered connect_ask entry.
-    expect(askService).toContain('this.assertCapabilityRegistered("mobile_connect", "connect_ask", roles)');
+    expect(askService).toContain('askDoorCapability("connect-ask", null)');
+  });
+
+  it('every Ask door runs the same registry gate at entry, no door weaker', () => {
+    // POST /ask at its entry, under the pair its context names.
+    expect(engine).toContain("this.assertCapabilityGate('ask', ctx, roles)");
+    // The one engine gates again under the delegating door, so delegation
+    // can never answer past a refused capability.
+    expect(engine).toContain("this.assertCapabilityGate(opts.door ?? 'ask', input.context, roles)");
+    // Connect thread answering gates before the thread history is read.
+    expect(engine).toContain("this.assertCapabilityGate('connect-ask', null, roles)");
+    expect(engine).toContain('capabilityRegistryRefusal(gate.layer, gate.capability, roles)');
+    // POST /connect/ask/questions gates before queueing: the one 403,
+    // never a queued question answered written:false.
+    expect(connect).toContain("askDoorCapability('connect-ask', null)");
+    expect(connect).toContain('capabilityRegistryRefusal(gate.layer, gate.capability, roles)');
+    expect(connect.indexOf('capabilityRegistryRefusal(gate.layer, gate.capability, roles)'))
+      .toBeLessThan(connect.indexOf('ask_ask('));
+    // The model doors cannot bypass it either: runFeature('ask') and
+    // runWrite run the registry gate on the server-resolved caller roles.
+    expect(aiService).toContain('capabilityRegistryRefusal("project", "project_draft", caller.roles)');
+  });
+
+  it('the door map is one map: connect always connect_ask, others by context', () => {
+    expect(askDoorCapability('connect-ask', { surface: 'global' }))
+      .toEqual({ layer: 'mobile_connect', capability: 'connect_ask' });
+    expect(askDoorCapability('ask', { surface: 'register', filters: { register_key: 'risks' } }))
+      .toEqual({ layer: 'registers', capability: 'risks_review' });
+    expect(askDoorCapability('ai-ask', undefined))
+      .toEqual({ layer: 'project', capability: 'project_draft' });
+    // Every documented Ask surface maps to a registered entry.
+    for (const surface of ['tables', 'forms', 'maps', 'field', 'reports', 'settings',
+      'records', 'centres', 'projects', 'tasks', 'documents', 'dashboard', 'pmo']) {
+      const gate = askDoorCapability('ask', { surface });
+      expect(capabilityRegistryRefusal(gate.layer, gate.capability, INTERNAL), surface).toBeNull();
+    }
   });
 
   it('roles are the server-resolved ones from the db door, never the body', () => {
     expect(askService).toContain('const roles = await assertAskCallerInternal(this.db.tx, auth)');
     expect(dbCall).toContain('Promise<string[]>');
     expect(dbCall).toContain('return roles;');
+  });
+});
+
+/**
+ * Negative door proof (band 2): a refused capability -- an unregistered
+ * register, or a caller with no internal role (the registry grants that
+ * caller nothing, fail-closed) -- is the one 403 at EVERY Ask door
+ * (POST /ask, POST /ai/ask, POST /connect/ask/questions) and at the one
+ * engine behind them, before scope, queueing, selection reads, audit or
+ * any model call. can_execute stays false everywhere (HITL).
+ */
+describe('negative: refused capability is 403 at every Ask door', () => {
+  const auth = { user: { id: 'u1' }, state: {} } as never;
+  const sqlText = (arg: unknown): string =>
+    Array.isArray(arg) ? arg.join('?') : String((arg as { sql?: string }).sql ?? '');
+  // Only the server-resolved roles query may run; anything downstream of
+  // the gate (scope, features, queue, audit) fails the test by throwing.
+  const rolesOnlyDb = (roles: string[], seen: string[]) => ({
+    inRequestTx: false,
+    tx: {
+      $queryRaw: async (arg: unknown) => {
+        const sql = sqlText(arg);
+        seen.push(sql);
+        if (sql.includes('user_role_assignments')) return [{ actor: 'u1', roles }];
+        throw new Error(`downstream reached past the registry gate: ${sql}`);
+      },
+      $executeRaw: async () => { throw new Error('audit/write reached past the registry gate'); },
+    },
+  });
+  const expect403 = async (run: Promise<unknown>) => {
+    const err = await run.then(
+      () => { throw new Error('door answered past a refused capability'); },
+      (e: unknown) => e as { code?: string; getStatus?: () => number },
+    );
+    expect(err.code).toBe('action_forbidden');
+    expect(err.getStatus?.()).toBe(403);
+  };
+
+  it('POST /ask: no internal role, and an unregistered register, both 403 at entry', async () => {
+    for (const [roles, body] of [
+      [[], { question: 'How many sites are there?' }],
+      [INTERNAL, { question: 'Review this register', context: { surface: 'register', filters: { register_key: 'cement' } } }],
+      [INTERNAL, { question: 'Review this register', context: { surface: 'register' } }],
+    ] as [string[], Record<string, unknown>][]) {
+      const seen: string[] = [];
+      const svc = new AskService(
+        rolesOnlyDb(roles, seen) as never, {} as never, {} as never, {} as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+      );
+      await expect403(svc.ask(auth, body));
+      expect(seen).toHaveLength(1); // roles only: no scope/features/engine query
+    }
+  });
+
+  it('POST /ai/ask: no internal role, and an unregistered register, both 403 at entry', async () => {
+    for (const [roles, body] of [
+      [[], { question: 'How many sites are there?' }],
+      [INTERNAL, { question: 'Review this register', context: { surface: 'register', filters: { register_key: 'cement' } } }],
+    ] as [string[], Record<string, unknown>][]) {
+      const seen: string[] = [];
+      const reached = async () => { throw new Error('reader/model reached past the registry gate'); };
+      const svc = new AiAskService(
+        { visibleRecords: reached, askRecords: reached, openRecords: reached } as never,
+        { askSettings: reached, runFeature: reached } as never,
+        rolesOnlyDb(roles, seen) as never,
+      );
+      await expect403(svc.ask(auth, body));
+      expect(seen).toHaveLength(1);
+    }
+  });
+
+  it('POST /connect/ask/questions: no internal role is 403 before queueing', async () => {
+    const seen: string[] = [];
+    const svc = new ConnectAskService(rolesOnlyDb([], seen) as never, {} as never);
+    await expect403(svc.ask(auth, { question: 'Where is site X?' }));
+    expect(seen).toHaveLength(1); // never queued, never audited
+  });
+
+  it('the one engine refuses a delegated refused capability on every door id', async () => {
+    for (const door of ['ask', 'ai-ask', 'connect-ask'] as const) {
+      const seen: string[] = [];
+      const svc = new AskService(
+        rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
+        {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+      );
+      await expect403(svc.answerQuestion(auth, { question: 'How many sites are there?' }, undefined, true, { door }));
+      expect(seen).toHaveLength(1);
+    }
+    // Connect thread answering: refused before the thread history is read.
+    const seen: string[] = [];
+    const svc = new AskService(
+      rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
+      {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+    );
+    await expect403(svc.answerConnectThread(auth, {
+      thread_id: '11111111-1111-4111-8111-111111111111', question: 'Where is site X?',
+    }));
+    expect(seen).toHaveLength(1);
   });
 });
