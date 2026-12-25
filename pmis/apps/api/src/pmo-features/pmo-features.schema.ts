@@ -24,7 +24,7 @@ const programmeShape = {
   budget_amount: z.number().min(0).nullable().optional(),
   budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
 };
-const programmeStatus = z.enum(["draft", "active", "on_hold", "closed"]);
+const programmeStatus = z.enum(["draft", "active", "on_hold", "completed", "closed"]);
 const programmeLifecycle = z.enum(["initiating", "planning", "executing", "closing", "closed"]);
 
 export const programmeCreateSchema = z

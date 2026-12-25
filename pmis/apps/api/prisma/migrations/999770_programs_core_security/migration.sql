@@ -488,8 +488,8 @@ BEGIN
   IF p_name_en IS NULL OR char_length(btrim(p_name_en)) NOT BETWEEN 1 AND 200 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/name_en', 'invalid', '1 to 200 characters.'))));
   END IF;
-  IF p_status IS NULL OR p_status NOT IN ('draft', 'active', 'on_hold', 'closed') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'draft, active, on_hold or closed.'))));
+  IF p_status IS NULL OR p_status NOT IN ('draft', 'active', 'on_hold', 'completed', 'closed') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'draft, active, on_hold, completed or closed.'))));
   END IF;
   IF p_lifecycle_stage IS NULL OR p_lifecycle_stage NOT IN ('initiating', 'planning', 'executing', 'closing', 'closed') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/lifecycle_stage', 'invalid', 'initiating, planning, executing, closing or closed.'))));
@@ -554,7 +554,7 @@ BEGIN
         PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
           'A program manager or director cannot change the portfolio, code, manager, sponsor, benefits owner or budget of the program.'));
       END IF;
-      IF role = 'PROGRAM_MANAGER' AND (p_status = 'closed' OR p_lifecycle_stage = 'closed') THEN
+      IF role = 'PROGRAM_MANAGER' AND (p_status IN ('completed', 'closed') OR p_lifecycle_stage = 'closed') THEN
         PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
           'Closing a program needs its director or sponsor.'));
       END IF;
@@ -892,3 +892,19 @@ SELECT 'programs_core_security_applied', 'workflow', NULL,
          'can_execute', false),
        'Programs part 1 core and security (migration 999770).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'programs_core_security_applied');
+
+-- Folded from duplicate carrier #4486 (zero-loss): COMPLETED status.
+-- Widen the 9690 status CHECK without touching the applied migration.
+DO $$
+DECLARE c text;
+BEGIN
+  SELECT conname INTO c FROM pg_constraint
+   WHERE conrelid = 'public.pmo_programmes'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%on_hold%';
+  IF c IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.pmo_programmes DROP CONSTRAINT %I', c);
+  END IF;
+  ALTER TABLE public.pmo_programmes
+    ADD CONSTRAINT pmo_programmes_status_check
+    CHECK (status IN ('draft', 'active', 'on_hold', 'completed', 'closed'));
+END $$;
