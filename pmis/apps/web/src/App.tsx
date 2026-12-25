@@ -67,6 +67,7 @@ const AiSearch14 = lazy(() => import('@/pages/AiSearch14').then((m) => ({ defaul
 const AiPlcDraftAsk = lazy(() => import('@/pages/AiPlcDraftAsk').then((m) => ({ default: m.AiPlcDraftAsk })));
 const PmoAllocation = lazy(() => import('@/pages/PmoAllocation').then((m) => ({ default: m.PmoAllocation })));
 const KnowledgeBase = lazy(() => import('@/pages/KnowledgeBase').then((m) => ({ default: m.KnowledgeBase })));
+const OmOperations = lazy(() => import('@/pages/OmOperations').then((m) => ({ default: m.OmOperations })));
 const AiPlcExternal = lazy(() => import('@/pages/AiPlcExternal').then((m) => ({ default: m.AiPlcExternal })));
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
 const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
@@ -138,6 +139,7 @@ const ReconciliationPage = lazy(() => import('@/pages/Reconciliation').then((m) 
 const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ default: m.AsBuiltItems })));
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
 const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
+const OmWarehouse = lazy(() => import('@/pages/OmWarehouse').then((m) => ({ default: m.OmWarehouse }))); // 999615 O&M warehouse (folded from #4477)
 const Site = lazy(() => import('@/pages/Site').then((m) => ({ default: m.Site })));
 const QrResolve = lazy(() => import('./pages/QrResolve').then((m) => ({ default: m.QrResolve })));
 const Sites = lazy(() => import('@/pages/Sites').then((m) => ({ default: m.Sites })));
@@ -335,6 +337,7 @@ function staffRoutes(me: Me) {
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<FieldCompanionInterface><Field /></FieldCompanionInterface>} />
+        <Route path="om/operations" element={<OmOperations />} />
         <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="pmo-wbs" element={<PmoWbsPage />} />
@@ -393,6 +396,7 @@ function staffRoutes(me: Me) {
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}
         <Route path="registers/:key/records/:id" element={<RegisterRecordPage />} />
         <Route path="warehouse" element={<Warehouse />} />
+        <Route path="warehouse/om" element={<OmWarehouse />} />
         <Route path="as-built/items" element={<AsBuiltItems />} />
         <Route path="registers/:key/batches/:batchId" element={<RegisterBatch />} />
         <Route path="data-hub" element={<DataHubPage />} />
