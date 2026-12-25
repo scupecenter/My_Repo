@@ -39,6 +39,10 @@ describe('UI/UX unification 140-149', () => {
     const settings = read('src/pages/settings/Settings.tsx');
     expect(settings).toContain('path="engines-hub"');
     expect(settings).toContain('path="perf"');
+    // Coding 2: the other two old Settings doors (links corrected in #4426) redirect too, so all four
+    // old doors land on the one canonical Settings door; no old door is left uncovered.
+    expect(settings).toContain("automation: 'alerts/automation'");
+    expect(settings).toContain("'ai/write': 'ai/config'");
     const tabs = read('src/pages/settings/settingsTabs.ts');
     expect(tabs).toContain("{ key: 'perf', adminOnly: true }"); // discoverable in sidebar/search, admin only
     expect(tabs).toContain("{ key: 'engines-hub', adminOnly: true }");
@@ -63,6 +67,12 @@ describe('UI/UX unification 140-149', () => {
     expect(d.headings).toHaveLength(7);
     const all = d.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
     expect([...all].sort()).toEqual(NAV_SIDE.map((n) => n.key).sort());
+    // Coding 2: the registers heading holds only its 4 category sub-headings, 45 registers folded, none on top.
+    const regs = d.headings.find((h) => h.id === 'registers')!.children;
+    expect(regs.every((c) => typeof c !== 'string')).toBe(true);
+    const folded = regs.flatMap((c) => (typeof c === 'string' ? [c] : c.children));
+    expect(folded).toHaveLength(45);
+    expect(new Set(folded).size).toBe(45);
   });
 
   it('146: Arabic and English catalogues carry the same keys', () => {
