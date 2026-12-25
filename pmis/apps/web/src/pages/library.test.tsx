@@ -14,16 +14,18 @@ const S0 = siteMeta(0), S1 = siteMeta(1);
 beforeEach(() => resetLibraryMock());
 
 describe('Library > Forms', () => {
-  it('the side menu has Library (Forms, Archive) between Data entry and Administration', async () => {
+  it('the side menu has Library (Forms, Archive) as a sub-heading inside Library/Data/Settings/Logs, before Data', async () => {
     await signIn('pm');
     renderApp(<App />, { route: '/library/forms' });
     expect(await screen.findByTestId('page-library-forms')).toBeInTheDocument();
     expect(await screen.findByTestId('nav-library.forms')).toHaveAttribute('href', '/library/forms');
     expect(screen.getByTestId('nav-library.archive')).toHaveAttribute('href', '/library/archive');
-    const groups = [...document.querySelectorAll('[data-testid^="nav-group-"][data-depth="1"]')].map((g) => g.getAttribute('data-testid'));
-    const at = (id: string) => groups.indexOf(`nav-group-${id}`);
-    expect(at('library')).toBeGreaterThan(at('data'));
-    expect(at('library')).toBeLessThan(at('admin'));
+    // 144 unified menu: Library and Data are sub-headings (depth 2) of the last main group.
+    expect(screen.getByTestId('nav-group-admin')).toContainElement(screen.getByTestId('nav-group-library'));
+    const subs = [...document.querySelectorAll('[data-testid^="nav-group-"][data-depth="2"]')].map((g) => g.getAttribute('data-testid'));
+    const at = (id: string) => subs.indexOf(`nav-group-${id}`);
+    expect(at('library')).toBeGreaterThanOrEqual(0);
+    expect(at('library')).toBeLessThan(at('data'));
   });
 
   it('lists the approved forms with code, version, document type, triggering task and numbering; an admin gets the Settings links', async () => {

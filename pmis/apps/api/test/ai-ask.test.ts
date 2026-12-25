@@ -239,7 +239,7 @@ describe('the one Ask answer path (union with the memory/semantic carrier)', () 
       context: { surface: 'records', screen: `/companies/${company[0]!.id}`, entity: { kind: 'company', id: company[0]!.id } },
       history: [{ role: 'question', text: 'Earlier question' }, { role: 'answer', text: 'Earlier answer' }],
     });
-    expect(r.status).toBe(200);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
     const body = r.body as { context?: { entity?: { id: string } }; sources?: unknown[] };
     expect(body.context?.entity?.id).toBe(company[0]!.id);
     expect(Array.isArray(body.sources)).toBe(true);
@@ -298,7 +298,7 @@ describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () =
       ],
       context: { surface: 'global', project_id: projectA, selection: [], filters: {} },
     });
-    expect(scoped.status).toBe(200);
+    expect(scoped.status, JSON.stringify(scoped.body)).toBe(200);
     const scopedIds = (scoped.body as { sources: { id: string }[] }).sources.map((x) => x.id);
     expect(scopedIds).toEqual([recA]);
 

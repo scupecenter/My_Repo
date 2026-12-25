@@ -28,6 +28,13 @@ async function setup() {
   const [key, note] = r.fields as [string, string];
   await db.query('BEGIN');
   await beginAs(db, adminId);
+  // applying a proposal edits under the administrator's own rights: the
+  // administrator is an entry holder of the chosen register (rolled back)
+  await db.query(
+    `INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id)
+     SELECT c.id, 'user'::"AssigneeKind", $1 FROM matrix_cells c
+      WHERE c.register_key = $2 AND c.level = 1 AND (c.region_id IS NULL OR c.region_id = $3)
+     ON CONFLICT DO NOTHING`, [adminId, r.register_key, REGION]);
   const site = r.site_scoped ? await makeSite(db, REGION, { prefix: 'INX' }) : null;
   const sid = randomUUID();
   const map = JSON.stringify([{ from: 'po.number', to: key }, { from: 'po.note', to: note }]);

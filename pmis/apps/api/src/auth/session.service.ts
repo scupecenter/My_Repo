@@ -7,7 +7,7 @@ import type { Request, Response } from 'express';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import type { AuthMethod, SessionRow, UserRow, UserStatus } from './auth.types';
-import { ProblemException } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 
 export const COOKIE_NAME = 'sham_session';
 export const LEGACY_COOKIE_NAME = 'pmis_session';
@@ -60,18 +60,31 @@ function safeEqual(a: string, b: string): boolean {
  */
 @Injectable()
 export class SessionService {
+  private readonly blockedCache = new Map<string, { at: number; blocked: boolean }>();
+
   constructor(
     private readonly db: DbService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  private mint(ip: string | null, userAgent: string | undefined): { token: string; csrf: string; ipValue: string | null; ua: string | null } {
+    return {
+      token: randomBytes(32).toString('base64url'),
+      csrf: randomBytes(32).toString('base64url'),
+      ipValue: ip && isIP(ip) ? ip : null,
+      ua: userAgent ? userAgent.slice(0, 400) : null,
+    };
+  }
+
   async create(userId: string, method: AuthMethod, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
-    const token = randomBytes(32).toString('base64url');
-    const csrf = randomBytes(32).toString('base64url');
-    const ipValue = ip && isIP(ip) ? ip : null;
-    const ua = userAgent ? userAgent.slice(0, 400) : null;
+    const { token, csrf, ipValue, ua } = this.mint(ip, userAgent);
     // 10860: an expired trial set to block sign-in refuses every new session (local, two-factor, passkey,
     // device code, enrolment, SSO) at this one door; a System Admin is exempt inside the function.
+    // Enforce SSO (9633, slice 2): every local session door (password, two-factor, passkey,
+    // device code, enrolment) ends here, so a pending sign-in started before enforcement was
+    // switched on cannot complete into a session. Same 401 as a wrong password. SSO sessions
+    // use createSso and are untouched; System Admins and break-glass are exempt in the function.
+    if (method === 'local' && (await this.localBlocked(userId))) throw problems.invalidCredentials();
     const trial = await this.db.tx.$queryRaw<{ b: string }[]>(Prisma.sql`SELECT client_trial_enforcement(${userId}::uuid) AS b`);
     if (trial[0]?.b === 'block_signin') {
       throw new ProblemException(403, 'trial_expired', { detail: 'The trial period has ended. A System Admin can still sign in.' });
@@ -79,7 +92,43 @@ export class SessionService {
     // auth_session_create (migration 0014) checks the account and the recent password check, and sets the 12-hour limit.
     const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT auth_session_create(${userId}::uuid, ${sha256Hex(token)}, ${method}::"AuthMethod", ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
+    await this.enforceMaxConcurrent(userId, rows[0]!.id);
     return { token, csrf, id: rows[0]!.id };
+  }
+
+  /** Enforce SSO: true when this account must use single sign-on and a local password is refused. */
+  async localBlocked(userId: string, cached = false): Promise<boolean> {
+    // The guard asks on every request, so it may reuse a 5-second answer (enforcement then
+    // reaches an open local session within 5 seconds); session creation always asks live.
+    const hit = cached ? this.blockedCache.get(userId) : undefined;
+    if (hit && Date.now() - hit.at < 5_000) return hit.blocked;
+    const rows = await this.db.tx.$queryRaw<{ b: boolean }[]>(Prisma.sql`SELECT sso_local_blocked(${userId}::uuid) AS b`);
+    const blocked = rows[0]?.b === true;
+    this.blockedCache.set(userId, { at: Date.now(), blocked });
+    return blocked;
+  }
+
+  /** SSO sign-in (9632): the session after a verified IdP token; the proof is checked by auth_session_create_sso. */
+  async createSso(userId: string, ip: string | null, userAgent: string | undefined): Promise<{ token: string; csrf: string; id: string }> {
+    const { token, csrf, ipValue, ua } = this.mint(ip, userAgent);
+    // auth_session_create_sso (migration 9632) checks the account and the SSO proof recorded in the same minute,
+    // and sets the 12-hour limit. The local creator (0014) still refuses the 'm365' method.
+    const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+      SELECT auth_session_create_sso(${userId}::uuid, ${sha256Hex(token)}, ${csrf}, ${ipValue}::inet, ${ua})::text AS id`);
+    await this.enforceMaxConcurrent(userId, rows[0]!.id);
+    return { token, csrf, id: rows[0]!.id };
+  }
+
+  /** 9632 (card 16): session.max_concurrent from Settings (0 = unlimited). The oldest other live sessions end first. */
+  private async enforceMaxConcurrent(userId: string, keepId: string): Promise<void> {
+    const max = limit('session.max_concurrent');
+    if (!Number.isFinite(max) || max <= 0) return;
+    await this.db.tx.$executeRaw(Prisma.sql`
+      UPDATE user_sessions SET revoked_at = now(), revoked_by = ${userId}::uuid, revoke_reason = 'session limit'
+      WHERE id IN (SELECT id FROM user_sessions
+                   WHERE user_id = ${userId}::uuid AND id <> ${keepId}::uuid AND revoked_at IS NULL AND expires_at > now()
+                   ORDER BY last_activity_at DESC OFFSET ${Math.max(0, Math.floor(max) - 1)}::int)
+        AND revoked_at IS NULL`);
   }
 
   /** Finds the live session behind a cookie token, with its user. Null when unknown, revoked or past a limit. */
