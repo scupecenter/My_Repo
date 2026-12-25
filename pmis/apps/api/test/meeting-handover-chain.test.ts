@@ -473,11 +473,16 @@ describe('meeting/handover chain in the database (999996)', () => {
       om_acceptance_date: '2026-01-01', hoto_package_actual_date: '2026-01-02',
       as_built_id: asBuiltId,
     });
-    // A later approved handover for the same site must not steal the
+    // A later approved handover row for the same site (defensive:
+    // the one-per-site index guards version 1) must not steal the
     // stamp or the warranty start_date from the linked one.
-    await rec('readiness_handover', site, 'approved', {
-      om_acceptance_date: '2026-06-01', hoto_package_actual_date: '2026-06-02',
-    });
+    await db.query(
+      `INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id,
+          region_id, state, data, created_by, approved_at)
+       VALUES ($1, 2, true, 'readiness_handover', $2, $3, 'approved', $4::jsonb, $5, now())`,
+      [randomUUID(), site.id, site.region,
+       JSON.stringify({ om_acceptance_date: '2026-06-01', hoto_package_actual_date: '2026-06-02' }),
+       userId]);
     let asBuilt = await generated('as_built', site.id);
     expect(asBuilt).toHaveLength(1);
     expect(asBuilt[0].data.readiness_record_id).toBe(linked);

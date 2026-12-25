@@ -259,6 +259,10 @@ BEGIN
           coalesce(public.app_actor()::text, p_source), gen_random_uuid(), 0, 8)
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING seq INTO v_seq;
+  -- The emitting trigger drains immediately: mark this subject so
+  -- the drain runs it first instead of an older backlog row.
+  PERFORM set_config('app.chain_subject',
+    public.automation_event_subject_key(coalesce(p_subject, '{}'::jsonb), p_dedupe), true);
   IF v_seq IS NOT NULL THEN
     RETURN jsonb_build_object('status', 'queued', 'seq', v_seq, 'dedupe_key', p_dedupe);
   END IF;
@@ -299,6 +303,12 @@ BEGIN
           OR (p_site IS NOT NULL AND o.subject ->> 'site_id' = p_site::text)
           OR (p_record IS NOT NULL AND o.subject ->> 'record_id' = p_record::text));
   GET DIAGNOSTICS n = ROW_COUNT;
+  IF p_site IS NOT NULL THEN
+    PERFORM set_config('app.chain_site', p_site::text, true);
+  END IF;
+  IF p_record IS NOT NULL THEN
+    PERFORM set_config('app.chain_subject', p_record::text, true);
+  END IF;
   RETURN n;
 END $$;
 
@@ -842,7 +852,9 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
                         WHERE e.subject_key = x.subject_key AND e.status = 'pending'
                           AND e.available_at <= now() AND e.seq < x.seq)
-     ORDER BY x.seq LIMIT 1 FOR UPDATE SKIP LOCKED;
+     ORDER BY (x.subject_key = coalesce(current_setting('app.chain_subject', true), '')) DESC,
+              (x.subject ->> 'site_id' = coalesce(current_setting('app.chain_site', true), '')) DESC,
+              x.seq LIMIT 1 FOR UPDATE SKIP LOCKED;
     EXIT WHEN NOT FOUND;
     seen := seen + 1;
     BEGIN
@@ -908,6 +920,7 @@ BEGIN
   PERFORM public.log_audit_write('chain_event_replay', 'automation_event_outbox', p_seq::text,
     jsonb_build_object('status', o.status), jsonb_build_object('status', 'pending'), btrim(p_reason));
   PERFORM set_config('app.chain_emit', '1', true);
+  PERFORM set_config('app.chain_subject', o.subject_key, true);
   RETURN jsonb_build_object('status', 'requeued', 'seq', p_seq,
     'drain', public.chain_outbox_drain(50));
 END $$;
