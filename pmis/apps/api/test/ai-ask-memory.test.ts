@@ -39,7 +39,11 @@ beforeAll(async () => {
   // with no matching records, and a shard subset may not contain the suite
   // that used to seed one into the shared AI database.
   const site = await makeSite(db, 5, { prefix: 'AIM' });
-  await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data) VALUES (gen_random_uuid(), 'issues', $1, 5, false, true, 'approved', 1, 3, 0, $2, '{"title":"Ask memory fixture"}'::jsonb)`, [site.id, admin.user.id]);
+  // The reader is global search as the asker with the whole question as the
+  // term, and the actor holds sites view (not issues): name the own site
+  // with the exact first question so the search matches it in any shard.
+  await db.query(`UPDATE sites SET name = 'First question here' WHERE id = $1`, [site.id]);
+  await db.query(`INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data) VALUES (gen_random_uuid(), 'issues', $1, 5, false, true, 'approved', 1, 3, 0, $2, '{"title":"First question here"}'::jsonb)`, [site.id, admin.user.id]);
   server = createServer((req, res) => {
     req.resume();
     req.on('end', () => {
