@@ -21,8 +21,8 @@ describe('4224 grid_power pr parity', () => {
   it('guards the settings key and keeps the door table closed', () => {
     expect(sql).toContain("WHEN (NEW.key = 'registers.grid_power_parity') EXECUTE FUNCTION settings_guarded_keys()");
     expect(sql).toContain('ALTER TABLE grid_power_pr_links OWNER TO pmis_definer');
-    expect(sql).toContain('REVOKE ALL ON grid_power_pr_links FROM pmis_app');
-    expect(readFileSync(join(__dirname, '../../../db/sql/app_grants.sql'), 'utf8')).toContain('REVOKE ALL ON grid_power_pr_links FROM pmis_app');
+    expect(sql).toContain('REVOKE ALL ON public.grid_power_pr_links FROM sham_app, pmis_app');
+    expect(readFileSync(join(__dirname, '../../../db/sql/app_grants.sql'), 'utf8')).toContain('REVOKE ALL ON grid_power_pr_links FROM pmis_app, sham_app');
     expect(sql).toContain('GRANT SELECT, UPDATE ON grid_power_pr_links TO pmis_reset_owner');
     expect(sql).not.toMatch(/GRANT[^;]*DELETE[^;]*grid_power_pr_links/);
   });

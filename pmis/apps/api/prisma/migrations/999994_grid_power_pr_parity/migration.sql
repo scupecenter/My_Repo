@@ -45,6 +45,28 @@ DROP POLICY IF EXISTS rls_seed_write ON grid_power_pr_links;
 CREATE POLICY rls_select ON grid_power_pr_links FOR SELECT TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_region_read(false, region_id));
 CREATE POLICY rls_seed_write ON grid_power_pr_links FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 GRANT SELECT, INSERT, UPDATE ON grid_power_pr_links TO pmis_definer;
+-- Project isolation (restrictive, the 9957 shape): a site-bound door table
+-- carries the same project_isolation policy as every other site table.
+DO $$
+BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_site_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS project_isolation ON public.grid_power_pr_links';
+    EXECUTE 'CREATE POLICY project_isolation ON public.grid_power_pr_links AS RESTRICTIVE FOR ALL USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))';
+  END IF;
+END $$;
+
+-- Settings registry (9639): the parity switch is catalogued with its owner
+-- door and screen, so the completeness check stays empty.
+INSERT INTO settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at)
+VALUES ('registers.grid_power_parity', 'registers', 'object',
+        '{"enabled": false, "guard_approval": false, "version": 0}'::jsonb,
+        'admin_save_grid_power_parity', '/settings/grid-power-parity',
+        'Grid power purchase requests like optical fiber: execution gate, pick adoption and ready-notify (migration 999994).',
+        'migration 999994', now())
+ON CONFLICT (key) DO NOTHING;
+
 ALTER TABLE grid_power_pr_links OWNER TO pmis_definer;
 REVOKE ALL ON grid_power_pr_links FROM PUBLIC;
 DO $$

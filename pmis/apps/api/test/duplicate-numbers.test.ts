@@ -21,7 +21,7 @@ describe('B2 duplicate PR / PO number warning', () => {
   });
   it('8869 flags the Grid power numbers the 8005 seed missed after the rename 7500 (idempotent, mirror identical)', async () => {
     const sql = readFileSync(join(__dirname, '../../../db/sql/8869_grid_power_warn_duplicates.sql'), 'utf8');
-    expect(sql).toContain("('grid_power', 'pr_no'), ('grid_power', 'meter_no')");
+    expect(sql).toContain("('gecol', 'pr_no'), ('grid_power', 'meter_no')");
     expect(sql).toContain('NOT warn_duplicates');
     expect(readFileSync(join(__dirname, '../prisma/migrations/8869_grid_power_warn_duplicates/migration.sql'), 'utf8')).toBe(sql);
     const db = await superDb();

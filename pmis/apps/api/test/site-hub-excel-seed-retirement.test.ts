@@ -62,7 +62,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
     await db.query('SELECT pg_advisory_lock(770101)');
     try {
       const t = await tplTeam(app, db, 'grid_power', 'grid_power', 5);
-      const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+      const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
       expect(dl.status).toBe(200);
       const batches = async (): Promise<string> =>
         (await one(`SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = '${t.entry.user.id}'`)).n ?? '';
@@ -90,7 +90,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       }]);
       const up = await uploadFile(t.entry.api, filled, 'grid_power-values.xlsx');
       expect(up.status).toBe(202);
-      expect(up.body).toMatchObject({ template_id: 'TPL-GECOL', status: 'validated', register_key: 'grid_power' });
+      expect(up.body).toMatchObject({ template_id: 'TPL-GRID-POWER', status: 'validated', register_key: 'grid_power' });
       expect(up.body.counts).toMatchObject({ create: 1, error: 0 });
       expect(Number(await batches())).toBe(Number(batchesBefore) + 1);
       expect(await columns()).toBe(columnsBefore);

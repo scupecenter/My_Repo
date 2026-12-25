@@ -150,3 +150,21 @@ BEGIN
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
   END LOOP;
 END $door$;
+
+-- 999711 (centralization de-mix) sorts after 7500 and named the pre-rename
+-- keys, so its optical fiber declarations never landed: the single-source
+-- rules, the matrix-only flags and the deprecated request fields are
+-- applied here under the generic names, exactly as 999711 intended.
+UPDATE register_definitions
+   SET rules = rules || '{"offline_allowed": false, "matrix_only": true}'::jsonb
+ WHERE register_key = 'procurement_optical_fiber';
+UPDATE register_fields SET deprecated_by = 'procurement'
+ WHERE register_key = 'optical_fiber'
+   AND code IN ('pr_no', 'optical_fiber_approval_date', 'procurement_record_id', 'request_no', 'request_date');
+UPDATE register_definitions d
+   SET rules = d.rules || v.extra
+  FROM (VALUES
+    ('optical_fiber', '{"single_source": {"fiber_execution": "optical_fiber", "purchase_request": "procurement", "matrix_row": "procurement_optical_fiber"}}'::jsonb),
+    ('procurement_optical_fiber', '{"single_source": {"matrix_row_only": "procurement_optical_fiber", "purchase_request": "procurement", "fiber_execution": "optical_fiber"}}'::jsonb)
+  ) AS v(register_key, extra)
+ WHERE d.register_key = v.register_key;

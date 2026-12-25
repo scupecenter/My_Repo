@@ -232,7 +232,7 @@ describe('extra register links (migration 0596, L10)', () => {
 
 describe('Grid power procurement link (migration 1080)', () => {
   it('declares the link with its optional field, no check yet, and runs again without error', async () => {
-    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_grid_power_procurement_link.sql'), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
     await db.query(sql);

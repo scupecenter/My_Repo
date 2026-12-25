@@ -127,7 +127,7 @@ describe('GET /matrix', () => {
   it('shows the four registers of migration 0019 with the defaults of Q56 and Q90 (migration 0035): entry cells for Procurement, Grid Power and Optical Fiber, L2 = the Team Lead', async () => {
     const { api } = await adminApi(app, db);
     const m = (await getMatrix(api)).body as MatrixBody;
-    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical Fiber Fiber Team'], ['grid_power', 'Grid Power Power Team'], ['optical_fiber', 'Optical Fiber Fiber Team']] as const) {
+    for (const [code, role] of [['procurement', 'Project Procurement Team'], ['procurement_optical_fiber', 'Optical fiber Team'], ['grid_power', 'Grid power Team'], ['optical_fiber', 'Optical fiber Team']] as const) {
       expect(cellOf(m, code, 1).assignees.map((a) => a.label), code).toEqual([role]);
       expect(cellOf(m, code, 2), code).toBeUndefined(); // no middle cell: they were never on three levels
       expect(cellOf(m, code, 3).assignees.map((a) => a.label), code).toEqual(['CW Team Lead']); // Q90
@@ -224,7 +224,7 @@ describe('GET /matrix', () => {
         WHERE c.region_id IS NULL AND c.task_def_id IS NULL AND c.register_key IS NOT NULL AND c.level IN (1, 3) GROUP BY c.register_key, c.level`);
       const got = Object.fromEntries(rows.rows.map((r) => [`${r.register_key}:${r.level}`, r.roles as string]));
       const expected: Record<string, string> = {
-        'procurement:3': 'CW_TL', 'grid_power:3': 'CW_TL', 'optical_fiber:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing
+        'procurement:3': 'CW_TL', 'gecol:3': 'CW_TL', 'hlc:3': 'CW_TL', 'permits_hse:3': 'CW_TL,TE_TL', // Q90: only where the cell was empty or missing
         'rf_design:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'rf_design:3': 'RFD_ACQ_TL', 'acquisition:1': 'ACQ_TEAM,MW_ENG,RF_ENG', 'acquisition:3': 'RFD_ACQ_TL',
         'quality:1': 'SITE_ENG_CW,SITE_ENG_TE', 'issues:1': 'PROJ_SUPPORT,SITE_ENG_CW,SITE_ENG_TE', 'issues:3': 'CW_TL,TE_TL',
         'change_control:1': 'PROJ_SUPPORT', 'change_control:3': 'CW_TL,TE_TL', 'readiness_handover:1': 'HOTO_ENG,SITE_ENG_TE', 'readiness_handover:3': 'TE_TL',

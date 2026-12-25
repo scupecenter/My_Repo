@@ -62,8 +62,8 @@ shown is the seeded one where this carrier proves it, otherwise `def.module_key`
 | ehs_certificates | ehs_certificates | #1257 | — | assignment-project-scope |
 | field_assignments | field_assignments | #4406 | site-scoped assignment/renewal separated from procurement (999641); booking/advance children link by assignment_record_id, readiness/MOB feed from here | assignment-project-scope |
 | financial_advances | financial_advances | #1257 | Financial Advisor door also respects enforced project scope (12312) | assignment-project-scope |
-| gecol | gecol | #1257 | contractor derived from procurement (derive_values, value only) | assignment-project-scope |
-| hlc | hlc | #1257 | contractor derived from procurement; purchase-request coverage on the record | assignment-project-scope |
+| grid_power | grid_power | #1257 | contractor derived from procurement (derive_values, value only) | assignment-project-scope |
+| optical_fiber | optical_fiber | #1257 | contractor derived from procurement; purchase-request coverage on the record | assignment-project-scope |
 | hse_indicators | hse_indicators | #1257 | — | assignment-project-scope |
 | incidents | incidents | #1257 | — | assignment-project-scope |
 | invoices | invoices | #1257 | independent register; Financial Hub reads/links it, never a second ledger | assignment-project-scope |
@@ -77,7 +77,7 @@ shown is the seeded one where this carrier proves it, otherwise `def.module_key`
 | permits_hse_te | permits_hse_te | #1257 | — | assignment-project-scope |
 | ppe_issues | ppe_issues | #1257 | — | assignment-project-scope |
 | procurement | procurement | #1257 | invoiced total from invoices under the invoices project door | assignment-project-scope |
-| procurement_hlc | procurement_hlc | #1257 | — | assignment-project-scope |
+| procurement_optical_fiber | procurement_optical_fiber | #1257 | — | assignment-project-scope |
 | quality | quality | #1257 | re-inspect / raise NCR (create), CAPA close (approve), cancel snag (administer) | assignment-project-scope |
 | quality_te | quality_te | #1257 | — | assignment-project-scope |
 | readiness_handover | readiness | #1257 | approve blocked by open critical NCRs | assignment-project-scope |

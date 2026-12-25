@@ -165,6 +165,17 @@ BEGIN
   RETURN v;
 END $f$;
 
+-- The schema-declared renames run explicitly first (the catalogue sweep below
+-- then finds nothing left for them); literal statements keep the static
+-- schema-drift replay able to see every column and enum value the schema
+-- declares.
+ALTER TABLE public.sites RENAME COLUMN scope_gecol_power TO scope_grid_power;
+ALTER TABLE public.sites RENAME COLUMN scope_hlc_fiber TO scope_optical_fiber;
+ALTER TYPE "FieldEntityType" RENAME VALUE 'gecol' TO 'grid_power';
+ALTER TYPE "FieldEntityType" RENAME VALUE 'hlc' TO 'optical_fiber';
+ALTER TYPE "ExternalPartyType" RENAME VALUE 'gecol' TO 'grid_power';
+ALTER TYPE "ExternalPartyType" RENAME VALUE 'hlc' TO 'optical_fiber';
+
 DO $mig$
 DECLARE
   pat CONSTANT text := '(gecol|hlc|جيكول)';
