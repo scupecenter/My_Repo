@@ -8,7 +8,7 @@ import { decryptSecret, encryptSecret } from '../common/totp';
 import { integrationEncKeys } from './external-integrations.service';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbCallService } from '../db/db-call.service';
 import { RegistersService } from '../registers/registers.service';
