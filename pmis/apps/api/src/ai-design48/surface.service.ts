@@ -1,3 +1,10 @@
+/**
+ * Item 22: deterministic rule surface only — computes verdicts/drafts/proposals
+ * from settings and caller-scoped records. Not an execution engine: every
+ * AI-proposal write goes through ProposalExecutor (AiActionsExecutorService)
+ * after human approval; can_execute stays false. Queue boundaries:
+ * docs/spec/ai-deterministic-rules-and-queues.md.
+ */
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService, type DbAction } from '../access/access.service';

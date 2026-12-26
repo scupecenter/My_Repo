@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { AI_RECORD_KINDS, kindParam, type AiRecordKind, type AiRecordView } from "./ai-reader.service";
 import type { AiSource } from "./ai-features.service";
+import { unifyAskBundle, type UnifiedAskBundle } from "../common/ask-bundle";
+export type { UnifiedAskBundle };
 
 /**
  * Ask result bundle + structured dialogue state (AI-02 / ASK / INT-02, carrier #3810, migration 9734).
@@ -65,6 +67,14 @@ export interface AskBundle {
   clarification: AskClarification | null;
   proposed_actions: { kind: "task" | "report" | "decision"; status: "proposed"; endpoint: string; requires_session: true }[];
   state: Record<string, unknown>;
+  // Item 20 unified superset (same shape on every door).
+  narrative: string | null;
+  query_plan: unknown;
+  qc_warnings_extra?: never;
+  quick_actions: unknown[];
+  followups: unknown[];
+  preview: unknown;
+  context: unknown;
 }
 
 const WEB_PATH: Partial<Record<AiRecordKind, (id: string) => string>> = {
@@ -178,8 +188,8 @@ export function buildBundle(args: {
   if (args.records.length >= args.limit) {
     warnings.push({ code: "record_cap_reached", detail_en: "The record cap was reached; narrow the filters or the selection.", detail_ar: "بُلغ حد السجلات؛ ضيّق الفلاتر أو التحديد." });
   }
-  return {
-    version: 1,
+  const core = {
+    version: 1 as const,
     request_id: args.requestId,
     execution_status: args.clarification ? "needs_clarification" : args.records.length === 0 ? "no_evidence" : "answered",
     can_execute: false,
@@ -211,4 +221,14 @@ export function buildBundle(args: {
         : [],
     state: args.state,
   };
+  return {
+    ...core,
+    narrative: core.answer || null,
+    query_plan: core.plan,
+    quick_actions: [],
+    followups: [],
+    preview: { kind: "answer", requires_confirmation: false },
+    context: args.context ?? null,
+  } as AskBundle;
 }
+export { unifyAskBundle };

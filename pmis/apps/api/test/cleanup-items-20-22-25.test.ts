@@ -15,6 +15,26 @@ describe("items 20/22/25 cleanup carrier", () => {
   });
   it("item 22: ProposalExecutor is the sole executor service", () => {
     expect(ProposalExecutor).toBe(AiActionsExecutorService);
+    const doc = read("../../../docs/spec/ai-deterministic-rules-and-queues.md");
+    for (const s of ["ai-design48", "ai-governance52", "ai-qal22", "ProposalExecutor",
+      "automation_event_outbox", "integration_outbox", "durable_jobs", "deterministic"])
+      expect(doc).toContain(s);
+    for (const f of ["../src/ai-governance52/governance52.service.ts", "../src/ai-qal22/qal22.service.ts"])
+      expect(read(f)).toContain("deterministic rule surface");
+  });
+  it("item 20: direct DI in all 3 places, no ModuleRef/dynamic/silent null", () => {
+    for (const f of ["../src/ask/ask.service.ts", "../src/ask/ai-interface.ts",
+      "../src/ai/ai-ask.service.ts", "../src/connect-ask/connect-ask.service.ts"]) {
+      const s = read(f);
+      expect(s, f).not.toContain("from '@nestjs/core'");
+      expect(s, f).not.toContain('from "@nestjs/core"');
+      expect(s, f).not.toMatch(/await import\(spec\)|import\(aiSpec\)/);
+    }
+    expect(read("../src/connect-ask/connect-ask-bridge.ts")).toContain("bridge_failed:");
+    const common = read("../src/common/ask-bundle.ts");
+    expect(common).toContain("can_execute: false");
+    expect(common).toContain("unifyAskBundle");
+    expect(read("../src/ask/ask.service.ts")).toContain("unifyAskBundle");
   });
   it("item 25: slack_messages final-schema guard, mirror identical", () => {
     const mig = read("../prisma/migrations/999988_cleanup_ask_proposal_slack/migration.sql");

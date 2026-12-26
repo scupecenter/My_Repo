@@ -87,7 +87,7 @@ describe('ai.config.ask governs /ask through the one AiInterface', () => {
       askSettings: async () => ({ max_records: 7, max_answer_chars: 1234, allow_unanchored: false, scope_kinds: ['company'], temperature: 0.7, system_prompt_extra: 'Be brief.' }),
       runFeature: async (...args: unknown[]) => { calls.push(args); return { id: 'c1', text: 'ok' }; },
     };
-    const iface = await loadAiInterface({ get: () => fakeAi }, async () => ({ records: [], max_records: 7 }));
+    const iface = loadAiInterface(fakeAi, async () => ({ records: [], max_records: 7 }));
     expect(iface).not.toBeNull();
     await expect(iface!.askSettings()).resolves.toEqual({
       max_records: 7, max_answer_chars: 1234, allow_unanchored: false,
@@ -101,18 +101,18 @@ describe('ai.config.ask governs /ask through the one AiInterface', () => {
 
   it('askSettings fails closed when the settings read fails or is absent', async () => {
     const reader = async () => ({ records: [], max_records: 0 });
-    const failing = await loadAiInterface(
-      { get: () => ({ askSettings: async () => { throw new Error('settings store down'); },
-        runFeature: async () => ({ id: 'c2', text: 'ok' }) }) }, reader);
+    const failing = loadAiInterface(
+      { askSettings: async () => { throw new Error('settings store down'); },
+        runFeature: async () => ({ id: 'c2', text: 'ok' }) }, reader);
     await expect(failing!.askSettings()).resolves.toMatchObject(
       { max_records: 0, allow_unanchored: false, scope_kinds: [] });
-    const absent = await loadAiInterface(
-      { get: () => ({ runFeature: async () => ({ id: 'c3', text: 'ok' }) }) }, reader);
+    const absent = loadAiInterface(
+      { runFeature: async () => ({ id: 'c3', text: 'ok' }) }, reader);
     await expect(absent!.askSettings()).resolves.toMatchObject(
       { max_records: 0, allow_unanchored: false });
-    const partial = await loadAiInterface(
-      { get: () => ({ askSettings: async () => ({ max_records: 3 }),
-        runFeature: async () => ({ id: 'c4', text: 'ok' }) }) }, reader);
+    const partial = loadAiInterface(
+      { askSettings: async () => ({ max_records: 3 }),
+        runFeature: async () => ({ id: 'c4', text: 'ok' }) }, reader);
     await expect(partial!.askSettings()).resolves.toMatchObject(
       { max_records: 3, allow_unanchored: false });
   });

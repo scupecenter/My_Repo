@@ -130,18 +130,18 @@ export class AiAskService {
     private readonly reader: AiReaderService,
     private readonly ai: AiService,
     private readonly db: DbService,
-    @Optional() private readonly askService?: AskService,
+    private readonly askService: AskService,
     @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
   /** Item 20: static DI only — the one AskService injected by Nest, no dynamic-name loading. */
-  private askModule(): AskService | null {
-    return this.askService ?? null;
+  private askModule(): AskService {
+    return this.askService;
   }
 
   /** True only while the independent Ask module is present and resolvable in this installation. */
   async available(): Promise<boolean> {
-    return this.askModule() !== null;
+    return true;
   }
 
   /** Capability registry gate (items 132-136, band 2): the one gate every

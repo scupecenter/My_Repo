@@ -1,5 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -25,6 +24,8 @@ import {
 } from './ask-extensions';
 import { createHash, randomBytes } from 'node:crypto';
 import { askCapabilityGateRefusal, citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AiInterface, type AiRecordLike, type AskSource } from './ai-interface';
+import { AiService } from '../ai/ai.service';
+import { unifyAskBundle } from '../common/ask-bundle';
 import {
   clarificationFor, isFollowUp, queryPlan, quickActions, stateOf, tableAndChart,
   type AskContext, type AskState, type AskTurn,
@@ -146,7 +147,7 @@ export class AskService extends DoorService {
     private readonly filters: FilterCatalogService,
     private readonly search: SearchService,
     private readonly syslog: SyslogService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly aiService: AiService,
   ) {
     super(db, { preconditionDetail: 'The Ask settings changed since you read them. Reload and try again.' });
   }
@@ -165,10 +166,10 @@ export class AskService extends DoorService {
     context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
     roles: readonly string[],
   ): Promise<void> {
-    const pre = await askCapabilityGateRefusal(door, context, roles, null);
+    const pre = askCapabilityGateRefusal(door, context, roles, null);
     if (pre) throw new ProblemException(403, 'action_forbidden', { detail: pre });
     const cfg = await this.run<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
-    const refusal = await askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance });
+    const refusal = askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance });
     if (refusal) throw new ProblemException(403, 'action_forbidden', { detail: refusal });
   }
 
@@ -237,8 +238,8 @@ export class AskService extends DoorService {
     return askProjectRecordKeys(this.db.tx, projectId, records);
   }
 
-  private async ai(auth: AuthContext, projectId?: string): Promise<AiInterface | null> {
-    return loadAiInterface(this.moduleRef, async (anchors, question, capOverride) => {
+  private ai(auth: AuthContext, projectId?: string): AiInterface {
+    return loadAiInterface(this.aiService, async (anchors, question, capOverride) => {
       const cap = Math.min(50, Math.max(1, capOverride ?? 20));
       const terms = [...(anchors ?? []).map((a) => a.id), question].join(' ').trim().slice(0, 100);
       if (terms.length < 2) return { records: [], max_records: cap };
@@ -280,8 +281,8 @@ export class AskService extends DoorService {
     const { table, chart } = tableAndChart(engine, out);
     const ext = normalizeExtensions(f.extensions) as unknown as Record<string, { enabled?: boolean }>;
     const experience = normalizeExperience(f.experience);
-    return {
-      can_execute: false,
+    const legacy = {
+      can_execute: false as const,
       narrative,
       table,
       chart,
@@ -296,6 +297,17 @@ export class AskService extends DoorService {
       context: (context ?? null) as unknown as Json,
       state: stateOf(engine, context, typeof out.term === 'string' ? out.term : null) as unknown as Json,
     };
+    // Item 20: same unified bundle as /ai/ask and Connect; legacy fields kept.
+    const unified = unifyAskBundle({
+      narrative, answer: narrative ?? '', table: legacy.table, chart: legacy.chart,
+      query_plan: legacy.query_plan, preview: legacy.preview,
+      quick_actions: legacy.quick_actions, followups: legacy.followups,
+      context: legacy.context, state: legacy.state,
+      execution_status: engine === 'clarification' ? 'needs_clarification' : narrative ? 'answered' : 'no_evidence',
+    });
+    return { ...legacy, version: 1, execution_status: unified.execution_status, answer: unified.answer,
+      citations: unified.citations, plan: unified.plan, qc_warnings: unified.qc_warnings,
+      clarification: unified.clarification, proposed_actions: unified.proposed_actions, bundle: unified } as unknown as Json;
   }
 
   /**
@@ -659,7 +671,7 @@ export class AskService extends DoorService {
       gen = confirmed;
     } else {
       // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
-      const ai = await this.ai(auth);
+      const ai = this.ai(auth);
       if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
       // ARCH46-25: the one daily+monthly AI cost cap, before anything is read or run --
       // the same refusal /ai/ask gives, never masked as an unavailable engine below.
@@ -862,7 +874,7 @@ export class AskService extends DoorService {
       await audit(intent.engine, sources.length);
       return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
     }
-    const ai = await this.ai(auth, projectId);
+    const ai = this.ai(auth, projectId);
     if (!ai) {
       const text = lang === 'ar'
         ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
@@ -1106,7 +1118,7 @@ export class AskService extends DoorService {
       const instruction = b.question?.trim() ?? '';
       if (mode !== 'draft' && !source) throw new ProblemException(422, 'validation_failed', { detail: 'Text is required for this writing mode.' });
       if (mode === 'draft' && !instruction) throw new ProblemException(422, 'validation_failed', { detail: 'An instruction is required to draft.' });
-      const ai = await this.ai(auth);
+      const ai = this.ai(auth);
       if (!ai) {
         out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
       } else {

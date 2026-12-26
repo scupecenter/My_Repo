@@ -220,3 +220,6 @@ export function stateOf(
     portfolio_id: context?.portfolio_id ?? null,
   };
 }
+
+// Item 20: one canonical bundle shape for every door.
+export { unifyAskBundle, type UnifiedAskBundle } from '../common/ask-bundle';

@@ -70,7 +70,7 @@ describe('the Connect Ask door spends the shared daily allowance', () => {
         $executeRaw: async (arg: unknown) => { audits.push(arg); return 1; },
       },
     };
-    const svc = new ConnectAskService(db as never, {} as never);
+    const svc = new ConnectAskService(db as never, {} as never, {} as never);
     const out = await svc.ask({ user: { id: 'u1' } } as never, { question: 'Where is site X?' });
     expect(out.thread_id).toBe('11111111-1111-4111-8111-111111111111');
     expect(audits).toHaveLength(1);
@@ -170,7 +170,7 @@ describe('PMO39: Ask project scope, one rule on every door', () => {
       return new AskService(
         db as never, portfolio as never, portfolio as never, portfolio as never,
         portfolio as never, portfolio as never, portfolio as never,
-        { write: async () => undefined } as never,
+        { write: async () => undefined } as never, {} as never,
       );
     };
     for (const tier of ['local_model', 'deterministic']) {
@@ -247,7 +247,7 @@ describe('PMO39 membership-first on every Ask door', () => {
       return new AskService(
         db as never, portfolio as never, portfolio as never, portfolio as never,
         portfolio as never, portfolio as never, portfolio as never,
-        { write: async (...args: unknown[]) => { logs.push(args); } } as never,
+        { write: async (...args: unknown[]) => { logs.push(args); } } as never, {} as never,
       );
     };
     // Member of A: clarification bundle, membership probed first, audit row scoped.
@@ -308,7 +308,7 @@ describe('PMO39 membership-first on every Ask door', () => {
         assertCostHeadroom: async () => { events.push('cost-cap'); },
         runFeature: async () => { throw new Error('model reached'); },
       };
-      return new AiAskService(reader as never, ai as never, db as never);
+      return new AiAskService(reader as never, ai as never, db as never, {} as never);
     };
     const body = (projectId: string) => ({
       question: 'compare recently',
@@ -370,7 +370,7 @@ describe('PMO39 membership-first on every Ask door', () => {
           $executeRaw: async (arg: unknown) => { audits.push(arg); return 1; },
         },
       };
-      return new ConnectAskService(db as never, {} as never);
+      return new ConnectAskService(db as never, {} as never, {} as never);
     };
     // Member of A, audit_all off: queued, and the audit row still names the project.
     const memberEvents: string[] = []; const memberAudits: unknown[] = [];
@@ -485,7 +485,7 @@ describe('portfolio scope + external refusal on every Ask door', () => {
         $executeRaw: async (arg: unknown) => { audits.push(arg); return 1; },
       },
     };
-    const svc = new ConnectAskService(db as never, {} as never);
+    const svc = new ConnectAskService(db as never, {} as never, {} as never);
     const member = await svc.ask(
       { user: { id: 'u1' }, state: {} } as never,
       { question: 'What is in this portfolio?', portfolio_id: portfolioA },

@@ -38,8 +38,7 @@ describe('Ask unification (AI/Ask independence)', () => {
     expect(JSON.stringify(payload)).not.toContain('example.com');
     expect(JSON.stringify(payload)).toContain('GM117');
   });
-  it('the AiInterface is graceful while the AI carrier is absent', async () => {
-    await expect(loadAiInterface(null)).resolves.toBeNull();
-    await expect(loadAiInterface({ get: () => { throw new Error('absent'); } })).resolves.toBeNull();
+  it('the AiInterface is direct DI: a missing runFeature fails loudly, never silent null (item 20)', () => {
+    expect(() => loadAiInterface({} as never, async () => ({ records: [], max_records: 0 }))).toThrow(/runFeature is required/);
   });
 });

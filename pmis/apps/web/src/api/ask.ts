@@ -150,6 +150,15 @@ export type { AskTurn };
 export type AskQuickAction = QuickAction;
 /** The one result bundle (9939) every surface renders; shapes owned by the API bundle. */
 interface AskBundle {
+  version?: 1;
+  execution_status?: 'answered' | 'needs_clarification' | 'no_evidence';
+  can_execute?: false;
+  answer?: string;
+  citations?: unknown[];
+  plan?: unknown;
+  qc_warnings?: { code: string; detail_en: string; detail_ar: string }[];
+  proposed_actions?: unknown[];
+  bundle?: unknown;
   narrative?: string | null;
   table?: BundleTable | null;
   chart?: BundleChart | null;

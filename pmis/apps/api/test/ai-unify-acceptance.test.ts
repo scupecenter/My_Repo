@@ -364,7 +364,7 @@ describe('door behaviour: the one engine converts model-gate refusals to the det
     };
     const svc = new AskService(
       db as never, {} as never, {} as never, {} as never, {} as never,
-      {} as never, search as never, syslog as never, { get: () => fakeAi } as never,
+      {} as never, search as never, syslog as never, fakeAi as never,
     );
     return { svc, audits };
   };
