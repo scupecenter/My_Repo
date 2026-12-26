@@ -95,6 +95,7 @@ export class ProgramsDashboardService {
       code: string | null; name_en: string | null; name_ar: string | null;
     }[];
     hidden_project_ids: string[];
+    linked_benefit_ids: string[];
   }> {
     const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
       Prisma.sql`SELECT program_dashboard_scope_json(${auth.user.id}::uuid) AS j`,
@@ -107,6 +108,7 @@ export class ProgramsDashboardService {
         code: string | null; name_en: string | null; name_ar: string | null;
       }[],
       hidden_project_ids: (j.hidden_project_ids ?? []) as string[],
+      linked_benefit_ids: (j.linked_benefit_ids ?? []) as string[],
     };
   }
 
@@ -127,9 +129,9 @@ export class ProgramsDashboardService {
     const out = new Map<string, ProgramRollup["benefits"]>();
     if (programmeIds.length === 0) return out;
     const rows = await this.db.tx.$queryRaw<{ id: string; j: Json }[]>(
-      Prisma.sql`SELECT p.id::text AS id,
-          public.pmo_programme_rollup(p.id, ${auth.user.id}::uuid) AS j
-        FROM public.pmo_programmes p WHERE p.id = ANY(${programmeIds}::uuid[])`,
+      Prisma.sql`SELECT pid::text AS id,
+          public.pmo_programme_rollup(pid, ${auth.user.id}::uuid) AS j
+        FROM unnest(${programmeIds}::uuid[]) AS pid`,
     );
     for (const r of rows) {
       const ben = (r.j?.benefits ?? {}) as Json;
@@ -152,6 +154,7 @@ export class ProgramsDashboardService {
       programme_id: string; project_id: string;
       code: string | null; name_en: string | null; name_ar: string | null;
     }[],
+    linkedBenefitIds: string[] = [],
   ): Promise<ProgramProjectFigure[]> {
     const programOf = new Map(links.map((l) => [l.project_id, l.programme_id]));
     const rollup = await this.portfolio.rollup() as Json;
@@ -177,7 +180,7 @@ export class ProgramsDashboardService {
       }
     }
     const rows = [...rowById.values()].sort((a, b) => a.code.localeCompare(b.code));
-    const extra = await this.extraFigures(rows.map((r) => r.id), programOf);
+    const extra = await this.extraFigures(rows.map((r) => r.id), programOf, linkedBenefitIds);
     return rows.map((r) => {
       const p = byId.get(r.id);
       const e = extra.get(r.id);
@@ -224,6 +227,7 @@ export class ProgramsDashboardService {
    */
   private async extraFigures(
     projectIds: string[], programOf: Map<string, string>,
+    linkedBenefitIds: string[] = [],
   ): Promise<Map<string, Partial<ProgramProjectFigure>>> {
     const out = new Map<string, Partial<ProgramProjectFigure>>();
     if (projectIds.length === 0) return out;
@@ -268,8 +272,7 @@ export class ProgramsDashboardService {
           WHERE r.register_key = 'benefits_realization'
             AND r.is_current AND r.state <> 'voided'
             AND s.project_id = ANY(${projectIds}::uuid[])
-            AND NOT EXISTS (SELECT 1 FROM public.pmo_programme_benefits pb
-                             WHERE pb.benefit_id = r.entity_id)
+            AND NOT (r.entity_id = ANY(${linkedBenefitIds}::uuid[]))
             AND ${regionFilter(benRegs)}
           GROUP BY s.project_id`,
       );
@@ -351,7 +354,7 @@ export class ProgramsDashboardService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
     const scope = await this.scope(auth);
-    const figures = await this.figures(scope.links);
+    const figures = await this.figures(scope.links, scope.linked_benefit_ids);
     const hidden = new Set(scope.hidden_project_ids);
     // A project of a program the caller cannot see never leaks its figures:
     // it is excluded entirely, not relabelled standalone.
@@ -395,7 +398,7 @@ export class ProgramsDashboardService {
     const scope = await this.scope(auth);
     const program = scope.programmes.find((p) => p.id === programId);
     if (!program) throw problems.notFound();
-    const projects = (await this.figures(scope.links))
+    const projects = (await this.figures(scope.links, scope.linked_benefit_ids))
       .filter((f) => f.program_id === programId);
     const rollup = rollupProgram(projects);
     const ben = (await this.programmeBenefits(auth, [programId])).get(programId);

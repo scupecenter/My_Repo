@@ -120,7 +120,7 @@ CREATE OR REPLACE FUNCTION public.program_dashboard_scope_json(p_user uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
-DECLARE programmes jsonb; links jsonb; hidden jsonb;
+DECLARE programmes jsonb; links jsonb; hidden jsonb; linked_benefits jsonb;
 BEGIN
   IF to_regclass('public.pmo_programme_assignments') IS NULL
      OR to_regprocedure('public.pmo_programme_can_view(uuid,uuid)') IS NULL THEN
@@ -148,9 +148,18 @@ BEGIN
     INTO hidden
     FROM public.pmo_programme_projects pp
    WHERE NOT public.pmo_programme_can_view(p_user, pp.programme_id);
+  -- Benefit ids already linked to a programme (counted once through the
+  -- core rollup door), so the dashboard never recounts them standalone.
+  IF to_regclass('public.pmo_programme_benefits') IS NULL THEN
+    linked_benefits := '[]'::jsonb;
+  ELSE
+    SELECT coalesce(jsonb_agg(benefit_id), '[]'::jsonb) INTO linked_benefits
+      FROM public.pmo_programme_benefits;
+  END IF;
   RETURN jsonb_build_object(
     'programmes', programmes, 'links', links,
     'hidden_project_ids', hidden,
+    'linked_benefit_ids', linked_benefits,
     'model', 'pmo_programmes + pmo_programme_projects');
 END $$;
 
