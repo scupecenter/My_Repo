@@ -182,6 +182,30 @@ if (publicPolicyOffenders.length) {
   console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
 }
 
+// Item 8: no new app-readable USING (true) read policy. Migration 999990 replaced the
+// historical 102 with an actor-or-signed-job predicate; a definer-only policy (name or
+// TO clause naming only definer roles) is the one exemption.
+const trueReadOffenders = [];
+for (const dir of dirs) {
+  const num = Number.parseInt(dir, 10);
+  if (!(num >= 999990)) continue;
+  let sql;
+  try { sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8')); } catch { continue; }
+  for (const stmt of sql.split(';')) {
+    const m = /CREATE POLICY\s+(\S+)\s+ON\s+(\S+)/i.exec(stmt);
+    if (!m || !/USING\s*\(\s*true\s*\)/i.test(stmt)) continue;
+    if (/FOR\s+(INSERT|UPDATE|DELETE)\b/i.test(stmt)) continue;
+    if (/definer/i.test(m[1])) continue;
+    const toClause = /\bTO\s+([^;]*?)(?:\bUSING\b|\bWITH\b|$)/i.exec(stmt.slice(m.index));
+    if (toClause && !/(sham_app|pmis_app|\bPUBLIC\b)/i.test(toClause[1])) continue; // definer/reset/identity-owner-only door
+    trueReadOffenders.push(`${dir}: CREATE POLICY ${m[1]} ON ${m[2]} is USING (true) for reads`);
+  }
+}
+if (trueReadOffenders.length) {
+  console.error(`RLS classification: ${trueReadOffenders.length} new USING (true) read polic(ies):`);
+  for (const o of trueReadOffenders) console.error(`  - ${o}`);
+  console.error('Scope the predicate to the actor/job (app.user_id / app.job_name) as migration 999990 does; definer-only policies name definer in the policy name.');
+}
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
 if (noReason.length) {
@@ -213,5 +237,5 @@ if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
 }
 const withRls = [...tables.values()].filter((t) => t.rls).length;
-if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
+if (offenders.length || stale.length || publicPolicyOffenders.length || trueReadOffenders.length) process.exit(1);
 console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables exempt, 0 unclassified.`);

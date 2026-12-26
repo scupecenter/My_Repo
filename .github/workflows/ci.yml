@@ -625,7 +625,9 @@ jobs:
       # Fails when a migration adds a table without row-level security and no tools/rls-allowlist.txt entry (S-13).
       - name: Every table has RLS or an allow-list entry
         working-directory: pmis
-        run: node tools/check-rls.mjs
+        run: |
+          node tools/check-rls.mjs
+          node tools/check-portfolio-writes.mjs
       # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, or an app_grants.sql
       # REVOKE on a missing table; warns on a new writing DEFINER with no caller check (security review v3).
       - name: Database grants (no-RLS tables narrowed, DEFINER caller checks)
