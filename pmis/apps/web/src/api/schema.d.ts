@@ -16317,7 +16317,7 @@ export interface paths {
         };
         /**
          * O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999737)
-         * @description Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (finance_hub.om_fac_retention, default off).
+         * @description Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (om.fac enabled, default off). Every summary part is read inside the caller scope (invoices/warranty_dlp register regions, contract_lifecycle regions over the contract site, warehouse regions).
          */
         get: operations["getFinanceOmFacRetention"];
         put?: never;
@@ -67764,11 +67764,10 @@ export interface components {
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
             /** @description 0.15.999737 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC. */
-            om_fac_retention?: boolean;
         };
         /** @description 0.15.999737. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register. */
         FinanceOmFacRetention: {
-            /** @description finance_hub.om_fac_retention of ui.features (default false, fields inert). */
+            /** @description om.fac enabled (default false, fields inert). */
             enabled: boolean;
             currency: string;
             summary: null | {

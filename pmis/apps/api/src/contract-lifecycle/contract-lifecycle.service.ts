@@ -713,10 +713,10 @@ export class ContractLifecycleService {
     return this.detail(auth, await this.loadContract(id));
   }
 
-  /** 999737: finance_hub.om_fac_retention switch (default OFF, fields inert). */
+  /** 999737: om.fac switch (default OFF, fields inert); the one FAC key. */
   private async omFacEnabled(): Promise<boolean> {
     const rows = await this.door.queryRows<{ s: Record<string, unknown> | null }[]>(Prisma.sql`
-      SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`);
+      SELECT value AS s FROM public.settings WHERE key = 'om.fac'`);
     return omFacSettings(rows[0]?.s).enabled;
   }
 

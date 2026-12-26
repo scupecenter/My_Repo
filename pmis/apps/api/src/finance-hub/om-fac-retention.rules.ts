@@ -17,7 +17,7 @@
 //     999999 register effect opens inherits that contractor.
 //   * warehouse_serials gains lifecycle_status, replaced_by_serial_id and
 //     capitalization fields (capitalized_at/value, cost_class capex).
-// Optional from Settings: finance_hub.om_fac_retention (default OFF, fields
+// Optional from Settings: om.fac enabled (default OFF, fields
 // inert, nothing validated or emitted). When ON the guards below refuse
 // (422, save rolls back): an O&M contract releasing retention/bond alone, a
 // delivery contract closing without an O&M contract, a release before FAC
@@ -33,7 +33,7 @@ export interface OmFacSettings { enabled: boolean }
 
 export function omFacSettings(section: unknown): OmFacSettings {
   const s = (section ?? {}) as Record<string, unknown>;
-  return { enabled: s.om_fac_retention === true };
+  return { enabled: s.enabled === true };
 }
 
 /** Default CAPEX/OPEX class of a contract role; an explicit cost_class wins. */

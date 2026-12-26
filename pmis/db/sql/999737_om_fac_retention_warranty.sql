@@ -13,8 +13,8 @@
 -- lifecycle/capitalization, settings_registry, audit_log,
 -- automation_emit_event); no parallel table/register/engine, FORCE RLS on
 -- every new table, no trigger dropped, no baseline weakening, can_execute
--- hard false (HITL). Settings finance_hub.om_fac_retention (Finance Hub visibility toggle only)
--- and om.fac (sole operational FAC key) are OFF by default (activation only). Mirror:
+-- hard false (HITL). Settings om.fac (the sole operational FAC key, saved
+-- only from its activation screen) is OFF by default (activation only). Mirror:
 -- db/sql/999737_om_fac_retention_warranty.sql (byte-identical;
 -- check-mirrors.sh enforces it). Contract 0.15.999737; info.version stays
 -- 0.15.999997.
@@ -43,7 +43,7 @@
 --     dlp_contract_id and the same contractor (999999 effect inherits it).
 --   * warehouse_serials gains lifecycle_status, replaced_by_serial_id
 --     (self link), capitalized_at/capitalized_value and cost_class.
--- Optional from Settings: finance_hub.om_fac_retention (default OFF, fields
+-- Optional from Settings: om.fac enabled (default OFF, fields
 -- inert, nothing validated or emitted). When ON, the API and the two guard
 -- triggers below refuse: an O&M contract releasing retention/bond alone, a
 -- delivery contract closing without an O&M contract, a release before FAC
@@ -57,51 +57,6 @@
 -- Mirror: db/sql/999737_om_fac_retention_warranty.sql (byte-identical;
 -- check-mirrors.sh enforces it).
 SELECT set_config('app.region_ids', '*', true);
-
-DO $$
-DECLARE src text; blk text := $blk$
-      IF s ? 'om_fac_retention' AND jsonb_typeof(s -> 'om_fac_retention') IS DISTINCT FROM 'boolean' THEN
-        errs := errs || public.reg_err_item('/sections/finance_hub/om_fac_retention', 'invalid', 'On or off.');
-      END IF;
-$blk$;
-BEGIN
-  src := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
-  IF position('om_fac_retention' IN src) = 0 THEN
-    IF position('"block_payment": false' IN src) > 0 THEN
-      src := replace(src, '"block_payment": false',
-        '"block_payment": false, "om_fac_retention": false');
-    ELSIF position('"block_payment": true' IN src) > 0 THEN
-      src := replace(src, '"block_payment": true',
-        '"block_payment": true, "om_fac_retention": false');
-    ELSE
-      RAISE EXCEPTION 'ui_features_seed(): the finance_hub block_payment seed is missing';
-    END IF;
-    EXECUTE src;
-  END IF;
-  src := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
-  IF position('om_fac_retention' IN src) = 0 THEN
-    IF position('''settle_warn_days'', ''aging_days'',' IN src) = 0
-       OR position(E'      IF s ? ''settle_warn_days'' THEN' IN src) = 0 THEN
-      RAISE EXCEPTION 'ui_features_validate(): the finance_hub block is missing';
-    END IF;
-    -- Insert after aging_days so the 999997 anchor
-    -- ('match_tolerance_pct', 'block_payment') stays intact for its replay.
-    src := replace(src, '''settle_warn_days'', ''aging_days'',',
-      '''settle_warn_days'', ''aging_days'', ''om_fac_retention'',');
-    src := replace(src, E'      IF s ? ''settle_warn_days'' THEN', blk || E'      IF s ? ''settle_warn_days'' THEN');
-    EXECUTE src;
-  END IF;
-END $$;
-
-DO $$
-DECLARE f text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY['ui_features_seed()', 'ui_features_validate(jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
-  END LOOP;
-END $$;
 
 -- ------------------------------------------------------------ pmo_contracts
 ALTER TABLE public.pmo_contracts
@@ -214,7 +169,7 @@ ON CONFLICT (register_key, code) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.om_fac_retention_enabled() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce(
-    (public.ui_features_json() -> 'sections' -> 'finance_hub' ->> 'om_fac_retention')::boolean,
+    ((SELECT value FROM public.settings WHERE key = 'om.fac') ->> 'enabled')::boolean,
     false)
 $$;
 
@@ -323,8 +278,7 @@ END $$;
 -- ============================================================ FAC sequence
 -- O&M recommendation -> FAC -> Delivery financial approval -> retention
 -- release / contractor access withdrawal; DLP origin_project_id and
--- asset_id -> warehouse_serials. Inert while finance_hub.om_fac_retention
--- is OFF.
+-- asset_id -> warehouse_serials. Inert while om.fac is OFF.
 ALTER TABLE public.pmo_contracts
   ADD COLUMN IF NOT EXISTS origin_project_id uuid REFERENCES public.projects (id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS om_recommendation_ref text,
@@ -428,7 +382,8 @@ DO $$ BEGIN
           AND fac_approved_by IS NOT NULL AND fac_approved_at IS NOT NULL
           AND fac_approved_by <> fac_recommended_by
           AND retention_released_by IS NOT NULL AND retention_released_at IS NOT NULL
-          AND retention_released_by <> fac_recommended_by)
+          AND retention_released_by <> fac_recommended_by
+          AND retention_released_by <> fac_approved_by)
     );
   END IF;
 END $$;
@@ -1198,6 +1153,12 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT public.om_scope_check('exports', r.project_id, r.contractor_record_id, r.custody_holder_id) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
+  END IF;
+  -- Invoice-approval independence includes the permission itself: only an
+  -- invoices approver (or System Admin) decides, never any project viewer.
+  IF NOT public.app_actor_is_system_admin()
+     AND NOT public.app_has_permission(public.app_actor(), 'invoices', 'approve'::"PermissionAction") THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   nxt := CASE
     WHEN p_action = 'approve' AND r.status = 'requested' THEN 'approved'

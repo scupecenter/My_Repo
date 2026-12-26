@@ -293,7 +293,7 @@ export class FinanceControlsService {
 
   private async omFacCfg() {
     const s = (await this.db.tx.$queryRaw<{ s: Record<string, unknown> | null }[]>(
-      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+      Prisma.sql`SELECT value AS s FROM public.settings WHERE key = 'om.fac'`))[0]?.s ?? null;
     return omFacSettings(s);
   }
 
@@ -322,7 +322,7 @@ export class FinanceControlsService {
   }
 
   /**
-   * O&M 7/8 (999737), optional from Settings (finance_hub.om_fac_retention,
+   * O&M 7/8 (999737), optional from Settings (om.fac enabled,
    * default OFF: fields inert, nothing validated or emitted). When ON, a saved
    * invoice that claims a FAC retention release / final account
    * (invoice_kind RetentionRelease / FinalAccount, the #4452 pattern over the
@@ -456,12 +456,23 @@ export class FinanceControlsService {
    * value by contract_role/cost_class, retention held/released/remaining
    * against FAC, bonds held/released, final accounts, capitalized
    * warehouse_serials assets and open DLP faults routed to the executing
-   * contractor. Null summary when the caller cannot view invoices.
+   * contractor. Null summary when the caller cannot view invoices. Every
+   * part is read inside the caller's own scope: invoices and warranty_dlp
+   * by register region visibility, contracts by contract_lifecycle regions
+   * over the contract site, capitalized serials by warehouse region
+   * visibility; a part the caller cannot view contributes zero, never a
+   * cross-scope total.
    */
   async omFacSummary(): Promise<{ enabled: boolean; currency: string; summary: OmFacSummary | null }> {
     const cfg = await this.omFacCfg();
     const iv = await regionVisibility(this.access, 'invoices', 'r');
     if (iv === null) return { enabled: cfg.enabled, currency: 'LYD', summary: null };
+    const contractRegs = await this.access.regions('contract_lifecycle', 'view');
+    const contractVis = contractRegs === null ? Prisma.sql`true`
+      : contractRegs.length === 0 ? Prisma.sql`false`
+      : Prisma.sql`(c.site_id IS NULL OR s.region_id = ANY(${contractRegs}::int[]))`;
+    const wv = await regionVisibility(this.access, 'warehouse', 'ws');
+    const dv = await regionVisibility(this.access, 'warranty_dlp', 'r');
     const contracts = await this.db.tx.$queryRaw<{
       role: string | null; cost_class: string | null; contract_value: string;
       retention_pct: string | null; bond_amount: string | null; bond_released: boolean;
@@ -472,7 +483,8 @@ export class FinanceControlsService {
              c.bond_released_date IS NOT NULL AS bond_released,
              c.fac_date IS NOT NULL AS fac_recorded,
              c.final_account_amount::text AS final_account_amount
-        FROM public.pmo_contracts c WHERE c.state <> 'terminated'`);
+        FROM public.pmo_contracts c LEFT JOIN public.sites s ON s.id = c.site_id
+       WHERE c.state <> 'terminated' AND ${contractVis}`);
     const released = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
       SELECT coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
                                THEN (r.data ->> 'amount')::numeric ELSE 0 END), 0)::text AS total
@@ -481,17 +493,17 @@ export class FinanceControlsService {
          AND r.data ->> 'invoice_kind' = 'RetentionRelease'
          AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
          AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`))[0];
-    const assets = (await this.db.tx.$queryRaw<{ n: number; total: string }[]>(Prisma.sql`
-      SELECT count(*)::int AS n, coalesce(sum(capitalized_value), 0)::text AS total
-        FROM public.warehouse_serials WHERE capitalized_at IS NOT NULL`))[0];
-    const dlp = (await this.db.tx.$queryRaw<{ open: number; routed: number }[]>(Prisma.sql`
+    const assets = wv === null ? undefined : (await this.db.tx.$queryRaw<{ n: number; total: string }[]>(Prisma.sql`
+      SELECT count(*)::int AS n, coalesce(sum(ws.capitalized_value), 0)::text AS total
+        FROM public.warehouse_serials ws WHERE ws.capitalized_at IS NOT NULL AND ${wv}`))[0];
+    const dlp = dv === null ? undefined : (await this.db.tx.$queryRaw<{ open: number; routed: number }[]>(Prisma.sql`
       SELECT count(*)::int AS open,
              count(*) FILTER (WHERE EXISTS (
                SELECT 1 FROM public.pmo_contracts c
                 WHERE c.id::text = r.data ->> 'contract_id' AND c.contract_role = 'delivery'
                   AND c.contractor_record_id::text = r.data ->> 'contractor_record_id'))::int AS routed
         FROM public.register_records r
-       WHERE r.register_key = 'warranty_dlp' AND r.is_current AND r.state <> 'voided'
+       WHERE r.register_key = 'warranty_dlp' AND ${dv} AND r.is_current AND r.state <> 'voided'
          AND r.data ->> 'claim_status' IN ('Raised', 'Accepted')`))[0];
     return {
       enabled: cfg.enabled, currency: 'LYD',

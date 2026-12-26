@@ -9,6 +9,8 @@ const sql = readFileSync(
   resolve(__dirname, '../prisma/migrations/999737_om_fac_retention_warranty/migration.sql'), 'utf8');
 const mirror = readFileSync(
   resolve(__dirname, '../../../db/sql/999737_om_fac_retention_warranty.sql'), 'utf8');
+const financeControls = readFileSync(
+  resolve(__dirname, '../src/finance-hub/finance-controls.service.ts'), 'utf8');
 
 describe('O&M FAC/costs (999737, PR7): rules', () => {
   it('retention lifecycle and self-approval ban are in the door', () => {
@@ -29,7 +31,22 @@ describe('O&M FAC/costs (999737, PR7): rules', () => {
     expect(retentionDecideRefusal({ ...base, action: 'release', actorId: 'u-third' })).toBeNull();
     expect(sql).toContain('fac_approver_cannot_release_retention');
     expect(sql).toContain('released_by <> approved_by');
+    expect(sql).toContain('retention_released_by <> fac_approved_by');
+    // The decide door itself requires the invoices approve permission.
+    expect(sql).toContain("app_has_permission(public.app_actor(), 'invoices', 'approve'");
     expect(sql).toContain('The FAC creator cannot issue their own FAC');
+  });
+
+  it('omFacSummary scope: every part reads inside the caller scope only', () => {
+    expect(financeControls).toContain("regionVisibility(this.access, 'invoices', 'r')");
+    expect(financeControls).toContain("regionVisibility(this.access, 'warehouse', 'ws')");
+    expect(financeControls).toContain("regionVisibility(this.access, 'warranty_dlp', 'r')");
+    expect(financeControls).toContain("this.access.regions('contract_lifecycle', 'view')");
+    expect(financeControls).toContain('LEFT JOIN public.sites s ON s.id = c.site_id');
+    // The one activation key: om.fac, never the removed finance_hub toggle.
+    expect(financeControls).toContain("FROM public.settings WHERE key = 'om.fac'");
+    expect(sql).toContain("FROM public.settings WHERE key = 'om.fac'");
+    expect(sql).not.toContain("-> 'finance_hub' ->> 'om_fac_retention'");
   });
 
   it('FAC scope: warranty routing and settings read leak nothing outside scope', () => {

@@ -47,8 +47,9 @@ describe("om fac settings (999737)", () => {
   it("defaults OFF: fields inert, nothing validated or emitted", () => {
     expect(omFacSettings(null)).toEqual({ enabled: false });
     expect(omFacSettings({})).toEqual({ enabled: false });
-    expect(omFacSettings({ om_fac_retention: true })).toEqual({ enabled: true });
-    expect(omFacSettings({ om_fac_retention: "yes" })).toEqual({ enabled: false });
+    expect(omFacSettings({ enabled: true })).toEqual({ enabled: true });
+    expect(omFacSettings({ enabled: "yes" })).toEqual({ enabled: false });
+    expect(omFacSettings({ om_fac_retention: true })).toEqual({ enabled: false });
   });
 });
 
