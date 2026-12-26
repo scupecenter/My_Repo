@@ -109,8 +109,8 @@ export function traceValue(field: string, value: string, triggers: ImpactTrigger
   return steps;
 }
 
-export type CrossControlSourceKey = 'baseline' | 'risk' | 'allocation';
-export interface CrossControlSource { state: 'present' | 'missing'; nodes: ImpactNode[] }
+type CrossControlSourceKey = 'baseline' | 'risk' | 'allocation';
+interface CrossControlSource { state: 'present' | 'missing'; nodes: ImpactNode[] }
 export interface CrossControlCard {
   baseline: ImpactNode[]; risk: ImpactNode[]; allocation: ImpactNode[]; change: ImpactNode[];
   sources: Record<CrossControlSourceKey, CrossControlSource>;

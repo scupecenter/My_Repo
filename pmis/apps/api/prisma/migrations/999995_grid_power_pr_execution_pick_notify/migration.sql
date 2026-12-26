@@ -1,6 +1,6 @@
--- 999999_grid_power_pr_execution_pick_notify: the unique remainder of #3103 (4178/4179) folded into the
+-- 999995_grid_power_pr_execution_pick_notify: the unique remainder of #3103 (4178/4179) folded into the
 -- #2836 rename survivor under generic names, on top of the 999994 switch (registers.grid_power_parity,
--- seeded OFF). Mirror: apps/api/prisma/migrations/999999_grid_power_pr_execution_pick_notify/migration.sql
+-- seeded OFF). Mirror: apps/api/prisma/migrations/999995_grid_power_pr_execution_pick_notify/migration.sql
 -- (byte-identical). SAFE TO REPEAT. Additive; no new row trigger on register_records (the trigger budget
 -- is not raised): every rule folds into an existing trigger/validation function, patched in place with
 -- anchor checks.

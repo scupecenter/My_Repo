@@ -50,6 +50,8 @@ describe('F19: Settings tabs and old routes', () => {
     ['calendar', '/admin/settings/sla/calendar'],
     ['site360', '/admin/settings/registers/columns?register=stream:design_acq'],
     ['site360-columns', '/admin/settings/registers/columns?register=stream:design_acq'],
+    ['automation', '/admin/settings/alerts/automation'],
+    ['ai/write', '/admin/settings/ai/config'],
   ])('old /admin/settings/%s opens %s', async (old, target) => {
     at(`/admin/settings/${old}`);
     await waitFor(() => expect(probe()).toBe(target));

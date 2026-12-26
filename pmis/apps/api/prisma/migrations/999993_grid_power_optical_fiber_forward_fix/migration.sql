@@ -168,3 +168,10 @@ UPDATE register_definitions d
     ('procurement_optical_fiber', '{"single_source": {"matrix_row_only": "procurement_optical_fiber", "purchase_request": "procurement", "fiber_execution": "optical_fiber"}}'::jsonb)
   ) AS v(register_key, extra)
  WHERE d.register_key = v.register_key;
+
+-- 999691 sorts after 7500 and re-locked the pre-rename role codes: protect the
+-- generic names instead, keeping QA_ASSURANCE and every other locked code.
+CREATE OR REPLACE FUNCTION role_code_protected(p text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT p = ANY (ARRAY['PM','RFD_ACQ_TL','CW_TL','TE_TL','INV_SUP','PROJ_SUPPORT','MANAGEMENT','RF_ENG','MW_ENG','ACQ_TEAM','POWER_ENG',
+    'GRID_POWER_TEAM','OPTICAL_FIBER_TEAM','SITE_ENG_CW','SITE_ENG_TE','HOTO_ENG','PROC_TEAM','QC_GENERAL','FLEET_DISPATCHER','FIN_OFFICER','FIN_ADVISOR','QA_ASSURANCE'])
+$$;

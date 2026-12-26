@@ -195,6 +195,8 @@ import {
   guestRows,
   GUEST_MODULES,
   guestView,
+  extGatewayCfg,
+  extGatewayView,
   guestDto,
   newDeviceView,
   passkeyView,
@@ -409,6 +411,26 @@ let settingsSidebarState: { settings_sidebar: Record<string, unknown>; version: 
 let cmActivation = { google_services_configured: false, ios_certificate_configured: false, ios_profile_configured: false, build_token_configured: false };
 let cmBuild = { enabled: false, owner: '', repo: '', ref: 'main', server_url: '', android_workflow: 'mobile-android.yml', ios_workflow: 'mobile-ios.yml', token_configured: false, can_edit: true };
 const cmPushKeysView = () => ({ ...settingsState.cmPushKeys, ...cmActivation });
+
+/** On-prem pull updater (items 118-123, migration 97031) and support centre (items 124-129, migration 9704) mock state; off by default like the API doors. */
+const updaterMock = {
+  settings: { mode: 'off', feed_url: '', maintenance_window: { days: [] as number[], start: '01:00', end: '05:00' },
+    require_backup: true, allow_airgapped_import: true, signing_public_key: '', current_version: '', approved_version: '' } as Record<string, unknown>,
+  runs: [] as Record<string, unknown>[],
+};
+const updaterMockView = () => ({ settings: updaterMock.settings, report_token_set: false, runs: updaterMock.runs, pending_events: 0 });
+const supportCentreMock = {
+  company_name: '', company_email: '', company_phone: '', company_whatsapp: '', working_hours: '', portal_url: '', emergency_note: '',
+  ticketing_enabled: false, delivery_mode: 'email', include_diagnostics_default: false, max_attachment_mb: 5,
+};
+const supportTicketsMock: Record<string, unknown>[] = [];
+const supportTicketMock = (b: Record<string, unknown>) => {
+  const n = supportTicketsMock.length + 1; const now = new Date().toISOString();
+  return { id: `st-${n}`, ref: `TKT-${new Date().getFullYear()}-${String(n).padStart(4, '0')}`,
+    title: b.title ?? '', body: b.body ?? '', category: b.category ?? 'other', priority: b.priority ?? 'P3', state: 'draft',
+    delivery_mode: b.delivery_mode ?? 'email', include_diagnostics: Boolean(b.include_diagnostics), diagnostics: b.diagnostics ?? null,
+    created_at: now, updated_at: now, sent_at: null, attachments: [] as Record<string, unknown>[], deliveries: [] as Record<string, unknown>[] };
+};
 
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
@@ -3063,6 +3085,115 @@ export const settingsHandlers = [
     return HttpResponse.json(supportDto(r));
   }),
 
+  // ------------------------------------------------------------------ items 118-129: on-prem pull updater + support centre (single survivor #4417)
+  http.get(`${B}/settings/updater`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(updaterMockView()); }),
+  http.put(`${B}/settings/updater`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const rest = { ...b }; delete rest.reason; delete rest.report_token_hash;
+    Object.assign(updaterMock.settings, rest);
+    return HttpResponse.json(updaterMockView());
+  }),
+  http.post(`${B}/settings/updater/host-token`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const body = await request.json() as { reason?: string };
+    if (!body.reason) return HttpResponse.json({ code: 'validation_failed' }, { status: 422 });
+    return HttpResponse.json({ token: 'mock-host-token-shown-once', note: 'Shown once.' }, { status: 201 });
+  }),
+  http.post(`${B}/settings/updater/approve`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ version?: string; reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    if (updaterMock.settings.mode === 'off' || updaterMock.settings.mode === 'check_only') return problem(409, 'invalid_transition', `updater.mode is ${String(updaterMock.settings.mode)}`);
+    const run = { id: `ur-${updaterMock.runs.length + 1}`, kind: 'approve', state: 'approved', from_version: null,
+      to_version: b.version ?? '', source: 'pull', detail: null, created_at: new Date().toISOString(), finished_at: null };
+    updaterMock.runs.unshift(run);
+    return HttpResponse.json(run, { status: 201 });
+  }),
+  http.post(`${B}/settings/updater/import`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    if (!updaterMock.settings.allow_airgapped_import) return problem(409, 'invalid_transition', 'Air-gapped import is switched off');
+    const run = { id: `ur-${updaterMock.runs.length + 1}`, kind: 'import', state: 'approved', from_version: null,
+      to_version: '', source: 'airgapped', detail: null, created_at: new Date().toISOString(), finished_at: null };
+    updaterMock.runs.unshift(run);
+    return HttpResponse.json(run, { status: 201 });
+  }),
+  http.post(`${B}/updater/claim`, () => HttpResponse.json({ settings: updaterMock.settings, claimed_at: new Date().toISOString() })),
+  http.post(`${B}/updater/report`, () => HttpResponse.json({ ok: true })),
+  http.get(`${B}/support-centre/config`, () => HttpResponse.json({ ...supportCentreMock, can_open_ticket: supportCentreMock.ticketing_enabled, is_system_admin: true })),
+  http.get(`${B}/settings/support-centre`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ settings: supportCentreMock, webhook_secret_set: false }); }),
+  http.put(`${B}/settings/support-centre`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const rest = { ...b }; delete rest.reason; delete rest.webhook_secret;
+    Object.assign(supportCentreMock, rest);
+    return HttpResponse.json({ settings: supportCentreMock, webhook_secret_set: false });
+  }),
+  http.post(`${B}/support-centre/diagnostics/preview`, async ({ request }) => {
+    const b = await body<{ diagnostics?: unknown } & Record<string, unknown>>(request);
+    return HttpResponse.json({ diagnostics: b.diagnostics ?? {} });
+  }),
+  http.get(`${B}/support-centre/tickets`, () => HttpResponse.json({ items: supportTicketsMock })),
+  http.post(`${B}/support-centre/tickets`, async ({ request }) => {
+    if (!supportCentreMock.ticketing_enabled) return problem(409, 'invalid_transition', 'Support ticketing is switched off');
+    const b = await body<Record<string, unknown>>(request);
+    const row = supportTicketMock(b);
+    supportTicketsMock.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.get(`${B}/support-centre/tickets/:id`, ({ params }) => {
+    const row = supportTicketsMock.find((x) => x.id === params.id);
+    return row ? HttpResponse.json(row) : problem(404, 'not_found', 'No such ticket');
+  }),
+  http.post(`${B}/support-centre/tickets/:id/attachments`, async ({ request, params }) => {
+    const row = supportTicketsMock.find((x) => x.id === params.id) as { attachments: Record<string, unknown>[] } | undefined;
+    if (!row) return problem(404, 'not_found', 'No such ticket');
+    const b = await body<{ name?: string; content_type?: string; content_base64?: string } & Record<string, unknown>>(request);
+    const raw = atob(b.content_base64 ?? '');
+    if (raw.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')) return fields({ path: '/file', code: 'infected' });
+    const att = { id: `sa-${row.attachments.length + 1}`, name: b.name ?? 'attachment', content_type: b.content_type ?? 'application/octet-stream',
+      size_bytes: raw.length, sha256: 'a'.repeat(64), scan_state: 'clean' };
+    row.attachments.push(att);
+    return HttpResponse.json(att, { status: 201 });
+  }),
+  http.post(`${B}/support-centre/tickets/:id/send`, async ({ request, params }) => {
+    const row = supportTicketsMock.find((x) => x.id === params.id) as { state: string; sent_at: string | null; deliveries: Record<string, unknown>[] } | undefined;
+    if (!row) return problem(404, 'not_found', 'No such ticket');
+    const b = await body<{ reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    row.state = 'sent'; row.sent_at = new Date().toISOString();
+    return HttpResponse.json({ ticket: row, deliveries: row.deliveries, file_fallback: true });
+  }),
+  http.post(`${B}/support-centre/tickets/:id/transition`, async ({ request, params }) => {
+    const row = supportTicketsMock.find((x) => x.id === params.id) as { state: string; updated_at: string } | undefined;
+    if (!row) return problem(404, 'not_found', 'No such ticket');
+    const b = await body<{ to?: string; reason?: string } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    row.state = b.to ?? row.state; row.updated_at = new Date().toISOString();
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/support-centre/tickets/:id/file`, ({ params }) => {
+    const row = supportTicketsMock.find((x) => x.id === params.id);
+    return row ? HttpResponse.json({ filename: `${String(row.ref)}.json`, content: JSON.stringify({ ticket: row }, null, 2) })
+      : problem(404, 'not_found', 'No such ticket');
+  }),
+  http.post(`${B}/support-access/break-glass`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; hours?: number } & Record<string, unknown>>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    return HttpResponse.json({ id: 'bg-1', state: 'active',
+      expires_at: new Date(Date.now() + Math.min(b.hours ?? 1, 24) * 3_600_000).toISOString() }, { status: 201 });
+  }),
+
   // ------------------------------------------------------------------ 0.15.730: guest access (System Admin only)
   http.get(`${B}/settings/guest-access`, () => { const g = needAdmin(); if (g) return g; const j = guestView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/guest-access`, async ({ request }) => {
@@ -3084,6 +3215,30 @@ export const settingsHandlers = [
     const j = guestView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  // ------------------------------------------------------------------ 12708: contractors/vendors external gateway (System Admin only, off by default)
+  http.get(`${B}/settings/external-gateway`, () => { const g = needAdmin(); if (g) return g; const j = extGatewayView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/external-gateway`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; invite_ttl_hours?: unknown; default_assignment_days?: unknown; max_assignment_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'invite_ttl_hours', 'default_assignment_days', 'max_assignment_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    const okN = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi;
+    if (!okN(b.invite_ttl_hours, 1, 72)) errs.push({ path: '/invite_ttl_hours', code: 'invalid' });
+    if (!okN(b.max_assignment_days, 1, 730)) errs.push({ path: '/max_assignment_days', code: 'invalid' });
+    if (!okN(b.default_assignment_days, 1, 730) || (okN(b.max_assignment_days, 1, 730) && b.default_assignment_days > b.max_assignment_days)) errs.push({ path: '/default_assignment_days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, extGatewayCfg.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const v = viewer()!;
+    Object.assign(extGatewayCfg, { enabled: b.enabled, invite_ttl_hours: b.invite_ttl_hours, default_assignment_days: b.default_assignment_days, max_assignment_days: b.max_assignment_days, version: extGatewayCfg.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = extGatewayView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/external-gateway/identities`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/external-gateway/invitations`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/guests`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [...guestRows].reverse().map(guestDto) }); }),
   http.post(`${B}/guests`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
