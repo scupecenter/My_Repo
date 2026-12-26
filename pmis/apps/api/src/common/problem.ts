@@ -7,7 +7,7 @@ export const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
 export type ErrorCode =
   | 'validation_failed' | 'unauthenticated' | 'mfa_required' | 'step_up_required' | 'pending_assignment'
   | 'module_forbidden' | 'license_module_not_licensed' | 'action_forbidden' | 'field_read_only' | 'not_eligible_holder' | 'self_beneficiary'
-  | 'delegate_forbidden' | 'guest_read_only' | 'last_admin' | 'not_found' | 'method_not_allowed' | 'already_claimed' | 'already_assigned'
+  | 'delegate_forbidden' | 'guest_read_only' | 'external_forbidden' | 'last_admin' | 'not_found' | 'method_not_allowed' | 'already_claimed' | 'already_assigned'
   | 'invalid_transition' | 'note_required' | 'role_in_use' | 'precondition_failed' | 'precondition_required' | 'duplicate' | 'rate_limited'
   | 'account_locked' | 'invalid_credentials' | 'invalid_code' | 'invalid_enrol_code' | 'enrol_code_expired' | 'password_change_required' | 'weak_password' | 'internal_error'
   | 'mandatory_slots_missing' | 'mandatory_fields_missing' | 'open_snags' | 'empty_cell' | 'insufficient_stock' | 'item_in_use' | 'template_rejected'
@@ -36,7 +36,9 @@ export type ErrorCode =
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off'
-  | 'ask_model_unavailable' | 'service_unavailable';
+  | 'ask_model_unavailable' | 'service_unavailable'
+  // 12730: a contractors/vendors account called a route outside its portal workspace
+  | 'portal_only';
 
 export interface FieldError {
   path: string;
@@ -56,6 +58,8 @@ const TITLES: Record<string, string> = {
   self_beneficiary: 'You cannot do this to your own account',
   delegate_forbidden: 'Not allowed for a delegate',
   guest_read_only: 'A guest account can only view',
+  external_forbidden: 'An external gateway account may only use its assigned tasks and orders',
+  portal_only: 'A contractors/vendors account can only use its portal workspace',
   last_admin: 'At least one active System Admin must remain',
   not_found: 'Not found',
   method_not_allowed: 'Method not allowed',

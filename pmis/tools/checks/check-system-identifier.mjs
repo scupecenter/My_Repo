@@ -97,7 +97,7 @@ for (const file of walk(repo)) {
 }
 
 const readme = read(join(repo, 'README.md'));
-if (!readme.startsWith('# Telecom Site Delivery Workspace')) problems.push('README title must stay Telecom Site Delivery Workspace');
+if (!readme.startsWith('# Telecom Asset Lifecycle Management (ALM) Platform')) problems.push('README title must stay Asset Lifecycle Management (ALM) Platform');
 if (!readme.includes('Asset Lifecycle Management (ALM)')) problems.push('README must spell out Asset Lifecycle Management (ALM) at first mention');
 if (readme.includes('Sham')) problems.push('README (repository description) must not carry Sham');
 

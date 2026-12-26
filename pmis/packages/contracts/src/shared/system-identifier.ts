@@ -12,7 +12,7 @@ export const SYSTEM_IDENTIFIER = 'Sham' as const;
 export type SystemIdentifier = typeof SYSTEM_IDENTIFIER;
 
 /** Lowercase form of the identifier, derived once for prefixes and paths. */
-export const SYSTEM_IDENTIFIER_LOWER = SYSTEM_IDENTIFIER.toLowerCase() as Lowercase<SystemIdentifier>;
+const SYSTEM_IDENTIFIER_LOWER = SYSTEM_IDENTIFIER.toLowerCase() as Lowercase<SystemIdentifier>;
 
 /**
  * The default display name (setting ui.product_name): the identifier plus the

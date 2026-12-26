@@ -21,12 +21,12 @@ workspace "Telecom PMO over PMIS" "Asset Lifecycle Management (ALM) platform com
                 webApi = component "API Clients" "src/api (228 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
-            connectMobile = container "Connect Mobile Library" "28 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
+            connectMobile = container "Connect Mobile Library" "32 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
                 cmSync = component "Offline Sync" "src/sync.ts, offline.ts, offline-store.ts" "TypeScript"
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "374 controllers, 362 services, 138 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
+            api = container "API" "382 controllers, 369 services, 139 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
                 identity = component "Identity & Access" "auth, sso, users, roles, permissions, matrix, security, security-completion, delegations, approvals (auth 26, security 17, sso 5 files)" "NestJS"
                 pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, steering-committee (3), portfolios, portfolio-insight, board-pack" "NestJS"
                 pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (29), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
@@ -42,9 +42,9 @@ workspace "Telecom PMO over PMIS" "Asset Lifecycle Management (ALM) platform com
                 connectApi = component "Connect Mobile API" "connect-mobile (5), push (2), connect-advanced (2), connect-ask (3)" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 241 Prisma models, 35 enums; 1117 migrations + 1117 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1128 migrations + 1128 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 2464 paths, 3055 operations, 5.92 MB" "OpenAPI 3.1"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 2527 paths, 3131 operations, 6.04 MB" "OpenAPI 3.1"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 18 files, src/index.ts 11 KB" "TypeScript"
         }
 
