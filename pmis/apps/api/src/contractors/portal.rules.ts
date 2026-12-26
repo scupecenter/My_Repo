@@ -67,7 +67,7 @@ export function portalFeatureOn(s: PortalSettings, key: keyof PortalSettings): b
   return s.enabled && s[key] === true;
 }
 
-export interface DateProposalInput {
+interface DateProposalInput {
   actual_start?: string | null;
   actual_date?: string | null;
   forecast_start?: string | null;
