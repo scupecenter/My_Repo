@@ -4050,7 +4050,9 @@ paths:
       summary: Enable and configure one external integration (reason, audited)
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+        otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` the read/mapping/auth keys are `read_path`,
+        `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`,
+        `field_erp_updated_at`, `auth_type`, `auth_header` and `auth_prefix`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
         secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
         earlier; otherwise 422 and nothing is saved.

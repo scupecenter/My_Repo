@@ -1330,3 +1330,67 @@ SELECT 'meeting_handover_chain_applied', 'setting', 'automation.meeting_handover
         jsonb_build_object('migration', 999996, 'enabled', false, 'can_execute', false),
         'Migration 999996: meeting actions to tasks and handover chain over the one Outbox; OFF by default, human-confirmed only.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'meeting_handover_chain_applied');
+
+-- ---------------------------------------------------------------------------
+-- 8. Item 26 zero-loss fold from closed duplicate #3896: stale half-open
+--    probe recovery for the one circuit-breaker engine. #3896 admitted a
+--    fresh probe when a half-open probe had been in flight for 2 minutes;
+--    the 99994/999991 counter model lost that, so a sender dying after
+--    integration_circuit_allow and before integration_circuit_record locked
+--    the breaker half-open until a manual admin reset. This restates only
+--    integration_circuit_allow, byte-identical to the final 999991 text
+--    apart from the stale-probe branch (999996 sorts after 999991 in
+--    lexicographic migration order, so this definition is final; no free
+--    4-6 digit number sorts after 999991). Proven probe successes are kept.
+--    CREATE OR REPLACE preserves the function owner and ACL from 99994.
+--    Additive, SAFE TO REPEAT.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.integration_circuit_allow(p_key text, p_cfg jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.integration_circuit_cfg(p_cfg); b public.integration_circuit_breakers%ROWTYPE;
+  retry_after int;
+BEGIN
+  IF public.app_ctx_get('job_name') NOT IN ('integration_send', 'outbound_send', 'ext_verify', 'erp_sync', 'external_monitor')
+     AND NOT public.app_actor_is_admin('admin.settings', 'edit')
+     AND NOT public.app_actor_is_admin('admin.integrations', 'edit') THEN
+    RAISE EXCEPTION 'permission denied: circuit doors run only as a signed send job or an integrations admin' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT (cfg ->> 'enabled')::boolean THEN
+    RETURN jsonb_build_object('allowed', true, 'state', 'disabled', 'retry_after_seconds', 0);
+  END IF;
+  INSERT INTO public.integration_circuit_breakers (circuit_key) VALUES (p_key)
+  ON CONFLICT (circuit_key) DO NOTHING;
+  SELECT * INTO b FROM public.integration_circuit_breakers WHERE circuit_key = p_key FOR UPDATE;
+  IF b.state = 'closed' THEN
+    RETURN jsonb_build_object('allowed', true, 'state', 'closed', 'retry_after_seconds', 0);
+  ELSIF b.state = 'open' THEN
+    retry_after := ceil(extract(epoch FROM (b.opened_at + make_interval(secs => (cfg ->> 'open_seconds')::int) - now())))::int;
+    IF retry_after > 0 THEN
+      RETURN jsonb_build_object('allowed', false, 'state', 'open', 'retry_after_seconds', retry_after);
+    END IF;
+    UPDATE public.integration_circuit_breakers
+       SET state = 'half_open', half_open_probes = 1, half_open_successes = 0, updated_at = now()
+     WHERE circuit_key = p_key;
+    RETURN jsonb_build_object('allowed', true, 'state', 'half_open', 'retry_after_seconds', 0);
+  ELSE
+    IF b.half_open_probes >= (cfg ->> 'half_open_probes')::int THEN
+      -- Stale probe batch (#3896 fold): probes were admitted but no outcome
+      -- was recorded for 2 minutes, so the sender died between allow and
+      -- record. Admit one fresh probe instead of locking half-open until a
+      -- manual admin reset; proven probe successes are kept.
+      IF b.updated_at <= now() - interval '2 minutes' THEN
+        UPDATE public.integration_circuit_breakers
+           SET half_open_probes = 1, updated_at = now()
+         WHERE circuit_key = p_key;
+        RETURN jsonb_build_object('allowed', true, 'state', 'half_open',
+          'retry_after_seconds', 0, 'stale_probe_recovered', true);
+      END IF;
+      RETURN jsonb_build_object('allowed', false, 'state', 'half_open',
+        'retry_after_seconds', (cfg ->> 'open_seconds')::int);
+    END IF;
+    UPDATE public.integration_circuit_breakers
+       SET half_open_probes = half_open_probes + 1, updated_at = now()
+     WHERE circuit_key = p_key;
+    RETURN jsonb_build_object('allowed', true, 'state', 'half_open', 'retry_after_seconds', 0);
+  END IF;
+END $$;

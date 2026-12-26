@@ -55,7 +55,7 @@ export function RegisterLinksPanel() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">{t('links.title')}</caption>
-          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site', 'data_check'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
+          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site', 'data_check'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}<th className="p-2 text-start text-mute">{t('integration.erp_link_settings')}</th></tr></thead>
           <tbody>
             {links.map((l, i) => (
               <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>

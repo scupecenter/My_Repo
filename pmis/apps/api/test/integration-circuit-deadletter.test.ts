@@ -58,6 +58,29 @@ describe('circuit breaker rules (item 45)', () => {
     expect(circuitRecord(half, off, false, 0).state).toBe('disabled');
   });
 
+  it('a stale half-open probe batch recovers after 2 minutes; a fresh one still blocks (item 26, #3896 fold)', () => {
+    const stale: CircuitSnapshot = {
+      state: 'half_open', consecutiveFailures: 3, halfOpenProbes: 1,
+      halfOpenSuccesses: 0, openedAtMs: 0, updatedAtMs: 10_000,
+    };
+    // Inside the 2-minute window the exhausted probe batch still blocks.
+    expect(circuitAllow(stale, cfg, 129_999).allowed).toBe(false);
+    // At 2 minutes with no recorded outcome, one fresh probe is admitted.
+    const recovered = circuitAllow(stale, cfg, 130_000);
+    expect(recovered.allowed).toBe(true);
+    expect(recovered.state).toBe('half_open');
+    expect(recovered.next.halfOpenProbes).toBe(1);
+    expect(recovered.next.updatedAtMs).toBe(130_000);
+    // The recovered probe blocks a second caller again (no stampede).
+    expect(circuitAllow(recovered.next, cfg, 131_000).allowed).toBe(false);
+    // Proven probe successes survive recovery.
+    const proven: CircuitSnapshot = { ...stale, halfOpenSuccesses: 1 };
+    expect(circuitAllow(proven, cfg, 130_000).next.halfOpenSuccesses).toBe(1);
+    // No timestamp, no recovery: unknown age never widens admission.
+    const unknown: CircuitSnapshot = { ...stale, updatedAtMs: null };
+    expect(circuitAllow(unknown, cfg, 999_999).allowed).toBe(false);
+  });
+
   it('settings are ranged with safe defaults (negative inputs clamp, never widen)', () => {
     expect(circuitSettings(undefined)).toEqual({
       enabled: true, failure_threshold: 5, open_seconds: 60,
@@ -105,6 +128,24 @@ describe('migration 99994 contract', () => {
     expect(migration).toContain('oauth_refresh_expires_at');
     expect(migration).toContain('intfw_oauth_refresh_failed');
     expect(migration).toContain('oauth_refresh_failed');
+  });
+});
+
+describe('migration 999996 stale-probe fold (item 26, #3896)', () => {
+  const fold = readFileSync(
+    join(__dirname, '..', 'prisma', 'migrations', '999996_meeting_handover_chain', 'migration.sql'), 'utf8');
+  const foldMirror = readFileSync(join(root, 'db', 'sql', '999996_meeting_handover_chain.sql'), 'utf8');
+
+  it('migration and db/sql mirror are byte-identical', () => {
+    expect(foldMirror).toBe(fold);
+  });
+
+  it('restates integration_circuit_allow with 2-minute stale-probe recovery, doors unchanged', () => {
+    expect(fold).toContain('CREATE OR REPLACE FUNCTION public.integration_circuit_allow(p_key text, p_cfg jsonb)');
+    expect(fold).toContain("b.updated_at <= now() - interval '2 minutes'");
+    expect(fold).toContain("'stale_probe_recovered', true");
+    // The 999991 job allowlist is preserved exactly (no door widened/narrowed).
+    expect(fold).toContain("'integration_send', 'outbound_send', 'ext_verify', 'erp_sync', 'external_monitor'");
   });
 });
 
