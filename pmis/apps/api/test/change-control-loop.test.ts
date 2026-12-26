@@ -238,7 +238,7 @@ describe('change_control loop (999695)', () => {
     // (b) an admin who is not a chair/member of the board cannot decide it
     await expect(asAdmin(admin, () => db.query(
       `SELECT pmo_change_decide($1, 'kill', 'test reason')`, [change.id])))
-      .rejects.toThrow(/chair or member/);
+      .rejects.toThrow(/chair\/member/);
 
     // chair decides kill; enforcement on a foreign project still refuses
     await db.query(`INSERT INTO pmo_ccb_members (board_id, user_id, role) VALUES ($1, $2, 'chair')
@@ -363,7 +363,7 @@ describe('change_control loop (999695)', () => {
       expect(ev.reasons).toContain('amount_over_l2_limit');
       expect(ev.l2_limit).toBe(50);
       expect(ev.can_execute).toBe(false);
-      await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]);
+      await asActor(s.chair, () => db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]));
       const sub = await db.query(
         `SELECT count(*)::int AS n FROM steering_submissions WHERE register_record_id = $1`,
         [s.record]);
