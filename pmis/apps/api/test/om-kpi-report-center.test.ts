@@ -28,8 +28,12 @@ describe('om kpi formulas (pure rules)', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('NULL when N=0');
     for (const t of ['om_noc_events', 'om_tickets', 'om_oncall_shifts']) {
-      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
+      // Tables are owned/created by 999724 (#4463); 999725 adds KPI columns.
+      expect(sql).not.toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
+      expect(sql).toContain(`ALTER TABLE public.${t} ADD COLUMN IF NOT EXISTS`);
     }
+    expect(sql).not.toContain("'om.kpi'");
+    expect(sql).toContain("key = 'om.metrics'");
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('approved_maintenance');
     expect(sql).toContain('documented_paused_minutes');
@@ -88,6 +92,17 @@ describe('om kpi ready report in the Report Center (999725)', () => {
   beforeAll(async () => {
     app = await startApp();
     db = await superDb();
+    // One om.metrics key, OFF by default: enable it for the report runs.
+    await db.query(
+      `INSERT INTO settings (key, value, description, updated_at)
+       VALUES ('om.metrics',
+         '{"version":0,"enabled":true,"uptime_target_pct":99.5,
+           "response_minutes":{"critical":30,"high":60,"medium":240,"low":480},
+           "resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},
+           "dlp_aging_days":[30,60,90],"ai":{"can_execute":false}}'::jsonb,
+         'test enable', now())
+       ON CONFLICT (key) DO UPDATE
+         SET value = settings.value || '{"enabled":true}'::jsonb`);
     await db.query(`DELETE FROM om_noc_events WHERE source_ref LIKE 'om6-%'`);
     await db.query(`DELETE FROM om_tickets WHERE source_ref LIKE 'om6-%'`);
     await db.query(`DELETE FROM om_oncall_shifts WHERE source_ref LIKE 'om6-%'`);
@@ -115,10 +130,11 @@ describe('om kpi ready report in the Report Center (999725)', () => {
        ('om6-s1', $1, 'unit-a', 'custody-a', '2020-01-10T00:00:00Z', '2020-01-10T12:00:00Z', '2020-01-10T00:15:00Z'),
        ('om6-s2', $1, 'unit-a', 'custody-a', '2020-01-11T00:00:00Z', '2020-01-11T12:00:00Z', NULL)`, [REGION]);
     void refs;
-    // om.kpi is OFF by default; activate from Settings for the report.
-    await db.query(`UPDATE settings SET value = value || '{"enabled": true}'::jsonb WHERE key = 'om.kpi'`);
   });
   afterAll(async () => {
+    await db.query(
+      `UPDATE settings SET value = value || '{"enabled":false}'::jsonb
+        WHERE key = 'om.metrics'`);
     await db.query(`DELETE FROM om_noc_events WHERE source_ref LIKE 'om6-%'`);
     await db.query(`DELETE FROM om_tickets WHERE source_ref LIKE 'om6-%'`);
     await db.query(`DELETE FROM om_oncall_shifts WHERE source_ref LIKE 'om6-%'`);
@@ -162,6 +178,8 @@ describe('om kpi ready report in the Report Center (999725)', () => {
       dlp_aging_bucket_1: 0, dlp_aging_bucket_2: 1, dlp_aging_bucket_3: 0, dlp_aging_bucket_4: 1,
       dlp_overdue_count: 1,
       oncall_ack_pct: 50, oncall_ack_avg_minutes: 15, oncall_coverage_pct: 3.2258,
+      telemetry_readings_count: 0, telemetry_mapped_pct: null,
+      telemetry_unmapped_count: 0,
     });
   });
 

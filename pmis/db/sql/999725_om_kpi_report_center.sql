@@ -4,10 +4,13 @@
 -- No parallel dashboard, no second metrics engine: the Report Center run
 -- reads om_kpi_json(region, from, to), the single computation door, exactly
 -- like pmo_metrics reads pmo_metric_value.
---   * Sources are the O&M operational records themselves, kept in three
---     door tables fed only through the ingest doors below (the NOC event
---     stream, the ticket stream and the on-call roster of the sibling O&M
---     carriers write here; nothing else writes these tables):
+--   * Sources are the O&M operational records themselves, kept in the
+--     three door tables OWNED AND CREATED by the operations carrier
+--     (999724, #4463: om_noc_events / om_tickets / om_oncall_shifts).
+--     This migration creates NO table: it only adds the KPI columns
+--     below (ADD COLUMN IF NOT EXISTS) and the ingest/computation doors,
+--     so 999724 must land before 999725 (numeric order guarantees it).
+--     The ingest doors below upsert KPI evidence by source_ref:
 --       om_noc_events   one row per NOC outage/alarm episode
 --       om_tickets      one row per O&M ticket (DLP tickets flagged dlp)
 --       om_oncall_shifts one row per on-call shift with its acknowledgement
@@ -37,115 +40,76 @@
 --   * Every stream carries owning_unit and custody_holder; the report
 --     filters on both (NULL filter = all the caller may see) under the
 --     membership-region scope and FORCE RLS.
---   * Settings key om.kpi (targets + bucket edges), declared in the
---     settings registry; the report is offered in the Report Center only
---     while om.kpi.enabled is true.
+--   * ONE settings key for KPI + metrics: om.metrics (seeded OFF by
+--     default in 999748 with SLA targets, uptime target and DLP bucket
+--     edges). There is no second KPI settings key; the report is offered
+--     in the Report Center only while om.metrics.enabled is true.
+--   * Telemetry display rows (readings count, mapped %, unmapped count)
+--     read the one om_telemetry_readings table (999751, #4463) when it
+--     exists and report N=0 / NULL when it does not; no second readings
+--     table is created here.
 -- Mirror: db/sql/999725_om_kpi_report_center.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
--- Settings: SLA targets per severity and DLP aging bucket edges. OFF by
--- default; an admin enables it and can retune targets
--- from Settings, no code change.
-INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('om.kpi',
-        '{"enabled":false,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb,
-        'O&M KPI report (999725, pack 6/8): Uptime/MTTR/MTBF/SLA response+resolution/DLP aging/on-call inside the Report Center. SLA targets are minutes per severity; dlp_bucket_days are the aging bucket edges. Every ratio is NULL when N=0.',
-        now())
-ON CONFLICT (key) DO NOTHING;
+-- Settings: none seeded here. The single om.metrics key (OFF by default,
+-- SLA targets per severity, uptime target, DLP aging bucket edges) is
+-- seeded and declared in 999748; om_kpi_settings() below reads that one
+-- key and defaults to OFF when it is absent.
 
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('om.kpi', 'reports', 'object',
-   '{"enabled":false,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb,
-   'admin_save_setting', '/admin/settings/reports',
-   'O&M KPI report (999725): SLA response/resolution targets in minutes per severity, uptime target and DLP aging bucket edges for the Report Center om_kpi ready report.',
-   'om kpi report center (999725)', now(), ARRAY['global'],
-   '{"required_keys":["enabled","uptime_target_pct","response_minutes","resolution_minutes","dlp_bucket_days"]}'::jsonb,
-   '{"control":"json","section":"reports/om-kpi","label_en":"O&M KPI targets","label_ar":"أهداف مؤشرات التشغيل والصيانة","order":725}'::jsonb,
-   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/reports","en":"Reports settings screen","ar":"شاشة إعدادات التقارير"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
-
--- Source tables. Door tables: RLS on + forced, pmis_definer policy only.
-CREATE TABLE IF NOT EXISTS public.om_noc_events (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  source_ref text NOT NULL UNIQUE CHECK (char_length(source_ref) BETWEEN 1 AND 200),
-  region_id int NOT NULL,
-  site_code text CHECK (site_code IS NULL OR char_length(site_code) <= 60),
-  severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical','high','medium','low')),
-  planned boolean NOT NULL DEFAULT false,
-  approved_maintenance boolean NOT NULL DEFAULT false,
-  documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0),
-  owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120),
-  custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120),
-  started_at timestamptz(6) NOT NULL,
-  restored_at timestamptz(6),
-  created_at timestamptz(6) NOT NULL DEFAULT now(),
-  updated_at timestamptz(6) NOT NULL DEFAULT now(),
-  CHECK (restored_at IS NULL OR restored_at >= started_at)
-);
-COMMENT ON TABLE public.om_noc_events IS 'O&M KPI 6/8 (999725): one NOC outage/alarm episode; written only by om_kpi_ingest_noc, read only by om_kpi_json. Only approved maintenance (planned AND approved_maintenance) is excluded from downtime; documented paused minutes are excluded too.';
+-- KPI columns on the operations carrier's tables (999724 owns creation).
+-- Every column the KPI doors read/write is added IF NOT EXISTS so the
+-- union schema is complete whichever carrier's columns landed first;
+-- no CREATE TABLE for om_noc_events / om_tickets / om_oncall_shifts here.
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS source_ref text CHECK (source_ref IS NULL OR char_length(source_ref) BETWEEN 1 AND 200);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS region_id int;
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS project_id uuid;
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS site_id uuid;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS site_code text CHECK (site_code IS NULL OR char_length(site_code) <= 60);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical','high','medium','low'));
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS planned boolean NOT NULL DEFAULT false;
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS approved_maintenance boolean NOT NULL DEFAULT false;
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0);
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS started_at timestamptz(6);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS restored_at timestamptz(6);
+CREATE UNIQUE INDEX IF NOT EXISTS om_noc_events_source_ref_uidx ON public.om_noc_events (source_ref) WHERE source_ref IS NOT NULL;
 CREATE INDEX IF NOT EXISTS om_noc_events_scope_idx ON public.om_noc_events (region_id, started_at);
 CREATE INDEX IF NOT EXISTS om_noc_events_unit_idx ON public.om_noc_events (owning_unit, custody_holder);
 
-CREATE TABLE IF NOT EXISTS public.om_tickets (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  source_ref text NOT NULL UNIQUE CHECK (char_length(source_ref) BETWEEN 1 AND 200),
-  region_id int NOT NULL,
-  site_code text CHECK (site_code IS NULL OR char_length(site_code) <= 60),
-  severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical','high','medium','low')),
-  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','paused','resolved','closed','cancelled')),
-  dlp boolean NOT NULL DEFAULT false,
-  documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0),
-  owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120),
-  custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120),
-  opened_at timestamptz(6) NOT NULL,
-  first_response_at timestamptz(6),
-  resolved_at timestamptz(6),
-  dlp_due_at timestamptz(6),
-  created_at timestamptz(6) NOT NULL DEFAULT now(),
-  updated_at timestamptz(6) NOT NULL DEFAULT now(),
-  CHECK (first_response_at IS NULL OR first_response_at >= opened_at),
-  CHECK (resolved_at IS NULL OR resolved_at >= opened_at)
-);
-COMMENT ON TABLE public.om_tickets IS 'O&M KPI 6/8 (999725): one O&M ticket; dlp=true marks a defects-liability ticket for DLP aging. Written only by om_kpi_ingest_ticket, read only by om_kpi_json.';
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS source_ref text CHECK (source_ref IS NULL OR char_length(source_ref) BETWEEN 1 AND 200);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS region_id int;
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS project_id uuid;
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS site_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS site_code text CHECK (site_code IS NULL OR char_length(site_code) <= 60);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS severity text NOT NULL DEFAULT 'medium' CHECK (severity IN ('critical','high','medium','low'));
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS priority text CHECK (priority IS NULL OR priority IN ('P1','P2','P3','P4'));
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','paused','resolved','closed','cancelled'));
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS dlp boolean NOT NULL DEFAULT false;
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS documented_paused_minutes numeric NOT NULL DEFAULT 0 CHECK (documented_paused_minutes >= 0);
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
 ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS opened_at timestamptz(6);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS first_response_at timestamptz(6);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS resolved_at timestamptz(6);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS dlp_due_at timestamptz(6);
+CREATE UNIQUE INDEX IF NOT EXISTS om_tickets_source_ref_uidx ON public.om_tickets (source_ref) WHERE source_ref IS NOT NULL;
 CREATE INDEX IF NOT EXISTS om_tickets_scope_idx ON public.om_tickets (region_id, opened_at);
 CREATE INDEX IF NOT EXISTS om_tickets_dlp_idx ON public.om_tickets (dlp, resolved_at) WHERE dlp;
 CREATE INDEX IF NOT EXISTS om_tickets_unit_idx ON public.om_tickets (owning_unit, custody_holder);
 
-CREATE TABLE IF NOT EXISTS public.om_oncall_shifts (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  source_ref text NOT NULL UNIQUE CHECK (char_length(source_ref) BETWEEN 1 AND 200),
-  region_id int NOT NULL,
-  user_id uuid,
-  owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120),
-  custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120),
-  starts_at timestamptz(6) NOT NULL,
-  ends_at timestamptz(6) NOT NULL,
-  acknowledged_at timestamptz(6),
-  created_at timestamptz(6) NOT NULL DEFAULT now(),
-  updated_at timestamptz(6) NOT NULL DEFAULT now(),
-  CHECK (ends_at > starts_at),
-  CHECK (acknowledged_at IS NULL OR acknowledged_at >= starts_at)
-);
-COMMENT ON TABLE public.om_oncall_shifts IS 'O&M KPI 6/8 (999725): one on-call shift and its acknowledgement; written only by om_kpi_ingest_oncall, read only by om_kpi_json.';
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS source_ref text CHECK (source_ref IS NULL OR char_length(source_ref) BETWEEN 1 AND 200);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS region_id int;
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS project_id uuid;
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS site_id uuid;
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS user_id uuid;
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS owning_unit text CHECK (owning_unit IS NULL OR char_length(owning_unit) BETWEEN 1 AND 120);
 ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS custody_holder text CHECK (custody_holder IS NULL OR char_length(custody_holder) BETWEEN 1 AND 120);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS starts_at timestamptz(6);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS ends_at timestamptz(6);
+ALTER TABLE public.om_oncall_shifts ADD COLUMN IF NOT EXISTS acknowledged_at timestamptz(6);
+CREATE UNIQUE INDEX IF NOT EXISTS om_oncall_shifts_source_ref_uidx ON public.om_oncall_shifts (source_ref) WHERE source_ref IS NOT NULL;
 CREATE INDEX IF NOT EXISTS om_oncall_shifts_scope_idx ON public.om_oncall_shifts (region_id, starts_at);
 CREATE INDEX IF NOT EXISTS om_oncall_shifts_unit_idx ON public.om_oncall_shifts (owning_unit, custody_holder);
 
@@ -185,15 +149,19 @@ BEGIN
   END IF;
 END $$;
 
+-- The one KPI/metrics settings reader: key om.metrics only (999748),
+-- OFF by default when absent or malformed. dlp_bucket_days is normalised
+-- from the unified dlp_aging_days field.
 CREATE OR REPLACE FUNCTION public.om_kpi_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  SELECT value INTO v FROM public.settings WHERE key = 'om.kpi';
+  SELECT value INTO v FROM public.settings WHERE key = 'om.metrics';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
-    RETURN '{"enabled":false,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb;
+    RETURN '{"enabled":false,"uptime_target_pct":99.5,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_aging_days":[30,60,90],"dlp_bucket_days":[30,60,90],"ai":{"can_execute":false}}'::jsonb;
   END IF;
-  RETURN v;
+  RETURN v || jsonb_build_object('dlp_bucket_days',
+    coalesce(v -> 'dlp_bucket_days', v -> 'dlp_aging_days', '[30,60,90]'::jsonb));
 END $$;
 
 -- Ingest doors: the one write path for each source stream, upserted by the
@@ -303,9 +271,9 @@ DECLARE
   period_min numeric;
   resp_t jsonb := coalesce(cfg -> 'response_minutes', '{}'::jsonb);
   reso_t jsonb := coalesce(cfg -> 'resolution_minutes', '{}'::jsonb);
-  b1 int := coalesce((cfg -> 'dlp_bucket_days' ->> 0)::int, 30);
-  b2 int := coalesce((cfg -> 'dlp_bucket_days' ->> 1)::int, 60);
-  b3 int := coalesce((cfg -> 'dlp_bucket_days' ->> 2)::int, 90);
+  b1 int := coalesce((cfg -> 'dlp_aging_days' ->> 0)::int, (cfg -> 'dlp_bucket_days' ->> 0)::int, 30);
+  b2 int := coalesce((cfg -> 'dlp_aging_days' ->> 1)::int, (cfg -> 'dlp_bucket_days' ->> 1)::int, 60);
+  b3 int := coalesce((cfg -> 'dlp_aging_days' ->> 2)::int, (cfg -> 'dlp_bucket_days' ->> 2)::int, 90);
   n_fail int; downtime_min numeric; n_approved int; approved_min numeric;
   n_restored int; mttr_h numeric;
   sla_p jsonb;
@@ -313,6 +281,8 @@ DECLARE
   n_reso int; reso_ok int; reso_avg numeric;
   n_dlp int; dlp_avg numeric; dlp_b1 int; dlp_b2 int; dlp_b3 int; dlp_b4 int; dlp_overdue int;
   n_shift int; n_ack int; ack_avg numeric; cover_min numeric;
+  tel_n int := 0; tel_mapped int := 0; tel_unmapped int := 0;
+  tel_has_mapping boolean := false;
   rows jsonb;
 BEGIN
   PERFORM public.om_kpi_region_guard(p_region);
@@ -434,6 +404,30 @@ BEGIN
      AND (p_region IS NULL OR region_id = p_region)
      AND starts_at < t_to AND ends_at > t_from;
 
+  -- Telemetry display over the one readings table (999751) when present;
+  -- absent table/column is named by N=0 / NULL, never invented figures.
+  IF to_regclass('public.om_telemetry_readings') IS NOT NULL THEN
+    tel_has_mapping := EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'om_telemetry_readings'
+        AND column_name = 'mapping_state');
+    IF tel_has_mapping THEN
+      EXECUTE $q$
+        SELECT count(*)::int,
+               count(*) FILTER (WHERE mapping_state = 'mapped')::int,
+               count(*) FILTER (WHERE mapping_state = 'unmapped')::int
+          FROM public.om_telemetry_readings
+         WHERE recorded_at >= $1 AND recorded_at < $2
+           AND ($3 IS NULL OR region_id = $3)
+      $q$ INTO tel_n, tel_mapped, tel_unmapped USING t_from, t_to, p_region;
+    ELSE
+      EXECUTE $q$
+        SELECT count(*)::int, 0, 0 FROM public.om_telemetry_readings
+         WHERE recorded_at >= $1 AND recorded_at < $2
+           AND ($3 IS NULL OR region_id = $3)
+      $q$ INTO tel_n, tel_mapped, tel_unmapped USING t_from, t_to, p_region;
+    END IF;
+  END IF;
+
   rows := jsonb_build_array(
     jsonb_build_object('metric','uptime_pct','name_en','Uptime','name_ar','زمن التشغيل','state','noc_events','unit','%',
       'value', CASE WHEN n_fail = 0 OR period_min - approved_min <= 0 THEN NULL
@@ -536,7 +530,15 @@ BEGIN
     jsonb_build_object('metric','oncall_coverage_pct','name_en','On-call coverage','name_ar','تغطية المناوبة','state','oncall_shifts','unit','%',
       'value', CASE WHEN n_shift = 0 OR period_min <= 0 THEN NULL
                     ELSE round((100 * cover_min / period_min)::numeric, 4) END,
-      'n', n_shift, 'formula','100 * clipped shift minutes / period_min; NULL when N=0')
+      'n', n_shift, 'formula','100 * clipped shift minutes / period_min; NULL when N=0'),
+    jsonb_build_object('metric','telemetry_readings_count','name_en','Telemetry readings','name_ar','قراءات القياس عن بعد','state','telemetry_readings','unit','count',
+      'value', tel_n, 'n', tel_n, 'formula','readings in period from om_telemetry_readings (999751); 0 when the table is absent'),
+    jsonb_build_object('metric','telemetry_mapped_pct','name_en','Telemetry mapped','name_ar','القياس المرتبط','state','telemetry_readings','unit','%',
+      'value', CASE WHEN tel_n = 0 OR NOT tel_has_mapping THEN NULL
+                    ELSE round((100.0 * tel_mapped / tel_n)::numeric, 4) END,
+      'n', tel_n, 'formula','100 * mapped readings / readings; NULL when N=0 or mapping_state absent'),
+    jsonb_build_object('metric','telemetry_unmapped_count','name_en','Telemetry unmapped','name_ar','القياس غير المرتبط','state','telemetry_readings','unit','count',
+      'value', tel_unmapped, 'n', tel_n, 'formula','unmapped readings awaiting human mapping; never auto-linked')
   );
 
   RETURN jsonb_build_object(
@@ -577,7 +579,7 @@ DO $$ DECLARE t text; r text; BEGIN
 END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-SELECT 'om_kpi_report_center_applied', 'setting', 'om.kpi',
+SELECT 'om_kpi_report_center_applied', 'setting', 'om.metrics',
         jsonb_build_object('migration', 999725, 'pack', 'om 6/8', 'report_key', 'om_kpi'),
-        'Migration 999725: O&M KPI 6/8 Uptime/MTTR/MTBF/SLA/DLP aging/on-call as the om_kpi ready report inside the Report Center; NULL when N=0; no parallel dashboard.'
+        'Migration 999725: O&M KPI 6/8 Uptime/MTTR/MTBF/SLA/DLP aging/on-call + telemetry display as the om_kpi ready report inside the Report Center; NULL when N=0; tables owned by 999724, KPI columns only here; one om.metrics key OFF by default (999748); no parallel dashboard.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_kpi_report_center_applied');

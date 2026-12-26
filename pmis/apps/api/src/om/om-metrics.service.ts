@@ -9,11 +9,22 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 
+const severityMinutes = z.object({
+  critical: z.number().positive().max(100000),
+  high: z.number().positive().max(100000),
+  medium: z.number().positive().max(100000),
+  low: z.number().positive().max(100000),
+}).strict();
 const putSettings = z.object({
   reason: z.string().trim().min(3).max(1000),
   enabled: z.boolean(),
   uptime_target_pct: z.number().min(0).max(100),
-  dlp_aging_days: z.array(z.number().int().positive().max(3650)).length(3),
+  response_minutes: severityMinutes,
+  resolution_minutes: severityMinutes,
+  dlp_aging_days: z.array(z.number().int().positive().max(3650)).length(3)
+    .refine((v) => v[0]! < v[1]! && v[1]! < v[2]!, {
+      message: 'dlp_aging_days must be three increasing edges',
+    }),
   ai: z.object({ can_execute: z.literal(false) }).strict(),
 }).strict();
 const period = z.object({
@@ -25,10 +36,12 @@ const period = z.object({
 });
 const projectOnly = z.object({ project_id: uuidSchema }).strict();
 
-/** O&M metrics (999748, PR6): Uptime/MTTR/MTBF/SLA/DLP aging. Off by default.
- * Exact approved formulas live once in om_metrics_compute (999748, folded
- * from #4467 into the KPI survivor); doors enforce actor + project
- * visibility for the report_center / reports / exports surfaces. */
+/** O&M KPI/metrics (999725/999748): Uptime/MTTR/MTBF/SLA/DLP aging.
+ * ONE settings key om.metrics, OFF by default, carrying the KPI report's
+ * SLA targets too (no second KPI key). Exact approved formulas in
+ * om_kpi_json (region report) and om_metrics_compute (project snapshot),
+ * folded from #4467 into the KPI survivor; doors enforce actor + scope
+ * for the report_center / reports / exports surfaces. */
 @Injectable()
 export class OmMetricsService {
   constructor(
@@ -56,6 +69,8 @@ export class OmMetricsService {
     const b = parse(putSettings, raw);
     const cfg = {
       enabled: b.enabled, uptime_target_pct: b.uptime_target_pct,
+      response_minutes: b.response_minutes,
+      resolution_minutes: b.resolution_minutes,
       dlp_aging_days: b.dlp_aging_days, ai: b.ai,
     };
     return this.door<Record<string, unknown>>(Prisma.sql`

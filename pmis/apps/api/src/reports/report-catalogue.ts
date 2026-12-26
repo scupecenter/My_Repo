@@ -50,7 +50,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'equipment_status', register: 'tools_equipment', group: 'equipment', title_en: 'Tools and equipment', title_ar: 'الأدوات والمعدات', group_by: 'state', default_view: 'grouped' },
   { key: 'invoices_overview', register: 'invoices', group: 'finance', title_en: 'Invoices', title_ar: 'الفواتير', group_by: 'state', default_view: 'grouped' },
   { key: 'om_kpi', register: 'om_kpi', source: 'om_kpi', group: 'operations', title_en: 'O&M KPI (Uptime, MTTR, MTBF, SLA, DLP aging)', title_ar: 'مؤشرات التشغيل والصيانة', group_by: 'state', default_view: 'cards' },
-  { key: 'om_energy_tco', register: 'om_energy_tco', source: 'om_energy', group: 'operations', title_en: 'O&M energy and TCO (fuel, kWh, specific consumption, lease total)', title_ar: 'طاقة وتكلفة التشغيل والصيانة', group_by: 'state', default_view: 'table' },
+  { key: 'om_energy_tco', register: 'om_energy_tco', source: 'om_energy', group: 'operations', title_en: 'O&M energy and TCO (actual cost by currency and period, telemetry)', title_ar: 'طاقة وتكلفة التشغيل والصيانة', group_by: 'state', default_view: 'table' },
   { key: 'om_audit_pack', register: 'om_audit_pack', source: 'om_audit', group: 'operations', title_en: 'O&M audit packs (evidence, manifest, expiry)', title_ar: 'حزم تدقيق التشغيل والصيانة', group_by: 'state', default_view: 'table' },
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
 ];

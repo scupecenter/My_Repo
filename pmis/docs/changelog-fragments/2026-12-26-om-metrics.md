@@ -1,1 +1,1 @@
-- O&M metrics (999748, PR6 of 8): Uptime/MTTR/MTBF/SLA compliance/DLP aging with the approved formulas computed once in the database, Report Center/reports/exports scope enforced, stored snapshots per project and period; off by default, AI can_execute hard false.
+- O&M metrics (999748, PR6 of 8): Uptime/MTTR/MTBF/SLA compliance/DLP aging with the approved formulas computed in the database, Report Center/reports/exports scope enforced, stored snapshots per project and period; one om.metrics key OFF by default carrying KPI targets, AI can_execute hard false.

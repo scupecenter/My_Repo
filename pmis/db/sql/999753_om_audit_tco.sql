@@ -2,9 +2,18 @@
 -- Audit Pack) inside carrier #4462. Existing sources only: the one
 -- om_telemetry_readings table (999751, carrier #4463) and lease/permit
 -- obligations (999752) are read when present and named absent when not --
--- never invented figures. Audit packs are evidence rows over projects /
--- external_parties with SHA-256 manifest, audience redaction, timed expiry
--- and revocation; generation completion goes through
+-- never invented figures. TCO is actual money for a named period and
+-- currency from Settings om.energy_tco_report (OFF by default): lease
+-- obligations prorated by overlap days in the settings currency only
+-- (other currencies excluded and named, never summed), fuel litres x
+-- fuel_price_per_litre and energy kWh x energy_price_per_kwh when those
+-- prices are set and the component is included; a missing price/source
+-- is named in missing[] and tco_complete=false, never priced by guess.
+-- Audit packs are built ONLY from system data read by
+-- om_audit_pack_source (om_kpi_json + om_tco_summary under the caller's
+-- region scope); caller-sent rows are refused. The stored pack carries
+-- summary.pdf + data.xlsx + data.csv + manifest.json (SHA-256 each),
+-- audience redaction, timed expiry and revocation; completion goes through
 -- automation_event_outbox alone with dedupe. Settings OFF by default;
 -- FORCE RLS door tables; FK ON DELETE RESTRICT; no actor = no rows.
 -- Mirror: db/sql/999753_om_audit_tco.sql (byte-identical).
@@ -22,6 +31,8 @@ CREATE TABLE IF NOT EXISTS public.om_audit_packs (
   pack_sha256 text NOT NULL CHECK (pack_sha256 ~ '^[0-9a-f]{64}$'),
   csv_text text NOT NULL,
   summary_text text NOT NULL,
+  pdf_base64 text,
+  xlsx_base64 text,
   signed boolean NOT NULL DEFAULT false,
   status text NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','revoked','expired')),
   expires_at timestamptz(6) NOT NULL,
@@ -31,6 +42,8 @@ CREATE TABLE IF NOT EXISTS public.om_audit_packs (
 );
 CREATE INDEX IF NOT EXISTS om_audit_packs_project_idx
   ON public.om_audit_packs (project_id, created_at DESC);
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS pdf_base64 text;
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS xlsx_base64 text;
 
 CREATE TABLE IF NOT EXISTS public.om_audit_pack_downloads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -40,13 +53,13 @@ CREATE TABLE IF NOT EXISTS public.om_audit_pack_downloads (
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('compliance.audit_pack','{"enabled":false,"link_hours":72,"redact_fields":["price","amount","contact","contacts","internal_note","secret","token"],"signing":"off"}'::jsonb,'Audit Pack (999753, item 46): OFF default, audience redaction, timed link, optional X.509 signing via KMS/HSM door.',now()),
-  ('om.energy_tco_report','{"enabled":false,"currency":"USD"}'::jsonb,'Energy/TCO report (999753, items 36/40): OFF default; reads telemetry + lease obligations when present.',now())
+  ('om.energy_tco_report','{"enabled":false,"currency":"USD","period_days":30,"fuel_price_per_litre":null,"energy_price_per_kwh":null,"include_lease":true,"include_fuel":true,"include_energy":false}'::jsonb,'Energy/TCO report (999753, items 36/40): OFF default; currency, default period_days, fuel/energy unit prices and included components drive the actual TCO over telemetry + lease obligations.',now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('compliance.audit_pack','reports','object','{"enabled":false,"link_hours":72,"redact_fields":["price","amount","contact","contacts","internal_note","secret","token"],"signing":"off"}'::jsonb,'admin_save_setting','/admin/settings/reports','Audit Pack (46): OFF, redaction, timed link, signing door.','om audit tco (999753)',now(),ARRAY['global'],'{"required_keys":["enabled","link_hours","redact_fields"]}'::jsonb,'{"control":"json","section":"reports/audit-pack","label_en":"Audit pack","label_ar":"حزمة التدقيق","order":756}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/reports","en":"Report Center","ar":"مركز التقارير"}]'::jsonb),
-  ('om.energy_tco_report','reports','object','{"enabled":false,"currency":"USD"}'::jsonb,'admin_save_setting','/admin/settings/reports','Energy/TCO report (36/40): OFF.','om audit tco (999753)',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"reports/om-energy-tco","label_en":"Energy and TCO report","label_ar":"تقرير الطاقة والتكلفة الكلية","order":757}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/reports","en":"Report Center","ar":"مركز التقارير"}]'::jsonb)
+  ('om.energy_tco_report','reports','object','{"enabled":false,"currency":"USD","period_days":30,"fuel_price_per_litre":null,"energy_price_per_kwh":null,"include_lease":true,"include_fuel":true,"include_energy":false}'::jsonb,'admin_save_setting','/admin/settings/reports','Energy/TCO report (36/40): OFF; currency/period/prices/components for actual TCO.','om audit tco (999753)',now(),ARRAY['global'],'{"required_keys":["enabled","currency","period_days","fuel_price_per_litre","energy_price_per_kwh","include_lease","include_fuel","include_energy"]}'::jsonb,'{"control":"json","section":"reports/om-energy-tco","label_en":"Energy and TCO report","label_ar":"تقرير الطاقة والتكلفة الكلية","order":757}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/reports","en":"Report Center","ar":"مركز التقارير"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 DO $$ DECLARE t text; BEGIN
@@ -97,9 +110,100 @@ BEGIN
   RETURN v;
 END $$;
 
--- Create a pack from report rows the caller already read under their own
--- grants. Redaction is re-applied here for customer/regulator audiences;
--- the manifest hashes are recomputed in the database, never trusted.
+-- System-data source for a pack: KPI rows + energy/TCO + telemetry read
+-- here under the caller's region scope. Caller-sent rows are refused;
+-- prices/costs are stripped for customer/regulator audiences in the
+-- database, before any file is built.
+CREATE OR REPLACE FUNCTION public.om_audit_pack_source(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  s jsonb := public.om_audit_settings('compliance.audit_pack');
+  v text := nullif(current_setting('app.region_ids', true), '');
+  v_region int := (p ->> 'region_id')::int;
+  v_audience text := p ->> 'audience';
+  d_to date := coalesce(nullif(p ->> 'period_to', '')::date, current_date);
+  d_from date := coalesce(nullif(p ->> 'period_from', '')::date, d_to - 29);
+  kpi jsonb; tco jsonb; rows jsonb := '[]'::jsonb;
+  datasets jsonb := '[]'::jsonb; missing jsonb := '[]'::jsonb;
+BEGIN
+  IF p ? 'rows' THEN
+    RAISE EXCEPTION 'audit pack: caller-sent rows are refused; packs are built from system data'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'audit pack is switched off (compliance.audit_pack)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF v_audience NOT IN ('internal','customer','regulator') THEN
+    RAISE EXCEPTION 'audit pack: unknown audience' USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_region IS NULL OR (v IS NOT NULL AND v <> '*'
+     AND NOT (v_region::text = ANY (string_to_array(v, ',')))) THEN
+    RAISE EXCEPTION 'audit pack: region outside your membership scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF d_to < d_from THEN
+    RAISE EXCEPTION 'audit pack: period_to is before period_from'
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF coalesce((public.om_kpi_settings() ->> 'enabled')::boolean, false) THEN
+    kpi := public.om_kpi_json(v_region, d_from, d_to);
+    rows := rows || coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'dataset', 'om_kpi', 'metric', e ->> 'metric', 'name_en', e ->> 'name_en',
+        'source', e ->> 'state', 'value', e -> 'value', 'unit', e ->> 'unit',
+        'n', e -> 'n') ORDER BY ord)
+      FROM jsonb_array_elements(kpi -> 'rows') WITH ORDINALITY AS t(e, ord)), '[]'::jsonb);
+    datasets := datasets || '"om_kpi"'::jsonb;
+  ELSE
+    missing := missing || '"om_kpi (om.metrics is off)"'::jsonb;
+  END IF;
+  IF coalesce((public.om_audit_settings('om.energy_tco_report') ->> 'enabled')::boolean, false) THEN
+    tco := public.om_tco_summary(jsonb_build_object(
+      'from', d_from::text, 'to', (d_to + 1)::text, 'region_id', v_region));
+    rows := rows || coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'dataset', 'energy_tco', 'site_id', e ->> 'site_id',
+        'asset_id', e ->> 'asset_id', 'fuel_litres', e -> 'fuel_litres',
+        'energy_kwh', e -> 'energy_kwh',
+        'specific_consumption_l_per_kwh', e -> 'specific_consumption_l_per_kwh',
+        'readings', e -> 'readings')
+        || CASE WHEN v_audience = 'internal' THEN jsonb_build_object(
+             'fuel_cost', e -> 'fuel_cost', 'energy_cost', e -> 'energy_cost',
+             'currency', tco ->> 'currency') ELSE '{}'::jsonb END)
+      FROM jsonb_array_elements(tco -> 'energy_rows') e), '[]'::jsonb);
+    rows := rows || coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+        'dataset', 'telemetry', 'metric_code', e ->> 'metric_code',
+        'unit', e ->> 'unit', 'readings', e -> 'readings',
+        'latest_at', e ->> 'latest_at', 'avg_value', e -> 'avg_value'))
+      FROM jsonb_array_elements(tco -> 'telemetry' -> 'by_metric') e), '[]'::jsonb);
+    IF v_audience = 'internal' THEN
+      rows := rows || jsonb_build_array(jsonb_build_object(
+        'dataset', 'tco_summary', 'metric', 'tco_total',
+        'value', tco -> 'tco_total', 'currency', tco ->> 'currency',
+        'period_from', tco -> 'period' ->> 'from',
+        'period_to', tco -> 'period' ->> 'to',
+        'tco_complete', tco -> 'tco_complete'));
+    END IF;
+    datasets := datasets || '"energy_tco"'::jsonb || '"telemetry"'::jsonb;
+    missing := missing || coalesce(tco -> 'missing', '[]'::jsonb);
+  ELSE
+    missing := missing || '"energy_tco (om.energy_tco_report is off)"'::jsonb;
+  END IF;
+  IF jsonb_array_length(rows) = 0 THEN
+    RAISE EXCEPTION 'audit pack: no enabled system dataset (om.metrics / om.energy_tco_report)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  RETURN jsonb_build_object('can_execute', false, 'rows', rows,
+    'datasets', datasets, 'missing', missing,
+    'period_from', d_from, 'period_to', d_to, 'region_id', v_region,
+    'audience', v_audience);
+END $$;
+
+-- Store a pack built from om_audit_pack_source rows (PDF + Excel + CSV).
+-- Caller-sent rows are refused here too; redaction is re-checked and the
+-- manifest hashes are recomputed in the database, never trusted.
 CREATE OR REPLACE FUNCTION public.om_audit_pack_create(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -107,37 +211,56 @@ DECLARE
   r public.om_audit_packs%ROWTYPE;
   v_csv text := coalesce(p ->> 'csv_text', '');
   v_summary text := coalesce(p ->> 'summary_text', '');
+  v_pdf text := coalesce(p ->> 'pdf_base64', '');
+  v_xlsx text := coalesce(p ->> 'xlsx_base64', '');
   v_manifest jsonb;
   v_sha text;
   subj jsonb;
 BEGIN
+  IF p ? 'rows' THEN
+    RAISE EXCEPTION 'audit pack: caller-sent rows are refused; packs are built from system data'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'audit pack is switched off (compliance.audit_pack)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
+  IF v_csv = '' OR v_summary = '' OR v_pdf = '' OR v_xlsx = '' THEN
+    RAISE EXCEPTION 'audit pack: summary.pdf, data.xlsx and data.csv are all required'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF (p ->> 'audience') IN ('customer','regulator')
-     AND (v_csv ~* '(^|,)(price|amount|contact|contacts|internal_note|secret|token)(,|$)' ) THEN
+     AND (v_csv ~* '(^|,)(price|amount|contact|contacts|internal_note|secret|token|cost|fuel_cost|energy_cost|lease_cost|tco_total|monthly_amount)(,|$)') THEN
     RAISE EXCEPTION 'audit pack: redacted field present for % audience', p ->> 'audience'
       USING ERRCODE = 'check_violation';
   END IF;
-  v_sha := encode(sha256(convert_to(v_summary || chr(10) || v_csv, 'UTF8')), 'hex');
   v_manifest := jsonb_build_object(
     'project_id', p -> 'project_id', 'audience', p ->> 'audience',
-    'generated_at', now(), 'pack_sha256', v_sha,
+    'generated_at', now(), 'source', 'system_data',
+    'datasets', coalesce(p -> 'datasets', '[]'::jsonb),
     'files', jsonb_build_array(
-      jsonb_build_object('name', 'summary.txt',
-        'sha256', encode(sha256(convert_to(v_summary, 'UTF8')), 'hex'),
-        'bytes', octet_length(v_summary)),
+      jsonb_build_object('name', 'summary.pdf',
+        'sha256', encode(sha256(decode(v_pdf, 'base64')), 'hex'),
+        'bytes', octet_length(decode(v_pdf, 'base64'))),
+      jsonb_build_object('name', 'data.xlsx',
+        'sha256', encode(sha256(decode(v_xlsx, 'base64')), 'hex'),
+        'bytes', octet_length(decode(v_xlsx, 'base64'))),
       jsonb_build_object('name', 'data.csv',
         'sha256', encode(sha256(convert_to(v_csv, 'UTF8')), 'hex'),
         'bytes', octet_length(v_csv))));
+  v_sha := encode(sha256(convert_to(
+    (SELECT string_agg(f ->> 'sha256', ':' ORDER BY ord)
+       FROM jsonb_array_elements(v_manifest -> 'files')
+         WITH ORDINALITY AS t(f, ord)), 'UTF8')), 'hex');
+  v_manifest := v_manifest || jsonb_build_object('pack_sha256', v_sha);
   INSERT INTO public.om_audit_packs
     (region_id, project_id, external_party_id, audience, period_from, period_to,
-     manifest, pack_sha256, csv_text, summary_text, signed, expires_at)
+     manifest, pack_sha256, csv_text, summary_text, pdf_base64, xlsx_base64,
+     signed, expires_at)
   VALUES ((p ->> 'region_id')::int, nullif(p ->> 'project_id', '')::uuid,
     nullif(p ->> 'external_party_id', '')::uuid, p ->> 'audience',
     nullif(p ->> 'period_from', '')::date, nullif(p ->> 'period_to', '')::date,
-    v_manifest, v_sha, v_csv, v_summary, false,
+    v_manifest, v_sha, v_csv, v_summary, v_pdf, v_xlsx, false,
     now() + make_interval(hours => coalesce((s ->> 'link_hours')::int, 72)))
   RETURNING * INTO r;
   subj := jsonb_build_object('pack_id', r.id, 'project_id', r.project_id,
@@ -147,7 +270,8 @@ BEGIN
   VALUES ('om-audit-pack:' || r.id, 'om_audit_pack', 'pack_ready', subj,
           public.automation_event_subject_key(subj, 'om-audit-pack:' || r.id))
   ON CONFLICT (dedupe_key) DO NOTHING;
-  RETURN to_jsonb(r) - 'csv_text' || jsonb_build_object('can_execute', false);
+  RETURN to_jsonb(r) - 'csv_text' - 'pdf_base64' - 'xlsx_base64'
+         || jsonb_build_object('can_execute', false);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.om_audit_pack_get(p_id uuid) RETURNS jsonb
@@ -186,59 +310,212 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE v text := nullif(current_setting('app.region_ids', true), '');
 BEGIN
   RETURN jsonb_build_object('can_execute', false, 'rows', coalesce((
-    SELECT jsonb_agg(to_jsonb(x) - 'csv_text' ORDER BY x.created_at DESC)
+    SELECT jsonb_agg(to_jsonb(x) - 'csv_text' - 'pdf_base64' - 'xlsx_base64' ORDER BY x.created_at DESC)
     FROM public.om_audit_packs x
     WHERE (v IS NULL OR v = '*' OR x.region_id::text = ANY (string_to_array(v, ',')))
       AND (nullif(p ->> 'project_id', '') IS NULL
            OR x.project_id = (p ->> 'project_id')::uuid)), '[]'::jsonb));
 END $$;
 
--- Energy/TCO read for the Report Center: fuel/energy from the one readings
--- table and lease monthly amounts, each named present/absent. Fuel is a
--- Warehouse movement counted once (999751); no second cost ledger.
+-- Actual energy/TCO for a named period and currency (settings
+-- om.energy_tco_report, OFF by default): lease obligations prorated by
+-- overlap days in the settings currency only, fuel/energy priced from
+-- settings unit prices when set and included. Telemetry display
+-- (readings/mapped/unmapped/latest/by-metric/by-source) rides the same
+-- read. Fuel is a Warehouse movement counted once (999751); no second
+-- cost ledger; missing prices/sources are named, never guessed.
 CREATE OR REPLACE FUNCTION public.om_tco_summary(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
+  cfg jsonb := public.om_audit_settings('om.energy_tco_report');
   v text := nullif(current_setting('app.region_ids', true), '');
+  v_region int := nullif(p ->> 'region_id', '')::int;
+  v_currency text := upper(coalesce(nullif(cfg ->> 'currency', ''), 'USD'));
+  v_period_days int := least(greatest(coalesce((cfg ->> 'period_days')::int, 30), 1), 3660);
+  t_to timestamptz := coalesce(nullif(p ->> 'to', '')::timestamptz, now());
+  t_from timestamptz := coalesce(nullif(p ->> 'from', '')::timestamptz,
+                                 t_to - make_interval(days => v_period_days));
+  fuel_price numeric := nullif(cfg ->> 'fuel_price_per_litre', '')::numeric;
+  energy_price numeric := nullif(cfg ->> 'energy_price_per_kwh', '')::numeric;
+  inc_lease boolean := coalesce((cfg ->> 'include_lease')::boolean, true);
+  inc_fuel boolean := coalesce((cfg ->> 'include_fuel')::boolean, true);
+  inc_energy boolean := coalesce((cfg ->> 'include_energy')::boolean, false);
   has_readings boolean := to_regclass('public.om_telemetry_readings') IS NOT NULL;
   has_leases boolean := to_regclass('public.om_lease_permit_obligations') IS NOT NULL;
+  has_mapping boolean := false;
   energy jsonb := '[]'::jsonb;
-  lease_total numeric;
+  lease_rows jsonb := '[]'::jsonb;
+  telemetry jsonb := jsonb_build_object('readings', 0, 'mapped', 0,
+    'unmapped', 0, 'mapped_pct', NULL, 'latest_at', NULL,
+    'by_metric', '[]'::jsonb, 'by_source', '[]'::jsonb);
+  lease_monthly numeric; lease_period numeric;
+  lease_excluded int := 0; lease_currencies jsonb := '[]'::jsonb;
+  fuel_cost numeric; energy_cost numeric; tco_total numeric;
+  missing jsonb := '[]'::jsonb;
 BEGIN
+  IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'energy/TCO report is switched off (om.energy_tco_report)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF t_to <= t_from THEN
+    RAISE EXCEPTION 'energy/TCO: to must be after from'
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  IF v_region IS NOT NULL AND v IS NOT NULL AND v <> '*'
+     AND NOT (v_region::text = ANY (string_to_array(v, ','))) THEN
+    RAISE EXCEPTION 'energy/TCO: region outside your membership scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF has_readings THEN
+    has_mapping := EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'om_telemetry_readings'
+        AND column_name = 'mapping_state');
     EXECUTE $q$
       SELECT coalesce(jsonb_agg(x), '[]'::jsonb) FROM (
-        SELECT site_id, asset_id,
-          sum(value) FILTER (WHERE metric_code = 'fuel_dispensed_litres') AS fuel_litres,
-          sum(value) FILTER (WHERE metric_code = 'energy_kwh') AS energy_kwh,
-          CASE WHEN sum(value) FILTER (WHERE metric_code = 'energy_kwh') > 0
-               THEN sum(value) FILTER (WHERE metric_code = 'fuel_dispensed_litres')
-                    / sum(value) FILTER (WHERE metric_code = 'energy_kwh') END
+        SELECT a.site_id, a.asset_id, a.fuel_litres, a.energy_kwh,
+          CASE WHEN a.energy_kwh > 0 AND a.fuel_litres IS NOT NULL
+               THEN a.fuel_litres / a.energy_kwh END
             AS specific_consumption_l_per_kwh,
-          count(*) AS readings
+          a.readings,
+          CASE WHEN $7 AND $5 IS NOT NULL AND a.fuel_litres IS NOT NULL
+               THEN round(a.fuel_litres * $5, 2) END AS fuel_cost,
+          CASE WHEN $8 AND $6 IS NOT NULL AND a.energy_kwh IS NOT NULL
+               THEN round(a.energy_kwh * $6, 2) END AS energy_cost
+        FROM (
+          SELECT site_id, asset_id,
+            sum(value) FILTER (WHERE metric_code = 'fuel_dispensed_litres') AS fuel_litres,
+            sum(value) FILTER (WHERE metric_code = 'energy_kwh') AS energy_kwh,
+            count(*) AS readings
+          FROM public.om_telemetry_readings
+          WHERE recorded_at >= $1 AND recorded_at < $2
+            AND ($3 IS NULL OR $3 = '*' OR region_id::text = ANY (string_to_array($3, ',')))
+            AND ($4 IS NULL OR region_id = $4)
+          GROUP BY site_id, asset_id) a) x
+    $q$ INTO energy USING t_from, t_to, v, v_region,
+      fuel_price, energy_price, inc_fuel, inc_energy;
+    EXECUTE format($q$
+      SELECT jsonb_build_object(
+        'readings', count(*),
+        'mapped', %s,
+        'unmapped', %s,
+        'mapped_pct', %s,
+        'latest_at', max(recorded_at),
+        'by_metric', coalesce((SELECT jsonb_agg(m ORDER BY m.metric_code) FROM (
+            SELECT metric_code, min(unit) AS unit, count(*) AS readings,
+                   max(recorded_at) AS latest_at, round(avg(value), 4) AS avg_value
+              FROM public.om_telemetry_readings
+             WHERE recorded_at >= $1 AND recorded_at < $2
+               AND ($3 IS NULL OR $3 = '*' OR region_id::text = ANY (string_to_array($3, ',')))
+               AND ($4 IS NULL OR region_id = $4)
+             GROUP BY metric_code) m), '[]'::jsonb),
+        'by_source', coalesce((SELECT jsonb_agg(m ORDER BY m.source_type) FROM (
+            SELECT source_type, count(*) AS readings
+              FROM public.om_telemetry_readings
+             WHERE recorded_at >= $1 AND recorded_at < $2
+               AND ($3 IS NULL OR $3 = '*' OR region_id::text = ANY (string_to_array($3, ',')))
+               AND ($4 IS NULL OR region_id = $4)
+             GROUP BY source_type) m), '[]'::jsonb))
         FROM public.om_telemetry_readings
-        WHERE recorded_at >= coalesce($1::timestamptz, now() - interval '30 days')
-          AND ($2 IS NULL OR $2 = '*' OR region_id::text = ANY (string_to_array($2, ',')))
-        GROUP BY site_id, asset_id) x
-    $q$ INTO energy USING nullif(p ->> 'from', ''), v;
+       WHERE recorded_at >= $1 AND recorded_at < $2
+         AND ($3 IS NULL OR $3 = '*' OR region_id::text = ANY (string_to_array($3, ',')))
+         AND ($4 IS NULL OR region_id = $4)
+    $q$,
+      CASE WHEN has_mapping
+           THEN 'count(*) FILTER (WHERE mapping_state = ''mapped'')' ELSE '0' END,
+      CASE WHEN has_mapping
+           THEN 'count(*) FILTER (WHERE mapping_state = ''unmapped'')' ELSE '0' END,
+      CASE WHEN has_mapping
+           THEN 'CASE WHEN count(*) = 0 THEN NULL ELSE round((100.0 * count(*) FILTER (WHERE mapping_state = ''mapped'') / count(*))::numeric, 4) END'
+           ELSE 'NULL' END)
+      INTO telemetry USING t_from, t_to, v, v_region;
+  ELSE
+    missing := missing || '"telemetry_readings table absent (999751)"'::jsonb;
   END IF;
-  IF has_leases THEN
+  IF has_leases AND inc_lease THEN
     EXECUTE $q$
-      SELECT sum(monthly_amount) FROM public.om_lease_permit_obligations
+      SELECT sum(monthly_amount) FILTER (WHERE coalesce(currency, $5) = $5),
+             round(sum(monthly_amount * greatest(
+               least(coalesce(valid_to + 1, $2::date), $2::date)
+               - greatest(coalesce(valid_from, $1::date), $1::date), 0)
+               / 30.4375) FILTER (WHERE coalesce(currency, $5) = $5), 2),
+             count(*) FILTER (WHERE coalesce(currency, $5) <> $5)::int,
+             coalesce(jsonb_agg(DISTINCT coalesce(currency, $5)), '[]'::jsonb)
+        FROM public.om_lease_permit_obligations
        WHERE status = 'active' AND monthly_amount IS NOT NULL
-         AND ($1 IS NULL OR $1 = '*' OR region_id::text = ANY (string_to_array($1, ',')))
-    $q$ INTO lease_total USING v;
+         AND (valid_from IS NULL OR valid_from < $2::date)
+         AND (valid_to IS NULL OR valid_to >= $1::date)
+         AND ($3 IS NULL OR $3 = '*' OR region_id::text = ANY (string_to_array($3, ',')))
+         AND ($4 IS NULL OR region_id = $4)
+    $q$ INTO lease_monthly, lease_period, lease_excluded, lease_currencies
+      USING t_from, t_to, v, v_region, v_currency;
+    EXECUTE $q$
+      SELECT coalesce(jsonb_agg(x), '[]'::jsonb) FROM (
+        SELECT site_id, project_id, count(*) AS obligations,
+          sum(monthly_amount) AS monthly_amount,
+          round(sum(monthly_amount * greatest(
+            least(coalesce(valid_to + 1, $2::date), $2::date)
+            - greatest(coalesce(valid_from, $1::date), $1::date), 0)
+            / 30.4375), 2) AS period_amount
+          FROM public.om_lease_permit_obligations
+         WHERE status = 'active' AND monthly_amount IS NOT NULL
+           AND coalesce(currency, $5) = $5
+           AND (valid_from IS NULL OR valid_from < $2::date)
+           AND (valid_to IS NULL OR valid_to >= $1::date)
+           AND ($3 IS NULL OR $3 = '*' OR region_id::text = ANY (string_to_array($3, ',')))
+           AND ($4 IS NULL OR region_id = $4)
+         GROUP BY site_id, project_id) x
+    $q$ INTO lease_rows USING t_from, t_to, v, v_region, v_currency;
+  ELSIF inc_lease THEN
+    missing := missing || '"lease_obligations table absent (999752)"'::jsonb;
   END IF;
+  SELECT sum((e ->> 'fuel_cost')::numeric), sum((e ->> 'energy_cost')::numeric)
+    INTO fuel_cost, energy_cost
+    FROM jsonb_array_elements(energy) e;
+  IF inc_fuel AND fuel_price IS NULL THEN
+    missing := missing || '"fuel_price_per_litre not set in om.energy_tco_report"'::jsonb;
+  END IF;
+  IF inc_energy AND energy_price IS NULL THEN
+    missing := missing || '"energy_price_per_kwh not set in om.energy_tco_report"'::jsonb;
+  END IF;
+  IF lease_excluded > 0 THEN
+    missing := missing || jsonb_build_array(
+      lease_excluded || ' lease obligation(s) in other currencies excluded from '
+      || v_currency || ' TCO');
+  END IF;
+  tco_total := CASE WHEN lease_period IS NULL AND fuel_cost IS NULL
+                      AND energy_cost IS NULL THEN NULL
+                    ELSE round(coalesce(lease_period, 0)
+                               + coalesce(fuel_cost, 0)
+                               + coalesce(energy_cost, 0), 2) END;
   RETURN jsonb_build_object('can_execute', false,
+    'enabled', true, 'currency', v_currency,
+    'period', jsonb_build_object('from', t_from, 'to', t_to,
+      'days', round((extract(epoch FROM (t_to - t_from)) / 86400)::numeric, 4),
+      'months', round((extract(epoch FROM (t_to - t_from)) / 86400 / 30.4375)::numeric, 4),
+      'default_period_days', v_period_days),
+    'settings', jsonb_build_object(
+      'fuel_price_per_litre', fuel_price, 'energy_price_per_kwh', energy_price,
+      'include_lease', inc_lease, 'include_fuel', inc_fuel,
+      'include_energy', inc_energy),
     'sources', jsonb_build_object('telemetry_readings', has_readings,
                                   'lease_obligations', has_leases),
-    'energy_rows', energy,
-    'lease_monthly_total', lease_total);
+    'energy_rows', energy, 'telemetry', telemetry,
+    'lease_rows', lease_rows,
+    'lease_monthly_total', lease_monthly,
+    'lease_period_amount', lease_period,
+    'lease_excluded_currency_count', lease_excluded,
+    'lease_currencies', lease_currencies,
+    'components', jsonb_build_object('lease', lease_period,
+      'fuel', fuel_cost, 'energy', energy_cost),
+    'tco_total', tco_total,
+    'tco_complete', jsonb_array_length(missing) = 0 AND tco_total IS NOT NULL,
+    'missing', missing);
 END $$;
 
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'om_audit_settings(text)', 'om_audit_pack_create(jsonb)',
+    'om_audit_settings(text)', 'om_audit_pack_source(jsonb)',
+    'om_audit_pack_create(jsonb)',
     'om_audit_pack_get(uuid)', 'om_audit_pack_revoke(uuid)',
     'om_audit_pack_list(jsonb)', 'om_tco_summary(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
@@ -254,4 +531,4 @@ VALUES ('om_audit_tco_applied', 'workflow', NULL,
         jsonb_build_object('migration', 999753, 'items', jsonb_build_array(36, 40, 46),
           'can_execute', false,
           'note', 'Audit Pack + energy/TCO Report Center read over existing sources; off by default.'),
-        'Items 36/40/46 (999753): SHA-256 manifest, redaction, expiry/revoke, Outbox dedupe, settings OFF, FORCE RLS.');
+        'Items 36/40/46 (999753): system-data Audit Pack (PDF/Excel/CSV, SHA-256 manifest, redaction, expiry/revoke) + actual TCO by currency/period/settings + telemetry display, Outbox dedupe, settings OFF, FORCE RLS.');

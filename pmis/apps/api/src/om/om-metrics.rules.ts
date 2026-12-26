@@ -1,7 +1,8 @@
-/** O&M metrics (999748, folded from #4467): exact approved formulas,
- * mirrored for display/tests. The database (om_metrics_compute) is the one
- * computation that stores numbers; om_kpi_json (999725) mirrors the same
- * arithmetic inside the Report Center. Every ratio is NULL when N=0. */
+/** O&M KPI/metrics (999725/999748, folded from #4467): exact approved
+ * formulas, mirrored for display/tests. One settings key om.metrics OFF
+ * by default; om_kpi_json is the region Report Center door and
+ * om_metrics_compute the project snapshot door over the same source
+ * tables (999724) and formulas. Every ratio is NULL when N=0. */
 
 export interface OmMetricsInput {
   /** T_total in hours. */

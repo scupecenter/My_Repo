@@ -92,7 +92,8 @@ export class ReportsService {
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
       if (r.source === 'om_kpi' && !omKpiReady) continue;
-      if ((r.source === 'om_energy' || r.source === 'om_audit') && !(await this.omAuditReady())) continue;
+      if (r.source === 'om_energy' && !(await this.omEnergyReady())) continue;
+      if (r.source === 'om_audit' && !(await this.omAuditPackReady())) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -669,12 +670,13 @@ export class ReportsService {
   }
 
 
-  /** True once the O&M KPI engine (999725) has landed and Settings om.kpi enables it. */
+  /** True once the O&M KPI engine (999725) has landed and the one
+   * om.metrics settings key (OFF by default) enables it. */
   private async omKpiReady(): Promise<boolean> {
     try {
       const r = await this.door.queryRows<{ ok: boolean }[]>`
         SELECT (to_regprocedure('public.om_kpi_json(integer,date,date,text,text)') IS NOT NULL
-          AND coalesce((public.om_kpi_settings() ->> 'enabled')::boolean, true)) AS ok`;
+          AND coalesce((public.om_kpi_settings() ->> 'enabled')::boolean, false)) AS ok`;
       return r[0]?.ok === true;
     } catch { return false; }
   }
@@ -689,7 +691,7 @@ export class ReportsService {
   private async omKpiRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
     const { effectiveRegion } = await this.dashboardScope(p);
     if (!(await this.omKpiReady())) {
-      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M KPI report is off in Settings > Reports > O&M KPI targets.' }]);
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M KPI report is off in Settings > O&M metrics (om.metrics).' }]);
     }
     const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
       SELECT om_kpi_json(${effectiveRegion}::int, ${p.from ?? null}::date, ${p.to ?? null}::date, ${p.owning_unit ?? null}::text, ${p.custody_holder ?? null}::text) AS r`);
@@ -711,24 +713,35 @@ export class ReportsService {
   }
 
 
-  /** True once 999753 has landed and its settings enable the reports. */
-  private async omAuditReady(): Promise<boolean> {
+  /** True once 999753 has landed and om.energy_tco_report enables TCO. */
+  private async omEnergyReady(): Promise<boolean> {
     try {
       const r = await this.door.queryRows<{ ok: boolean }[]>`
         SELECT (to_regprocedure('public.om_tco_summary(jsonb)') IS NOT NULL
-          AND to_regprocedure('public.om_audit_pack_list(jsonb)') IS NOT NULL) AS ok`;
+          AND coalesce((public.om_audit_settings('om.energy_tco_report') ->> 'enabled')::boolean, false)) AS ok`;
       return r[0]?.ok === true;
     } catch { return false; }
   }
 
-  /** Items 36/40 (999753): energy/TCO rows from om_tco_summary, sources named. */
+  /** True once 999753 has landed and compliance.audit_pack enables packs. */
+  private async omAuditPackReady(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ ok: boolean }[]>`
+        SELECT (to_regprocedure('public.om_audit_pack_list(jsonb)') IS NOT NULL
+          AND coalesce((public.om_audit_settings('compliance.audit_pack') ->> 'enabled')::boolean, false)) AS ok`;
+      return r[0]?.ok === true;
+    } catch { return false; }
+  }
+
+  /** Items 36/40 (999753): actual TCO rows (currency/period/settings)
+   * plus telemetry display from om_tco_summary, sources named. */
   private async omEnergyRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
     const { effectiveRegion } = await this.dashboardScope(p);
-    if (!(await this.omAuditReady())) {
-      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M energy/TCO report is off in Settings > Reports.' }]);
+    if (!(await this.omEnergyReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M energy/TCO report is off in Settings > Reports (om.energy_tco_report).' }]);
     }
-    const out = await this.door.queryRows<{ r: { energy_rows?: Item[]; lease_monthly_total?: number | null; sources?: Record<string, boolean> } }[]>(Prisma.sql`
-      SELECT om_tco_summary(${JSON.stringify({ from: p.from ?? null })}::jsonb) AS r`);
+    const out = await this.door.queryRows<{ r: { energy_rows?: Item[]; lease_monthly_total?: number | null; currency?: string; tco_total?: number | null; sources?: Record<string, boolean> } }[]>(Prisma.sql`
+      SELECT om_tco_summary(${JSON.stringify({ from: p.from ?? null, to: p.to ?? null, region_id: effectiveRegion ?? null })}::jsonb) AS r`);
     const items = out[0]?.r.energy_rows ?? [];
     const columns: Col[] = [
       { code: 'site_id', label_en: 'Site', label_ar: 'الموقع', kind: 'text' },
@@ -737,12 +750,18 @@ export class ReportsService {
       { code: 'energy_kwh', label_en: 'Energy (kWh)', label_ar: 'الطاقة (ك.و.س)', kind: 'number' },
       { code: 'specific_consumption_l_per_kwh', label_en: 'Specific consumption (L/kWh)', label_ar: 'الاستهلاك النوعي', kind: 'number' },
       { code: 'readings', label_en: 'Readings', label_ar: 'القراءات', kind: 'number' },
+      { code: 'fuel_cost', label_en: 'Fuel cost', label_ar: 'تكلفة الوقود', kind: 'number' },
+      { code: 'energy_cost', label_en: 'Energy cost', label_ar: 'تكلفة الطاقة', kind: 'number' },
+      { code: 'currency', label_en: 'Currency', label_ar: 'العملة', kind: 'text' },
+      { code: 'tco_total', label_en: 'TCO total (period)', label_ar: 'إجمالي التكلفة الكلية للفترة', kind: 'number' },
     ];
     const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
       site_id: i.site_id ?? '', asset_id: i.asset_id ?? '',
       fuel_litres: i.fuel_litres ?? null, energy_kwh: i.energy_kwh ?? null,
       specific_consumption_l_per_kwh: i.specific_consumption_l_per_kwh ?? null,
       readings: i.readings ?? 0,
+      fuel_cost: i.fuel_cost ?? null, energy_cost: i.energy_cost ?? null,
+      currency: out[0]?.r.currency ?? '', tco_total: out[0]?.r.tco_total ?? null,
     }));
     return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
   }
@@ -750,8 +769,8 @@ export class ReportsService {
   /** Item 46 (999753): audit pack evidence list from om_audit_pack_list. */
   private async omAuditRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
     const { effectiveRegion } = await this.dashboardScope(p);
-    if (!(await this.omAuditReady())) {
-      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The audit pack report is off in Settings > Reports.' }]);
+    if (!(await this.omAuditPackReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The audit pack report is off in Settings > Reports (compliance.audit_pack).' }]);
     }
     const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
       SELECT om_audit_pack_list(${JSON.stringify({})}::jsonb) AS r`);

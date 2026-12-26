@@ -7,11 +7,16 @@ single computation door, like `pmo_metrics` reads `pmo_metric_value`.
 
 ## Sources
 
-Three door tables, written only through their ingest doors (upsert by the
-source system's `source_ref`, so a replayed feed never double-counts) and
-read only by `om_kpi_json` under the caller's region scope. RLS is enabled
-and forced with a `pmis_definer` policy only; the application role has no
-grant, so a direct read is refused.
+Three door tables owned and created by the operations carrier (999724,
+#4463); this carrier (999725) creates none of them and only adds the KPI
+columns (`ADD COLUMN IF NOT EXISTS`: approved maintenance, documented
+paused minutes, owning unit, custody holder, priority, DLP fields).
+Written through the ingest doors (upsert by the source system's
+`source_ref`, so a replayed feed never double-counts) and read by
+`om_kpi_json` under the caller's region scope. RLS is enabled and forced
+with a `pmis_definer` policy only; the application role has no grant, so
+a direct read is refused. Telemetry display rows read the one
+`om_telemetry_readings` table (999751) when present.
 
 | Table | One row per | Ingest door |
 | --- | --- | --- |
@@ -49,11 +54,16 @@ never 0, never 100. Counts (the N itself, DLP bucket sizes) stay counts.
 | `oncall_ack_pct` | `100 * acknowledged / shifts` | shifts |
 | `oncall_ack_avg_minutes` | `avg(acknowledged_at - starts_at)` | acknowledged shifts |
 | `oncall_coverage_pct` | `100 * clipped shift minutes / period_min` | shifts |
+| `telemetry_readings_count` | readings in period (`om_telemetry_readings`) | itself |
+| `telemetry_mapped_pct` | `100 * mapped / readings` | readings |
+| `telemetry_unmapped_count` | unmapped readings awaiting human mapping | readings |
 
 SLA targets (minutes per severity), the uptime target and the DLP bucket
-edges live in Settings key `om.kpi` (declared in the settings registry);
-disabling `om.kpi.enabled` hides the report from the library and refuses
-runs. The same arithmetic is pinned as pure functions in
+edges live in the ONE Settings key `om.metrics` (999748, OFF by default,
+declared in the settings registry, saved through
+`admin_save_om_metrics`); there is no second KPI settings key. While
+`om.metrics.enabled` is false the report is hidden from the library and
+runs are refused. The same arithmetic is pinned as pure functions in
 `apps/api/src/reports/om-kpi.rules.ts` for unit tests.
 
 ## Access
@@ -72,9 +82,10 @@ read-only and adds no AI door.
 This carrier is the survivor for O&M KPI/metrics. #4467 (migration
 999748, metrics/reports) is folded into it below; see
 `docs/ops/om-metrics.md`. The KPI report above and the metrics snapshot
-door share the exact approved formulas and the same source door tables
-(`om_noc_events`/`om_tickets`, union schema with the operations carrier
-999724 so either may land first); no second metrics engine and no
+door share the exact approved formulas, the one `om.metrics` key and
+the same source door tables (`om_noc_events`/`om_tickets`, created by
+the operations carrier 999724, KPI columns added here); no second
+metrics engine and no
 parallel dashboard. DLP aging here reads DLP-flagged `om_tickets`; the
 snapshot door additionally preserves #4467's `warranty_dlp` register
 aging. AI `can_execute=false` hard.

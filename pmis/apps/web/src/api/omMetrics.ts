@@ -51,22 +51,58 @@ export function useOmMetricsSnapshot() {
   });
 }
 
-/** Items 36/40/46 (999753): energy/TCO summary + audit packs. */
+/** Items 36/40/46 (999753): actual TCO + telemetry display + audit packs.
+ * Audit packs are built from system data only; the create body carries
+ * no rows. TCO names its currency, period, components and missing
+ * prices/sources; settings OFF by default. */
 export interface OmTcoSummary {
   can_execute: false;
+  enabled: boolean;
+  currency: string;
+  period: { from: string; to: string; days: number; months: number;
+    default_period_days: number };
+  settings: { fuel_price_per_litre: number | null;
+    energy_price_per_kwh: number | null; include_lease: boolean;
+    include_fuel: boolean; include_energy: boolean };
   sources: { telemetry_readings: boolean; lease_obligations: boolean };
   energy_rows: { site_id: string | null; asset_id: string | null;
     fuel_litres: number | null; energy_kwh: number | null;
-    specific_consumption_l_per_kwh: number | null; readings: number }[];
+    specific_consumption_l_per_kwh: number | null; readings: number;
+    fuel_cost: number | null; energy_cost: number | null }[];
+  telemetry: { readings: number; mapped: number; unmapped: number;
+    mapped_pct: number | null; latest_at: string | null;
+    by_metric: { metric_code: string; unit: string; readings: number;
+      latest_at: string | null; avg_value: number | null }[];
+    by_source: { source_type: string; readings: number }[] };
+  lease_rows: { site_id: string | null; project_id: string | null;
+    obligations: number; monthly_amount: number | null;
+    period_amount: number | null }[];
   lease_monthly_total: number | null;
+  lease_period_amount: number | null;
+  lease_excluded_currency_count: number;
+  lease_currencies: string[];
+  components: { lease: number | null; fuel: number | null;
+    energy: number | null };
+  tco_total: number | null;
+  tco_complete: boolean;
+  missing: string[];
 }
 export interface OmAuditPackRow {
   id: string; audience: string; status: string; pack_sha256: string;
   expires_at: string; created_at: string;
 }
-export function useOmTcoSummary() {
-  return useQuery({ queryKey: ['om-tco-summary'],
-    queryFn: () => api.get<OmTcoSummary>('/om/tco-summary') });
+export interface OmAuditPackCreate {
+  region_id: number;
+  project_id?: string;
+  audience: 'internal' | 'customer' | 'regulator';
+  period_from?: string;
+  period_to?: string;
+}
+export function useOmTcoSummary(from?: string, to?: string) {
+  return useQuery({ queryKey: ['om-tco-summary', from ?? '', to ?? ''],
+    queryFn: () => api.get<OmTcoSummary>('/om/tco-summary', {
+      query: { ...(from ? { from } : {}), ...(to ? { to } : {}) },
+    }) });
 }
 export function useOmAuditPacks() {
   return useQuery({ queryKey: ['om-audit-packs'],
@@ -75,7 +111,7 @@ export function useOmAuditPacks() {
 export function useOmAuditPackCreate() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post('/om/audit-packs', { body }),
+    mutationFn: (body: OmAuditPackCreate) => api.post('/om/audit-packs', { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['om-audit-packs'] }),
   });
 }

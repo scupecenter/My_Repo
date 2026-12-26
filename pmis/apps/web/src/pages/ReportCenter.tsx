@@ -55,11 +55,11 @@ export function ReportCenter() {
   const run = useRunReport();
   const gate = useDownloadGate();
   const [picked, setPicked] = useState('');
-  const omTco = useOmTcoSummary();
   const omAuditPacks = useOmAuditPacks();
   const [pickedView, setPickedView] = useState<View | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const omTco = useOmTcoSummary(from || undefined, to || undefined);
   const [by, setBy] = useState('');
   const [owningUnit, setOwningUnit] = useState('');
   const [custodyHolder, setCustodyHolder] = useState('');
@@ -197,14 +197,44 @@ export function ReportCenter() {
         <h2>O&amp;M energy / TCO</h2>
         {omTco.isLoading && <p>Loading energy/TCO…</p>}
         {omTco.isError && <p>Energy/TCO is not available for your scope.</p>}
+        {omTco.data && (
+          <p>TCO {omTco.data.tco_total ?? '—'} {omTco.data.currency} · period{' '}
+            {omTco.data.period.from} to {omTco.data.period.to} ({omTco.data.period.days} days) ·
+            lease {omTco.data.components.lease ?? '—'} · fuel {omTco.data.components.fuel ?? '—'} ·
+            energy {omTco.data.components.energy ?? '—'}
+            {omTco.data.tco_complete ? '' : ' · incomplete'}
+            {!!omTco.data.missing.length && <> · missing: {omTco.data.missing.join('; ')}</>}</p>
+        )}
         <ul>
           {(omTco.data?.energy_rows ?? []).map((r, i) => (
             <li key={i}>Site {r.site_id ?? 'unmapped'}: fuel {r.fuel_litres ?? '—'} L,
               energy {r.energy_kwh ?? '—'} kWh, specific consumption{' '}
-              {r.specific_consumption_l_per_kwh ?? '—'} L/kWh</li>
+              {r.specific_consumption_l_per_kwh ?? '—'} L/kWh,
+              fuel cost {r.fuel_cost ?? '—'}, energy cost {r.energy_cost ?? '—'}{' '}
+              {omTco.data?.currency ?? ''}</li>
           ))}
         </ul>
-        <p>Lease monthly total: {omTco.data?.lease_monthly_total ?? '—'}</p>
+        <p>Lease monthly total: {omTco.data?.lease_monthly_total ?? '—'} {omTco.data?.currency ?? ''} ·
+          lease period amount: {omTco.data?.lease_period_amount ?? '—'}</p>
+        {omTco.data && (
+          <>
+            <h3>Telemetry</h3>
+            <p>{omTco.data.telemetry.readings} readings · mapped{' '}
+              {omTco.data.telemetry.mapped_pct ?? '—'}% · unmapped{' '}
+              {omTco.data.telemetry.unmapped} · latest {omTco.data.telemetry.latest_at ?? '—'} ·
+              sources telemetry {omTco.data.sources.telemetry_readings ? 'present' : 'absent'},
+              leases {omTco.data.sources.lease_obligations ? 'present' : 'absent'}</p>
+            <ul>
+              {omTco.data.telemetry.by_metric.map((m) => (
+                <li key={m.metric_code}>{m.metric_code}: {m.readings} readings,
+                  avg {m.avg_value ?? '—'} {m.unit}, latest {m.latest_at ?? '—'}</li>
+              ))}
+              {omTco.data.telemetry.by_source.map((m) => (
+                <li key={m.source_type}>source {m.source_type}: {m.readings} readings</li>
+              ))}
+            </ul>
+          </>
+        )}
         <h2>Audit packs</h2>
         {omAuditPacks.isLoading && <p>Loading audit packs…</p>}
         {omAuditPacks.isError && <p>Audit packs are not available for your scope.</p>}

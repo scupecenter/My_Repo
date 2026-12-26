@@ -4,10 +4,13 @@
 -- carrier was stacked on a superseded operations draft (om_faults /
 -- om_scope_check / om_require_actor, none of which exist in the surviving
 -- carriers), so the computation is re-based on the surviving source door
--- tables om_noc_events / om_tickets (999725, union schema with 999724)
--- plus the existing warranty_dlp register. Every unique #4467 function is
--- preserved: om.metrics settings + admin door, om_metric_snapshots with
--- formula version, report/snapshot/list doors, data-reset classification.
+-- tables om_noc_events / om_tickets (created by 999724, #4463; KPI
+-- columns added by 999725) plus the existing warranty_dlp register.
+-- Every unique #4467 function is preserved: the ONE om.metrics settings
+-- key (OFF by default; it also carries the KPI report's SLA targets,
+-- uptime target and DLP bucket edges -- there is no second KPI key) +
+-- admin door, om_metric_snapshots with formula version,
+-- report/snapshot/list doors, data-reset classification.
 -- Mirror: db/sql/999748_om_metrics_reports.sql (kept byte-identical).
 --
 -- APPROVED FORMULAS (exact; one definition in om_metrics_compute, mirrored
@@ -21,7 +24,7 @@
 --   mttr_hours = sum(restored_at - opened_at - paused) / N_restored
 --   mtbf_hours = (T_total - T_approved_maintenance - T_unplanned) / N_failures
 --   sla compliance response/resolution = 100 * within target / measured,
---     overall and per priority P1-P4 (targets from Settings om.kpi by
+--     overall and per priority P1-P4 (targets from Settings om.metrics by
 --     severity critical=P1, high=P2, medium=P3, low=P4)
 --   dlp_aging  = open warranty_dlp claims (Raised/Accepted) bucketed by age
 --     in days at period end: 0-30, 31-60, 61-90, 91+
@@ -39,8 +42,8 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.metrics',
-        '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
-        'O&M metrics (999748): switch (off by default), uptime target percent and DLP aging bucket edges in days. AI can_execute stays false. Changed only through admin_save_om_metrics.',
+        '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "response_minutes": {"critical": 30, "high": 60, "medium": 240, "low": 480}, "resolution_minutes": {"critical": 240, "high": 480, "medium": 1440, "low": 4320}, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
+        'O&M KPI/metrics (999748): the one settings key, OFF by default; uptime target, SLA response/resolution minutes per severity and DLP aging bucket edges for both the om_kpi Report Center report and the metrics/snapshot doors. AI can_execute stays false. Changed only through admin_save_om_metrics.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -63,11 +66,11 @@ END $$;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.metrics', 'data', 'object',
-   '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
+   '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "response_minutes": {"critical": 30, "high": 60, "medium": 240, "low": 480}, "resolution_minutes": {"critical": 240, "high": 480, "medium": 1440, "low": 4320}, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
    'admin_save_om_metrics', '/admin/settings/operations/om-metrics',
-   'O&M metrics (999748): switch (off by default), uptime target, DLP aging buckets; AI can_execute hard false.',
+   'O&M KPI/metrics (999748): one key, OFF by default; uptime target, SLA minutes per severity, DLP aging buckets; AI can_execute hard false.',
    'om metrics (999748): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","uptime_target_pct","dlp_aging_days","ai"]}'::jsonb,
+   '{"required_keys":["version","enabled","uptime_target_pct","response_minutes","resolution_minutes","dlp_aging_days","ai"]}'::jsonb,
    '{"control":"json","section":"operations/om-metrics","label_en":"O&M metrics","label_ar":"مؤشرات الصيانة","order":120}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/operations/om-metrics","en":"O&M metrics settings screen","ar":"شاشة إعدادات مؤشرات الصيانة"}]'::jsonb)
@@ -121,7 +124,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_metrics_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce((SELECT value FROM public.settings WHERE key = 'om.metrics'),
-    '{"version":0,"enabled":false,"uptime_target_pct":99.5,"dlp_aging_days":[30,60,90],"ai":{"can_execute":false}}'::jsonb)
+    '{"version":0,"enabled":false,"uptime_target_pct":99.5,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_aging_days":[30,60,90],"ai":{"can_execute":false}}'::jsonb)
 $$;
 
 CREATE OR REPLACE FUNCTION public.om_metrics_require_actor() RETURNS void
@@ -157,16 +160,18 @@ BEGIN
   RETURN cfg;
 END $$;
 
--- The one computation. Pure over om_noc_events + om_tickets (999725 door
+-- The project-scoped computation. Pure over om_noc_events + om_tickets (999724 tables, 999725 KPI columns,
 -- tables, project/site carried) and the warranty_dlp register; no
 -- hand-written numbers anywhere else in the system.
 CREATE OR REPLACE FUNCTION public.om_metrics_compute(p_project uuid, p_from timestamptz, p_to timestamptz)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   cfg jsonb := public.om_metrics_cfg();
-  kpi jsonb := public.om_kpi_settings();
-  resp_t jsonb := coalesce(kpi -> 'response_minutes', '{}'::jsonb);
-  reso_t jsonb := coalesce(kpi -> 'resolution_minutes', '{}'::jsonb);
+  resp_t jsonb := coalesce(cfg -> 'response_minutes', '{}'::jsonb);
+  reso_t jsonb := coalesce(cfg -> 'resolution_minutes', '{}'::jsonb);
+  b1 int := coalesce((cfg -> 'dlp_aging_days' ->> 0)::int, 30);
+  b2 int := coalesce((cfg -> 'dlp_aging_days' ->> 1)::int, 60);
+  b3 int := coalesce((cfg -> 'dlp_aging_days' ->> 2)::int, 90);
   period_h numeric := extract(epoch FROM (p_to - p_from)) / 3600.0;
   approved_h numeric; unplanned_h numeric; failures int;
   restored_total int; restored_on_time int; mttr_h numeric;
@@ -248,10 +253,10 @@ BEGIN
          AND t.opened_at >= p_from AND t.opened_at < p_to
        GROUP BY 1) q;
   SELECT jsonb_build_object(
-      'bucket_0_30', count(*) FILTER (WHERE age_days <= 30),
-      'bucket_31_60', count(*) FILTER (WHERE age_days BETWEEN 31 AND 60),
-      'bucket_61_90', count(*) FILTER (WHERE age_days BETWEEN 61 AND 90),
-      'bucket_91_plus', count(*) FILTER (WHERE age_days > 90),
+      'bucket_0_30', count(*) FILTER (WHERE age_days <= b1),
+      'bucket_31_60', count(*) FILTER (WHERE age_days > b1 AND age_days <= b2),
+      'bucket_61_90', count(*) FILTER (WHERE age_days > b2 AND age_days <= b3),
+      'bucket_91_plus', count(*) FILTER (WHERE age_days > b3),
       'open_total', count(*))
     INTO dlp
     FROM (SELECT (p_to::date - (r.data ->> 'claim_date')::date) AS age_days
@@ -318,7 +323,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_config) LOOP
-    IF k NOT IN ('enabled','uptime_target_pct','dlp_aging_days','ai') THEN
+    IF k NOT IN ('enabled','uptime_target_pct','response_minutes','resolution_minutes','dlp_aging_days','ai') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
     END IF;
   END LOOP;
@@ -330,6 +335,24 @@ BEGIN
   END IF;
   IF coalesce((p_config ->> 'uptime_target_pct')::numeric, 0) NOT BETWEEN 0 AND 100 THEN
     errs := errs || public.reg_err_item('/uptime_target_pct', 'invalid', 'Between 0 and 100.');
+  END IF;
+  FOR k IN SELECT unnest(ARRAY['response_minutes','resolution_minutes']) LOOP
+    IF jsonb_typeof(p_config -> k) IS DISTINCT FROM 'object'
+       OR EXISTS (SELECT 1 FROM unnest(ARRAY['critical','high','medium','low']) sev
+                   WHERE coalesce((p_config -> k ->> sev)::numeric, 0) <= 0) THEN
+      errs := errs || public.reg_err_item('/' || k, 'invalid',
+        'Minutes per severity (critical/high/medium/low), each above 0.');
+    END IF;
+  END LOOP;
+  IF jsonb_typeof(p_config -> 'dlp_aging_days') IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_config -> 'dlp_aging_days') <> 3
+     OR coalesce((p_config -> 'dlp_aging_days' ->> 0)::int, 0) <= 0
+     OR coalesce((p_config -> 'dlp_aging_days' ->> 1)::int, 0)
+        <= coalesce((p_config -> 'dlp_aging_days' ->> 0)::int, 0)
+     OR coalesce((p_config -> 'dlp_aging_days' ->> 2)::int, 0)
+        <= coalesce((p_config -> 'dlp_aging_days' ->> 1)::int, 0) THEN
+    errs := errs || public.reg_err_item('/dlp_aging_days', 'invalid',
+      'Three increasing bucket edges in days.');
   END IF;
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
@@ -441,5 +464,5 @@ END $$;
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'om_metrics_applied', 'setting', 'om.metrics',
         jsonb_build_object('migration', 999748, 'enabled', false, 'ai_can_execute', false),
-        'Migration 999748: O&M Uptime/MTTR/MTBF/SLA compliance P1-P4/DLP aging with exact approved formulas (NULL when N=0) and reports, folded from #4467; off by default.'
+        'Migration 999748: O&M Uptime/MTTR/MTBF/SLA compliance P1-P4/DLP aging with exact approved formulas (NULL when N=0) and reports, folded from #4467; one om.metrics key OFF by default carrying KPI targets too.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_metrics_applied');

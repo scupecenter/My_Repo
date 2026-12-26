@@ -17,7 +17,7 @@ export interface OmKpiRow {
   metric: string;
   name_en: string;
   name_ar: string;
-  /** The source stream: noc_events | tickets | tickets_dlp | oncall_shifts. */
+  /** Source stream: noc_events | tickets | tickets_dlp | oncall_shifts | telemetry_readings. */
   state: string;
   value: number | null;
   unit: string;
@@ -113,6 +113,7 @@ export const OM_KPI_METRICS = [
   'dlp_aging_bucket_1', 'dlp_aging_bucket_2', 'dlp_aging_bucket_3', 'dlp_aging_bucket_4',
   'dlp_overdue_count',
   'oncall_ack_pct', 'oncall_ack_avg_minutes', 'oncall_coverage_pct',
+  'telemetry_readings_count', 'telemetry_mapped_pct', 'telemetry_unmapped_count',
 ] as const;
 
 /** Documented paused minutes excluded from a clock, floored at 0. */
