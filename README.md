@@ -10,9 +10,12 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 ## Product model
 
-- **Steering Committee** — separate, above the PMO; decides only above its delegation.
-- **Portfolio, governed by the PMO** — the PMO is the governance function over the Portfolio, Programs, and projects, not a layer below Programs: demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
-- **Programs (optional)** — an optional grouping below the Portfolio and above projects; a project may also sit directly under the Portfolio. Hierarchy: Steering Committee, then Portfolio under PMO governance, then optional Programs, then projects.
+The hierarchy is: Steering Committee, then Portfolio, then optional Programs, then PMO, then Delivery (PMIS) and Operations & Maintenance (O&M).
+
+- **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
+- **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
+- **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
+- **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control.
 - **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
 - **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
 - **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
