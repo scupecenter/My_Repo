@@ -96,7 +96,7 @@ describe('ai.config.ask governs /ask through the one AiInterface', () => {
     await iface!.runFeature('ask', 'prompt', [3], ['company', 'company', 'task']);
     expect(calls[0]![0]).toBe('ask');
     expect(calls[0]![3]).toEqual(['company', 'task']);
-    expect(calls[0]![4]).toEqual({ cited_values: [3] });
+    expect(calls[0]![4]).toEqual({ cited_values: [3], portfolio_id: null });
   });
 
   it('askSettings fails closed when the settings read fails or is absent', async () => {

@@ -171,6 +171,8 @@ interface DefRow {
   site_scoped: boolean;
   multiple_per_site: boolean;
   record_types: string[];
+  site_optional_types?: string[];
+  rules?: { site_link?: string } | null;
   approval_levels: number;
   triage_enabled: boolean;
 }
@@ -191,6 +193,8 @@ interface FieldRow {
   section: string | null;
   section_ar: string | null;
   list_catalogue: string | null;
+  applies_to_types?: string[];
+  deprecated_by?: string | null;
 }
 
 interface ChildColumn { code: string; label_en?: string; label_ar?: string | null; type: string; required?: boolean; list_catalogue?: string }
@@ -237,6 +241,9 @@ export class RegistersService {
   /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
   private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
     if (key !== 'invoices') return;
+    // 999997: a payment-milestone/IPC tranche is validated and emitted to the Outbox
+    // while its Settings switch is on (off: inert); a refusal rolls the save back.
+    await this.finance.assertPaymentMilestoneLink(rec);
     const d = (rec.data ?? {}) as Record<string, unknown>;
     if (d.invoice_state !== 'Paid') return;
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
@@ -305,7 +312,7 @@ export class RegistersService {
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
   private async definition(key: string): Promise<DefRow> {
     const rows = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, site_optional_types, rules, approval_levels, triage_enabled
       FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled`);
     const d = rows[0];
     if (!d) throw problems.notFound('This register does not exist.');
@@ -417,7 +424,7 @@ export class RegistersService {
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
     const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, site_optional_types, rules, approval_levels, triage_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
     // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
@@ -444,6 +451,8 @@ export class RegistersService {
         site_scoped: d.site_scoped,
         multiple_per_site: d.multiple_per_site,
         record_types: d.record_types,
+        site_optional_types: d.site_optional_types ?? [],
+        site_link: !d.site_scoped ? 'none' : d.rules?.site_link === 'optional' ? 'optional' : 'required',
         approval_levels: d.approval_levels,
         fields,
         record_count: Number(cnt[0]?.n ?? 0),
@@ -482,7 +491,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates, rf.applies_to_types, rf.deprecated_by
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -529,6 +538,8 @@ export class RegistersService {
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),
         ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
         ...(f.warn_duplicates ? { warn_duplicates: true } : {}),
+        ...(f.applies_to_types?.length ? { record_types: f.applies_to_types } : {}),
+        ...(f.deprecated_by ? { deprecated_by: f.deprecated_by } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -1212,6 +1223,22 @@ export class RegistersService {
     return this.dbCall.call<T>(auth, sql, async (id) => (await this.view.userRefs([id])).get(id));
   }
 
+  /** 999711: a typed record may only carry fields of its record type (legacy untyped records keep every field).
+   * A deprecated duplicate (deprecated_by names its single source) is exempt: its stored
+   * value stays writable/readable for legacy records, the form hides it. */
+  private async assertFieldTypes(key: string, recordType: string | null | undefined, data: Record<string, unknown> | undefined): Promise<void> {
+    if (!recordType || !data) return;
+    const rows = await this.db.tx.$queryRaw<{ code: string; applies_to_types: string[] }[]>(Prisma.sql`
+      SELECT code, applies_to_types FROM register_fields
+       WHERE register_key = ${key} AND is_active AND deprecated_by IS NULL AND cardinality(applies_to_types) > 0
+         AND NOT (${recordType} = ANY (applies_to_types))`);
+    const bad = rows.filter((r) => data[r.code] !== undefined && data[r.code] !== null && data[r.code] !== '');
+    if (bad.length) throw problems.validation(bad.map((r) => ({
+      path: `/data/${r.code}`, code: 'not_applicable',
+      message: `Field ${r.code} belongs to record type(s) ${r.applies_to_types.join(', ')}, not ${recordType}.`,
+    })));
+  }
+
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const def = await this.definition(key);
     const body = parse(createSchema, rawBody);
@@ -1227,6 +1254,7 @@ export class RegistersService {
       }
     }
     const data = await this.workOrderData(key, body.data);
+    await this.assertFieldTypes(key, body.record_type, data);
     const id = await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
@@ -1245,6 +1273,7 @@ export class RegistersService {
     const body = parse(patchSchema, rawBody);
     const { row } = await this.rowFor(auth, key, id, 'edit');
     const data = body.data ? await this.workOrderData(key, body.data, row.data ?? {}) : undefined;
+    await this.assertFieldTypes(key, row.record_type, data);
     await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${data ? JSON.stringify(data) : null}::jsonb,
@@ -1330,6 +1359,15 @@ export class RegistersService {
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
+    // 999695: tolerance/CCB from the register approval path itself. Submit
+    // evaluates the Authority & Tolerance Matrix and opens the linked
+    // steering submission when the change is outside tolerance (the database
+    // trigger enforces the same on every path); approve answers the loop
+    // status after the transition, whose AFTER trigger has applied the
+    // approved change to baseline draft/cost/EVM/risk with one Outbox event.
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      await this.call(auth, Prisma.sql`SELECT cc_ensure_steering(${id}::uuid) AS r`);
+    }
     const info = await this.call<TransitionInfo>(
       auth,
       action === 'reject' && body.rejected_slots && body.rejected_slots.length > 0
@@ -1337,7 +1375,11 @@ export class RegistersService {
         : Prisma.sql`SELECT reg_transition_record(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`,
     );
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id, info);
+    const out = await this.get(auth, key, id, info);
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      out.change_control_loop = await this.call(auth, Prisma.sql`SELECT cc_loop_status(${id}::uuid) AS r`);
+    }
+    return out;
   }
 
   async claim(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, release: boolean): Promise<Record<string, unknown>> {

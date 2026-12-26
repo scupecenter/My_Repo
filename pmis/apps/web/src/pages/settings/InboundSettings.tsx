@@ -15,6 +15,7 @@ import {
   useSetInboundMode,
   useRetryInboundRequest,
   useSaveInboundPull,
+  useSaveInboundRetryPolicy,
   useRevokeInboundKey,
   useSaveInboundSource,
   type InboundSource,
@@ -36,6 +37,7 @@ type Dlg =
   | { t: "attach"; file: InboundFile }
   | { t: "discard"; id: string }
   | { t: "pull"; src: InboundSource }
+  | { t: "retryPolicy"; src: InboundSource }
   | { t: "mode"; src: InboundSource }
   | { t: "decide"; id: string; apply: boolean }
   | { t: "flip"; src: InboundSource; over: Partial<InboundSource> };
@@ -59,6 +61,7 @@ export function InboundSettings() {
   const revoke = useRevokeInboundKey();
   const retry = useRetryInboundRequest();
   const savePull = useSaveInboundPull();
+  const saveRetryPolicy = useSaveInboundRetryPolicy();
   const setMode = useSetInboundMode();
   const attach = useAttachInboundFile();
   const discard = useDiscardInboundFile();
@@ -74,6 +77,7 @@ export function InboundSettings() {
   const log = useInboundRequests(watch);
   const [f, setF] = useState({ code: "", label: "", register_key: "", record_type: "", site_id: "", map: "", cap: "200", rate: "60", ips: "" });
   const [pf, setPf] = useState({ url: "", interval: "60", token: "", clear: false });
+  const [rf, setRf] = useState({ enabled: false, max: "5", base: "60", mult: "3", cap: "1620", jitter: "0", dead: true, alert: false, alertOn: "dead" as "dead" | "retry" | "both" });
   const [sample, setSample] = useState('{"po": {"number": "PO-1"}}');
   const [result, setResult] = useState<string | null>(null);
   if (!q.data) return <QueryFallback queries={[q]} testid="inbound-loading" />;
@@ -104,6 +108,7 @@ export function InboundSettings() {
         <fieldset key={s.id} className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid={`inbound-src-${s.code}`}>
           <legend className="px-1 font-semibold">{s.label} <span className="mono text-xs text-mute" dir="ltr">({s.code})</span></legend>
           <div className="text-xs text-mute">{s.pull_url ? `${t("inbound.pull")}: ${s.pull_url} · ${s.pull_interval_min}m${s.pull_last_at ? ` · ${t("inbound.pull_last", { at: s.pull_last_at.slice(0, 16).replace("T", " ") })}` : ""}` : t("inbound.pull_off")}</div>
+          <div className="text-xs text-mute">{s.retry_policy_enabled ? t("inbound.retry_policy_on", { max: s.retry_max_attempts ?? 5, base: s.retry_backoff_base_seconds ?? 60, mult: s.retry_backoff_multiplier ?? 3, cap: s.retry_backoff_max_seconds ?? 1620, jitter: s.retry_jitter_percent ?? 0 }) : t("inbound.retry_policy_off")}</div>
           <div className="text-xs text-mute">{t("inbound.feeds", { register: s.register_key })} · {t("inbound.today", { a: s.today.accepted, d: s.today.dry_run, r: s.today.rejected, f: s.today.retry })}</div>
           <div className="flex flex-wrap gap-3">
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`inbound-on-${s.code}`} checked={s.enabled} onChange={(e) => flip(s, { enabled: e.target.checked })} />{t("inbound.enabled")}</label>
@@ -112,6 +117,7 @@ export function InboundSettings() {
             <button className="btn" data-testid={`inbound-newkey-${s.code}`} onClick={() => setDlg({ t: "key", src: s })}>{t("inbound.new_key")}</button>
             <button className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
             <button className="btn" data-testid={`inbound-pull-${s.code}`} onClick={() => { setPf({ url: s.pull_url ?? "", interval: String(s.pull_interval_min ?? 60), token: "", clear: false }); setDlg({ t: "pull", src: s }); }}>{t("inbound.pull")}</button>
+            <button className="btn" data-testid={`inbound-retry-policy-${s.code}`} onClick={() => { setRf({ enabled: s.retry_policy_enabled ?? false, max: String(s.retry_max_attempts ?? 5), base: String(s.retry_backoff_base_seconds ?? 60), mult: String(s.retry_backoff_multiplier ?? 3), cap: String(s.retry_backoff_max_seconds ?? 1620), jitter: String(s.retry_jitter_percent ?? 0), dead: s.retry_dead_letter_enabled ?? true, alert: s.retry_alert_enabled ?? false, alertOn: s.retry_alert_on ?? "dead" }); setDlg({ t: "retryPolicy", src: s }); }}>{t("inbound.retry_policy")}</button>
             <button className="btn" data-testid={`inbound-mode-${s.code}`} onClick={() => { setModeV({ mode: s.mode, match: s.match_field ?? "" }); setDlg({ t: "mode", src: s }); }}>{t("inbound.mode")}</button>
             <button className="btn" data-testid={`inbound-props-${s.code}`} onClick={() => setProps(props === s.id ? null : s.id)}>{t("inbound.proposals", { count: s.pending_proposals })}</button>
             <button className="btn" data-testid={`inbound-files-${s.code}`} onClick={() => setFilesOf(filesOf === s.id ? null : s.id)}>{t("inbound.files")}</button>
@@ -319,6 +325,39 @@ export function InboundSettings() {
             {dlg.src.pull_token && (
               <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="inbound-pull-clear" checked={pf.clear} onChange={(e) => setPf({ ...pf, clear: e.target.checked })} />{t("inbound.pull_clear_token")}</label>
             )}
+          </div>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "retryPolicy" && (
+        <FormDialog open onClose={close} testid="inbound-retry-policy-dialog" title={t("inbound.retry_policy")} busy={saveRetryPolicy.isPending}
+          error={saveRetryPolicy.isError ? errText(saveRetryPolicy.error, t) : null}
+          onSubmit={(reason) => saveRetryPolicy.mutate({ id: dlg.src.id, body: {
+            retry_policy_enabled: rf.enabled,
+            retry_max_attempts: Math.min(20, Math.max(1, Number(rf.max) || 5)),
+            retry_backoff_base_seconds: Math.min(86400, Math.max(5, Number(rf.base) || 60)),
+            retry_backoff_multiplier: Math.min(10, Math.max(1, Number(rf.mult) || 3)),
+            retry_backoff_max_seconds: Math.max(Math.min(86400, Math.max(5, Number(rf.base) || 60)), Math.min(604800, Math.max(5, Number(rf.cap) || 1620))),
+            retry_jitter_percent: Math.min(50, Math.max(0, Number(rf.jitter) || 0)),
+            retry_dead_letter_enabled: rf.dead, retry_alert_enabled: rf.alert, retry_alert_on: rf.alertOn, reason } }, { onSuccess: done })}>
+          <div className="space-y-2">
+            <p className="text-xs text-mute">{t("inbound.retry_policy_note")}</p>
+            <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="inbound-retry-policy-enabled" checked={rf.enabled} onChange={(e) => setRf({ ...rf, enabled: e.target.checked })} />{t("inbound.retry_policy_enabled")}</label>
+            <div className="flex flex-wrap gap-3">
+              <label className="block text-sm">{t("inbound.retry_max")}<input className="input mt-1 w-24" inputMode="numeric" data-testid="inbound-retry-max" value={rf.max} onChange={(e) => setRf({ ...rf, max: e.target.value })} /></label>
+              <label className="block text-sm">{t("inbound.retry_base")}<input className="input mt-1 w-28" inputMode="numeric" data-testid="inbound-retry-base" value={rf.base} onChange={(e) => setRf({ ...rf, base: e.target.value })} /></label>
+              <label className="block text-sm">{t("inbound.retry_mult")}<input className="input mt-1 w-24" inputMode="decimal" data-testid="inbound-retry-mult" value={rf.mult} onChange={(e) => setRf({ ...rf, mult: e.target.value })} /></label>
+              <label className="block text-sm">{t("inbound.retry_cap")}<input className="input mt-1 w-28" inputMode="numeric" data-testid="inbound-retry-cap" value={rf.cap} onChange={(e) => setRf({ ...rf, cap: e.target.value })} /></label>
+              <label className="block text-sm">{t("inbound.retry_jitter")}<input className="input mt-1 w-24" inputMode="numeric" data-testid="inbound-retry-jitter" value={rf.jitter} onChange={(e) => setRf({ ...rf, jitter: e.target.value })} /></label>
+            </div>
+            <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="inbound-retry-dead" checked={rf.dead} onChange={(e) => setRf({ ...rf, dead: e.target.checked })} />{t("inbound.retry_dead")}</label>
+            <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="inbound-retry-alert" checked={rf.alert} onChange={(e) => setRf({ ...rf, alert: e.target.checked })} />{t("inbound.retry_alert")}</label>
+            <label className="block text-sm">{t("inbound.retry_alert_on")}
+              <select className="input mt-1 w-full" data-testid="inbound-retry-alert-on" value={rf.alertOn} onChange={(e) => setRf({ ...rf, alertOn: e.target.value === "retry" ? "retry" : e.target.value === "both" ? "both" : "dead" })}>
+                <option value="dead">{t("inbound.retry_alert_dead")}</option>
+                <option value="retry">{t("inbound.retry_alert_retry")}</option>
+                <option value="both">{t("inbound.retry_alert_both")}</option>
+              </select></label>
           </div>
         </FormDialog>
       )}

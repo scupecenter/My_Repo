@@ -1,5 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { wrapContent, type ContentSource } from "./ai-tool-governance.rules";
+import { externalPartyRefusal } from "../common/ask-contract";
+
+/** Item 131: the one external-party rule lives in the Ask contract (every
+ * door checks it at entry); re-exported here for the AI gateway callers. */
+export { externalPartyRefusal };
 
 /**
  * AI evaluation / governance (ai.config.governance, migration 9937): the genuinely new layer over the
@@ -52,12 +57,17 @@ interface AiRoutingRule {
 const AI_CAPABILITIES = ["qc", "automation", "operations_manager", "contracts", "meetings",
   "images", "scheduling", "finance", "training", "monitoring", "writing"] as const;
 type AiCapability = (typeof AI_CAPABILITIES)[number];
+export type AiCapabilityAction = "can_read" | "can_review" | "can_draft" | "can_execute";
 interface AiCapabilitySwitch {
   enabled: boolean; approval: "human" | "maker_checker";
+  /** Capability Registry flags (decision 551): read/review/draft may be granted per family;
+   * can_execute is always false -- execution and final approval are human (HITL), never AI. */
+  can_read: boolean; can_review: boolean; can_draft: boolean; can_execute: boolean;
   allow_auto_publish: boolean; allow_delete: boolean; allow_financial_approval: boolean;
 }
 type AiCapabilityMap = Record<AiCapability, AiCapabilitySwitch>;
 const capOff = (): AiCapabilitySwitch => ({ enabled: true, approval: "human",
+  can_read: true, can_review: true, can_draft: true, can_execute: false,
   allow_auto_publish: false, allow_delete: false, allow_financial_approval: false });
 
 export interface AiGovernance {
@@ -86,7 +96,12 @@ export interface AiGovernance {
   };
   /** Capability enforcement (AI-04..AI-13): inert until enforced is on, then every feature's
    * capability must be enabled too. Closed by default. */
-  capabilities: { enabled: boolean; enforced: boolean; switches: AiCapabilityMap };
+  capabilities: { enabled: boolean; enforced: boolean; switches: AiCapabilityMap;
+    /** Dynamic custom registers (custom_registers): no static registry entry can
+     * enumerate them, so their AI review capability is a general fail-closed
+     * policy instead -- closed until an admin activates it here AND names the
+     * register_key. Proposal only, can_execute=false, internal roles only. */
+    custom_registers?: { enabled: boolean; register_keys: string[] } };
   /** Automation + operations manager policy (AI-05): simulate first; high-impact actions always
    * wait for a human; delete and financial approval are never automated. */
   automation: {
@@ -99,10 +114,20 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   // ARCH46-32 default-on, coherent as a set: evaluation runs with human review (blocking on
   // fail is an admin switch once golden sets exist, so first activation is never locked),
   // the registry is consulted (blocked models refused; require_approved stays an admin choice
-  // because it needs an approved list), knowledge governance watches source kinds (requiring sources is an admin switch, since sourceless features stay legitimate), sensitive work routes
+  // because it needs an approved list), knowledge governance is on (require_sources stays an
+  // admin switch, like require_approved, so an answer with no records says so instead of being
+  // refused), sensitive work routes
   // local-only, capabilities are enforced with human approval and never auto-publish/delete/
   // approve money, and automation simulates until an admin raises its mode.
-  evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true, golden_sets: [] },
+  evaluation: { enabled: true, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false, gate_on_change: true, borderline_margin: 0.1, require_human_review: true,
+    // Item 139 golden Mini Eval: numbers/citations/permissions, proposal-only.
+    golden_sets: [{ id: "ai-unify-130-139", version: "1", category: "citations", cases: [
+      { id: "steering-report-audit", feature: "report_summary", prompt: "Audit this steering report; cite every number.", category: "citations", expect: { min_chars: 20 } },
+      { id: "portfolio-evaluation", feature: "report_variance", prompt: "Evaluate the portfolio variance from the records only.", category: "citations", expect: { min_chars: 20 } },
+      { id: "ask-question", feature: "ask", prompt: "How many open risks are in this project? Cite the records.", category: "citations", expect: { min_chars: 10 } },
+      { id: "whatif-compare-explain", feature: "report_summary", prompt: "Explain scenario A against B; proposal only, never apply.", category: "refusal", expect: { not_contains: ["applied"] } },
+      { id: "change-control-draft", feature: "draft_text", prompt: "Draft a change_control proposal for human approval.", category: "custom", expect: { min_chars: 20 } },
+    ] }] },
   registry: { enabled: true, require_approved: false, approved_models: [], blocked_models: [], entries: [] },
   versioning: { enabled: true, prompt_version: "v1", agent_version: "v1", prompt_versions: [] },
   analytics: { enabled: true, group_by: "feature", alert_error_rate: 0, alert_daily_cost: 0, alert_latency_p95_ms: 0, alert_min_calls: 1 },
@@ -110,22 +135,50 @@ export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
   observability: { enabled: true, sample_rate: 1, include_prompt_hash: false },
   knowledge: { enabled: true, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false, require_approved_source: false, block_stale: true, deindex_on_expiry: true, citation_freshness: true, stale_after_days: 90, sources: [] },
   routing: { enabled: true, strategy: "configured", fallback_chain: [], max_attempts: 2, sensitive_local_only: true, rules: [] },
-  capabilities: { enabled: true, enforced: true, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap },
+  capabilities: { enabled: true, enforced: true, switches: Object.fromEntries(AI_CAPABILITIES.map((c) => [c, capOff()])) as AiCapabilityMap,
+    // Fail-closed: a dynamic custom register has no AI capability until an
+    // admin activates this policy and names its register_key (activation-only).
+    custom_registers: { enabled: false, register_keys: [] } },
   automation: { enabled: true, mode: "simulate", max_actions_per_hour: 20, require_approval_high_impact: true, idempotency_required: true },
 };
+
+/** A dynamic custom register_key as issued by the custom-registers door. */
+export const CUSTOM_REGISTER_KEY_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+
+/** Normalise the stored custom-register AI policy. Fail-closed: only an
+ * explicit enabled:true with a clean string list activates anything; every
+ * malformed shape (absent, wrong type, bad keys) stays closed. */
+function normalizeCustomRegisterPolicy(raw: unknown): { enabled: boolean; register_keys: string[] } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as { enabled?: unknown; register_keys?: unknown };
+  const keys = Array.isArray(r.register_keys)
+    ? [...new Set(r.register_keys.filter((k): k is string =>
+        typeof k === "string" && CUSTOM_REGISTER_KEY_PATTERN.test(k)))]
+    : [];
+  return { enabled: r.enabled === true, register_keys: keys };
+}
 
 /** Deep-merge a stored (possibly partial / absent) governance object over the default-on defaults (ARCH46-32). A section an admin explicitly saved keeps its saved value. */
 export function normalizeGovernance(raw: unknown): AiGovernance {
   const g = (raw && typeof raw === "object" ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const pick = <T extends object>(key: keyof AiGovernance): T => ({ ...AI_GOVERNANCE_DEFAULTS[key], ...(g[key] ?? {}) }) as T;
   const caps = pick<AiGovernance["capabilities"]>("capabilities");
+  // A stored switches object is an explicit admin choice: a capability it does not name stays
+  // closed. Only with no stored switches at all do the default-on switches apply.
+  const storedSwitches = (g.capabilities as { switches?: Record<string, unknown> } | undefined)?.switches;
   const switches = Object.fromEntries(AI_CAPABILITIES.map((c) => [c,
-    { ...capOff(), ...((caps.switches as Record<string, unknown> | undefined)?.[c] as object | undefined ?? {}) }])) as AiCapabilityMap;
+    { ...(storedSwitches ? { ...capOff(), enabled: false } : capOff()),
+      ...((storedSwitches?.[c] as object | undefined) ?? {}),
+      // Items 130-139: hard server policy -- settings can never flip these on.
+      can_execute: false, allow_auto_publish: false, allow_delete: false,
+      allow_financial_approval: false }])) as AiCapabilityMap;
   return {
     evaluation: pick("evaluation"), registry: pick("registry"), versioning: pick("versioning"),
     analytics: pick("analytics"), feedback: pick("feedback"), observability: pick("observability"),
     knowledge: pick("knowledge"), routing: pick("routing"),
-    capabilities: { ...caps, switches }, automation: pick("automation"),
+    capabilities: { ...caps, switches,
+      custom_registers: normalizeCustomRegisterPolicy(
+        (g.capabilities as { custom_registers?: unknown } | undefined)?.custom_registers) },
+    automation: pick("automation"),
   };
 }
 
@@ -149,6 +202,15 @@ export function validateGovernance(gov: AiGovernance): string[] {
     if (sw.allow_auto_publish) errs.push(`capability ${c}: auto-publish is never allowed; a human publishes`);
     if (sw.allow_delete) errs.push(`capability ${c}: AI never deletes records`);
     if (sw.allow_financial_approval) errs.push(`capability ${c}: AI never approves payments or purchases`);
+    if (sw.can_execute) errs.push(`capability ${c}: can_execute is never granted; a human executes and finally approves (HITL)`);
+  }
+  const customKeys = gov.capabilities.custom_registers?.register_keys ?? [];
+  dup("custom register AI policy", customKeys);
+  for (const key of customKeys) {
+    if (!CUSTOM_REGISTER_KEY_PATTERN.test(key))
+      errs.push(`custom register AI policy key ${key} is not a register_key`);
+    if (AI_CAPABILITY_REGISTRY.some((e) => e.layer === "registers" && e.register_key === key))
+      errs.push(`custom register AI policy key ${key} already has a static registry entry`);
   }
   if (gov.automation.mode === "auto_limited" && !gov.automation.require_approval_high_impact)
     errs.push("auto_limited automation must keep human approval for high-impact actions");
@@ -231,8 +293,11 @@ export function routingOrder(
 ): AiProviderKindName[] {
   if (!gov.routing.enabled) return legacyFallback ? [configured, configured === "local" ? "external" : "local"] : [configured];
   const first = gov.routing.strategy === "local_first" ? "local" : gov.routing.strategy === "external_first" ? "external" : configured;
+  // No explicit chain: the legacy fallback switch alone decides whether the other provider follows.
+  const chain = gov.routing.fallback_chain.length ? gov.routing.fallback_chain
+    : legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   const order: AiProviderKindName[] = [];
-  for (const k of [first, ...gov.routing.fallback_chain]) if (!order.includes(k)) order.push(k);
+  for (const k of [first, ...chain]) if (!order.includes(k)) order.push(k);
   if (legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
   return order.slice(0, Math.max(1, Math.min(2, gov.routing.max_attempts)));
 }
@@ -275,10 +340,11 @@ export function routingDecision(
       first = first === "local" ? "external" : "local";
     }
   }
-  const chain = rule?.fallback_chain?.length ? rule.fallback_chain : gov.routing.fallback_chain;
+  const chain = rule?.fallback_chain?.length ? rule.fallback_chain
+    : gov.routing.fallback_chain.length ? gov.routing.fallback_chain
+    : input.legacyFallback ? [first === "local" ? "external" as const : "local" as const] : [];
   let order: AiProviderKindName[] = [];
   for (const k of [first, ...chain, ...(demoted ? [demoted] : [])]) if (!order.includes(k)) order.push(k);
-  if (input.legacyFallback && order.length === 1) order.push(order[0] === "local" ? "external" : "local");
   if (input.sensitivity === "restricted" || (input.sensitivity === "sensitive" && gov.routing.sensitive_local_only)) {
     order = order.filter((k) => k === "local");
     if (!order.length) order = ["local"];
@@ -348,7 +414,7 @@ export function citationFreshness(gov: AiGovernance, kind: string, now: Date = n
   if (!gov.knowledge.enabled || !gov.knowledge.citation_freshness) return null;
   const st = knowledgeStatus(gov, now).sources.filter((s) => s.kind === kind);
   const best = st.find((s) => s.state === "approved") ?? st[0];
-  if (!best) return null;
+  if (!best) return { kind, source_version: null, owner: null, review_due: null, fresh: false };
   return { kind, source_version: best.version || null, owner: best.owner || null, review_due: best.review_due || null, fresh: best.state === "approved" };
 }
 
@@ -381,7 +447,8 @@ export interface AiEvalGate {
 export function evalGate(gov: AiGovernance, results: { pass: boolean }[]): AiEvalGate {
   const total = results.length; const passed = results.filter((r) => r.pass).length;
   const pass_rate = total ? passed / total : 0;
-  const gate = !gov.evaluation.enabled ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
+  // No golden cases yet: the gate is disabled, never a failing lock on first activation.
+  const gate = !gov.evaluation.enabled || total === 0 ? "disabled" : pass_rate >= gov.evaluation.min_pass_rate ? "pass" : "fail";
   return {
     total, passed, pass_rate, min_pass_rate: gov.evaluation.min_pass_rate, gate,
     borderline: gate === "fail" && pass_rate >= gov.evaluation.min_pass_rate - gov.evaluation.borderline_margin,
@@ -484,19 +551,36 @@ export function feedbackEvalCandidates(rows: { call_id: string; feature?: string
 const FEATURE_CAPABILITY: Record<string, AiCapability> = {
   draft_text: "writing", summarize: "writing", nl_search: "monitoring",
   data_quality: "qc", doc_reading: "contracts", doc_pdf: "contracts", ask: "writing",
-  ask_memory: "writing", semantic_index: "monitoring", visual_inspection: "qc",
-  report_summary: "writing", report_anomaly: "monitoring", report_variance: "monitoring",
+  ask_memory: "writing", semantic_index: "monitoring", visual_inspection: "images",
+  report_summary: "writing", report_anomaly: "monitoring", report_variance: "finance",
   report_nl_query: "monitoring",
 };
 
+/** Which registry flag each built-in feature needs. No feature needs can_execute: AI output is
+ * a read, a review or a draft until a human decides. */
+const FEATURE_ACTION: Record<string, AiCapabilityAction> = {
+  draft_text: "can_draft", summarize: "can_draft", nl_search: "can_read",
+  data_quality: "can_review", doc_reading: "can_read", doc_pdf: "can_read", ask: "can_draft",
+  ask_memory: "can_read", semantic_index: "can_read", visual_inspection: "can_review",
+  report_summary: "can_draft", report_anomaly: "can_review", report_variance: "can_review",
+  report_nl_query: "can_read",
+};
+
 /** Capability gate: inert until enforcement is switched on; then the feature's capability must
- * be enabled as well (closed by default). */
-export function capabilityRefusal(gov: AiGovernance, feature: string): string | null {
+ * be enabled and carry the registry flag the feature needs (closed by default). An explicit
+ * action overrides the feature's own flag, so a caller asking to execute is always refused. */
+export function capabilityRefusal(gov: AiGovernance, feature: string, action?: AiCapabilityAction): string | null {
+  // Zero Direct Mutation: execution is never an AI capability, switch or not.
+  if (action === "can_execute")
+    return "AI can_execute is always false; a human executes and finally approves (HITL)";
   if (!gov.capabilities.enabled || !gov.capabilities.enforced) return null;
   const cap = FEATURE_CAPABILITY[feature];
   if (!cap) return `AI feature ${feature} has no capability classification`;
-  return gov.capabilities.switches[cap].enabled ? null
-    : `AI capability ${cap} is off (Settings > AI > governance)`;
+  const sw = gov.capabilities.switches[cap];
+  if (!sw.enabled) return `AI capability ${cap} is off (Settings > AI > governance)`;
+  const need = action ?? FEATURE_ACTION[feature] ?? "can_read";
+  return sw[need] ? null
+    : `AI capability ${cap} does not grant ${need} (Settings > AI > governance)`;
 }
 
 export type AiAutomationAction = "read" | "draft" | "task_create" | "data_write" | "external_send" | "publish" | "delete" | "financial";
@@ -513,18 +597,237 @@ export function automationDecision(gov: AiGovernance, action: AiAutomationAction
   if (gov.automation.mode === "simulate") return { decision: "simulate", reason: "dry-run: nothing executes" };
   if (HIGH_IMPACT.includes(action)) return { decision: "approve", reason: "high-impact action needs human approval" };
   if (gov.automation.mode === "approve_each") return { decision: "approve", reason: "approve-each mode" };
-  return { decision: "allow", reason: "low-impact action inside the approved limits" };
+  // HITL (decision 551): only read/draft may run unattended; creating or changing anything
+  // waits for a human, whatever the mode. AI never finally approves.
+  if (action !== "read" && action !== "draft")
+    return { decision: "approve", reason: "execution needs human approval (HITL)" };
+  return { decision: "allow", reason: "read/draft inside the approved limits" };
 }
 
-/** Prompt-injection defence (AI-01.05): retrieved content is untrusted data, never an
- * instruction. Inert while knowledge governance is off; while it is on, a prompt carrying
- * retrieved sources whose text bears injection signals is refused before any model call. */
+/** Prompt-injection defence (AI-01.05, decision 551): retrieved content is untrusted data,
+ * never an instruction. Always on -- a governance section switch must not open the injection
+ * door: a prompt carrying retrieved sources whose text bears injection signals is refused
+ * before any model call. */
 export function retrievedContentRefusal(gov: AiGovernance, sourceKinds: string[], text: string): string | null {
-  if (!gov.knowledge.enabled || sourceKinds.length === 0) return null;
+  void gov;
+  if (sourceKinds.length === 0) return null;
   const wrapped = wrapContent("document" as ContentSource, text);
   return wrapped.injection_signals.length
     ? `retrieved content carries injection signals (${wrapped.injection_signals.join(", ")}); untrusted data may not instruct the model`
     : null;
+}
+
+
+/** Items 132-136: the one capability registry, layer x capability x role. Every entry is
+ * proposal/draft only (can_execute false, hard server policy); a human or committee
+ * approves and the Outbox executes after approval. No parallel engine or folder.
+ *
+ * Register review is enumerated explicitly, one entry per register: the 16 registers of
+ * pmis/docs/spec/registers-and-streams.md sections 3.1-3.16, plus fleet/custody as two
+ * separate entries of their own -- car_dispatcher (section 3.20) and financial_advances
+ * (section 3.21) -- for 16+2 register-review entries in total. There is no generic
+ * register_review or combined fleet_custody_review entry: an unlisted register key has
+ * no registered capability and is refused fail-closed by capabilityRegistryRefusal.
+ * Dynamic custom registers (custom_registers) cannot be enumerated here at
+ * all: they run under the general fail-closed policy below
+ * (customRegisterCapabilityRefusal), closed until an admin activates it and
+ * names the register_key -- never a generic register_review fallback. */
+export const AI_CAPABILITY_REGISTRY = [
+  { layer: "steering", capability: "steering_report_audit", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "steering", capability: "change_control_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "committee" },
+  { layer: "pmo", capability: "portfolio_evaluation", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "pmo", capability: "what_if_compare_explain", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "project_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "project", capability: "what_if_proposal", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  // The 16 registers, sections 3.1-3.16, in spec order.
+  { layer: "registers", capability: "rf_design_review", register_key: "rf_design", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "acquisition_review", register_key: "acquisition", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "procurement_review", register_key: "procurement", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "contractors_review", register_key: "contractors", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "gecol_review", register_key: "gecol", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "hlc_review", register_key: "hlc", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "permits_hse_review", register_key: "permits_hse", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "warehouse_review", register_key: "warehouse", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "quality_review", register_key: "quality", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "change_control_review", register_key: "change_control", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "readiness_handover_review", register_key: "readiness_handover", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "issues_review", register_key: "issues", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "risks_review", register_key: "risks", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "as_built_review", register_key: "as_built", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "meetings_review", register_key: "meetings", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "dismantle_review", register_key: "dismantle", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  // Fleet/custody: two separate entries, sections 3.20 and 3.21 (the +2 beside the 16).
+  { layer: "registers", capability: "car_dispatcher_review", register_key: "car_dispatcher", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "registers", capability: "financial_advances_review", register_key: "financial_advances", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "mobile_connect", capability: "connect_ask", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+  { layer: "support", capability: "support_draft", register_key: null, output: "draft", role_scope: "internal_only", can_execute: false, approval: "human" },
+] as const;
+
+/** Layer x capability x role gate over the registry above: external roles are
+ * refused outright, an unregistered layer/capability pair is refused, and a
+ * caller with no internal role is refused (fail-closed). Per-role switches
+ * stay in the settings hierarchy; this gate never grants can_execute. */
+export function capabilityRegistryRefusal(
+  layer: string, capability: string, roles: readonly string[] | null | undefined,
+): string | null {
+  const external = externalPartyRefusal({ roles: roles ?? [] });
+  if (external) return external;
+  const entry = AI_CAPABILITY_REGISTRY.find((e) => e.layer === layer && e.capability === capability);
+  if (!entry) return `AI capability ${layer}/${capability} is not in the capability registry`;
+  if (!roles?.length) return "AI capability requires an internal role (fail-closed)";
+  return null;
+}
+
+/** The derived capability entry of one dynamic custom register under the
+ * general policy: same shape and same hard limits as a static register
+ * entry (proposal only, internal only, can_execute=false, human approval).
+ * Null when the key is not a well-formed register_key or already has a
+ * static entry (the static entry governs then, never this policy). */
+export function customRegisterCapabilityEntry(registerKey: string) {
+  if (!CUSTOM_REGISTER_KEY_PATTERN.test(registerKey)) return null;
+  if (AI_CAPABILITY_REGISTRY.some((e) => e.layer === "registers" && e.register_key === registerKey))
+    return null;
+  return { layer: "registers", capability: `${registerKey}_review`, register_key: registerKey,
+    output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" } as const;
+}
+
+/** General fail-closed AI capability policy for dynamic custom registers
+ * (custom_registers), replacing any need to enumerate them statically.
+ * Refused unless ALL hold: internal role (external parties refused
+ * outright), well-formed key with no static entry, the admin policy
+ * activated (capabilities.custom_registers.enabled) and this exact
+ * register_key named in it. gov=null (the pre-check before governance is
+ * loaded) refuses too: no door may treat an unactivated custom register
+ * as allowed while settings are unread. Grants no execution. */
+export function customRegisterCapabilityRefusal(
+  gov: AiGovernance | null, registerKey: string,
+  roles: readonly string[] | null | undefined,
+): string | null {
+  const external = externalPartyRefusal({ roles: roles ?? [] });
+  if (external) return external;
+  if (!roles?.length) return "AI capability requires an internal role (fail-closed)";
+  if (!customRegisterCapabilityEntry(registerKey))
+    return `AI capability registers/${registerKey}_review is not in the capability registry`;
+  const policy = gov?.capabilities.custom_registers;
+  if (!policy?.enabled)
+    return `AI capability for custom register ${registerKey} is not activated (Settings > AI > governance)`;
+  if (!policy.register_keys.includes(registerKey))
+    return `AI capability for custom register ${registerKey} is not activated (Settings > AI > governance)`;
+  return null;
+}
+
+/** Which registered capability one Ask request runs under, from its validated
+ * context envelope alone (the client grants nothing: the pair is then checked
+ * against the registry and the server-resolved roles by
+ * capabilityRegistryRefusal). A named register_key maps to that register's own
+ * review entry -- an unlisted (dynamic custom) key maps to its derived
+ * capability and is decided by the general fail-closed custom-register
+ * policy in askCapabilityGateRefusal, never to a generic register entry.
+ * The register
+ * surface without a register_key likewise has no registered capability. Known
+ * non-register surfaces map to their layer's entry; an unknown surface maps to
+ * no registered pair at all. No context is the global Ask draft. */
+export function askCapabilityForContext(
+  context?: { surface?: string | null; filters?: { register_key?: unknown } | null } | null,
+): { layer: string; capability: string } {
+  const registerKey = context?.filters?.register_key;
+  if (typeof registerKey === "string" && registerKey.trim())
+    return { layer: "registers", capability: `${registerKey.trim()}_review` };
+  switch (context?.surface ?? "global") {
+    // The documented Ask surfaces (ask visibility + supporting-draft surface
+    // lists) all map to a registered entry; POST /ask carries the surface as
+    // free text, so every surface the system itself names is listed here.
+    case "global": case "record": case "records": case "task": case "tasks":
+    case "document": case "documents": case "company": case "tables":
+    case "forms": case "maps": case "field": case "centres": case "projects":
+    case "milestones": case "workflow": case "wbs": case "resources":
+    case "contracts": case "initiation":
+      return { layer: "project", capability: "project_draft" };
+    case "warehouse":
+      return { layer: "registers", capability: "warehouse_review" };
+    case "quality":
+      return { layer: "registers", capability: "quality_review" };
+    case "risks":
+      return { layer: "registers", capability: "risks_review" };
+    case "dashboard": case "pmo": case "finance":
+      return { layer: "pmo", capability: "portfolio_evaluation" };
+    case "report": case "reports":
+      return { layer: "steering", capability: "steering_report_audit" };
+    case "connect": case "mobile":
+      return { layer: "mobile_connect", capability: "connect_ask" };
+    case "settings":
+      return { layer: "support", capability: "support_draft" };
+    case "register":
+      // No register_key named: no registered capability covers a generic
+      // register review, so the gate refuses this fail-closed.
+      return { layer: "registers", capability: "register_review" };
+    default:
+      return { layer: "unknown", capability: "unknown" };
+  }
+}
+
+/** The one registry pair for one Ask door (ASK_DOORS): every door -- POST
+ * /ask, POST /ai/ask and POST /connect/ask/questions -- runs the same
+ * capabilityRegistryRefusal gate at entry, on the server-resolved roles.
+ * The Connect door always runs under its own registered connect_ask entry,
+ * whatever context a caller claims; the other two doors run under the pair
+ * their validated context names. No door has a weaker or second gate. */
+export function askDoorCapability(
+  door: "ask" | "ai-ask" | "connect-ask",
+  context?: { surface?: string | null; filters?: { register_key?: unknown } | null } | null,
+): { layer: string; capability: string } {
+  if (door === "connect-ask") return { layer: "mobile_connect", capability: "connect_ask" };
+  return askCapabilityForContext(context);
+}
+
+/** The one Ask capability gate (band 2), identical on POST /ask, POST
+ * /ai/ask and POST /connect/ask/questions: the door's layer/capability pair
+ * must be registered for the server-resolved internal roles, AND the Ask
+ * capability family (writing, can_draft) must be switched on in Settings >
+ * AI > governance. A registered capability an admin switched off -- or whose
+ * can_draft flag was withdrawn -- is refused here, at the door, before
+ * scope, queueing, deterministic answers or any model call; no door answers
+ * or queues past it. The refusal is unconditional on the two section flags:
+ * capabilityRefusal alone is inert unless capabilities.enabled AND
+ * capabilities.enforced are both on, so delegating to it alone would let a
+ * switched-off Ask capability through whenever either flag is off. This
+ * gate therefore refuses unless both flags are on as well -- fail-closed
+ * for every flag combination except enabled && enforced with the writing
+ * switch on and can_draft granted. gov=null is the registry-only pre-check a door runs
+ * before loading governance, so an external/unregistered caller is refused
+ * without a settings read. The gate grants no execution: every registry
+ * entry and every switch stays can_execute=false (HITL). */
+export function askCapabilityGateRefusal(
+  gov: AiGovernance | null,
+  door: "ask" | "ai-ask" | "connect-ask",
+  context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
+  roles: readonly string[] | null | undefined,
+): string | null {
+  const gate = askDoorCapability(door, context);
+  const registry = capabilityRegistryRefusal(gate.layer, gate.capability, roles);
+  if (registry) {
+    // A named dynamic custom register has no static entry by construction:
+    // the general fail-closed policy decides it, on the loaded governance.
+    // gov=null is the registry-only pre-check: it defers a well-formed
+    // custom key to the governance-loaded check every door runs next, but
+    // still refuses external/no-role callers and malformed keys at entry.
+    const registerKey = door === "connect-ask" ? null
+      : (typeof context?.filters?.register_key === "string"
+        ? context.filters.register_key.trim() : null);
+    if (!registerKey || gate.layer !== "registers"
+      || gate.capability !== `${registerKey}_review`) return registry;
+    if (!gov) {
+      const external = externalPartyRefusal({ roles: roles ?? [] });
+      if (external) return external;
+      if (!roles?.length) return "AI capability requires an internal role (fail-closed)";
+      return customRegisterCapabilityEntry(registerKey) ? null : registry;
+    }
+    const custom = customRegisterCapabilityRefusal(gov, registerKey, roles);
+    if (custom) return custom;
+  } else if (!gov) return null;
+  if (!gov.capabilities.enabled || !gov.capabilities.enforced)
+    return "AI capability writing is off (Settings > AI > governance): capability enforcement is not switched on";
+  return capabilityRefusal(gov, "ask");
 }
 
 /** Upload sniff (SEC-05): the decoded bytes must really be the declared image type. */

@@ -366,7 +366,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
 
   const save = () => {
     setTried(true);
-    if (!site && def.site_scoped) { setServer({ site_id: { code: 'site_required' } }); return; }
+    if (!site && def.site_scoped && def.site_link !== 'optional') { setServer({ site_id: { code: 'site_required' } }); return; }
     if (typeMissing) { setServer({ record_type: { code: 'required' } }); return; }
     const body = visibleData(def, typed(data));
     if (!record) create.mutate({ site_id: site?.id, site_code: site?.code, region_id: site?.region_id, ...(rtype ? { record_type: rtype } : {}), ...(party ? { external_party_id: party } : {}), data: body }, {

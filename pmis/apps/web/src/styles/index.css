@@ -88,9 +88,11 @@
   --color-warn: var(--waitInk);
 
   --font-sans: var(--font);
-  /* N-015: IBM Plex Sans Arabic ships 400 and 700 only. font-medium and font-semibold therefore
-     name the weights the browser really draws (the nearest face), so no weight is
-     faked and no 500/600 file is loaded. */
+  /* N-015 + 148: IBM Plex Sans Arabic local faces are 400/600/700 (fonts.css) and the
+     Latin face is variable 400-700; there is no Arabic 500 face. font-medium is
+     therefore 400 on purpose: it names the real regular face in both scripts instead
+     of letting Latin draw a true 500 that Arabic cannot match, and no weight is faked.
+     Emphasis is font-semibold (the real 600 face) or bold 700. */
   --font-weight-medium: 400;
   --font-weight-semibold: 600;
 
@@ -109,10 +111,10 @@
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
   --shadow-pop: var(--shadow-pop);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-  --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  --shadow-xl: var(--shadow-v3-xl);
+  --shadow-2xl: var(--shadow-v3-2xl);
   --blur-sm: 4px;
-  --drop-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --drop-shadow-sm: var(--drop-shadow-v3-sm);
 
   /* v3 text scale inlined: tokens.css --text-* are the fixed-pixel design scale
      (scaled by the appearance profiles), which the rem utilities never read. */
@@ -259,42 +261,46 @@
 
 /* F6/F13 (owner decisions 2026-11-15): the dashboard sheet prints on A4 landscape */
 @page { size: A4 landscape; margin: 10mm; }
+/* 148: these print rules are unlayered, so they already beat Tailwind's layered
+   utilities and components without the important flag. The flag stays only where
+   the target set is arbitrary content that may carry its own inline style: the
+   visibility isolation pairs and the site page's children. */
 @media print {
   /* N-088: one Dashboard card printed alone (the card carries data-print-card while the Print dialog is open) */
   html[data-printing-card] body * { visibility: hidden !important; }
   html[data-printing-card] [data-print-card], html[data-printing-card] [data-print-card] * { visibility: visible !important; }
   html[data-printing-card] [data-print-card] { position: absolute; inset-inline-start: 0; top: 0; width: 100%; box-shadow: none; }
-  [data-print-filter] { margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 1px solid #999; font-size: 10pt; }
-  [data-print-note] { margin-top: 3mm; padding-top: 2mm; border-top: 1px solid #999; font-size: 10pt; white-space: pre-wrap; }
-  body { background: #fff !important; }
+  [data-print-filter] { margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 1px solid var(--print-line); font-size: 10pt; }
+  [data-print-note] { margin-top: 3mm; padding-top: 2mm; border-top: 1px solid var(--print-line); font-size: 10pt; white-space: pre-wrap; }
+  body { background: var(--print-paper); }
   [data-testid="page-dashboard"] { font-size: 10pt; }
   /* 0824 (0.15.803): the assignment letter prints alone — the sheet shows, everything else hides (the print action sets data-print-letter on the body) */
   body[data-print-letter='1'] * { visibility: hidden !important; }
   body[data-print-letter='1'] [data-letter-sheet='1'], body[data-print-letter='1'] [data-letter-sheet='1'] * { visibility: visible !important; }
-  body[data-print-letter='1'] [data-letter-sheet='1'] { position: absolute !important; inset-inline-start: 0; top: 0; width: 100%; display: block !important; }
+  body[data-print-letter='1'] [data-letter-sheet='1'] { position: absolute; inset-inline-start: 0; top: 0; width: 100%; display: block; }
   /* item 13 (0.15.733): the site page prints as its one-page site sheet — the sheet shows, everything else hides */
   [data-testid="page-site"] > *:not([data-sheet='1']) { display: none !important; }
-  body:has([data-sheet='1']) [data-testid='sidebar'], body:has([data-sheet='1']) header { display: none !important; }
-  body:has([data-sheet='1']) main { padding: 0 !important; }
+  body:has([data-sheet='1']) [data-testid='sidebar'], body:has([data-sheet='1']) header { display: none; }
+  body:has([data-sheet='1']) main { padding: 0; }
 }
-.trip-letter { color: #111; font-size: 11pt; line-height: 1.4; }
+.trip-letter { color: var(--print-ink); font-size: 11pt; line-height: 1.4; }
 .trip-letter h1 { font-size: 16pt; font-weight: 700; margin: 0 0 4mm; text-align: center; }
 .trip-letter dl { display: grid; grid-template-columns: 50mm 1fr; column-gap: 4mm; row-gap: 1.6mm; margin: 0 0 4mm; }
 .trip-letter .trip-letter-row { display: contents; }
-.trip-letter dt { color: #444; }
+.trip-letter dt { color: var(--print-ink-3); }
 .trip-letter dd { margin: 0; }
 .trip-letter .trip-letter-body { margin: 0 0 5mm; }
-.trip-letter .trip-letter-fill { border-bottom: 1px solid #666; min-height: 6mm; }
-.trip-letter .trip-letter-footer { margin-top: 8mm; padding-top: 1.5mm; border-top: 1px solid #999; font-size: 8.5pt; color: #444; }
-.site-sheet { color: #111; font-size: 10pt; line-height: 1.35; }
+.trip-letter .trip-letter-fill { border-bottom: 1px solid var(--print-line-3); min-height: 6mm; }
+.trip-letter .trip-letter-footer { margin-top: 8mm; padding-top: 1.5mm; border-top: 1px solid var(--print-line); font-size: 8.5pt; color: var(--print-ink-3); }
+.site-sheet { color: var(--print-ink); font-size: 10pt; line-height: 1.35; }
 .site-sheet h1 { font-size: 15pt; font-weight: 700; margin: 0 0 1mm; }
 .site-sheet .site-sheet-name { font-size: 12pt; margin: 0 0 2mm; }
-.site-sheet h2 { font-size: 11pt; font-weight: 700; margin: 3.5mm 0 1.5mm; border-bottom: 1px solid #999; padding-bottom: .5mm; }
+.site-sheet h2 { font-size: 11pt; font-weight: 700; margin: 3.5mm 0 1.5mm; border-bottom: 1px solid var(--print-line); padding-bottom: .5mm; }
 .site-sheet dl { display: grid; grid-template-columns: 40mm 1fr; column-gap: 4mm; row-gap: .8mm; margin: 0; }
 .site-sheet .site-sheet-row { display: contents; }
-.site-sheet dt { color: #444; }
+.site-sheet dt { color: var(--print-ink-3); }
 .site-sheet dd { margin: 0; }
-.site-sheet .site-sheet-footer { margin-top: 5mm; padding-top: 1.5mm; border-top: 1px solid #999; font-size: 8.5pt; color: #444; }
+.site-sheet .site-sheet-footer { margin-top: 5mm; padding-top: 1.5mm; border-top: 1px solid var(--print-line); font-size: 8.5pt; color: var(--print-ink-3); }
 
 /* 0185 (owner request 2026-11-26): the signed-out pages — a calm telecom backdrop, soft entry motion and the announcement.
    Motion runs only when the admin switch is on (data-anim='1') AND the visitor allows motion (prefers-reduced-motion: no-preference). */
@@ -307,7 +313,7 @@
 .auth-backdrop .hub{fill:currentColor}
 .auth-backdrop .link{stroke:currentColor;stroke-width:1.2;fill:none;stroke-dasharray:5 7;opacity:.55}
 .auth-backdrop .wave{stroke:currentColor;stroke-width:1.4;fill:none;opacity:.45}
-.auth-brand-art svg{color:rgba(255,255,255,.28)}
+.auth-brand-art svg{color:var(--auth-brand-art)}
 .auth-brand-art .node{fill:transparent;stroke:currentColor}
 .auth-brand-art .hub{fill:currentColor}
 .auth-brand-art .link{stroke:currentColor;stroke-dasharray:5 7;fill:none;opacity:.55}
@@ -345,28 +351,28 @@
 @page rpt-portrait { size: A4 portrait; margin: 12mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; } }
 @page rpt-landscape { size: A4 landscape; margin: 10mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 9pt; } }
 @media print {
-  [data-testid='sidebar'], header.sticky, [data-testid='hybrid-banner'] { display: none !important; }
-  main { padding: 0 !important; }
+  [data-testid='sidebar'], header.sticky, [data-testid='hybrid-banner'] { display: none; }
+  main { padding: 0; }
   .print-sheet[data-orientation='portrait'] { page: rpt-portrait; }
   .print-sheet[data-orientation='landscape'] { page: rpt-landscape; }
   .print-only { display: block; }
-  .print-head { border-bottom: 1.5pt solid #000; margin-bottom: 6mm; padding-bottom: 3mm; }
-  .print-brand { font-size: 9pt; color: #444; }
+  .print-head { border-bottom: 1.5pt solid var(--print-black); margin-bottom: 6mm; padding-bottom: 3mm; }
+  .print-brand { font-size: 9pt; color: var(--print-ink-3); }
   .print-title { font-size: 16pt; font-weight: 700; }
-  .print-filters, .print-meta { font-size: 9pt; color: #333; }
-  .print-foot { margin-top: 6mm; border-top: .5pt solid #888; padding-top: 2mm; font-size: 8pt; color: #555; }
+  .print-filters, .print-meta { font-size: 9pt; color: var(--print-ink-2); }
+  .print-foot { margin-top: 6mm; border-top: .5pt solid var(--print-line-2); padding-top: 2mm; font-size: 8pt; color: var(--print-ink-4); }
   .print-sheet table { width: 100%; border-collapse: collapse; font-size: 9pt; }
   .print-sheet thead { display: table-header-group; }
   .print-sheet tr { break-inside: avoid; }
-  .print-sheet th, .print-sheet td { border: .5pt solid #999; padding: 1mm 2mm; }
-  .print-sheet .btn, .print-sheet button { display: none !important; }
+  .print-sheet th, .print-sheet td { border: .5pt solid var(--print-line); padding: 1mm 2mm; }
+  .print-sheet .btn, .print-sheet button { display: none; }
 }
 /* QR sheet of a site: when its dialog is open, printing shows only the sheet */
 @media print {
-  body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none !important; }
-  body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] { position: static !important; width: auto !important; border: 0 !important; box-shadow: none !important; background: #fff !important; }
-  body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none !important; }
-  body:has([data-qr-sheet]) [data-qr-sheet] { border: 0 !important; justify-content: center; padding-top: 20mm; }
+  body:has([data-qr-sheet]) #root, body:has([data-qr-sheet]) [data-qr-overlay] { display: none; }
+  body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] { position: static; width: auto; border: 0; box-shadow: none; background: var(--print-paper); }
+  body:has([data-qr-sheet]) [data-testid='site-qr-dialog'] > :not([data-qr-sheet]) { display: none; }
+  body:has([data-qr-sheet]) [data-qr-sheet] { border: 0; justify-content: center; padding-top: 20mm; }
 }
 /* 0828: the background images of the sign-in page */
 .auth-bg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .9s ease,transform .9s ease}
@@ -528,7 +534,7 @@ table th[data-col='rowno'],table td[data-col='rowno']{min-width:0}
 .ui-segmented{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:var(--ui-border-width) solid var(--line);border-radius:var(--radius-4);background:var(--card2)}
 .ui-segment{display:inline-flex;align-items:center;gap:6px;padding-block:var(--ui-segment-pad-block);padding-inline:12px;border:0;border-radius:var(--radius-3);background:transparent;color:var(--mute);font:inherit;font-size:var(--text-sm);font-weight:var(--ui-font-weight-semibold);cursor:pointer;transition:background var(--ui-motion-fast) var(--ui-motion-ease),color var(--ui-motion-fast) var(--ui-motion-ease)}
 .ui-segment:hover:not(:disabled){color:var(--ink)}
-.ui-segment[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow-sm,0 1px 2px rgb(0 0 0/.08))}
+.ui-segment[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:var(--shadow-sm)}
 .ui-segment:disabled{opacity:.5;cursor:not-allowed}
 .ui-segmented[data-size=sm] .ui-segment{padding-inline:8px;font-size:var(--text-xs)}
 .ui-icon-button{padding-inline:8px;min-height:var(--ui-control-h-sm)}
