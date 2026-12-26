@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { PMO14_BENEFITS_DEFAULTS, PMO14_READINESS_DEFAULTS } from "../src/pmo14/pmo14-defaults";
 
 const read = (p: string) => readFileSync(resolve(__dirname, p), "utf8");
-const mig = read("../prisma/migrations/999990_security_rls_cursor_portal_matrix/migration.sql");
-const mirror = read("../../../db/sql/999990_security_rls_cursor_portal_matrix.sql");
+const mig = read("../prisma/migrations/999987_security_rls_cursor_portal_matrix/migration.sql");
+const mirror = read("../../../db/sql/999987_security_rls_cursor_portal_matrix.sql");
 
 describe("items 2/5/6/8/10 security carrier", () => {
   it("item 5: both pmo14 surfaces ship OFF from the one unified defaults owner", () => {

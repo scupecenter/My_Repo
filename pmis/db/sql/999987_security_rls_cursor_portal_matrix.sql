@@ -1,4 +1,4 @@
--- 999990_security_rls_cursor_portal_matrix (items 2/5/6/8/10, one security PR).
+-- 999987_security_rls_cursor_portal_matrix (items 2/5/6/8/10, one security PR).
 -- Item 8: every app-readable USING (true) SELECT/ALL policy (102 tables at audit;
 -- definer-only policies excluded by name) is replaced, in place, by an
 -- actor-or-signed-job predicate: the app role reads nothing without an
@@ -8,7 +8,11 @@
 -- the end and by tools/check-rls.mjs refusing any new USING(true) read policy.
 -- Item 6: project_register_links cursor pagination door (same visibility as
 -- project_register_links_json: module view + project membership/admin).
--- Mirror: db/sql/999990_security_rls_cursor_portal_matrix.sql (byte-identical).
+-- Mirror: db/sql/999987_security_rls_cursor_portal_matrix.sql (byte-identical).
+-- Renumbered 999990 -> 999987: 999990 is owned by #4464
+-- (governance_duplication_closure); one number, one owner. 999987 verified
+-- free on main, in this registry and among the open O&M/Programs/security
+-- carriers; sorts after 999945 and before 999988/999989/999990.
 DO $$
 DECLARE
   p record;

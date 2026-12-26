@@ -182,13 +182,13 @@ if (publicPolicyOffenders.length) {
   console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
 }
 
-// Item 8: no new app-readable USING (true) read policy. Migration 999990 replaced the
+// Item 8: no new app-readable USING (true) read policy. Migration 999987 replaced the
 // historical 102 with an actor-or-signed-job predicate; a definer-only policy (name or
 // TO clause naming only definer roles) is the one exemption.
 const trueReadOffenders = [];
 for (const dir of dirs) {
   const num = Number.parseInt(dir, 10);
-  if (!(num >= 999990)) continue;
+  if (!(num >= 999987)) continue;
   let sql;
   try { sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8')); } catch { continue; }
   for (const stmt of sql.split(';')) {
@@ -204,7 +204,7 @@ for (const dir of dirs) {
 if (trueReadOffenders.length) {
   console.error(`RLS classification: ${trueReadOffenders.length} new USING (true) read polic(ies):`);
   for (const o of trueReadOffenders) console.error(`  - ${o}`);
-  console.error('Scope the predicate to the actor/job (app.user_id / app.job_name) as migration 999990 does; definer-only policies name definer in the policy name.');
+  console.error('Scope the predicate to the actor/job (app.user_id / app.job_name) as migration 999987 does; definer-only policies name definer in the policy name.');
 }
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
