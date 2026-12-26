@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
@@ -47,7 +47,9 @@ async function setup(costImpact: number) {
   await db.query(
     `INSERT INTO steering_committee_members (committee_id, user_id, role) VALUES ($1, $2, 'chair')`,
     [committee, chair]);
-  const siteId = randomUUID();
+  const site = await makeSite(db, 5, { prefix: 'CC' });
+  const siteId = site.id;
+  await db.query(`UPDATE sites SET project_id = $1 WHERE id = $2`, [proj, siteId]);
   const baseline = (await db.query(
     `INSERT INTO baseline_versions (version, label, status, project_id, approved_by, approved_at)
      VALUES ((SELECT coalesce(max(version), 0) + 1 FROM baseline_versions), $1, 'approved', $2, $3, now())
