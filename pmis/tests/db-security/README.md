@@ -64,8 +64,9 @@ database, runs the cases and reports.
 | `cases/E12_library.sql` | The Library menu, Forms and Archive (migration 0151, W5, contract 0.15.70): `sham_app` reading the file or the data of a generated document, writing a form template, a generated document or the setting `library.archive` directly (also as the System Admin); Alice and a users-and-groups delegate saving or approving a form template (also with a forged all-regions setting); a template with a script, and the deny-list behind the API allow-list against `<svg/onload>`, an encoded `javascript:` scheme, `srcdoc`, `@import`, a `data:text/html` image, `expression`, `link` and `form` (LIB-19); Alice generating for a task she does not hold at L1 and has no "Documents: generate" right for, or for a Region B site with a forged all-regions setting; attaching a file to a document someone else generated, or twice; downloading a Region B document; voiding a document she may not generate; changing the Archive setting; calling the internal helpers; a positive control; the shape of the 18 new functions (SECURITY DEFINER, owner, search_path, PUBLIC revoked, sham_app on the doors only). |
 | `cases/F5_grants_rls_inventory.sql` | Grants and RLS inventory (security review 2026-11-26, test only, no behaviour change): every public table has RLS or is in an explicit exemption list (and a listed table that gains RLS or is dropped fails, so the list cannot rot); `sham_app` holds no TRUNCATE, REFERENCES or TRIGGER anywhere; the account tables (`local_credentials`, `user_totp`, `user_recovery_codes`, `auth_pending`, the two change-request tables, `sham_context_keys`) have no RLS and no grant at all, at table or column level; the tables `sham_app` may write at table level are an explicit allowlist, every one has RLS (but the two register lock tables), and column-level write grants exist on four reviewed tables only. A new table without RLS, or a new write grant, fails until it is reviewed and listed in the case. |
 | `cases/F5_grants_rls_inventory.sql` | Grants and RLS inventory (security review 2026-11-26, test only, no behaviour change): every public table has RLS or is in an explicit exemption list (and a listed table that gains RLS or is dropped fails, so the list cannot rot); `sham_app` holds no TRUNCATE, REFERENCES or TRIGGER anywhere; the account tables (`local_credentials`, `user_totp`, `user_recovery_codes`, `auth_pending`, the two change-request tables, `pmis_context_keys`) have no RLS and no grant at all, at table or column level; the tables `sham_app` may write at table level are an explicit allowlist, every one has RLS (but the two register lock tables), and column-level write grants exist on four reviewed tables only. A new table without RLS, or a new write grant, fails until it is reviewed and listed in the case. |
-| `cases/F6_alias_owner_inventory.sql` | Alias owner inventory (#3490 CI fix, migration 9403, test only): no public function owned by a pmis_* alias (RL-ALIAS-01), every table right an alias holds is also held by its sham_* role (RL-ALIAS-02), no function body still names a quoted pmis_* owner role (RL-ALIAS-03), and the sweep function is not callable by the application role (RL-ALIAS-04). |
+| `cases/F6_alias_owner_inventory.sql` | Alias owner inventory (#3490 CI fix, migration 9403, test only): no public function owned by a pmis_* alias (RL-ALIAS-01), every table right an alias holds is also held by its sham_* role (RL-ALIAS-02), no function body still names a quoted pmis_* owner role (RL-ALIAS-03), the sweep function is not callable by the application role (RL-ALIAS-04), and the intake and field-form tables take no direct INSERT, UPDATE, DELETE or TRUNCATE from `sham_app` or `pmis_app` (RL-INV-13). |
 | `cases/F7_ai_saved_answers.sql` | Saved AI answers (migration 9589, contract 0.15.9589): the System Admin and a plain user reading, inserting, updating or deleting `ai_saved_answers` directly (refused; the table is definer-only). |
+| `cases/G7_definer_doors_close.sql` | Definer doors close (ARCH46-28, migration 9999991): no SECURITY DEFINER function in `public` is EXECUTE-able by PUBLIC (DEF-CLOSE-01), and a bare application session with no signed context is refused by the patched doors — signed tier (`outbound_claim`, `mail_claim`, `rl_hit`, `support_emit`, `integration_outbox_enqueue`) and user tier (`comment_react`, `comment_thread_action`). |
 | `cases/G4_ext_setting.sql` | External integrations (migration 4296): `ext_setting_for` (the encrypted secret) refused with no context, with another job name and for a person without the integration write right; allowed for the signed job `ext_verify` (`\ctx JOB job=ext_verify`) and the System Admin; the table itself unreadable. |
 | `cases/G5_ext_public_doors.sql` | The public SCIM, e-sign-callback and inbound-sync doors (migration 4296): refused without the signed job, refused under another job, and past the gate as `scim_inbound` / `esign_callback` / `sync_inbound` (the integration-off refusal proves the gate passed). |
 | `cases/G6_github_inbound.sql` | The public GitHub webhook doors (9398/9399 over 4263): refused without the signed job, refused under another job, and past the gate as `github_webhook` / `github_webhook_lookup`. |
@@ -176,13 +177,35 @@ These are reported to tech-lead. The suite does not change the migrations.
 
 ## CI
 
-Run it against a PostgreSQL 16 service, with the superuser and the application role provided as secrets, then run:
+The `db-security` job in `.github/workflows/ci.yml` runs this suite on every PR
+to `main` and every push to `main`, against a PostgreSQL 16 service container,
+with the superuser and the application role as CI-only test values (the same
+values as the `api` job; no secrets). The job creates the `sham_app` login role and the `pmis_app` NOLOGIN
+role first — no migration creates them — then runs:
 
 ```bash
 node tests/db-security/run.mjs
 ```
 
-The job must fail on exit code 1 and on exit code 2. Keep `results/last-run.json` as a build artifact.
+`results/last-run.json` is kept as a build artifact (`db-security-last-run`,
+14 days). The job must fail on exit code 1 and on exit code 2.
+
+### Blocking (ARCH46-28, item 41)
+
+The job is **blocking**: it has no `continue-on-error`, so a failing suite
+fails the workflow. Migration 9999991 closes the definer-door and PUBLIC
+EXECUTE debt that kept it report-only; a new ungated writing definer, a new
+PUBLIC definer, or a db-security failure now fails CI instead of being
+reported.
+
+Locally, run it the same way against a PostgreSQL 16 container (the
+defaults are container-only test credentials; override them through the
+`SHAM_SECSUITE_*` environment variables documented at the top of
+`run.mjs`):
+
+```bash
+node tests/db-security/run.mjs
+```
 
 ## Other cases in `cases/`
 

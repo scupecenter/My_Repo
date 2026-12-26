@@ -103,6 +103,7 @@ function parseCases(file) {
   for (const line of lines) {
     const start = line.match(/^--\s*@case\s+(\S+)\s*$/);
     if (start) {
+      if (cur) throw new Error(`case ${cur.id} in ${cur.file} has no @end before case ${start[1]}`);
       cur = { id: start[1], file: file.split('/').pop(), title: '', category: '', actor: null, region: null, expect: null, body: [] };
       continue;
     }
@@ -128,6 +129,7 @@ function parseCases(file) {
     }
     cur.body.push(line);
   }
+  if (cur) throw new Error(`case ${cur.id} in ${cur.file} has no @end`);
   return cases;
 }
 

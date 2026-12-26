@@ -18,7 +18,8 @@
 //     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
 //     (dynamicTableRenames: the block's `pat` constant plus the plain rules of its map function), e.g. 7500_generic_register_names.
 // Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count. New rule 2 findings
-// are warnings until the open-PR backlog is triaged; pass --strict to fail on them too. Remove a line
+// BLOCK (ARCH46-28: the baseline function debt is closed by migration 9999991; --strict is accepted for compatibility
+// and means the same). Remove a line
 // from the baseline when you fix it (stale lines are reported, not failed). Run: node tools/checks/check-db-grants.mjs
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -92,7 +93,7 @@ for (const t of allow) if (!narrowed.has(t)) findings.push(`table:${t}`);
 
 // Rule 2: writing SECURITY DEFINER functions with no caller check (latest definition of each name wins).
 const CALLER_CHECK =
-  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(?:_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_is_participant|[a-z0-9_]+_actor|[a-z0-9_]+_need_[a-z0-9_]+|[a-z0-9_]+_assert_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
+  /\b(app_actor|app_ctx|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(?:_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_is_participant|[a-z0-9_]+_actor|[a-z0-9_]+_need_[a-z0-9_]+|[a-z0-9_]+_assert_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
 const WRITES = /\b(INSERT\s+INTO|UPDATE\s+[\w.]+\s+(?:\w+\s+)?SET|DELETE\s+FROM)\b/i;
 const tables = new Set();
 const fns = new Map(); // name -> { definer, writes, checked, searchPath, migration }
@@ -141,7 +142,7 @@ for (const dir of dirs) {
       // trigger functions run on the writer's statement, not by a direct call
       definer: /SECURITY\s+DEFINER/i.test(header + tail) && !/RETURNS\s+(?:event_)?trigger\b/i.test(header),
       writes: WRITES.test(body),
-      checked: CALLER_CHECK.test(body) || /--\s*grant-gate:\s*\S/.test(bodyRaw),
+      checked: CALLER_CHECK.test(body) || /current_setting\(\s*'app\.user_id'/.test(body) || /--\s*grant-gate:\s*\S/.test(bodyRaw),
       searchPath: /SET\s+search_path/i.test(header + tail),
       migration: dir,
     });
@@ -181,10 +182,8 @@ for (const dir of dirs) {
 const fresh = findings.filter((f) => !baseline.has(f));
 const stale = [...baseline].filter((b) => !findings.includes(b));
 if (stale.length) console.log(`db grants: ${stale.length} baseline line(s) are fixed now; remove them: ${stale.join(', ')}`);
-const strict = process.argv.includes('--strict');
-const blocking = fresh.filter((f) => strict || !f.startsWith('function:'));
-for (const f of fresh.filter((x) => !blocking.includes(x)))
-  console.log(`::warning title=db grants::${f} (migration ${fns.get(f.slice(9)).migration}): SECURITY DEFINER, writes data, no caller check in its body. Check app_actor() or a right/region helper, or mark a reviewed internal function with "-- grant-gate: <reason>".`);
+// ARCH46-28: every fresh finding blocks, rule 2 included. --strict stays accepted (CI passes it) and is a no-op.
+const blocking = fresh;
 if (blocking.length) {
   console.error(`db grants: ${blocking.length} new finding(s):`);
   for (const f of blocking) {
@@ -201,4 +200,4 @@ if (blocking.length) {
   }
   process.exit(1);
 }
-console.log(`db grants: ${allow.size} allow-listed tables and ${fns.size} functions checked; ${findings.length - fresh.length} known finding(s) in the baseline, ${fresh.length - blocking.length} new warning(s), no new blocking finding.`);
+console.log(`db grants: ${allow.size} allow-listed tables and ${fns.size} functions checked; ${findings.length - fresh.length} known finding(s) in the baseline, no new blocking finding.`);

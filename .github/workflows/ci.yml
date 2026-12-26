@@ -627,11 +627,11 @@ jobs:
         working-directory: pmis
         run: node tools/check-rls.mjs
       # Fails on a new no-RLS table still writable by pmis_app, a DEFINER without search_path, or an app_grants.sql
-      # REVOKE on a missing table; warns on a new writing DEFINER with no caller check (security review v3).
+      # REVOKE on a missing table, or a new writing DEFINER with no caller check (ARCH46-28: blocking, --strict).
       - name: Database grants (no-RLS tables narrowed, DEFINER caller checks)
         working-directory: pmis
         run: |
-          node tools/checks/check-db-grants.mjs
+          node tools/checks/check-db-grants.mjs --strict
           node --test tools/checks/check-db-grants.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
@@ -794,4 +794,66 @@ jobs:
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v
 
+  # DB security suite, BLOCKING (ARCH46-28): the report-only expiry condition is met by this change
+  # (9999991 closes the definer-door and PUBLIC EXECUTE debt), so the continue-on-error line is deleted and a
+  # suite failure now fails the workflow. Same pinned pgvector image and CI-only role values as the api job;
+  # the runner creates its own scratch database and applies every migration plus db/sql/app_grants.sql.
+  db-security:
+    name: DB security suite
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
 
+      - name: Start PostgreSQL 16 + pgvector (pinned image)
+        run: |
+          python3 .github/scripts/tool-image.py ensure pgvector && rm -rf .tool-images
+          docker run -d --name ci-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$CI_PG_SUPERUSER_PASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5432:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+          for i in $(seq 1 60); do
+            docker exec ci-postgres pg_isready -U postgres && break
+            sleep 2
+          done
+          docker exec ci-postgres pg_isready -U postgres
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Create the sham_app role (CI test password) and the pmis_app NOLOGIN role
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
+            -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
+          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
+          SELECT format('CREATE ROLE pmis_app NOLOGIN')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
+          SQL
+
+      # Zero-dependency runner (drives psql). Exit 0 = every case PASS,
+      # 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases).
+      - name: DB security suite (sham_app negative cases)
+        working-directory: pmis
+        env:
+          SHAM_SECSUITE_SUPER_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+          SHAM_SECSUITE_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: node tests/db-security/run.mjs
+
+      - name: Upload suite results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: db-security-last-run
+          path: pmis/tests/db-security/results/last-run.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -519,3 +519,29 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- 9999991 (ARCH46-28): PUBLIC EXECUTE stays closed on every SECURITY DEFINER function. This file runs after
+-- every migrate deploy, so a later migration that redefines a door (restoring the PostgreSQL PUBLIC default)
+-- or re-grants PUBLIC is re-tightened here on the same deployment. Grants first, revoke second: the
+-- application and owner roles keep the access PUBLIC gave them, PUBLIC loses it.
+DO $public_close$
+DECLARE
+  f record;
+  r text;
+BEGIN
+  FOR f IN
+    SELECT p.oid::regprocedure AS sig
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public' AND p.prosecdef
+      AND has_function_privilege('public', p.oid, 'EXECUTE')
+    ORDER BY p.proname, p.oid
+  LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer', 'sham_migrator', 'pmis_migrator', 'sham_reset_owner', 'pmis_reset_owner', 'sham_identity_owner', 'pmis_identity_owner'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', f.sig, r);
+      END IF;
+    END LOOP;
+    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f.sig);
+  END LOOP;
+END $public_close$;

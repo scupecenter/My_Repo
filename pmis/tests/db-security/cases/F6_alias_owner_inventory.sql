@@ -45,7 +45,7 @@ SELECT CASE WHEN has_function_privilege('sham_app', 'public.ren_sham_sweep()', '
             THEN 'callable' ELSE 'none' END;
 -- @end
 
--- @case RL-INV-12
+-- @case RL-INV-13
 -- @title The intake and field-form tables take no direct INSERT, UPDATE, DELETE or TRUNCATE from sham_app or pmis_app (writes only through the intake_* and field_form_submit doors)
 -- @category grants-rls
 -- @expect output none

@@ -105,7 +105,7 @@ test('rule 2: a door-patch migration listing the function clears the finding', (
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /function:w_unguarded/);
 });
-test('rule 2: without the door patch the unguarded writer is a warning finding', () => {
+test('rule 2: without the door patch the unguarded writer blocks', () => {
   const r = run({ ...CREATE, '0002_w': UNGUARDED }, '');
   assert.match(r.out, /function:w_unguarded/);
 });
@@ -122,4 +122,21 @@ BEGIN UPDATE plain_t SET id = 1; END $$;
   const r = run({ ...CREATE, '0002_w': guarded }, '');
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /function:plc22_initiation_ai_draft_save/);
+});
+
+test('rule 2: an app_ctx() job check and an app.user_id setting check count as caller checks', () => {
+  const guarded = `CREATE FUNCTION w_job_only() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN RAISE EXCEPTION 'job only'; END IF;
+  UPDATE plain_t SET id = 1;
+END $$;
+CREATE FUNCTION w_self_only(p_user uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF coalesce(current_setting('app.user_id', true), '') <> p_user::text THEN RAISE EXCEPTION 'self only'; END IF;
+  UPDATE plain_t SET id = 2;
+END $$;
+`;
+  const r = run({ ...CREATE, '0002_w': guarded }, '');
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /function:w_(job|self)_only/);
 });
