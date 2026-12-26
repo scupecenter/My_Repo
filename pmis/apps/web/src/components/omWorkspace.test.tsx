@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { OmWorkspacePanel } from './OmWorkspacePanel';
-import { WorkspaceSwitcher } from './ProjectSwitcher';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { SiteHub } from './SiteHub';
 import { settingsSectionVisible } from '@/pages/settings/settingsTabs';
 
@@ -11,8 +11,11 @@ describe('O&M workspace web (999744-999746)', () => {
   it('shows the Portfolio / Delivery / O&M switcher to a System Admin', async () => {
     await signIn('pm');
     renderApp(<WorkspaceSwitcher />, { route: '/dashboard?workspace=om' });
-    const switcher = await screen.findByTestId('workspace-select');
+    const switcher = await screen.findByTestId('workspace-switcher');
     expect(switcher).toBeInTheDocument();
+    for (const k of ['portfolio', 'program', 'project', 'delivery', 'om']) {
+      expect(screen.getByTestId(`workspace-${k}`)).toHaveAttribute('href', `/dashboard?workspace=${k}`);
+    }
   });
 
   it('renders the O&M dashboard panel with stages, customer links and hard Ask posture, and advances a site', async () => {

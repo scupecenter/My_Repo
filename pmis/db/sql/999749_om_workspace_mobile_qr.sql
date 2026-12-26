@@ -36,71 +36,13 @@
 SELECT set_config('app.region_ids', '*', true);
 
 -- ---------------------------------------------------------------- setting
-INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('om.workspace',
-        '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
-        'O&M workspace (999749): Portfolio/Delivery/O&M switcher and role routing, O&M dashboard inside the Dashboard engine, Site Hub mobile QR check-in, customer share links, lifecycle gates. Off by default; activation only from Settings. Ask can_execute is hard false and external accounts are blocked whatever is stored.',
-        now())
-ON CONFLICT (key) DO NOTHING;
+-- Sole om.workspace seed/registry: 999744.
 
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('om.workspace', 'om', 'object',
-   '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
-   'admin_save_setting', '/settings/om-workspace',
-   'O&M workspace (999749): switcher and role routing, O&M dashboard, Site Hub mobile QR, customer links, hypercare/DLP/retention defaults and lifecycle gates. Ask can_execute stays hard false and external accounts stay blocked; neither is configurable.',
-   'om workspace (999749): key seeded and declared in the same carrier', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","qr_checkin_required","share_via_existing_share_links","hypercare_days","dlp_months","retention_percent","require_spare_at_pac","require_customer_site_for_fault","customer_links_enabled","share_max_days","mobile_delta_max","ask_can_execute","ai"]}'::jsonb,
-   '{"control":"json","section":"om","label_en":"O&M workspace","label_ar":"مساحة التشغيل والصيانة","order":127}'::jsonb,
-   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/dashboard?workspace=om","en":"O&M dashboard inside the Dashboard engine","ar":"داشبورد التشغيل والصيانة داخل محرك الداشبورد"},{"surface":"web","route":"/sites?layout=hub&scope=om","en":"Site Hub O&M scope","ar":"نطاق التشغيل والصيانة في مركز المواقع"},{"surface":"api","route":"dashboard/om-workspace","en":"O&M workspace, lifecycle, check-in and escalation doors","ar":"أبواب مساحة ودورة حياة وتسجيل حضور وتصعيد التشغيل والصيانة"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
 
 -- ---------------------------------------------------------------- tables
-CREATE TABLE IF NOT EXISTS public.om_workspace_lifecycle (
-  site_id           uuid PRIMARY KEY REFERENCES public.sites (id) ON DELETE CASCADE,
-  region_id         integer NOT NULL,
-  project_id        uuid REFERENCES public.projects (id) ON DELETE SET NULL,
-  discipline        text NOT NULL DEFAULT 'grid_power'
-                    CHECK (discipline IN ('grid_power', 'optical_fiber')),
-  stage             text NOT NULL DEFAULT 'IN_EXECUTION'
-                    CHECK (stage IN ('IN_EXECUTION', 'READINESS', 'PAC', 'HYPERCARE_DLP',
-                                     'FAULT', 'CUSTOMER_SITE', 'FAC', 'RETENTION')),
-  spare_status      text CHECK (spare_status IS NULL OR spare_status IN ('available', 'reserved', 'missing')),
-  spare_ref         text CHECK (spare_ref IS NULL OR char_length(btrim(spare_ref)) BETWEEN 1 AND 200),
-  fault_ref         text CHECK (fault_ref IS NULL OR char_length(btrim(fault_ref)) BETWEEN 1 AND 200),
-  customer_site_ref text CHECK (customer_site_ref IS NULL OR char_length(btrim(customer_site_ref)) BETWEEN 1 AND 200),
-  sub_wo_ref        text CHECK (sub_wo_ref IS NULL OR char_length(btrim(sub_wo_ref)) BETWEEN 1 AND 200),
-  evidence_ref      text CHECK (evidence_ref IS NULL OR char_length(btrim(evidence_ref)) BETWEEN 1 AND 500),
-  retention_percent numeric(5,2) CHECK (retention_percent IS NULL OR (retention_percent > 0 AND retention_percent <= 100)),
-  version           integer NOT NULL DEFAULT 1 CHECK (version >= 1),
-  updated_by        uuid,
-  created_at        timestamptz NOT NULL DEFAULT now(),
-  updated_at        timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS om_workspace_lifecycle_stage_idx
-  ON public.om_workspace_lifecycle (stage, region_id);
-CREATE INDEX IF NOT EXISTS om_workspace_lifecycle_project_idx
-  ON public.om_workspace_lifecycle (project_id) WHERE project_id IS NOT NULL;
-COMMENT ON TABLE public.om_workspace_lifecycle IS
-  '999749: one O&M lifecycle state per site, inside the Dashboard/Site Hub engines; definer doors only.';
+-- Sole lifecycle state: public.om_site_lifecycle from 999746; no parallel table here.
 
-CREATE TABLE IF NOT EXISTS public.om_workspace_events (
-  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  site_id     uuid NOT NULL REFERENCES public.sites (id) ON DELETE CASCADE,
-  kind        text NOT NULL CHECK (kind IN ('transition', 'escalation', 'control_out',
-                                            'control_in', 'checkin')),
-  from_stage  text,
-  to_stage    text,
-  payload     jsonb NOT NULL DEFAULT '{}'::jsonb,
-  actor_id    uuid,
-  reason      text NOT NULL,
-  created_at  timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS om_workspace_events_site_idx
-  ON public.om_workspace_events (site_id, created_at DESC);
-COMMENT ON TABLE public.om_workspace_events IS
-  '999749: append-only O&M lifecycle/control/escalation events; definer doors only.';
+-- Sole lifecycle events: public.om_site_lifecycle_events from 999746.
 
 CREATE TABLE IF NOT EXISTS public.om_field_checkins (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -124,7 +66,7 @@ COMMENT ON TABLE public.om_field_checkins IS
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['om_workspace_lifecycle', 'om_workspace_events', 'om_field_checkins'] LOOP
+  FOREACH t IN ARRAY ARRAY['om_field_checkins'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF NOT EXISTS (SELECT 1 FROM pg_policies
@@ -137,14 +79,10 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
-GRANT SELECT, INSERT, UPDATE ON public.om_workspace_lifecycle TO pmis_definer;
-GRANT SELECT, INSERT ON public.om_workspace_events TO pmis_definer;
 GRANT SELECT, INSERT ON public.om_field_checkins TO pmis_definer;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'GRANT SELECT, DELETE ON public.om_workspace_lifecycle TO pmis_reset_owner';
-    EXECUTE 'GRANT SELECT, DELETE ON public.om_workspace_events TO pmis_reset_owner';
     EXECUTE 'GRANT SELECT, DELETE ON public.om_field_checkins TO pmis_reset_owner';
   END IF;
 END $$;
@@ -155,24 +93,14 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_workspace_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
+  om jsonb;
   d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  -- One normalised config for the folded workspace (999744/999746/999749):
-  -- om.workspace and dashboard.om_workspace are two doors on the same
-  -- switch; the most recently saved row decides `enabled`, so enabling or
-  -- disabling from either Settings screen takes effect. Ask can_execute
-  -- and the external block are hard, whatever is stored.
-  SELECT s.value, s.updated_at INTO om, om_at FROM public.settings s WHERE s.key = 'om.workspace';
-  SELECT s.value, s.updated_at INTO dash, dash_at FROM public.settings s WHERE s.key = 'dashboard.om_workspace';
+  -- Sole settings key om.workspace, sole save door admin_save_om_workspace.
+  SELECT s.value INTO om FROM public.settings s WHERE s.key = 'om.workspace';
   IF om IS NULL OR jsonb_typeof(om) <> 'object' THEN om := '{}'::jsonb; END IF;
-  IF dash IS NULL OR jsonb_typeof(dash) <> 'object' THEN dash := '{}'::jsonb; END IF;
-  en := CASE
-    WHEN dash_at IS NOT NULL AND (om_at IS NULL OR dash_at > om_at)
-      THEN coalesce((dash ->> 'enabled')::boolean, false)
-    ELSE coalesce((om ->> 'enabled')::boolean, false) END;
-  RETURN (d || dash || om) || jsonb_build_object(
-    'enabled', en,
+  RETURN (d || om) || jsonb_build_object(
+    'enabled', coalesce((om ->> 'enabled')::boolean, false),
     'ask_can_execute', false, 'ask_external_blocked', true,
     'ai', jsonb_build_object('can_execute', false));
 END $$;
@@ -292,7 +220,7 @@ BEGIN
   END IF;
   SELECT coalesce(jsonb_object_agg(stage, n), '{}'::jsonb) INTO counts
     FROM (SELECT l.stage, count(*)::int AS n
-            FROM public.om_workspace_lifecycle l
+            FROM public.om_site_lifecycle l
            WHERE admin OR regs IS NULL OR l.region_id = ANY (regs)
            GROUP BY l.stage) c;
   -- om.* settings: visible by permission. Admin sees every om.* key with its
@@ -365,102 +293,25 @@ CREATE OR REPLACE FUNCTION public.om_workspace_transition(
   p_site uuid, p_to text, p_payload jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  cfg jsonb := public.om_require_enabled();
-  s record;
-  cur public.om_workspace_lifecycle;
   payload jsonb := coalesce(p_payload, '{}'::jsonb);
-  prev_stage text;
+  r jsonb;
 BEGIN
-  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
-    RAISE EXCEPTION 'reason required' USING ERRCODE = 'check_violation';
-  END IF;
-  IF NOT public.om_actor_can(p_site, 'edit') THEN
-    RAISE EXCEPTION 'not allowed on this site' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  SELECT id, region_id, project_id INTO s FROM public.sites WHERE id = p_site;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'site not found' USING ERRCODE = 'no_data_found';
-  END IF;
-  INSERT INTO public.om_workspace_lifecycle (site_id, region_id, project_id, discipline, updated_by)
-  VALUES (p_site, s.region_id, s.project_id,
-          CASE WHEN payload ->> 'discipline' = 'optical_fiber' THEN 'optical_fiber'
-               ELSE 'grid_power' END,
-          public.app_actor())
-  ON CONFLICT (site_id) DO NOTHING;
-  SELECT * INTO cur FROM public.om_workspace_lifecycle WHERE site_id = p_site FOR UPDATE;
-  prev_stage := cur.stage;
-  IF public.om_next_stage(cur.stage) IS DISTINCT FROM p_to THEN
-    RAISE EXCEPTION 'illegal lifecycle step % -> %', cur.stage, p_to
-      USING ERRCODE = 'check_violation';
-  END IF;
-  IF p_to = 'PAC'
-     AND coalesce((cfg ->> 'require_spare_at_pac')::boolean, true)
-     AND coalesce(payload ->> 'spare_status', cur.spare_status) IS DISTINCT FROM 'available'
-     AND coalesce(payload ->> 'spare_status', cur.spare_status) IS DISTINCT FROM 'reserved' THEN
-    RAISE EXCEPTION 'PAC requires an available or reserved spare' USING ERRCODE = 'check_violation';
-  END IF;
-  IF p_to = 'FAULT' AND nullif(btrim(coalesce(payload ->> 'fault_ref', '')), '') IS NULL THEN
-    RAISE EXCEPTION 'FAULT requires fault_ref' USING ERRCODE = 'check_violation';
-  END IF;
-  IF p_to = 'CUSTOMER_SITE'
-     AND coalesce((cfg ->> 'require_customer_site_for_fault')::boolean, true)
-     AND (nullif(btrim(coalesce(payload ->> 'customer_site_ref', '')), '') IS NULL
-          OR nullif(btrim(coalesce(payload ->> 'sub_wo_ref', '')), '') IS NULL) THEN
-    RAISE EXCEPTION 'CUSTOMER_SITE requires customer_site_ref and sub_wo_ref (Sub-WO)'
-      USING ERRCODE = 'check_violation';
-  END IF;
-  IF p_to = 'FAC' AND nullif(btrim(coalesce(payload ->> 'evidence_ref', '')), '') IS NULL THEN
-    RAISE EXCEPTION 'FAC requires evidence_ref' USING ERRCODE = 'check_violation';
-  END IF;
-  UPDATE public.om_workspace_lifecycle SET
-    stage = p_to,
-    spare_status = coalesce(payload ->> 'spare_status', spare_status),
-    spare_ref = coalesce(nullif(btrim(payload ->> 'spare_ref'), ''), spare_ref),
-    fault_ref = coalesce(nullif(btrim(payload ->> 'fault_ref'), ''), fault_ref),
-    customer_site_ref = coalesce(nullif(btrim(payload ->> 'customer_site_ref'), ''), customer_site_ref),
-    sub_wo_ref = coalesce(nullif(btrim(payload ->> 'sub_wo_ref'), ''), sub_wo_ref),
-    evidence_ref = coalesce(nullif(btrim(payload ->> 'evidence_ref'), ''), evidence_ref),
-    retention_percent = CASE WHEN p_to = 'RETENTION'
-      THEN coalesce((payload ->> 'retention_percent')::numeric,
-                    (cfg ->> 'retention_percent')::numeric, 5)
-      ELSE retention_percent END,
-    version = version + 1, updated_by = public.app_actor(), updated_at = now()
-  WHERE site_id = p_site
-  RETURNING * INTO cur;
-  INSERT INTO public.om_workspace_events (site_id, kind, from_stage, to_stage, payload, actor_id, reason)
-  VALUES (p_site, 'transition', prev_stage, p_to, payload - 'qr_token',
-          public.app_actor(), btrim(p_reason));
-  PERFORM public.log_audit_write('om_workspace_transition', 'site', p_site::text,
-    jsonb_build_object('stage', p_to), to_jsonb(cur), btrim(p_reason));
+  -- ONE lifecycle: this endpoint is a thin alias of the single door
+  -- om_lifecycle_transition (999746) -- same permission (owning register
+  -- module), same sequential gates, same event/audit/CWO draft. No parallel
+  -- lifecycle logic lives here; only the Outbox emit is added.
+  PERFORM public.om_require_enabled();
+  r := public.om_lifecycle_transition(p_site, p_to, payload - 'qr_token', p_reason);
   PERFORM public.om_emit('lifecycle_' || lower(p_to), p_site,
-    jsonb_build_object('stage', p_to, 'project_id', cur.project_id,
-                       'occurrence_key', cur.version::text));
+    jsonb_build_object('stage', p_to, 'project_id', r -> 'project_id',
+                       'occurrence_key', r ->> 'version'));
   IF p_to = 'FAULT' THEN
     PERFORM public.om_emit('fault_corrective_draft', p_site,
-      jsonb_build_object('fault_ref', cur.fault_ref, 'project_id', cur.project_id,
+      jsonb_build_object('fault_ref', r ->> 'fault_ref', 'project_id', r -> 'project_id',
                          'register_key', 'corrective_work_orders',
-                         'occurrence_key', cur.fault_ref));
+                         'occurrence_key', r ->> 'fault_ref'));
   END IF;
-  -- Folded union (#4478 into #4476): mirror the same state into the
-  -- 999746 lifecycle table so both doors read one stage, never two.
-  IF to_regclass('public.om_site_lifecycle') IS NOT NULL THEN
-    INSERT INTO public.om_site_lifecycle AS l
-      (site_id, region_id, project_id, stage, spare_status, spare_ref, fault_ref,
-       customer_site_ref, sub_wo_ref, evidence_ref, retention_percent, version, updated_by)
-    VALUES (cur.site_id, cur.region_id, cur.project_id, cur.stage, cur.spare_status,
-            cur.spare_ref, cur.fault_ref, cur.customer_site_ref, cur.sub_wo_ref,
-            cur.evidence_ref, cur.retention_percent, cur.version, public.app_actor())
-    ON CONFLICT (site_id) DO UPDATE SET
-      region_id = EXCLUDED.region_id, project_id = EXCLUDED.project_id,
-      stage = EXCLUDED.stage, spare_status = EXCLUDED.spare_status,
-      spare_ref = EXCLUDED.spare_ref, fault_ref = EXCLUDED.fault_ref,
-      customer_site_ref = EXCLUDED.customer_site_ref, sub_wo_ref = EXCLUDED.sub_wo_ref,
-      evidence_ref = EXCLUDED.evidence_ref, retention_percent = EXCLUDED.retention_percent,
-      version = EXCLUDED.version, updated_by = EXCLUDED.updated_by, updated_at = now();
-    INSERT INTO public.om_site_lifecycle_events (site_id, from_stage, to_stage, payload, actor_id, reason)
-    VALUES (p_site, prev_stage, p_to, payload - 'qr_token', public.app_actor(), btrim(p_reason));
-  END IF;
-  RETURN to_jsonb(cur);
+  RETURN r;
 END $$;
 
 -- Escalation to steering/authority, and the authority answer back
@@ -492,9 +343,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'steering committee not found or disabled' USING ERRCODE = 'no_data_found';
   END IF;
-  INSERT INTO public.om_workspace_events (site_id, kind, payload, actor_id, reason)
-  VALUES (p_site, CASE WHEN p_direction = 'out' THEN 'escalation' ELSE 'control_in' END,
-          payload || jsonb_build_object('committee_id', p_committee, 'direction', p_direction),
+  INSERT INTO public.om_site_lifecycle_events (site_id, payload, actor_id, reason)
+  VALUES (p_site, payload || jsonb_build_object('kind', CASE WHEN p_direction = 'out' THEN 'escalation' ELSE 'control_in' END, 'committee_id', p_committee, 'direction', p_direction),
           public.app_actor(), btrim(p_reason))
   RETURNING id INTO ev;
   PERFORM public.log_audit_write(
@@ -544,9 +394,8 @@ BEGIN
           nullif(p_qr_token_ref, ''), p_latitude, p_longitude,
           CASE WHEN p_source IN ('web', 'mobile', 'offline') THEN p_source ELSE 'mobile' END)
   RETURNING * INTO row;
-  INSERT INTO public.om_workspace_events (site_id, kind, payload, actor_id, reason)
-  VALUES (p_site, 'checkin',
-          jsonb_build_object('checkin_id', row.id, 'source', row.source, 'work_ref', row.work_ref),
+  INSERT INTO public.om_site_lifecycle_events (site_id, payload, actor_id, reason)
+  VALUES (p_site, jsonb_build_object('kind','checkin','checkin_id', row.id, 'source', row.source, 'work_ref', row.work_ref),
           public.app_actor(), 'field check-in');
   PERFORM public.log_audit_write('om_field_checkin', 'site', p_site::text, NULL,
     jsonb_build_object('checkin_id', row.id, 'source', row.source), 'field check-in');
@@ -572,4 +421,99 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app, pmis_app', f);
     END IF;
   END LOOP;
+END $$;
+
+-- Custody scope reapply (sequence: after 999723) + data-reset classification is in 999744 plan expansion below.
+DO $$ BEGIN IF to_regprocedure('public.om_apply_custody_scope()') IS NOT NULL THEN PERFORM public.om_apply_custody_scope(); END IF; END $$;
+
+-- ---------------------------------------------------------------- items 45/47
+-- Offline Sync drafts + Command Palette/Saved Views settings. Existing
+-- queue (connect_mobile_sync_actions), existing draft store (user_drafts)
+-- and existing search/views only; no parallel queue, register or engine.
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+ ('mobile.offline_sync','{"version":0,"enabled":false,"max_photo_bytes":2097152,"draft_retention_days":30,"conflict_policy":"server_first_human_review"}'::jsonb,'Offline drafts only (item 45): OFF by default; sovereign operations online only.',now()),
+ ('ui.command_palette','{"version":0,"enabled":false,"search_only":true,"allow_write_commands":false}'::jsonb,'Command Palette (item 47): OFF by default; search, navigation and opening forms only.',now()),
+ ('ui.saved_views','{"version":0,"enabled":false,"save_filters":true,"save_columns":true,"save_sort":true,"save_group_by":true}'::jsonb,'Saved Views (item 47): OFF by default; filters, columns, sort and groupBy under RLS.',now())
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('mobile.offline_sync','data','object','{"version":0,"enabled":false,"max_photo_bytes":2097152,"draft_retention_days":30,"conflict_policy":"server_first_human_review"}'::jsonb,'settings_registry','/admin/settings/connect/mobile','Offline drafts only, OFF by default (item 45).','item 45 in 999749',now(),ARRAY['global'],'{"required_keys":["version","enabled","max_photo_bytes","draft_retention_days","conflict_policy"]}'::jsonb,'{"control":"json","section":"connect/mobile","label_en":"Offline sync","label_ar":"المزامنة دون اتصال","order":123}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"mobile","route":"/connect/mobile","en":"Connect Mobile","ar":"تطبيق الجوال"}]'::jsonb),
+  ('ui.command_palette','data','object','{"version":0,"enabled":false,"search_only":true,"allow_write_commands":false}'::jsonb,'settings_registry','/admin/settings/ui/command-palette','Palette search/navigation only, OFF by default (item 47).','item 47 in 999749',now(),ARRAY['global'],'{"required_keys":["version","enabled","search_only","allow_write_commands"]}'::jsonb,'{"control":"json","section":"ui/command-palette","label_en":"Command palette","label_ar":"لوحة الأوامر","order":124}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/","en":"Command palette","ar":"لوحة الأوامر"}]'::jsonb),
+  ('ui.saved_views','data','object','{"version":0,"enabled":false,"save_filters":true,"save_columns":true,"save_sort":true,"save_group_by":true}'::jsonb,'settings_registry','/admin/settings/ui/saved-views','Saved views filters/columns/sort/groupBy, OFF by default (item 47).','item 47 in 999749',now(),ARRAY['global'],'{"required_keys":["version","enabled","save_filters","save_columns","save_sort","save_group_by"]}'::jsonb,'{"control":"json","section":"ui/saved-views","label_en":"Saved views","label_ar":"العروض المحفوظة","order":125}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/","en":"Saved views","ar":"العروض المحفوظة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- Expand the one offline door: draft kinds land in user_drafts (never as
+-- executed sovereign writes); sovereign kinds are attention/online_only;
+-- a stale base_version is attention/conflict and the field copy stays in
+-- the ledger payload for human review (server-first, never silent overwrite).
+CREATE OR REPLACE FUNCTION public.mobile_sync_action(p_client_action_id text, p_kind text, p_group_id text, p_payload jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := public.app_actor(); f jsonb; old public.connect_mobile_sync_actions%ROWTYPE;
+        v_state text; v_reason text; v_nid uuid; v_key text; v_base integer; v_cur integer; v_enabled boolean;
+BEGIN
+  f := public.mobile_require_open();
+  IF NOT coalesce((f ->> 'offline_enabled')::boolean, true) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Offline work is switched off.'));
+  END IF;
+  IF char_length(coalesce(p_client_action_id, '')) NOT BETWEEN 1 AND 128
+     OR char_length(coalesce(p_kind, '')) NOT BETWEEN 1 AND 80
+     OR jsonb_typeof(coalesce(p_payload, '{}'::jsonb)) <> 'object'
+     OR pg_column_size(coalesce(p_payload, '{}'::jsonb)) > 65536 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/action', 'code', 'invalid', 'message', 'A client action id, a kind and an object payload of at most 64 KB are required.'))));
+  END IF;
+  SELECT * INTO old FROM public.connect_mobile_sync_actions
+   WHERE user_id = v_actor AND client_action_id = p_client_action_id;
+  IF old.id IS NOT NULL THEN
+    RETURN jsonb_build_object('id', old.client_action_id, 'kind', old.kind, 'state', old.state,
+      'reason', old.reason, 'replayed', true);
+  END IF;
+  IF p_kind IN ('approval_decide','role_change','security_setting_change','project_membership_change',
+                'pac_accept','fac_accept','custody_transfer','retention_release','financial_approve',
+                'ptw_lift','loto_remove','handover_accept') THEN
+    v_state := 'attention'; v_reason := 'online_only';
+  ELSIF p_kind IN ('qr_scan_draft','inspection_draft','readiness_draft','note_draft','photo_draft',
+                   'ticket_draft','progress_draft') THEN
+    SELECT coalesce((value ->> 'enabled')::boolean, false) INTO v_enabled
+      FROM public.settings WHERE key = 'mobile.offline_sync';
+    IF NOT coalesce(v_enabled, false) THEN
+      v_state := 'attention'; v_reason := 'offline_sync_off';
+    ELSE
+      v_key := 'form.offline.' || p_kind || '.' ||
+               left(regexp_replace(coalesce(p_payload ->> 'record_id', p_payload ->> 'site_id', p_client_action_id),
+                                   '[^A-Za-z0-9_.-]', '-', 'g'), 160);
+      v_base := nullif(p_payload ->> 'base_version', '')::integer;
+      SELECT version INTO v_cur FROM public.user_drafts WHERE user_id = v_actor AND draft_key = v_key;
+      IF v_cur IS NOT NULL AND v_base IS NOT NULL AND v_base <> v_cur THEN
+        v_state := 'attention'; v_reason := 'conflict';
+      ELSE
+        INSERT INTO public.user_drafts (user_id, draft_key, payload)
+        VALUES (v_actor, v_key, p_payload)
+        ON CONFLICT (user_id, draft_key) DO UPDATE
+          SET payload = EXCLUDED.payload, version = public.user_drafts.version + 1, saved_at = now();
+        v_state := 'done'; v_reason := 'draft_saved';
+      END IF;
+    END IF;
+  ELSIF p_kind = 'notification_read' THEN
+    BEGIN v_nid := (p_payload ->> 'notification_id')::uuid;
+    EXCEPTION WHEN others THEN v_nid := NULL; END;
+    IF v_nid IS NULL THEN v_state := 'attention'; v_reason := 'invalid_payload';
+    ELSE
+      UPDATE public.notifications SET read_at = coalesce(read_at, now())
+       WHERE id = v_nid AND user_id = v_actor AND channel = 'in_app';
+      IF FOUND THEN v_state := 'done'; v_reason := NULL;
+      ELSE v_state := 'attention'; v_reason := 'not_found'; END IF;
+    END IF;
+  ELSIF p_kind = 'device_heartbeat' THEN
+    UPDATE public.connect_mobile_devices SET last_seen_at = now(), updated_at = now()
+     WHERE user_id = v_actor AND device_id = (p_payload ->> 'device_id') AND revoked_at IS NULL;
+    v_state := 'done'; v_reason := NULL;
+  ELSE
+    v_state := 'attention'; v_reason := 'unknown_kind';
+  END IF;
+  INSERT INTO public.connect_mobile_sync_actions (user_id, client_action_id, kind, group_id, state, reason, payload)
+  VALUES (v_actor, p_client_action_id, p_kind, left(p_group_id, 128), v_state, v_reason, coalesce(p_payload, '{}'::jsonb))
+  ON CONFLICT (user_id, client_action_id) DO NOTHING;
+  PERFORM public.log_audit_write('connect_mobile_sync_action', 'connect_mobile_sync_action', p_client_action_id, NULL,
+    jsonb_build_object('kind', p_kind, 'state', v_state, 'reason', v_reason), NULL);
+  RETURN jsonb_build_object('id', p_client_action_id, 'kind', p_kind, 'state', v_state, 'reason', v_reason, 'replayed', false);
 END $$;

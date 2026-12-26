@@ -35,7 +35,7 @@ beforeAll(async () => {
   // The union ships OFF by default (999744/999749); enable both keys for this suite.
   await db.query(
     `UPDATE settings SET value = value || '{"enabled": true}'::jsonb
-      WHERE key IN ('om.workspace', 'dashboard.om_workspace')`);
+      WHERE key IN ('om.workspace', 'om.workspace')`);
   omUser = await actor(app, db, {
     level: 'approve',
     grants: [
@@ -90,9 +90,9 @@ describe('O&M workspace read (999746)', () => {
     expect(plain.body.ask.can_execute).toBe(false);
   });
 
-  it('registers dashboard.om_workspace in the one settings registry', async () => {
+  it('registers om.workspace in the one settings registry', async () => {
     const rows = await q<{ screen: string; owner_door: string }>(
-      db, `SELECT screen, owner_door FROM settings_registry WHERE key = 'dashboard.om_workspace'`);
+      db, `SELECT screen, owner_door FROM settings_registry WHERE key = 'om.workspace'`);
     expect(rows).toEqual([{ screen: '/admin/settings/screens/om-workspace', owner_door: 'admin_save_setting' }]);
   });
 

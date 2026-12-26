@@ -24,7 +24,7 @@
 -- Dependency: stacked on PR5-PR7 (999741-999743); O&M core PR1-PR4 not on
 -- main, see 999741. Folded into #4476 with #4478/#4479 (999749/999746):
 -- one normalised om_workspace_cfg() over om.workspace +
--- dashboard.om_workspace, off by default from either door. 999744 verified free on main ab8e521fad8e and in
+-- om.workspace, off by default from either door. 999744 verified free on main ab8e521fad8e and in
 -- migration-reservations.md 2026-12-26; sorts after 999743, before 9997 sweep.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -56,13 +56,13 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.workspace', 'data', 'object',
    '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb,
-   'admin_save_om_workspace', '/admin/settings/operations/om-workspace',
+   'admin_save_om_workspace', '/admin/settings/screens/om-workspace',
    'O&M workspace (999744): switch (off by default), hypercare days, share ceiling, mobile delta size; AI can_execute hard false.',
    'om workspace (999744): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
    '{"required_keys":["version","enabled","qr_checkin_required","share_via_existing_share_links","hypercare_days","dlp_months","retention_percent","require_spare_at_pac","require_customer_site_for_fault","customer_links_enabled","share_max_days","mobile_delta_max","ask_can_execute","ai"]}'::jsonb,
-   '{"control":"json","section":"operations/om-workspace","label_en":"O&M workspace","label_ar":"مساحة تشغيل الصيانة","order":122}'::jsonb,
+   '{"control":"json","section":"screens/om-workspace","label_en":"O&M workspace","label_ar":"مساحة تشغيل الصيانة","order":122}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/operations/om-workspace","en":"O&M workspace settings screen","ar":"شاشة إعدادات مساحة الصيانة"}]'::jsonb)
+   '[{"surface":"web","route":"/admin/settings/screens/om-workspace","en":"O&M workspace settings screen","ar":"شاشة إعدادات مساحة الصيانة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.om_readiness_gates (
@@ -157,24 +157,14 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_workspace_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  om jsonb; dash jsonb; om_at timestamptz; dash_at timestamptz; en boolean;
+  om jsonb;
   d jsonb := '{"version": 0, "enabled": false, "qr_checkin_required": true, "share_via_existing_share_links": true, "hypercare_days": 30, "dlp_months": 12, "retention_percent": 5, "require_spare_at_pac": true, "require_customer_site_for_fault": true, "customer_links_enabled": true, "share_max_days": 90, "mobile_delta_max": 500, "ask_can_execute": false, "ai": {"can_execute": false}}'::jsonb;
 BEGIN
-  -- One normalised config for the folded workspace (999744/999746/999749):
-  -- om.workspace and dashboard.om_workspace are two doors on the same
-  -- switch; the most recently saved row decides `enabled`, so enabling or
-  -- disabling from either Settings screen takes effect. Ask can_execute
-  -- and the external block are hard, whatever is stored.
-  SELECT s.value, s.updated_at INTO om, om_at FROM public.settings s WHERE s.key = 'om.workspace';
-  SELECT s.value, s.updated_at INTO dash, dash_at FROM public.settings s WHERE s.key = 'dashboard.om_workspace';
+  -- Sole settings key om.workspace, sole save door admin_save_om_workspace.
+  SELECT s.value INTO om FROM public.settings s WHERE s.key = 'om.workspace';
   IF om IS NULL OR jsonb_typeof(om) <> 'object' THEN om := '{}'::jsonb; END IF;
-  IF dash IS NULL OR jsonb_typeof(dash) <> 'object' THEN dash := '{}'::jsonb; END IF;
-  en := CASE
-    WHEN dash_at IS NOT NULL AND (om_at IS NULL OR dash_at > om_at)
-      THEN coalesce((dash ->> 'enabled')::boolean, false)
-    ELSE coalesce((om ->> 'enabled')::boolean, false) END;
-  RETURN (d || dash || om) || jsonb_build_object(
-    'enabled', en,
+  RETURN (d || om) || jsonb_build_object(
+    'enabled', coalesce((om ->> 'enabled')::boolean, false),
     'ask_can_execute', false, 'ask_external_blocked', true,
     'ai', jsonb_build_object('can_execute', false));
 END $$;
@@ -244,11 +234,6 @@ BEGIN
      SET value = (cur || p_config || jsonb_build_object('version', v + 1, 'ask_can_execute', false, 'ai', jsonb_build_object('can_execute', false))),
          updated_by = public.app_actor(), updated_at = now()
    WHERE key = 'om.workspace';
-  UPDATE public.settings
-     SET value = value || jsonb_build_object('enabled', (p_config ->> 'enabled')::boolean,
-           'hypercare_days', (p_config ->> 'hypercare_days')::int, 'ask_can_execute', false),
-         updated_at = now()
-   WHERE key = 'dashboard.om_workspace';
   PERFORM public.log_audit_write('om_workspace_saved', 'setting', 'om.workspace', cur,
     public.om_workspace_cfg(), p_reason);
   RETURN public.om_workspace_json();
@@ -538,7 +523,7 @@ END $$;
 DO $$
 DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['om_mobile_acks','om_shares','om_readiness_gates'] LOOP
+  FOREACH t IN ARRAY ARRAY['om_mobile_acks','om_shares','om_readiness_gates','om_site_lifecycle','om_site_lifecycle_events','om_field_checkins'] LOOP
     def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
     IF position('''' || t || '''' IN def) = 0 THEN
       IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN

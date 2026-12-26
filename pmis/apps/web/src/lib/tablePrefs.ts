@@ -21,7 +21,7 @@ export function cleanDisplay(d: unknown): Partial<DisplayOpts> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 /** `density` and `display` are the user's own choices; unset = the defaults of Settings > Display. */
-export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[] };
+export type Prefs = { order: string[]; hidden: string[]; width: Record<string, number>; density?: Density; display?: Partial<DisplayOpts>; /** the person turned the frozen first columns off (Display menu): they scroll, move and hide like the others */ unpinned?: boolean; /** the person's own conditional formatting rules (decision 2026-11-28) */ rules?: FormatRule[]; /** item 47: grouping columns kept in the saved view */ group_by?: string[] };
 
 export const EMPTY_PREFS: Prefs = { order: [], hidden: [], width: {} };
 export const prefsKey = (screen: string, user: string) => `sham.table.${screen}.${user}`;
@@ -30,7 +30,7 @@ export const prefsKey = (screen: string, user: string) => `sham.table.${screen}.
 export function reconcile(p: Prefs, defs: ColDef[]): Prefs {
   const ok = new Set(defs.filter((d) => !d.forbidden).map((d) => d.id));
   const order = [...p.order.filter((id) => ok.has(id)), ...defs.filter((d) => ok.has(d.id) && !p.order.includes(d.id)).map((d) => d.id)];
-  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}) };
+  return { order, hidden: p.hidden.filter((id) => ok.has(id)), width: Object.fromEntries(Object.entries(p.width).filter(([id]) => ok.has(id))), ...((p.group_by ?? []).filter((id) => ok.has(id)).length ? { group_by: (p.group_by ?? []).filter((id) => ok.has(id)).slice(0, 3) } : {}), ...(isDensity(p.density) ? { density: p.density } : {}), ...(cleanDisplay(p.display) ? { display: cleanDisplay(p.display) } : {}), ...(p.unpinned === true ? { unpinned: true } : {}), ...(cleanRules(p.rules) ? { rules: cleanRules(p.rules) } : {}) };
 }
 
 /** Visible columns in order; pinned (identity) columns always come first and cannot be hidden. */

@@ -18,7 +18,7 @@ import { useToast } from './Toast';
 import { Select } from '@/components/ui/Select';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
-export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
+export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string; setGroupBy?: (id: string) => void };
 
 /**
  * Column isolation: a view stores the columns of the table it was saved from, and stamps that table's key in its filters
@@ -97,7 +97,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
 
   const content = () => ({
     filters: { ...(value as unknown as Record<string, unknown>), ...(table?.screen ? { [COLUMNS_FOR]: table.screen } : {}), ...(newFolder.trim() ? { [FOLDER_KEY]: newFolder.trim().slice(0, 60) } : {}) },
-    ...(table ? { columns: { order: table.prefs.order, hidden: table.prefs.hidden, width: table.prefs.width, density: table.prefs.density, ...(table.prefs.display ? { display: table.prefs.display } : {}), ...(table.prefs.rules ? { rules: table.prefs.rules } : {}) } } : {}),
+    ...(table ? { columns: { order: table.prefs.order, hidden: table.prefs.hidden, width: table.prefs.width, density: table.prefs.density, ...(table.prefs.group_by?.length ? { group_by: table.prefs.group_by } : {}), ...(table.prefs.display ? { display: table.prefs.display } : {}), ...(table.prefs.rules ? { rules: table.prefs.rules } : {}) } } : {}),
     ...(sort ? { sort } : {}),
   });
   const apply = (v: SavedView | undefined) => {
@@ -170,6 +170,13 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
         <Select className="input w-auto" aria-label={t('savedViews.recent')} title={t('savedViews.recent_hint')} data-testid="views-recent" value="" onChange={(e) => { const r = recent[Number(e.target.value)]; if (r) { setCur(''); onApply({ ...(empty as object), ...(r as object) } as F); } }}>
           <option value="">{t('savedViews.recent')}</option>
           {recent.map((r, i) => <option key={i} value={i}>{Object.entries(r as Record<string, unknown>).filter(([, v]) => v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length)).map(([k, v]) => `${k}: ${typeof v === 'object' ? '…' : String(v)}`).join(' · ').slice(0, 80) || '…'}</option>)}
+        </Select>
+      )}
+      {table?.setGroupBy && (
+        <Select className="input w-auto" aria-label={t('savedViews.group_by')} title={t('savedViews.group_by')} data-testid="views-group-by"
+          value={table.prefs.group_by?.[0] ?? ''} onChange={(e) => table.setGroupBy?.(e.target.value)}>
+          <option value="">{t('savedViews.group_none')}</option>
+          {table.prefs.order.filter((id) => !table.prefs.hidden.includes(id)).map((id) => <option key={id} value={id}>{id}</option>)}
         </Select>
       )}
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}

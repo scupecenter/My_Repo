@@ -35,7 +35,7 @@ import { orgHandlers } from './handlers.org';
 import { notAvailableHandlers, realApiHandlers } from './realApi';
 import { logsWebHandlers } from './handlers.logsWeb';
 import { presenceHandlers } from './handlers.presence';
-import { labelsHandlers } from './handlers.labels';
+import { labelsHandlers, qrHandlers } from './handlers.labels';
 import { recordTemplateHandlers } from './handlers.recordTemplates';
 import { viewsHandlers } from './handlers.views';
 import { boardHandlers } from './handlers.boards';

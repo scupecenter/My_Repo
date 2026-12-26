@@ -34,7 +34,7 @@ import { xHandlers } from './handlers.x';
 import { logsHandlers } from './handlers.logs';
 import { logsWebHandlers } from './handlers.logsWeb';
 import { presenceHandlers } from './handlers.presence';
-import { labelsHandlers } from './handlers.labels';
+import { labelsHandlers, qrHandlers } from './handlers.labels';
 import { recordTemplateHandlers } from './handlers.recordTemplates';
 import { viewsHandlers } from './handlers.views';
 import { boardHandlers } from './handlers.boards';

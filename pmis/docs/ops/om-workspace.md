@@ -14,8 +14,8 @@ steering/authority escalation, and `om.*` settings visible by permission.
   dashboard share links, `steering_committees`, the one Outbox). The only
   new state is the per-site lifecycle, its append-only events and the field
   check-ins, attached to the existing site/project identities.
-- UX never replaces FORCE RLS: `om_workspace_lifecycle`,
-  `om_workspace_events` and `om_field_checkins` are ENABLE + FORCE
+- UX never replaces FORCE RLS: `om_site_lifecycle`,
+  `om_site_lifecycle_events` and `om_field_checkins` are ENABLE + FORCE
   row-level security, definer-only, revoked from the app roles. The doors
   re-check actor, region, project membership and external status.
 - Setting `om.workspace` ships **OFF**; activation only from Settings.
@@ -75,7 +75,7 @@ functional loss and no duplicate table or migration number:
   Screens card, register-module-gated lifecycle door.
 
 `om_workspace_cfg()` is one normalised config over `om.workspace` and
-`dashboard.om_workspace`; the most recently saved row decides `enabled`,
+`om.workspace`; the most recently saved row decides `enabled`,
 so either Settings screen switches the whole workspace, and it ships OFF.
 `GET /dashboard/om-workspace` is one union read. Both lifecycle doors
 mirror into both lifecycle tables, so the stage is never split.

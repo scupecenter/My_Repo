@@ -82,13 +82,13 @@ SELECT om_site_hub((SELECT id FROM projects LIMIT 1), (SELECT id FROM sites LIMI
 -- definer-only, with no direct grant to the app roles; UX never replaces RLS.
 
 -- @case OM8-09
--- @title om_workspace_lifecycle/events/field_checkins have ENABLE + FORCE RLS and a definer-only policy
+-- @title om_site_lifecycle/events/field_checkins have ENABLE + FORCE RLS and a definer-only policy
 -- @category grants-rls
 -- @expect output none
 SELECT coalesce(string_agg(c.relname, ', ' ORDER BY c.relname), 'none')
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
-  AND c.relname IN ('om_workspace_lifecycle', 'om_workspace_events', 'om_field_checkins', 'om_site_lifecycle', 'om_site_lifecycle_events')
+  AND c.relname IN ('om_site_lifecycle', 'om_site_lifecycle_events', 'om_field_checkins', 'om_site_lifecycle', 'om_site_lifecycle_events')
   AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity
        OR NOT EXISTS (SELECT 1 FROM pg_policies p
                        WHERE p.schemaname = 'public' AND p.tablename = c.relname
@@ -102,7 +102,7 @@ SELECT coalesce(string_agg(grantee || ':' || table_name || ':' || privilege_type
                            ORDER BY grantee, table_name, privilege_type), 'none')
 FROM information_schema.table_privileges
 WHERE table_schema = 'public'
-  AND table_name IN ('om_workspace_lifecycle', 'om_workspace_events', 'om_field_checkins', 'om_site_lifecycle', 'om_site_lifecycle_events')
+  AND table_name IN ('om_site_lifecycle', 'om_site_lifecycle_events', 'om_field_checkins', 'om_site_lifecycle', 'om_site_lifecycle_events')
   AND grantee IN ('sham_app', 'pmis_app', 'PUBLIC');
 
 -- @case OM8-11

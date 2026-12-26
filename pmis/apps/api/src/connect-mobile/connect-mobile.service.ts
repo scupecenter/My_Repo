@@ -32,6 +32,7 @@ import {
   mobileSyncOutboxEvent,
   mobileSyncRecordId,
 } from './mobile-outbox';
+import { offlineKindClass } from './offline-draft.rules';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -747,7 +748,10 @@ export class ConnectMobileService {
       const item = await this.call<Record<string, unknown>>(Prisma.sql`
         SELECT mobile_sync_action(${a.id}::text, ${a.kind}::text, ${a.group_id ?? null}::text,
           ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`);
-      items.push(item);
+      // Item 45, wired: the classification the database door enforced is
+      // surfaced to the client (draft / online_only / other), so the queue
+      // UI never presents a sovereign action as queued work.
+      items.push({ ...item, kind_class: offlineKindClass(a.kind) });
       // Item 115: the answered action emits applied/conflict (or
       // approval.decided for a done approval) with the client action
       // id as the idempotency key, so a replayed queue dedupes in the

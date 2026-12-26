@@ -8,15 +8,41 @@ import type { Me } from "@/api/types";
  * person gets come from their role, team, dashboard tabs and module
  * grants; guest/external accounts get no staff switcher at all.
  */
-export type WorkspaceKey = "portfolio" | "delivery" | "om";
+export type WorkspaceKey = "portfolio" | "program" | "project" | "delivery" | "om";
 
-export const WORKSPACE_KEYS: WorkspaceKey[] = ["portfolio", "delivery", "om"];
+export const WORKSPACE_KEYS: WorkspaceKey[] = ["portfolio", "program", "project", "delivery", "om"];
+export const WORKSPACE_ROUTES: Record<WorkspaceKey, string> = {
+  portfolio: "/dashboard?workspace=portfolio",
+  program: "/dashboard?workspace=program",
+  project: "/dashboard?workspace=project",
+  delivery: "/dashboard?workspace=delivery",
+  om: "/dashboard?workspace=om",
+};
+export function isWorkspaceKey(v: string | null | undefined): v is WorkspaceKey {
+  return (WORKSPACE_KEYS as string[]).includes(v ?? "");
+}
+export function askVisible(external: boolean): boolean { return !external; }
 
 export function workspaceRoute(key: WorkspaceKey): string {
-  if (key === "portfolio") return "/portfolio";
-  if (key === "delivery") return "/sites?layout=hub";
-  return "/dashboard?workspace=om";
+  return WORKSPACE_ROUTES[key];
 }
+
+/** Dashboard perspective -> the dashboard tab whose data it scopes (the tab
+ * is the view filter of the one Dashboard engine; explicit ?tab= still wins
+ * in the page). Portfolio/Program/Project read the PMO tab, Delivery the CW
+ * delivery tab, O&M the PMO tab under the O&M panel. */
+export function perspectiveTab(key: WorkspaceKey): "pmo" | "cw" {
+  return key === "delivery" ? "cw" : "pmo";
+}
+
+/** The existing surface each perspective opens beyond the dashboard. */
+export const PERSPECTIVE_SURFACES: Record<WorkspaceKey, string> = {
+  portfolio: "/portfolio",
+  program: "/pmo",
+  project: "/projects",
+  delivery: "/sites",
+  om: "/sites?layout=hub&scope=om",
+};
 
 function isGuest(me: Me | null | undefined): boolean {
   return (me?.assignments ?? []).some(
@@ -51,8 +77,9 @@ export function allowedWorkspaces(me: Me | null | undefined): WorkspaceKey[] {
   const nav = me.effective.nav ?? [];
   const out: WorkspaceKey[] = [];
   if ((hasGrant(me, "dashboard") && tabs.includes("pmo")) || nav.includes("portfolio")) {
-    out.push("portfolio");
+    out.push("portfolio", "program");
   }
+  if (hasGrant(me, "sites") || hasGrant(me, "dashboard")) out.push("project");
   if (
     hasGrant(me, "sites") &&
     (tabs.includes("cw") || tabs.includes("te") || teams.some((t) => t === "cw" || t === "te" || t === "both"))
@@ -90,7 +117,7 @@ export function defaultWorkspace(me: Me | null | undefined): WorkspaceKey | null
 /** The workspace the current route belongs to, for the switcher value. */
 export function workspaceFromPath(pathname: string, search: string): WorkspaceKey | null {
   const params = new URLSearchParams(search);
-  if (pathname === "/dashboard" && params.get("workspace") === "om") return "om";
+  if (pathname === "/dashboard" && isWorkspaceKey(params.get("workspace"))) return params.get("workspace") as WorkspaceKey;
   if (pathname === "/portfolio" || pathname.startsWith("/portfolio/")) return "portfolio";
   if (pathname === "/sites" && params.get("scope") === "om") return "om";
   if (pathname === "/sites" || pathname.startsWith("/sites/")) return "delivery";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Me } from "@/api/types";
-import { allowedWorkspaces, defaultWorkspace, workspaceFromPath, workspaceRoute } from "./workspace";
+import { PERSPECTIVE_SURFACES, allowedWorkspaces, defaultWorkspace, perspectiveTab, workspaceFromPath, workspaceRoute } from "./workspace";
 
 function me(partial: Partial<Me>): Me {
   return {
@@ -25,8 +25,10 @@ const assignment = (code: string, name_en: string, team = "none", is_primary = t
 
 describe("workspaces (999746)", () => {
   it("routes each workspace into an existing engine", () => {
-    expect(workspaceRoute("portfolio")).toBe("/portfolio");
-    expect(workspaceRoute("delivery")).toBe("/sites?layout=hub");
+    expect(workspaceRoute("portfolio")).toBe("/dashboard?workspace=portfolio");
+    expect(workspaceRoute("program")).toBe("/dashboard?workspace=program");
+    expect(workspaceRoute("project")).toBe("/dashboard?workspace=project");
+    expect(workspaceRoute("delivery")).toBe("/dashboard?workspace=delivery");
     expect(workspaceRoute("om")).toBe("/dashboard?workspace=om");
     expect(workspaceFromPath("/dashboard", "?workspace=om")).toBe("om");
     expect(workspaceFromPath("/sites", "?layout=hub&scope=om")).toBe("om");
@@ -34,8 +36,20 @@ describe("workspaces (999746)", () => {
     expect(workspaceFromPath("/portfolio", "")).toBe("portfolio");
   });
 
+  it("perspectives scope real dashboard data and open real surfaces", () => {
+    expect(perspectiveTab("portfolio")).toBe("pmo");
+    expect(perspectiveTab("program")).toBe("pmo");
+    expect(perspectiveTab("project")).toBe("pmo");
+    expect(perspectiveTab("delivery")).toBe("cw");
+    expect(perspectiveTab("om")).toBe("pmo");
+    expect(PERSPECTIVE_SURFACES).toEqual({
+      portfolio: "/portfolio", program: "/pmo", project: "/projects",
+      delivery: "/sites", om: "/sites?layout=hub&scope=om",
+    });
+  });
+
   it("gives a System Admin all three and a guest none", () => {
-    expect(allowedWorkspaces(me({ is_system_admin: true }))).toEqual(["portfolio", "delivery", "om"]);
+    expect(allowedWorkspaces(me({ is_system_admin: true }))).toEqual(["portfolio", "program", "project", "delivery", "om"]);
     expect(allowedWorkspaces(me({ assignments: [assignment("GUEST", "Guest")] }))).toEqual([]);
     expect(defaultWorkspace(me({ assignments: [assignment("GUEST", "Guest")] }))).toBeNull();
   });
@@ -54,13 +68,13 @@ describe("workspaces (999746)", () => {
       assignments: [assignment("CW_ENG", "Civil Works Engineer", "cw")],
       effective: { grants: [grant("sites")], nav: [], dashboard_tabs: ["cw"] },
     });
-    expect(allowedWorkspaces(cw)).toEqual(["delivery"]);
+    expect(allowedWorkspaces(cw)).toEqual(["project", "delivery"]);
     expect(defaultWorkspace(cw)).toBe("delivery");
     const pmo = me({
       assignments: [assignment("PMO_MANAGER", "PMO Manager")],
       effective: { grants: [grant("dashboard")], nav: ["portfolio"], dashboard_tabs: ["pmo"] },
     });
-    expect(allowedWorkspaces(pmo)).toEqual(["portfolio"]);
+    expect(allowedWorkspaces(pmo)).toEqual(["portfolio", "program", "project"]);
     expect(defaultWorkspace(pmo)).toBe("portfolio");
   });
 

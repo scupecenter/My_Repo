@@ -105,7 +105,7 @@ function settingsView(r: Json): Json {
 
 /**
  * O&M workspace (migrations 999744-999746; #4478/#4479 folded into #4476).
- * Off by default (om.workspace + dashboard.om_workspace, one normalised
+ * Off by default (om.workspace + om.workspace, one normalised
  * config in the database). The database doors decide everything: the
  * setting guard, actor/region/project checks, external block, lifecycle
  * gates, audit and the one Outbox. This service only validates shapes and

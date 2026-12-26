@@ -6,7 +6,7 @@ dashboard inside the Dashboard engine (`/dashboard?workspace=om`), a
 per-site mobile QR in Site Hub, customer links over the existing portal,
 dashboard share links (the envelope may carry `workspace`) and Site Hub,
 Ask with `can_execute=false` hard and external accounts blocked, and
-Settings > Screens > O&M workspace (`dashboard.om_workspace`) visible by
+Settings > Screens > O&M workspace (`om.workspace`) visible by
 `admin.settings` view permission.
 
 The site lifecycle moves one step at a time: IN_EXECUTION, READINESS,

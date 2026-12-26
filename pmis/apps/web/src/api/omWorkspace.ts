@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiError } from "./client";
 import type { components } from "./schema";
-import type { WorkspaceKey } from "@/lib/workspaceRouting";
-import type { OmFault } from "./omOperations";
+import type { WorkspaceKey } from "@/lib/workspace";
+export type OmFault = { id: string; [key: string]: unknown };
 
 /**
  * O&M workspace client (migrations 999744-999746; #4478/#4479 folded into

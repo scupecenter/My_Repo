@@ -13,6 +13,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useKbSettings } from '@/api/knowledgeBase';
 import { ScreenHelp } from './ScreenHelp';
+import { SupportReportButton } from './SupportReportButton';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -44,7 +45,8 @@ import { NotificationBell } from './NotificationPanel';
 import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
 import { QalAccessLayer } from './QalAccessLayer';
 import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
-import { ProjectSwitcher, WorkspaceSwitcher } from './ProjectSwitcher';
+import { ProjectSwitcher } from './ProjectSwitcher';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
@@ -397,6 +399,7 @@ function ShellFrame() {
           <WorkspaceSwitcher />
           <ProjectSwitcher />
           <ScreenHelp />
+          <SupportReportButton />
           <QuickCreate me={me.data} allowed={allowed} />
           {allowed.has('messages') && (!mobile.native || !mobile.settings || mobileNavGateOpen('messages', mobile.settings)) && (
             <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>

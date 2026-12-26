@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
+import { useMe } from "@/api/hooks";
 import { useOmWorkspace } from "@/api/omWorkspace";
-import { WORKSPACE_KEYS, WORKSPACE_ROUTES, workspaceOfLocation } from "@/lib/workspaceRouting";
+import { WORKSPACE_ROUTES, allowedWorkspaces, workspaceFromPath } from "@/lib/workspace";
 
 /**
  * Workspace Switcher [Portfolio | Delivery | O&M] (migration 999749,
@@ -13,13 +14,15 @@ export function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation();
   const loc = useLocation();
   const q = useOmWorkspace();
-  if (!q.data?.enabled) return null;
-  const active = workspaceOfLocation(loc.pathname, loc.search);
+  const me = useMe(true);
+  const allowed = allowedWorkspaces(me.data);
+  if (!q.data?.enabled || allowed.length === 0) return null;
+  const active = workspaceFromPath(loc.pathname, loc.search) ?? "delivery";
   return (
     <div className="px-3 pb-2" data-testid="workspace-switcher">
       <div role="group" aria-label={t("omWorkspace.switcher")}
         className="flex overflow-hidden rounded border border-line">
-        {WORKSPACE_KEYS.map((k) => (
+        {allowed.map((k) => (
           <Link key={k} to={WORKSPACE_ROUTES[k]} onClick={onNavigate}
             data-testid={`workspace-${k}`}
             aria-current={active === k ? "page" : undefined}
