@@ -228,7 +228,7 @@ END $$;
 -- Internal guard shared by the write doors: an active member of an active,
 -- unsuspended company while the portal is on. Returns the member row.
 CREATE OR REPLACE FUNCTION public.portal_require_member() RETURNS public.external_portal_members
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); m public.external_portal_members; c public.external_portal_companies; p public.external_parties;
 BEGIN
   -- grant-gate: internal helper of the portal doors; the actor is the member.
@@ -249,6 +249,15 @@ BEGIN
   IF c.suspended_at IS NOT NULL THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Your company is suspended from the portal.'));
   END IF;
+  -- Latch the carrier 1 lifecycle before any door reads visibility: a
+  -- closed/suspended/cancelled PO/WO locks the assignment terminally here
+  -- (external_assignment_refresh, 12708), so a later revived order never
+  -- reopens the workspace. The live predicates below then read the
+  -- refreshed state, exactly as the carrier 1 reads do.
+  PERFORM public.external_assignment_refresh(x.id, 'portal door')
+    FROM public.external_assignments x
+   WHERE x.user_id = m.user_id AND x.party_id = m.party_id
+     AND x.state IN ('pending', 'open');
   RETURN m;
 END $$;
 
@@ -823,7 +832,7 @@ END $$;
 -- has ended: the procurement record's own end/valid date, else the party
 -- contract end.
 CREATE OR REPLACE FUNCTION public.portal_flush_guard(p_po_ref text DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); m public.external_portal_members; c public.external_portal_companies;
         po_end date; contract_end date;
 BEGIN
@@ -841,6 +850,13 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.external_parties p WHERE p.id = m.party_id AND p.is_active) THEN
     RETURN jsonb_build_object('allowed', false, 'reason', 'company_suspended');
   END IF;
+  -- Same lifecycle latch as portal_require_member: a suspended PO/WO locks
+  -- the assignment terminally before the flush decision, so a revived
+  -- order never flushes the queued action.
+  PERFORM public.external_assignment_refresh(x.id, 'portal flush guard')
+    FROM public.external_assignments x
+   WHERE x.user_id = m.user_id AND x.party_id = m.party_id
+     AND x.state IN ('pending', 'open');
   -- Company membership alone never flushes: a live assignment of this user
   -- with work actually started must cover the queue, and the PO/WO the
   -- action names when it names one (portal_order_visible).
@@ -885,6 +901,20 @@ BEGIN
     END IF;
   END IF;
   RETURN jsonb_build_object('allowed', true, 'reason', NULL);
+END $$;
+
+-- ------------------------------------------------------------------ data reset KEEP
+-- The portal tables are access control and evidence, kept like the carrier 1
+-- external_* tables (12708) and guest_accounts: a reset never deletes who
+-- could see what, the proposals they made, the links issued or the audit.
+DO $$
+DECLARE def text; marker text := '''external_submissions'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('external_portal_members' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no external_submissions row to patch'; END IF;
+    EXECUTE replace(def, marker, marker || '''external_portal_members'', ''external_portal_companies'', ''external_portal_date_requests'', ''external_portal_download_links'', ''external_portal_audit'', ');
+  END IF;
 END $$;
 
 -- ------------------------------------------------------------------ grants
