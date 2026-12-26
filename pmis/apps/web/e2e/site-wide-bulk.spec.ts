@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // The wide Site Master table: frozen columns, one cell edit, a bulk edit on two sites, and the screens in light/dark and en/ar.
 // The screenshots are attached to the test (artifacts of the run), nothing is written outside the report folder.
@@ -63,7 +64,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], 
     await page.getByTestId('sites-bulk-edit').click();
     const dlg = page.getByTestId('bulk-edit');
     await expect(dlg).toBeVisible();
-    await dlg.getByTestId('bulk-edit-field').selectOption('78');
+    await pickSelect(page, dlg.getByTestId('bulk-edit-field'), '78');
     await dlg.getByTestId('bulk-edit-value').fill('2026-07-01');
     await expect(dlg.getByTestId('bulk-edit-preview')).toBeVisible();
     await shot('bulk-preview');

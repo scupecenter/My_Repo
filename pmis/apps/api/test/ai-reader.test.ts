@@ -52,10 +52,10 @@ beforeAll(async () => {
   const seedRegion = await db.query(`SELECT region_id FROM (SELECT region_id FROM register_records WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM task_instances WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM document_slots WHERE region_id IS NOT NULL) s GROUP BY region_id ORDER BY count(*) DESC LIMIT 1`);
   if (seedRegion.rows[0]?.region_id) regionId = Number(seedRegion.rows[0].region_id);
   await seedAiFixtures('');
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view'), ...G('contractors', 'view'), ...G('library', 'view'), ...G('warehouse', 'view'), ...G('issues', 'view')], regions: [regionId], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
-  aiNoScope = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
-  aiCompanyOnly = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read.companies', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  aiNoScope = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view'), ...G('contractors', 'view'), ...G('library', 'view'), ...G('warehouse', 'view'), ...G('issues', 'view')], regions: [regionId], modules: null });
+  aiCompanyOnly = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read.companies', 'view'), ...G('sites', 'view'), ...G('contractors', 'view'), ...G('library', 'view'), ...G('warehouse', 'view'), ...G('issues', 'view')], regions: [regionId], modules: null });
   groupMember = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
   await groupWith(db, [groupMember.user.id]);
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
@@ -72,7 +72,7 @@ const read = (who: Actor, kind: string, id: string) => who.api.call('get', `/ai/
 
 /** One row of the kind in region 5 (allow) and, for the region-gated kinds, one outside it (deny). */
 async function fixtures() {
-  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
+  const regIn = await q<Row>(db, `SELECT r.id::text FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key WHERE r.region_id = ${regionId} AND d.module_key = 'issues' ORDER BY r.created_at LIMIT 1`);
   const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
   const taskIn = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
   const taskOut = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id <> ${regionId} ORDER BY created_at LIMIT 1`);

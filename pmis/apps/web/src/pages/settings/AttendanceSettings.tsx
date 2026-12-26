@@ -10,6 +10,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -63,9 +64,9 @@ function ConfigCard({ c }: { c: AttendanceConfig }) {
         <label className="text-sm">{t('atts.radius')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="atts-radius" value={v.radius} onChange={(e) => setV({ ...v, radius: e.target.value })} /></label>
         <label className="text-sm">{t('atts.floor')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="atts-floor" value={v.floor} onChange={(e) => setV({ ...v, floor: e.target.value })} /></label>
         <label className="text-sm">{t('atts.beyond')}
-          <select className="input mt-1 block" data-testid="atts-beyond" value={v.beyond} onChange={(e) => setV({ ...v, beyond: e.target.value as AttendanceConfig['beyond_radius'] })}>
+          <Select className="input mt-1 block" data-testid="atts-beyond" value={v.beyond} onChange={(e) => setV({ ...v, beyond: e.target.value as AttendanceConfig['beyond_radius'] })}>
             <option value="refuse">{t('atts.refuse')}</option><option value="mark_off_site">{t('atts.mark')}</option>
-          </select>
+          </Select>
         </label>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="atts-approval" checked={v.approval} onChange={(e) => setV({ ...v, approval: e.target.checked })} />{t('atts.approval')}</label>
@@ -201,18 +202,18 @@ function RegisterCard() {
           <div className="flex flex-wrap gap-3">
             <label className="text-sm">{t('att.linkage_project')}
               {projects.length > 0 ? (
-                <select className="input mt-1 block" data-testid="atts-linkage-project" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value, plan: '' })}>
+                <Select className="input mt-1 block" data-testid="atts-linkage-project" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value, plan: '' })}>
                   <option value="">{t('att.linkage_choose')}</option>
                   {projects.map((x) => <option key={x.id} value={x.id}>{x.code} {(i18n.language.startsWith('ar') && x.name_ar) || x.name_en}</option>)}
-                </select>
+                </Select>
               ) : <input className="input mt-1 block w-72" data-testid="atts-linkage-project" value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value, plan: '' })} />}
             </label>
             <label className="text-sm">{t('att.linkage_plan_item')}
               {tasks.length > 0 ? (
-                <select className="input mt-1 block" data-testid="atts-linkage-plan" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>
+                <Select className="input mt-1 block" data-testid="atts-linkage-plan" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })}>
                   <option value="">{t('att.linkage_choose')}</option>
                   {tasks.map((x) => <option key={x.id} value={x.id}>{x.task_code} {(i18n.language.startsWith('ar') && x.name_ar) || x.name_en}</option>)}
-                </select>
+                </Select>
               ) : <input className="input mt-1 block w-72" data-testid="atts-linkage-plan" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })} />}
             </label>
             <label className="text-sm">{t('att.linkage_request')}<input className="input mt-1 block w-56" data-testid="atts-linkage-request" value={form.request} onChange={(e) => setForm({ ...form, request: e.target.value })} /></label>
@@ -304,9 +305,9 @@ function ShiftsCard({ c }: { c: AttendanceConfig }) {
         <textarea className="input mt-1 block w-full" rows={3} data-testid="atts-assign" value={assign} onChange={(e) => setAssign(e.target.value)} />
       </label>
       <label className="block text-sm">{t('atts.holiday_clock_in')}
-        <select className="input mt-1 block" data-testid="atts-holiday-mode" value={hol} onChange={(e) => setHol(e.target.value as AttendanceConfig['holiday_clock_in'])}>
+        <Select className="input mt-1 block" data-testid="atts-holiday-mode" value={hol} onChange={(e) => setHol(e.target.value as AttendanceConfig['holiday_clock_in'])}>
           <option value="allow">{t('atts.holiday_allow')}</option><option value="flag">{t('atts.holiday_flag')}</option>
-        </select>
+        </Select>
       </label>
       <button type="button" className="btn btn-accent" data-testid="atts-shifts-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
       {open && (

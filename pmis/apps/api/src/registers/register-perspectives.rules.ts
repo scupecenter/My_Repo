@@ -154,6 +154,8 @@ export interface RegisterDefinitionLike {
   name_en?: string | null;
   name_ar?: string | null;
   rules?: { owner_unit?: string } | null;
+  owner_unit?: string | null;
+  register_class?: RegisterClass | null;
 }
 
 /** Bilingual class labels, so the classification is never an untranslated code. */
@@ -178,13 +180,13 @@ export interface RegisterClassification {
 }
 
 export function classifyRegister(def: RegisterDefinitionLike): RegisterClassification {
-  const owner = def.rules?.owner_unit;
-  const cls: RegisterClass =
-    owner === 'PMO' || def.module_key === 'pmo' || def.module_key.startsWith('pmo.')
+  const owner = def.owner_unit ?? def.rules?.owner_unit;
+  const cls: RegisterClass = def.register_class ??
+    (owner === 'PMO' || def.module_key === 'pmo' || def.module_key.startsWith('pmo.')
       ? 'pmo-central'
       : def.site_scoped
         ? 'project-site'
-        : 'global-master';
+        : 'global-master');
   return {
     register_key: def.register_key,
     module_key: def.module_key,
@@ -194,7 +196,7 @@ export function classifyRegister(def: RegisterDefinitionLike): RegisterClassific
     class_name_en: REGISTER_CLASS_NAMES[cls].name_en,
     class_name_ar: REGISTER_CLASS_NAMES[cls].name_ar,
     perspectives: perspectivesOf(`/registers/${def.register_key}`),
-    project_filtered: def.site_scoped || cls === 'pmo-central',
+    project_filtered: def.site_scoped,
   };
 }
 

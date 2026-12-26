@@ -10,6 +10,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const ENTITIES: ClientImportEntity[] = ['sites', 'users', 'companies', 'document_types'];
 const P = 'client-setup-import';
@@ -74,10 +75,10 @@ function SettingsCard({ cur }: { cur: MigrationImportSettings }) {
         {num('max_file_mb', t('clientSetup.max_file_mb'), 1, 50)}
         <label className="text-sm">
           <span className="font-semibold">{t('clientSetup.duplicate_policy')}</span>
-          <select className="input ms-2 w-auto" data-testid={`${P}-duplicate_policy`} value={draft.duplicate_policy} disabled={!cur.can_edit}
+          <Select className="input ms-2 w-auto" data-testid={`${P}-duplicate_policy`} value={draft.duplicate_policy} disabled={!cur.can_edit}
             onChange={(e) => setDraft({ ...draft, duplicate_policy: e.target.value as DuplicatePolicy })}>
             {(['skip', 'update', 'fail'] as DuplicatePolicy[]).map((p) => <option key={p} value={p}>{t(`clientSetup.policy_${p}`)}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">
           <span className="font-semibold">{t('clientSetup.default_region_code')}</span>
@@ -246,9 +247,9 @@ export function ClientSetupMigrationImport() {
         <div className="flex flex-wrap items-end gap-4">
           <label className="text-sm">
             <span className="font-semibold">{t('clientSetup.entity')}</span>
-            <select className="input ms-2 w-auto" data-testid={`${P}-entity`} value={entity} onChange={(e) => { setEntity(e.target.value as ClientImportEntity); setMapping({}); }}>
+            <Select className="input ms-2 w-auto" data-testid={`${P}-entity`} value={entity} onChange={(e) => { setEntity(e.target.value as ClientImportEntity); setMapping({}); }}>
               {ENTITIES.filter((x) => cur.allowed_entities.includes(x)).map((x) => <option key={x} value={x}>{t(`clientSetup.entity_${x}`)}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-sm">
             <span className="font-semibold">{t('clientSetup.source_name')}</span>
@@ -271,11 +272,11 @@ export function ClientSetupMigrationImport() {
                 <li key={field.code} className="flex items-center justify-between gap-2 text-sm">
                   <label htmlFor={`${P}-map-${field.code}`}>{field.code}{field.required ? ' *' : ''}</label>
                   {content.columns.length > 0 ? (
-                    <select id={`${P}-map-${field.code}`} className="input w-48 py-1" data-testid={`${P}-map-${field.code}`} value={mapped[field.code] ?? ''}
+                    <Select id={`${P}-map-${field.code}`} className="input w-48 py-1" data-testid={`${P}-map-${field.code}`} value={mapped[field.code] ?? ''}
                       onChange={(e) => setMapping({ ...mapping, [field.code]: e.target.value })}>
                       <option value="">{t('clientSetup.not_mapped')}</option>
                       {content.columns.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
+                    </Select>
                   ) : (
                     <input id={`${P}-map-${field.code}`} className="input w-48 py-1" data-testid={`${P}-map-${field.code}`} value={mapped[field.code] ?? ''}
                       placeholder={t('clientSetup.source_column')} onChange={(e) => setMapping({ ...mapping, [field.code]: e.target.value })} />

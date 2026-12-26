@@ -156,7 +156,7 @@ export function textOn(hex: string): string {
   if (!m) return 'var(--ink)';
   const c = m[1];
   const lum = [0, 2, 4].map((i) => {
-    const v = parseInt(c.slice(i, i + 2), 16) / 255;
+    const v = Number.parseInt(c.slice(i, i + 2), 16) / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   });
   const l = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2];

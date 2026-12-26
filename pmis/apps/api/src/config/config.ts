@@ -47,6 +47,12 @@ const schema = z.object({
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
+  // FT-42 Jira sync (0.15.7230): the connection of the inbound mirror. All four must be set for the sync to run; the system-values group
+  // `jira` switches it on and tunes it. The token never reaches the database or a response body.
+  JIRA_BASE_URL: z.string().url().optional(),
+  JIRA_EMAIL: z.string().email().optional(),
+  JIRA_API_TOKEN: z.string().min(1).optional(),
+  JIRA_PROJECT_KEY: z.string().regex(/^[A-Z][A-Z0-9_]{0,9}$/).optional(),
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
   CLAMD_HOST: z.string().optional(),
@@ -74,6 +80,7 @@ const schema = z.object({
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
+  APP_PUBLIC_URL: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -157,6 +164,8 @@ export interface AppConfig {
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
+  /** FT-42 (0.15.7230): the Jira connection of the inbound mirror, from the environment, never the database. */
+  jira?: JiraConfig;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -242,6 +251,17 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
     onFailure: v.SCAN_FAILURE ?? 'fail_closed',
   };
 }
+interface JiraConfig {
+  baseUrl: string | null;
+  email: string | null;
+  token: string | null;
+  projectKey: string | null;
+}
+
+function jiraFrom(v: z.infer<typeof schema>): JiraConfig {
+  return { baseUrl: v.JIRA_BASE_URL ?? null, email: v.JIRA_EMAIL ?? null, token: v.JIRA_API_TOKEN ?? null, projectKey: v.JIRA_PROJECT_KEY ?? null };
+}
+
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -269,13 +289,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
     processRole: v.PROCESS_ROLE,
     jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
+    jira: jiraFrom(v),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
+    appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }

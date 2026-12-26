@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { resolveAuthority, type AuthorityMatrix } from "../pmo-governance/authority-matrix.rules";
 
 /**
  * Steering committee (item 11, migration 12340): the highest approval
@@ -251,7 +252,16 @@ export interface DelegationCalc {
 export function delegationCalc(
   cfg: SteeringSettings,
   input: { kind: string; amount?: number | null; schedule_delta_days?: number | null; central_limit?: number | null },
+  authorityMatrix?: AuthorityMatrix,
 ): DelegationCalc {
+  // Authority & Tolerance Matrix (12705): when enabled its per-kind row is
+  // the tolerance; the global delegation limits below remain the fallback.
+  if (authorityMatrix?.enabled) {
+    const a = resolveAuthority(authorityMatrix, input);
+    return { exceeds_pmo_delegation: a.route === "steering_committee", reasons: a.reasons,
+      amount_over: a.amount_over, schedule_over_days: a.schedule_over_days,
+      pmo_max_amount: a.max_amount, pmo_max_schedule_days: a.max_schedule_days };
+  }
   const d = cfg.delegation;
   let maxAmount = d.pmo_max_amount;
   if (input.central_limit != null) maxAmount = maxAmount == null ? input.central_limit : Math.min(maxAmount, input.central_limit);
