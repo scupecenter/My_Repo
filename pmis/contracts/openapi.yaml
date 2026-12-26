@@ -57002,60 +57002,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /integrations/jira/status:
-    get:
-      tags: [settings]
-      operationId: getJiraSyncStatus
-      summary: The state of the external issue tracker sync (0.15.7230)
-      description: |
-        0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
-      x-db-path: jira_sync_info_json
-      responses:
-        '200':
-          description: The sync state.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/JiraSyncStatus'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /integrations/jira/issues:
-    get:
-      tags: [settings]
-      operationId: getJiraIssues
-      summary: The mirrored tracker issues, newest first (0.15.7230)
-      description: |
-        0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
-      x-db-path: jira_issues_json
-      responses:
-        '200':
-          description: The mirrored issues.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/JiraIssueList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /integrations/jira/run:
-    post:
-      tags: [settings]
-      operationId: runJiraSync
-      summary: Run the external issue tracker sync now (reason required)
-      description: |
-        0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
-      x-db-path: jira_mirror_upsert
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/JiraRunInput'}
-      responses:
-        '200':
-          description: The run outcome.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/JiraRunResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/messages:
     get:
       tags: [mailbox]
@@ -76658,51 +76604,6 @@ components:
       properties:
         stored: {type: integer}
         status: {type: string, enum: [ok, error]}
-    JiraSyncStatus:
-      type: object
-      required: [enabled, sync_interval_minutes, max_items_per_run, connected, base_url, project_key, mirror]
-      properties:
-        enabled: {type: boolean}
-        sync_interval_minutes: {type: integer, minimum: 5, maximum: 1440}
-        max_items_per_run: {type: integer, minimum: 1, maximum: 200}
-        connected: {type: boolean}
-        base_url: {type: [string, 'null']}
-        project_key: {type: [string, 'null']}
-        mirror:
-          type: object
-          required: [count, last_synced_at]
-          properties:
-            count: {type: integer}
-            last_synced_at: {type: [string, 'null'], format: date-time}
-    JiraIssueRow:
-      type: object
-      required: [issue_key, project_key, summary, status, assignee, jira_updated_at, synced_at]
-      properties:
-        issue_key: {type: string}
-        project_key: {type: string}
-        summary: {type: string}
-        status: {type: string}
-        assignee: {type: [string, 'null']}
-        jira_updated_at: {type: string, format: date-time}
-        synced_at: {type: string, format: date-time}
-    JiraIssueList:
-      type: object
-      required: [items, count]
-      properties:
-        items: {type: array, items: {$ref: '#/components/schemas/JiraIssueRow'}}
-        count: {type: integer}
-    JiraRunInput:
-      type: object
-      additionalProperties: false
-      required: [reason]
-      properties:
-        reason: {type: string, minLength: 3, maxLength: 1000}
-    JiraRunResult:
-      type: object
-      required: [fetched, stored]
-      properties:
-        fetched: {type: integer}
-        stored: {type: integer}
     MailSyncLogRow:
       type: object
       required: [id, kind, status, detail, created_at]
