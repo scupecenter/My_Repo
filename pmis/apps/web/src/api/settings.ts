@@ -230,6 +230,31 @@ export const useSetGuestAccess = () => {
     mutationFn: ({ version, ...body }) => api.put('/settings/guest-access', { version, body }), onSettled: () => refresh(qc, 'guest-access-setting'),
   });
 };
+/** Contractors/vendors gateway (migration 12708, setting security.external_gateway): external identities bound to a contractors-register company. System Admin only; off by default; MFA always required. */
+export interface ExternalGatewaySetting { enabled: boolean; invite_ttl_hours: number; default_assignment_days: number; max_assignment_days: number; require_mfa: boolean; version: number; can_edit: boolean }
+export interface ExternalIdentity { user_id: string; display_name: string; email: string; party_id: string; party_name: string; kind: string; role_code: string; status: string; open_assignments: number }
+export interface ExternalInvitation { id: string; email: string; party_name: string; kind: string; role_code: string; status: string; expires_at: string }
+export const useExternalGateway = () => useQuery({ queryKey: ['external-gateway-setting'], queryFn: () => api.get<ExternalGatewaySetting>('/settings/external-gateway') });
+export const useSetExternalGateway = () => {
+  const qc = useQueryClient();
+  return useMutation<ExternalGatewaySetting, ApiError, { version: number; enabled: boolean; invite_ttl_hours: number; default_assignment_days: number; max_assignment_days: number; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/external-gateway', { version, body }), onSettled: () => refresh(qc, 'external-gateway-setting'),
+  });
+};
+export const useExternalIdentities = (enabled = true) => useQuery({ queryKey: ['external-identities'], enabled, queryFn: () => api.get<{ items: ExternalIdentity[] }>('/external-gateway/identities').then((r) => r.items) });
+export const useExternalInvitations = (enabled = true) => useQuery({ queryKey: ['external-invitations'], enabled, queryFn: () => api.get<{ items: ExternalInvitation[] }>('/external-gateway/invitations').then((r) => r.items) });
+export const useInviteExternal = () => {
+  const qc = useQueryClient();
+  return useMutation<ExternalInvitation, ApiError, { email: string; display_name: string; party_id: string; kind: 'contractor' | 'supplier'; reason: string }>({
+    mutationFn: (body) => api.post('/external-gateway/invitations', { body }), onSettled: () => refresh(qc, 'external-invitations'),
+  });
+};
+export const useSetExternalIdentity = () => {
+  const qc = useQueryClient();
+  return useMutation<ExternalIdentity, ApiError, { user_id: string; status: 'active' | 'suspended' | 'revoked'; reason: string }>({
+    mutationFn: ({ user_id, ...body }) => api.post(`/external-gateway/identities/${user_id}/status`, { body }), onSettled: () => refresh(qc, 'external-identities'),
+  });
+};
 export const useGuests = (enabled = true) => useQuery({ queryKey: ['guests'], enabled, queryFn: () => api.get<{ items: Guest[] }>('/guests').then((r) => r.items) });
 export const useCreateGuest = () => {
   const qc = useQueryClient();

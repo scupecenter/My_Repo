@@ -24719,6 +24719,225 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/external-gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contractors/vendors gateway setting (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). `enabled` is `false` until a System Admin turns it on; `require_mfa` is always true for external identities.
+         */
+        get: operations["getExternalGateway"];
+        /**
+         * Turn the gateway on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.12708)
+         * @description System Admin only. A reason, a step-up and `If-Match` are required. `invite_ttl_hours` is 1 to 72, `max_assignment_days` 1 to 730, `default_assignment_days` 1 to `max_assignment_days`.
+         *     Saving the values already in force is 409 `invalid_transition`. Audited `external_gateway_update`. Turning it off locks every live assignment and revokes every external session at once.
+         */
+        put: operations["setExternalGateway"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The external gateway identities with their company (System Admin only) (0.15.12708) */
+        get: operations["listExternalIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/identities/{user_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend, revoke or reactivate an external identity (System Admin, step-up, reason) (0.15.12708)
+         * @description Suspending or revoking revokes every session of the user at once and locks (revoke closes) their assignments. A revoked identity is not reopened (409 `invalid_transition`). Audited `external_identity_suspended` / `external_identity_revoked` / `external_identity_active`.
+         */
+        post: operations["setExternalIdentityStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The external gateway invitations (System Admin only) (0.15.12708) */
+        get: operations["listExternalInvitations"];
+        put?: never;
+        /**
+         * Invite an external person of a contractors-register company (System Admin, step-up, reason) (0.15.12708)
+         * @description Needs the gateway on (409 `invalid_transition` while off) and an active company from the existing contractors register (422 otherwise).
+         *     Creates an ordinary invitation with MFA required and enforced and exactly the capped external assignment (CONTRACTOR_TEAM_LEADER at level entry with the data_entry ceiling, or SUPPLIER_VIEWER read-only), then mails a short HMAC-signed one-time link expiring within `invite_ttl_hours`. The token is never returned. Audited `external_invitation_created`.
+         */
+        post: operations["createExternalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/invitations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708) */
+        post: operations["revokeExternalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a signed external gateway invitation (public) (0.15.12708)
+         * @description Public and rate-limited. The HMAC signature and expiry are verified first; a forged, expired, used or revoked link answers the same 404 `invitation_invalid`. Accepting creates the account through the ordinary invitation accept and the external identity bound to its company in the same transaction; MFA enrolment is then required before any gateway route opens.
+         */
+        post: operations["acceptExternalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The external assignments, the only isolation source (System Admin only) (0.15.12708) */
+        get: operations["listExternalAssignments"];
+        put?: never;
+        /**
+         * Assign a task and/or PO/WO order of the identity company (System Admin, step-up, reason) (0.15.12708)
+         * @description The task and the order must belong to the identity company in the contractors register (422 otherwise) and, when both are named, to the same site. The assignment stays `pending` until work actually started (task `actual_start` set, task open) and locks automatically when the PO/WO closes, suspends or cancels. Audited `external_assignment_created`.
+         */
+        post: operations["createExternalAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/assignments/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708) */
+        post: operations["lockExternalAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/me/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My open assigned tasks/orders (external session only) (0.15.12708)
+         * @description Only live `open` rows of `external_assignments` for the caller; pending, locked, expired and other companies' work does not exist here. Every other route is 403 `external_forbidden` for an external session.
+         */
+        get: operations["listMyExternalTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/me/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of my open assigned tasks (external session only) (0.15.12708)
+         * @description A task without a live open assignment for the caller answers 404, whatever company it belongs to.
+         */
+        get: operations["getMyExternalTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/me/tasks/{task_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Level-1 entry submission on my open assigned task (contractor team leader only) (0.15.12708)
+         * @description A supplier viewer is read-only (403 `action_forbidden`, and the route guard refuses the write). An unassigned, pending or locked task answers 404. Internal review and approval stay with internal holders. Audited `external_submission_created`.
+         */
+        post: operations["submitMyExternalTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/guest-access": {
         parameters: {
             query?: never;
@@ -58904,7 +59123,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "method_not_allowed" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "external_forbidden" | "last_admin" | "not_found" | "method_not_allowed" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -72661,6 +72880,214 @@ export interface components {
             enabled: boolean;
             max_hours: number;
             default_hours: number;
+        };
+        /** @description 0.15.12708. The contractors/vendors gateway setting (`security.external_gateway`, migration 12708). */
+        ExternalGatewaySetting: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** @description Lifetime of the signed external invitation link. */
+            invite_ttl_hours: number;
+            default_assignment_days: number;
+            max_assignment_days: number;
+            /** @description Always true; MFA cannot be switched off or exempted for an external identity. */
+            require_mfa: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ExternalGatewaySettingInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            invite_ttl_hours: number;
+            default_assignment_days: number;
+            max_assignment_days: number;
+        };
+        /** @description 0.15.12708. An external gateway user bound to one company of the contractors register. */
+        ExternalIdentity: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+            /**
+             * Format: uuid
+             * @description The contractors register entity (external_parties.id).
+             */
+            party_id: string;
+            party_name: string;
+            /** @enum {string} */
+            kind: "contractor" | "supplier";
+            /** @enum {string} */
+            role_code: "CONTRACTOR_TEAM_LEADER" | "SUPPLIER_VIEWER";
+            /** @enum {string} */
+            status: "active" | "suspended" | "revoked";
+            mfa_required: boolean;
+            /** Format: date-time */
+            created_at: string;
+            created_by?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            end_reason?: string | null;
+            open_assignments: number;
+        };
+        ExternalIdentityStatusInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            status: "active" | "suspended" | "revoked";
+        };
+        /** @description 0.15.12708. A short signed external invitation (the token itself is only mailed, never returned). */
+        ExternalInvitation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invitation_id: string;
+            /** Format: email */
+            email: string;
+            /** Format: uuid */
+            party_id: string;
+            party_name: string;
+            /** @enum {string} */
+            kind: "contractor" | "supplier";
+            /** @enum {string} */
+            role_code: "CONTRACTOR_TEAM_LEADER" | "SUPPLIER_VIEWER";
+            /** @enum {string} */
+            status: "pending" | "accepted" | "revoked" | "expired";
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            accepted_user_id?: string | null;
+        };
+        ExternalInvitationInput: components["schemas"]["WithReason"] & {
+            /** Format: email */
+            email: string;
+            display_name: string;
+            /**
+             * Format: uuid
+             * @description An active company from the existing contractors register.
+             */
+            party_id: string;
+            /** @enum {string} */
+            kind: "contractor" | "supplier";
+        };
+        ExternalInvitationAcceptInput: {
+            /** @description The signed one-time link token. */
+            token: string;
+            /** Format: password */
+            password: string;
+        };
+        /** @description 0.15.12708. One external_assignments row, the only isolation source of the gateway. */
+        ExternalAssignment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            display_name?: string;
+            /** Format: uuid */
+            party_id: string;
+            party_name: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            procurement_record_id?: string | null;
+            po_wo_no?: string | null;
+            order_status?: string | null;
+            task_state?: string | null;
+            /** Format: date */
+            task_actual_start?: string | null;
+            /** @enum {string} */
+            state: "pending" | "open" | "locked" | "closed";
+            /** Format: date-time */
+            valid_from: string;
+            /** Format: date-time */
+            valid_to: string;
+            /** Format: date-time */
+            opened_at?: string | null;
+            /** Format: date-time */
+            locked_at?: string | null;
+            lock_reason?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExternalAssignmentInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            procurement_record_id?: string | null;
+            /** @description Omitted = default_assignment_days. */
+            days?: number | null;
+        };
+        ExternalAssignmentLockInput: components["schemas"]["WithReason"] & {
+            /** @description true closes for good; false locks. */
+            close?: boolean;
+        };
+        ExternalMyTasks: {
+            identity: components["schemas"]["ExternalIdentity"];
+            items: {
+                /** Format: uuid */
+                assignment_id: string;
+                /** @enum {string} */
+                state: "open";
+                /** Format: date-time */
+                valid_to: string;
+                /** Format: uuid */
+                task_id?: string | null;
+                task_state?: string | null;
+                /** Format: date */
+                actual_start?: string | null;
+                /** Format: date */
+                planned_date?: string | null;
+                /** Format: date */
+                due_date?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+                /** Format: uuid */
+                procurement_record_id?: string | null;
+                po_wo_no?: string | null;
+                order_status?: string | null;
+                scope?: string | null;
+            }[];
+        };
+        ExternalMyTask: {
+            assignment: components["schemas"]["ExternalAssignment"];
+            task: {
+                /** Format: uuid */
+                id: string;
+                state: string;
+                /** Format: uuid */
+                site_id: string;
+                region_id: number;
+                /** Format: date */
+                actual_start?: string | null;
+                /** Format: date */
+                planned_date?: string | null;
+                /** Format: date */
+                due_date?: string | null;
+                values?: {
+                    [key: string]: unknown;
+                };
+            };
+            submissions: components["schemas"]["ExternalSubmission"][];
+        };
+        ExternalSubmissionInput: {
+            note: string;
+            progress_percent?: number | null;
+        };
+        ExternalSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            assignment_id: string;
+            /** Format: uuid */
+            task_id: string;
+            note: string;
+            progress_percent?: number | null;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description 0.15.730. The guest access setting (`security.guest_access`, migration 0872). */
         GuestAccessSetting: {
@@ -128452,6 +128879,394 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExternalGateway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalGatewaySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalGateway: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalGatewaySettingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalGatewaySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listExternalIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalIdentity"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalIdentityStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalIdentityStatusInput"];
+            };
+        };
+        responses: {
+            /** @description The identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalIdentity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listExternalInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalInvitation"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExternalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalInvitationInput"];
+            };
+        };
+        responses: {
+            /** @description The invitation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalInvitation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeExternalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalInvitation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    acceptExternalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalInvitationAcceptInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: boolean;
+                        two_factor_enrolment_pending: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listExternalAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalAssignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExternalAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    lockExternalAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalAssignmentLockInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyExternalTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The identity and its open assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMyTasks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMyExternalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignment, task and submissions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMyTask"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitMyExternalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSubmissionInput"];
+            };
+        };
+        responses: {
+            /** @description The submission. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

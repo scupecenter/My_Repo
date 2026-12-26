@@ -58,6 +58,7 @@ import { JobRegistryController } from './job-registry.controller';
 import { LinkFillsController } from './link-fills.controller';
 import { LinkDeriveController } from './link-derive.controller';
 import { GuestAccessSettingsController } from './guest-access-settings.controller';
+import { ExternalGatewaySettingsController } from './external-gateway-settings.controller';
 import { PmoAllocationSettingsController } from './pmo-allocation-settings.controller';
 import { PmoWorkforceSettingsController } from './pmo-workforce-settings.controller';
 import { PmoReprioritizationSettingsController } from './pmo-reprioritization-settings.controller';
@@ -143,7 +144,7 @@ export const SETTINGS_CONTROLLERS = [
   SecurityLocksController, WeightsController, KanbanSettingsController, LogsAdminSettingsController,
   NewDeviceController, ApiTokensSettingsController, AccessTransparencyController, AiWriteSettingsController,
   CapacitySettingsController, OpsLimitsController, JobRegistryController, LinkFillsController,
-  LinkDeriveController, GuestAccessSettingsController, PmoAllocationSettingsController, PmoWorkforceSettingsController,
+  LinkDeriveController, GuestAccessSettingsController, ExternalGatewaySettingsController, PmoAllocationSettingsController, PmoWorkforceSettingsController,
   PmoReprioritizationSettingsController, EmailInSettingsController, DashboardFinanceController, DataQualitySettingsController,
   HubController, SnapshotWeekdayController, DashboardTabActivitiesController, DashboardSiteComplexityController,
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,

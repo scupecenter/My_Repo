@@ -17,7 +17,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 13 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |
-| `revoke` | 15 | `POST /dashboard/share-links/:id/revoke`, `POST /qr-labels/:id/revoke` (QR label revocation, item 178) |
+| `revoke` | 16 | `POST /dashboard/share-links/:id/revoke`, `POST /qr-labels/:id/revoke` (QR label revocation, item 178), `POST /external-gateway/invitations/:id/revoke` (external invitation revocation, #4412) |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 6 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
 | `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |

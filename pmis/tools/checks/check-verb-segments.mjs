@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const BASELINE = {
-  accept: 1,
+  accept: 2,
   ack: 3,
   acknowledge: 1,
   activate: 1,
@@ -74,7 +74,7 @@ export const BASELINE = {
   learn: 1,
   leave: 1,
   lift: 1,
-  lock: 5,
+  lock: 6,
   login: 1,
   logout: 1,
   merge: 3,
@@ -106,7 +106,7 @@ export const BASELINE = {
   retire: 1,
   retry: 1,
   revert: 4,
-  revoke: 15,
+  revoke: 16,
   rollback: 26,
   rotate: 1,
   run: 27,
@@ -119,7 +119,7 @@ export const BASELINE = {
   snooze: 2,
   start: 9,
   stop: 2,
-  submit: 9,
+  submit: 10,
   subscribe: 1,
   suggest: 4,
   sweep: 1,
