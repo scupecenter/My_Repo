@@ -53961,6 +53961,8 @@ paths:
                 rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
                 allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
                 allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                audience: { type: string, enum: [internal, customer, regulator], description: '999989 customer/regulator portal audience (item 24); portal links bind one project and one external party, prices/contacts always hidden, passcode mandatory, off by default per audience.' }
+                external_party_id: { type: string, format: uuid, description: '999989 external party a portal link is bound to.' }
                 report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
@@ -99720,6 +99722,9 @@ components:
         has_passcode: { type: boolean }
         snapshot_as_of: { type: [string, 'null'], format: date-time }
         state: { type: string, enum: [active, expired, revoked, exhausted] }
+        audience: { type: string, enum: [internal, customer, regulator] }
+        external_party_id: { type: [string, 'null'], format: uuid }
+        portal_scope: { type: object }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -99744,6 +99749,8 @@ components:
         passcode_required_sensitive: { type: boolean }
         rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
         expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        customer_portal_enabled: { type: boolean }
+        regulator_portal_enabled: { type: boolean }
         version: { type: integer }
         can_edit: { type: boolean }
     ShareLinkSettingsInput:
@@ -99759,6 +99766,8 @@ components:
         passcode_required_sensitive: { type: boolean }
         rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
         expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        customer_portal_enabled: { type: boolean }
+        regulator_portal_enabled: { type: boolean }
         reason: { type: string }
     ProjectStatusSnapshot:
       type: object
