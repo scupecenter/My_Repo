@@ -276,3 +276,39 @@ test('white-label branding is off by default and junk colours/styles fall back',
   });
   assert.deepEqual(junk.branding, s.branding);
 });
+
+test('role interfaces: all four off by default, tabs and start routes confined to the role', async () => {
+  const { resolveMobileRoleInterfaces, DEFAULT_MOBILE_ROLE_INTERFACES } = await import('./settings.js');
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.interfaces, DEFAULT_MOBILE_ROLE_INTERFACES);
+  for (const role of ['field', 'contractor', 'reviewer', 'executive'] as const) {
+    assert.equal(s.interfaces[role].enabled, false, role);
+  }
+  assert.equal(s.interfaces.field.startRoute, '/field');
+  assert.equal(s.interfaces.contractor.startRoute, '/portal');
+  assert.equal(s.interfaces.reviewer.startRoute, '/approvals');
+  assert.equal(s.interfaces.executive.startRoute, '/dashboard');
+  assert.equal(s.interfaces.executive.executivePulse, true);
+  assert.equal(s.interfaces.field.geofenceQcEnabled, true);
+  assert.equal(s.interfaces.field.offlineEnabled, true);
+  const bad = resolveMobileRoleInterfaces({
+    field: { enabled: true, tabOrder: ['approvals', 'inbox', 'inbox', 'bogus'], startRoute: '/admin/settings', offlineEnabled: true, executivePulse: true },
+    contractor: { enabled: true, executivePulse: true },
+    reviewer: { enabled: true, offlineEnabled: true, executivePulse: true },
+    executive: { enabled: true, offlineEnabled: true },
+    bogusRole: { enabled: true },
+  });
+  assert.deepEqual(bad.field.tabOrder, ['inbox']);
+  assert.equal(bad.field.startRoute, '/field');
+  // Higher-role data never widens a lower interface.
+  assert.equal(bad.field.executivePulse, false);
+  assert.equal(bad.contractor.executivePulse, false);
+  assert.equal(bad.reviewer.executivePulse, false);
+  assert.equal(bad.reviewer.offlineEnabled, false);
+  assert.equal(bad.executive.offlineEnabled, false);
+  assert.equal('bogusRole' in bad, false);
+  const stored = resolveConnectMobileSettings({ interfaces: { executive: { enabled: true, tabOrder: 'inbox, dashboard' } } });
+  assert.equal(stored.interfaces.executive.enabled, true);
+  assert.deepEqual(stored.interfaces.executive.tabOrder, ['inbox', 'dashboard']);
+  assert.equal(stored.interfaces.field.enabled, false);
+});

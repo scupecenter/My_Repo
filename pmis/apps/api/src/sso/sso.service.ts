@@ -9,7 +9,7 @@ import { SessionService, sha256Hex } from '../auth/session.service';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
-import { parse } from '../common/zod';
+import { isEmailLike, parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
@@ -694,7 +694,7 @@ export class SsoService {
       codeChallenge: challenge,
     });
     return {
-      url: hint && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(hint)
+      url: hint && isEmailLike(hint)
         ? `${url}${url.includes('?') ? '&' : '?'}login_hint=${encodeURIComponent(hint)}` : url,
       state,
     };

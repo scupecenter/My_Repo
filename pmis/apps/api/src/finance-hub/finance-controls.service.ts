@@ -5,6 +5,11 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import {
+  cumulativePctError, isPaymentMilestone, paymentMilestoneLink, paymentMilestoneSettings,
+  paymentMilestoneShapeErrors, summarizePaymentMilestones,
+} from './payment-milestone.rules';
+import type { PaymentMilestoneRow } from './payment-milestone.rules';
 
 interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
@@ -169,6 +174,116 @@ export class FinanceControlsService {
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
       GROUP BY 1 ORDER BY 5 DESC NULLS LAST, 2`);
     return { people: rows.length, rows: rows.map((r) => ({ custodian_user_id: r.uid, name: r.name, open_advances: r.open, overdue_advances: r.overdue, oldest_days: r.oldest, open_balance: r.bal == null ? null : round(Number(r.bal)) })) };
+  }
+  private async paymentMilestoneCfg() {
+    const s = (await this.db.tx.$queryRaw<{ s: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
+    return paymentMilestoneSettings(s);
+  }
+
+  /**
+   * Payment Milestone linked to contract/PO/IPC (999997), optional from Settings
+   * (finance_hub.payment_milestones, default OFF: the fields are inert and nothing is
+   * validated or emitted). When ON, a saved invoice that claims a payment milestone
+   * (milestone_code / payment_milestone_pct / invoice_kind IPC) is refused with 422 --
+   * the save rolls back with the request, as assertPaymentAllowed -- unless the milestone
+   * exists in a published workflow version, the linked order (procurement register) or
+   * contract (pmo_contracts) exists, the percent is in (0,100] and the cumulative percent
+   * for the milestone on the order stays within 100. A valid tranche emits one deduped
+   * event through the existing automation_emit_event intake into automation_event_outbox;
+   * no parallel table, register or engine.
+   */
+  async assertPaymentMilestoneLink(rec: Record<string, unknown>): Promise<void> {
+    const cfg = await this.paymentMilestoneCfg();
+    if (!cfg.enabled) return;
+    const data = (rec.data ?? {}) as Record<string, unknown>;
+    const link = paymentMilestoneLink(data);
+    if (!isPaymentMilestone(link)) return;
+    const errors = paymentMilestoneShapeErrors(link);
+    if (errors.length) throw problems.validation(errors);
+    const milestone = (await this.db.tx.$queryRaw<{ weight_value: string | null }[]>(Prisma.sql`
+      SELECT s.weight_value::text AS weight_value
+        FROM public.stage_definitions s
+        JOIN public.workflow_definitions w ON w.id = s.workflow_id AND w.status = 'published'
+       WHERE s.code = ${link.milestoneCode} AND s.is_active
+       ORDER BY w.version DESC LIMIT 1`))[0];
+    if (!milestone) throw problems.validation([{ path: '/data/milestone_code', code: 'payment_milestone_unknown', message: `Milestone ${link.milestoneCode} does not exist in a published workflow version.` }]);
+    if (link.procurementRecordId !== null) {
+      const pv = await regionVisibility(this.access, 'procurement', 'r');
+      const order = pv === null ? undefined : (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (SELECT 1 FROM public.register_records r
+                        WHERE r.register_key = 'procurement' AND ${pv} AND r.entity_id::text = ${link.procurementRecordId}
+                          AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)) AS ok`))[0];
+      if (!order?.ok) throw problems.validation([{ path: '/data/procurement_record_id', code: 'payment_milestone_unknown_order', message: 'The linked order (PO) does not exist in the Procurement register.' }]);
+    }
+    if (link.contractId !== null) {
+      const contract = (await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+        SELECT EXISTS (SELECT 1 FROM public.pmo_contracts c WHERE c.id::text = ${link.contractId}) AS ok`))[0];
+      if (!contract?.ok) throw problems.validation([{ path: '/data/contract_id', code: 'payment_milestone_unknown_contract', message: 'The linked contract does not exist.' }]);
+    }
+    if (!link.cancelled) {
+      const iv = await regionVisibility(this.access, 'invoices', 'r');
+      if (iv === null) throw problems.validation([{ path: '/data/payment_milestone_pct', code: 'payment_milestone_unverifiable', message: 'The cumulative payment milestone percent cannot be verified without view access to the Invoices register.' }]);
+      const others = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+        SELECT coalesce(sum(CASE WHEN r.data ->> 'payment_milestone_pct' ~ '^[0-9]+([.][0-9]+)?$'
+                                 THEN (r.data ->> 'payment_milestone_pct')::numeric ELSE 0 END), 0)::text AS total
+          FROM public.register_records r
+         WHERE r.register_key = 'invoices' AND ${iv} AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
+           AND r.data ->> 'milestone_code' = ${link.milestoneCode}
+           AND coalesce(r.data ->> 'procurement_record_id', '') = ${link.procurementRecordId ?? ''}
+           AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+           AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`))[0];
+      const over = cumulativePctError(link, Number(others?.total ?? 0));
+      if (over) throw problems.validation([over]);
+    }
+    if (link.cancelled) return;
+    const subject = {
+      invoice_entity_id: rec.entity_id ?? null, invoice_id: rec.id ?? null,
+      milestone_code: link.milestoneCode, procurement_record_id: link.procurementRecordId,
+      contract_id: link.contractId, payment_milestone_pct: link.pct,
+      invoice_kind: data.invoice_kind ?? null, ipc_no: data.ipc_no ?? null,
+      amount: data.amount ?? null, invoice_state: data.invoice_state ?? null,
+    };
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT public.automation_emit_event('finance', 'payment_milestone_ipc',
+        ${JSON.stringify(subject)}::jsonb,
+        ${`payment-milestone-ipc:${String(rec.entity_id ?? rec.id ?? '')}:v${String(rec.version_no ?? 1)}`}::text) AS j`);
+  }
+
+  /**
+   * The payment-milestone summary (999997), derived and read only over the Invoices
+   * register with its own visibility. Rows are null when the caller cannot view invoices.
+   * The milestone weight counts computationally (earned_weight_pct) only while
+   * finance_hub.payment_milestone_weight_computational is ON; OFF it stays display only.
+   */
+  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; rows: PaymentMilestoneRow[] | null }> {
+    const cfg = await this.paymentMilestoneCfg();
+    const iv = await regionVisibility(this.access, 'invoices', 'r');
+    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', rows: null };
+    const rows = await this.db.tx.$queryRaw<{ milestone_code: string; pct: string; amount: string; approved: boolean; is_ipc: boolean; weight_value: string | null }[]>(Prisma.sql`
+      SELECT r.data ->> 'milestone_code' AS milestone_code,
+             (r.data ->> 'payment_milestone_pct')::numeric::text AS pct,
+             coalesce(nullif(r.data ->> 'amount', '')::numeric, 0)::text AS amount,
+             coalesce(r.data ->> 'invoice_state', '') IN ('Approved', 'Paid') AS approved,
+             coalesce(r.data ->> 'invoice_kind', '') = 'IPC' AS is_ipc,
+             (SELECT s.weight_value::text FROM public.stage_definitions s
+                JOIN public.workflow_definitions w ON w.id = s.workflow_id AND w.status = 'published'
+               WHERE s.code = r.data ->> 'milestone_code' AND s.is_active AND s.counts_in_weight
+               ORDER BY w.version DESC LIMIT 1) AS weight_value
+        FROM public.register_records r
+       WHERE r.register_key = 'invoices' AND ${iv}
+         AND nullif(btrim(r.data ->> 'milestone_code'), '') IS NOT NULL
+         AND r.data ->> 'payment_milestone_pct' ~ '^[0-9]+([.][0-9]+)?$'
+         AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
+    return {
+      enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD',
+      rows: summarizePaymentMilestones(rows.map((r) => ({
+        milestone_code: r.milestone_code, pct: Number(r.pct), amount: Number(r.amount),
+        approved: r.approved, is_ipc: r.is_ipc,
+        weight_value: r.weight_value == null ? null : Number(r.weight_value),
+      })), cfg),
+    };
   }
 }
 

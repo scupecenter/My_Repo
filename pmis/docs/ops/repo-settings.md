@@ -4,9 +4,9 @@ These settings live on GitHub, not in the code. The owner applies them in the re
 
 ## 1. About box (the gear next to "About")
 
-- Description: `Telecom Site Delivery Workspace — an on-prem Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery.`
+- Description: `On-premise Asset Lifecycle Management (ALM) platform for telecom: Portfolio governance, optional Programs, PMIS delivery, and operations & maintenance (O&M).`
 - Website: leave empty.
-- Topics: `arabic-rtl`, `nestjs`, `pmis`, `pmo`, `portfolio-management`, `postgresql`, `prisma`, `react`, `telecom`, `typescript`.
+- Topics: `alm`, `arabic-rtl`, `asset-lifecycle-management`, `docker`, `field-operations`, `nestjs`, `on-premise`, `operations-maintenance`, `pmis`, `pmo`, `portfolio-management`, `postgresql`, `prisma`, `react`, `telecom`, `typescript`.
 
 ## 2. Branch protection for `main` (Settings > Branches > Add branch protection rule, pattern `main`)
 
@@ -23,7 +23,7 @@ These settings live on GitHub, not in the code. The owner applies them in the re
 - Secret scanning: enable. Push protection: enable.
 - Dependabot alerts: enable. Dependabot security updates: enable. Version updates come from `.github/dependabot.yml`.
 
-Verified live on 2026-12-20 through the API: the description, topics and branch protection above are the current settings; secret scanning, push protection and Dependabot security updates are enabled.
+Description and topics verified live on 2026-12-26 through the API after the ALM rename.
 
 Historical state found on 2026-11-27 through the API: the branch is not protected; secret scanning, push protection and Dependabot security updates are off; the repository has no description or topics; there was no license file (this PR adds one).
 

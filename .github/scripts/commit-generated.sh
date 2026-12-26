@@ -48,7 +48,11 @@ done
 echo "Falling back to automation branch $branch with an auto-merge pull request."
 git push --force origin "HEAD:refs/heads/$branch"
 gh_bin="${GH_BIN:-gh}"
-if ! "$gh_bin" pr view "$branch" --json number >/dev/null 2>&1; then
+# A closed or merged pull request for this branch (for example
+# automation/architecture-diagrams #4424, closed unmerged) must not
+# block a fresh fallback pull request: only an OPEN one is reused.
+pr_state="$("$gh_bin" pr view "$branch" --json state --jq .state 2>/dev/null || true)"
+if [ "$pr_state" != "OPEN" ]; then
   "$gh_bin" pr create --head "$branch" --base main \
     --title "$message" \
     --body "Automatic regeneration after a push to main. Generated files only; the 8 required checks still gate this pull request."
