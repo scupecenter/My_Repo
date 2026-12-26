@@ -548,7 +548,7 @@ BEGIN
 
   -- 5. One transactional Outbox event carrying every link (cost/EVM/risk
   --    consumers recompute from it; a repeat approval inserts nothing).
-  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject)
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
   VALUES ('change_control:approved:' || r.id::text, 'change_control', 'change_approved',
     jsonb_build_object(
       'register_record_id', r.id, 'entity_id', r.entity_id, 'site_id', r.site_id,
@@ -561,7 +561,8 @@ BEGIN
       'risk_impact', r.data ->> 'risk_impact', 'risk_record_id', risk_id,
       'can_execute', false, 'final_baseline_approval', 'human',
       'evm_recompute', jsonb_build_object('site_id', r.site_id,
-        'baseline_version_id', base_for_cost, 'currency', cur)))
+        'baseline_version_id', base_for_cost, 'currency', cur)),
+    'change_control:' || r.id::text)
   ON CONFLICT (dedupe_key) DO NOTHING;
 
   PERFORM public.log_audit_write('change_control_loop_applied', 'register_record', r.id::text,

@@ -36,7 +36,7 @@ async function setup(costImpact: number) {
   await db.query(`SELECT set_config('app.project_activation', '1', false)`);
   await db.query(`UPDATE projects SET status = 'active', is_active = true WHERE id = $1`, [proj]);
   await db.query(`SELECT set_config('app.project_activation', '', false)`);
-  await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)`, [pf, proj]);
+  await db.query(`INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2) ON CONFLICT (project_id) DO UPDATE SET portfolio_id = EXCLUDED.portfolio_id`, [pf, proj]);
   const board = (await db.query(
     `INSERT INTO pmo_change_control_boards (portfolio_id, code, name_en) VALUES ($1, $2, $2) RETURNING id`,
     [pf, `CCB${t}`])).rows[0].id as string;
