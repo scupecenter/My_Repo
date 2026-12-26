@@ -4,6 +4,23 @@
  * old artefacts keep verifying through the verify-only overlap, until the overlap ends.
  */
 export type KeyPurpose = 'report_seal' | 'qr_label' | 'excel_template' | 'vendor_update' | 'vendor_license' | 'mobile_signing' | 'file_encryption' | 'context';
+/**
+ * The purposes with a real message-signing consumer in this system (item 11):
+ * compliance-pack report seals, verifiable-credential QR labels and Excel
+ * template identities sign through the routed door, so an imposed
+ * HSM/KMS/PKCS#11 provider actually signs for them. The remaining registry
+ * purposes have no message-signing consumer — vendor_update/vendor_license
+ * verify vendor signatures with the vendor public key, mobile_signing is the
+ * Android release keystore builds sign with, file_encryption is envelope
+ * encryption, and context is the per-transaction database HMAC the database
+ * itself verifies — so imposing an external signing provider for them would
+ * sign nothing; the settings door refuses it instead of pretending.
+ */
+export const SIGNING_PURPOSES = ['report_seal', 'qr_label', 'excel_template'] as const;
+export type SigningPurpose = (typeof SIGNING_PURPOSES)[number];
+export function isSigningPurpose(purpose: string): purpose is SigningPurpose {
+  return (SIGNING_PURPOSES as readonly string[]).includes(purpose);
+}
 export interface KeyRecord {
   purpose: KeyPurpose; kid: string; key_version?: number; status: 'active' | 'verify_only' | 'revoked' | 'compromised';
   created_at: string; expires_at: string | null; verify_until: string | null;

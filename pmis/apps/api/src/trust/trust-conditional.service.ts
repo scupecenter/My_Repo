@@ -6,7 +6,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
-import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, type KeyPurpose, type KeyRecord } from './key-rotation';
+import { isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, type KeyPurpose, type KeyRecord } from './key-rotation';
 import { KeyProviderUnavailable, normalizeKeyProviderSettings, pinnedExternalSigner, signWithProvider, verifyWithProvider, type KeyProviderSettings } from './key-provider';
 import { configurePurposeSigningDoor, type RoutedSignature } from './signing-consumer';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
@@ -62,11 +62,24 @@ export class TrustConditionalService implements OnModuleInit {
     return match;
   }
 
+  /**
+   * Only purposes with a real message-signing consumer may carry an imposed
+   * external provider (item 11); the rest are registry/rotation purposes and
+   * imposing a signer for them would sign nothing, so it is refused plainly.
+   */
+  private assertSigningPurpose(purpose: string) {
+    if (!isSigningPurpose(purpose)) {
+      throw problems.badRequest(
+        `Purpose ${purpose} has no message-signing consumer in this system, so an external key provider cannot be imposed for it.`);
+    }
+  }
+
   /** Routed consumer signing (item 11): imposed provider or fail-closed, local only when not imposed. */
   async signForPurpose(purpose: KeyPurpose, message: Buffer,
     localSign: () => { signature: Buffer; kid: string }): Promise<RoutedSignature> {
     const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
     const choice = cfg.by_purpose[purpose];
+    if (choice && choice.provider !== 'local') this.assertSigningPurpose(purpose);
     if (!cfg.imposed || !choice || choice.provider === 'local') {
       if (cfg.imposed) {
         // signWithProvider throws the fail-closed verdict for a local purpose.
@@ -90,6 +103,7 @@ export class TrustConditionalService implements OnModuleInit {
     localVerify: (message: Buffer, signature: Buffer) => boolean) {
     const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
     const choice = cfg.by_purpose[purpose];
+    if (choice && choice.provider !== 'local') this.assertSigningPurpose(purpose);
     if (!choice || choice.provider === 'local') {
       throw new KeyProviderUnavailable(`Purpose ${purpose} has no external key provider configured; verification stops.`);
     }
@@ -489,6 +503,9 @@ export class TrustConditionalService implements OnModuleInit {
     // the same save also carries an imposed config: never imposed without
     // the secret the probe just used.
     if (b.clear_key_provider_secret) providerCfg.imposed = false;
+    for (const [purpose, c] of Object.entries(providerCfg.by_purpose)) {
+      if (c.provider !== 'local') this.assertSigningPurpose(purpose);
+    }
     if (providerCfg.imposed && (b.key_provider !== undefined || b.key_provider_secret !== undefined)) {
       const purposes = Object.entries(providerCfg.by_purpose).filter(([, c]) => c.provider !== 'local');
       if (purposes.length === 0) throw problems.badRequest('Imposing a key provider needs at least one purpose set to hsm, kms or pkcs11.');
@@ -583,6 +600,7 @@ export class TrustConditionalService implements OnModuleInit {
       key_version: z.number().int().min(1).max(1000000).optional(),
       key_provider_secret: z.string().trim().min(1).max(4000).optional(),
     }).strict(), raw);
+    this.assertSigningPurpose(b.purpose);
     const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
     const draft = b.provider || b.key_id || b.endpoint || b.key_version
       ? { provider: b.provider ?? stored.by_purpose[b.purpose]?.provider ?? 'kms',

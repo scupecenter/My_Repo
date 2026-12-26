@@ -11,6 +11,9 @@ import { SwitchRow } from '@/components/SwitchRow';
 import { useToast } from '@/components/Toast';
 
 const PURPOSES = ['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context'] as const;
+// Only purposes with a real message-signing consumer can carry an imposed
+// external provider (item 11); the rest stay registry/rotation purposes.
+const SIGNING_PURPOSES = ['report_seal', 'qr_label', 'excel_template'] as const;
 
 /**
  * Settings > Security > Trust (trust items 4,6,7,20,21): the one admin screen for the conditional
@@ -89,7 +92,7 @@ export function TrustSettings() {
         <SwitchRow label={t('trust.provider_imposed')} testid="trust-provider-imposed" checked={s.key_provider.imposed}
           onChange={(on) => void saveSettings({ key_provider: { ...s.key_provider, imposed: on } })} />
         <ul className="space-y-1 text-sm">
-          {PURPOSES.map((p) => {
+          {SIGNING_PURPOSES.map((p) => {
             const c = s.key_provider.by_purpose[p];
             const d = providerDraft[p] ?? { provider: c?.provider ?? 'local', key_id: c?.key_id ?? '', endpoint: c?.endpoint ?? '', key_version: c?.key_version ? String(c.key_version) : '' };
             const setD = (patch: Partial<typeof d>) => setProviderDraft((cur) => ({ ...cur, [p]: { ...d, ...patch } }));

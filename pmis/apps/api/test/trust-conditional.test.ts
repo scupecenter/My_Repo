@@ -2,12 +2,13 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
+import { SIGNING_PURPOSES, isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
 import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, verifyWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { configurePurposeSigningDoor, signForPurpose, verifyForPurpose } from '../src/trust/signing-consumer';
 import { signTemplateIdentityRouted, verifyTemplateIdentity, verifyTemplateIdentityRouted, type TemplateIdentity } from '../src/imports/excel-identity';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
 import { checkSvcClient, checkVerifiedSvcClient, IdempotencyStore, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, secretMatches, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { signPackRouted, verifyPackRouted } from '../src/automation-suite/pack-signing';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
 const key = (purpose: KeyPurpose, kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
@@ -448,5 +449,36 @@ describe('KMS/HSM consumer wiring (item 11): routed signing outside the trust sl
     ] as const) {
       expect(readFileSync(join(__dirname, file), 'utf8'), file).toContain(needle);
     }
+  });
+
+  it('every real message-signing purpose is wired; non-signing purposes refuse an imposed provider (item 11)', async () => {
+    expect([...SIGNING_PURPOSES]).toEqual(['report_seal', 'qr_label', 'excel_template']);
+    for (const p of ['vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context'] as const) {
+      expect(isSigningPurpose(p)).toBe(false);
+    }
+    const svc = readFileSync(join(__dirname, '../src/trust/trust-conditional.service.ts'), 'utf8');
+    expect(svc).toContain('assertSigningPurpose');
+    const auto = readFileSync(join(__dirname, '../src/automation-suite/automation-suite.service.ts'), 'utf8');
+    expect(auto).toContain('signPackRouted');
+    try {
+      configurePurposeSigningDoor({
+        sign: async (purpose, message) => {
+          expect(purpose).toBe('report_seal');
+          return { signature: Buffer.from(`kms:${message.toString('utf8')}`), provider: 'kms', key_version: 2, kid: 'seal-2' };
+        },
+        verify: async (purpose, message, signature, keyVersion) => {
+          expect(purpose).toBe('report_seal');
+          expect(keyVersion).toBe(2);
+          return { valid: signature.equals(Buffer.from(`kms:${message.toString('utf8')}`)), provider: 'kms', key_version: 2 };
+        },
+      });
+      const sig = await signPackRouted('local-secret', 'abc123', 'Signer');
+      expect(sig).toMatch(/^v2\.kms\.seal-2\.2\./);
+      await expect(verifyPackRouted('local-secret', 'abc123', 'Signer', sig)).resolves.toBe(true);
+      await expect(verifyPackRouted('local-secret', 'evil', 'Signer', sig)).resolves.toBe(false);
+    } finally { configurePurposeSigningDoor(null); }
+    const local = await signPackRouted('local-secret', 'abc123', 'Signer');
+    expect(local).toMatch(/^[0-9a-f]{64}$/);
+    await expect(verifyPackRouted('local-secret', 'abc123', 'Signer', local)).resolves.toBe(true);
   });
 });
