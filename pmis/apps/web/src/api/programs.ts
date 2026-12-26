@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 
-export interface ProgramRef {
+interface ProgramRef {
   id: string; code: string; name_en: string; name_ar: string | null; status: string;
 }
 export interface ProgramProjectFigure {

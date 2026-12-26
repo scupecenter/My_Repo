@@ -2,7 +2,7 @@
 -- on the part 1 core (#4487, migration 999770). Mirror:
 -- db/sql/999760_programs_steering_scope.sql (kept byte-identical to
 -- prisma/migrations/999760_programs_steering_scope/migration.sql).
--- Additive, SAFE TO REPEAT. No DROP TRIGGER, no guard/baseline weakening.
+-- Additive, SAFE TO REPEAT. No trigger is dropped, no guard/baseline weakening.
 --
 -- MODEL. Programs are pmo_programmes only (9690): there is no programs
 -- table, no projects.program_id and no program_assignments. The one link
