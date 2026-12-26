@@ -76,6 +76,7 @@ import { Lists } from './Lists';
 import StateKindColours from './StateKindColours'; // 0.15.99996 (own line)
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
+import { OmRegisterDimensionsSettings } from './OmRegisterDimensionsSettings';
 import { IntakeForms } from './IntakeForms';
 import { HistoricalWaiver } from './HistoricalWaiver';
 import { SequenceSettings } from './SequenceSettings';
@@ -739,6 +740,7 @@ export function SettingsRoutes() {
           <Route path="columns" element={<RegisterColumns />} />
           <Route path="site-hub" element={<SiteHubRegistersSettings />} />
           <Route path="custom" element={<CustomRegisters />} />
+          <Route path="dimensions" element={<OmRegisterDimensionsSettings />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />

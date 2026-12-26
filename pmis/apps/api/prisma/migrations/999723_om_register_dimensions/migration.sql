@@ -83,23 +83,23 @@ DO $$ BEGIN
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('om.register_dimensions', 'om', 'object',
        '{"owning_units": ["delivery", "om", "pmo", "project"], "work_types": ["construction", "corrective", "preventive", "emergency", "inspection", "work_order"], "cost_classes": ["capex", "opex"], "register_defaults": {}}'::jsonb,
-       'admin_save_setting', '/settings/registers',
+       'admin_save_setting', '/admin/settings/registers/dimensions',
        'Shared-register dimensions (999723): owning_unit, work_type, cost_class catalogues and per-register defaults.',
        'om shared register dimensions (999723)', now(), ARRAY['global'],
        '{"required_keys":["owning_units","work_types","cost_classes","register_defaults"]}'::jsonb,
        '{"control":"json","section":"registers","label_en":"Shared register dimensions","label_ar":"أبعاد السجلات المشتركة","order":74}'::jsonb,
        '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
-       '[{"surface":"web","route":"/settings/registers","en":"Registers","ar":"السجلات"}]'::jsonb),
+       '[{"surface":"web","route":"/admin/settings/registers/dimensions","en":"Dimensions & custody","ar":"الأبعاد والعهدة"}]'::jsonb),
       ('om.custody_scope', 'om', 'object',
        '{"enabled": false, "enforce": true, "user_units": {}}'::jsonb,
-       'admin_save_setting', '/settings/registers',
+       'admin_save_setting', '/admin/settings/registers/dimensions',
        'Custody scope (999723): one owning-unit visibility rule for registers, notifications, reports, export, rules, dashboard, QR, Warehouse, projects, automation, search, audit, documents, integrations, Connect and AI/Ask.',
        'om shared register dimensions (999723)', now(), ARRAY['global'],
        '{"required_keys":["enabled","enforce","user_units"]}'::jsonb,
        '{"control":"json","section":"registers","label_en":"Custody scope","label_ar":"نطاق العهدة","order":75}'::jsonb,
        '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
-       '[{"surface":"web","route":"/settings/registers","en":"Registers","ar":"السجلات"}]'::jsonb)
-    ON CONFLICT (key) DO NOTHING;
+       '[{"surface":"web","route":"/admin/settings/registers/dimensions","en":"Dimensions & custody","ar":"الأبعاد والعهدة"}]'::jsonb)
+    ON CONFLICT (key) DO UPDATE SET screen = EXCLUDED.screen, consumers = EXCLUDED.consumers, editor = EXCLUDED.editor;
   END IF;
 END $$;
 

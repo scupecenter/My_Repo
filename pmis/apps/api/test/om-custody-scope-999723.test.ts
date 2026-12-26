@@ -196,6 +196,16 @@ describe('O&M 4/8 shared dimensions and custody scope (999723)', () => {
     expect(AI_ACTION_REGISTRY.length).toBeGreaterThan(0);
     for (const entry of AI_ACTION_REGISTRY) expect(entry.can_execute).toBe(false);
     expect(sql).toContain('om_apply_custody_scope');
+    // Item 35: no stored project_id copy on register_records (derived via site/links in one place),
+    // and the parallel om_custody_transfers / om_governance_decisions are not custody surfaces.
+    expect(sql).not.toContain('ADD COLUMN IF NOT EXISTS project_id');
+    expect(sql).not.toContain("'om_custody_transfers',");
+    expect(sql).not.toContain("'om_governance_decisions',");
+    expect(CUSTODY_SURFACES.map((x) => x.table)).not.toContain('om_custody_transfers');
+    expect(CUSTODY_SURFACES.map((x) => x.table)).not.toContain('om_governance_decisions');
+    // Both om.* keys point at their dedicated Settings screen, not a bare registers redirect.
+    expect(sql).toContain("'/admin/settings/registers/dimensions'");
+    expect(sql).not.toContain("'/settings/registers'");
   });
 
   it('the API surface registry and the migration name the same tables (zero parallel copies)', () => {
