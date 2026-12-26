@@ -34,10 +34,8 @@ export const GATEWAY_EVENTS = [
 export type GatewayEvent = (typeof GATEWAY_EVENTS)[number];
 
 /** Specializations a gateway assignment/submission can carry. */
-const GATEWAY_SPECIALIZATIONS = [
-  'qc', 'acceptance', 'snag', 'cw', 'te', 'financial', 'ipc', 'general',
-] as const;
-type GatewaySpecialization = (typeof GATEWAY_SPECIALIZATIONS)[number];
+type GatewaySpecialization =
+  | 'qc' | 'acceptance' | 'snag' | 'cw' | 'te' | 'financial' | 'ipc' | 'general';
 
 export interface GatewaySubject {
   company_id: string;
