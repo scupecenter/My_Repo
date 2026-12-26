@@ -36,7 +36,9 @@ export type ErrorCode =
   | 'archive_required' | 'archive_expired' | 'cooloff_active'
   // 2200 (0.15.75): the Mail section switch
   | 'mail_off'
-  | 'ask_model_unavailable' | 'service_unavailable';
+  | 'ask_model_unavailable' | 'service_unavailable'
+  // 12730: a contractors/vendors account called a route outside its portal workspace
+  | 'portal_only';
 
 export interface FieldError {
   path: string;
@@ -57,6 +59,7 @@ const TITLES: Record<string, string> = {
   delegate_forbidden: 'Not allowed for a delegate',
   guest_read_only: 'A guest account can only view',
   external_forbidden: 'An external gateway account may only use its assigned tasks and orders',
+  portal_only: 'A contractors/vendors account can only use its portal workspace',
   last_admin: 'At least one active System Admin must remain',
   not_found: 'Not found',
   method_not_allowed: 'Method not allowed',

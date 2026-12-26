@@ -296,6 +296,90 @@ export function DocumentEngineSettingsCard() {
   );
 }
 
+const CP_BOOLS = [
+  'enabled', 'tasks_enabled', 'date_proposals_enabled', 'documents_enabled', 'related_enabled',
+  'offline_enabled', 'signed_links_enabled', 'notify_enabled', 'require_gps_for_photos',
+  'ipc_enabled', 'rfi_enabled', 'submittal_enabled',
+] as const;
+const CP_INTS: { key: string; min: number; max: number }[] = [
+  { key: 'signed_link_ttl_minutes', min: 1, max: 1440 },
+  { key: 'max_tasks', min: 1, max: 2000 },
+];
+const CP_DEFAULTS: Record<string, boolean | number> = {
+  enabled: false, tasks_enabled: false, date_proposals_enabled: false, documents_enabled: false,
+  related_enabled: false, offline_enabled: false, signed_links_enabled: false, notify_enabled: false,
+  require_gps_for_photos: false, ipc_enabled: false, rfi_enabled: false, submittal_enabled: false,
+  signed_link_ttl_minutes: 15, max_tasks: 500,
+};
+
+/**
+ * contractors_portal (12730): the complete switches of the contractors/vendors
+ * portal workspace. Everything is OFF until a System Admin activates the
+ * portal and each feature here; IPC/RFI/submittal stay off until their
+ * registers exist (IPC is a separate later carrier).
+ */
+export function ContractorsPortalSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('contractors_portal');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<Record<string, boolean | number> | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="page-contractors-portal-settings" title={t('contractor_portal.settings_title')} note={t('contractor_portal.settings_note')} q={q} item={item}>
+      {(it) => {
+        const cur = { ...CP_DEFAULTS, ...((it.current_value ?? {}) as Record<string, boolean | number>) };
+        const v: Record<string, boolean | number> = draft ?? cur;
+        const bad = CP_INTS.some((i) => {
+          const n = v[i.key] as number;
+          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
+        });
+        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
+        const submit = (reason: string, done: (ok: boolean) => void) =>
+          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
+            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        return (
+          <>
+            <div className="flex flex-wrap gap-4">
+              {CP_BOOLS.map((k) => (
+                <label key={k} className="block text-sm">
+                  <span className="font-semibold">{t(`contractor_portal.set_${k}`)}</span>
+                  <input type="checkbox" className="mt-1 block" data-testid={`contractors-portal-set-${k}`}
+                    checked={v[k] === true} onChange={(e) => set(k, e.target.checked)} />
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {CP_INTS.map((i) => (
+                <label key={i.key} className="block text-sm">
+                  <span className="font-semibold">{t(`contractor_portal.set_${i.key}`)}</span>
+                  <input type="number" dir="ltr" className="input mt-1 block w-32" min={i.min} max={i.max} step={1}
+                    data-testid={`contractors-portal-set-${i.key}`}
+                    value={Number.isFinite(v[i.key] as number) ? (v[i.key] as number) : ''}
+                    onChange={(e) => set(i.key, e.target.value === '' ? Number.NaN : Number(e.target.value))} />
+                </label>
+              ))}
+            </div>
+            {bad && <p role="alert" className="text-xs text-lateInk" data-testid="contractors-portal-settings-invalid">{t('contractor_portal.settings_invalid')}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="contractors-portal-settings-save"
+                disabled={!draft || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+              <button type="button" className="btn" data-testid="contractors-portal-settings-discard"
+                disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            </div>
+            <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid="contractors-portal-settings" title={t('contractor_portal.settings_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
+              <p className="text-sm text-mute">{t('contractor_portal.settings_note')}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}
+
 const QR_ENTITIES: QrEntityType[] = ['site', 'warehouse_lot', 'warehouse_serial', 'tools_equipment', 'vehicle', 'as_built', 'deliverables'];
 const QR_SIZES: QrLabelSize[] = ['small', 'medium', 'large', 'thermal_58', 'thermal_80'];
 

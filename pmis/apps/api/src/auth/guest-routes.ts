@@ -36,3 +36,27 @@ export function apiPath(originalUrl: string): string {
   const noQuery = decodePathOnce(originalUrl.split('?')[0] ?? '');
   return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/^\/{2,}$/, '/').replace(/([^/])\/+$/, '$1') || '/';
 }
+
+/**
+ * What a contractors/vendors portal account (migration 12730) may call. Deny by
+ * default: the one workspace (/portal/* except the internal admin doors), its
+ * own session/profile reads, sign-out and its own password change. The portal
+ * doors re-check membership, suspension and the Settings switches; this list
+ * is the second lock so an internal route that forgets its permission check
+ * still stays closed to an external account.
+ */
+const PORTAL_READ_PREFIXES = ['/auth/session', '/me', '/health', '/settings/ui-features', '/settings/identity', '/ui'];
+export function portalMayCall(method: string, path: string): boolean {
+  if (path === '/portal/admin' || path.startsWith('/portal/admin/')) return false;
+  if (path === '/portal' || path.startsWith('/portal/')) return true;
+  // The same account's assigned tasks/orders door (carrier 1, 12708): the
+  // gateway doors re-check the external identity and external_assignments,
+  // so a portal-only member gains nothing here.
+  if (path === '/external-gateway/me/tasks' || /^\/external-gateway\/me\/tasks\/[0-9a-f-]{36}(\/submit)?$/i.test(path)) {
+    return method === 'GET' || method === 'HEAD' || method === 'OPTIONS' || (method === 'POST' && path.endsWith('/submit'));
+  }
+  if (method === 'POST' && (path === '/auth/logout' || path === '/auth/local/password' || path === '/auth/local/step-up')) return true;
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') return false;
+  if (/^\/me\/(announcements|messages)/.test(path)) return false;
+  return PORTAL_READ_PREFIXES.some((p) => path === p || path.startsWith(p + '/'));
+}

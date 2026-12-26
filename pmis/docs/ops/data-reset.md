@@ -589,6 +589,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_party_contracts | KEEP | Company contracts (see Open). |
 | external_teams | KEEP | Company and internal teams. |
 | external_team_specializations | KEEP | Team specializations. |
+| external_portal_members | KEEP | Portal workspace membership (12730): which external account is bound to which company; access control, never deleted by a reset. |
+| external_portal_companies | KEEP | Portal company suspension state (12730); access control evidence. |
+| external_portal_date_requests | KEEP | Portal date proposals and their approval state (12730); evidence kept with the assignments. |
+| external_portal_download_links | KEEP | Portal signed download links, hash only (12730); kept with the portal evidence. |
+| external_portal_audit | KEEP | Portal workspace audit trail (12730); append-only evidence. |
 | contractor_alerts_sent | KEEP | Dedup of contractor alerts (certificate expiry, order mismatch); harmless, see Open. |
 | task_sla_choices | KEEP | The explicit no-SLA choice per task code (configuration, 0170). |
 | issue_task_map | KEEP | The task to issue category and reason map (configuration, 0171). |
