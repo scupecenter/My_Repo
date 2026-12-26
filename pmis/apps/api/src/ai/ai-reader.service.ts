@@ -4,6 +4,7 @@ import { z } from "zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import { parse } from "../common/zod";
+import { custodyRecordSql } from "../common/custody-scope";
 import {
   buildCitation, buildQueryPlan, driftReport, incidentResponse, normalizePlatform, planOrchestration,
   platformGate, platformStatus, semanticRefusal, validatePlatform,
@@ -391,7 +392,8 @@ export class AiReaderService {
       LEFT JOIN regions rg ON rg.id = r.region_id
       WHERE r.id = ${id}::uuid
         AND app_region_read(r.is_global, r.region_id)
-        AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")`);
+        AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")
+        AND ${custodyRecordSql('r')}`);
     const r = rows[0];
     if (!r) return null;
     const fields = [
@@ -531,6 +533,7 @@ export class AiReaderService {
       JOIN register_definitions d ON d.register_key = r.register_key
       WHERE app_region_read(r.is_global, r.region_id)
         AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")
+        AND ${custodyRecordSql('r')}
         AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
       ORDER BY r.register_key, r.id
       LIMIT ${take} OFFSET ${skip}`);
@@ -543,6 +546,7 @@ export class AiReaderService {
       JOIN register_definitions d ON d.register_key = r.register_key
       WHERE app_region_read(r.is_global, r.region_id)
         AND public.app_has_permission(public.app_actor(), d.module_key, 'view'::"PermissionAction")
+        AND ${custodyRecordSql('r')}
         AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }

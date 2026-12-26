@@ -69829,6 +69829,14 @@ export interface components {
             /** @description 0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state. */
             historical_direct_approved?: boolean;
             /** @description 0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller. */
+            /** @description 999723 shared dimension: the custody unit that owns this record (om.register_dimensions catalogue); null = shared/unassigned. List filter: owning_unit. */
+            owning_unit?: string | null;
+            /** @description 999723 shared dimension: construction/corrective/preventive/emergency/inspection/work_order. List filter: work_type. */
+            work_type?: string | null;
+            /** @description 999723 shared dimension: capex/opex only. List filter: cost_class. */
+            cost_class?: string | null;
+            /** Format: uuid @description 999723 work-order hierarchy: entity_id of the parent work order. List filter: parent_work_order_id. */
+            parent_work_order_id?: string | null;
             recurrence_of?: {
                 /** Format: uuid */
                 id: string;
