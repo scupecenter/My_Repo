@@ -171,7 +171,7 @@ export function ticketDeliveryPayload(ticket: Record<string, unknown>, attachmen
  */
 export function ticketEmailDedupKey(ref: string, attachments: DeliveryAttachment[]): string {
   const digest = createHash('sha256')
-    .update(attachments.map((a) => `${a.name}:${a.sha256}`).sort().join('|'))
+    .update(attachments.map((a) => `${a.name}:${a.sha256}`).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join('|'))
     .digest('hex').slice(0, 32);
   return `support-ticket:${ref}:${digest}`;
 }
