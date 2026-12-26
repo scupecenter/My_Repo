@@ -20,7 +20,7 @@ import {
  * payloads, titles or tokens.
  */
 
-export const MOBILE_OUTBOX_SOURCE = 'connect_mobile';
+const MOBILE_OUTBOX_SOURCE = 'connect_mobile';
 
 export interface MobileOutboxEmission {
   source: string;
