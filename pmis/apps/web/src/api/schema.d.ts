@@ -24394,7 +24394,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * On-prem pull updater settings, runs and pending events (System Admin only) (0.15.97031)
+         * @description System Admin only (403 `action_forbidden` otherwise). The report token hash is never returned, only `report_token_set`.
+         */
         get: operations["getUpdater"];
+        /**
+         * Save updater.* settings (System Admin, reason, step-up, audited) (0.15.97031)
+         * @description Writes each updater.* key through the one settings-engine door. `feed_url` must be https. Mode `off` by default.
+         */
         put: operations["setUpdater"];
         post?: never;
         delete?: never;
@@ -24410,9 +24418,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["approveUpdate"];
         get?: never;
         put?: never;
+        /**
+         * Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.97031)
+         * @description Manual-approve mode. A supplied manifest is verified (Ed25519, anti-rollback) and must name the approved version.
+         */
+        post: operations["approveUpdate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24426,9 +24438,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["importUpdateBundle"];
         get?: never;
         put?: never;
+        /**
+         * Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.97031)
+         * @description Same Ed25519 + SHA-256 + anti-rollback checks as the pull path. The host service applies the bundle.
+         */
+        post: operations["importUpdateBundle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24442,9 +24458,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["rotateUpdaterHostToken"];
         get?: never;
         put?: never;
+        /**
+         * Rotate the host updater token, shown once (System Admin, reason, step-up) (0.15.97031)
+         * @description Generates the host token in the API, stores only its SHA-256 hash (updater.report_token_hash) and returns the token once for the host config. The old token stops working immediately.
+         */
+        post: operations["rotateUpdaterHostToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24458,9 +24478,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["claimUpdaterSettings"];
         get?: never;
         put?: never;
+        /**
+         * Host updater claims screen settings + approved version (host-token proof, no session) (0.15.97031)
+         * @description The `x-updater-token` header is compared by SHA-256 hash in constant time. Returns mode/feed/window/signing key/channel/approved version from the screen settings; the token hash itself is never returned. A wrong or rotated token is 403.
+         */
+        post: operations["claimUpdaterSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24474,9 +24498,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["reportUpdaterRun"];
         get?: never;
         put?: never;
+        /**
+         * Host updater reports a run (report-token hash proof, no session) (0.15.97031)
+         * @description The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
+         */
+        post: operations["reportUpdaterRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24490,6 +24518,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+         * @description Contact details and switches come from support.* settings only; can_open_ticket reflects this caller.
+         */
         get: operations["getSupportCentreConfig"];
         put?: never;
         post?: never;
@@ -24506,7 +24538,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+         * @description System Admin only. The webhook secret is never returned, only webhook_secret_set.
+         */
         get: operations["getSupportCentreSettings"];
+        /**
+         * Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+         * @description Writes each support.* key through the one settings-engine door; the webhook secret is sealed in the Secret Vault. Reason, step-up and audit required.
+         */
         put: operations["setSupportCentreSettings"];
         post?: never;
         delete?: never;
@@ -24522,9 +24562,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["previewSupportDiagnostics"];
         get?: never;
         put?: never;
+        /**
+         * Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+         * @description Returns the diagnostics bundle secret-redacted, exactly as it would be attached to a ticket.
+         */
+        post: operations["previewSupportDiagnostics"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24538,9 +24582,17 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+         * @description A caller sees own tickets; a System Admin sees all.
+         */
         get: operations["listSupportTickets"];
-        post: operations["createSupportTicket"];
         put?: never;
+        /**
+         * Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+         * @description Ticketing must be on and the caller role authorized, 403 otherwise. The ticket starts as a draft.
+         */
+        post: operations["createSupportTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24554,6 +24606,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * One ticket with attachments and deliveries (0.15.9704)
+         * @description Returns one ticket with its attachments and deliveries.
+         */
         get: operations["getSupportTicket"];
         put?: never;
         post?: never;
@@ -24570,9 +24626,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["attachSupportTicket"];
         get?: never;
         put?: never;
+        /**
+         * Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+         * @description The file is type/size checked and virus-scanned before it is stored on the draft ticket.
+         */
+        post: operations["attachSupportTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24586,9 +24646,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["sendSupportTicket"];
         get?: never;
         put?: never;
+        /**
+         * Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+         * @description Delivery follows the ticket mode (email, webhook, air-gapped file or multi); failures record DLQ state and keep the file fallback.
+         */
+        post: operations["sendSupportTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24602,9 +24666,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["transitionSupportTicket"];
         get?: never;
         put?: never;
+        /**
+         * Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+         * @description Allowed moves follow draft, sent, acknowledged, in_progress, resolved, closed.
+         */
+        post: operations["transitionSupportTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24618,6 +24686,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+         * @description Returns the air-gapped ticket file used as the delivery fallback.
+         */
         get: operations["downloadSupportTicketFile"];
         put?: never;
         post?: never;
@@ -24634,9 +24706,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["openBreakGlass"];
         get?: never;
         put?: never;
+        /**
+         * Open temporary break-glass support access over the 0291 delegation (System Admin, step-up, ticket reference, TTL cap) (0.15.9704)
+         * @description Refused while support.break_glass_enabled is off. Expiry closes the grant by itself; support.access_opened/expired/revoked events are emitted.
+         */
+        post: operations["openBreakGlass"];
         delete?: never;
         options?: never;
         head?: never;
@@ -72551,6 +72627,239 @@ export interface components {
             }[];
             /** @description The types currently recorded. */
             entity_types: string[];
+        };
+        /** @description 0.15.97031. One updater run (migration 97031). */
+        UpdaterRun: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            kind?: "check" | "approve" | "import" | "apply" | "rollback";
+            /** @enum {string} */
+            state?: "available" | "awaiting_approval" | "approved" | "started" | "succeeded" | "failed" | "rolled_back" | "refused";
+            from_version?: string | null;
+            to_version?: string;
+            /** @enum {string} */
+            source?: "pull" | "airgapped" | "host_report";
+            detail?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+        };
+        /** @description 0.15.97031. Updater settings (never the report token hash), last runs, pending Outbox events. */
+        UpdaterState: {
+            settings: {
+                [key: string]: unknown;
+            };
+            report_token_set: boolean;
+            runs: components["schemas"]["UpdaterRun"][];
+            pending_events: number;
+        };
+        UpdaterSettingsInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            mode: "off" | "check_only" | "manual_approve" | "auto_in_window";
+            /** @description HTTPS manifest URL, empty by default. */
+            feed_url: string;
+            maintenance_window: {
+                days: number[];
+                start: string;
+                end: string;
+            };
+            require_backup: boolean;
+            allow_airgapped_import: boolean;
+            /** @description Ed25519 public key PEM; empty refuses every package. */
+            signing_public_key: string;
+            /** @description SHA-256 of the host report token; the token itself is never stored. */
+            report_token_hash?: string;
+            /** @description Update channel the host pulls from (stable by default); a manifest for another channel is refused. */
+            channel?: string;
+            /** @description Restore the pre-update backup automatically when the new version is unhealthy (on by default). */
+            auto_rollback?: boolean;
+            /** @description Health endpoint the host requires after switching to the new version. */
+            health_url?: string;
+        };
+        UpdaterApproveInput: components["schemas"]["WithReason"] & {
+            version: string;
+            /** @description Optional signed manifest, verified when supplied. */
+            manifest?: {
+                [key: string]: unknown;
+            };
+            /** @description Explicit customer-admin anti-rollback override. */
+            allow_downgrade_override?: boolean;
+        };
+        UpdaterImportInput: components["schemas"]["WithReason"] & {
+            manifest: {
+                [key: string]: unknown;
+            };
+            package_base64: string;
+            allow_downgrade_override?: boolean;
+        };
+        UpdaterReportInput: {
+            /** @enum {string} */
+            event: "updater.available" | "updater.started" | "updater.succeeded" | "updater.failed" | "updater.rolled_back";
+            version: string;
+            from_version?: string | null;
+            /** @enum {string} */
+            state?: "available" | "started" | "succeeded" | "failed" | "rolled_back";
+            detail?: string | null;
+        };
+        /** @description 0.15.97031. The rotated host token, shown once; only its SHA-256 hash is stored. */
+        UpdaterHostToken: {
+            token: string;
+            note: string;
+        };
+        /** @description 0.15.97031. Screen settings claimed by the host updater; never the token hash. */
+        UpdaterHostClaim: {
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            claimed_at: string;
+        };
+        /** @description 0.15.9704. Contact details from support.* settings only, switches, and whether this caller may open a ticket. */
+        SupportCentreConfig: {
+            company_name?: string;
+            company_email?: string;
+            company_phone?: string;
+            company_whatsapp?: string;
+            working_hours?: string;
+            portal_url?: string;
+            emergency_note?: string;
+            ticketing_enabled?: boolean;
+            /** @enum {string} */
+            delivery_mode?: "email" | "webhook" | "airgapped_file" | "multi";
+            include_diagnostics_default?: boolean;
+            max_attachment_mb?: number;
+            can_open_ticket?: boolean;
+            is_system_admin?: boolean;
+        };
+        SupportAdminSettings: {
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** @description The secret itself is sealed in the Secret Vault and never returned. */
+            webhook_secret_set?: boolean;
+        };
+        SupportSettingsInput: components["schemas"]["WithReason"] & {
+            company_name: string;
+            company_email: string;
+            company_phone: string;
+            company_whatsapp: string;
+            working_hours: string;
+            portal_url: string;
+            emergency_note: string;
+            ticketing_enabled: boolean;
+            /** @enum {string} */
+            delivery_mode: "email" | "webhook" | "airgapped_file" | "multi";
+            webhook_url: string;
+            /** @description Write-only; sealed in the Secret Vault. */
+            webhook_secret?: string;
+            allowed_roles_to_open_ticket: string[];
+            include_diagnostics_default: boolean;
+            max_attachment_mb: number;
+            redact_extra_patterns: string[];
+            /** @description false by default. */
+            break_glass_enabled: boolean;
+            /** @description Default 24. */
+            break_glass_max_ttl_hours: number;
+            /** @description Default true. */
+            break_glass_require_ticket_ref: boolean;
+            /** @description Break-glass rights allowlist; empty refuses every grant. */
+            break_glass_allowed_rights?: string[];
+        };
+        SupportDiagnosticsInput: {
+            /** @description Any JSON; returned secret-redacted. */
+            diagnostics: unknown;
+        };
+        SupportDiagnosticsPreview: {
+            /** @description The redacted bundle exactly as it would be attached. */
+            diagnostics?: unknown;
+        };
+        SupportTicketInput: {
+            title: string;
+            body: string;
+            /** @enum {string} */
+            category: "incident" | "question" | "access" | "data" | "performance" | "integration" | "other";
+            /** @enum {string} */
+            priority: "P1" | "P2" | "P3" | "P4";
+            /** @enum {string} */
+            delivery_mode?: "email" | "webhook" | "airgapped_file" | "multi";
+            include_diagnostics?: boolean;
+            /** @description Redacted server-side before storage. */
+            diagnostics?: unknown;
+            reason?: string;
+        };
+        SupportTicket: {
+            /** Format: uuid */
+            id?: string;
+            ref?: string;
+            title?: string;
+            body?: string;
+            category?: string;
+            /** @enum {string} */
+            priority?: "P1" | "P2" | "P3" | "P4";
+            /** @enum {string} */
+            state?: "draft" | "sent" | "acknowledged" | "in_progress" | "resolved" | "closed";
+            delivery_mode?: string;
+            include_diagnostics?: boolean;
+            diagnostics?: unknown;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            sent_at?: string | null;
+            attachments?: components["schemas"]["SupportAttachment"][];
+            deliveries?: {
+                [key: string]: unknown;
+            }[];
+        };
+        SupportTicketList: {
+            items?: components["schemas"]["SupportTicket"][];
+        };
+        SupportAttachmentInput: {
+            name: string;
+            content_type: string;
+            content_base64: string;
+        };
+        SupportAttachment: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            content_type?: string;
+            size_bytes?: number;
+            sha256?: string;
+            /** @enum {string} */
+            scan_state?: "clean" | "infected" | "unscanned";
+        };
+        SupportTransitionInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            to: "sent" | "acknowledged" | "in_progress" | "resolved" | "closed";
+        };
+        SupportSendResult: {
+            ticket?: components["schemas"]["SupportTicket"];
+            deliveries?: {
+                [key: string]: unknown;
+            }[];
+            file_fallback?: boolean;
+        };
+        BreakGlassInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            to_user_id: string;
+            rights: string[];
+            hours: number;
+            ticket_ref?: string;
+        };
+        BreakGlassGrant: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            delegation_id?: string;
+            ticket_ref?: string | null;
+            /** Format: date-time */
+            expires_at?: string;
+            /** @enum {string} */
+            state?: "active" | "expired" | "revoked";
         };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
@@ -128051,6 +128360,526 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getUpdater: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updater state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setUpdater: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterApproveInput"];
+            };
+        };
+        responses: {
+            /** @description Approved run recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    importUpdateBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterImportInput"];
+            };
+        };
+        responses: {
+            /** @description Bundle validated and approved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rotateUpdaterHostToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The new host token, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterHostToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    claimUpdaterSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-updater-token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claimed host settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterHostClaim"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    reportUpdaterRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-updater-token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterReportInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportCentreConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCentreConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportCentreSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAdminSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSupportCentreSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAdminSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewSupportDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportDiagnosticsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportDiagnosticsPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSupportTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    attachSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportAttachmentInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadSupportTicketFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    openBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakGlassInput"];
+            };
+        };
+        responses: {
+            /** @description Break-glass grant opened. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassGrant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getExternalGateway: {

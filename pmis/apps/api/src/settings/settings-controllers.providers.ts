@@ -117,6 +117,10 @@ import { LinkTypesSettingsController } from './link-types-settings.controller';
 import { FileSourcesSettingsController } from './file-sources-settings.controller';
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
 import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
+import { UpdaterController } from './updater.controller';
+import { SupportCentreController } from './support-centre.controller';
+import { UpdaterService } from './updater.service';
+import { SupportCentreService } from './support-centre.service';
 
 /**
  * Every settings controller confined under settings/ and wired through
@@ -156,3 +160,12 @@ export const SETTINGS_CONTROLLERS = [
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
   SsoSettingsController, M365SsoController, SamlAdminController,
 ];
+
+/**
+ * Support centre, tickets, break-glass and the on-prem pull updater
+ * (#4417, items 118-129) as two lists spread into app.module.ts at the
+ * exact positions their direct registrations held, so the app.module
+ * import ceiling holds without changing route or provider order.
+ */
+export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController];
+export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];

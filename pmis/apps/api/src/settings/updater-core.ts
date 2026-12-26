@@ -76,7 +76,7 @@ export function reportTokenMatches(token: string, storedHash: string): boolean {
 }
 
 /** Settings the host service may claim (folded from #4409 host claim): screen values only, never the report token hash. */
-export const HOST_CLAIM_KEYS = [
+const HOST_CLAIM_KEYS = [
   'updater.mode', 'updater.feed_url', 'updater.maintenance_window', 'updater.require_backup',
   'updater.allow_airgapped_import', 'updater.signing_public_key', 'updater.channel',
   'updater.auto_rollback', 'updater.health_url', 'updater.approved_version', 'updater.current_version',

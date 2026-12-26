@@ -33174,6 +33174,7 @@ paths:
       tags: [settings]
       operationId: getSupportCentreConfig
       summary: Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+      description: Contact details and switches come from support.* settings only; can_open_ticket reflects this caller.
       x-db-path: support_centre_config
       responses:
         '200':
@@ -33191,6 +33192,7 @@ paths:
       tags: [settings]
       operationId: getSupportCentreSettings
       summary: Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+      description: System Admin only. The webhook secret is never returned, only webhook_secret_set.
       x-db-path: support_centre_config
       responses:
         '200':
@@ -33207,6 +33209,7 @@ paths:
       tags: [settings]
       operationId: setSupportCentreSettings
       summary: Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+      description: Writes each support.* key through the one settings-engine door; the webhook secret is sealed in the Secret Vault. Reason, step-up and audit required.
       x-db-path: admin_save_setting
       x-step-up: true
       requestBody:
@@ -33230,6 +33233,7 @@ paths:
       tags: [settings]
       operationId: previewSupportDiagnostics
       summary: Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+      description: Returns the diagnostics bundle secret-redacted, exactly as it would be attached to a ticket.
       requestBody:
         required: true
         content:
@@ -33251,6 +33255,7 @@ paths:
       tags: [settings]
       operationId: listSupportTickets
       summary: Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+      description: A caller sees own tickets; a System Admin sees all.
       x-db-path: support_ticket_list
       responses:
         '200':
@@ -33267,6 +33272,7 @@ paths:
       tags: [settings]
       operationId: createSupportTicket
       summary: Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+      description: Ticketing must be on and the caller role authorized, 403 otherwise. The ticket starts as a draft.
       x-db-path: support_ticket_create
       requestBody:
         required: true
@@ -33289,6 +33295,7 @@ paths:
       tags: [settings]
       operationId: getSupportTicket
       summary: One ticket with attachments and deliveries (0.15.9704)
+      description: Returns one ticket with its attachments and deliveries.
       x-db-path: support_ticket_json
       parameters:
       - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -33308,6 +33315,7 @@ paths:
       tags: [settings]
       operationId: attachSupportTicket
       summary: Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+      description: The file is type/size checked and virus-scanned before it is stored on the draft ticket.
       x-db-path: support_ticket_attach
       parameters:
       - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -33332,6 +33340,7 @@ paths:
       tags: [settings]
       operationId: sendSupportTicket
       summary: Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+      description: Delivery follows the ticket mode (email, webhook, air-gapped file or multi); failures record DLQ state and keep the file fallback.
       x-db-path: support_delivery_record
       parameters:
       - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -33356,6 +33365,7 @@ paths:
       tags: [settings]
       operationId: transitionSupportTicket
       summary: Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+      description: Allowed moves follow draft, sent, acknowledged, in_progress, resolved, closed.
       x-db-path: support_ticket_transition
       parameters:
       - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -33380,6 +33390,7 @@ paths:
       tags: [settings]
       operationId: downloadSupportTicketFile
       summary: Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+      description: Returns the air-gapped ticket file used as the delivery fallback.
       x-db-path: support_ticket_json
       parameters:
       - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
