@@ -68,6 +68,7 @@ describe('ShareDashboardButton', () => {
       external_party_id: '22222222-2222-4222-8222-222222222222',
       passcode: 'portal-pass', allow_contacts: false, allow_prices: false,
     });
+    expect(screen.getByTestId('dashshare-portal-qr')).toBeInTheDocument();
   });
 });
 

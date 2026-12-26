@@ -7,6 +7,7 @@ import {
   useShareLinks, useShareLinkSettings, type DashboardShareLink, type ShareAudience, type ShareTargetKind,
 } from '@/api/dashboardShares';
 import { useToast } from '@/components/Toast';
+import { QrCode } from '@/components/TwoFactor';
 import { Select } from '@/components/ui/Select';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
@@ -41,7 +42,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
   ];
   const isPortal = audience !== 'internal';
   const portalIncomplete = isPortal && (!passcode || !projectId.trim() || !externalPartyId.trim());
-  const [made, setMade] = useState<{ url: string } | null>(null);
+  const [made, setMade] = useState<{ url: string; audience: ShareAudience } | null>(null);
   const [copied, setCopied] = useState(false);
   const params = shareParamsOf(sp);
 
@@ -55,7 +56,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
           ...(isPortal ? { audience, project_id: projectId.trim(),
             external_party_id: externalPartyId.trim(), allow_contacts: false, allow_prices: false } : {}) } : {}) },
       {
-        onSuccess: (r) => setMade({ url: `${window.location.origin}${r.path}` }),
+        onSuccess: (r) => setMade({ url: `${window.location.origin}${r.path}`, audience }),
         onError: () => toast(t('dashshare.create_failed')),
       },
     );
@@ -143,6 +144,11 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                   </button>
                 </div>
                 <p className="text-sm text-mute">{t('dashshare.made_hint')}</p>
+                {made.audience !== 'internal' && (
+                  <div className="flex justify-center" data-testid="dashshare-portal-qr">
+                    <QrCode value={made.url} label={t(`dashshare.audience_${made.audience}`)} />
+                  </div>
+                )}
                 <div className="flex justify-end"><button className="btn" data-testid="dashshare-done" onClick={close}>{t('common.close')}</button></div>
               </>
             )}
@@ -190,7 +196,7 @@ export function ShareLinksCard() {
                 <td className="p-1">{l.created_by_name}</td>
                 <td className="p-1" dir="ltr">{fmt(l.created_at, locale)}</td>
                 <td className="p-1" dir="ltr">{fmt(l.expires_at, locale)}</td>
-                <td className="p-1">{l.is_public ? t('dashshare.public') : t('dashshare.internal')} · {l.target_kind}{l.target_id ? ` · ${l.target_id}` : ''}</td><td className="p-1">{l.view_count}{l.max_views ? ` / ${l.max_views}` : ''}</td><td className="p-1">{l.open_count}</td>
+                <td className="p-1">{l.audience && l.audience !== 'internal' ? t(`dashshare.audience_${l.audience}`) : l.is_public ? t('dashshare.public') : t('dashshare.internal')} · {l.target_kind}{l.target_id ? ` · ${l.target_id}` : ''}</td><td className="p-1">{l.view_count}{l.max_views ? ` / ${l.max_views}` : ''}</td><td className="p-1">{l.open_count}</td>
                 <td className="p-1">{stateOf(l)}</td>
                 <td className="p-1">
                   {!l.revoked_at && (

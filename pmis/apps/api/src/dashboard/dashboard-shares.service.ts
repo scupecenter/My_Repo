@@ -174,7 +174,7 @@ export class DashboardSharesService {
     const allowContacts = !isPortal && b.allow_contacts === true && cfg?.allow_contacts === true;
     const allowPrices = !isPortal && b.allow_prices === true && cfg?.allow_prices === true;
     const sensitive =
-      b.sensitive === true || allowPrices || (kind === 'board_pack') || (kind === 'report' && SENSITIVE_REPORTS.has(b.target_id ?? ''));
+      isPortal || b.sensitive === true || allowPrices || (kind === 'board_pack') || (kind === 'report' && SENSITIVE_REPORTS.has(b.target_id ?? ''));
 
     if (isPublic) {
       // Refuse before taking any snapshot: a disabled/killed public surface or a
@@ -203,7 +203,13 @@ export class DashboardSharesService {
       // The snapshot is taken NOW under the creator's own grants; the public
       // door later serves only this scrubbed copy, never a live query.
       let rawSnapshot: unknown;
-      if (kind === 'dashboard') {
+      if (isPortal) {
+        // Item 24: a portal link serves ONLY its bound project/party summary,
+        // never a portfolio dashboard/report snapshot (scope by construction).
+        rawSnapshot = await this.door(
+          Prisma.sql`SELECT dashboard_share_portal_snapshot(${b.project_id}::uuid, ${b.external_party_id}::uuid, ${audience}::text) AS r`,
+        );
+      } else if (kind === 'dashboard') {
         rawSnapshot = await this.dashboard.get(auth, params);
       } else if (kind === 'report' || kind === 'board_pack') {
         const key = kind === 'board_pack' ? 'board_pack' : (b.target_id ?? '');
