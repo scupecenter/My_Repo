@@ -67,14 +67,6 @@ export function portalFeatureOn(s: PortalSettings, key: keyof PortalSettings): b
   return s.enabled && s[key] === true;
 }
 
-export interface DateProposalInput {
-  actual_start?: string | null;
-  actual_date?: string | null;
-  forecast_start?: string | null;
-  forecast_date?: string | null;
-  note?: string | null;
-}
-
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Validation errors of a date proposal; empty = valid. Baseline is not an
