@@ -195,6 +195,8 @@ import {
   guestRows,
   GUEST_MODULES,
   guestView,
+  extGatewayCfg,
+  extGatewayView,
   guestDto,
   newDeviceView,
   passkeyView,
@@ -3213,6 +3215,30 @@ export const settingsHandlers = [
     const j = guestView();
     return HttpResponse.json(j, tag(j.version));
   }),
+  // ------------------------------------------------------------------ 12708: contractors/vendors external gateway (System Admin only, off by default)
+  http.get(`${B}/settings/external-gateway`, () => { const g = needAdmin(); if (g) return g; const j = extGatewayView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/external-gateway`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ enabled?: unknown; invite_ttl_hours?: unknown; default_assignment_days?: unknown; max_assignment_days?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'invite_ttl_hours', 'default_assignment_days', 'max_assignment_days', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    const okN = (n: unknown, lo: number, hi: number): n is number => typeof n === 'number' && Number.isInteger(n) && n >= lo && n <= hi;
+    if (!okN(b.invite_ttl_hours, 1, 72)) errs.push({ path: '/invite_ttl_hours', code: 'invalid' });
+    if (!okN(b.max_assignment_days, 1, 730)) errs.push({ path: '/max_assignment_days', code: 'invalid' });
+    if (!okN(b.default_assignment_days, 1, 730) || (okN(b.max_assignment_days, 1, 730) && b.default_assignment_days > b.max_assignment_days)) errs.push({ path: '/default_assignment_days', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, extGatewayCfg.version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const v = viewer()!;
+    Object.assign(extGatewayCfg, { enabled: b.enabled, invite_ttl_hours: b.invite_ttl_hours, default_assignment_days: b.default_assignment_days, max_assignment_days: b.max_assignment_days, version: extGatewayCfg.version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } });
+    const j = extGatewayView();
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/external-gateway/identities`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.get(`${B}/external-gateway/invitations`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
   http.get(`${B}/guests`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [...guestRows].reverse().map(guestDto) }); }),
   http.post(`${B}/guests`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
