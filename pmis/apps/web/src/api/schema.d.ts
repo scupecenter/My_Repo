@@ -53341,7 +53341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        post: operations["createOmSteeringProposal"];
+        post: operations["postSteeringCommitteeOmProposal"];
         get?: never;
         put?: never;
         delete?: never;
@@ -86831,7 +86831,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    createOmSteeringProposal: {
+    postSteeringCommitteeOmProposal: {
         parameters: {
             query?: never;
             header?: never;
