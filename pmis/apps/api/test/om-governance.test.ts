@@ -17,7 +17,7 @@ describe("O&M governance unified (999720)", () => {
       expect(body).toMatchObject({ kind, project_id: "p1", gate_ref: "om_contract:c1" });
       const ev = (body as { evidence: { content_text: string }[] }).evidence;
       expect(ev).toHaveLength(1);
-      expect(JSON.parse(ev[0].content_text)).toMatchObject({ om_kind: kind, customer_acceptance: { signed: true } });
+      expect(JSON.parse(ev[0]?.content_text ?? "{}")).toMatchObject({ om_kind: kind, customer_acceptance: { signed: true } });
     }
     expect(isOmDecisionKind("gate")).toBe(false);
   });
