@@ -25,7 +25,7 @@ Authentication and authorization decisions live here:
   CI state, verified 2026-12-26: on `main` the suite itself is not yet wired into a
   workflow (only the grants checks run, in the RLS coverage job and merge gates).
   The wiring lives in carrier #3451 (`build/p-24-db-security-ci`), whose `ci.yml`
-  adds the `db-security` job as blocking (ARCH46-28, with migration 99993 closing
+  adds the `db-security` job as blocking (ARCH46-28, with migration 999931 closing (renumbered from 99993 on union with main, where 99993 is committee_policy_links_guard)
   the definer-door debt); that carrier is the one that must land for this item, and
   the earlier report-only carrier #2940 was closed 2026-12-26 with a zero-file diff
   against main, so nothing was lost by closing it.
