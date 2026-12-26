@@ -650,10 +650,11 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname = 'public' AND c.relname = surface.tbl AND c.relrowsecurity) THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
-      EXECUTE format('DROP POLICY IF EXISTS om_custody_baseline ON public.%I', surface.tbl);
-      EXECUTE format('CREATE POLICY om_custody_baseline ON public.%I FOR ALL TO %s
-                        USING (true) WITH CHECK (true)', surface.tbl, roles);
-      EXECUTE format('DROP POLICY IF EXISTS om_custody_seed_write ON public.%I', surface.tbl);
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                       AND tablename = surface.tbl AND policyname = 'om_custody_baseline') THEN
+        EXECUTE format('CREATE POLICY om_custody_baseline ON public.%I FOR ALL TO %s
+                          USING (true) WITH CHECK (true)', surface.tbl, roles);
+      END IF;
     END IF;
 
     expr := CASE surface.link_kind
