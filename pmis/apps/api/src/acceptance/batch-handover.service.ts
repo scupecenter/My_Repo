@@ -47,6 +47,11 @@ const freezeDossier = z.object({
     kind: z.string().trim().min(1).max(80),
     ref: z.string().trim().min(1).max(500),
     url: z.string().trim().max(2000).nullish(),
+    // Item 15: BIM_IFC link entries carry version + header sniff +
+    // sha256 and are validated by the dossier guard at freeze.
+    version: z.string().trim().min(1).max(80).optional(),
+    header_hex: z.string().regex(/^[0-9a-fA-F]{24,128}$/).optional(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   }).strict()).max(500).default([]),
   hashes: z.array(z.object({
     ref: z.string().trim().min(1).max(500),

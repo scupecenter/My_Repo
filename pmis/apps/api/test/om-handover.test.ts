@@ -39,6 +39,21 @@ describe('om handover migration text (999722)', () => {
   });
 });
 
+describe('om handover dedup + items 15/16/17/33 text (999722)', () => {
+  it('defines no om.core door (single owner #4466 / 999721)', () => {
+    expect(sql).not.toContain('admin_save_om_core');
+    expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.om_handover_batch_create');
+    expect(sql).not.toContain('CREATE OR REPLACE VIEW public.om_custody_current');
+  });
+  it('links readiness, asset and BIM inside the dossier, with the asset state machine', () => {
+    for (const v of ['readiness_record_id', "register_key = 'readiness_handover'",
+      'asset_lifecycle_id', 'BIM_IFC', '49534f2d31303330332d3231',
+      'asset_lifecycle_state_guard', 'handover_dossier_bim_guard']) {
+      expect(sql).toContain(v);
+    }
+  });
+});
+
 describe('om handover rules', () => {
   const item = (decision: 'PENDING' | 'ACCEPT' | 'ACCEPT_WITH_SNAGS' | 'REJECT') =>
     ({ decision, scope: 'CW' as const });

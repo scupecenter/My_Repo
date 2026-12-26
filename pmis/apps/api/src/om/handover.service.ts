@@ -45,6 +45,12 @@ const freezeDossier = z.object({
     label: z.string().trim().min(1).max(300),
     url: z.string().trim().min(1).max(2000),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    // Item 15: a BIM/IFC engineering document rides the frozen dossier
+    // manifest (kind BIM_IFC + version + sniffed ISO-10303-21 header);
+    // the database guard refuses an incomplete BIM entry at freeze.
+    kind: z.string().trim().min(1).max(80).optional(),
+    version: z.string().trim().min(1).max(80).optional(),
+    header_hex: z.string().regex(/^[0-9a-fA-F]{24,128}$/).optional(),
   }).strict()).min(1).max(500),
   signed_by: z.string().trim().min(1).max(200).nullish(),
 }).strict();
