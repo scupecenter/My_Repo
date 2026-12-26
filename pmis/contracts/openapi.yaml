@@ -33478,6 +33478,7 @@ paths:
       tags: [users]
       operationId: listExternalIdentities
       summary: The external gateway identities with their company (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Lists every external gateway identity with its company party and current status.
       x-db-path: external_gateway_identities
       responses:
         '200':
@@ -33525,6 +33526,7 @@ paths:
       tags: [users]
       operationId: listExternalInvitations
       summary: The external gateway invitations (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Lists the external gateway invitations with their party, state and expiry.
       x-db-path: external_gateway_invitations
       responses:
         '200':
@@ -33568,6 +33570,7 @@ paths:
       tags: [users]
       operationId: revokeExternalInvitation
       summary: Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Revokes one live external gateway invitation; the mailed link dies with it.
       x-step-up: true
       x-db-path: external_gateway_invite_revoke
       parameters:
@@ -33623,6 +33626,7 @@ paths:
       tags: [users]
       operationId: listExternalAssignments
       summary: The external assignments, the only isolation source (System Admin only) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Lists the external assignments, the only isolation source for external users.
       x-db-path: external_gateway_assignments
       responses:
         '200':
@@ -33664,6 +33668,7 @@ paths:
       tags: [users]
       operationId: lockExternalAssignment
       summary: Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708)
+      description: System Admin only (403 `action_forbidden` otherwise). Locks one external assignment so it grants no further access.
       x-step-up: true
       x-db-path: external_gateway_assignment_lock
       parameters:
