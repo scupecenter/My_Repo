@@ -45,6 +45,20 @@ describe('om handover dedup + items 15/16/17/33 text (999722)', () => {
     expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.om_handover_batch_create');
     expect(sql).not.toContain('CREATE OR REPLACE VIEW public.om_custody_current');
   });
+  it('one operationId per handover operation across both surfaces (batch vs om)', () => {
+    // Decision: the acceptance batch surface (/handover-batches, carrier
+    // batch_handover) and the O&M surface (/om/handover, carrier om) are two
+    // doors over the one 999722 table set; their operationIds must never
+    // collide, so every om operation carries the Om infix.
+    const openapi = readFileSync(resolve(__dirname, '../../../contracts/openapi.yaml'), 'utf8');
+    const ids = [...openapi.matchAll(/^\s+operationId: (\S+)$/gm)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of ['listOmHandoverBatches', 'createOmHandoverBatch', 'getOmHandoverBatch',
+      'addOmHandoverItems', 'decideOmHandoverItem', 'freezeOmHandoverDossier',
+      'saveOmHandoverReadiness', 'finalizeOmHandoverBatch']) {
+      expect(ids.filter((x) => x === id)).toHaveLength(1);
+    }
+  });
   it('links readiness, asset and BIM inside the dossier, with the asset state machine', () => {
     for (const v of ['readiness_record_id', "register_key = 'readiness_handover'",
       'asset_lifecycle_id', 'BIM_IFC', '49534f2d31303330332d3231',

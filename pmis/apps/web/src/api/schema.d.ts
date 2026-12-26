@@ -155,9 +155,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listHandoverBatches"];
+        get: operations["listOmHandoverBatches"];
         put?: never;
-        post: operations["createHandoverBatch"];
+        post: operations["createOmHandoverBatch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -171,7 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["getHandoverBatch"];
+        get: operations["getOmHandoverBatch"];
         put?: never;
         post?: never;
         delete?: never;
@@ -189,7 +189,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["addHandoverItems"];
+        post: operations["addOmHandoverItems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -205,7 +205,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["decideHandoverItem"];
+        post: operations["decideOmHandoverItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -221,7 +221,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["freezeHandoverDossier"];
+        post: operations["freezeOmHandoverDossier"];
         delete?: never;
         options?: never;
         head?: never;
@@ -237,7 +237,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["saveHandoverReadiness"];
+        post: operations["saveOmHandoverReadiness"];
         delete?: never;
         options?: never;
         head?: never;
@@ -253,7 +253,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["finalizeHandoverBatch"];
+        post: operations["finalizeOmHandoverBatch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -87569,7 +87569,96 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    addHandoverItems: {
+    listOmHandoverBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmHandoverBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmHandoverBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    freezeOmHandoverDossier: {
         parameters: {
             query?: never;
             header?: never;
@@ -87604,7 +87693,42 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    decideHandoverItem: {
+    addOmHandoverItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideOmHandoverItem: {
         parameters: {
             query?: never;
             header?: never;
@@ -87639,7 +87763,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    saveHandoverReadiness: {
+    saveOmHandoverReadiness: {
         parameters: {
             query?: never;
             header?: never;
@@ -87674,7 +87798,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    finalizeHandoverBatch: {
+    finalizeOmHandoverBatch: {
         parameters: {
             query?: never;
             header?: never;

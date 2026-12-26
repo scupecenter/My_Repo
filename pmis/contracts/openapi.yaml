@@ -38076,7 +38076,7 @@ paths:
   /om/handover/batches:
     get:
       tags: [om-handover]
-      operationId: listHandoverBatches
+      operationId: listOmHandoverBatches
       summary: List handover batches the caller may view (project_id/site_id filters)
       responses:
         '200':
@@ -38090,7 +38090,7 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
     post:
       tags: [om-handover]
-      operationId: createHandoverBatch
+      operationId: createOmHandoverBatch
       summary: Create a PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL batch per site + discipline CW/TE
       requestBody:
         required: true
@@ -38110,7 +38110,7 @@ paths:
   /om/handover/batches/{id}:
     get:
       tags: [om-handover]
-      operationId: getHandoverBatch
+      operationId: getOmHandoverBatch
       summary: One batch with items, frozen dossiers, readiness and custody transfers
       responses:
         '200':
@@ -38125,7 +38125,7 @@ paths:
   /om/handover/batches/{id}/items:
     post:
       tags: [om-handover]
-      operationId: addHandoverItems
+      operationId: addOmHandoverItems
       summary: Add items; a TE item never enters a CW batch (and vice versa)
       requestBody:
         required: true
@@ -38145,7 +38145,7 @@ paths:
   /om/handover/items/{itemId}/decide:
     post:
       tags: [om-handover]
-      operationId: decideHandoverItem
+      operationId: decideOmHandoverItem
       summary: Independent ACCEPT/ACCEPT_WITH_SNAGS/REJECT decision, mandatory reason
       requestBody:
         required: true
@@ -38165,7 +38165,7 @@ paths:
   /om/handover/batches/{id}/dossier:
     post:
       tags: [om-handover]
-      operationId: freezeHandoverDossier
+      operationId: freezeOmHandoverDossier
       summary: Freeze a versioned dossier manifest of links + SHA-256 hashes (append-only)
       requestBody:
         required: true
@@ -38185,7 +38185,7 @@ paths:
   /om/handover/batches/{id}/readiness:
     post:
       tags: [om-handover]
-      operationId: saveHandoverReadiness
+      operationId: saveOmHandoverReadiness
       summary: Operational Readiness checklist, Go/No-Go decision or Hypercare window
       requestBody:
         required: true
@@ -38205,7 +38205,7 @@ paths:
   /om/handover/batches/{id}/finalize:
     post:
       tags: [om-handover]
-      operationId: finalizeHandoverBatch
+      operationId: finalizeOmHandoverBatch
       summary: "Atomic finalize: custody moves for accepted items only, PAC starts DLP, FAC ends contract custody"
       requestBody:
         required: true
