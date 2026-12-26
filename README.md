@@ -28,7 +28,7 @@ The system covers the full telecom asset lifecycle:
   Programs, demand, funding, prioritization, benefits, and risks.
 - **Planning, design, and acquisition** — RF and detailed design, candidate
   evaluation, surveys, permits, and HSE.
-- **Delivery & construction** — civil works, telecom equipment, power and
+- **Delivery & implementation** — civil works, telecom equipment, power and
   utilities, Optical Fiber, integration, and on-air readiness.
 - **Commercial & supply** — procurement, contracts and contractors,
   warehouse, invoices, and finance.
