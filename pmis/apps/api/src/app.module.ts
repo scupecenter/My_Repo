@@ -42,6 +42,9 @@ import { WarehouseService } from './warehouse/warehouse.service';
 import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { QrLabelsController } from './settings/qr-labels.controller'; // 999685 QR labels (item 178)
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
+import { OmMetricsController } from './om/om-metrics.controller'; // 999748 O&M metrics (folded from #4467)
+import { OmMetricsService } from './om/om-metrics.service'; // 999748
+import { OmAuditPackService } from './om/om-audit-pack.service'; // 999753 audit/TCO
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
@@ -540,6 +543,7 @@ export function appModuleFor(config: AppConfig) {
       IntakeFormsController,
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
+      OmMetricsController, // 999748 O&M metrics (own line)
       QrLabelsController, // 999685 QR labels (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
@@ -681,6 +685,8 @@ GuestAccessController,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
+      OmMetricsService, // 999748 O&M metrics (own line)
+      OmAuditPackService, // 999753 audit/TCO (own line)
       QrLabelsService, // 999685 QR labels (own line)
       CustomRegistersService,
       IntakeFormsService,

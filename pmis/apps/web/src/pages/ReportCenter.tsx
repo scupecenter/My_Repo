@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Download, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useOmAuditPacks, useOmTcoSummary } from '@/api/omMetrics';
+import { OmMetricsPanel } from '@/components/OmMetricsPanel';
 import { useReportLibrary, useRunReport, type CalculatedField, type ReportJoin, type ReportLayout, type ReportRun } from '@/api/reports';
 import { ReportAdvancedPanel } from '@/components/ReportAdvancedPanel';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
@@ -53,10 +55,14 @@ export function ReportCenter() {
   const run = useRunReport();
   const gate = useDownloadGate();
   const [picked, setPicked] = useState('');
+  const omAuditPacks = useOmAuditPacks();
   const [pickedView, setPickedView] = useState<View | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const omTco = useOmTcoSummary(from || undefined, to || undefined);
   const [by, setBy] = useState('');
+  const [owningUnit, setOwningUnit] = useState('');
+  const [custodyHolder, setCustodyHolder] = useState('');
   const [join, setJoin] = useState<ReportJoin | undefined>(undefined);
   const [calculated, setCalculated] = useState<CalculatedField[]>([]);
   const [layout, setLayout] = useState<ReportLayout>({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true });
@@ -70,7 +76,7 @@ export function ReportCenter() {
   const result = run.data && run.data.key === key ? run.data : undefined;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
-  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
+  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(key === 'om_kpi' && owningUnit.trim() ? { owning_unit: owningUnit.trim() } : {}), ...(key === 'om_kpi' && custodyHolder.trim() ? { custody_holder: custodyHolder.trim() } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
@@ -104,6 +110,10 @@ export function ReportCenter() {
             </label>
             <label className="text-sm">{t('reportCenter.from')}<input type="date" className="input block" data-testid="rc-from" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
             <label className="text-sm">{t('reportCenter.to')}<input type="date" className="input block" data-testid="rc-to" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            {key === 'om_kpi' && (<>
+              <label className="text-sm">{t('reportCenter.owning_unit')}<input className="input block" data-testid="rc-owning-unit" value={owningUnit} onChange={(e) => setOwningUnit(e.target.value)} maxLength={120} /></label>
+              <label className="text-sm">{t('reportCenter.custody_holder')}<input className="input block" data-testid="rc-custody-holder" value={custodyHolder} onChange={(e) => setCustodyHolder(e.target.value)} maxLength={120} /></label>
+            </>)}
             <label className="text-sm">{t('reportCenter.group_by')}
               <Select className="input block" data-testid="rc-by" value={by} onChange={(e) => setBy(e.target.value)}>
                 <option value="">{t('reportCenter.by_default')}</option>
@@ -123,7 +133,7 @@ export function ReportCenter() {
       <ReportExternalSourcesPanel />
       {!!allItems.length && (
         <ReportJoinPanel
-          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
+          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack', 'om_kpi'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
           columns={result ? result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en })) : [{ code: 'site_code', label: ar ? 'رقم الموقع' : 'Site ID' }, { code: 'state', label: ar ? 'الحالة' : 'State' }, { code: 'region', label: ar ? 'المنطقة' : 'Region' }]}
           join={join} onChange={setJoin} />
       )}
@@ -182,6 +192,60 @@ export function ReportCenter() {
           )}
         </PrintSheet>
       )}
+
+      <section aria-label="O&M energy TCO and audit packs" className="card p-3 text-sm">
+        <h2>O&amp;M energy / TCO</h2>
+        {omTco.isLoading && <p>Loading energy/TCO…</p>}
+        {omTco.isError && <p>Energy/TCO is not available for your scope.</p>}
+        {omTco.data && (
+          <p>TCO {omTco.data.tco_total ?? '—'} {omTco.data.currency} · period{' '}
+            {omTco.data.period.from} to {omTco.data.period.to} ({omTco.data.period.days} days) ·
+            lease {omTco.data.components.lease ?? '—'} · fuel {omTco.data.components.fuel ?? '—'} ·
+            energy {omTco.data.components.energy ?? '—'}
+            {omTco.data.tco_complete ? '' : ' · incomplete'}
+            {!!omTco.data.missing.length && <> · missing: {omTco.data.missing.join('; ')}</>}</p>
+        )}
+        <ul>
+          {(omTco.data?.energy_rows ?? []).map((r, i) => (
+            <li key={i}>Site {r.site_id ?? 'unmapped'}: fuel {r.fuel_litres ?? '—'} L,
+              energy {r.energy_kwh ?? '—'} kWh, specific consumption{' '}
+              {r.specific_consumption_l_per_kwh ?? '—'} L/kWh,
+              fuel cost {r.fuel_cost ?? '—'}, energy cost {r.energy_cost ?? '—'}{' '}
+              {omTco.data?.currency ?? ''}</li>
+          ))}
+        </ul>
+        <p>Lease monthly total: {omTco.data?.lease_monthly_total ?? '—'} {omTco.data?.currency ?? ''} ·
+          lease period amount: {omTco.data?.lease_period_amount ?? '—'}</p>
+        {omTco.data && (
+          <>
+            <h3>Telemetry</h3>
+            <p>{omTco.data.telemetry.readings} readings · mapped{' '}
+              {omTco.data.telemetry.mapped_pct ?? '—'}% · unmapped{' '}
+              {omTco.data.telemetry.unmapped} · latest {omTco.data.telemetry.latest_at ?? '—'} ·
+              sources telemetry {omTco.data.sources.telemetry_readings ? 'present' : 'absent'},
+              leases {omTco.data.sources.lease_obligations ? 'present' : 'absent'}</p>
+            <ul>
+              {omTco.data.telemetry.by_metric.map((m) => (
+                <li key={m.metric_code}>{m.metric_code}: {m.readings} readings,
+                  avg {m.avg_value ?? '—'} {m.unit}, latest {m.latest_at ?? '—'}</li>
+              ))}
+              {omTco.data.telemetry.by_source.map((m) => (
+                <li key={m.source_type}>source {m.source_type}: {m.readings} readings</li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h2>Audit packs</h2>
+        {omAuditPacks.isLoading && <p>Loading audit packs…</p>}
+        {omAuditPacks.isError && <p>Audit packs are not available for your scope.</p>}
+        <ul>
+          {(omAuditPacks.data?.rows ?? []).map((p) => (
+            <li key={p.id}>{p.audience} · {p.status} · SHA-256 {p.pack_sha256.slice(0, 12)}… ·
+              expires {p.expires_at}</li>
+          ))}
+        </ul>
+        <OmMetricsPanel tco={omTco.data} packs={omAuditPacks.data?.rows ?? []} />
+      </section>
     </div>
   );
 }

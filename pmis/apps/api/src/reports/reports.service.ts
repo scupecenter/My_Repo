@@ -22,7 +22,7 @@ const PAGE = 200;
 const catalogueBody = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
   register: z.string().trim().min(1).max(60),
-  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment']),
+  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment', 'operations']),
   title_en: z.string().trim().min(1).max(120),
   title_ar: z.string().trim().max(120).default(''),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).default('state'),
@@ -38,6 +38,10 @@ const runBody = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   company_id: z.string().uuid().optional(),
+  // O&M KPI (999725): owning-unit and custody filters, applied in SQL
+  // under the membership-region scope; omitted = all the caller may see.
+  owning_unit: z.string().trim().min(1).max(120).optional(),
+  custody_holder: z.string().trim().min(1).max(120).optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
   join: joinSchema.optional(),
   // 11710: visual-builder calculated fields (allow-listed tree, no free text)
@@ -81,11 +85,15 @@ export class ReportsService {
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
     const boardPack = await this.boardPackCfg();
+    const omKpiReady = await this.omKpiReady();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
+      if (r.source === 'om_kpi' && !omKpiReady) continue;
+      if (r.source === 'om_energy' && !(await this.omEnergyReady())) continue;
+      if (r.source === 'om_audit' && !(await this.omAuditPackReady())) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -347,7 +355,7 @@ export class ReportsService {
       throw new ProblemException(403, 'module_forbidden', {
         detail: 'That region is outside your membership scope.' });
     }
-    if ((def.source === 'pmo_metrics' || def.source === 'board_pack') && regions !== null && p.region_id === undefined) {
+    if ((def.source === 'pmo_metrics' || def.source === 'board_pack' || def.source === 'om_kpi' || def.source === 'om_energy' || def.source === 'om_audit') && regions !== null && p.region_id === undefined) {
       if (regions.length === 1) return regions[0]!;
       throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
     }
@@ -494,6 +502,9 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'om_kpi') base = await this.omKpiRun(def, p, by);
+      else if (def.source === 'om_energy') base = await this.omEnergyRun(def, p, by);
+      else if (def.source === 'om_audit') base = await this.omAuditRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -583,7 +594,7 @@ export class ReportsService {
   private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
-      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
+      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, owning_unit: p.owning_unit ?? null, custody_holder: p.custody_holder ?? null, group_by: by },
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
@@ -658,6 +669,125 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /** True once the O&M KPI engine (999725) has landed and the one
+   * om.metrics settings key (OFF by default) enables it. */
+  private async omKpiReady(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ ok: boolean }[]>`
+        SELECT (to_regprocedure('public.om_kpi_json(integer,date,date,text,text)') IS NOT NULL
+          AND coalesce((public.om_kpi_settings() ->> 'enabled')::boolean, false)) AS ok`;
+      return r[0]?.ok === true;
+    } catch { return false; }
+  }
+
+  /**
+   * The O&M KPI pack 6/8 (999725): Uptime/MTTR/MTBF/SLA response+resolution/
+   * DLP aging/on-call as one ready report inside the Report Center — no
+   * parallel dashboard. Every figure is om_kpi_json, the one computation
+   * door over the NOC event, ticket and on-call source tables; ratios are
+   * NULL when N = 0. Membership scope first, like the PMO metrics report.
+   */
+  private async omKpiRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const { effectiveRegion } = await this.dashboardScope(p);
+    if (!(await this.omKpiReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M KPI report is off in Settings > O&M metrics (om.metrics).' }]);
+    }
+    const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
+      SELECT om_kpi_json(${effectiveRegion}::int, ${p.from ?? null}::date, ${p.to ?? null}::date, ${p.owning_unit ?? null}::text, ${p.custody_holder ?? null}::text) AS r`);
+    const items = out[0]?.r.rows ?? [];
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المؤشر', kind: 'text' },
+      { code: 'name_en', label_en: 'Title', label_ar: 'العنوان', kind: 'text' },
+      { code: 'state', label_en: 'Source', label_ar: 'المصدر', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+      { code: 'unit', label_en: 'Unit', label_ar: 'الوحدة', kind: 'text' },
+      { code: 'n', label_en: 'N', label_ar: 'العدد', kind: 'number' },
+      { code: 'formula', label_en: 'Formula', label_ar: 'المعادلة', kind: 'text' },
+    ];
+    const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
+      metric: i.metric, name_en: i.name_en, state: i.state,
+      value: i.value ?? null, unit: i.unit ?? '', n: i.n ?? 0, formula: i.formula ?? '',
+    }));
+    return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
+  }
+
+
+  /** True once 999753 has landed and om.energy_tco_report enables TCO. */
+  private async omEnergyReady(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ ok: boolean }[]>`
+        SELECT (to_regprocedure('public.om_tco_summary(jsonb)') IS NOT NULL
+          AND coalesce((public.om_audit_settings('om.energy_tco_report') ->> 'enabled')::boolean, false)) AS ok`;
+      return r[0]?.ok === true;
+    } catch { return false; }
+  }
+
+  /** True once 999753 has landed and compliance.audit_pack enables packs. */
+  private async omAuditPackReady(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ ok: boolean }[]>`
+        SELECT (to_regprocedure('public.om_audit_pack_list(jsonb)') IS NOT NULL
+          AND coalesce((public.om_audit_settings('compliance.audit_pack') ->> 'enabled')::boolean, false)) AS ok`;
+      return r[0]?.ok === true;
+    } catch { return false; }
+  }
+
+  /** Items 36/40 (999753): actual TCO rows (currency/period/settings)
+   * plus telemetry display from om_tco_summary, sources named. */
+  private async omEnergyRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const { effectiveRegion } = await this.dashboardScope(p);
+    if (!(await this.omEnergyReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M energy/TCO report is off in Settings > Reports (om.energy_tco_report).' }]);
+    }
+    const out = await this.door.queryRows<{ r: { energy_rows?: Item[]; lease_monthly_total?: number | null; currency?: string; tco_total?: number | null; sources?: Record<string, boolean> } }[]>(Prisma.sql`
+      SELECT om_tco_summary(${JSON.stringify({ from: p.from ?? null, to: p.to ?? null, region_id: effectiveRegion ?? null })}::jsonb) AS r`);
+    const items = out[0]?.r.energy_rows ?? [];
+    const columns: Col[] = [
+      { code: 'site_id', label_en: 'Site', label_ar: 'الموقع', kind: 'text' },
+      { code: 'asset_id', label_en: 'Asset', label_ar: 'الأصل', kind: 'text' },
+      { code: 'fuel_litres', label_en: 'Fuel (L)', label_ar: 'الوقود (لتر)', kind: 'number' },
+      { code: 'energy_kwh', label_en: 'Energy (kWh)', label_ar: 'الطاقة (ك.و.س)', kind: 'number' },
+      { code: 'specific_consumption_l_per_kwh', label_en: 'Specific consumption (L/kWh)', label_ar: 'الاستهلاك النوعي', kind: 'number' },
+      { code: 'readings', label_en: 'Readings', label_ar: 'القراءات', kind: 'number' },
+      { code: 'fuel_cost', label_en: 'Fuel cost', label_ar: 'تكلفة الوقود', kind: 'number' },
+      { code: 'energy_cost', label_en: 'Energy cost', label_ar: 'تكلفة الطاقة', kind: 'number' },
+      { code: 'currency', label_en: 'Currency', label_ar: 'العملة', kind: 'text' },
+      { code: 'tco_total', label_en: 'TCO total (period)', label_ar: 'إجمالي التكلفة الكلية للفترة', kind: 'number' },
+    ];
+    const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
+      site_id: i.site_id ?? '', asset_id: i.asset_id ?? '',
+      fuel_litres: i.fuel_litres ?? null, energy_kwh: i.energy_kwh ?? null,
+      specific_consumption_l_per_kwh: i.specific_consumption_l_per_kwh ?? null,
+      readings: i.readings ?? 0,
+      fuel_cost: i.fuel_cost ?? null, energy_cost: i.energy_cost ?? null,
+      currency: out[0]?.r.currency ?? '', tco_total: out[0]?.r.tco_total ?? null,
+    }));
+    return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
+  }
+
+  /** Item 46 (999753): audit pack evidence list from om_audit_pack_list. */
+  private async omAuditRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const { effectiveRegion } = await this.dashboardScope(p);
+    if (!(await this.omAuditPackReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The audit pack report is off in Settings > Reports (compliance.audit_pack).' }]);
+    }
+    const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
+      SELECT om_audit_pack_list(${JSON.stringify({})}::jsonb) AS r`);
+    const items = out[0]?.r.rows ?? [];
+    const columns: Col[] = [
+      { code: 'id', label_en: 'Pack', label_ar: 'الحزمة', kind: 'text' },
+      { code: 'audience', label_en: 'Audience', label_ar: 'الجمهور', kind: 'text' },
+      { code: 'status', label_en: 'Status', label_ar: 'الحالة', kind: 'text' },
+      { code: 'pack_sha256', label_en: 'SHA-256', label_ar: 'بصمة SHA-256', kind: 'text' },
+      { code: 'expires_at', label_en: 'Expires', label_ar: 'الانتهاء', kind: 'text' },
+    ];
+    const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
+      id: i.id ?? '', audience: i.audience ?? '', status: i.status ?? '',
+      pack_sha256: i.pack_sha256 ?? '', expires_at: i.expires_at ?? '',
+    }));
+    return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready
@@ -764,7 +894,7 @@ export class ReportsService {
     const list = [...groups.entries()].map(([k, n]) => ({ key: k, label: k, count: n, sums: {} as Record<string, number> })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     return {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: r.as_of, freshness: 'live',
-      params: { region_id: null, from: null, to: null, company_id: null, group_by: by },
+      params: { region_id: null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: by },
       columns, rows, truncated: r.items.length > rows.length, groups: list, totals: { count: rows.length, sums: {} },
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
       layout: undefined as never, consistency: undefined as never,

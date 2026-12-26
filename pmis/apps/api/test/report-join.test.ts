@@ -11,7 +11,7 @@ beforeAll(async () => { app = await startApp(); db = await superDb(); });
 afterAll(async () => { await db.end(); });
 
 const run = (title: string, cols: string[], rows: Record<string, unknown>[], truncated = false) => ({
-  key: 'k', title_en: title, title_ar: title, as_of: '2026-11-28T10:00:00.000Z', freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+  key: 'k', title_en: title, title_ar: title, as_of: '2026-11-28T10:00:00.000Z', freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: 'state' },
   columns: cols.map((c) => ({ code: c, label_en: c, label_ar: c, kind: c === 'n' ? 'number' : 'text' })), rows, truncated, groups: [], totals: { count: rows.length, sums: {} }, chart: { type: 'bar', series: [] },
 }) as never;
 

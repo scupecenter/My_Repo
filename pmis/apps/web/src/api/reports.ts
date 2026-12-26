@@ -24,6 +24,7 @@ export interface ReportLayout {
 interface LayoutDescriptor { hash: string; view: string; columns: string[]; orientation: string; paper: string; show_totals: boolean; show_as_of: boolean; repeat_header: boolean; calculated: string[]; direction: string; numerals: string }
 interface ReportRunInput {
   region_id?: number; from?: string; to?: string; company_id?: string;
+  owning_unit?: string; custody_holder?: string;
   group_by?: 'state' | 'region' | 'record_type' | 'site_code'; join?: ReportJoin;
   calculated_fields?: CalculatedField[]; layout?: ReportLayout;
   definition_version?: number; use_cache?: boolean;
@@ -31,7 +32,7 @@ interface ReportRunInput {
 interface ReportColumn { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' }
 export interface ReportRun {
   key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
-  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportRunInput['group_by'] };
+  params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; owning_unit: string | null; custody_holder: string | null; group_by: ReportRunInput['group_by'] };
   columns: ReportColumn[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };

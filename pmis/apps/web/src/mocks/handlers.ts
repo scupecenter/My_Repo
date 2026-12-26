@@ -267,7 +267,7 @@ export const reportsHandlers = [
     const list = [...groups].map(([key, count]) => ({ key, label: key || '-', count, sums: {} }));
     const out: ReportRun = {
       key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
-      params: { region_id: b.region_id ?? null, from: null, to: null, company_id: null, group_by: by },
+      params: { region_id: b.region_id ?? null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: by },
       columns: [
         { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
         { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' }, { code: 'created_at', label_en: 'Created', label_ar: 'تاريخ الإنشاء', kind: 'date' },
@@ -389,7 +389,7 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const b = (await request.json().catch(() => ({}))) as { definition?: { report_key?: string } };
     const key = b.definition?.report_key ?? 'site_portfolio'; const asOf = new Date().toISOString();
-    const run = { key, title_en: key, title_ar: key, as_of: asOf, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+    const run = { key, title_en: key, title_ar: key, as_of: asOf, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: 'state' },
       columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' }],
       rows: [{ site_code: 'T-101', state: 'approved' }], truncated: false,
       groups: [{ key: 'approved', label: 'approved', count: 1, sums: {} }], totals: { count: 1, sums: {} },
@@ -430,7 +430,7 @@ export const reportsHandlers = [
       ({ key: s, label: s, count: rows.filter((r) => r.state === s).length, sums: {} }));
     const asOf = new Date().toISOString(); const key = definition.report_key;
     const run = { key, title_en: key, title_ar: key, as_of: asOf, freshness: 'live',
-      params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+      params: { region_id: null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: 'state' },
       columns: cols, rows, truncated: false, groups, totals: { count: rows.length, sums: {} },
       chart: { type: 'bar', series: groups.map((x) => ({ label: x.label, value: x.count })) } };
     return HttpResponse.json({ definition, published: false, ask: { enabled: false, engine: 'off' },
