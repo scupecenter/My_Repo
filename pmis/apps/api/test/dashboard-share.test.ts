@@ -278,4 +278,63 @@ describe('public share links (999686, item 179)', () => {
       await setShare('share_links.public_enabled', 'false');
     }
   });
+
+  it('a new passcode must be strong: 12+ characters, two kinds (999688)', async () => {
+    const api = await person();
+    await setShare('share_links.public_enabled', 'true');
+    try {
+      // The old 4-character minimum and other weak shapes are refused at creation.
+      expect((await publicLink(api, { sensitive: true, passcode: '1234' })).status).toBe(422);
+      expect((await publicLink(api, { sensitive: true, passcode: 'short12345' })).status).toBe(422);
+      expect((await publicLink(api, { sensitive: true, passcode: 'abcdefghijkl' })).status).toBe(422);
+      expect((await publicLink(api, { sensitive: true, passcode: 'aaaaaaaaaaaa' })).status).toBe(422);
+      const res = await publicLink(api, { sensitive: true, passcode: 'correct horse 9' });
+      expect(res.status).toBe(201);
+      const ok = await request(app.getHttpServer())
+        .post(`/api/v1/public/share/${res.body.token}`).send({ passcode: 'correct horse 9' });
+      expect(ok.status).toBe(200);
+    } finally {
+      await setShare('share_links.public_enabled', 'false');
+    }
+  });
+
+  it('rate limit: rotating IP does not reset it; every IP window is kept (999688)', async () => {
+    const api = await person();
+    await setShare('share_links.public_enabled', 'true');
+    try {
+      const res = await publicLink(api, { rate_limit_per_min: 1 });
+      expect(res.status).toBe(201);
+      const row = await db.query(
+        'SELECT token_hash FROM dashboard_share_links WHERE id = $1', [res.body.id]);
+      const peek = async (ipHash: string) =>
+        (await db.query(
+          `SELECT share_link_public_check($1, '203.0.113.0', $2, 'rate-test', NULL, false) AS r`,
+          [row.rows[0].token_hash, ipHash],
+        )).rows[0].r as { status: string };
+
+      // Per-IP window: the same IP is limited at 1/min.
+      expect((await peek('ip-a')).status).toBe('ok');
+      expect((await peek('ip-a')).status).toBe('rate_limited');
+      // Rotating IP gets the whole-link budget (10x), not a fresh counter:
+      // 2 attempts are already on the link window, so 8 more distinct IPs
+      // pass and the next one is refused by the link window alone.
+      for (const ip of ['ip-b', 'ip-c', 'ip-d', 'ip-e', 'ip-f', 'ip-g', 'ip-h', 'ip-i']) {
+        expect((await peek(ip)).status).toBe('ok');
+      }
+      expect((await peek('ip-j')).status).toBe('rate_limited');
+      expect((await peek('ip-k')).status).toBe('rate_limited');
+
+      // rate_state v2 preserves every IP window instead of replacing it.
+      const state = (await db.query(
+        'SELECT rate_state FROM dashboard_share_links WHERE id = $1', [res.body.id],
+      )).rows[0].rate_state as { v: number; link: number[]; ips: Record<string, number[]> };
+      expect(state.v).toBe(2);
+      expect(Object.keys(state.ips)).toEqual(
+        expect.arrayContaining(['ip-a', 'ip-b', 'ip-i', 'ip-j']));
+      expect(state.ips['ip-a']).toHaveLength(1); // trimmed to the per-IP limit
+      expect(state.link).toHaveLength(10); // trimmed to the whole-link limit
+    } finally {
+      await setShare('share_links.public_enabled', 'false');
+    }
+  });
 });

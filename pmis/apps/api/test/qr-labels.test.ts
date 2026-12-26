@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hasForbiddenLabelField, printableLabel, scanTarget, thermalWidthMm } from '../src/qr/qr-labels.rules';
-import { PASSWORD, loggedIn, makeAdmin, startApp, superDb } from './helpers';
+import { PASSWORD, loggedIn, makeAdmin, makeUser, startApp, superDb } from './helpers';
 import { actor } from './wf-helpers';
 
 /**
@@ -27,6 +27,28 @@ describe('qr labels migration text (999685)', () => {
   });
   it('never selects a price or sensitive field for a label', () => {
     expect(sql).not.toMatch(/unit_price|price|currency|salary|iban/i);
+  });
+});
+
+describe('share/QR hardening migration text (999688)', () => {
+  const hardening = readFileSync(
+    resolve(__dirname, '../../../db/sql/999688_share_qr_hardening.sql'), 'utf8');
+  const hardeningMirror = readFileSync(
+    resolve(__dirname, '../prisma/migrations/999688_share_qr_hardening/migration.sql'), 'utf8');
+  it('the Prisma copy is byte-identical to the db/sql mirror', () => {
+    expect(hardeningMirror).toBe(hardening);
+  });
+  it('rate limit keeps a composite link+IP window and a whole-link window', () => {
+    expect(hardening).toMatch(/'v', 2, 'link', link_arr, 'ips', ips/);
+    expect(hardening).toMatch(/hits_ip >= r\.rate_limit_per_min OR hits_link >= total_limit/);
+    expect(hardening).not.toMatch(/rate_state = jsonb_build_object\(coalesce\(p_ip_hash/);
+  });
+  it('QR party identity is proven by portal_member_gate, with no edit substitute', () => {
+    expect(hardening).toMatch(/portal_member_gate\(a, assigned\)/);
+    expect(hardening).toMatch(/portal_member_of\(a\)/);
+    expect(hardening).not.toMatch(/qr_actor_can\(p_info - 'assigned_party_id', 'edit'\)/);
+    expect(hardening).not.toMatch(/DROP\s+TRIGGER/i);
+    expect(hardening).not.toMatch(/GRANT[^;]*TO (pmis_app|sham_app)/);
   });
 });
 
@@ -187,5 +209,90 @@ describe('qr labels doors (999685)', () => {
       `SELECT action FROM audit_log WHERE entity_type = 'qr_label' AND entity_id = $1`, [labelId]);
     const actions = audit.rows.map((r: { action: string }) => r.action);
     expect(actions).toEqual(expect.arrayContaining(['qr_label_rotated', 'qr_label_revoked', 'qr_scan_allowed', 'qr_scan_denied']));
+  });
+
+  it('party-assigned record: the assigned party resolves, another/suspended party does not (999688)', async () => {
+    // A current tools_equipment record assigned to an external party (seed).
+    const rec = await db.query(
+      `SELECT rr.entity_id, rr.external_party_id, s.project_id
+         FROM register_records rr LEFT JOIN sites s ON s.id = rr.site_id
+        WHERE rr.is_current AND rr.state <> 'voided' AND rr.register_key = 'tools_equipment'
+          AND rr.external_party_id IS NOT NULL
+        ORDER BY rr.version_no DESC LIMIT 1`);
+    if (!rec.rows[0]) return; // no assigned record in this seed; text tests above still pin the gate
+    const { entity_id: entityId, external_party_id: partyId, project_id: projectId } = rec.rows[0];
+
+    const admin = await loggedIn(app, await makeAdmin(db));
+    const ensured = await admin.call('post', '/qr-labels/ensure',
+      { entity_type: 'tools_equipment', entity_id: entityId });
+    expect(ensured.status).toBe(200);
+    const partyToken = tokenOf(ensured.body.scan_path);
+    const partyLabelId = ensured.body.id;
+
+    const portalWas = (await db.query(
+      `SELECT value FROM settings WHERE key = 'contractors_portal'`)).rows[0]?.value;
+    await db.query(
+      `UPDATE settings SET value = jsonb_set(coalesce(value, '{}'::jsonb), '{enabled}', 'true')
+        WHERE key = 'contractors_portal'`);
+    try {
+      // Positive: an active portal member of the assigned party resolves it,
+      // with no module edit right and no project membership.
+      const member = await makeUser(db, { assigned: false });
+      await db.query("UPDATE users SET status = 'active' WHERE id = $1", [member.id]);
+      await db.query(
+        `INSERT INTO external_portal_members (user_id, party_id, role, status)
+         VALUES ($1, $2, 'member', 'active')
+         ON CONFLICT (user_id) DO UPDATE SET party_id = EXCLUDED.party_id, status = 'active'`,
+        [member.id, partyId]);
+      const memberApi = await loggedIn(app, member);
+      const ok = await memberApi.call('post', '/qr-labels/resolve',
+        { token: partyToken, project_id: projectId, source: 'mobile' });
+      expect(ok.status).toBe(200);
+      expect(ok.body.scan_path).toBeNull();
+
+      // Party membership alone never grants an edit action.
+      const rotate = await memberApi.call('post', `/qr-labels/${partyLabelId}/rotate`,
+        { reason: 'party member must not rotate' });
+      expect(rotate.status).toBe(403);
+
+      // Negative: the same account suspended in the portal is refused.
+      await db.query(
+        "UPDATE external_portal_members SET status = 'suspended' WHERE user_id = $1", [member.id]);
+      expect((await memberApi.call('post', '/qr-labels/resolve',
+        { token: partyToken, project_id: projectId })).status).toBe(403);
+      await db.query(
+        "UPDATE external_portal_members SET status = 'active' WHERE user_id = $1", [member.id]);
+
+      // Negative: an active member of a DIFFERENT party is refused.
+      const otherParty = await db.query(
+        'SELECT id FROM external_parties WHERE id <> $1 AND is_active LIMIT 1', [partyId]);
+      if (otherParty.rows[0]) {
+        const outsider = await makeUser(db, { assigned: false });
+        await db.query("UPDATE users SET status = 'active' WHERE id = $1", [outsider.id]);
+        await db.query(
+          `INSERT INTO external_portal_members (user_id, party_id, role, status)
+           VALUES ($1, $2, 'member', 'active')
+           ON CONFLICT (user_id) DO UPDATE SET party_id = EXCLUDED.party_id, status = 'active'`,
+          [outsider.id, otherParty.rows[0].id]);
+        const outsiderApi = await loggedIn(app, outsider);
+        const denied = await outsiderApi.call('post', '/qr-labels/resolve',
+          { token: partyToken, project_id: projectId });
+        expect(denied.status).toBe(403);
+        expect(JSON.stringify(denied.body)).not.toContain(ensured.body.code);
+      }
+
+      // Negative: portal switched off fails closed for the external account.
+      await db.query(
+        `UPDATE settings SET value = jsonb_set(value, '{enabled}', 'false')
+          WHERE key = 'contractors_portal'`);
+      expect((await memberApi.call('post', '/qr-labels/resolve',
+        { token: partyToken, project_id: projectId })).status).toBe(403);
+    } finally {
+      if (portalWas !== undefined) {
+        await db.query(
+          `UPDATE settings SET value = $1::jsonb WHERE key = 'contractors_portal'`,
+          [JSON.stringify(portalWas)]);
+      }
+    }
   });
 });

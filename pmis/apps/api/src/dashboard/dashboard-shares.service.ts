@@ -16,6 +16,24 @@ import { scrubShareSnapshotObject } from './share-snapshot';
 type Json = Record<string, unknown>;
 
 const reason = z.string().trim().min(3).max(500);
+/**
+ * New public-link passcodes (999688): at least 12 characters spanning at least
+ * two character classes (lower / upper / digit / symbol-or-space) with at
+ * least 4 distinct characters — a 4-character PIN is guessable inside the
+ * rate limit. Creation only: verifying an existing link is unchanged, so a
+ * passcode set before this rule still opens its link until it expires.
+ */
+export const SHARE_PASSCODE_MIN_LENGTH = 12;
+const sharePasscode = z
+  .string()
+  .min(SHARE_PASSCODE_MIN_LENGTH)
+  .max(128)
+  .refine(
+    (v) =>
+      new Set(v).size >= 4 &&
+      [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter((re) => re.test(v)).length >= 2,
+    'Use at least 12 characters mixing two kinds (letters, digits, symbols or spaces).',
+  );
 const PARAM_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
 const targetKind = z.enum(['dashboard', 'report', 'report_pack', 'board_pack']);
 const createBody = z
@@ -28,7 +46,7 @@ const createBody = z
     target_kind: targetKind.optional(),
     target_id: z.string().trim().min(1).max(80).optional(),
     project_id: z.string().uuid().optional(),
-    passcode: z.string().min(4).max(128).optional(),
+    passcode: sharePasscode.optional(),
     sensitive: z.boolean().optional(),
     max_views: z.number().int().min(1).max(100000).optional(),
     rate_limit_per_min: z.number().int().min(1).max(600).optional(),

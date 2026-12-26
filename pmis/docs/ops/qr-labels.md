@@ -29,10 +29,19 @@ switch `qr.labels` (`enabled=false`, `entities`, `label_size`, `include_name`,
   project. Every attempt is a `qr_scan_log` row (allowed / denied / revoked / unknown,
   source web / mobile / offline), an audit row, and an Outbox event (source `qr_labels`,
   identifiers only). The camera `ScanButton` and hardware scanners read the same address.
-- **Contractor:** a record assigned to an external party (`external_party_id`) also needs
-  the module edit right, so a view-only external account fails closed. There is no
-  user-to-party link on main yet (the contractor portal carrier is unmerged), so the party
-  identity itself is not proven by this slice (named gap).
+- **Contractor (999688):** a record assigned to an external party (`external_party_id`)
+  proves the party identity itself through the merged contractors portal (12730):
+  a portal-bound account resolving it must pass `portal_member_gate` for that party
+  (portal on, active member of that party, party active, company not suspended; any
+  external identity bound to the account must agree). That proof replaces the old
+  module-edit substitute and the module-view/project-membership checks a contractor
+  account does not hold; the matching `project_id` is still required. A member of
+  another party, a suspended member, or the portal switched off fails closed, even
+  with the module edit right. Edit actions (ensure/rotate/revoke/scans) still need
+  the module edit right and project membership for everyone — party membership alone
+  never grants them. An internal account keeps the module right for the action plus
+  project membership; viewing an assigned record no longer needs edit. An external
+  scan of an assigned record needs QR labels **and** the portal enabled.
 - **Offline cache:** only when `allow_offline_scan_cache` is on, the device keeps the last
   allowed code and name — never the token.
 - **Grants (complete):** `pmis_definer` SELECT/INSERT/UPDATE on `qr_labels`,
