@@ -217,16 +217,7 @@ export function withinQcGeofence(input: {
  * conflict, lock). Delivery, retry and DLQ stay with the existing Outbox
  * engine; the dedupe key makes re-emission safe.
  */
-export const MOBILE_COMPANION_EVENTS = [
-  'mobile.interface.routed',
-  'mobile.offline.applied',
-  'mobile.offline.conflict',
-  'mobile.session.locked',
-  'mobile.approval.decided',
-  'mobile.push.alerted',
-] as const;
-
-export type MobileCompanionEvent = (typeof MOBILE_COMPANION_EVENTS)[number];
+export type MobileCompanionEvent = 'mobile.interface.routed' | 'mobile.offline.applied' | 'mobile.offline.conflict' | 'mobile.session.locked' | 'mobile.approval.decided' | 'mobile.push.alerted';
 
 export function outboxDedupeKey(
   event: MobileCompanionEvent,

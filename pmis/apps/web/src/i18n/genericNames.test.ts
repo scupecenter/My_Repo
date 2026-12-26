@@ -46,6 +46,9 @@ const ALLOW = new Set([
   'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
   // Chat channels (9621): provider labels for the external chat services; they keep their own names, not our product naming.
   'outbound.kind_slack', 'outbound.kind_teams', 'outbound.format_slack', 'outbound.format_teams',
+  // Support Centre (9704): the company contact channel label; the external
+  // messenger keeps its own name, this is not our product naming.
+  'supportcentre.whatsapp', 'supportcentre.set_company_whatsapp',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
