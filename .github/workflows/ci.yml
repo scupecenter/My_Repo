@@ -173,7 +173,7 @@ jobs:
           persist-credentials: false
 
       - name: Restore pinned pgvector image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v4.3.0, pinned by commit (S-5)
         with:
           path: .tool-images/pgvector.tar
           key: tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1
