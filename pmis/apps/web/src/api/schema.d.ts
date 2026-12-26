@@ -80335,6 +80335,11 @@ export interface components {
             snapshot_as_of?: string | null;
             /** @enum {string} */
             state?: "active" | "expired" | "revoked" | "exhausted";
+            /** @enum {string} */
+            audience?: "internal" | "customer" | "regulator";
+            /** Format: uuid */
+            external_party_id?: string | null;
+            portal_scope?: Record<string, never>;
         };
         /** @description 0.15.402. The envelope of an opened share link; the web renders the dashboard with these params. */
         DashboardShareResolve: {
@@ -80358,6 +80363,8 @@ export interface components {
             passcode_required_sensitive: boolean;
             rate_limit_per_min: number;
             expiry_warning_days: number;
+            customer_portal_enabled: boolean;
+            regulator_portal_enabled: boolean;
             version: number;
             can_edit: boolean;
         };
@@ -80371,6 +80378,8 @@ export interface components {
             passcode_required_sensitive: boolean;
             rate_limit_per_min: number;
             expiry_warning_days: number;
+            customer_portal_enabled: boolean;
+            regulator_portal_enabled: boolean;
             reason: string;
         };
         ProjectStatusSnapshot: {

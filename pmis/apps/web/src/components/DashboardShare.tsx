@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, Copy, Share2, Trash2 } from 'lucide-react';
 import {
   useCreateShareLink, useRevokeShareLink, useSaveShareLinkSettings, useShareLinkKillSwitch,
-  useShareLinks, useShareLinkSettings, type DashboardShareLink, type ShareTargetKind,
+  useShareLinks, useShareLinkSettings, type DashboardShareLink, type ShareAudience, type ShareTargetKind,
 } from '@/api/dashboardShares';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
@@ -25,22 +25,35 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
   const [days, setDays] = useState(30);
   const [reason, setReason] = useState('');
   const [isPublic, setIsPublic] = useState(false);
+  const [audience, setAudience] = useState<ShareAudience>('internal');
+  const [projectId, setProjectId] = useState('');
+  const [externalPartyId, setExternalPartyId] = useState('');
   const [passcode, setPasscode] = useState('');
   const [maxViews, setMaxViews] = useState('');
   const shareSettings = useShareLinkSettings();
   const publicAllowed = shareSettings.data?.public_enabled === true && shareSettings.data?.kill_switch !== true
     && (shareSettings.data?.allowed_targets ?? []).includes('dashboard');
+  // 999989 (item 24): a portal audience is offered only while its own switch
+  // is on (off by default); prices/contacts are never sent for a portal link.
+  const portalAudiences: ShareAudience[] = [
+    ...(shareSettings.data?.customer_portal_enabled === true ? ['customer' as const] : []),
+    ...(shareSettings.data?.regulator_portal_enabled === true ? ['regulator' as const] : []),
+  ];
+  const isPortal = audience !== 'internal';
+  const portalIncomplete = isPortal && (!passcode || !projectId.trim() || !externalPartyId.trim());
   const [made, setMade] = useState<{ url: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const params = shareParamsOf(sp);
 
-  const close = () => { setOpen(false); setMade(null); setLabel(''); setReason(''); setDays(30); setIsPublic(false); setPasscode(''); setMaxViews(''); };
+  const close = () => { setOpen(false); setMade(null); setLabel(''); setReason(''); setDays(30); setIsPublic(false); setAudience('internal'); setProjectId(''); setExternalPartyId(''); setPasscode(''); setMaxViews(''); };
   const submit = () => {
     create.mutate(
       { label: label.trim() || undefined, params, days, reason: reason.trim(),
-        ...(isPublic ? { is_public: true, target_kind: 'dashboard' as const,
+        ...((isPublic || isPortal) ? { is_public: true, target_kind: 'dashboard' as const,
           ...(passcode ? { passcode } : {}),
-          ...(maxViews ? { max_views: Number(maxViews) } : {}) } : {}) },
+          ...(maxViews ? { max_views: Number(maxViews) } : {}),
+          ...(isPortal ? { audience, project_id: projectId.trim(),
+            external_party_id: externalPartyId.trim(), allow_contacts: false, allow_prices: false } : {}) } : {}) },
       {
         onSuccess: (r) => setMade({ url: `${window.location.origin}${r.path}` }),
         onError: () => toast(t('dashshare.create_failed')),
@@ -76,6 +89,28 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                       {t('dashshare.public')}
                     </label>
                     {isPublic && <p className="text-sm text-mute">{t('dashshare.public_hint')}</p>}
+                    {isPublic && portalAudiences.length > 0 && (
+                      <label className="block text-sm font-semibold" htmlFor="dsh-audience">{t('dashshare.audience')}
+                        <Select id="dsh-audience" data-testid="dashshare-audience" className="input mt-1 w-full" value={audience}
+                          onChange={(e) => setAudience(e.target.value as ShareAudience)}>
+                          <option value="internal">{t('dashshare.audience_internal')}</option>
+                          {portalAudiences.map((a) => (
+                            <option key={a} value={a}>{t(`dashshare.audience_${a}`)}</option>
+                          ))}
+                        </Select>
+                      </label>
+                    )}
+                    {isPublic && isPortal && (
+                      <>
+                        <p className="text-sm text-mute">{t('dashshare.portal_hint')}</p>
+                        <label className="block text-sm font-semibold" htmlFor="dsh-project">{t('dashshare.portal_project')}
+                          <input id="dsh-project" data-testid="dashshare-portal-project" className="input mt-1 w-full" dir="ltr" value={projectId} onChange={(e) => setProjectId(e.target.value)} autoComplete="off" />
+                        </label>
+                        <label className="block text-sm font-semibold" htmlFor="dsh-party">{t('dashshare.portal_party')}
+                          <input id="dsh-party" data-testid="dashshare-portal-party" className="input mt-1 w-full" dir="ltr" value={externalPartyId} onChange={(e) => setExternalPartyId(e.target.value)} autoComplete="off" />
+                        </label>
+                      </>
+                    )}
                     {isPublic && (
                       <>
                         <label className="block text-sm font-semibold" htmlFor="dsh-passcode">{t('dashshare.passcode')}
@@ -93,7 +128,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
                 </label>
                 <div className="flex justify-end gap-2">
                   <button className="btn" data-testid="dashshare-cancel" onClick={close}>{t('common.cancel')}</button>
-                  <button className="btn btn-primary" data-testid="dashshare-create" disabled={reason.trim().length < 3 || create.isPending} onClick={submit}>{t('dashshare.create')}</button>
+                  <button className="btn btn-primary" data-testid="dashshare-create" disabled={reason.trim().length < 3 || portalIncomplete || create.isPending} onClick={submit}>{t('dashshare.create')}</button>
                 </div>
               </>
             ) : (
@@ -208,6 +243,8 @@ function ShareLinkSettingsPanel() {
     kill_switch: d.kill_switch, allow_contacts: d.allow_contacts, allow_prices: d.allow_prices,
     passcode_required_sensitive: d.passcode_required_sensitive, rate_limit_per_min: d.rate_limit_per_min,
     expiry_warning_days: d.expiry_warning_days,
+    customer_portal_enabled: d.customer_portal_enabled === true,
+    regulator_portal_enabled: d.regulator_portal_enabled === true,
   };
   const toggleTarget = (kind: ShareTargetKind, on: boolean) => {
     const allowed = on ? [...new Set([...d.allowed_targets, kind])] : d.allowed_targets.filter((k) => k !== kind);
@@ -242,6 +279,14 @@ function ShareLinkSettingsPanel() {
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" data-testid="dashshare-allow-prices" checked={d.allow_prices} disabled={disabled}
           onChange={(e) => patch({ allow_prices: e.target.checked })} /> {t('dashshare.allow_prices')}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="dashshare-customer-portal" checked={base.customer_portal_enabled} disabled={disabled}
+          onChange={(e) => patch({ customer_portal_enabled: e.target.checked })} /> {t('dashshare.customer_portal')}
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="dashshare-regulator-portal" checked={base.regulator_portal_enabled} disabled={disabled}
+          onChange={(e) => patch({ regulator_portal_enabled: e.target.checked })} /> {t('dashshare.regulator_portal')}
       </label>
       <label className="block text-sm font-semibold" htmlFor="dsh-max-ttl">{t('dashshare.max_ttl')}
         <input id="dsh-max-ttl" data-testid="dashshare-max-ttl" type="number" min={1} max={365} className="input mt-1 w-32" defaultValue={d.max_ttl_days} disabled={disabled}

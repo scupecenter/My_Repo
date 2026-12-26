@@ -10,7 +10,7 @@ vi.mock('@/api/dashboardShares', () => ({
   useResolveShareLink: (token: string) => resolveMock(token),
   useRevokeShareLink: () => ({ mutate: vi.fn(), isPending: false }),
   useShareLinks: () => ({ data: [], isLoading: false }),
-  useShareLinkSettings: () => ({ data: { public_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: false, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 1, can_edit: false }, isLoading: false }),
+  useShareLinkSettings: () => ({ data: { public_enabled: true, customer_portal_enabled: true, regulator_portal_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: false, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 1, can_edit: false }, isLoading: false }),
   useSaveShareLinkSettings: () => ({ mutate: vi.fn(), isPending: false }),
   useShareLinkKillSwitch: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -43,6 +43,31 @@ describe('ShareDashboardButton', () => {
     const body = createMock.mock.calls[0][0] as { params: Record<string, string>; reason: string };
     expect(body.params).toEqual({ view: 'pmo' });
     expect(body.reason).toBe('weekly report');
+  });
+
+  it('creates a customer portal link bound to one project and party, passcode required', async () => {
+    createMock.mockImplementation((_b: unknown, opts: { onSuccess: (r: { path: string }) => void }) => opts.onSuccess({ path: '/api/v1/public/share/xyz' }));
+    render(<ShareDashboardButton sp={new URLSearchParams('view=pmo')} />);
+    fireEvent.click(screen.getByTestId('dash-share-link'));
+    fireEvent.click(screen.getByTestId('dashshare-public'));
+    fireEvent.change(screen.getByTestId('dashshare-audience'), { target: { value: 'customer' } });
+    fireEvent.change(screen.getByTestId('dashshare-reason'), { target: { value: 'customer portal' } });
+    const create = screen.getByTestId('dashshare-create');
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByTestId('dashshare-portal-project'), { target: { value: '11111111-1111-4111-8111-111111111111' } });
+    fireEvent.change(screen.getByTestId('dashshare-portal-party'), { target: { value: '22222222-2222-4222-8222-222222222222' } });
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByTestId('dashshare-passcode'), { target: { value: 'portal-pass' } });
+    expect(create).not.toBeDisabled();
+    fireEvent.click(create);
+    await waitFor(() => expect(screen.getByTestId('dashshare-url')).toBeInTheDocument());
+    const body = createMock.mock.calls[0][0] as Record<string, unknown>;
+    expect(body).toMatchObject({
+      is_public: true, audience: 'customer',
+      project_id: '11111111-1111-4111-8111-111111111111',
+      external_party_id: '22222222-2222-4222-8222-222222222222',
+      passcode: 'portal-pass', allow_contacts: false, allow_prices: false,
+    });
   });
 });
 
