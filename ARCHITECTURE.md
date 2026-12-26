@@ -142,31 +142,30 @@ the same pull request, or the gate fails.
 
 The contract version is the `version:` line (line 4) of `pmis/contracts/openapi.yaml`. Each change adds a line to the Versions list inside it; the highest number in that list is the current contract.
 
-## 9. Latest audit state (2026-12-25)
-
-**Current state (2026-12-26 02:00 EET):** `main` is `ec45bf60f835` before this descriptive-files refresh. The product name is Sham ALM — Asset Lifecycle Management (ALM); the repository description and topics already carry ALM. The ledger total is 186 = executed and uploaded 186 + remaining Coding 0, with 0 dropped and nothing deferred or awaiting a decision (Master decision 613, read back difference/duplication/loss 0/0/0). The intended open carriers for the newest scope are 11 only: 8 O&M (#4464, #4466, #4481, #4472, #4463, #4462, #4482, #4476), 1 ALM rename (#4483) and 2 Programs (#4487 core/security, #4484 dashboard/Portfolio/escalation); all are open, unmerged and blocked awaiting exact-head checks — uploaded is not merged, green or operationally accepted. Duplicate carriers were folded into these survivors and closed with zero-loss proof, including Programs duplicate #4486 folded into #4487. The dynamic O&M positions and `om.*` settings keys are implemented in code inside #4466 and #4463, not documentation only. Wave 1 merges include #4442, #4456 and #4455; #4417 remains open. `main` is not proven green: at this read its 13 head checks are 4 success, 3 failure (Merge gate (exact-head, ancestors, migrations, hot files), Structurizr/C4 model and drift check, Knip + jscpd + Spectral (shrink-only ratchet gate)), 4 pending and 2 skipped. Branch protection measured live: exactly the 8 required checks, `strict=false`, `enforce_admins=false`; #4428 activates `enforce_admins` only after `main` is proven 0 failure and 0 pending, with read-back and direct-push refusal proof; #3497 merges absolutely last. The canonical Master record remains the source of truth for item ownership and status.
+## 9. Audit state
 
 What the audit changed in the picture: Steering Committee is merged on
-`main` above PMO (#4050), with committee decision links reading it (#3980 merged);
+`main` above PMO, with committee decision links reading it;
 central registers live in the PMO layer as the single source of truth and
-appear inside each project filtered to that project's data and permissions
-(#4068 merged), Site Hub and Dismantle being perspectives on the same source,
-never a second register (#1156 merged); one engine per concern behind
+appear inside each project filtered to that project's data and permissions,
+Site Hub and Dismantle being perspectives on the same source,
+never a second register; one engine per concern behind
 declared module boundaries, one settings gateway, and one event bus with
-order, dedupe, retry and dead-letter handling (#4068); a single SSO stack
-(Entra/OIDC/SAML/SCIM, #4058) over identity RLS with no permissive read
-policies (#2948); secure payment and a licence bound to the installation
-fingerprint with sealed vendor keys (#4067); security headers,
-empty-default CORS, a production guard and a unified security/audit log
-(#1355); password policy (#3902), session security (#3378) and account
-recovery/lock (#3682) enforced from settings; AI/Ask governance with
-settings-raisable cost caps (#4059, #4056); signed Excel templates and
-webhook replay protection; published worker and backup with restore drill
-(#841), offline install and explicit-failure rollback (#4030), external
-monitoring (#2734), a blocking performance budget with no fixed system
-limit (#1488), declared permission precedence (#3455), and exact-head
+order, dedupe, retry and dead-letter handling; a single SSO stack
+(Entra/OIDC/SAML/SCIM) over identity RLS with no permissive read
+policies; secure payment and a licence bound to the installation
+fingerprint with sealed vendor keys; security headers,
+empty-default CORS, a production guard and a unified security/audit log;
+password policy, session security and account recovery/lock enforced
+from settings; AI/Ask governance with settings-raisable cost caps; signed Excel templates and
+webhook replay protection; published worker and backup with restore drill,
+offline install and explicit-failure rollback, external monitoring,
+a blocking performance budget with no fixed system limit, declared
+permission precedence, and exact-head
 merge gates with generated hot files and reserved migration numbers.
-Since the 2026-12-24 snapshot, register centralization (#4406), UI/UX unification (#4426), What-If scenarios (#4423), SSO/SCIM completion (#4058), Slack unification (#1812) and Push/mail activation (#4330) have also merged on `main`; the section 8 counts were recounted after those merges in #4431 and again on 2026-12-25 after #4405/#4303 (1112 migrations and mirrors, highest `999991`, 138 API module folders including `jira-sync`, 904 API test files). Component-by-component merged/open tags are in
+Register centralization, UI/UX unification, What-If scenarios,
+SSO/SCIM completion, Slack unification and Push/mail activation are part
+of the system. Component-by-component detail is in
 [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md).
 
 ## 10. Where to read next

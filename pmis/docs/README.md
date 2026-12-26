@@ -1,16 +1,14 @@
 # Documentation index
 
-
-**Current state (2026-12-26 02:00 EET):** `main` is `ec45bf60f835` before this descriptive-files refresh. The product name is Sham ALM — Asset Lifecycle Management (ALM); the repository description and topics already carry ALM. The ledger total is 186 = executed and uploaded 186 + remaining Coding 0, with 0 dropped and nothing deferred or awaiting a decision (Master decision 613, read back difference/duplication/loss 0/0/0). The intended open carriers for the newest scope are 11 only: 8 O&M (#4464, #4466, #4481, #4472, #4463, #4462, #4482, #4476), 1 ALM rename (#4483) and 2 Programs (#4487 core/security, #4484 dashboard/Portfolio/escalation); all are open, unmerged and blocked awaiting exact-head checks — uploaded is not merged, green or operationally accepted. Duplicate carriers were folded into these survivors and closed with zero-loss proof, including Programs duplicate #4486 folded into #4487. The dynamic O&M positions and `om.*` settings keys are implemented in code inside #4466 and #4463, not documentation only. Wave 1 merges include #4442, #4456 and #4455; #4417 remains open. `main` is not proven green: at this read its 13 head checks are 4 success, 3 failure (Merge gate (exact-head, ancestors, migrations, hot files), Structurizr/C4 model and drift check, Knip + jscpd + Spectral (shrink-only ratchet gate)), 4 pending and 2 skipped. Branch protection measured live: exactly the 8 required checks, `strict=false`, `enforce_admins=false`; #4428 activates `enforce_admins` only after `main` is proven 0 failure and 0 pending, with read-back and direct-push refusal proof; #3497 merges absolutely last. The canonical Master record remains the source of truth for item ownership and status.
 The product is an Asset Lifecycle Management (ALM) platform combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle. Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
-| [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
-| [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
+| [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model and diagrams. |
+| [`../HANDOVER.md`](../HANDOVER.md) | Implementation guidance and the reading order for implementers. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first. The record of what exists. |
-| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing) and the pull requests carrying it. |
+| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing). |
 
 ## Folders
 
@@ -50,7 +48,7 @@ Outside this folder:
 
 ## Keeping the docs current
 
-Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
+Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the architecture description in `ARCHITECTURE.md`, the feature list in the root `README.md`, and the ADR list above.
 
 ## Status lines in plans, specs and ADRs
 
