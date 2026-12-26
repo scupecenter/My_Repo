@@ -56,6 +56,12 @@ describe("governance duplication closure (999990)", () => {
     expect(mig).toContain("governance.authority_matrix");
     expect(mig).toContain("FORCE ROW LEVEL SECURITY");
     expect(mig).toContain("decision_reason_required");
+    expect(mig).toContain("force_rls_sweep");
+    expect(mig).toContain("rls_baseline_true_sweep");
+    const grants = readFileSync(join(__dirname, "..", "..", "..", "db", "sql",
+      "app_grants.sql"), "utf8");
+    expect(grants).toContain("force_rls_sweep()");
+    expect(grants).toContain("rls_baseline_true_sweep()");
   });
 
   it("names pmo14 as the single owner and refuses a second writer", () => {
@@ -205,6 +211,77 @@ describe("governance duplication closure (999990)", () => {
       }
       expect(status.tables.pmo_decision_register.rows).toBeGreaterThan(0);
       expect(status.tables.steering_decisions.rows).toBeGreaterThan(0);
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  });
+
+  it("force sweep reaches later tables, baseline USING(true) unreadable, om switch OFF->ON", async () => {
+    const TAG = randomBytes(3).toString("hex").toLowerCase();
+    const presenter = (await makeUser(db)).id;
+    await db.query("BEGIN");
+    try {
+      // A table created after 999990 with RLS on but not forced: the sweep
+      // (re-run by app_grants at deploy) forces it.
+      await db.query(`CREATE TABLE public.om1_later_${TAG} (id int)`);
+      await db.query(`ALTER TABLE public.om1_later_${TAG} ENABLE ROW LEVEL SECURITY`);
+      expect((await one(
+        `SELECT relforcerowsecurity AS f FROM pg_class WHERE relname = $1`,
+        [`om1_later_${TAG}`])).f).toBe(false);
+      await db.query(`SELECT public.force_rls_sweep()`);
+      expect((await one(
+        `SELECT relforcerowsecurity AS f FROM pg_class WHERE relname = $1`,
+        [`om1_later_${TAG}`])).f).toBe(true);
+
+      // Baseline USING(true) for the app role on the governance surface is
+      // dropped; the definer door-owner true policy stays.
+      const appRole = (await one(
+        `SELECT rolname FROM pg_roles WHERE rolname IN ('sham_app','pmis_app')
+          ORDER BY rolname LIMIT 1`))?.rolname;
+      if (appRole) {
+        await db.query(
+          `CREATE POLICY om1_baseline_true ON public.steering_submissions
+             FOR SELECT TO ${appRole} USING (true)`);
+        await db.query(`SELECT public.rls_baseline_true_sweep()`);
+        expect((await one(
+          `SELECT count(*)::int AS n FROM pg_policy
+            WHERE polname = 'om1_baseline_true'`)).n).toBe(0);
+        const status = (await one(`SELECT steering_governance_closure_status() AS j`)).j;
+        expect(status.baseline_true_readable).toBe(0);
+      }
+
+      // om.governance OFF: a PAC custody file is refused at the one door.
+      const committee = (await one(
+        `INSERT INTO steering_committees (code, name_en) VALUES ($1, $2) RETURNING id`,
+        [`om1s-${TAG}`, `O&M switch ${TAG}`])).id;
+      await db.query(
+        `INSERT INTO settings (key, value, updated_at)
+         VALUES ('om.governance', '{"enabled": false}'::jsonb, now())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
+      const pacBody = JSON.stringify({
+        committee_id: committee, kind: "pac", title: `PAC custody ${TAG}`,
+        summary: "Dual custody PAC decision", deviation_summary: "None",
+        risks_summary: "None", options_summary: "Accept", recommendation: "Accept",
+        evidence: [{ kind: "other", ref: `pac-${TAG}`, content_text: `pac evidence ${TAG}` }],
+        idempotency_key: `om1-pac-${TAG}`,
+      });
+      await beginAs(db, presenter);
+      await db.query("SAVEPOINT om_off");
+      await expect(db.query(
+        `SELECT steering_route_proposal($1::jsonb, 'om1 pac off')`, [pacBody]))
+        .rejects.toThrow(/om governance is off/);
+      await db.query("ROLLBACK TO SAVEPOINT om_off");
+      // ON: the same file routes through steering_* (no parallel table).
+      await db.query(
+        `UPDATE settings SET value = '{"enabled": true}'::jsonb WHERE key = 'om.governance'`);
+      const routed = (await one(
+        `SELECT steering_route_proposal($1::jsonb, 'om1 pac on') AS j`, [pacBody])).j;
+      expect(routed.submission_id).toBeTruthy();
+      expect((await one(
+        `SELECT kind FROM steering_submissions WHERE id = $1`,
+        [routed.submission_id])).kind).toBe("pac");
+      expect((await one(
+        `SELECT to_regclass('public.om_governance_decisions') AS t`)).t).toBeNull();
     } finally {
       await db.query("ROLLBACK");
     }

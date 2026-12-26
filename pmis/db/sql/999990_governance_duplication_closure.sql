@@ -653,6 +653,15 @@ BEGIN
       (SELECT (value ->> 'enabled')::boolean FROM public.settings
         WHERE key = 'governance.authority_matrix'), false),
     'decision_path', jsonb_build_array('accept', 'reject'),
+    'baseline_true_readable', (SELECT count(*) FROM pg_policy p
+      JOIN pg_class c ON c.oid = p.polrelid
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace
+     WHERE ns.nspname = 'public' AND p.polcmd IN ('r','*') AND p.polpermissive
+       AND pg_get_expr(p.polqual, p.polrelid) = 'true'
+       AND (p.polroles = '{0}' OR EXISTS (SELECT 1 FROM pg_roles gr
+              WHERE gr.oid = ANY (p.polroles)
+                AND gr.rolname IN ('sham_app','pmis_app')))
+       AND (c.relname LIKE 'steering\_%' OR c.relname LIKE 'plc%' OR c.relname = 'pmo_decision_register')),
     'decision_reason_required', true,
     'dropped_tables', jsonb_build_array(),
     'created_tables', jsonb_build_array(),
@@ -681,6 +690,74 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 
+
+-- FORCE RLS on later tables + no readable baseline USING(true) (items
+-- 15/180/185 share of this carrier). force_rls_sweep() forces every public
+-- table that has RLS enabled but not forced -- including tables created by
+-- migrations sorting after 999990 and by the later O&M carriers -- and
+-- db/sql/app_grants.sql re-runs it on every deployment, before the blanket
+-- grants, so a later table can never stay owner-bypassable. Tables without
+-- RLS (the rls-allowlist, closed by grants) are untouched.
+CREATE OR REPLACE FUNCTION public.force_rls_sweep() RETURNS integer
+  LANGUAGE plpgsql SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE r record; n integer := 0;
+BEGIN
+  FOR r IN
+    SELECT c.relname FROM pg_class c
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace
+     WHERE ns.nspname = 'public' AND c.relkind IN ('r','p')
+       AND c.relrowsecurity AND NOT c.relforcerowsecurity
+     ORDER BY c.relname
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', r.relname);
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+
+-- A baseline USING(true) read policy that names the application role (or
+-- PUBLIC) makes the whole governance surface directly readable, FORCE or
+-- not. Drop exactly those permissive true policies on the governance
+-- surface; the definer/reset door-owner USING(true) policies stay, so the
+-- one steering_* door keeps working and direct app reads fail closed.
+CREATE OR REPLACE FUNCTION public.rls_baseline_true_sweep() RETURNS integer
+  LANGUAGE plpgsql SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+DECLARE r record; n integer := 0;
+BEGIN
+  FOR r IN
+    SELECT p.polname, c.relname
+      FROM pg_policy p
+      JOIN pg_class c ON c.oid = p.polrelid
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace
+     WHERE ns.nspname = 'public'
+       AND c.relname = ANY (ARRAY[
+         'plc22_steering_committees','plc22_steering_members',
+         'plc22_steering_meetings','plc22_steering_attendance',
+         'plc22_steering_votes','plc22_initiation_decisions','plc_decisions',
+         'plc_decision_votes','pmo_decision_register','steering_committees',
+         'steering_committee_members','steering_committee_settings',
+         'steering_settings_history','steering_submissions','steering_evidence',
+         'steering_reviews','steering_votes','steering_decisions',
+         'steering_actions','steering_effects','steering_events',
+         'steering_acknowledgements','steering_responses',
+         'steering_notifications','steering_origin_links'])
+       AND p.polcmd IN ('r','*') AND p.polpermissive
+       AND pg_get_expr(p.polqual, p.polrelid) = 'true'
+       AND (p.polroles = '{0}' OR EXISTS (
+              SELECT 1 FROM pg_roles gr
+               WHERE gr.oid = ANY (p.polroles)
+                 AND gr.rolname IN ('sham_app','pmis_app')))
+     ORDER BY c.relname, p.polname
+  LOOP
+    EXECUTE format('DROP POLICY %I ON public.%I', r.polname, r.relname);
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+
+SELECT public.force_rls_sweep();
+SELECT public.rls_baseline_true_sweep();
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'steering_unification_outcome(text)',
@@ -689,7 +766,8 @@ DO $$ DECLARE f text; BEGIN
     'steering_delegation_calc(jsonb,text,numeric,numeric,boolean)',
     'steering_route_proposal(jsonb,text)',
     'steering_route_decision(jsonb,text)',
-    'steering_governance_closure_status()'] LOOP
+    'steering_governance_closure_status()',
+    'force_rls_sweep()', 'rls_baseline_true_sweep()'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);

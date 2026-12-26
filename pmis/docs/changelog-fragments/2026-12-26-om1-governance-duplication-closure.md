@@ -19,3 +19,5 @@
   row counts and FORCE ROW LEVEL SECURITY live.
 - Migration 999990 with byte-identical `db/sql` mirror; negative tests in
   `governance-duplication-closure-999990.test.ts`.
+- FORCE RLS reaches later tables: `force_rls_sweep()` in 999990, re-run by `db/sql/app_grants.sql` on every deployment before the blanket grants; `rls_baseline_true_sweep()` drops baseline `USING (true)` read policies naming the application role/PUBLIC on the governance surface (definer door-owner policies stay), so no governance table stays directly readable.
+- Web: Steering Committee screen carries the O&M governance activation switch (`om.governance`, OFF by default, reason required) and the one-door O&M decision form (PAC/FAC/DLP/retention/capex/award/waiver via `POST /steering-committee/om-proposals`).
