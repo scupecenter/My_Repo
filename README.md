@@ -4,9 +4,9 @@ An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies 
 
 ## Overview
 
-Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
+The platform covers the full telecom asset lifecycle, from portfolio governance and planning through project delivery, acceptance and handover, and ongoing operations and maintenance. Projects, sites, assets, contracts, documents, and work records are managed in one governed system, with approvals, evidence, deadlines, and performance visible across regions according to permission.
 
-Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
+Work moves through configured review and approval workflows. Documents are versioned, changes are audited, and access is scoped by role and organizational responsibility down to the database row level.
 
 ## Product model
 
