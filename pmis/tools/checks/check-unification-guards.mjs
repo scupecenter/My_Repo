@@ -100,7 +100,14 @@ export function checkUnification(root, baseline, archBaseline) {
   for (const f of [...apiFiles, ...apiTestFiles]) {
     const text = read(f);
     for (const m of text.matchAll(sqlTableRe)) seenTables.add(m[1].toLowerCase());
-    for (const m of text.matchAll(quotedTableRe)) quotedTables.add(m[1]);
+    // A to_regclass('public.<name>') probe asserts a table's ABSENCE (the
+    // negative test that a parallel decisions table was never created or
+    // was dropped); it neither creates nor reads that table, so its quoted
+    // name is not a table reference. Only the probe literal is exempt: a
+    // SQL position (FROM/JOIN/INTO/...) naming the same table still fails
+    // via sqlTableRe above, and CREATE TABLE still fails below.
+    const quotedText = text.replace(/to_regclass\(\s*['"][^'"]*['"]\s*\)/gi, 'to_regclass(NULL)');
+    for (const m of quotedText.matchAll(quotedTableRe)) quotedTables.add(m[1]);
   }
   const migrations = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']);
   for (const f of migrations) {
