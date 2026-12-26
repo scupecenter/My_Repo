@@ -651,6 +651,8 @@ export const AI_CAPABILITY_REGISTRY = [
   { layer: "registers", capability: "quality_review", register_key: "quality", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "registers", capability: "change_control_review", register_key: "change_control", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "registers", capability: "readiness_handover_review", register_key: "readiness_handover", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
+  // 999721 O&M PR2: hierarchy/custody review is proposal-only; a human records every transfer.
+  { layer: "registers", capability: "om_custody_review", register_key: null, output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "registers", capability: "issues_review", register_key: "issues", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "registers", capability: "risks_review", register_key: "risks", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
   { layer: "registers", capability: "as_built_review", register_key: "as_built", output: "proposal", role_scope: "internal_only", can_execute: false, approval: "human" },
