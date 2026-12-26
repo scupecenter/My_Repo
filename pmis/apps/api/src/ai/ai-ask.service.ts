@@ -16,6 +16,7 @@ import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, 
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
+import { askCapabilityGateRefusal } from "./ai-governance";
 
 const askBody = z
   .object({
@@ -174,14 +175,35 @@ export class AiAskService {
     return (await this.askModule()) !== null;
   }
 
+  /** Capability registry gate (items 132-136, band 2): the one gate every
+   * Ask door runs -- the layer/capability pair this request runs under must
+   * be registered for the server-resolved internal roles, and the Ask
+   * capability family must be switched on in Settings > AI > governance,
+   * else the one 403 -- fail-closed for an unregistered pair, an external
+   * party, a caller with no internal role and a switched-off capability
+   * alike. The registry grants no execution: every entry stays
+   * can_execute=false (HITL). */
+  private async assertCapabilityGate(
+    door: "ask" | "ai-ask" | "connect-ask",
+    context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
+    roles: readonly string[],
+  ): Promise<void> {
+    const pre = askCapabilityGateRefusal(null, door, context, roles);
+    if (pre) throw problems.forbidden("action_forbidden", pre);
+    const refusal = askCapabilityGateRefusal(await this.ai.governanceSettings(), door, context, roles);
+    if (refusal) throw problems.forbidden("action_forbidden", refusal);
+  }
+
   /** Connect Ask threads are answered by the Ask module, never by AI directly. */
   async answerConnectThread(auth: AuthContext, body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
     const b = parse(
       z.object({ thread_id: z.string().uuid(), question: z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS), project_id: z.string().uuid().optional(), portfolio_id: z.string().uuid().optional() }).strict(),
       body,
     );
-    // Item 131: external parties refused before scope or the bridge.
-    await assertAskCallerInternal(this.db.tx, auth);
+    // Item 131: external parties refused before scope or the bridge, and the
+    // connect_ask capability must be registered for the caller's roles.
+    const roles = await assertAskCallerInternal(this.db.tx, auth);
+    await this.assertCapabilityGate("connect-ask", null, roles);
     // PMO39 membership-first on the delegation door too, before the bridge.
     if (b.project_id) await this.assertProjectScope(b.project_id);
     await resolveAskPortfolioId(this.db.tx, { project_id: b.project_id, portfolio_id: b.portfolio_id });
@@ -322,8 +344,12 @@ export class AiAskService {
     const b = parse(askBody, body);
     // Item 131: external parties are refused at this door's entry, before
     // project scope, the gate, caps, session load, selection re-read,
-    // clarification, record reads or any model call.
-    await assertAskCallerInternal(this.db.tx, auth);
+    // clarification, record reads or any model call. The capability registry
+    // gate runs on the same server-resolved roles at the same entry: the
+    // layer/capability the context names (a register_key names that
+    // register's own review entry) must be registered, fail-closed.
+    const roles = await assertAskCallerInternal(this.db.tx, auth);
+    await this.assertCapabilityGate("ai-ask", b.context, roles);
     // PMO39 membership-first: a project named in the envelope is proven
     // (project_members or System Admin, else the one 403) before the gate.
     // A non-member's selection is never read at all.
@@ -378,6 +404,13 @@ export class AiAskService {
     let session: AskSession | null = null;
     if (b.session_id) session = await this.getSession(b.session_id);
     const priorContext = (session?.state?.context ?? undefined) as AskContext | undefined;
+    // A capability named only by the session's prior context (no envelope on
+    // this turn) is gated on the same roles before its selection is re-read,
+    // so a stored context can never carry an unregistered register past the
+    // entry gate.
+    if (!b.context && priorContext) {
+      await this.assertCapabilityGate("ai-ask", priorContext, roles);
+    }
     // PMO39: a scope carried only by the session's prior context is proven
     // before verifiedContext re-reads its selection; an envelope scope was
     // already proven above, before anything else ran.

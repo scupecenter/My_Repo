@@ -241,6 +241,9 @@ export class RegistersService {
   /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
   private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
     if (key !== 'invoices') return;
+    // 999997: a payment-milestone/IPC tranche is validated and emitted to the Outbox
+    // while its Settings switch is on (off: inert); a refusal rolls the save back.
+    await this.finance.assertPaymentMilestoneLink(rec);
     const d = (rec.data ?? {}) as Record<string, unknown>;
     if (d.invoice_state !== 'Paid') return;
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
@@ -1356,6 +1359,15 @@ export class RegistersService {
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
+    // 999695: tolerance/CCB from the register approval path itself. Submit
+    // evaluates the Authority & Tolerance Matrix and opens the linked
+    // steering submission when the change is outside tolerance (the database
+    // trigger enforces the same on every path); approve answers the loop
+    // status after the transition, whose AFTER trigger has applied the
+    // approved change to baseline draft/cost/EVM/risk with one Outbox event.
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      await this.call(auth, Prisma.sql`SELECT cc_ensure_steering(${id}::uuid) AS r`);
+    }
     const info = await this.call<TransitionInfo>(
       auth,
       action === 'reject' && body.rejected_slots && body.rejected_slots.length > 0
@@ -1363,7 +1375,11 @@ export class RegistersService {
         : Prisma.sql`SELECT reg_transition_record(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`,
     );
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id, info);
+    const out = await this.get(auth, key, id, info);
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      out.change_control_loop = await this.call(auth, Prisma.sql`SELECT cc_loop_status(${id}::uuid) AS r`);
+    }
+    return out;
   }
 
   async claim(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, release: boolean): Promise<Record<string, unknown>> {

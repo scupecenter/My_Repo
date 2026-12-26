@@ -52,7 +52,7 @@ beforeAll(async () => {
   const seedRegion = await db.query(`SELECT region_id FROM (SELECT region_id FROM register_records WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM task_instances WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM document_slots WHERE region_id IS NOT NULL) s GROUP BY region_id ORDER BY count(*) DESC LIMIT 1`);
   if (seedRegion.rows[0]?.region_id) regionId = Number(seedRegion.rows[0].region_id);
   await seedAiFixtures('');
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view'), ...G('contractors', 'view'), ...G('library', 'view'), ...G('warehouse', 'view'), ...G('issues', 'view')], regions: [regionId], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
   await db.query(`UPDATE settings SET value = jsonb_set(value, '{access}', '"read"'::jsonb) WHERE key = 'ai.config'`);
 });
@@ -70,7 +70,7 @@ const open = (who: Actor, body: object) => who.api.call('post', '/ai/records/ope
 const aggregate = (who: Actor, body: object) => who.api.call('post', '/ai/records/aggregate', body);
 
 async function fixtures() {
-  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
+  const regIn = await q<Row>(db, `SELECT r.id::text FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key WHERE r.region_id = ${regionId} AND d.module_key = 'issues' ORDER BY r.created_at LIMIT 1`);
   const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
   const taskIn = await q<Row>(db, `SELECT id::text FROM task_instances WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
   return { regIn: regIn[0]?.id, regOut: regOut[0]?.id ?? MISSING, taskIn: taskIn[0]?.id };
@@ -164,7 +164,7 @@ describe('POST /ai/records/aggregate', () => {
   it('a region-gated kind counts only the caller-visible rows', async () => {
     const agg = await aggregate(aiUser, { kind: 'register-record' });
     expect(agg.status).toBe(200);
-    const mine = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM register_records WHERE region_id = ${regionId}`);
+    const mine = await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key WHERE r.region_id = ${regionId} AND d.module_key IN ('sites','contractors','library','warehouse','issues')`);
     expect((agg.body as AggBody).total).toBe(Number(mine[0]!.n));
   });
 });

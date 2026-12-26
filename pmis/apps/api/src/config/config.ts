@@ -251,7 +251,7 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
     onFailure: v.SCAN_FAILURE ?? 'fail_closed',
   };
 }
-export interface JiraConfig {
+interface JiraConfig {
   baseUrl: string | null;
   email: string | null;
   token: string | null;

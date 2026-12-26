@@ -86,6 +86,12 @@ describe('automation-flows routes (4297)', () => {
     expect(res.body.catalogue.states).toEqual(['submitted', 'in_review', 'approved', 'returned']);
     expect(res.body.catalogue.audiences).toEqual(['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit']);
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
+    // Negative: the 7 matrix-only definitions (enabled=false) never appear as operational registers.
+    for (const k of ['procurement_hlc', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'quality_te', 'site_creation', 'daily_plan']) {
+      expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === k), k).toBe(false);
+      expect(res.body.catalogue.date_fields.some((d: { register_key: string }) => d.register_key === k), k).toBe(false);
+      expect(res.body.catalogue.fields.some((d: { register_key: string }) => d.register_key === k), k).toBe(false);
+    }
     expect(res.body.catalogue.date_fields.some((d: { register_key: string; code: string }) => d.register_key === 'issues' && d.code === 'due_date')).toBe(true);
     expect(Array.isArray(res.body.alert_rules)).toBe(true);
     expect(res.body.alert_rules.every((r: { kind: string }) => ['weekly_status_missing', 'record_idle'].includes(r.kind))).toBe(true);

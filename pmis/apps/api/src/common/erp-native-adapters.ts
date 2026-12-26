@@ -16,9 +16,10 @@
  * type and never appears in any URL, payload or result built here.
  */
 import type { ErpItem, ErpProvider } from "./erp-providers";
+const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 
-export type ErpSyncMode = "full" | "delta";
-export type SapOdataVersion = "v2" | "v4";
+type ErpSyncMode = "full" | "delta";
+type SapOdataVersion = "v2" | "v4";
 
 export interface ErpNativeConfig {
   provider: ErpProvider;
@@ -60,7 +61,7 @@ export function erpNativeConfig(config: Record<string, unknown>, provider: ErpPr
     sapLanguage: sapLanguageRaw && /^[A-Za-z]{2}(-[A-Za-z]{2})?$/.test(sapLanguageRaw) ? sapLanguageRaw.toUpperCase() : "EN",
     sapOdataVersion,
     sapServicePath: sapServicePathRaw && PATH.test(sapServicePathRaw)
-      ? sapServicePathRaw.replace(/\/+$/, "")
+      ? stripTrailingSlashes(sapServicePathRaw)
       : sapOdataVersion === "v4" ? "/sap/opu/odata4/sap/api_product/srvd_a2x/sap/product/0001" : "/sap/opu/odata/sap/API_PRODUCT_SRV",
     sapEntitySet: sapEntitySetRaw && IDENT.test(sapEntitySetRaw) ? sapEntitySetRaw : "A_Product",
     oracleApiVersion: oracleVersionRaw && /^[0-9]+(\.[0-9]+){1,4}$/.test(oracleVersionRaw) ? oracleVersionRaw : "11.13.18.05",
@@ -77,7 +78,7 @@ function httpsBase(baseUrl: string): string | null {
   let u: URL;
   try { u = new URL(baseUrl); } catch { return null; }
   if (u.protocol !== "https:" || u.username || u.password) return null;
-  return `https://${u.host}${u.pathname.replace(/\/+$/, "")}`;
+  return `https://${u.host}${stripTrailingSlashes(u.pathname)}`;
 }
 
 function sapQuery(cfg: ErpNativeConfig, params: Record<string, string>): string {

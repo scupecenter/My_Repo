@@ -589,6 +589,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_party_contracts | KEEP | Company contracts (see Open). |
 | external_teams | KEEP | Company and internal teams. |
 | external_team_specializations | KEEP | Team specializations. |
+| external_portal_members | KEEP | Portal workspace membership (12730): which external account is bound to which company; access control, never deleted by a reset. |
+| external_portal_companies | KEEP | Portal company suspension state (12730); access control evidence. |
+| external_portal_date_requests | KEEP | Portal date proposals and their approval state (12730); evidence kept with the assignments. |
+| external_portal_download_links | KEEP | Portal signed download links, hash only (12730); kept with the portal evidence. |
+| external_portal_audit | KEEP | Portal workspace audit trail (12730); append-only evidence. |
 | contractor_alerts_sent | KEEP | Dedup of contractor alerts (certificate expiry, order mismatch); harmless, see Open. |
 | task_sla_choices | KEEP | The explicit no-SLA choice per task code (configuration, 0170). |
 | issue_task_map | KEEP | The task to issue category and reason map (configuration, 0171). |
@@ -794,6 +799,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | support_sla_policies | KEEP | The two SLA plans. |
 | support_cases | Deleted with the sites part | The support cases. |
 | support_case_events | Deleted with the sites part | The events of the support cases. |
+| support_tickets | Deleted with the sites part | The support tickets (9704). |
+| support_ticket_attachments | Deleted with the sites part | The scanned ticket attachments (9704). |
+| support_ticket_deliveries | Deleted with the sites part | The ticket delivery attempts and DLQ rows (9704). |
+| support_events | Deleted with the sites part | The support ticket and access events Outbox (9704). |
+| support_break_glass | KEEP | The break-glass grants: security evidence (9704). |
+| support_secrets | KEEP | The sealed support webhook secret: configuration (9704). |
+| updater_runs | Deleted with the sites part | The on-prem updater run journal (97031). |
+| updater_events | Deleted with the sites part | The updater events Outbox (97031). |
 | pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
 | pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
 | pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
@@ -886,6 +899,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
+| qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

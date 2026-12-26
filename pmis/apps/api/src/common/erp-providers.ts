@@ -1,3 +1,4 @@
+const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 /** FT-34 (0.15.12316): the ERP REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
 
 export interface ErpItem {
@@ -133,7 +134,7 @@ function basePath(baseUrl: string): { host: string; path: string } | null {
     return null;
   }
   if (u.protocol !== "https:" || u.username || u.password) return null;
-  return { host: u.host, path: u.pathname.replace(/\/+$/, "") };
+  return { host: u.host, path: stripTrailingSlashes(u.pathname) };
 }
 
 /**

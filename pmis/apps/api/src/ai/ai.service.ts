@@ -16,7 +16,7 @@ import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
   evalByCategory, evalGate, feedbackEvalCandidates, feedbackSummary, knowledgeRefusal, knowledgeStatus,
-  automationDecision, capabilityRefusal, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
+  automationDecision, capabilityRefusal, capabilityRegistryRefusal, CUSTOM_REGISTER_KEY_PATTERN, externalPartyRefusal, normalizeGovernance, promptDiff, registryRefusal, retrievedContentRefusal, routingDecision, traceFor, usageAnalytics,
   validateGovernance, type AiGovernance, type AiSensitivity, type AiTrace,
 } from "./ai-governance";
 import {
@@ -163,6 +163,13 @@ const configBody = z.object({
           can_read: z.boolean().optional(), can_review: z.boolean().optional(),
           can_draft: z.boolean().optional(), can_execute: z.boolean().optional(),
           allow_auto_publish: z.boolean(), allow_delete: z.boolean(), allow_financial_approval: z.boolean() }).strict()),
+      // Dynamic custom registers: the general fail-closed AI capability policy.
+      // Optional so older payloads still save (normalizeGovernance fills the
+      // closed default, and set() preserves a stored policy the save omits);
+      // strict, and keys must be register_keys, so nothing else can ride in.
+      // Activation is explicit here only: enabled + the exact register_key.
+      custom_registers: z.object({ enabled: z.boolean(),
+        register_keys: z.array(z.string().regex(CUSTOM_REGISTER_KEY_PATTERN)).max(200) }).strict().optional(),
     }).strict(),
     automation: z.object({ enabled: z.boolean(), mode: z.enum(["simulate", "approve_each", "auto_limited"]),
       max_actions_per_hour: z.number().int().min(1).max(10000),
@@ -254,6 +261,10 @@ export class AiService {
     // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
     let input = raw;
+    // Whether this save itself names the custom-register AI policy. A save
+    // that omits it (an older client) must neither wipe an admin's stored
+    // activation nor open the policy: the stored value is preserved below.
+    let customPolicyNamed = false;
     if (raw && typeof raw === "object" && (raw as { governance?: unknown }).governance) {
       const govRaw = (raw as { governance: Record<string, unknown> }).governance;
       for (const [section, value] of Object.entries(govRaw)) {
@@ -264,6 +275,7 @@ export class AiService {
           if (!(field in known))
             throw problems.validation([{ path: `/governance/${section}/${field}`, code: "invalid", message: "Unknown AI governance field." }]);
       }
+      customPolicyNamed = !!(govRaw.capabilities as { custom_registers?: unknown } | undefined)?.custom_registers;
       input = { ...(raw as Record<string, unknown>), governance: normalizeGovernance(govRaw) };
     }
     const parsed = parse(putBody, input);
@@ -283,6 +295,9 @@ export class AiService {
     // keeps its stored value; only an explicit value in this save changes it.
     const cur = await this.one<AiConfig & { ask?: Partial<AiAskSettings>; governance?: unknown; memory?: Partial<AiMemorySettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
     const governance = normalizeGovernance(body.governance ?? cur.governance);
+    if (body.governance && !customPolicyNamed)
+      governance.capabilities.custom_registers =
+        normalizeGovernance(cur.governance).capabilities.custom_registers;
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
     // Evaluation activation gate (8403): while gate_on_change + block_on_fail are on, changing the
@@ -662,7 +677,17 @@ export class AiService {
    * a read call. No ai_calls row: the proposal itself is the audit row (ai_write_requests). Throws when no model answers.
    */
   async runWrite(scope: string, prompt: string): Promise<{ text: string; provider: AiProviderKind; model: string }> {
+    // Item 131 at this model door too: external parties are refused before
+    // keys are read or any model drafts, exactly as runFeature refuses.
+    // The draft stays a proposal for human approval: can_execute=false.
+    const caller = await this.assertInternalCaller();
+    const writeRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (writeRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeRefusal });
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
+    // Band 2: a switched-off writing capability refuses the draft here too,
+    // before the write key is read -- the same refusal runFeature gives.
+    const writeCapRefusal = capabilityRefusal(normalizeGovernance((cfg as { governance?: unknown }).governance), "draft_text");
+    if (writeCapRefusal) throw new ProblemException(403, "action_forbidden", { detail: writeCapRefusal });
     const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_write_key_enc(${scope}::text) AS r`);
     if (!enc[0]?.r) throw new ProblemException(409, 'invalid_transition', { detail: "This scope has no write token yet." });
     const token = decryptSecret(this.encKey(), "ai_write_keys", enc[0].r).toString("utf8");
@@ -789,6 +814,15 @@ export class AiService {
   }> {
     // Item 131 first: external isolation before keys, cost or model.
     const caller = await this.assertInternalCaller();
+    // Capability registry gate at the model door for every feature, not
+    // only ask: the same registered project_draft entry every Ask door runs
+    // under, on the server-resolved roles, so no direct runFeature call
+    // (ask, writing, summarize or any other feature) can bypass the door
+    // gate -- a caller the registry grants nothing is refused 403 here,
+    // before feature switches, keys, cost or any model call, exactly as
+    // runWrite refuses. can_execute stays false (HITL).
+    const featureRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (featureRefusal) throw new ProblemException(403, "action_forbidden", { detail: featureRefusal });
     // The model gate as a typed 403 before keys are read: AI mode off, the
     // feature switch off, or no ai view. ai_call_begin stays the authority
     // and checks again; this early typed refusal is what lets the one Ask

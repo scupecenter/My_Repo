@@ -14,7 +14,8 @@
  * 520 single-owner: extend the one Event -> Condition -> Action engine for
  * new rule behaviour, never add another engine beside these adapters.
  */
-const RULE_ENGINE_KEYS = ['automation_flows', 'alert_rules', 'derive_rules', 'link_triggers'] as const;
+/** Canonical engine order (one priority everywhere): link proposals first, then derived values, then automation actions, then alert notifications. Mirrors AUTOMATION_ENGINE_PRIORITY in jobs/event-coverage-registry; settings may reprioritise or disable per engine. */
+export const RULE_ENGINE_KEYS = ['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules'] as const;
 export type RuleEngineKey = (typeof RULE_ENGINE_KEYS)[number];
 
 export interface RuleEngineAdapter {
@@ -31,10 +32,10 @@ export interface RuleEngineAdapter {
 }
 
 export const RULE_ENGINE_ADAPTERS: readonly RuleEngineAdapter[] = [
-  { key: 'automation_flows', label_en: 'Automation flows', label_ar: 'تدفقات الأتمتة', list_sql: 'automation_flows_json()', save_door: 'admin_automation_flow_save', job_code: 'automation_flows', default_priority: 10 },
-  { key: 'alert_rules', label_en: 'Alert rules', label_ar: 'قواعد التنبيه', list_sql: 'alert_rules_json()', save_door: 'admin_alert_rule_save', job_code: 'alert_rules', default_priority: 20 },
-  { key: 'derive_rules', label_en: 'Derive rules', label_ar: 'قواعد الاشتقاق', list_sql: 'derive_rules_json()', save_door: 'admin_save_derive_rules', job_code: null, default_priority: 30 },
-  { key: 'link_triggers', label_en: 'Link triggers', label_ar: 'محفزات الربط', list_sql: 'link_triggers_json()', save_door: 'link_trigger_save', job_code: 'link_triggers', default_priority: 40 },
+  { key: 'automation_flows', label_en: 'Automation flows', label_ar: 'تدفقات الأتمتة', list_sql: 'automation_flows_json()', save_door: 'admin_automation_flow_save', job_code: 'automation_flows', default_priority: 30 },
+  { key: 'alert_rules', label_en: 'Alert rules', label_ar: 'قواعد التنبيه', list_sql: 'alert_rules_json()', save_door: 'admin_alert_rule_save', job_code: 'alert_rules', default_priority: 40 },
+  { key: 'derive_rules', label_en: 'Derive rules', label_ar: 'قواعد الاشتقاق', list_sql: 'derive_rules_json()', save_door: 'admin_save_derive_rules', job_code: null, default_priority: 20 },
+  { key: 'link_triggers', label_en: 'Link triggers', label_ar: 'محفزات الربط', list_sql: 'link_triggers_json()', save_door: 'link_trigger_save', job_code: 'link_triggers', default_priority: 10 },
 ] as const;
 
 interface EngineSetting { enabled: boolean; priority: number }
@@ -55,10 +56,10 @@ export const TOWER_DEFAULTS: TowerSettings = {
   heartbeat_stale_minutes: 180, success_stale_hours: 48, connector_stale_hours: 48,
   alert_repeat_hours: 24, scan_interval_minutes: 15,
   engines: {
-    automation_flows: { enabled: true, priority: 10 },
-    alert_rules: { enabled: true, priority: 20 },
-    derive_rules: { enabled: true, priority: 30 },
-    link_triggers: { enabled: true, priority: 40 },
+    link_triggers: { enabled: true, priority: 10 },
+    derive_rules: { enabled: true, priority: 20 },
+    automation_flows: { enabled: true, priority: 30 },
+    alert_rules: { enabled: true, priority: 40 },
   },
 };
 
