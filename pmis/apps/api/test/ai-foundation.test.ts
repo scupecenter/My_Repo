@@ -152,7 +152,7 @@ describe('the union save (governance/eval/memory/semantic/report in one AiServic
   });
 });
 
-describe('clear key and audited connection test (9981)', () => {
+describe('clear key and audited connection test (999712)', () => {
   it('clearing a key needs admin, step-up and a reason; the sealed row goes, has_key turns false, the audit carries no value; clearing again is a 409', async () => {
     const k = await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-clear-me-123', reason: REASON });
     expect(k.status).toBe(200);
@@ -259,6 +259,27 @@ describe('clear key and audited connection test (9981)', () => {
     expect((await put(admin, { ...CFG, reason: REASON }, etag(after))).status).toBe(200);
   });
 
+  it('PLAN14-10: the external key cannot be replaced while live untested; clearing stays immediate', async () => {
+    const ext = { endpoint_url: 'https://api.anthropic.com/v1', models: ['claude-test'], default_model: 'claude-test', timeout_ms: 30000 };
+    const configured = { ...CFG, external_allowed: true, fallback: false, providers: { local: { ...PROV }, external: ext } };
+    expect((await put(admin, { ...configured, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    // Not live yet: setting the key is free. A current successful test is then on record
+    // (seeded as the audit row a passing test writes; no real external call in the suite).
+    expect((await admin.api.call('put', '/settings/ai/key', { provider: 'external', key: 'sk-live-external-1', reason: REASON })).status).toBe(200);
+    await db.query(`INSERT INTO audit_log (action, entity_type, entity_id, after, reason) VALUES ('ai_connection_test', 'setting', 'ai.config', $1::jsonb, 'AI connection test')`,
+      [JSON.stringify({ provider: 'external', ok: true, error: '', ms: 1 })]);
+    expect((await put(admin, { ...configured, fallback: true, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    // Live through the fallback slot: a replacement key would enter service untested.
+    const refused = await admin.api.call('put', '/settings/ai/key', { provider: 'external', key: 'sk-live-external-2', reason: REASON });
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toContain('live');
+    // Revocation never waits for deactivation.
+    const cleared = await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.has_key).toMatchObject({ external: false });
+    expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+  });
+
   it('the endpoint is resolved once and pinned: every answer must satisfy the kind rule (no rebinding between check and call)', async () => {
     // External rule (https + public): localhost and a private literal never pin.
     await expect(resolvePinnedUrl('https://localhost/v1', { schemes: ['https'], address: 'public' })).resolves.toEqual({ error: 'address not allowed' });
@@ -270,6 +291,16 @@ describe('clear key and audited connection test (9981)', () => {
     if ('target' in local) for (const a of local.target.addresses) expect(a.address).toMatch(/^(127\.0\.0\.1|::1)$/);
     await expect(resolvePinnedUrl('http://8.8.8.8/v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'not a private address' });
     await expect(resolvePinnedUrl('file:///v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'http or https only' });
+    // Blocked-for-webhooks is not private: documentation, multicast, reserved and
+    // link-local (cloud metadata) addresses are not a local model server.
+    for (const bad of ['http://203.0.113.10/v1', 'http://224.0.0.1/v1', 'http://169.254.169.254/v1', 'http://0.0.0.0/v1', 'http://[2001:db8::1]/v1'])
+      await expect(resolvePinnedUrl(bad, { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'not a private address' });
+    await expect(checkAiEndpoint('local', 'http://203.0.113.10/v1')).resolves.toBe('not a private address');
+    // Unique-local and v4-mapped loopback are private and pin.
+    const ula = await resolvePinnedUrl('http://[fd00::1]:11434/v1', { schemes: ['http', 'https'], address: 'private' });
+    expect('target' in ula && ula.target.addresses).toEqual([{ address: 'fd00::1', family: 6 }]);
+    const mapped = await resolvePinnedUrl('http://[::ffff:127.0.0.1]:11434/v1', { schemes: ['http', 'https'], address: 'private' });
+    expect('target' in mapped && mapped.target.addresses.length).toBe(1);
     await expect(resolvePinnedUrl('http://user:pass@127.0.0.1/v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'no credentials in the URL' });
   });
 

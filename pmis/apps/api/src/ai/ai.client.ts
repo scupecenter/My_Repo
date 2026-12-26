@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { Readable } from "node:stream";
-import { isBlockedAddress, requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
+import { isBlockedAddress, isPrivateAddress, requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -107,7 +107,7 @@ export async function withAiRetry<T>(
 }
 
 /**
- * One POST to a provider endpoint through pinned-https (9981): the final URL is resolved exactly
+ * One POST to a provider endpoint through pinned-https (999712): the final URL is resolved exactly
  * once, every answer must satisfy the kind rule, and the socket connects only to those validated
  * addresses — there is no check-then-fetch window for DNS rebinding, and no name is re-resolved
  * at connect time. Redirects are never followed: a 3xx is refused as an http error, so the
@@ -156,10 +156,10 @@ export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string)
   }
   // local: the model runs inside the network, so http is fine, but the host must resolve to loopback or private addresses only.
   if (u.protocol !== "http:" && u.protocol !== "https:") return "http or https only";
-  if (isIP(host)) return isBlockedAddress(host) ? null : "not a private address";
+  if (isIP(host)) return isPrivateAddress(host) ? null : "not a private address";
   try {
     const all = await lookup(host, { all: true });
-    if (all.length === 0 || all.some((a) => !isBlockedAddress(a.address))) return "not a private address";
+    if (all.length === 0 || all.some((a) => !isPrivateAddress(a.address))) return "not a private address";
   } catch {
     return "host not found";
   }
@@ -278,10 +278,14 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
       const stream = await postPinned(kind, url, headers, body, remainingMs);
       try {
         let text = "";
+        let bytes = 0;
+        const dec = new TextDecoder();
         for await (const chunk of stream) {
-          text += chunk.toString("utf8");
-          if (text.length > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
+          bytes += chunk.byteLength;
+          if (bytes > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
+          text += dec.decode(chunk, { stream: true });
         }
+        text += dec.decode();
         const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
         const vector = parsed.data?.[0]?.embedding;
         if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");

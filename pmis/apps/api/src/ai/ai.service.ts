@@ -228,7 +228,7 @@ const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).m
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
 const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
 
-/** 9981: the audit row of a connection test carries a short code only — never the provider text,
+/** 999712: the audit row of a connection test carries a short code only — never the provider text,
  * the endpoint address or the key — so an unknown error message is never stored as-is. */
 function testAuditCode(e: unknown): string {
   if (e instanceof ProblemException) {
@@ -287,6 +287,32 @@ export class AiService {
     return this.one(Prisma.sql`SELECT ai_state() AS r`);
   }
 
+  /** PLAN14-10: the providers a call may reach under one config + governance — the configured
+   * provider, the fallback other provider, and any provider routing may order or fall back to
+   * (the external provider only while unlocked). One definition for the activation gate in
+   * set() and the key door in setKey(), so the two can never disagree about "live". */
+  private liveProviderKinds(
+    cfgLike: { access: string; provider: AiProviderKind; fallback: boolean; external_allowed: boolean },
+    gov: AiGovernance,
+  ): AiProviderKind[] {
+    if (cfgLike.access === "off") return [];
+    const kinds = new Set<AiProviderKind>([cfgLike.provider]);
+    if (cfgLike.fallback) kinds.add(cfgLike.provider === "local" ? "external" : "local");
+    if (gov.routing.enabled) {
+      if (gov.routing.strategy === "external_first") kinds.add("external");
+      if (gov.routing.strategy === "local_first") kinds.add("local");
+      for (const k of gov.routing.fallback_chain) kinds.add(k);
+      for (const rule of gov.routing.rules) {
+        if (rule.prefer !== "configured") kinds.add(rule.prefer);
+        for (const k of rule.fallback_chain) kinds.add(k);
+        // A budget demotion flips the first provider to the other one.
+        if (rule.max_cost_per_1k > 0 || rule.max_latency_ms > 0) { kinds.add("local"); kinds.add("external"); }
+      }
+    }
+    if (!cfgLike.external_allowed) kinds.delete("external");
+    return [...kinds];
+  }
+
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
     // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
@@ -330,7 +356,7 @@ export class AiService {
         normalizeGovernance(cur.governance).capabilities.custom_registers;
     const govErrors = validateGovernance(governance);
     if (govErrors.length) throw problems.validation(govErrors.map((m) => ({ path: "/governance", code: "invalid", message: m })));
-    // PLAN14-10 activation gate (9981): a provider is live when a call may reach it — the
+    // PLAN14-10 activation gate (999712): a provider is live when a call may reach it — the
     // configured provider, the fallback other provider, and any provider governance routing
     // may order or fall back to (the external provider only while unlocked). Becoming live
     // (switching AI on, switching provider, enabling fallback/routing to it, unlocking the
@@ -340,29 +366,8 @@ export class AiService {
     // embeddings model cannot change while it is live — that change was never tested, so the
     // key and workspace data would travel to an untested endpoint. Save while it is not live,
     // test, then activate.
-    const liveKinds = (
-      cfgLike: { access: string; provider: AiProviderKind; fallback: boolean; external_allowed: boolean },
-      gov: AiGovernance,
-    ): AiProviderKind[] => {
-      if (cfgLike.access === "off") return [];
-      const kinds = new Set<AiProviderKind>([cfgLike.provider]);
-      if (cfgLike.fallback) kinds.add(cfgLike.provider === "local" ? "external" : "local");
-      if (gov.routing.enabled) {
-        if (gov.routing.strategy === "external_first") kinds.add("external");
-        if (gov.routing.strategy === "local_first") kinds.add("local");
-        for (const k of gov.routing.fallback_chain) kinds.add(k);
-        for (const rule of gov.routing.rules) {
-          if (rule.prefer !== "configured") kinds.add(rule.prefer);
-          for (const k of rule.fallback_chain) kinds.add(k);
-          // A budget demotion flips the first provider to the other one.
-          if (rule.max_cost_per_1k > 0 || rule.max_latency_ms > 0) { kinds.add("local"); kinds.add("external"); }
-        }
-      }
-      if (!cfgLike.external_allowed) kinds.delete("external");
-      return [...kinds];
-    };
-    const wasLive = liveKinds(cur, normalizeGovernance(cur.governance));
-    for (const kind of liveKinds(body, governance)) {
+    const wasLive = this.liveProviderKinds(cur, normalizeGovernance(cur.governance));
+    for (const kind of this.liveProviderKinds(body, governance)) {
       const curP = cur.providers?.[kind];
       const candP = body.providers[kind];
       // The test state judges the saved config: an endpoint/model change riding in this same
@@ -440,11 +445,20 @@ export class AiService {
     const b = parse(keyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
+    // PLAN14-10: replacing the external key while the external provider is live would put an
+    // untested sealed key into service with no connection test — the activation gate in set()
+    // never sees a key-only change. Rotate while it is not live, test, then activate.
+    // Clearing stays immediate even while live: revoking a compromised key must never wait.
+    if (b.provider === "external") {
+      const cur = await this.one<AiConfig & { governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
+      if (this.liveProviderKinds(cur, normalizeGovernance(cur.governance)).includes("external"))
+        throw new ProblemException(422, "validation_failed", { detail: "The external provider is live; its key cannot be replaced untested. Take it out of service (switch AI off, or remove it from the provider/fallback/routing slots), set the new key, test the connection, then activate. Clearing the key stays available immediately." });
+    }
     const key = this.encKey();
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
-  /** 9981: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
+  /** 999712: clears one provider key (admin + step-up + reason, audited, no value in the audit): the sealed row is
    * deleted, so has_key reads false and the next call goes without a key and fails closed at the provider. */
   async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
     const b = parse(clearKeyBody, raw);
@@ -453,7 +467,7 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
   }
 
-  /** 9981: the audit row of a refused/failed connection test must survive the request transaction
+  /** 999712: the audit row of a refused/failed connection test must survive the request transaction
    * rolling back when the refusal is rethrown, so it is written in a side transaction that begins
    * the same verified request context; the success row rides the request transaction as before. */
   private async auditTestFailure(provider: AiProviderKind, code: string, ms: number): Promise<void> {
@@ -470,21 +484,13 @@ export class AiService {
 
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
    * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off.
-   * 9981: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
+   * 999712: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
    * never the provider text and never the key — and no ai_calls row is written. A failed audit write fails the test
    * closed rather than reporting an unaudited success. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
-    const p = cfg.providers[b.provider];
-    const model = providerModel(p);
-    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
-    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
-    // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
-    // bypassed by testing, and an external ping with a cap but no price is refused like any call.
-    await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
     try {
       const { cfg, keys } = await this.connection();
@@ -492,6 +498,10 @@ export class AiService {
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
       if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+      // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
+      // bypassed by testing, and an external ping with a cap but no price is refused like any
+      // call. The refusal is audited like every other outcome, so the gate sits inside the try.
+      await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
       const bounded = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
       if (!bounded) throw new Error("timeout budget spent");
       await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");

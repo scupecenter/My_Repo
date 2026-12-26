@@ -27,11 +27,15 @@ or a rebound DNS answer could receive the key at an address that was never check
   live only on a current successful test of the saved endpoint, model and sealed key (`ai_connection_test_state`):
   a successful test goes stale once the key is replaced or cleared or the AI config is saved after it, a failed
   test stays failed through key and config changes until a fresh test passes, an endpoint/model change riding
-  in the activating save itself was never tested, and the external endpoint, model or embeddings model cannot
-  change while the external provider is live (save while it is not live, test, then activate).
+  in the activating save itself was never tested, the external endpoint, model or embeddings model cannot
+  change while the external provider is live, and its sealed key cannot be replaced while live either
+  (a key-only change never passes the config gate) — rotate while it is not live, test, then activate.
+  Clearing the key stays immediate even while live: revoking a compromised key never waits.
 - **Address-checked connect, no redirect**: chat and embeddings POST over `node:http(s)` instead of `fetch`. The
-  connection resolves the host itself through `guardedLookup`, applies the same address rule to every answer
-  (external: public only; local: loopback/private only) and connects only to an address it has just checked, so
+  connection resolves the host itself once through `resolvePinnedUrl` and connects only to the validated
+  addresses through `requestPinnedUrlStream`, applying the same address rule to every answer
+  (external: public only; local: loopback/private only — documentation, reserved, multicast and
+  link-local addresses are not a local server and are refused) and connects only to an address it has just checked, so
   the check and the connection cannot disagree (DNS rebinding / TOCTOU). TLS still verifies against the original
   host name. A redirect is never followed: a 3xx is refused as an http error, so the key only ever goes to the
   checked endpoint. One stream line is capped (a line that never ends is refused, not buffered).
@@ -53,7 +57,8 @@ Functions `admin_clear_ai_key(text,text)`, `admin_ai_test_audit(text,boolean,tex
 ## Tests
 
 API `test/ai-foundation.test.ts`: clear needs admin/step-up/reason, row deleted, `has_key` false, audit without the
-value, second clear 409; connection test audited ok/refused/failed with no `ai_calls` row; `guardedLookup` refuses
-a forbidden address for the external kind and allows loopback for local; redirect refused for chat and embeddings
+value, second clear 409; connection test audited ok/refused/failed with no `ai_calls` row; `resolvePinnedUrl` refuses
+a forbidden address for the external kind, allows loopback/unique-local for local and refuses
+reserved/documentation/link-local for local; redirect refused for chat and embeddings
 with the target never hit; endless stream line refused. Web `AiSettings.test.tsx`: set key, clear it with a
 reason, `has_key` off and the saved-key state gone.

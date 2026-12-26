@@ -111,6 +111,30 @@ export function isBlockedAddress(addr: string): boolean {
   return false;
 }
 
+/** True only for a loopback/private address a local model server may live on: 127/8, 10/8,
+ * 172.16/12, 192.168/16, CGNAT 100.64/10, IPv6 ::1 and unique-local fc00::/7, and the
+ * v4-mapped/compatible/NAT64 forms of those. This is deliberately narrower than
+ * isBlockedAddress: documentation, benchmarking, multicast, reserved, link-local (cloud
+ * metadata) and unspecified addresses are blocked for webhooks but are not a local server,
+ * so the private rule must not accept them. */
+export function isPrivateAddress(addr: string): boolean {
+  const v4 = parseIpv4(addr);
+  if (v4) return isPrivateIpv4(v4);
+  const b = parseIpv6(addr);
+  if (!b) return false;
+  const embedded = b.slice(12) as [number, number, number, number];
+  const is = (prefix: number[]) => prefix.every((v, i) => b[i] === v);
+  if (is([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff])) return isPrivateIpv4(embedded);
+  if (b.slice(0, 12).every((v) => v === 0)) return embedded[0] === 127 || (embedded[0] === 0 && embedded[1] === 0 && embedded[2] === 0 && embedded[3] === 1);
+  if (is([0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])) return isPrivateIpv4(embedded);
+  if ((b[0]! & 0xfe) === 0xfc) return true; // unique-local fc00::/7
+  return false;
+}
+
+function isPrivateIpv4([a, b]: [number, number, number, number]): boolean {
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
 export interface PinnedAddress {
   address: string;
   family: 4 | 6;
@@ -155,7 +179,7 @@ export async function resolvePinnedUrl(
   rule: { schemes: readonly string[]; address: "public" | "private" },
 ): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   const addressError = rule.address === "public" ? "address not allowed" : "not a private address";
-  const addressOk = (addr: string): boolean => (rule.address === "public" ? !isBlockedAddress(addr) : isBlockedAddress(addr));
+  const addressOk = (addr: string): boolean => (rule.address === "public" ? !isBlockedAddress(addr) : isPrivateAddress(addr));
   let u: URL;
   try {
     u = new URL(raw);
@@ -307,6 +331,11 @@ export function requestPinnedUrlStream(
         return;
       }
       if (stream !== res) res.on("error", (e) => stream.destroy(e));
+      // Destroying the returned stream (a refused status, a bad stream, an early stop)
+      // must tear the socket down too, decompression pipe included, not leave it to the
+      // timeout; a request error after the headers fails the stream the caller reads.
+      stream.on("close", () => { res.destroy(); req.destroy(); });
+      req.on("error", (e) => stream.destroy(e));
       resolve({ status, headers, stream });
     });
     req.on("error", reject);

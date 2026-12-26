@@ -22454,7 +22454,7 @@ export interface paths {
         put?: never;
         /**
          * Clear one provider key (reason, step-up, audited)
-         * @description 0.15.9981. An admin of `ai` edit with step-up and a `reason` (3 to 1000 characters). The sealed key row is deleted, so `has_key` reads false and the next call goes without a key and fails closed at the provider; the audit carries no value.
+         * @description 0.15.999712. An admin of `ai` edit with step-up and a `reason` (3 to 1000 characters). The sealed key row is deleted, so `has_key` reads false and the next call goes without a key and fails closed at the provider; the audit carries no value.
          */
         post: operations["clearAiProviderKey"];
         delete?: never;
