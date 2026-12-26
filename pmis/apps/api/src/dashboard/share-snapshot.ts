@@ -20,7 +20,7 @@ const MAX_DEPTH = 12;
 const MAX_ARRAY = 2000;
 const MAX_STRING = 20000;
 
-export function scrubShareSnapshot(value: unknown, opts: ShareScrubOptions, depth = 0): unknown {
+function scrubShareSnapshot(value: unknown, opts: ShareScrubOptions, depth = 0): unknown {
   if (value === null || value === undefined) return value ?? null;
   if (typeof value === 'string') return value.slice(0, MAX_STRING);
   if (typeof value === 'number' || typeof value === 'boolean') return value;

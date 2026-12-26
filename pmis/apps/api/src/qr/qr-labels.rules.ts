@@ -14,16 +14,16 @@ export const QR_ENTITY_TYPES = [
   'as_built',
   'deliverables',
 ] as const;
-export type QrEntityType = (typeof QR_ENTITY_TYPES)[number];
+type QrEntityType = (typeof QR_ENTITY_TYPES)[number];
 
 export const QR_LABEL_SIZES = ['small', 'medium', 'large', 'thermal_58', 'thermal_80'] as const;
-export type QrLabelSize = (typeof QR_LABEL_SIZES)[number];
+type QrLabelSize = (typeof QR_LABEL_SIZES)[number];
 
 export const QR_PRINT_FORMATS = ['sheet', 'pdf', 'thermal_58', 'thermal_80'] as const;
 export type QrPrintFormat = (typeof QR_PRINT_FORMATS)[number];
 
 /** Fields that must never reach a printed label, whatever a caller sends. */
-export const QR_FORBIDDEN_LABEL_FIELDS = [
+const QR_FORBIDDEN_LABEL_FIELDS = [
   'price', 'unit_price', 'amount', 'cost', 'total', 'currency', 'salary', 'phone',
   'email', 'national_id', 'iban', 'secret', 'token_hash', 'password',
 ] as const;

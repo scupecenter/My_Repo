@@ -63,14 +63,14 @@ const settingsBody = z
   .strict();
 const killBody = z.object({ on: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 
-export const shareTokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
+const shareTokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 /** Passcode storage: scrypt with a per-link salt, `scrypt$<salt b64>$<digest b64>`; never the passcode itself. */
-export function hashSharePasscode(passcode: string): string {
+function hashSharePasscode(passcode: string): string {
   const salt = randomBytes(16);
   return `scrypt$${salt.toString('base64')}$${scryptSync(passcode, salt, 32).toString('base64')}`;
 }
-export function verifySharePasscode(passcode: string, stored: string | null | undefined): boolean {
+function verifySharePasscode(passcode: string, stored: string | null | undefined): boolean {
   if (!stored) return false;
   const parts = stored.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
@@ -84,7 +84,7 @@ export function verifySharePasscode(passcode: string, stored: string | null | un
 }
 
 /** Partially masked IP for audit: IPv4 keeps three octets, IPv6 keeps two groups. */
-export function maskShareIp(ip: string | undefined): string {
+function maskShareIp(ip: string | undefined): string {
   const v = (ip ?? '').replace(/^::ffff:/, '');
   if (/^\d+\.\d+\.\d+\.\d+$/.test(v)) return v.replace(/\.\d+$/, '.0');
   if (v.includes(':')) return `${v.split(':').slice(0, 2).join(':')}::`;
