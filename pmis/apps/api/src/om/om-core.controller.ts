@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -61,9 +61,17 @@ export class OmCoreController {
     return this.svc.confirmBatch(id, body);
   }
 
-  @Get('om/sites/:siteId/custody')
-  custody(@Param('siteId') siteId: string) {
+  @Get('om/sites/:siteId/cmdb')
+  cmdb(@Param('siteId') siteId: string) {
     if (!uuidSchema.safeParse(siteId).success) throw problems.notFound();
-    return this.svc.custodyForSite(siteId);
+    return this.svc.cmdb(siteId);
+  }
+
+  @Get('om/sites/:siteId/cmdb/blast-radius')
+  cmdbBlastRadius(@Param('siteId') siteId: string, @Query('asset_id') assetId?: string) {
+    if (!uuidSchema.safeParse(siteId).success || !uuidSchema.safeParse(assetId).success) {
+      throw problems.notFound();
+    }
+    return this.svc.cmdbBlastRadius(siteId, assetId as string);
   }
 }

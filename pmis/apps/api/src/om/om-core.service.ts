@@ -9,6 +9,7 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { OM_DECISIONS, OM_DISCIPLINES, OM_TRIGGERS } from './om-core.rules';
+import { cmdbBlastRadius, cmdbTree, type CmdbAsset } from './asset-cmdb.rules';
 
 const putSettings = z.object({
   reason: z.string().trim().min(3).max(1000),
@@ -167,8 +168,31 @@ export class OmCoreService {
     return this.door(Prisma.sql`SELECT om_handover_batch_get(${id}::uuid) AS r`);
   }
 
-  /** Current dual custody for one site (legacy DELIVERY/DELIVERY default). */
-  async custodyForSite(siteId: string) {
-    return this.door(Prisma.sql`SELECT om_custody_for_site(${siteId}::uuid) AS r`);
+  /** CMDB (items 16+34): asset tree of one site over asset_lifecycle,
+   * parents before children, cycles reported by the one graph engine. */
+  async cmdb(siteId: string) {
+    const j = await this.door<{ site_id: string; assets: Record<string, unknown>[]; unmatched: unknown }>(
+      Prisma.sql`SELECT asset_cmdb_json(${siteId}::uuid) AS r`);
+    const assets = (j.assets ?? []).map((a) => ({
+      id: String(a.id), parentAssetId: (a.parent_asset_id as string | null) ?? null,
+      siteId: (a.site_id as string | null) ?? null,
+      warehouseSerialId: (a.warehouse_serial_id as string | null) ?? null,
+      assetClass: (a.asset_class as string | null) ?? null,
+      criticality: (a.criticality as CmdbAsset['criticality']) ?? null,
+    }));
+    return { ...j, tree: cmdbTree(assets) };
+  }
+
+  /** Blast Radius (item 34): every descendant affected by one asset. */
+  async cmdbBlastRadius(siteId: string, assetId: string) {
+    const j = await this.cmdb(siteId);
+    const assets = (j.assets ?? []).map((a) => ({
+      id: String(a.id), parentAssetId: (a.parent_asset_id as string | null) ?? null,
+      siteId: (a.site_id as string | null) ?? null,
+      warehouseSerialId: (a.warehouse_serial_id as string | null) ?? null,
+      assetClass: (a.asset_class as string | null) ?? null,
+      criticality: (a.criticality as CmdbAsset['criticality']) ?? null,
+    }));
+    return { site_id: siteId, asset_id: assetId, affected: cmdbBlastRadius(assets, assetId) };
   }
 }

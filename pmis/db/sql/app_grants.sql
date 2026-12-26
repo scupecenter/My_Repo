@@ -18,6 +18,18 @@ GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
 
+-- 12730: contractors/vendors portal tables only through the definer doors; the
+-- blanket grant above must not reopen them (guarded: absent before 12730).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['external_portal_members','external_portal_companies',
+                           'external_portal_date_requests','external_portal_download_links',
+                           'external_portal_audit'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
+
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM sham_app, pmis_app;      -- 001: append-only
 SELECT idm_revoke_app_writes('sham_app');                         -- 008: identity tables only through idm_*
 SELECT idm_revoke_app_writes('pmis_app');
@@ -500,3 +512,13 @@ REVOKE ALL ON sso_identities, sso_auth_states, sso_signin_proofs, sso_scim_group
 REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 99983: the ERP mirror is read and written only through its SECURITY DEFINER functions
 
 REVOKE ALL ON custody_transfers, custody_current FROM sham_app, pmis_app;  -- 999721 (O&M 2/8): append-only custody ledger, definer doors only, FORCE RLS
+-- 12708: contractors/vendors gateway tables only through the definer doors; the blanket
+-- grant above must not reopen them (guarded: absent before 12708).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['external_identities','external_invitations',
+                           'external_assignments','external_submissions'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;

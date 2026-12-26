@@ -326,7 +326,11 @@ DO $$ BEGIN
       ADD COLUMN IF NOT EXISTS snapshot_hash text,
       ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT ''FROZEN'',
       ADD COLUMN IF NOT EXISTS signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()';
+      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS frozen_by uuid,
+      ADD COLUMN IF NOT EXISTS frozen_at timestamptz,
+      ADD COLUMN IF NOT EXISTS dossier_hash text,
+      ADD COLUMN IF NOT EXISTS signed_by text';
     EXECUTE 'ALTER TABLE public.handover_dossiers
       ALTER COLUMN batch_id DROP NOT NULL,
       ALTER COLUMN manifest DROP NOT NULL,
@@ -1952,7 +1956,11 @@ DO $$ BEGIN
       ADD COLUMN IF NOT EXISTS snapshot_hash text,
       ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT ''FROZEN'',
       ADD COLUMN IF NOT EXISTS signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()';
+      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS frozen_by uuid,
+      ADD COLUMN IF NOT EXISTS frozen_at timestamptz,
+      ADD COLUMN IF NOT EXISTS dossier_hash text,
+      ADD COLUMN IF NOT EXISTS signed_by text';
     EXECUTE 'ALTER TABLE public.handover_dossiers
       ALTER COLUMN batch_id DROP NOT NULL,
       ALTER COLUMN manifest DROP NOT NULL,
@@ -2977,7 +2985,11 @@ DO $$ BEGIN
       ADD COLUMN IF NOT EXISTS snapshot_hash text,
       ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT ''FROZEN'',
       ADD COLUMN IF NOT EXISTS signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()';
+      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS frozen_by uuid,
+      ADD COLUMN IF NOT EXISTS frozen_at timestamptz,
+      ADD COLUMN IF NOT EXISTS dossier_hash text,
+      ADD COLUMN IF NOT EXISTS signed_by text';
     EXECUTE 'ALTER TABLE public.handover_dossiers
       ALTER COLUMN batch_id DROP NOT NULL,
       ALTER COLUMN manifest DROP NOT NULL,
@@ -3086,3 +3098,134 @@ BEGIN
 END $$;
 -- =====================================================================
 
+-- CMDB / asset identity (items 16+34): extend the one asset_lifecycle
+-- register, never a parallel CMDB table. Text refs stay for compatibility;
+-- site/serial/parent become real FKs, unmatched legacy rows stay NULL and
+-- are reported by asset_cmdb_unmatched(), never guessed. Blast Radius reads
+-- parent_asset_id through the one graph engine in the API layer.
+DO $$ BEGIN
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    ALTER TABLE public.asset_lifecycle
+      ADD COLUMN IF NOT EXISTS site_id uuid REFERENCES public.sites (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+      ADD COLUMN IF NOT EXISTS warehouse_serial_id uuid REFERENCES public.warehouse_serials (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+      ADD COLUMN IF NOT EXISTS parent_asset_id uuid REFERENCES public.asset_lifecycle (id) ON DELETE RESTRICT ON UPDATE CASCADE,
+      ADD COLUMN IF NOT EXISTS asset_class text,
+      ADD COLUMN IF NOT EXISTS criticality text;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_lifecycle_criticality_check'
+                     AND conrelid = 'public.asset_lifecycle'::regclass) THEN
+      ALTER TABLE public.asset_lifecycle ADD CONSTRAINT asset_lifecycle_criticality_check
+        CHECK (criticality IS NULL OR criticality IN ('critical','high','medium','low'));
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_lifecycle_parent_not_self'
+                     AND conrelid = 'public.asset_lifecycle'::regclass) THEN
+      ALTER TABLE public.asset_lifecycle ADD CONSTRAINT asset_lifecycle_parent_not_self
+        CHECK (parent_asset_id IS NULL OR parent_asset_id <> id);
+    END IF;
+    -- Backfill only exact identity matches: site_ref as site id text, and
+    -- asset_ref as warehouse serial number. Anything else stays NULL.
+    UPDATE public.asset_lifecycle a SET site_id = s.id
+      FROM public.sites s
+     WHERE a.site_id IS NULL AND a.site_ref = s.id::text;
+    UPDATE public.asset_lifecycle a SET warehouse_serial_id = w.id
+      FROM public.warehouse_serials w
+     WHERE a.warehouse_serial_id IS NULL AND a.asset_ref = w.serial_no;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS asset_lifecycle_site_idx ON public.asset_lifecycle (site_id) WHERE removed_at IS NULL;
+CREATE INDEX IF NOT EXISTS asset_lifecycle_parent_idx ON public.asset_lifecycle (parent_asset_id) WHERE removed_at IS NULL;
+CREATE INDEX IF NOT EXISTS asset_lifecycle_serial_idx ON public.asset_lifecycle (warehouse_serial_id) WHERE removed_at IS NULL;
+
+CREATE OR REPLACE FUNCTION public.asset_cmdb_parent_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur uuid := NEW.parent_asset_id; hops integer := 0;
+BEGIN
+  WHILE cur IS NOT NULL LOOP
+    IF cur = NEW.id THEN
+      RAISE EXCEPTION 'asset_parent_cycle' USING ERRCODE = 'check_violation';
+    END IF;
+    hops := hops + 1;
+    IF hops > 100 THEN
+      RAISE EXCEPTION 'asset_parent_too_deep' USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT parent_asset_id INTO cur FROM public.asset_lifecycle WHERE id = cur;
+  END LOOP;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'asset_cmdb_parent_guard' AND NOT tgisinternal) THEN
+    CREATE TRIGGER asset_cmdb_parent_guard BEFORE INSERT OR UPDATE OF parent_asset_id
+      ON public.asset_lifecycle FOR EACH ROW EXECUTE FUNCTION public.asset_cmdb_parent_guard();
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.asset_cmdb_unmatched() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object(
+    'site_unmatched', (SELECT count(*) FROM public.asset_lifecycle
+                        WHERE removed_at IS NULL AND site_ref IS NOT NULL AND site_id IS NULL),
+    'serial_unmatched', (SELECT count(*) FROM public.asset_lifecycle
+                          WHERE removed_at IS NULL AND warehouse_serial_id IS NULL))
+$$;
+REVOKE ALL ON FUNCTION public.asset_cmdb_unmatched() FROM PUBLIC;
+
+-- Fail-closed RLS: replace the nominal USING (true) read policy with the
+-- existing scope door; definer doors keep working, app role stays revoked
+-- in app_grants.sql, and no actor means no rows.
+DO $$ BEGIN
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    ALTER TABLE public.asset_lifecycle ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE public.asset_lifecycle FORCE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS rls_select ON public.asset_lifecycle;
+    CREATE POLICY rls_select ON public.asset_lifecycle FOR SELECT
+      USING (public.app_actor() IS NOT NULL
+             AND public.site_esg_asset_scope_visible(coalesce(site_id::text, site_ref)));
+  END IF;
+END $$;
+
+-- CMDB read door (items 16+34): the one asset_lifecycle register for one
+-- site, behind om.enabled and the site view right; tree order and Blast
+-- Radius are computed in the API layer by the one graph engine.
+CREATE OR REPLACE FUNCTION public.asset_cmdb_json(p_site uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.om_require_enabled();
+  IF NOT public.om_actor_can_site(p_site, 'view') THEN
+    PERFORM public.wf_err('action_forbidden',
+      jsonb_build_object('detail', 'You may not view the CMDB for this site.'));
+  END IF;
+  RETURN jsonb_build_object(
+    'site_id', p_site,
+    'assets', coalesce((
+      SELECT jsonb_agg(jsonb_build_object(
+               'id', a.id, 'code', a.code, 'asset_ref', a.asset_ref,
+               'title_en', a.title_en, 'title_ar', a.title_ar,
+               'parent_asset_id', a.parent_asset_id, 'site_id', a.site_id,
+               'warehouse_serial_id', a.warehouse_serial_id,
+               'asset_class', a.asset_class, 'criticality', a.criticality,
+               'status', a.status, 'condition', a.condition)
+             ORDER BY a.code)
+        FROM public.asset_lifecycle a
+       WHERE a.removed_at IS NULL AND a.site_id = p_site), '[]'::jsonb),
+    'unmatched', public.asset_cmdb_unmatched());
+END $$;
+
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['asset_cmdb_parent_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['asset_cmdb_json(uuid)', 'asset_cmdb_unmatched()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

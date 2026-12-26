@@ -103,3 +103,29 @@ export const useSaveOmCustodySettings = () => {
     },
   });
 };
+
+export interface CmdbAsset {
+  id: string; code: string; asset_ref: string; title_en: string;
+  parent_asset_id: string | null; site_id: string | null;
+  warehouse_serial_id: string | null; asset_class: string | null;
+  criticality: 'critical' | 'high' | 'medium' | 'low' | null;
+  status: string; condition: string | null;
+}
+export interface SiteCmdb {
+  site_id: string; assets: CmdbAsset[];
+  tree: { order: string[]; cyclic: string[]; roots: string[] };
+  unmatched: { site_unmatched: number; serial_unmatched: number };
+}
+export const useSiteCmdb = (siteId: string | null) =>
+  useQuery({
+    queryKey: ['om-custody', 'cmdb', siteId],
+    queryFn: () => api.get<SiteCmdb>(`/om/sites/${siteId}/cmdb`),
+    enabled: !!siteId,
+  });
+export const useCmdbBlastRadius = (siteId: string | null, assetId: string | null) =>
+  useQuery({
+    queryKey: ['om-custody', 'cmdb-blast', siteId, assetId],
+    queryFn: () => api.get<{ site_id: string; asset_id: string; affected: string[] }>(
+      `/om/sites/${siteId}/cmdb/blast-radius?asset_id=${assetId}`),
+    enabled: !!siteId && !!assetId,
+  });

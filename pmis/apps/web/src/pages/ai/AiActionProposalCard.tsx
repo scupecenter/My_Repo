@@ -99,7 +99,7 @@ export function AiActionProposalCard({ proposal, onUpdated }: {
   const proposed = p.status === 'proposed';
   const executing = p.status === 'executing' || confirm.isPending;
   const executed = p.status === 'executed' || p.status === 'applied';
-  const expiresAt = p.expires_at ? Date.parse(p.expires_at) : NaN;
+  const expiresAt = p.expires_at ? Date.parse(p.expires_at) : Number.NaN;
   const deadline = undoDeadline(p);
   const now = useNow((proposed && !Number.isNaN(expiresAt)) || (executed && deadline !== null));
   const expired = proposed && !Number.isNaN(expiresAt) && expiresAt <= now;

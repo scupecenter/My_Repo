@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useCustodyHistory, useCustodyState, useOmCustodyView, useRecordCustody,
-  useSetSiteHierarchy, useSiteHierarchy,
+  useSetSiteHierarchy, useSiteCmdb, useSiteHierarchy,
   type CustodyPhase, type CustodyVerification, type NodeClass,
 } from '@/api/omCustody';
 
@@ -22,6 +22,7 @@ export function OmCustody() {
   const hierarchy = useSiteHierarchy(loaded);
   const state = useCustodyState(loaded, discipline);
   const history = useCustodyHistory(loaded, discipline);
+  const cmdb = useSiteCmdb(loaded);
   const setHierarchy = useSetSiteHierarchy(loaded ?? '');
   const record = useRecordCustody(loaded ?? '');
   const [parentId, setParentId] = useState('');
@@ -103,6 +104,29 @@ export function OmCustody() {
             {t('om_custody.history')}: {(history.data?.items ?? []).map((x) =>
               `${x.effective_at} ${x.custody_phase}/${x.verification}`).join(' · ') || '—'}
           </p>
+        </div>
+      )}
+
+      {cmdb.data && (
+        <div className="card space-y-2 p-4" data-testid="om-cmdb">
+          <h2 className="font-bold">{t('om_custody.cmdb')}</h2>
+          <p className="text-sm text-mute">
+            {t('om_custody.cmdb_unmatched')}: {cmdb.data.unmatched.site_unmatched} / {cmdb.data.unmatched.serial_unmatched}
+            {cmdb.data.tree.cyclic.length ? ` · ${t('om_custody.cmdb_cyclic')}: ${cmdb.data.tree.cyclic.length}` : ''}
+          </p>
+          <ul className="space-y-1 text-sm">
+            {cmdb.data.tree.order.map((id) => {
+              const a = cmdb.data.assets.find((x) => x.id === id);
+              if (!a) return null;
+              return (
+                <li key={a.id}>
+                  {a.code} · {a.title_en}
+                  {a.asset_class ? ` · ${a.asset_class}` : ''}
+                  {a.criticality ? ` · ${a.criticality}` : ''}
+                  {a.parent_asset_id ? ` · ${t('om_custody.cmdb_parent')}: ${a.parent_asset_id}` : ''}
+                </li>);
+            })}
+          </ul>
         </div>
       )}
 
