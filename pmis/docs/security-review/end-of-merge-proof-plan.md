@@ -37,13 +37,21 @@ recorded in the slot named here before the result is reported.
    confirm, old-password invalidation, single-use token, and restore of the original password. No mocks;
    no secret is printed or recorded in the evidence.
 
+9. **SSO operational acceptance.** On the complete merged system, prove SSO from the settings screen only:
+   enter provider data, run the connection test, activate, sign in and sign out, then deactivate and
+   delete the provider configuration with no extra code. Cover OIDC, SAML and LDAP, multiple identity
+   providers, Enforce SSO, account linking only with manager approval, the Identity page, single logout
+   per identity provider, ACS provider binding, just-in-time provisioning by approved domain, and
+   rejection of an already-linked account. Record pass/fail evidence per provider and per case; no secret
+   is displayed, printed or recorded in the evidence.
+
 ## Evidence and exit
 
 - One evidence record per item: date, exact head, tool and version, command or procedure, result summary,
   findings with severity, fix carrier and head, re-check result.
 - Exit when: ASVS slots all filled, ZAP High/Medium zero or accepted in writing, Dependency-Check clean or
   accepted in writing, restore drill passed, P95/k6 within thresholds or breaches filed and accepted,
-  visual gate green with reference comparison enabled or findings accepted in writing, and the Email Reset
-  gate passed on the live stack.
+  visual gate green with reference comparison enabled or findings accepted in writing, the Email Reset
+  gate passed on the live stack, and SSO operational acceptance passed for OIDC, SAML and LDAP.
 - Until then this point stays **planned, not executed**; the Drive copy of the documentation (point 38)
   follows only after these fixes and proofs are documented.
