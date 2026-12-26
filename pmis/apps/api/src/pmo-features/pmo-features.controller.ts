@@ -101,6 +101,11 @@ export class PmoFeaturesController {
     return this.svc.detachProgrammeBenefit(auth, id, body);
   }
 
+  @Get("programmes/:id/options")
+  async programmeOptions(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.programmeOptions(auth, id);
+  }
+
   @Get("programmes/:id/platform-scope")
   async programmePlatformScope(@Auth() auth: AuthContext, @Param("id") id: string) {
     return this.svc.programmePlatformScope(auth, id);

@@ -61,7 +61,26 @@ HITL, external parties blocked.
 Existing `/pmo-features/programmes*` doors become scope-aware. New:
 `GET|POST /pmo-features/programmes/{id}/assignments`,
 `POST .../assignments/remove`, `GET|POST .../benefits`,
-`POST .../benefits/remove`, `GET .../platform-scope`,
+`POST .../benefits/remove`, `GET .../options`, `GET .../platform-scope`,
 `GET /pmo-features/programmes/portfolio/{portfolioId}/rollup`.
 Mirror `db/sql/999770_programs_core_security.sql` is byte-identical.
 No DROP TRIGGER, no guard or baseline weakening.
+
+## Programs screen (items 3 and 189)
+
+`Programs.tsx` picks everything by name/code from selection lists; no raw
+id is typed by hand and ids travel only as option values. Creation selects
+the portfolio from `GET /pmo/portfolios`. Per program,
+`GET /pmo-features/programmes/{id}/options`
+(`pmo_programme_options_json`, writers only: admin or the program
+manager/director/sponsor; read-only callers get 403 and an invisible
+program 404) lists the portfolio projects that may join (direct or already
+in this program — a project in another program is absent, no leak), the
+people holding a program position in the roles engine with their
+already-assigned state, and the portfolio's unlinked benefits (a benefit
+linked anywhere is absent). The screen edits assignments
+(add/remove person+position) and benefits (link/unlink) beside project
+attach/detach, and every edit carries a reason (minimum 3 characters)
+that the schema and SQL doors require and audit; there is no default or
+fallback reason. A read-only caller sees the current assignments and
+benefits with no edit controls.

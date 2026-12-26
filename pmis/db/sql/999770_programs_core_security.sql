@@ -51,6 +51,10 @@
 --      nothing here grants a bypass of RLS, custody (#4452), FAC closure
 --      or contract_owner rules: no door in this migration writes custody,
 --      acceptance or contract ownership.
+--   7. Selection options for the Programs screen (items 3 and 189):
+--      pmo_programme_options_json() returns, by name/code only (never a raw
+--      id typed by hand), the portfolio projects that may join, the people
+--      holding a program position and the unlinked benefits. Writers only.
 -- Settings programmes.enabled / programmes.rollup_enabled stay OFF by
 -- default (9690); this migration changes no setting. Steering scope
 -- (scope_kind/scope_type 'program') is Programs part 2 (#4484, migration
@@ -844,6 +848,89 @@ BEGIN
   RETURN public.pmo_programme_benefits_json(p_programme, public.app_actor());
 END $$;
 
+-- ---------------------------------------------------------------- options
+-- Selection lists for the Programs screen (items 3 and 189): everything is
+-- picked by name/code; ids travel only as option values. Writers only
+-- (admin or manager/director/sponsor of this program): the lists name
+-- portfolio projects, position holders and unlinked benefits, which a
+-- read-only coordinator or portfolio member does not need and must not
+-- harvest. A project already in another program is absent (no leak, the
+-- same rule as the attach door); a benefit linked anywhere is absent
+-- (UNIQUE benefit_id, counted once).
+CREATE OR REPLACE FUNCTION public.pmo_programme_options_json(p_programme uuid, p_user uuid)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE pf_id uuid; pf_code text; role text; projs jsonb; cands jsonb; bens jsonb;
+BEGIN
+  SELECT pr.portfolio_id, pf.code INTO pf_id, pf_code
+    FROM public.pmo_programmes pr
+    LEFT JOIN public.pmo_portfolios pf ON pf.id = pr.portfolio_id
+   WHERE pr.id = p_programme;
+  IF pf_id IS NULL OR NOT public.pmo_programme_can_view(p_user, p_programme) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  role := public.pmo_programme_role_of(p_user, p_programme);
+  IF NOT public.app_user_is_system_admin(p_user)
+     AND coalesce(role, '') NOT IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR', 'PROGRAM_SPONSOR') THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'Only the program manager or director of this program may read its selection options.'));
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'project_id', pr.id, 'code', pr.code, 'name_en', pr.name_en,
+           'name_ar', pr.name_ar, 'status', pr.status,
+           'link_state', CASE WHEN pp.programme_id = p_programme
+                              THEN 'in_this_programme' ELSE 'direct' END)
+         ORDER BY pr.code), '[]'::jsonb)
+    INTO projs
+    FROM public.pmo_portfolio_projects pfj
+    JOIN public.projects pr ON pr.id = pfj.project_id
+    LEFT JOIN public.pmo_programme_projects pp ON pp.project_id = pr.id
+   WHERE pfj.portfolio_id = pf_id
+     AND (pp.programme_id IS NULL OR pp.programme_id = p_programme);
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'user_id', c.user_id, 'role_code', c.role_code,
+           'display_name', c.display_name, 'employee_id', c.employee_id,
+           'already_assigned', EXISTS (
+             SELECT 1 FROM public.pmo_programme_assignments pa
+              WHERE pa.programme_id = p_programme AND pa.user_id = c.user_id
+                AND pa.role_code = c.role_code
+                AND pa.valid_from <= now() AND (pa.valid_to IS NULL OR pa.valid_to >= now())))
+         ORDER BY c.role_code, c.display_name), '[]'::jsonb)
+    INTO cands
+    FROM (SELECT DISTINCT a.user_id, r.code AS role_code,
+                 to_jsonb(u) ->> 'display_name' AS display_name,
+                 to_jsonb(u) ->> 'employee_id' AS employee_id
+            FROM public.user_role_assignments a
+            JOIN public.roles r ON r.id = a.role_id
+             AND r.code IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR',
+                            'PROGRAM_SPONSOR', 'PROGRAM_COORDINATOR')
+            JOIN public.users u ON u.id = a.user_id
+           WHERE a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to >= now())) c;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'benefit_id', rec.entity_id,
+           'benefit_code', rec.data ->> 'benefit_code',
+           'title', rec.data ->> 'title',
+           'benefit_status', rec.data ->> 'status',
+           'portfolio_code', rec.data ->> 'portfolio_code',
+           'target_value', CASE WHEN (rec.data ->> 'target_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
+                                THEN (rec.data ->> 'target_value')::numeric END,
+           'realized_value', CASE WHEN (rec.data ->> 'realized_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
+                                  THEN (rec.data ->> 'realized_value')::numeric END)
+         ORDER BY rec.data ->> 'benefit_code'), '[]'::jsonb)
+    INTO bens
+    FROM public.register_records rec
+   WHERE rec.register_key = 'benefits_realization' AND rec.is_current AND rec.state <> 'voided'
+     AND (rec.data ->> 'portfolio_code' IS NULL
+          OR pf_code IS NULL
+          OR rec.data ->> 'portfolio_code' = pf_code)
+     AND NOT EXISTS (SELECT 1 FROM public.pmo_programme_benefits pb
+                      WHERE pb.benefit_id = rec.entity_id);
+  RETURN jsonb_build_object(
+    'programme_id', p_programme,
+    'portfolio', jsonb_build_object('id', pf_id, 'code', pf_code),
+    'projects', projs, 'assignment_candidates', cands, 'benefits_available', bens);
+END $$;
+
 -- ---------------------------------------------------------------- RLS and grants
 DO $$
 DECLARE t text; roles text;
@@ -899,7 +986,8 @@ BEGIN
       'pmo_programme_assignment_remove(uuid,uuid,text,text)',
       'pmo_programme_benefits_json(uuid,uuid)',
       'pmo_programme_benefit_attach(uuid,uuid,text)',
-      'pmo_programme_benefit_detach(uuid,uuid,text)'] LOOP
+      'pmo_programme_benefit_detach(uuid,uuid,text)',
+      'pmo_programme_options_json(uuid,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

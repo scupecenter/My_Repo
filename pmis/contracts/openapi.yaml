@@ -61860,6 +61860,20 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/programmes/{id}/options:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammeOptions
+      summary: Selection options by name/code for the Programs screen (0.15.999770)
+      description: '0.15.999770. Items 3 and 189: attachable portfolio projects (direct or in this program; a project in another program is absent, no leak), people holding a program position in the roles engine, and unlinked benefits of this portfolio — picked by name/code, never a raw id typed by hand. Admin or the program manager/director/sponsor only (403 for read-only callers, 404 when the program is invisible).'
+      x-db-path: pmo_programme_options_json
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The selection options., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /pmo-features/programmes/{id}/platform-scope:
     get:
       tags: [pmo]

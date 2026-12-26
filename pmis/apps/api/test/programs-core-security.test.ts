@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -205,6 +206,67 @@ describe("programs core and security (999770)", () => {
     expect((await mgrB.api.call("post", `/pmo-features/programmes/${progB.id}/benefits`,
       { reason: REASON, benefit_id: benefitId })).status).toBe(404);
 
+    // Selection lists (items 3 and 189): picked by name/code, writers only.
+    // Manager A sees A's project as in-this-program and the direct project
+    // as direct; program B's project is absent (no leak), the linked
+    // benefit is no longer available, and position holders are candidates
+    // with their already-assigned state. A read-only coordinator gets 403
+    // and another program's options stay 404.
+    const opts = await mgrA.api.call("get", `/pmo-features/programmes/${progA.id}/options`);
+    expect(opts.status, JSON.stringify(opts.body)).toBe(200);
+    const optProjects = opts.body.projects as
+      { project_id: string; code: string; link_state: string }[];
+    expect(optProjects.find((x) => x.project_id === projectA)?.link_state)
+      .toBe("in_this_programme");
+    expect(optProjects.find((x) => x.project_id === projectDirect)?.link_state)
+      .toBe("direct");
+    expect(optProjects.map((x) => x.project_id)).not.toContain(projectB);
+    expect(optProjects.every((x) => x.code)).toBe(true);
+    const optCandidates = opts.body.assignment_candidates as
+      { user_id: string; role_code: string; already_assigned: boolean }[];
+    expect(optCandidates).toContainEqual(expect.objectContaining({
+      user_id: mgrA.user.id, role_code: "PROGRAM_MANAGER", already_assigned: true,
+    }));
+    expect(optCandidates).toContainEqual(expect.objectContaining({
+      user_id: coordA.user.id, role_code: "PROGRAM_COORDINATOR", already_assigned: true,
+    }));
+    expect((opts.body.benefits_available as { benefit_id: string }[])
+      .map((x) => x.benefit_id)).not.toContain(benefitId);
+    expect((await coordA.api.call("get",
+      `/pmo-features/programmes/${progA.id}/options`)).status).toBe(403);
+    expect((await mgrA.api.call("get",
+      `/pmo-features/programmes/${progB.id}/options`)).status).toBe(404);
+
+    // Assignments and benefits are edited with a reason: a missing reason
+    // changes nothing; with a reason the coordinator assignment and the
+    // benefit link come off and go back on.
+    expect((await admin.api.call("post",
+      `/pmo-features/programmes/${progA.id}/assignments/remove`,
+      { reason: "", user_id: coordA.user.id, role_code: "PROGRAM_COORDINATOR" })).status)
+      .not.toBe(200);
+    expect((await admin.api.call("post",
+      `/pmo-features/programmes/${progA.id}/assignments/remove`,
+      { reason: REASON, user_id: coordA.user.id, role_code: "PROGRAM_COORDINATOR" })).status)
+      .toBe(200);
+    const afterRemove = await admin.api.call("get",
+      `/pmo-features/programmes/${progA.id}/assignments`);
+    expect((afterRemove.body.assignments as { user_id: string }[])
+      .map((x) => x.user_id)).not.toContain(coordA.user.id);
+    expect((await admin.api.call("post", `/pmo-features/programmes/${progA.id}/assignments`,
+      { reason: REASON, user_id: coordA.user.id, role_code: "PROGRAM_COORDINATOR" })).status)
+      .toBe(200);
+    expect((await mgrA.api.call("post",
+      `/pmo-features/programmes/${progA.id}/benefits/remove`,
+      { reason: "", benefit_id: benefitId })).status).not.toBe(200);
+    expect((await mgrA.api.call("post",
+      `/pmo-features/programmes/${progA.id}/benefits/remove`,
+      { reason: REASON, benefit_id: benefitId })).status).toBe(200);
+    const afterDetach = await mgrA.api.call("get",
+      `/pmo-features/programmes/${progA.id}/benefits`);
+    expect(afterDetach.body.total).toBe(0);
+    expect((await mgrA.api.call("post", `/pmo-features/programmes/${progA.id}/benefits`,
+      { reason: REASON, benefit_id: benefitId })).status).toBe(200);
+
     // Rollups reconcile numerically: zero double count everywhere.
     const rollA = await mgrA.api.call("get", `/pmo-features/programmes/${progA.id}/rollup`);
     expect(rollA.status, JSON.stringify(rollA.body)).toBe(200);
@@ -289,5 +351,26 @@ describe("programs core and security (999770)", () => {
     for (const d of doors.rows as { proname: string; def: string }[]) {
       expect(d.def, d.proname).not.toMatch(/contract_owner\s*=|INSERT INTO public\.\w*custody|UPDATE public\.\w*custody|fac_close/i);
     }
+  });
+
+  it("Programs screen picks by name/code and edits assignments/benefits with a reason", () => {
+    const page = readFileSync(
+      new URL("../../web/src/pages/Programs.tsx", import.meta.url), "utf8");
+    // No raw id is typed by hand anywhere on the screen.
+    expect(page).not.toContain("Portfolio ID");
+    expect(page).not.toContain("Project ID");
+    expect(page).not.toContain("معرف المحفظة");
+    expect(page).not.toContain("معرف المشروع");
+    // Selection lists: portfolio, project, person/position and benefit.
+    expect(page).toContain("useProgramPortfolios");
+    expect(page).toContain("useProgramOptions");
+    expect(page.match(/<select/g)?.length).toBeGreaterThanOrEqual(4);
+    // Assignment and benefit editing, every edit carrying the reason.
+    for (const hook of ["useSaveProgramAssignment", "useRemoveProgramAssignment",
+      "useAttachProgramBenefit", "useDetachProgramBenefit"]) {
+      expect(page).toContain(hook);
+    }
+    expect(page).toContain("reason: reason.trim()");
+    expect(page).not.toContain("from programs screen");
   });
 });

@@ -408,6 +408,14 @@ export class PmoFeaturesService extends PmoInitiationContextService {
     );
   }
 
+  /** GET /pmo-features/programmes/:id/options (999770, items 3/189): name/code selection lists, writers only in SQL */
+  async programmeOptions(auth: AuthContext, id: string) {
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_programme_options_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
+    );
+  }
+
   /** GET /pmo-features/programmes/:id/platform-scope (999770): one scope for shared services */
   async programmePlatformScope(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
