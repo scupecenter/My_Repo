@@ -93,6 +93,8 @@ describe('om readiness doors (999728)', () => {
     await db.query(`DELETE FROM om_hypercare_windows WHERE site_code LIKE 'omr-%'`);
     await db.query(`DELETE FROM om_readiness_assessments WHERE source_ref LIKE 'omr-%'`);
     await db.query(`DELETE FROM om_sla_measurements WHERE source_ref LIKE 'omr-%'`);
+    // om.readiness is OFF by default; activate from Settings for the doors.
+    await db.query(`UPDATE settings SET value = value || '{"enabled": true}'::jsonb WHERE key = 'om.readiness'`);
   });
   afterAll(async () => {
     await db.query(`DELETE FROM om_hypercare_windows WHERE site_code LIKE 'omr-%'`);

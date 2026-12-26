@@ -74,7 +74,7 @@ export class OmReadinessService {
     try {
       const r = await this.door.queryRows<{ ok: boolean }[]>`
         SELECT (to_regprocedure('public.om_readiness_json(integer,date,date)') IS NOT NULL
-          AND coalesce((public.om_readiness_settings() ->> 'enabled')::boolean, true)) AS ok`;
+          AND coalesce((public.om_readiness_settings() ->> 'enabled')::boolean, false)) AS ok`;
       return r[0]?.ok === true;
     } catch { return false; }
   }

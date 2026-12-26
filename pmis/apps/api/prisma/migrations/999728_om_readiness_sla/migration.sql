@@ -28,7 +28,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.readiness',
-        '{"enabled":true,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb,
+        '{"enabled":false,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb,
         'O&M Operational Readiness (999728): Go/Conditional Go/No-Go gate, Hypercare window and SLA targets per priority P1-P4. Ratios are NULL when N=0.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -43,7 +43,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.readiness', 'operations', 'object',
-   '{"enabled":true,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb,
+   '{"enabled":false,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb,
    'admin_save_setting', '/admin/settings/operations',
    'O&M Operational Readiness (999728): minimum readiness score, Hypercare days and SLA tightening factor, Hypercare exit criteria and SLA response/resolution targets in minutes per priority P1-P4.',
    'om readiness sla (999728)', now(), ARRAY['global'],
@@ -161,7 +161,7 @@ DECLARE v jsonb; sp jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'om.readiness';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
-    v := '{"enabled":true,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb;
+    v := '{"enabled":false,"min_score_pct":90,"hypercare_days":30,"hypercare_sla_factor":0.5,"exit_max_critical_open":0,"exit_min_uptime_pct":99,"sla_policies":{"P1":{"response_minutes":15,"resolution_minutes":240},"P2":{"response_minutes":60,"resolution_minutes":480},"P3":{"response_minutes":240,"resolution_minutes":1440},"P4":{"response_minutes":480,"resolution_minutes":4320}}}'::jsonb;
   END IF;
   SELECT value INTO sp FROM public.settings WHERE key = 'om.sla_policies';
   IF sp IS NOT NULL AND jsonb_typeof(sp) = 'object' AND sp ? 'P1' THEN
@@ -226,7 +226,7 @@ DECLARE
   ev jsonb; r public.om_readiness_assessments%ROWTYPE; hc uuid;
   v_assessed timestamptz := coalesce(nullif(p ->> 'assessed_at', '')::timestamptz, now());
 BEGIN
-  IF NOT coalesce((cfg ->> 'enabled')::boolean, true) THEN
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN
     RAISE EXCEPTION 'om readiness is off in Settings' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.om_readiness_region_guard((p ->> 'region_id')::int);
@@ -446,7 +446,7 @@ BEGIN
       'n', n_reso, 'formula','100 * resolved within target / resolved; NULL when N=0'),
     jsonb_build_object('metric','sla_breached_open','name_en','Open SLA breaches','name_ar','تجاوزات الخدمة المفتوحة','state','sla','unit','count','value',n_breached,'n',n_breached,'formula','open measurements past resolution target (BREACHED)')
   );
-  RETURN jsonb_build_object('enabled', coalesce((cfg ->> 'enabled')::boolean, true),
+  RETURN jsonb_build_object('enabled', coalesce((cfg ->> 'enabled')::boolean, false),
     'region_id', p_region, 'from', d_from, 'to', d_to, 'rows', rows);
 END $$;
 
