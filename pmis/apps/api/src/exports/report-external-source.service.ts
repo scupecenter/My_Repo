@@ -8,7 +8,7 @@ import { parse } from '../common/zod';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
-import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 
 const reason = z.string().trim().min(3).max(1000);
 const saveSchema = z.object({

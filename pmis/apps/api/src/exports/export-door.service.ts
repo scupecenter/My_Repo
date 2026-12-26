@@ -15,6 +15,7 @@ import { MediaExportService } from '../media/media-export.service';
 import { doorKindOf, ExportKindRegistry, type ExportKind, type ExportJobKind } from './kinds';
 import { ProblemException } from '../common/problem';
 import { MasterExportService } from './master-export.service';
+import { redactString } from '../common/redact';
 
 /** The job row of `document_export_jobs` as the door lists it (the internal kind lives in `scope.kind`). */
 interface DoorJobRow {
@@ -117,7 +118,7 @@ export class ExportDoorService {
     const carrier = this.registry.handler(kind);
     if (carrier) {
       const out = await carrier.start(auth, params, format, idemKey, requestId, onStarted);
-      return def.mode === 'async' ? { mode: 'async', job: out } : { mode: 'sync', file: out as DoorFile };
+      return def.mode === 'async' ? { mode: 'async', job: out } : { mode: 'sync', file: this.scrubSync(out as DoorFile) };
     }
     if (def.status !== 'migrated') {
       throw problems.validation([{ path: '/kind', code: 'kind_unavailable', message: `The ${kind} export is not available through the door yet; use its own screen.` }]);
@@ -166,11 +167,19 @@ export class ExportDoorService {
           throw problems.validation([{ path: '/params/announcement_id', code: 'required', message: 'The answers export needs the announcement id.' }]);
         }
         const f = await this.announcements.exportCsv(auth, annId, requestId);
-        return { mode: 'sync', file: { file: f.file, name: f.name, contentType: 'text/csv; charset=utf-8' } };
+        return { mode: 'sync', file: this.scrubSync({ file: f.file, name: f.name, contentType: 'text/csv; charset=utf-8' }) };
       }
       default:
         throw problems.validation([{ path: '/kind', code: 'unknown_kind', message: 'Unknown export kind.' }]);
     }
+  }
+
+  /** 99985: text exports leave through the same secret scrub as logs. Binary
+   *  formats (xlsx/zip/pdf) are built from masked fields by their handlers. */
+  private scrubSync(file: DoorFile): DoorFile {
+    if (!Buffer.isBuffer(file.file)) return file;
+    if (!/^(text\/|application\/json)/.test(file.contentType)) return file;
+    return { ...file, file: Buffer.from(redactString(file.file.toString('utf8')), 'utf8') };
   }
 
   private toDto(j: DoorJobRow): DoorJobDto {

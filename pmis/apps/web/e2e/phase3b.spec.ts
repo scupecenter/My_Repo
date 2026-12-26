@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { login, saveSettingsBar, withStepUp, type DemoAccount } from './helpers';
+import { pickSelect } from './select';
 
 async function signIn(page: Page, locale: 'en' | 'ar', account: DemoAccount) {
   await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
@@ -84,7 +85,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('nav-admin.settings').click();
       await page.getByTestId('settings-tab-sla').click();
       await page.getByTestId('settings-section-sla-weights').click();
-      await page.getByTestId('weights-code').selectOption('health_index');
+      await pickSelect(page, page.getByTestId('weights-code'), 'health_index');
       await expect(page.getByTestId('weights-sum-activities')).toHaveAttribute('data-ok', 'false');
       await page.getByTestId('weights-publish-health_index').click();
       await page.getByTestId('weights-publish-dialog-reason').fill('Try to publish');
@@ -93,7 +94,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('weights-publish-error--activities-0-items')).toBeVisible();
       await page.keyboard.press('Escape');
 
-      await page.getByTestId('weights-code').selectOption('project_status');
+      await pickSelect(page, page.getByTestId('weights-code'), 'project_status');
       await page.getByTestId('weights-create-draft').click();
       await page.getByTestId('weights-create-dialog-reason').fill('Shift one point to CW');
       await page.getByTestId('weights-create-dialog-submit').click();
@@ -134,7 +135,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('integrity-audit').click();
       await expect(page.getByTestId('integrity-status-audit')).toBeVisible();
       await expect(page.getByTestId('integrity-count-audit')).toHaveText('1842');
-      await page.getByTestId('seclog-outcome').selectOption('failure');
+      await pickSelect(page, page.getByTestId('seclog-outcome'), 'failure');
       await expect(page.getByTestId('seclog-list').locator('tr').first()).toBeVisible();
       await page.getByTestId('nav-admin.users').click(); await page.getByTestId('users-tab-online').click();
       await expect(page.getByTestId('session-own')).toBeVisible();
@@ -161,7 +162,7 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByTestId('user-act-dialog-reason').fill('Duplicate account');
       await withStepUp(page, () => page.getByTestId('user-act-dialog-submit').click());
       await expect(page.getByTestId('user-row-1305')).toHaveCount(0);
-      await page.getByTestId('users-filter-status').selectOption('deleted');
+      await pickSelect(page, page.getByTestId('users-filter-status'), 'deleted');
       await expect(page.getByTestId('user-restore-9001')).toBeDisabled();
       await expect(page.getByTestId('restore-blocked-9001')).toBeVisible();
       await page.getByTestId('user-restore-1305').click();

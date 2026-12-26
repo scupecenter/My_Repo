@@ -15,7 +15,8 @@ export const GO_KEYS: Record<string, string> = {
 export function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || !el.tagName) return false;
-  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
+  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)
+    || ['combobox', 'listbox', 'option'].includes(el.getAttribute('role') ?? '');
 }
 
 /** Pure state step of the "g then key" sequence: returns the route to open, or null. */

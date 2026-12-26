@@ -6,6 +6,7 @@ import { PmoRiskPortfolio } from "@/components/PmoRiskPortfolio";
 import { PmoPredictivePanel } from "@/components/PmoPredictivePanel";
 import { PlcRiskPanel } from "@/components/PlcRiskPanel";
 import type { PmoAggregation, PmoTrendItem } from "@/lib/pmoRisk";
+import { Select } from '@/components/ui/Select';
 
 // PMO-05 (0.15.9905): the cross-project risk page, reachable directly at
 // /pmo/risks. The menu entry that opens it belongs to PMO-01; until then
@@ -87,11 +88,11 @@ function AppetiteSettingsCard() {
         {num("max_single_risk_amount", t("pmoRisk.appetite_max_single"), st.max_single_risk_amount)}
         {num("max_critical_risks", t("pmoRisk.appetite_max_critical"), st.max_critical_risks, "1")}
         <label className={labelCls}>{t("pmoRisk.appetite_reserve_method")}
-          <select name="reserve_method" defaultValue={st.reserve_method} className={inputCls} data-testid="pmo-appetite-reserve-method">
+          <Select name="reserve_method" defaultValue={st.reserve_method} className={inputCls} data-testid="pmo-appetite-reserve-method">
             <option value="expected_monetary_value">{t("pmoRisk.appetite_method_emv")}</option>
             <option value="percent_of_basis">{t("pmoRisk.appetite_method_percent")}</option>
             <option value="allocated">{t("pmoRisk.appetite_method_allocated")}</option>
-          </select>
+          </Select>
         </label>
         {num("contingency_pct", t("pmoRisk.appetite_contingency_pct"), st.contingency_pct)}
         {num("management_reserve_pct", t("pmoRisk.appetite_management_pct"), st.management_reserve_pct)}
@@ -146,4 +147,3 @@ export function PmoRiskPage() {
   );
 }
 
-export default PmoRiskPage;

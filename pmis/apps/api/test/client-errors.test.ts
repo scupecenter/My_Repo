@@ -20,7 +20,7 @@ describe('client error sanitising', () => {
 describe('client error rate limit + auth', () => {
   const auth = { user: { id: 'u1' }, state: { guest: null }, apiToken: undefined } as never;
   const req = { ip: '10.0.0.1' } as never;
-  const stubDb = () => ({ tx: { $queryRaw: async () => [{ j: { accepted: true } }] } }) as never;
+  const stubDb = () => ({ rows: async () => [{ j: { accepted: true } }] }) as never;
 
   it('splits the keys per user and per address', () => {
     expect(clientErrorRateKeys('u1', '10.0.0.1')).toEqual({ user: 'client-errors:user:u1', ip: 'client-errors:ip:10.0.0.1' });
