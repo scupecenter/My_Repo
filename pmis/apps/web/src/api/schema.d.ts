@@ -22433,10 +22433,30 @@ export interface paths {
         get?: never;
         /**
          * Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
-         * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+         * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. The slot also holds a Vertex service-account JSON or a Bedrock secret JSON, so the ceiling is 8192. Reason and step-up, audited without the value.
          */
         put: operations["putAiProviderKey"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/key/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the sealed provider key (0.15.12411)
+         * @description Deletes the sealed provider key of one provider; the embeddings key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+         */
+        post: operations["clearAiProviderKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -125418,6 +125438,38 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearAiProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cleared. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

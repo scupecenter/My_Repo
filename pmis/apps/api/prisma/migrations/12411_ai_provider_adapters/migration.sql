@@ -175,3 +175,72 @@ VALUES ('ai_embeddings_key_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_embeddings_key'),
                            'doors', jsonb_build_array('admin_set_ai_embeddings_key', 'admin_clear_ai_embeddings_key', 'ai_embeddings_key_enc')),
         'Independent sealed embeddings key slot with explicit same-origin fallback (migration 12411).');
+
+-- The provider key slot ceiling and its delete door (12411): the slot now also holds a Vertex
+-- service-account JSON or a Bedrock secret JSON, so the plaintext ceiling is 8192 in the API and
+-- the sealed ciphertext ceiling here rises from 4000 to 12000 (base64 of the AES-256-GCM envelope
+-- of an 8192-byte secret). admin_set_ai_key is patched on its fixed length anchor, idempotently;
+-- a missing anchor fails loudly. Clearing the provider key deletes the sealed row (admin of ai
+-- edit, reason, audit without the value); the embeddings key slot is untouched, exactly as
+-- clearing the embeddings key never touches this slot.
+DO $$
+DECLARE
+  def text;
+  patched text;
+  con text;
+BEGIN
+  SELECT conname INTO con
+    FROM pg_constraint
+   WHERE conrelid = 'public.ai_provider'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%key_enc%4000%';
+  IF con IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.ai_provider DROP CONSTRAINT %I', con);
+    ALTER TABLE public.ai_provider
+      ADD CONSTRAINT ai_provider_key_enc_len CHECK (key_enc LIKE 'v1:%' AND char_length(key_enc) <= 12000);
+  END IF;
+
+  def := pg_get_functiondef('public.admin_set_ai_key(text, text, text)'::regprocedure);
+  IF position('char_length(p_enc) > 4000' in def) > 0 THEN
+    patched := replace(def, 'char_length(p_enc) > 4000', 'char_length(p_enc) > 12000');
+    IF patched = def THEN
+      RAISE EXCEPTION '12411: admin_set_ai_key length anchor not found';
+    END IF;
+    EXECUTE patched;
+  END IF;
+END $$;
+
+-- Delete the sealed provider key of one provider (admin of ai edit, reason, audit without the
+-- value). The sealed row is deleted; the next call for that provider sends no key.
+CREATE OR REPLACE FUNCTION admin_clear_ai_key(p_provider text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
+  END IF;
+  DELETE FROM public.ai_provider WHERE provider = p_provider;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This provider has no key to clear.'));
+  END IF;
+  PERFORM public.log_audit_write('ai_key_clear', 'setting', 'ai.config', NULL, jsonb_build_object('provider', p_provider, 'has_key', false), btrim(p_reason));
+  RETURN public.ai_state();
+END $$;
+
+GRANT DELETE ON public.ai_provider TO pmis_definer;
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION admin_clear_ai_key(text, text) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION admin_clear_ai_key(text, text) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION admin_clear_ai_key(text, text) TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION admin_clear_ai_key(text, text) TO pmis_app;
+  END IF;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('ai_provider_key_clear_applied', 'workflow', NULL,
+        jsonb_build_object('setting', 'ai.config', 'tables', jsonb_build_array('ai_provider'),
+                           'doors', jsonb_build_array('admin_clear_ai_key')),
+        'Sealed provider key delete door and the 8192 key ceiling for service-account JSON (migration 12411).');

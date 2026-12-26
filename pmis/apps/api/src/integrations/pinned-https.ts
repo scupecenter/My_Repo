@@ -111,6 +111,25 @@ export function isBlockedAddress(addr: string): boolean {
   return false;
 }
 
+/** True only for an address a local model server may legitimately sit on: loopback, RFC1918
+ * private, carrier-grade NAT (a Tailscale-style overlay), IPv6 loopback/unique-local, and the
+ * v4-mapped forms of those. Link-local (169.254.0.0/16, fe80::/10 -- the cloud metadata range),
+ * unspecified, multicast, documentation and benchmarking ranges are NOT local-model addresses:
+ * the private rule must never become a metadata SSRF door. */
+export function isLocalModelAddress(addr: string): boolean {
+  const v4 = parseIpv4(addr);
+  const local4 = ([a, b]: [number, number, number, number]): boolean =>
+    a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127);
+  if (v4) return local4(v4);
+  const bytes = parseIpv6(addr);
+  if (!bytes) return false;
+  if (bytes.slice(0, 12).every((v, i) => v === (i < 10 ? 0 : 0xff)))
+    return local4(bytes.slice(12) as [number, number, number, number]); // v4-mapped
+  if (bytes.every((v, i) => v === (i === 15 ? 1 : 0))) return true; // ::1
+  return (bytes[0]! & 0xfe) === 0xfc; // unique-local fc00::/7
+}
+
 export interface PinnedAddress {
   address: string;
   family: 4 | 6;
@@ -145,7 +164,7 @@ export async function resolvePublicUrl(raw: string, schemes: readonly string[]):
 /**
  * The one-resolution pinning door every outbound caller shares (webhooks, link previews, the AI
  * provider client): the host is resolved exactly once, EVERY answer must satisfy the address rule
- * (public: no blocked address; private: loopback/private/reserved only, for a local model server),
+ * (public: no blocked address; private: loopback/private only, never link-local/metadata, for a local model server),
  * and the caller must connect through a requestPinned* function with the returned addresses, never
  * re-resolve by name. Checking first and connecting by name afterwards would leave a DNS-rebinding
  * window between the two resolutions; pinning the validated addresses closes it.
@@ -156,7 +175,7 @@ export async function resolvePinnedUrl(
   opts: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   const addressError = rule.address === "public" ? "address not allowed" : "not a private address";
-  const addressOk = (addr: string): boolean => (rule.address === "public" ? !isBlockedAddress(addr) : isBlockedAddress(addr));
+  const addressOk = (addr: string): boolean => (rule.address === "public" ? !isBlockedAddress(addr) : isLocalModelAddress(addr));
   let u: URL;
   try {
     u = new URL(raw);

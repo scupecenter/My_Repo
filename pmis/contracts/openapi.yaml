@@ -30692,13 +30692,26 @@ paths:
     put:
       operationId: putAiProviderKey
       summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
-      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. The slot also holds a Vertex service-account JSON or a Bedrock secret JSON, so the ceiling is 8192. Reason and step-up, audited without the value.
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 8192 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
         '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/key/clear:
+    post:
+      operationId: clearAiProviderKey
+      summary: Clear the sealed provider key (0.15.12411)
+      description: Deletes the sealed provider key of one provider; the embeddings key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
@@ -30764,7 +30777,7 @@ paths:
       summary: Set or replace the independent embeddings key (write-only, encrypted at rest) (0.15.12411)
       description: One sealed embeddings key per provider (local or external) for the separate embeddings endpoint. Encrypted before it is stored, never returned, sent only to the embeddings endpoint. Reason and step-up, audited without the value.
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 8192 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
         '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }

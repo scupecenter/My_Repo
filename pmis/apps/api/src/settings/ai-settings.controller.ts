@@ -45,6 +45,13 @@ export class AiSettingsController {
     return this.svc.setKey(auth, body);
   }
 
+  /** 12411: POST /settings/ai/key/clear (delete the sealed provider key, audited; embeddings slot untouched). */
+  @Post("settings/ai/key/clear")
+  @HttpCode(200)
+  async clearKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.clearKey(auth, body);
+  }
+
   /** 12411: PUT /settings/ai/embeddings-key (the independent sealed embeddings key slot, write-only). */
   @Put("settings/ai/embeddings-key")
   async setEmbeddingsKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {

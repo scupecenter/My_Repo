@@ -16,6 +16,13 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
+/** 12411: delete the sealed provider key (the embeddings key slot is untouched). */
+export const useClearAiKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; reason: string }>({
+    mutationFn: (body) => api.post('/settings/ai/key/clear', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
 /** 12411: the independent sealed embeddings key slot (set/replace, clear, test). */
 export const useSetAiEmbeddingsKey = () => {
   const qc = useQueryClient();

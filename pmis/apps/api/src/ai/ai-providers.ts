@@ -191,6 +191,9 @@ export function vertexTarget(p: AiProviderAdapterCfg): VertexTarget | null {
     || hostOf(p.endpoint_url).match(/^([a-z0-9-]+)-aiplatform\.googleapis\.com$/)?.[1]
     || "us-central1";
   if (!project) return null;
+  // The location becomes part of the constructed host and the project part of the path: only the
+  // GCP id alphabet may pass, so a path-derived value can never steer the bearer token elsewhere.
+  if (!/^[a-z0-9-]+$/.test(project) || !/^[a-z0-9-]+$/.test(location)) return null;
   const base = `https://${location}-aiplatform.googleapis.com/v1/projects/${encodeURIComponent(project)}/locations/${encodeURIComponent(location)}`;
   return { project, location, base };
 }

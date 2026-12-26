@@ -19303,6 +19303,8 @@
     "key_saved": "A key is saved (write-only).",
     "key_title": "Provider key",
     "key_ph": "The API key of the provider",
+    "key_clear": "Clear the provider key",
+    "key_clear_title": "Clear the provider key",
     "key_note": "The key is stored encrypted and is never shown again.",
     "embkey_set": "Set the embeddings key",
     "embkey_replace": "Replace the embeddings key",

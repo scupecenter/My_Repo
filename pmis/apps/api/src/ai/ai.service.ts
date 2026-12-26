@@ -226,7 +226,12 @@ const semanticBody = z.object({
   emergency_stop: z.boolean().default(false),
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
-const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+// 12411: the provider key slot also holds a Vertex service-account JSON or a Bedrock secret JSON,
+// so its ceiling is 8192 (the sealed ciphertext ceiling in the database is raised to match); the
+// embeddings slot holds a plain API key and keeps the original 500 ceiling.
+const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(8192), reason: z.string().trim().min(3).max(1000) }).strict();
+const embeddingsKeyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface AiState extends Record<string, unknown> {
   enabled: boolean; access: "off" | "read" | "read_write"; features: Record<string, boolean>; can_edit: boolean;
@@ -412,9 +417,20 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 12411: delete the sealed provider key of one provider (admin + step-up, audited without the
+   * value; the sealed row is deleted, so no later call can send it). The embeddings key slot is
+   * untouched, exactly as clearing the embeddings key never touches this slot. */
+  async clearKey(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearKeyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    await this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
+    return this.state();
+  }
+
   /** 12411: set or replace the independent sealed embeddings key of one provider (admin + step-up, audited). */
   async setEmbeddingsKey(auth: AuthContext, raw: unknown): Promise<AiState> {
-    const b = parse(keyBody, raw);
+    const b = parse(embeddingsKeyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     const key = this.encKey();
@@ -424,7 +440,7 @@ export class AiService {
 
   /** 12411: clear the embeddings key of one provider (admin + step-up, audited; the sealed row is deleted). */
   async clearEmbeddingsKey(auth: AuthContext, raw: unknown): Promise<AiState> {
-    const b = parse(z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const b = parse(clearKeyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     await this.one(Prisma.sql`SELECT admin_clear_ai_embeddings_key(${b.provider}::text, ${b.reason}::text) AS r`);
@@ -861,6 +877,11 @@ export class AiService {
     // unscoped) and the hard can_execute=false.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false })}::jsonb)`);
     let lastCode = "error";
+    // Item 21 delivery log: the bounded-retry attempts and the dedupe key of the last provider
+    // tried are stamped into the durable ai_calls trace, on success and on the exhausted failure,
+    // exactly like a chat call.
+    let lastAttempts = 0;
+    let lastDedupeKey: string | null = null;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
@@ -874,13 +895,17 @@ export class AiService {
       lastModel = model;
       try {
         const reply = await callEmbeddings(kind, p, model, keys[kind], clean, embeddingsKeys[kind]);
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: reply.attempts, dedupe_key: reply.dedupeKey })}::jsonb)`);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
       } catch (e) {
+        lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
+        lastDedupeKey = (e as { dedupeKey?: string })?.dedupeKey ?? null;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: lastAttempts, dedupe_key: lastDedupeKey })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
@@ -1008,6 +1033,7 @@ export class AiService {
     // ai_calls trace on success and on the exhausted failure (the audit row is the record;
     // no prompt outbox is kept while keep_text=false).
     let lastAttempts = 0;
+    let lastDedupeKey: string | null = null;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
@@ -1029,7 +1055,7 @@ export class AiService {
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         this.breaker.set(kind, { failures: 0, opened_at: null });
         lastAttempts = reply.attempts;
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: reply.attempts, ...(attempted > 1 ? { routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` } : {}) })}::jsonb)`);
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: reply.attempts, dedupe_key: reply.dedupeKey, ...(attempted > 1 ? { routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` } : {}) })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
         // Every number cited (AI-02.02): while citation enforcement is on, a narrative number with
         // no cited value behind it blocks the answer instead of reaching the user.
@@ -1056,10 +1082,11 @@ export class AiService {
         const failures = prev.failures + 1;
         this.breaker.set(kind, { failures, opened_at: failures >= 5 ? Date.now() : prev.opened_at });
         lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
+        lastDedupeKey = (e as { dedupeKey?: string })?.dedupeKey ?? null;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: lastAttempts })}::jsonb)`);
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: lastAttempts, dedupe_key: lastDedupeKey })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });

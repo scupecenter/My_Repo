@@ -1,11 +1,11 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callEmbeddings, callModel, checkAiEndpoint, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
+import { callEmbeddings, callModel, checkAiEndpoint, dedupeHeaders, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
 import { resolvePinnedUrl, retryAfterOf } from '../src/integrations/pinned-https';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
-  discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken,
+  discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken, vertexTarget,
 } from '../src/ai/ai-providers';
 
 /**
@@ -398,5 +398,55 @@ describe('endpoint pinning and bounded retry (item 21)', () => {
     await expect(checkAiEndpoint('local', 'http://8.8.8.8/v1')).resolves.toBe('not a private address');
     await expect(checkAiEndpoint('local', 'http://127.0.0.1:11434/v1')).resolves.toBeNull();
     await expect(checkAiEndpoint('external', 'https://user:pass@8.8.8.8/v1')).resolves.toBe('no credentials in the URL');
+  });
+
+  it('SSRF negatives: metadata and private targets never pass the external rule', async () => {
+    await expect(checkAiEndpoint('external', 'https://169.254.169.254/latest/meta-data')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('external', 'https://10.0.0.5/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('external', 'https://[::1]/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('local', 'http://169.254.169.254/latest/meta-data')).resolves.toBe('not a private address');
+    await expect(checkAiEndpoint('local', 'http://[fe80::1]/v1')).resolves.toBe('not a private address');
+    await expect(checkAiEndpoint('local', 'http://0.0.0.0/v1')).resolves.toBe('not a private address');
+    await expect(checkAiEndpoint('local', 'http://192.168.1.50:11434/v1')).resolves.toBeNull();
+    await expect(checkAiEndpoint('local', 'http://[fd00::1]:11434/v1')).resolves.toBeNull();
+    await expect(resolvePinnedUrl('https://0.0.0.0/v1', { schemes: ['https'], address: 'public' })).resolves.toEqual({ error: 'address not allowed' });
+    // A steerable Vertex location/project never builds a host for the bearer token.
+    expect(vertexTarget({ endpoint_url: 'https://aiplatform.googleapis.com/v1/projects/p1/locations/evil.com' })).toBeNull();
+    expect(vertexTarget({ endpoint_url: 'https://us-central1-aiplatform.googleapis.com', vertex_project: 'p1', vertex_location: 'us-central1' })?.base)
+      .toBe('https://us-central1-aiplatform.googleapis.com/v1/projects/p1/locations/us-central1');
+  });
+
+  it('dedupe: one idempotency key per logical call, unchanged across its retries', async () => {
+    let n = 0;
+    const seen = await fakeProvider(() => {
+      n += 1;
+      return n === 1 ? new Response('busy', { status: 503 }) : sseRes(['{"choices":[{"delta":{"content":"hi"}}]}', '[DONE]']);
+    });
+    const reply = await callModel('local', cfg({ style: 'openai_compatible' }), 'm1', 'sk-fake', 'hello');
+    expect(reply.attempts).toBe(2);
+    expect(seen.length).toBe(2);
+    const keys = seen.map((s) => s.init.headers['idempotency-key']);
+    expect(keys[0]).toBe(reply.dedupeKey);
+    expect(keys[1]).toBe(reply.dedupeKey);
+    // A second logical call mints a fresh key; signed/Google-native styles carry none.
+    const seen2 = await fakeProvider(() => sseRes(['{"choices":[{"delta":{"content":"yo"}}]}', '[DONE]']));
+    const reply2 = await callModel('local', cfg({ style: 'openai_compatible' }), 'm1', 'sk-fake', 'hello again');
+    expect(reply2.dedupeKey).not.toBe(reply.dedupeKey);
+    expect(seen2[0]!.init.headers['idempotency-key']).toBe(reply2.dedupeKey);
+    expect(dedupeHeaders('bedrock', 'k')).toEqual({});
+    expect(dedupeHeaders('vertex', 'k')).toEqual({});
+    expect(dedupeHeaders('gemini', 'k')).toEqual({});
+    expect(dedupeHeaders('anthropic', 'k')).toEqual({ 'idempotency-key': 'k' });
+  });
+
+  it('embeddings retries carry the same dedupe key and report it for the delivery log', async () => {
+    let n = 0;
+    const seen = await fakeProvider(() => {
+      n += 1;
+      return n === 1 ? new Response('busy', { status: 502 }) : jsonRes({ data: [{ embedding: [0.1, 0.2] }] });
+    });
+    const reply = await callEmbeddings('local', cfg({ style: 'openai_compatible', embeddings_model: 'e1' }), 'e1', 'sk-fake', 'ping');
+    expect(reply.attempts).toBe(2);
+    expect(seen.map((s) => s.init.headers['idempotency-key'])).toEqual([reply.dedupeKey, reply.dedupeKey]);
   });
 });

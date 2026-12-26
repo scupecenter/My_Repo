@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 import {
@@ -220,7 +221,19 @@ export function redactText(text: string, redact: string[]): string {
   return out;
 }
 
-export interface AiReply { text: string; requestBytes: number; responseBytes: number; attempts: number }
+export interface AiReply { text: string; requestBytes: number; responseBytes: number; attempts: number; dedupeKey: string }
+
+/** Dedupe for one logical provider call (item 21): a fresh idempotency key per call, minted once
+ * before the bounded-retry loop and carried unchanged by every attempt, so a provider that honours
+ * Idempotency-Key can collapse a retried delivery into the first one instead of billing a second
+ * generation. Styles whose wire contract is signed (Bedrock SigV4) or Google-native (Vertex/Gemini)
+ * do not carry it: an unsigned extra header could break signature verification, and their retry
+ * safety already rests on the emitted-token guard. The key is not a secret; the service stamps it
+ * into the ai_calls delivery trace so a delivery can be matched to the provider's own log. */
+const DEDUPE_STYLES: ReadonlySet<AiProviderStyle> = new Set(["openai_compatible", "openrouter", "anthropic", "azure_openai"]);
+export function dedupeHeaders(style: AiProviderStyle, dedupeKey: string): Record<string, string> {
+  return DEDUPE_STYLES.has(style) ? { "idempotency-key": dedupeKey } : {};
+}
 
 /** The wire style of a provider (12411): the admin's explicit style wins, else the endpoint host
  * decides — Anthropic, Azure OpenAI, OpenRouter, native Gemini, AWS Bedrock and Google Vertex each
@@ -280,7 +293,7 @@ async function readStream(res: Readable, onToken: ((token: string) => void) | un
   return text;
 }
 
-export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number; attempts: number }
+export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number; attempts: number; dedupeKey: string }
 
 /**
  * One embeddings call against one provider (9735; 12411 shapes per style: compatible/OpenRouter
@@ -296,11 +309,13 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
     if (badEmb) throw new Error(`embeddings endpoint: ${badEmb}`);
   }
   const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms, pinnedOAuthFetch as typeof fetch, new Date(), embeddingsKey);
+  const dedupeKey = randomUUID();
+  const headers = { ...shape.headers, ...dedupeHeaders(shape.style, dedupeKey) };
   const started = Date.now();
   let responded = false;
   try {
     const { value, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
-      const stream = await requestPinned(kind, shape.method, shape.url, shape.headers, shape.body, remainingMs);
+      const stream = await requestPinned(kind, shape.method, shape.url, headers, shape.body, remainingMs);
       try {
         const text = await readPinnedText(stream, () => { responded = true; });
         const vector = embeddingsVector(shape.style, model, JSON.parse(text));
@@ -310,8 +325,9 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
         stream.destroy();
       }
     }, { emitted: () => responded });
-    return { vector: value.vector, requestBytes: Buffer.byteLength(shape.body), responseBytes: value.responseBytes, attempts };
+    return { vector: value.vector, requestBytes: Buffer.byteLength(shape.body), responseBytes: value.responseBytes, attempts, dedupeKey };
   } catch (e) {
+    if (e && typeof e === "object") (e as { dedupeKey?: string }).dedupeKey = dedupeKey;
     if (Date.now() - started >= p.timeout_ms && !(e instanceof AiHttpError)) throw new Error("timeout", { cause: e });
     throw e;
   }
@@ -351,6 +367,8 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "chat");
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = await resolveChatRequest(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, p.timeout_ms, pinnedOAuthFetch as typeof fetch);
+  const dedupeKey = randomUUID();
+  const headers = { ...shape.headers, ...dedupeHeaders(shape.style, dedupeKey) };
   const body = shape.body;
   // Generation-started guard for the retry policy: set on the first response byte or token,
   // whether or not the caller listens for tokens — most service calls pass no onToken, and a
@@ -361,7 +379,7 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   const started = Date.now();
   try {
     const { value: text, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
-      const stream = await requestPinned(kind, "POST", shape.url, shape.headers, body, remainingMs);
+      const stream = await requestPinned(kind, "POST", shape.url, headers, body, remainingMs);
       try {
         const text = (shape.stream
           ? await readStream(stream, onToken, markEmitted)
@@ -372,8 +390,9 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
         stream.destroy();
       }
     }, { emitted: () => emitted });
-    return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text), attempts };
+    return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text), attempts, dedupeKey };
   } catch (e) {
+    if (e && typeof e === "object") (e as { dedupeKey?: string }).dedupeKey = dedupeKey;
     if (Date.now() - started >= p.timeout_ms && !(e instanceof AiHttpError)) throw new Error("timeout", { cause: e });
     throw e;
   }
