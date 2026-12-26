@@ -20,6 +20,7 @@ const DOMAIN_OUT_OF_SCOPE = ["AI explains GIS results, it does not compute cover
 export class Design48DomainService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'domain', route: 'ai/design48/domain', items: DOMAIN_ITEMS,
       settingsKey: DOMAIN_SETTINGS_KEY, defaults: DOMAIN_DEFAULTS,
       operations: DOMAIN_OPS, outOfScope: DOMAIN_OUT_OF_SCOPE, run: runDomain,

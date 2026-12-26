@@ -19,6 +19,7 @@ const CONNECT_OUT_OF_SCOPE = ["inbound mail is untrusted data and never invokes 
 export class Design48ConnectService extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'connect', route: 'ai/design48/connect', items: CONNECT_ITEMS,
       settingsKey: CONNECT_SETTINGS_KEY, defaults: CONNECT_DEFAULTS,
       operations: CONNECT_OPS, outOfScope: CONNECT_OUT_OF_SCOPE, run: runConnect,

@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { login, withStepUp } from './helpers';
+import { pickSelect } from './select';
 
 // Registers: manual entry create -> submit (L1) -> approve (L2), and a Responsibility Matrix edit. EN/light and AR/dark (RTL, dark tokens).
 const CASES = [
-  { locale: 'en', theme: 'light', group: 'Registers', proc: 'Procurement', approved: 'Approved', matrix: 'Responsibility Matrix' },
-  { locale: 'ar', theme: 'dark', group: 'السجلات', proc: 'المشتريات', approved: 'معتمد', matrix: 'مصفوفة المسؤوليات' },
+  { locale: 'en', theme: 'light', group: 'PMO', proc: 'Procurement', approved: 'Approved', matrix: 'Responsibility Matrix' },
+  { locale: 'ar', theme: 'dark', group: 'السجلات التشغيلية (PMO)', proc: 'المشتريات', approved: 'معتمد', matrix: 'مصفوفة المسؤوليات' },
 ] as const;
 
 for (const c of CASES) {
@@ -25,8 +26,8 @@ for (const c of CASES) {
       await page.getByTestId('register-new').click();
       await page.getByTestId('reg-site-search').fill('TR101');
       await page.getByTestId('reg-site-opt-TR101').click();
-      await page.getByTestId('reg-field-scope').selectOption('CW');
-      await page.getByTestId('reg-field-delivery').selectOption('Outsourced');
+      await pickSelect(page, page.getByTestId('reg-field-scope'), 'CW');
+      await pickSelect(page, page.getByTestId('reg-field-delivery'), 'Outsourced');
       await page.getByTestId('reg-field-order_status').fill('Open');
       await page.getByTestId('reg-field-pr_no').fill('PR-2026-E2E');
       await page.getByTestId('reg-submit').click();
@@ -42,12 +43,12 @@ for (const c of CASES) {
     });
 
     test('dismantle: a closed part without its RN reference shows the server rule', async ({ page }) => {
-      await page.getByTestId('nav-dismantle').click();
+      // Dismantle has no independent register entry (it is a Site Hub sub-menu); its creation form is reached as ?record=new, as from the site tab
+      await page.goto('/registers/dismantle?record=new');
       await expect(page.getByTestId('page-register-dismantle')).toBeVisible();
-      await page.getByTestId('register-new').click();
       await page.getByTestId('reg-site-search').fill('WM103');
       await page.getByTestId('reg-site-opt-WM103').click();
-      await page.getByTestId('reg-record-type').selectOption('te');
+      await pickSelect(page, page.getByTestId('reg-record-type'), 'te');
       await page.getByTestId('reg-field-rfd_date').fill('2026-09-01');
       await page.getByTestId('reg-field-closed').check();
       await page.getByTestId('reg-save').click();

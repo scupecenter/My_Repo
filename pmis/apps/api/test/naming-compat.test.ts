@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readEnvWithFallback } from '../src/common/env-fallback';
-import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/settings/ui-identity.service';
+import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/platform/ui-identity.service';
 import {
   DEFAULT_DISPLAY_NAME,
   EPM_EXPANSION,
@@ -11,7 +11,7 @@ import {
   SYSTEM_HEADER_PREFIX,
   SYSTEM_IDENTIFIER,
   SYSTEM_STORAGE_PREFIX,
-} from '../src/settings/system-identifier';
+} from '../src/common/system-identifier';
 
 /**
  * Upgrade compatibility of the one identifier family: the code identifier is
@@ -32,7 +32,7 @@ describe('identifier family upgrade compatibility', () => {
     expect(DEFAULT_DISPLAY_NAME).toBe('Sham EPM');
     expect(EPM_EXPANSION).toBe('Enterprise Project Management (EPM)');
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
-      .toBe(read('apps/api/src/settings/system-identifier.ts'));
+      .toBe(read('apps/api/src/common/system-identifier.ts'));
   });
 
   it('environment reads the canonical name first and the alternate name on upgrade', () => {
@@ -60,8 +60,10 @@ describe('identifier family upgrade compatibility', () => {
   });
 
   it('the visible design list carries sapphire and an upgraded value reads as the same design', () => {
-    expect(UI_BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']);
+    expect(UI_BRANDS).toEqual(['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']);
     expect(normalizeUiBrand('sham')).toBe('sapphire');
+    expect(normalizeUiBrand('primer')).toBe('carbon');
+    expect(uiBrandInput.parse('primer')).toBe('carbon');
     expect(normalizeUiBrand('sapphire')).toBe('sapphire');
     expect(normalizeUiBrand('neon')).toBeNull();
     expect(uiBrandInput.parse('sham')).toBe('sapphire');
@@ -79,5 +81,10 @@ describe('identifier family upgrade compatibility', () => {
     const registry = read('docs/reference/migration-reservations.md');
     expect(registry).toContain('| 9730 | product_name_default |');
     expect(registry).toContain('| 9731 | ui_brand_sapphire |');
+    const carbon = read('db/sql/9982_ui_brand_carbon.sql');
+    expect(read('apps/api/prisma/migrations/9982_ui_brand_carbon/migration.sql')).toBe(carbon);
+    expect(carbon).toContain("SET ui_brand = 'carbon'");
+    expect(carbon).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']");
+    expect(registry).toContain('| 9982 | ui_brand_carbon |');
   });
 });

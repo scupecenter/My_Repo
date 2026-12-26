@@ -1,4 +1,4 @@
-## تنبيهات المتأخر لتاريخ الاستحقاق (m048)
+## Overdue alerts for a due date (m048)
 
-### إضافة
-- تنبيه التاريخ (date_approaching) يقبل الآن معامل `overdue_days` اختيارياً: يُشعر أيضاً بالسجلات التي مضى تاريخها حتى هذا العدد من الأيام، مرة واحدة لكل سجل وتاريخ. القيمة الافتراضية 0 دون تغيير للقواعد المحفوظة. يصلح لتأخر مخرجات سجل المخرجات (due_date).
+### Added
+- The date alert (date_approaching) now accepts an optional `overdue_days` parameter: it also notifies about records whose date passed up to this many days ago, once per record and date. The default value is 0 with no change to saved rules. It suits overdue outputs-register deliverables (due_date).

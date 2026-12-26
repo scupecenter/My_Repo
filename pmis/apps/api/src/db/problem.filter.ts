@@ -2,11 +2,9 @@ import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger, Optional 
 import { Prisma } from '../generated/prisma/client';
 import type { Request, Response } from 'express';
 import { mapDbError } from '../common/db-errors';
-import { ProblemException, problemTitle, ErrorCode } from '../common/problem';
+import { PROBLEM_BASE, ProblemException, problemTitle, ErrorCode } from '../common/problem';
 import { redactPathForLog, redactString } from '../common/redact';
 import { SyslogService } from './syslog.service';
-
-const PROBLEM_BASE = 'https://pmis.aljeel.internal/problems/';
 
 interface BodyParserError { status?: number; statusCode?: number; type?: string }
 
@@ -66,7 +64,18 @@ export class ProblemFilter implements ExceptionFilter {
   private fromHttp(e: HttpException): ProblemException {
     const status = e.getStatus();
     if (status === 404) return new ProblemException(404, 'not_found', { detail: 'No such route.' });
-    if (status === 405) return new ProblemException(404, 'not_found', { detail: 'No such route.' });
+    if (status === 405) {
+      // RFC 9110 §15.5.6: a 405 carries Allow. Routing 405s are answered
+      // earlier, with the registered methods, by the method-not-allowed
+      // middleware in app.factory; a manually thrown one keeps whatever
+      // Allow its response declared.
+      const response = e.getResponse();
+      const declared = typeof response === 'object' && response !== null
+        ? (response as Record<string, unknown>).allow ?? (response as Record<string, unknown>).Allow
+        : undefined;
+      const headers = typeof declared === 'string' && declared.length > 0 ? { Allow: declared } : undefined;
+      return new ProblemException(405, 'method_not_allowed', { detail: 'The route exists, but not for this method.', headers });
+    }
     if (status === 400) return new ProblemException(400, 'validation_failed', { detail: 'The request is not valid.' });
     if (status === 401) return new ProblemException(401, 'unauthenticated', {});
     if (status === 403) return new ProblemException(403, 'action_forbidden', {});

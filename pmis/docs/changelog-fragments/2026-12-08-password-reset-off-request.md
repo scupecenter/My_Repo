@@ -1,3 +1,3 @@
-## 2026-12-08: طلب استعادة كلمة المرور: البحث والبريد بعد الرد
-**إصلاح أمني**
-- كان البحث عن الحساب وإدراج رسالة الاستعادة في الطابور يتمان داخل الطلب نفسه، فيختلف زمن الرد بين حساب موجود وغير موجود ويكشف وجود الحساب. أصبح الرد يخرج أولًا بالشكل نفسه، ويجري البحث وإدراج الرسالة في الطابور خارج مسار الطلب. لا تغيير في الرد ولا في الحدود ولا جدول جديد.
+## 2026-12-08: Password recovery request: lookup and email after the response
+**Security fix**
+- The account lookup and queueing of the recovery message used to happen inside the request itself, so the response time differed between an existing and a non-existing account and revealed the account's existence. Now the response goes out first in the same shape, and the lookup and message queueing happen outside the request path. No change to the response or the limits, and no new table.

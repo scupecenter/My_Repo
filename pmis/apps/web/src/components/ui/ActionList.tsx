@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-/** Adapted Primer foundation: the one action list (Primer ActionList). Rows are real buttons
+/** Adapted Carbon foundation: the one action list (Carbon ActionList). Rows are real buttons
  *  or links with an optional leading/trailing visual and a description line; groups carry a
  *  heading and dividers separate sections. Menus, navigation and pickers compose this instead
  *  of inventing row markup. Choosing a row only calls the caller's handler or follows its href;

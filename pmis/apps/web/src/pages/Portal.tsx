@@ -3,13 +3,11 @@ import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
+import { useRegions } from '@/api/sites';
 import { useLogout } from '@/api/hooks';
-import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
+import type { CountedPage, Me, SiteListItem } from '@/api/types';
+import { guestAssignment } from '@/lib/guestAssignment';
 
-/** The one assignment of a guest account (migration 0872): the role GUEST at level view with an end date. Staff never hold it (database guards), so its presence marks a guest. */
-export function guestAssignment(me: Me | undefined) {
-  return me?.assignments.find((a) => a.role.code === 'GUEST' && a.is_active_now !== false) ?? null;
-}
 
 type RegisterListItem = { register_key: string; name_en: string; name_ar?: string | null; record_count?: number };
 
@@ -27,14 +25,16 @@ export function Portal({ me }: { me: Me }) {
   const moduleKeys = a && a.module_keys !== 'all' ? a.module_keys : [];
   const until = a?.valid_to ? new Date(a.valid_to) : null;
   const dateFmt = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-LY' : 'en-GB', { dateStyle: 'long' });
-  const regions = useQuery({ queryKey: ['regions'], queryFn: () => api.get<{ items: Region[] }>('/regions') });
+  // The shared regions read (one query key, one shape): a second ['regions']
+  // query returning {items} poisoned the cache for the shell's ExportDialog.
+  const regions = useRegions();
   const sites = useQuery({
     queryKey: ['portal-sites', ...regionIds],
     queryFn: () => api.get<CountedPage<SiteListItem>>('/sites', { query: { limit: 6, ...(regionIds.length ? { region_id: regionIds } : {}) } }),
   });
   const registers = useQuery({ queryKey: ['portal-registers'], queryFn: () => api.get<{ items: RegisterListItem[] }>('/registers') });
   const regionName = (id: number) => {
-    const r = regions.data?.items.find((x) => Number(x.id) === id);
+    const r = regions.data?.find((x) => Number(x.id) === id);
     return r ? (i18n.language === 'ar' ? (r.name_ar ?? r.name_en) : r.name_en) : String(id);
   };
   const siteTotal = sites.data?.counts?.total ?? sites.data?.page.total ?? 0;

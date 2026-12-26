@@ -1,10 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "summarize.mjs"
+    "summarize.mjs",
+    "architecture/generate-diagrams.mjs"
   ],
   "project": [
-    "*.mjs"
+    "*.mjs",
+    "architecture/*.mjs"
   ],
   "workspaces": {
     "../../apps/api": {

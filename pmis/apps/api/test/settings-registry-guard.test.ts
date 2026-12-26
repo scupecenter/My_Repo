@@ -10,7 +10,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { settingsChangedDedupe, settingsChangedSubject } from "../src/settings/settings-changed";
+import { settingsChangedDedupe, settingsChangedSubject } from "../src/platform/settings-changed";
 
 /** Keys seeded before the guard whose screen is still owed (audit debt, 2026-12-12). */
 const NO_SCREEN_EXEMPT = new Set([
@@ -41,6 +41,21 @@ const BOOL_TRUE_EXEMPT = new Set([
   // Sales-readiness safety defaults (9962/9963): show the setup wizard until done and require a
   // fresh backup before a restore; they tighten safety, they do not switch a feature on.
   "sales.setup.show_wizard", "sales.backup.require_before_restore",
+  // Seeded true by 10301 before registration in 9989 (impact preview availability, on by default in the spec).
+  "reports.impact_preview_enabled",
+  // Safety sub-switches (97031/9704, items 118-129): require a backup before an
+  // update, restore it automatically when unhealthy, and require a ticket
+  // reference for break-glass. They tighten safety; their master switches
+  // (updater.mode=off, support.break_glass_enabled=false) default off.
+  "updater.require_backup", "updater.auto_rollback",
+  "support.break_glass_require_ticket_ref",
+  // Safety sub-switch (999686): a sensitive public target requires a passcode by default;
+  // it tightens the public surface, whose master switch share_links.public_enabled defaults false.
+  "share_links.passcode_required_sensitive",
+  // Safety sub-switches (999691): a rejection must carry a reason and sensitive
+  // gateway work routes to QA_ASSURANCE. They tighten the contractors/vendors
+  // gateway, whose master switch portal.enabled defaults false.
+  "portal.rejection_requires_reason", "portal.sensitive_requires_qa",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }

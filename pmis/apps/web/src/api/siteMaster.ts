@@ -9,6 +9,9 @@ export type SiteMasterRows = components['schemas']['SiteMasterRows'];
 
 /** Filters, sort and paging of the grid rows (contract 0.15.21, `GET /site-master/{menu}/rows`). Multi values are comma-separated. */
 export interface SiteMasterRowsQuery {
+  /** Project perspective (slice 2b): one authorized project; absent is the authorized general (PMO) perspective.
+   *  Part of the query object, so it is part of every rows cache key: switching project never shows another project's cached rows. */
+  project_id?: string;
   /** W8 item 5 (0.15.64): the search box: one token = contains on code and name; a pasted list = exact Site ID or Site Owner ID */
   q?: string;
   site_code?: string;
@@ -52,22 +55,45 @@ export type SiteMasterCellSource = components['schemas']['SiteMasterCellSource']
 export type SiteMasterSiteSources = components['schemas']['SiteMasterSiteSources'];
 
 /** Every Master cell of one site with its value and source (`GET /site-master/sites/{site_id}/sources`); asked per site when a cell is opened, cached. */
-export const useSiteMasterSiteSources = (siteId: string | null | undefined, menu?: string) =>
+export const useSiteMasterSiteSources = (siteId: string | null | undefined, menu?: string, projectId?: string) =>
   useQuery({
-    queryKey: ['site-master-sources', siteId, menu ?? 'master'],
+    // the project perspective is in the key: sources cached in one project are never served in another
+    queryKey: ['site-master-sources', siteId, menu ?? 'master', projectId ?? null],
     enabled: !!siteId,
     staleTime: 30_000,
-    queryFn: () => api.get<SiteMasterSiteSources>(`/site-master/sites/${siteId}/sources`, { query: menu ? { menu } : {} }),
+    queryFn: () => api.get<SiteMasterSiteSources>(`/site-master/sites/${siteId}/sources`, {
+      query: { ...(menu ? { menu } : {}), ...(projectId ? { project_id: projectId } : {}) },
+    }),
   });
 
-/** The app route that opens the source record of a cell, or null when there is none to open (a formula over many rows, a hidden value, not tracked). */
-export function siteMasterSourceHref(siteId: string, c: SiteMasterCellSource): string | null {
-  if (c.hidden) return null;
-  if (c.record_id && c.register_key) return `/registers/${c.register_key}?record=${c.record_id}`;
-  if (c.task_id) return `/sites/${siteId}?task=${c.task_id}&row=${c.task_id}`;
-  if (c.fed_by) return `/registers/${c.fed_by.register_key}?record=${c.fed_by.record_id}`;
-  if (c.kind === 'site' || c.kind === 'custom_field') return `/sites/${siteId}`;
-  return null;
+/** The source of one linked value in a rows page (the original record/task/site; see SiteMasterRows.sources). */
+type SiteMasterRowSource = NonNullable<SiteMasterRows['rows'][number]['sources']>[string];
+
+/**
+ * The app route that opens the ORIGINAL source of a cell, or null when there is none to open. Strict by kind:
+ * a register value opens only its own record, a task value only its own task, a site/custom value the site
+ * (or the record that fed it). A hidden or broken relation, a missing id, a formula and a not-tracked column
+ * open nothing - a broken relation is never redirected to another source.
+ */
+export function siteMasterSourceHref(siteId: string, c: SiteMasterCellSource | SiteMasterRowSource): string | null {
+  if ('hidden' in c && c.hidden) return null;
+  if ('broken' in c && c.broken) return null;
+  switch (c.kind) {
+    case 'register':
+      return c.record_id && c.register_key ? `/registers/${c.register_key}?record=${c.record_id}` : null;
+    case 'task':
+    case 'milestone':
+      return c.task_id ? `/sites/${siteId}?task=${c.task_id}&row=${c.task_id}` : null;
+    case 'site':
+      return 'fed_by' in c && c.fed_by ? `/registers/${c.fed_by.register_key}?record=${c.fed_by.record_id}` : `/sites/${siteId}`;
+    case 'custom_field':
+      return `/sites/${siteId}`;
+    case 'derived':
+      if (c.record_id && c.register_key) return `/registers/${c.register_key}?record=${c.record_id}`;
+      return c.task_id ? `/sites/${siteId}?task=${c.task_id}&row=${c.task_id}` : null;
+    default:
+      return null;
+  }
 }
 
 /** The Site Master menus a Master column may be in (the status columns are in every menu and cannot change). */
@@ -82,6 +108,38 @@ export const useSetSiteMasterColumnSections = () => {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['site-master-sections'] });
       void qc.invalidateQueries({ queryKey: ['site-master-rows'] });
+    },
+  });
+};
+
+/** One pending row of the Site Hub structure review queue (migration 9911, contract 0.15.12417). */
+export type SiteHubStructureReviewItem = components['schemas']['SiteHubStructureReviewItem'];
+
+/**
+ * The pending structure review queue (`GET /site-master/structure-review`): non-matching Master
+ * columns and orphan template assignments. Only a user who may edit the settings reads it; the
+ * section hides itself when the call is refused.
+ */
+export const useSiteHubStructureReview = () =>
+  useQuery({
+    queryKey: ['site-hub-structure-review'],
+    queryFn: () => api.get<{ items: SiteHubStructureReviewItem[] }>('/site-master/structure-review'),
+    retry: false,
+  });
+
+/**
+ * Decides one queue row (`POST /site-master/structure-review/{id}/decision`): accept_system
+ * returns the column to the system definition, keep_review leaves it in review. A note is
+ * mandatory; no value or assignment is deleted and nothing is regenerated.
+ */
+export const useDecideSiteHubStructureReview = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; decision: 'accept_system' | 'keep_review'; note: string }) =>
+      api.post<unknown>(`/site-master/structure-review/${v.id}/decision`, { body: { decision: v.decision, note: v.note } }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['site-hub-structure-review'] });
+      void qc.invalidateQueries({ queryKey: ['site-master-sections'] });
     },
   });
 };

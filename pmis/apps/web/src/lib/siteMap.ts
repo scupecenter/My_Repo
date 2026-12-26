@@ -206,7 +206,7 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
   ];
   return {
     animation: !ctx.reducedMotion,
-    textStyle: { fontFamily: 'Cairo, system-ui, sans-serif' },
+    textStyle: { fontFamily: 'IBM Plex Sans, IBM Plex Sans Arabic, system-ui, sans-serif' },
     tooltip: { trigger: 'item', formatter: (p: { data?: { tip?: string } }) => (p.data?.tip ? esc(p.data.tip).replace(/\n/g, '<br/>') : '') },
     geo: {
       map: 'libya', roam: true, scaleLimit: { min: 1, max: 16 }, aspectScale: 0.9, silent: true, layoutCenter: ['50%', '50%'], layoutSize: '95%',

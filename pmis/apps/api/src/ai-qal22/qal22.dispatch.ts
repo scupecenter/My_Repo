@@ -172,12 +172,12 @@ export function qal22Decide(kind: string, body: Body, settings: Record<string, u
         role: surface === 'panel' ? 'complementary' : 'dialog',
         realButtonNameStartsWithVisibleLabel: str(body, 'label'),
         ariaExpanded: true, ariaControls: true, focusManaged: true,
-        politeAnnouncementOnAnswerComplete: true, primerComponentsAndTokens: true };
+        politeAnnouncementOnAnswerComplete: true, carbonComponentsAndTokens: true };
     }
     case 'component':
       return { decision: 'single-shared-component', centre: str(body, 'centre'), channel: str(body, 'channel'),
         parts: ['header', 'contextual', 'panel', 'commands', 'restricted-floating'],
-        primerComponentsAndTokens: true, logicalCssProperties: true,
+        carbonComponentsAndTokens: true, logicalCssProperties: true,
         perCentreCopy: false, businessLogicInComponent: false, permissionLogicInComponent: false };
     case 'references':
       return { decision: 'pattern-reference-only', reference: str(body, 'reference'),

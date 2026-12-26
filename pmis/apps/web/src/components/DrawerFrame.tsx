@@ -180,7 +180,7 @@ export function DrawerFrame({
               },
             }}
           >
-            <div className="flex h-full flex-col">
+            <div className="flex h-full flex-col" style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', paddingInlineEnd: 'env(safe-area-inset-right)' }}>
               <div
                 className="flex items-center gap-1 border-b border-line px-3 py-1 text-sm"
                 data-testid="drawer-bar"
