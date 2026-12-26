@@ -1,0 +1,323 @@
+-- 999751_om_oss_energy: items 44 (OSS/NMS) + 48 (energy/fuel), carrier #4463,
+-- display/TCO read in #4462. Expand existing registers only: alarms land in
+-- om_noc_events (999724), tickets stay corrective_work_orders envelopes,
+-- asset truth is asset_lifecycle / warehouse_serials, fuel stock movement
+-- stays Warehouse (wh_movements), events go through automation_event_outbox
+-- alone, settings in settings_registry OFF by default, FORCE RLS door tables.
+-- One readings table serves item 18 telemetry too: do not create a second.
+-- OSS is a source of alarms/readings only, never the asset master; unmatched
+-- rows stay mapping_state='unmapped' for human mapping, never invented links.
+-- No auto sovereign/financial/custody effect: anomaly emits an Outbox
+-- proposal event only (can_execute=false, HITL confirms any CM ticket).
+-- Mirror: db/sql/999751_om_oss_energy.sql (byte-identical). Number tentative
+-- until allocator re-check at GitHub return (403 at authoring time).
+
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('om.oss_ingestion',
+   '{"enabled":false,"protocol":"rest_webhook","storm_window_minutes":15,"rate_limit_per_minute":600,"snmp_syslog_adapter":false,"auto_ticket_severities":["critical"]}'::jsonb,
+   'OSS/NMS ingestion (999751, item 44): REST/Webhook TMF642-style + JSON/CSV import; optional isolated SNMP Trap/Syslog adapter feeding the same om_noc_events payload. Off by default; sealed connector secret never displayed.',
+   now()),
+  ('om.energy_fuel',
+   '{"enabled":false,"fuel_anomaly_pct":20,"battery_low_pct":30,"specific_consumption_l_per_kwh":0.30,"require_warehouse_movement":true}'::jsonb,
+   'Energy/fuel (999751, item 48): telemetry + manual + invoice readings over Grid Power/Warehouse; fuel is a Warehouse movement linked to site/generator; OPEX/TCO counted once. Off by default.',
+   now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('om.oss_ingestion', 'registers', 'object',
+   '{"enabled":false,"protocol":"rest_webhook","storm_window_minutes":15,"rate_limit_per_minute":600,"snmp_syslog_adapter":false,"auto_ticket_severities":["critical"]}'::jsonb,
+   'admin_save_setting', '/admin/settings/registers',
+   'OSS/NMS ingestion (999751): enable switch, protocol, storm dedupe window, rate limit, optional SNMP/Syslog adapter, severities proposed for ticket.',
+   'om oss energy (999751)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","protocol","storm_window_minutes","rate_limit_per_minute","snmp_syslog_adapter","auto_ticket_severities"]}'::jsonb,
+   '{"control":"json","section":"registers/om-oss","label_en":"OSS/NMS ingestion","label_ar":"استقبال OSS/NMS","order":751}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/om/operations","en":"O&M operations board","ar":"لوحة تشغيل التشغيل والصيانة"}]'::jsonb),
+  ('om.energy_fuel', 'registers', 'object',
+   '{"enabled":false,"fuel_anomaly_pct":20,"battery_low_pct":30,"specific_consumption_l_per_kwh":0.30,"require_warehouse_movement":true}'::jsonb,
+   'admin_save_setting', '/admin/settings/registers',
+   'Energy/fuel (999751): enable switch, fuel/battery anomaly thresholds, reference specific consumption, Warehouse movement requirement.',
+   'om oss energy (999751)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","fuel_anomaly_pct","battery_low_pct","specific_consumption_l_per_kwh","require_warehouse_movement"]}'::jsonb,
+   '{"control":"json","section":"registers/om-energy","label_en":"Energy and fuel","label_ar":"الطاقة والوقود","order":752}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/om/operations","en":"O&M operations board","ar":"لوحة تشغيل التشغيل والصيانة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- Alarm envelope expansion (no parallel alarm table).
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS asset_id uuid;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS serial_id uuid;
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS source_system text
+  CHECK (source_system IS NULL OR source_system IN ('oss','nms','ems','manual','telemetry'));
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS dedupe_key text
+  CHECK (dedupe_key IS NULL OR char_length(dedupe_key) BETWEEN 1 AND 300);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS occurrence_count int NOT NULL DEFAULT 1
+  CHECK (occurrence_count >= 1);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS last_seen_at timestamptz(6);
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS mapping_state text NOT NULL DEFAULT 'mapped'
+  CHECK (mapping_state IN ('mapped','unmapped'));
+CREATE UNIQUE INDEX IF NOT EXISTS om_noc_events_dedupe_uidx
+  ON public.om_noc_events (dedupe_key) WHERE dedupe_key IS NOT NULL AND restored_at IS NULL;
+CREATE INDEX IF NOT EXISTS om_noc_events_unmapped_idx
+  ON public.om_noc_events (mapping_state, started_at) WHERE mapping_state = 'unmapped';
+
+-- Single time-series readings table (items 18 + 44 + 48).
+CREATE TABLE IF NOT EXISTS public.om_telemetry_readings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  dedupe_key text NOT NULL UNIQUE CHECK (char_length(dedupe_key) BETWEEN 1 AND 300),
+  region_id int NOT NULL,
+  project_id uuid,
+  site_id uuid,
+  asset_id uuid,
+  serial_id uuid,
+  metric_code text NOT NULL CHECK (metric_code ~ '^[a-z0-9_]{2,60}$'),
+  value numeric NOT NULL,
+  unit text NOT NULL CHECK (char_length(unit) BETWEEN 1 AND 20),
+  source_type text NOT NULL CHECK (source_type IN ('telemetry','manual','invoice','oss','nms','ems')),
+  wh_movement_id uuid,
+  recorded_at timestamptz(6) NOT NULL,
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  mapping_state text NOT NULL DEFAULT 'mapped' CHECK (mapping_state IN ('mapped','unmapped')),
+  CHECK (site_id IS NOT NULL OR asset_id IS NOT NULL OR serial_id IS NOT NULL
+         OR mapping_state = 'unmapped')
+);
+CREATE INDEX IF NOT EXISTS om_telemetry_scope_idx
+  ON public.om_telemetry_readings (region_id, metric_code, recorded_at);
+CREATE INDEX IF NOT EXISTS om_telemetry_asset_idx
+  ON public.om_telemetry_readings (asset_id, metric_code, recorded_at) WHERE asset_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS om_telemetry_site_idx
+  ON public.om_telemetry_readings (site_id, metric_code, recorded_at) WHERE site_id IS NOT NULL;
+
+-- Late-bound real FKs, RESTRICT: history is never cascade-deleted.
+DO $$ BEGIN
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_noc_events_asset_fk') THEN
+    ALTER TABLE public.om_noc_events ADD CONSTRAINT om_noc_events_asset_fk
+      FOREIGN KEY (asset_id) REFERENCES public.asset_lifecycle(id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.warehouse_serials') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_noc_events_serial_fk') THEN
+    ALTER TABLE public.om_noc_events ADD CONSTRAINT om_noc_events_serial_fk
+      FOREIGN KEY (serial_id) REFERENCES public.warehouse_serials(id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_telemetry_asset_fk') THEN
+    ALTER TABLE public.om_telemetry_readings ADD CONSTRAINT om_telemetry_asset_fk
+      FOREIGN KEY (asset_id) REFERENCES public.asset_lifecycle(id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.warehouse_serials') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_telemetry_serial_fk') THEN
+    ALTER TABLE public.om_telemetry_readings ADD CONSTRAINT om_telemetry_serial_fk
+      FOREIGN KEY (serial_id) REFERENCES public.warehouse_serials(id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.wh_movements') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_telemetry_wh_fk') THEN
+    ALTER TABLE public.om_telemetry_readings ADD CONSTRAINT om_telemetry_wh_fk
+      FOREIGN KEY (wh_movement_id) REFERENCES public.wh_movements(id) ON DELETE RESTRICT;
+  END IF;
+END $$;
+
+DO $$ BEGIN
+  ALTER TABLE public.om_telemetry_readings ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.om_telemetry_readings FORCE ROW LEVEL SECURITY;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                 AND tablename = 'om_telemetry_readings' AND policyname = 'om_telemetry_readings_door') THEN
+    CREATE POLICY om_telemetry_readings_door ON public.om_telemetry_readings
+      FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+  ALTER TABLE public.om_telemetry_readings OWNER TO pmis_definer;
+  REVOKE ALL ON public.om_telemetry_readings FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.om_telemetry_readings FROM pmis_app;
+  END IF;
+  GRANT SELECT, INSERT, UPDATE ON public.om_telemetry_readings TO pmis_definer;
+END $$;
+
+-- History guard: readings/alarms are evidence, never silently deleted.
+CREATE OR REPLACE FUNCTION public.om_oss_energy_no_delete() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'om oss/energy: % rows are operational evidence and cannot be deleted', TG_TABLE_NAME
+    USING ERRCODE = 'restrict_violation';
+END $$;
+DROP TRIGGER IF EXISTS om_telemetry_no_delete ON public.om_telemetry_readings;
+CREATE TRIGGER om_telemetry_no_delete BEFORE DELETE ON public.om_telemetry_readings
+  FOR EACH ROW EXECUTE FUNCTION public.om_oss_energy_no_delete();
+
+CREATE OR REPLACE FUNCTION public.om_oss_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  SELECT value INTO v FROM public.settings WHERE key = 'om.oss_ingestion';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
+    RETURN '{"enabled":false,"protocol":"rest_webhook","storm_window_minutes":15,"rate_limit_per_minute":600,"snmp_syslog_adapter":false,"auto_ticket_severities":["critical"]}'::jsonb;
+  END IF;
+  RETURN v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_energy_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  SELECT value INTO v FROM public.settings WHERE key = 'om.energy_fuel';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
+    RETURN '{"enabled":false,"fuel_anomaly_pct":20,"battery_low_pct":30,"specific_consumption_l_per_kwh":0.30,"require_warehouse_movement":true}'::jsonb;
+  END IF;
+  RETURN v;
+END $$;
+
+-- Item 44: one alarm storm = one om_noc_events row, occurrence_count grows,
+-- exactly one Outbox event (dedupe). Unmatched asset/site stays unmapped.
+CREATE OR REPLACE FUNCTION public.om_oss_alarm_ingest(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  s jsonb := public.om_oss_settings();
+  r public.om_noc_events%ROWTYPE;
+  v_dedupe text;
+  v_mapped boolean;
+  subj jsonb;
+BEGIN
+  PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'oss ingestion is switched off (om.oss_ingestion)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  v_dedupe := coalesce(nullif(p ->> 'dedupe_key', ''),
+    'oss:' || coalesce(p ->> 'source_system', 'oss') || ':' ||
+    coalesce(p ->> 'site_id', p ->> 'site_code', 'unmapped') || ':' ||
+    coalesce(p ->> 'alarm_code', 'alarm'));
+  v_mapped := nullif(p ->> 'site_id', '') IS NOT NULL OR nullif(p ->> 'asset_id', '') IS NOT NULL;
+  INSERT INTO public.om_noc_events
+    (source_ref, region_id, project_id, site_id, site_code, severity, alarm_code,
+     planned, started_at, restored_at, asset_id, serial_id, source_system,
+     dedupe_key, occurrence_count, last_seen_at, mapping_state)
+  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
+          nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
+          nullif(p ->> 'site_code', ''), coalesce(nullif(p ->> 'severity', ''), 'medium'),
+          nullif(p ->> 'alarm_code', ''), coalesce((p ->> 'planned')::boolean, false),
+          (p ->> 'started_at')::timestamptz, nullif(p ->> 'restored_at', '')::timestamptz,
+          nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
+          coalesce(nullif(p ->> 'source_system', ''), 'oss'), v_dedupe, 1,
+          (p ->> 'started_at')::timestamptz,
+          CASE WHEN v_mapped THEN 'mapped' ELSE 'unmapped' END)
+  ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL AND restored_at IS NULL
+  DO UPDATE SET occurrence_count = public.om_noc_events.occurrence_count + 1,
+                last_seen_at = GREATEST(public.om_noc_events.last_seen_at, EXCLUDED.last_seen_at),
+                severity = EXCLUDED.severity, updated_at = now()
+  RETURNING * INTO r;
+  subj := jsonb_build_object('noc_event_id', r.id, 'dedupe_key', v_dedupe,
+    'severity', r.severity, 'mapping_state', r.mapping_state,
+    'occurrence_count', r.occurrence_count, 'region_id', r.region_id,
+    'project_id', r.project_id, 'site_id', r.site_id, 'asset_id', r.asset_id,
+    'occurrence_key', 'om-oss:alarm:' || v_dedupe, 'can_execute', false);
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+  VALUES ('om-oss:alarm:' || v_dedupe, 'om_oss', 'alarm_ingested', subj,
+          public.automation_event_subject_key(subj, 'om-oss:alarm:' || v_dedupe))
+  ON CONFLICT (dedupe_key) DO NOTHING;
+  RETURN to_jsonb(r) || jsonb_build_object('can_execute', false);
+END $$;
+
+-- Items 44/48 (+18): one reading door. Fuel dispensing must link its
+-- Warehouse movement when the setting requires it (counted once in TCO).
+-- Anomaly = explained Outbox proposal only; no ticket/cost auto-created.
+CREATE OR REPLACE FUNCTION public.om_telemetry_reading_ingest(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  e jsonb := public.om_energy_settings();
+  r public.om_telemetry_readings%ROWTYPE;
+  v_anomaly text;
+  subj jsonb;
+BEGIN
+  PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF (p ->> 'metric_code') LIKE 'fuel_%'
+     AND coalesce((e ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'energy/fuel is switched off (om.energy_fuel)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF (p ->> 'metric_code') = 'fuel_dispensed_litres'
+     AND coalesce((e ->> 'require_warehouse_movement')::boolean, true)
+     AND nullif(p ->> 'wh_movement_id', '') IS NULL THEN
+    RAISE EXCEPTION 'om energy: fuel dispensing must link its Warehouse movement (counted once)'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO public.om_telemetry_readings
+    (dedupe_key, region_id, project_id, site_id, asset_id, serial_id,
+     metric_code, value, unit, source_type, wh_movement_id, recorded_at, mapping_state)
+  VALUES (p ->> 'dedupe_key', (p ->> 'region_id')::int,
+          nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
+          nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
+          p ->> 'metric_code', (p ->> 'value')::numeric, p ->> 'unit',
+          p ->> 'source_type', nullif(p ->> 'wh_movement_id', '')::uuid,
+          (p ->> 'recorded_at')::timestamptz,
+          CASE WHEN nullif(p ->> 'site_id', '') IS NULL
+                AND nullif(p ->> 'asset_id', '') IS NULL
+                AND nullif(p ->> 'serial_id', '') IS NULL
+               THEN 'unmapped' ELSE 'mapped' END)
+  ON CONFLICT (dedupe_key) DO UPDATE SET value = EXCLUDED.value
+  RETURNING * INTO r;
+  IF r.metric_code = 'battery_pct'
+     AND r.value < coalesce((e ->> 'battery_low_pct')::numeric, 30) THEN
+    v_anomaly := 'battery_low';
+  ELSIF r.metric_code = 'fuel_level_pct'
+     AND r.value < coalesce((e ->> 'fuel_anomaly_pct')::numeric, 20) THEN
+    v_anomaly := 'fuel_low';
+  END IF;
+  IF v_anomaly IS NOT NULL THEN
+    subj := jsonb_build_object('reading_id', r.id, 'metric_code', r.metric_code,
+      'value', r.value, 'unit', r.unit, 'anomaly', v_anomaly,
+      'region_id', r.region_id, 'site_id', r.site_id, 'asset_id', r.asset_id,
+      'proposed_work_type', 'CM',
+      'occurrence_key', 'om-energy:anomaly:' || r.dedupe_key, 'can_execute', false);
+    INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+    VALUES ('om-energy:anomaly:' || r.dedupe_key, 'om_energy', 'reading_anomaly', subj,
+            public.automation_event_subject_key(subj, 'om-energy:anomaly:' || r.dedupe_key))
+    ON CONFLICT (dedupe_key) DO NOTHING;
+  END IF;
+  RETURN to_jsonb(r) || jsonb_build_object('anomaly', v_anomaly, 'can_execute', false);
+END $$;
+
+-- Item 48 display/TCO read for #4462: one aggregation over the one readings
+-- table; specific consumption = litres dispensed / kWh generated.
+CREATE OR REPLACE FUNCTION public.om_energy_summary(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v text := nullif(current_setting('app.region_ids', true), '');
+BEGIN
+  PERFORM public.om_ops_guard(nullif(p ->> 'region_id', '')::int, 'view', false);
+  RETURN jsonb_build_object('can_execute', false, 'rows', coalesce((
+    SELECT jsonb_agg(x) FROM (
+      SELECT site_id, asset_id,
+        sum(value) FILTER (WHERE metric_code = 'fuel_dispensed_litres') AS fuel_litres,
+        sum(value) FILTER (WHERE metric_code = 'energy_kwh') AS energy_kwh,
+        CASE WHEN sum(value) FILTER (WHERE metric_code = 'energy_kwh') > 0
+             THEN sum(value) FILTER (WHERE metric_code = 'fuel_dispensed_litres')
+                  / sum(value) FILTER (WHERE metric_code = 'energy_kwh') END
+          AS specific_consumption_l_per_kwh,
+        count(*) AS readings
+      FROM public.om_telemetry_readings
+      WHERE recorded_at >= coalesce(nullif(p ->> 'from', '')::timestamptz, now() - interval '30 days')
+        AND (v IS NULL OR v = '*' OR region_id::text = ANY (string_to_array(v, ',')))
+        AND (nullif(p ->> 'site_id', '') IS NULL OR site_id = (p ->> 'site_id')::uuid)
+      GROUP BY site_id, asset_id) x), '[]'::jsonb));
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'om_oss_settings()', 'om_energy_settings()', 'om_oss_alarm_ingest(jsonb)',
+    'om_telemetry_reading_ingest(jsonb)', 'om_energy_summary(jsonb)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('om_oss_energy_applied', 'workflow', NULL,
+        jsonb_build_object('migration', 999751, 'items', jsonb_build_array(44, 48),
+          'can_execute', false,
+          'note', 'OSS/NMS + energy/fuel over om_noc_events/Telemetry/Warehouse/Grid Power; off by default.'),
+        'Items 44/48 (999751): alarm dedupe + unmapped queue, one readings table, fuel Warehouse link, anomaly Outbox proposal only.');

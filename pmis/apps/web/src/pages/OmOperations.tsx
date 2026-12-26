@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
-  useOmBoard, useOmFault, useOmOncallAck, useOmPmGenerate, useOmSlaSweep, useOmTransition,
+  useOmBoard, useOmEnergySummary, useOmFault, useOmOncallAck, useOmPermitsBoard,
+  useOmPmGenerate, useOmSlaSweep, useOmTransition,
 } from "@/api/omOperations";
 
 /**
@@ -16,6 +17,8 @@ export function OmOperations() {
   const sweep = useOmSlaSweep();
   const generate = useOmPmGenerate();
   const ack = useOmOncallAck();
+  const energy = useOmEnergySummary();
+  const permits = useOmPermitsBoard();
   const [title, setTitle] = useState("");
   const [regionId, setRegionId] = useState("");
   const [priority, setPriority] = useState("P2");
@@ -112,6 +115,40 @@ export function OmOperations() {
       <section aria-label="Runbooks">
         <h2>Runbooks ({d.runbooks.length})</h2>
         <ul>{d.runbooks.map((r) => <li key={r.id}>{r.code} v{r.version} — {r.title_en}</li>)}</ul>
+      </section>
+
+      <section aria-label="Energy and fuel">
+        <h2>Energy / fuel (OSS + telemetry)</h2>
+        {energy.isLoading && <p>Loading energy summary…</p>}
+        {energy.isError && <p>Energy summary is not available for your scope.</p>}
+        <ul>
+          {(energy.data?.rows ?? []).map((r, i) => (
+            <li key={i}>Site {r.site_id ?? "unmapped"}: fuel {r.fuel_litres ?? "—"} L,
+              energy {r.energy_kwh ?? "—"} kWh, specific consumption{" "}
+              {r.specific_consumption_l_per_kwh ?? "—"} L/kWh ({r.readings} readings)</li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-label="Permits PTW windows">
+        <h2>Leases / permits, PTW-LOTO, maintenance windows</h2>
+        {permits.isLoading && <p>Loading permits board…</p>}
+        {permits.isError && <p>Permits board is not available for your scope.</p>}
+        <p>Obligations: {(permits.data?.obligations ?? []).length} · PTW:{" "}
+          {(permits.data?.ptw ?? []).length} · Windows: {(permits.data?.windows ?? []).length}</p>
+        <ul>
+          {(permits.data?.obligations ?? []).map((o) => (
+            <li key={o.id}>{o.kind} site {o.site_id}: {o.status}, valid to {o.valid_to ?? "open"}
+              {o.mandatory ? " (mandatory)" : ""}</li>
+          ))}
+          {(permits.data?.ptw ?? []).map((p) => (
+            <li key={p.id}>PTW site {p.site_id}: {p.status}{p.requires_loto ? ", LOTO" : ""}</li>
+          ))}
+          {(permits.data?.windows ?? []).map((w) => (
+            <li key={w.id}>Window {w.scope_kind}: {w.starts_at} → {w.ends_at}
+              {w.freeze ? " (change freeze)" : ""}, {w.status}</li>
+          ))}
+        </ul>
       </section>
     </main>
   );

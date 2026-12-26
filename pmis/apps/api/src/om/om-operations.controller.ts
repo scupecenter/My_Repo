@@ -1,12 +1,18 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { OmOperationsService } from "./om-operations.service";
+import { OmOssEnergyService } from "./om-oss-energy.service";
+import { OmPermitsService } from "./om-permits.service";
 
 /** O&M operations (migration 999724, carrier 5/8) over corrective_work_orders; no parallel register. */
 @Controller("om/operations")
 export class OmOperationsController {
-  constructor(private readonly svc: OmOperationsService) {}
+  constructor(
+    private readonly svc: OmOperationsService,
+    private readonly ossEnergy: OmOssEnergyService,
+    private readonly permits: OmPermitsService,
+  ) {}
 
   @Get("board")
   board(@Auth() auth: AuthContext) { return this.svc.board(auth); }
@@ -42,4 +48,42 @@ export class OmOperationsController {
 
   @Post("skills")
   saveSkill(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveSkill(auth, body); }
+
+  @Post("oss-alarms")
+  ingestOssAlarm(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.ossEnergy.ingestOssAlarm(auth, body);
+  }
+
+  @Post("telemetry-readings")
+  ingestReading(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.ossEnergy.ingestReading(auth, body);
+  }
+
+  @Get("energy-summary")
+  energySummary(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.ossEnergy.energySummary(auth, query);
+  }
+
+  @Get("permits-board")
+  permitsBoard(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.permits.board(auth, query);
+  }
+
+  @Post("permits")
+  savePermit(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.permits.savePermit(auth, body);
+  }
+
+  @Post("permits/expiry-sweep")
+  permitsExpirySweep(@Auth() auth: AuthContext) { return this.permits.expirySweep(auth); }
+
+  @Post("ptw")
+  savePtw(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.permits.savePtw(auth, body);
+  }
+
+  @Post("windows")
+  saveWindow(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.permits.saveWindow(auth, body);
+  }
 }

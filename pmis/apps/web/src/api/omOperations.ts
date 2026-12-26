@@ -44,3 +44,33 @@ export const useOmPmGenerate = () => useOmMutation<string>(
   (id) => api.post(`/om/operations/pm-plans/${id}/generate`, { body: {} }));
 export const useOmOncallAck = () => useOmMutation<string>(
   (id) => api.post(`/om/operations/oncall-shifts/${id}/ack`, { body: {} }));
+
+/** Items 44/48/43/49/50 (999751/999752): OSS/telemetry/energy + permits/PTW/windows. */
+export interface OmEnergyRow {
+  site_id: string | null; asset_id: string | null;
+  fuel_litres: number | null; energy_kwh: number | null;
+  specific_consumption_l_per_kwh: number | null; readings: number;
+}
+export interface OmPermitsBoard {
+  can_execute: false;
+  settings: Record<string, { enabled?: boolean }>;
+  obligations: { id: string; kind: string; site_id: string; valid_to: string | null; status: string; mandatory: boolean }[];
+  ptw: { id: string; site_id: string; status: string; requires_loto: boolean; ttl_expires_at: string | null }[];
+  windows: { id: string; scope_kind: string; starts_at: string; ends_at: string; freeze: boolean; status: string }[];
+}
+export const useOmEnergySummary = () =>
+  useQuery({ queryKey: ["om-energy-summary"],
+    queryFn: () => api.get<{ can_execute: false; rows: OmEnergyRow[] }>("/om/operations/energy-summary") });
+export const useOmPermitsBoard = () =>
+  useQuery({ queryKey: ["om-permits-board"],
+    queryFn: () => api.get<OmPermitsBoard>("/om/operations/permits-board") });
+export const useOmOssAlarm = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/oss-alarms", { body }));
+export const useOmTelemetryReading = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/telemetry-readings", { body }));
+export const useOmPermit = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/permits", { body }));
+export const useOmPtw = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/ptw", { body }));
+export const useOmWindow = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/windows", { body }));
