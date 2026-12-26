@@ -17,6 +17,10 @@ DO $$ BEGIN
     ALTER TABLE public.dashboard_share_links ADD CONSTRAINT dashboard_share_links_audience_chk
       CHECK (audience IN ('internal', 'customer', 'regulator'));
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dashboard_share_links_external_party_fk') THEN
+    ALTER TABLE public.dashboard_share_links ADD CONSTRAINT dashboard_share_links_external_party_fk
+      FOREIGN KEY (external_party_id) REFERENCES public.external_parties(id) ON DELETE RESTRICT;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'dashboard_share_links_portal_chk') THEN
     ALTER TABLE public.dashboard_share_links ADD CONSTRAINT dashboard_share_links_portal_chk
       CHECK (audience = 'internal' OR (is_public AND project_id IS NOT NULL AND external_party_id IS NOT NULL
