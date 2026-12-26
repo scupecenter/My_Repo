@@ -72,11 +72,4 @@ export const printQrLabels = (items: { entity_type: QrEntityType; entity_id: str
 export const resolveQrLabel = (token: string, project_id: string | null, source: 'web' | 'mobile' | 'offline' = 'web') =>
   api.post<QrResolveResult>('/qr-labels/resolve', { body: { token, project_id, source } });
 
-const TOKEN_RE = /^[0-9a-f]{64}$/;
-/** Read a scanned value: a /qr/<token> address or a bare token; anything else is null. */
-export function scanTarget(value: string): { token: string } | null {
-  const v = value.trim();
-  if (TOKEN_RE.test(v)) return { token: v };
-  const m = v.match(/\/qr\/([0-9a-f]{64})(?:[?#].*)?$/);
-  return m ? { token: m[1]! } : null;
-}
+export { scanTarget } from '../../../../packages/contracts/src/shared/qr-labels.rules';

@@ -1,73 +1,84 @@
--- 999720_om_steering_authority: O&M carrier 1 of 8 -- O&M steering/authority governance.
+-- 999720_om_steering_authority: O&M carrier 1 of 8 -- O&M governance unified.
 -- Mirror: db/sql/999720_om_steering_authority.sql (byte-identical; check-mirrors.sh enforces it).
--- Built only over existing identities (projects.project_id fixed, steering_committees,
--- pmo_contracts, external_parties customer/vendor, warehouse_serials, sites,
--- register_records); no parallel register, engine or identity. Settings key
--- om.governance ships OFF; activation only from Settings. New tables are FORCE RLS
--- with definer-only access (same pattern as 12340), so the platform RLS sweeps
--- (9997 policy / 9998 definer) stay final. Additive, SAFE TO REPEAT.
-
-CREATE TABLE IF NOT EXISTS om_governance_decisions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id uuid NOT NULL REFERENCES projects (id) ON DELETE RESTRICT ON UPDATE CASCADE,
-  committee_id uuid REFERENCES steering_committees (id) ON DELETE RESTRICT ON UPDATE CASCADE,
-  contract_id uuid REFERENCES pmo_contracts (id) ON DELETE RESTRICT ON UPDATE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('pac','fac','dlp_extension','retention_release','capex_approval','om_contract_award','waiver')),
-  authority_level text NOT NULL CHECK (authority_level IN ('pmo','steering','customer')),
-  amount numeric CHECK (amount IS NULL OR amount >= 0),
-  currency text CHECK (currency IS NULL OR currency ~ '^[A-Z]{3}$'),
-  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','submitted','approved','rejected','approved_with_conditions')),
-  evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
-  requested_by uuid REFERENCES users (id) ON UPDATE CASCADE,
-  decided_by uuid REFERENCES users (id) ON UPDATE CASCADE,
-  decided_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (status NOT IN ('approved','rejected','approved_with_conditions') OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)),
-  CHECK (requested_by IS NULL OR decided_by IS NULL OR requested_by <> decided_by)
-);
-CREATE INDEX IF NOT EXISTS om_governance_decisions_project ON om_governance_decisions (project_id, status, kind);
-
-DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['om_governance_decisions'] LOOP
-    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_read', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-      EXECUTE format('CREATE POLICY %I ON %I FOR SELECT TO pmis_definer, pmis_reset_owner USING (true)', t || '_read', t);
-    ELSE
-      EXECUTE format('CREATE POLICY %I ON %I FOR SELECT TO pmis_definer USING (true)', t || '_read', t);
-    END IF;
-    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON %I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON %I FOR ALL TO %s USING (app_is_seeding()) WITH CHECK (app_is_seeding())', t,
-      (SELECT string_agg(quote_ident(r), ', ') FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r JOIN pg_roles ON rolname = r));
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO pmis_definer', t);
-    EXECUTE format('REVOKE ALL ON %I FROM PUBLIC', t);
-  END LOOP;
-END $$;
+-- No O&M decision table and no parallel authority resolver: PAC/FAC/DLP/
+-- retention/capex/award/waiver proposals enter steering_* (12340) through
+-- steering_route_proposal and resolve through governance.authority_matrix
+-- (12705) / steering_authority_resolve (999990). Customer acceptance is
+-- evidence on the steering submission, never a second decision record.
+-- om.governance is an OFF-by-default activation switch only. Additive and
+-- SAFE TO REPEAT; existing authority rows and enabled state are preserved.
 
 SELECT set_config('app.region_ids', '*', true);
-DO $$ BEGIN
+DO $$
+DECLARE
+  om_rows jsonb := '[
+    {"kind":"pac","approver_roles":["chair"],"recommender_roles":["pmo_secretary"],"notify_roles":["sponsor","pmo_secretary"],"max_amount":null,"currency":null,"max_schedule_days":null,"tolerance_pct":0,"always_committee":true},
+    {"kind":"fac","approver_roles":["chair"],"recommender_roles":["pmo_secretary"],"notify_roles":["sponsor","pmo_secretary"],"max_amount":null,"currency":null,"max_schedule_days":null,"tolerance_pct":0,"always_committee":true},
+    {"kind":"dlp_extension","approver_roles":["pmo_manager"],"recommender_roles":["pmo_secretary"],"notify_roles":["sponsor","pmo_secretary"],"max_amount":null,"currency":null,"max_schedule_days":14,"tolerance_pct":0,"always_committee":false},
+    {"kind":"retention_release","approver_roles":["chair"],"recommender_roles":["pmo_secretary"],"notify_roles":["sponsor","pmo_secretary"],"max_amount":null,"currency":null,"max_schedule_days":null,"tolerance_pct":0,"always_committee":true},
+    {"kind":"capex_approval","approver_roles":["pmo_manager"],"recommender_roles":["pmo_secretary"],"notify_roles":["sponsor","pmo_secretary"],"max_amount":null,"currency":null,"max_schedule_days":14,"tolerance_pct":0,"always_committee":false},
+    {"kind":"om_contract_award","approver_roles":["pmo_manager"],"recommender_roles":["pmo_secretary"],"notify_roles":["sponsor","pmo_secretary"],"max_amount":null,"currency":null,"max_schedule_days":14,"tolerance_pct":0,"always_committee":false}
+  ]'::jsonb;
+  r jsonb;
+BEGIN
   IF to_regclass('public.settings') IS NOT NULL THEN
     INSERT INTO public.settings (key, value, description, updated_at)
-    VALUES ('om.governance', '{"enabled": false, "pmo_max_amount": null, "currency": null, "always_steering_kinds": ["fac", "retention_release"], "customer_kinds": ["pac", "fac"]}'::jsonb, 'O&M steering/authority governance (migration 999720); off by default, activation from Settings only.', now())
-    ON CONFLICT (key) DO NOTHING;
+    VALUES ('om.governance', '{"enabled": false}'::jsonb,
+      'O&M governance activation switch (migration 999720); off by default, decisions use steering_* and governance.authority_matrix.', now())
+    ON CONFLICT (key) DO UPDATE
+      SET value = jsonb_build_object('enabled', coalesce((public.settings.value ->> 'enabled')::boolean, false)),
+          description = EXCLUDED.description, updated_at = now();
+    -- Add missing O&M kinds to the one authority matrix, preserving every
+    -- existing row, tolerance and the enabled flag exactly as configured.
+    FOR r IN SELECT value FROM jsonb_array_elements(om_rows) LOOP
+      UPDATE public.settings
+         SET value = jsonb_set(value, '{rows}', coalesce(value -> 'rows', '[]'::jsonb) || jsonb_build_array(r)),
+             updated_at = now()
+       WHERE key = 'governance.authority_matrix'
+         AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(value -> 'rows', '[]'::jsonb)) x
+                          WHERE x ->> 'kind' = r ->> 'kind');
+    END LOOP;
   END IF;
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers)
-    VALUES ('om.governance', 'om', 'object', '{"enabled": false, "pmo_max_amount": null, "currency": null, "always_steering_kinds": ["fac", "retention_release"], "customer_kinds": ["pac", "fac"]}'::jsonb, 'admin_save_setting', '/settings/om-governance',
-      'O&M steering/authority governance (migration 999720); off by default.', 'settings registry om.governance (999720)', now(), ARRAY['global'],
+    VALUES ('om.governance', 'om', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/om-governance',
+      'O&M governance activation switch (migration 999720); off by default.', 'settings registry om.governance (999720)', now(), ARRAY['global'],
       '{"required_keys":["enabled"]}'::jsonb,
-      '{"control":"json","section":"om","label_en":"O&M steering/authority governance","label_ar":"حوكمة O&M والسلطة"}'::jsonb,
+      '{"control":"json","section":"om","label_en":"O&M governance","label_ar":"حوكمة O&M"}'::jsonb,
       '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
-      '[{"surface":"api","route":"om","en":"O&M steering/authority governance","ar":"حوكمة O&M والسلطة"}]'::jsonb)
-    ON CONFLICT (key) DO NOTHING;
+      '[{"surface":"api","route":"om","en":"O&M governance","ar":"حوكمة O&M"}]'::jsonb)
+    ON CONFLICT (key) DO UPDATE
+      SET default_value = '{"enabled": false}'::jsonb,
+          description = EXCLUDED.description, updated_at = now();
+    FOR r IN SELECT value FROM jsonb_array_elements(om_rows) LOOP
+      UPDATE public.settings_registry
+         SET default_value = jsonb_set(default_value, '{rows}', coalesce(default_value -> 'rows', '[]'::jsonb) || jsonb_build_array(r)),
+             updated_at = now()
+       WHERE key = 'governance.authority_matrix'
+         AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(default_value -> 'rows', '[]'::jsonb)) x
+                          WHERE x ->> 'kind' = r ->> 'kind');
+    END LOOP;
   END IF;
   IF to_regclass('public.audit_log') IS NOT NULL THEN
     INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
     VALUES ('om_governance_applied', 'workflow', NULL,
-      jsonb_build_object('migration', 999720, 'settings_key', 'om.governance'),
-      'O&M steering/authority governance (migration 999720).');
+      jsonb_build_object('migration', 999720, 'settings_key', 'om.governance',
+        'decision_owner', 'steering_*', 'authority_owner', 'governance.authority_matrix'),
+      'O&M governance unified behind steering_* (migration 999720).');
   END IF;
+END $$;
+
+-- O&M kinds are first-class steering kinds (never collapsed to 'other'),
+-- so steering_authority_resolve finds their authority_matrix rows.
+DO $$ BEGIN
+  IF to_regclass('public.steering_submissions') IS NOT NULL THEN
+    ALTER TABLE public.steering_submissions DROP CONSTRAINT IF EXISTS steering_submissions_kind_check;
+    ALTER TABLE public.steering_submissions ADD CONSTRAINT steering_submissions_kind_check
+      CHECK (kind IN ('business_case','charter','plan','report','risk','change','gate_pmbok','gate_prince2','document','other',
+                      'pac','fac','dlp_extension','retention_release','capex_approval','om_contract_award','waiver'));
+  END IF;
+  -- The parallel O&M decision table never merged; if a branch deploy
+  -- created it, closure removes it (decisions live on steering_*).
+  DROP TABLE IF EXISTS public.om_governance_decisions;
 END $$;

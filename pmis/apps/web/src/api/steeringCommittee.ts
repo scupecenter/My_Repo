@@ -222,5 +222,7 @@ export function useSteeringOps() {
       mutationFn: (body) => api.post('/steering-committee/unification/proposals', { body }), ...opts }),
     routeDecision: useMutation<SteeringRoutedDecision, ApiError, Record<string, unknown>>({
       mutationFn: (body) => api.post('/steering-committee/unification/decisions', { body }), ...opts }),
+    omProposal: useMutation<SteeringRoutedProposal, ApiError, Record<string, unknown>>({
+      mutationFn: (body) => api.post('/steering-committee/om-proposals', { body }), ...opts }),
   };
 }

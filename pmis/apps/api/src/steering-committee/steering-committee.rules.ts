@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolveAuthority, type AuthorityMatrix } from "../pmo-governance/authority-matrix.rules";
+import { OM_DECISION_KINDS } from "../om/om-governance.rules";
 
 /**
  * Steering committee (item 11, migration 12340): the highest approval
@@ -12,7 +13,7 @@ import { resolveAuthority, type AuthorityMatrix } from "../pmo-governance/author
  */
 export const MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
 type MemberRole = (typeof MEMBER_ROLES)[number];
-export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate_pmbok", "gate_prince2", "document", "other"] as const;
+export const SUBMISSION_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate_pmbok", "gate_prince2", "document", "other", ...OM_DECISION_KINDS] as const;
 export const EVIDENCE_KINDS = ["business_case", "charter", "plan", "report", "risk", "change", "gate", "document", "other"] as const;
 type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 export const VOTE_CHOICES = ["approve", "reject", "veto", "advice", "abstain", "recuse"] as const;

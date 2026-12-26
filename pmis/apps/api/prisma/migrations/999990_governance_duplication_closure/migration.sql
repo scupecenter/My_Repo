@@ -47,6 +47,27 @@ CREATE OR REPLACE FUNCTION public.steering_unification_outcome(p_outcome text) R
     ELSE 'deferred' END
 $$;
 
+
+-- O&M kinds preserved (999720): pac/fac/... must reach
+-- steering_authority_resolve as themselves, never collapsed to 'other'.
+CREATE OR REPLACE FUNCTION public.steering_unification_kind(p_kind text) RETURNS text
+  LANGUAGE sql IMMUTABLE SET search_path TO 'pg_catalog','public','pg_temp' AS $$
+  SELECT CASE lower(coalesce(p_kind, ''))
+    WHEN 'business_case' THEN 'business_case' WHEN 'investment' THEN 'business_case'
+    WHEN 'charter' THEN 'charter' WHEN 'initiation' THEN 'charter'
+    WHEN 'plan' THEN 'plan' WHEN 'reprioritization' THEN 'plan'
+    WHEN 'report' THEN 'report' WHEN 'risk' THEN 'risk' WHEN 'change' THEN 'change'
+    WHEN 'gate' THEN 'gate_pmbok' WHEN 'gate_pmbok' THEN 'gate_pmbok'
+    WHEN 'gate_prince2' THEN 'gate_prince2' WHEN 'document' THEN 'document'
+    WHEN 'pac' THEN 'pac' WHEN 'fac' THEN 'fac'
+    WHEN 'dlp_extension' THEN 'dlp_extension'
+    WHEN 'retention_release' THEN 'retention_release'
+    WHEN 'capex_approval' THEN 'capex_approval'
+    WHEN 'om_contract_award' THEN 'om_contract_award'
+    WHEN 'waiver' THEN 'waiver'
+    ELSE 'other' END
+$$;
+
 -- The one authority resolver: governance.authority_matrix (12705) read in
 -- SQL, mirroring authority-matrix.rules.ts resolveAuthority field for
 -- field. Off by default; while off the route is PMO and nothing changes.
@@ -263,6 +284,11 @@ BEGIN
     RAISE EXCEPTION 'no such enabled committee' USING ERRCODE = 'no_data_found';
   END IF;
   v_kind := public.steering_unification_kind(p_body ->> 'kind');
+  IF v_kind IN ('pac','fac','dlp_extension','retention_release','capex_approval','om_contract_award')
+     AND NOT coalesce((SELECT (value ->> 'enabled')::boolean FROM public.settings
+                        WHERE key = 'om.governance'), false) THEN
+    RAISE EXCEPTION 'om governance is off' USING ERRCODE = 'invalid_parameter_value';
+  END IF;
   -- Project identity, never display text (same rule as steering_submit).
   IF proj_id IS NOT NULL THEN
     SELECT code INTO proj_code FROM public.projects WHERE id = proj_id;

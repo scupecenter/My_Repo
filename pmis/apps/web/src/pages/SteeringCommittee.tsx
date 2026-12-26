@@ -702,7 +702,9 @@ export function SteeringCommittee() {
                 <div className="flex flex-wrap gap-3" data-testid="steering-cfg-delegation-kinds">
                   <span className="text-xs">{L('Always to committee:', 'دائمًا إلى اللجنة:')}</span>
                   {['business_case', 'charter', 'plan', 'report', 'risk', 'change',
-                    'gate_pmbok', 'gate_prince2', 'document', 'other'].map((kind) => (
+                    'gate_pmbok', 'gate_prince2', 'document', 'other',
+                    'pac', 'fac', 'dlp_extension', 'retention_release',
+                    'capex_approval', 'om_contract_award', 'waiver'].map((kind) => (
                     <label key={kind} className="flex items-center gap-1 text-xs">
                       <input type="checkbox" checked={delegKinds.includes(kind)}
                         data-testid={`steering-cfg-delegation-kind-${kind}`}
@@ -749,7 +751,7 @@ export function SteeringCommittee() {
             <label className="text-sm">{L('Kind', 'النوع')}
               <Select className="input ms-1" data-testid="steering-raise-kind" value={raise.kind}
                 onChange={(e) => setRaise({ ...raise, kind: e.target.value })}>
-                {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate_pmbok', 'gate_prince2', 'document', 'other'].map((k) => (
+                {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate_pmbok', 'gate_prince2', 'document', 'other', 'pac', 'fac', 'dlp_extension', 'retention_release', 'capex_approval', 'om_contract_award', 'waiver'].map((k) => (
                   <option key={k} value={k}>{k}</option>))}
               </Select></label>
             <input className="input w-72" placeholder={L('Title', 'العنوان')} data-testid="steering-raise-title"
