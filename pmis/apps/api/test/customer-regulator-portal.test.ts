@@ -35,4 +35,42 @@ describe("item 24 customer/regulator portal over share/QR", () => {
     expect(svc).toContain("dashboard_share_portal_snapshot");
     expect(svc).toContain("isPortal || b.sensitive");
   });
+  it("create door: 20 columns/20 values, explicit passcode + bound project snapshot, enforced audit/return", () => {
+    expect(mig).toContain("audience, external_party_id, portal_scope)");
+    expect(mig).toContain("allow_c, allow_p, aud, party, scope)");
+    expect(mig).toContain("A customer/regulator portal link requires a passcode.");
+    expect(mig).toContain("portal_snapshot_mismatch");
+    expect(mig).toContain("IF aud <> 'internal' THEN allow_c := false; allow_p := false; sens := true;");
+    expect(mig).toContain("'portal_scope', scope");
+  });
+  it("grants: PUBLIC revoked, snapshot to pmis_app/pmis_definer, guard trigger to definer only", () => {
+    expect(mig).toContain("REVOKE ALL ON FUNCTION public.%s FROM PUBLIC");
+    expect(mig).toContain("GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer");
+    expect(mig).toContain("GRANT EXECUTE ON FUNCTION public.dashboard_share_portal_snapshot(uuid, uuid, text) TO pmis_app");
+    expect(mig).toContain("REVOKE ALL ON FUNCTION public.dashboard_share_portal_guard() FROM pmis_app");
+  });
+  it("isolation: guard canonicalizes scope and rejects a swapped snapshot; public door refuses passcode-less/mismatched portal rows", () => {
+    expect(mig).toContain("NEW.portal_scope := jsonb_build_object('audience', NEW.audience");
+    expect(mig).toContain("portal snapshot is not bound to its project and external party");
+    expect(mig).toContain("portal_passcode_missing");
+    expect(mig).toContain("portal_snapshot_mismatch");
+    expect(mig).toContain("UPDATE OF audience, is_public, allow_prices, allow_contacts, external_party_id, project_id,");
+  });
+  it("resolve + public check return portal_scope with allow_* forced false for portal audiences", () => {
+    expect(mig).toContain("CREATE OR REPLACE FUNCTION public.dashboard_share_resolve(p_token text)");
+    expect((mig.match(/'portal_scope', CASE WHEN r\.audience = 'internal'/g) ?? []).length).toBe(3);
+    expect((mig.match(/CASE WHEN r\.audience = 'internal' THEN r\.allow_/g) ?? []).length).toBe(4);
+    const svc = read("../src/dashboard/dashboard-shares.service.ts");
+    expect(svc).toContain("const allowContacts = !isPortal && opened.allow_contacts === true");
+    expect(svc).toContain("const allowPrices = !isPortal && opened.allow_prices === true");
+  });
+  it("OpenAPI: resolve carries audience/external_party_id/portal_scope; portal_scope is closed", () => {
+    const api = read("../../../contracts/openapi.yaml");
+    const resolve = api.slice(api.indexOf("    DashboardShareResolve:"), api.indexOf("    ShareLinkSettings:"));
+    expect(resolve).toContain("audience:");
+    expect(resolve).toContain("external_party_id:");
+    expect(resolve).toContain("portal_scope: { $ref: '#/components/schemas/DashboardSharePortalScope' }");
+    const scope = api.slice(api.indexOf("    DashboardSharePortalScope:"), api.indexOf("    DashboardShareLink:"));
+    expect(scope).toContain("additionalProperties: false");
+  });
 });

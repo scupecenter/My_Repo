@@ -13,6 +13,10 @@ import { Select } from '@/components/ui/Select';
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
 
+/** Portal project/party ids are UUIDs; anything else never reaches the API. */
+export const isShareUuid = (v: string): boolean =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim());
+
 export const shareParamsOf = (sp: URLSearchParams): Record<string, string> =>
   Object.fromEntries(SHARE_KEYS.map((k) => [k, sp.get(k) ?? '']).filter(([, v]) => v !== ''));
 
@@ -41,7 +45,7 @@ export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchPara
     ...(shareSettings.data?.regulator_portal_enabled === true ? ['regulator' as const] : []),
   ];
   const isPortal = audience !== 'internal';
-  const portalIncomplete = isPortal && (!passcode || !projectId.trim() || !externalPartyId.trim());
+  const portalIncomplete = isPortal && (passcode.length < 4 || !isShareUuid(projectId) || !isShareUuid(externalPartyId));
   const [made, setMade] = useState<{ url: string; audience: ShareAudience } | null>(null);
   const [copied, setCopied] = useState(false);
   const params = shareParamsOf(sp);

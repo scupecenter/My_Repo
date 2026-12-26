@@ -17,7 +17,7 @@ vi.mock('@/api/dashboardShares', () => ({
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/pages/Dashboard', () => ({ Dashboard: () => <div data-testid="dashboard-stub" /> }));
 
-import { shareParamsOf, ShareDashboardButton } from './DashboardShare';
+import { isShareUuid, shareParamsOf, ShareDashboardButton } from './DashboardShare';
 import { SharedDashboard } from '@/pages/SharedDashboard';
 
 describe('shareParamsOf', () => {
@@ -69,6 +69,28 @@ describe('ShareDashboardButton', () => {
       passcode: 'portal-pass', allow_contacts: false, allow_prices: false,
     });
     expect(screen.getByTestId('dashshare-portal-qr')).toBeInTheDocument();
+  });
+});
+
+describe('portal UUID shape', () => {
+  it('accepts only UUID-shaped project/party ids', () => {
+    expect(isShareUuid('11111111-1111-4111-8111-111111111111')).toBe(true);
+    expect(isShareUuid('not-a-uuid')).toBe(false);
+    expect(isShareUuid('11111111-1111-4111-8111')).toBe(false);
+    expect(isShareUuid('')).toBe(false);
+  });
+
+  it('a malformed portal project id keeps create disabled', () => {
+    render(<ShareDashboardButton sp={new URLSearchParams('view=pmo')} />);
+    fireEvent.click(screen.getByTestId('dash-share-link'));
+    fireEvent.click(screen.getByTestId('dashshare-public'));
+    fireEvent.change(screen.getByTestId('dashshare-audience'), { target: { value: 'customer' } });
+    fireEvent.change(screen.getByTestId('dashshare-reason'), { target: { value: 'customer portal' } });
+    fireEvent.change(screen.getByTestId('dashshare-portal-project'), { target: { value: 'project-1' } });
+    fireEvent.change(screen.getByTestId('dashshare-portal-party'), { target: { value: '22222222-2222-4222-8222-222222222222' } });
+    fireEvent.change(screen.getByTestId('dashshare-passcode'), { target: { value: 'portal-pass' } });
+    expect(screen.getByTestId('dashshare-create')).toBeDisabled();
+    expect(createMock).not.toHaveBeenCalled();
   });
 });
 

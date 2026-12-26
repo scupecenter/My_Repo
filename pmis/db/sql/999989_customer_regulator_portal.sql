@@ -69,20 +69,39 @@ BEGIN
        OR NOT coalesce((cfg ->> (NEW.audience || '_portal_enabled'))::boolean, false) THEN
       RAISE EXCEPTION 'customer/regulator portal links are switched off' USING ERRCODE = 'insufficient_privilege';
     END IF;
+    -- Explicit portal binding (not only the CHECK constraint): public, one
+    -- project, one external party and a passcode are all mandatory.
+    IF NOT NEW.is_public OR NEW.project_id IS NULL OR NEW.external_party_id IS NULL
+       OR NEW.passcode_hash IS NULL OR btrim(NEW.passcode_hash) = '' THEN
+      RAISE EXCEPTION 'customer/regulator portal link requires a public project/party binding and a passcode'
+        USING ERRCODE = 'check_violation';
+    END IF;
+    -- The stored snapshot must be the bound project's portal snapshot; a
+    -- swapped portfolio/other-project snapshot never rides a portal link.
+    IF NEW.snapshot IS NOT NULL AND (
+         coalesce(NEW.snapshot ->> 'audience', '') <> NEW.audience
+      OR coalesce(NEW.snapshot #>> '{project,id}', '') <> NEW.project_id::text
+      OR coalesce(NEW.snapshot #>> '{external_party,id}', '') <> NEW.external_party_id::text
+      OR coalesce(NEW.snapshot ->> 'read_only', '') <> 'true') THEN
+      RAISE EXCEPTION 'customer/regulator portal snapshot is not bound to its project and external party'
+        USING ERRCODE = 'check_violation';
+    END IF;
     NEW.allow_prices := false;
     NEW.allow_contacts := false;
     NEW.sensitive := true;
+    NEW.portal_scope := jsonb_build_object('audience', NEW.audience, 'project_id', NEW.project_id,
+      'external_party_id', NEW.external_party_id, 'target_kind', NEW.target_kind, 'read_only', true);
+  ELSE
+    NEW.external_party_id := NULL;
+    NEW.portal_scope := '{}'::jsonb;
   END IF;
   RETURN NEW;
 END $$;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'dashboard_share_portal_guard'
-                   AND tgrelid = 'public.dashboard_share_links'::regclass) THEN
-    CREATE TRIGGER dashboard_share_portal_guard
-  BEFORE INSERT OR UPDATE OF audience, is_public, allow_prices, allow_contacts, external_party_id, project_id, passcode_hash
+DROP TRIGGER IF EXISTS dashboard_share_portal_guard ON public.dashboard_share_links;
+CREATE TRIGGER dashboard_share_portal_guard
+  BEFORE INSERT OR UPDATE OF audience, is_public, allow_prices, allow_contacts, external_party_id, project_id,
+    passcode_hash, portal_scope, sensitive, snapshot, target_kind
   ON public.dashboard_share_links FOR EACH ROW EXECUTE FUNCTION public.dashboard_share_portal_guard();
-  END IF;
-END $$;
 
 -- Same create door, expanded with audience/external_party_id (999686 body otherwise unchanged).
 CREATE OR REPLACE FUNCTION public.dashboard_share_create(p jsonb, p_reason text) RETURNS jsonb
@@ -103,7 +122,7 @@ DECLARE
   sens boolean := coalesce((p ->> 'sensitive')::boolean, false);
   aud text := coalesce(nullif(btrim(coalesce(p ->> 'audience', '')), ''), 'internal');
   party uuid := nullif(p ->> 'external_party_id', '')::uuid;
-  rid uuid; exp timestamptz;
+  rid uuid; exp timestamptz; scope jsonb;
 BEGIN
   IF actor IS NULL THEN PERFORM public.wf_err('unauthenticated'); END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -112,6 +131,18 @@ BEGIN
   IF kind NOT IN ('dashboard', 'report', 'report_pack', 'board_pack') THEN PERFORM public.wf_err('validation_failed'); END IF;
   IF aud NOT IN ('internal', 'customer', 'regulator') THEN PERFORM public.wf_err('validation_failed'); END IF;
   IF aud <> 'internal' AND (NOT pub OR proj IS NULL OR party IS NULL) THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF aud <> 'internal' AND kind <> 'dashboard' THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF aud <> 'internal' AND nullif(btrim(coalesce(p ->> 'passcode_hash', '')), '') IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/passcode', 'required', 'A customer/regulator portal link requires a passcode.')));
+  END IF;
+  -- Enforced values from here on: audit and the return below report these,
+  -- never the raw request, for a portal link.
+  IF aud <> 'internal' THEN allow_c := false; allow_p := false; sens := true;
+  ELSE party := NULL; END IF;
+  scope := CASE WHEN aud = 'internal' THEN '{}'::jsonb
+    ELSE jsonb_build_object('audience', aud, 'project_id', proj,
+      'external_party_id', party, 'target_kind', kind, 'read_only', true) END;
   IF aud <> 'internal' AND NOT EXISTS (SELECT 1 FROM public.external_parties ep WHERE ep.id = party AND ep.is_active) THEN
     PERFORM public.wf_err('not_found');
   END IF;
@@ -146,6 +177,15 @@ BEGIN
     IF days > (cfg ->> 'max_ttl_days')::integer THEN PERFORM public.wf_err('validation_failed'); END IF;
     IF p -> 'snapshot' IS NULL OR jsonb_typeof(p -> 'snapshot') <> 'object' THEN PERFORM public.wf_err('validation_failed'); END IF;
     IF pg_column_size(p -> 'snapshot') > 1048576 THEN PERFORM public.wf_err('validation_failed'); END IF;
+    IF aud <> 'internal' AND (
+         coalesce(p -> 'snapshot' ->> 'audience', '') <> aud
+      OR coalesce(p -> 'snapshot' #>> '{project,id}', '') <> proj::text
+      OR coalesce(p -> 'snapshot' #>> '{external_party,id}', '') <> party::text
+      OR coalesce(p -> 'snapshot' ->> 'read_only', '') <> 'true') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/snapshot', 'portal_snapshot_mismatch',
+          'A portal snapshot must be the bound project/external-party summary.')));
+    END IF;
     IF sens AND (cfg ->> 'passcode_required_sensitive')::boolean
        AND nullif(btrim(coalesce(p ->> 'passcode_hash', '')), '') IS NULL THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -155,27 +195,25 @@ BEGIN
   exp := now() + make_interval(days => days);
   INSERT INTO public.dashboard_share_links
     (token_hash, label, params, created_by, expires_at, target_kind, target_id, project_id, is_public,
-     snapshot, snapshot_as_of, passcode_hash, sensitive, max_views, rate_limit_per_min, allow_contacts, allow_prices, audience, external_party_id)
+     snapshot, snapshot_as_of, passcode_hash, sensitive, max_views, rate_limit_per_min, allow_contacts, allow_prices, audience, external_party_id, portal_scope)
   VALUES (th, lbl, params, actor, exp, kind, tid, proj, pub,
      CASE WHEN pub THEN p -> 'snapshot' END,
      CASE WHEN pub THEN coalesce(nullif(p ->> 'snapshot_as_of', '')::timestamptz, now()) END,
-     nullif(btrim(coalesce(p ->> 'passcode_hash', '')), ''), sens OR aud <> 'internal',
+     nullif(btrim(coalesce(p ->> 'passcode_hash', '')), ''), sens,
      nullif(p ->> 'max_views', '')::integer,
      least(600, greatest(1, coalesce(nullif(p ->> 'rate_limit_per_min', '')::integer, (cfg ->> 'rate_limit_per_min')::integer))),
-     CASE WHEN aud = 'internal' THEN allow_c ELSE false END, CASE WHEN aud = 'internal' THEN allow_p ELSE false END, aud, party,
-     CASE WHEN aud = 'internal' THEN '{}'::jsonb ELSE jsonb_build_object('audience', aud, 'project_id', proj,
-       'external_party_id', party, 'target_kind', kind, 'read_only', true) END)
+     allow_c, allow_p, aud, party, scope)
   RETURNING id INTO rid;
   PERFORM public.idm_audit('dashboard_share_created', 'dashboard_share_link', rid::text, NULL,
     jsonb_build_object('label', lbl, 'target_kind', kind, 'target_id', tid, 'project_id', proj,
       'is_public', pub, 'days', days, 'expires_at', exp, 'token_hash', th,
-      'allow_contacts', allow_c, 'allow_prices', allow_p, 'sensitive', sens, 'audience', aud, 'external_party_id', party), p_reason);
+      'allow_contacts', allow_c, 'allow_prices', allow_p, 'sensitive', sens, 'audience', aud, 'external_party_id', party, 'portal_scope', scope), p_reason);
   PERFORM public.share_link_outbox(rid, 'share_link_created',
     jsonb_build_object('target_kind', kind, 'target_id', tid, 'project_id', proj, 'is_public', pub, 'expires_at', exp));
   RETURN jsonb_build_object('id', rid, 'label', lbl, 'params', params, 'expires_at', exp,
     'target_kind', kind, 'target_id', tid, 'project_id', proj, 'is_public', pub,
     'allow_contacts', allow_c, 'allow_prices', allow_p, 'sensitive', sens, 'audience', aud, 'external_party_id', party,
-    'max_views', nullif(p ->> 'max_views', '')::integer, 'view_count', 0);
+    'portal_scope', scope, 'max_views', nullif(p ->> 'max_views', '')::integer, 'view_count', 0);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.dashboard_share_list() RETURNS jsonb
@@ -355,6 +393,15 @@ BEGIN
   ELSIF r.audience IN ('customer', 'regulator') AND NOT EXISTS (
        SELECT 1 FROM public.external_parties ep WHERE ep.id = r.external_party_id AND ep.is_active) THEN
     status := 'gone'; refuse := 'external_party_inactive';
+  ELSIF r.audience IN ('customer', 'regulator')
+     AND (r.passcode_hash IS NULL OR btrim(r.passcode_hash) = '') THEN
+    status := 'forbidden'; refuse := 'portal_passcode_missing';
+  ELSIF r.audience IN ('customer', 'regulator') AND (
+       coalesce(r.snapshot ->> 'audience', '') <> r.audience
+    OR coalesce(r.snapshot #>> '{project,id}', '') <> coalesce(r.project_id::text, '')
+    OR coalesce(r.snapshot #>> '{external_party,id}', '') <> coalesce(r.external_party_id::text, '')
+    OR coalesce(r.snapshot ->> 'read_only', '') <> 'true') THEN
+    status := 'gone'; refuse := 'portal_snapshot_mismatch';
   ELSIF r.revoked_at IS NOT NULL THEN
     status := 'gone'; refuse := 'revoked';
   ELSIF r.expires_at <= now_ts THEN
@@ -401,8 +448,11 @@ BEGIN
     RETURN jsonb_build_object('status', 'ok', 'id', r.id, 'label', r.label, 'target_kind', r.target_kind,
       'target_id', r.target_id, 'project_id', r.project_id, 'expires_at', r.expires_at,
       'snapshot_as_of', r.snapshot_as_of, 'has_passcode', r.passcode_hash IS NOT NULL,
-      'passcode_hash', r.passcode_hash, 'allow_contacts', r.allow_contacts, 'allow_prices', r.allow_prices,
-      'audience', r.audience, 'external_party_id', r.external_party_id);
+      'passcode_hash', r.passcode_hash,
+      'allow_contacts', CASE WHEN r.audience = 'internal' THEN r.allow_contacts ELSE false END,
+      'allow_prices', CASE WHEN r.audience = 'internal' THEN r.allow_prices ELSE false END,
+      'audience', r.audience, 'external_party_id', r.external_party_id,
+      'portal_scope', CASE WHEN r.audience = 'internal' THEN '{}'::jsonb ELSE r.portal_scope END);
   END IF;
 
   UPDATE public.dashboard_share_links
@@ -415,11 +465,43 @@ BEGIN
   RETURN jsonb_build_object('status', 'ok', 'id', r.id, 'label', r.label, 'target_kind', r.target_kind,
     'target_id', r.target_id, 'project_id', r.project_id, 'expires_at', r.expires_at,
     'snapshot_as_of', r.snapshot_as_of, 'view_count', r.view_count, 'max_views', r.max_views,
-    'allow_contacts', r.allow_contacts, 'allow_prices', r.allow_prices, 'audience', r.audience,
-    'external_party_id', r.external_party_id, 'snapshot', r.snapshot);
+    'allow_contacts', CASE WHEN r.audience = 'internal' THEN r.allow_contacts ELSE false END,
+    'allow_prices', CASE WHEN r.audience = 'internal' THEN r.allow_prices ELSE false END,
+    'audience', r.audience, 'external_party_id', r.external_party_id,
+    'portal_scope', CASE WHEN r.audience = 'internal' THEN '{}'::jsonb ELSE r.portal_scope END,
+    'snapshot', r.snapshot);
 END $$;
 
 -- 6. Hourly tick (rides the existing notification-policy step; no parallel cron) -------------------------
+
+-- Internal resolve (999686 body) now also returns the portal binding, so the
+-- envelope names its audience/external party/scope instead of hiding them.
+CREATE OR REPLACE FUNCTION public.dashboard_share_resolve(p_token text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  actor uuid := public.app_actor();
+  th text := CASE WHEN p_token ~ '^[0-9a-f]{64}$' THEN p_token
+                  ELSE encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex') END;
+  r public.dashboard_share_links%ROWTYPE;
+BEGIN
+  IF actor IS NULL THEN PERFORM public.wf_err('unauthenticated'); END IF;
+  SELECT * INTO r FROM public.dashboard_share_links WHERE token_hash = th;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF r.revoked_at IS NOT NULL OR r.expires_at <= now() THEN
+    PERFORM public.idm_audit('dashboard_share_refused', 'dashboard_share_link', r.id::text, NULL,
+      jsonb_build_object('reason', CASE WHEN r.revoked_at IS NOT NULL THEN 'revoked' ELSE 'expired' END, 'token_hash', th), NULL);
+    PERFORM public.wf_err('gone');
+  END IF;
+  UPDATE public.dashboard_share_links SET open_count = open_count + 1, last_opened_at = now() WHERE id = r.id;
+  PERFORM public.idm_audit('dashboard_share_opened', 'dashboard_share_link', r.id::text, NULL,
+    jsonb_build_object('label', r.label, 'target_kind', r.target_kind, 'token_hash', th,
+      'audience', r.audience, 'external_party_id', r.external_party_id), NULL);
+  RETURN jsonb_build_object('id', r.id, 'label', r.label, 'params', r.params, 'expires_at', r.expires_at,
+    'target_kind', r.target_kind, 'target_id', r.target_id, 'project_id', r.project_id, 'is_public', r.is_public,
+    'audience', r.audience, 'external_party_id', r.external_party_id,
+    'portal_scope', CASE WHEN r.audience = 'internal' THEN '{}'::jsonb ELSE r.portal_scope END,
+    'created_by', (SELECT display_name FROM public.users WHERE id = r.created_by));
+END $$;
 
 -- Project-scoped portal snapshot (item 24): the ONLY snapshot a customer/regulator
 -- link serves. Bound to one project + one active external party by construction;
@@ -453,3 +535,22 @@ BEGIN
     'snapshot_as_of', now());
 END $$;
 
+-- Grants for the two NEW functions above (999686 pattern: nothing public by
+-- default). The snapshot door is called by the API (pmis_app) and owned by
+-- pmis_definer; the guard is a trigger function, so pmis_app gets nothing.
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'dashboard_share_portal_guard()',
+    'dashboard_share_portal_snapshot(uuid,uuid,text)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.dashboard_share_portal_snapshot(uuid, uuid, text) TO pmis_app;
+    REVOKE ALL ON FUNCTION public.dashboard_share_portal_guard() FROM pmis_app;
+  END IF;
+END $$;

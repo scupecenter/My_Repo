@@ -192,6 +192,8 @@ export class DashboardSharesService {
           throw problems.validation([{ path: '/project_id', code: 'required', message: 'A portal link binds one project and one external party.' }]);
         if (!b.passcode)
           throw problems.validation([{ path: '/passcode', code: 'required', message: 'A portal link requires a passcode.' }]);
+        if (kind !== 'dashboard')
+          throw problems.validation([{ path: '/target_kind', code: 'invalid', message: 'A portal link serves its bound project snapshot (target_kind dashboard).' }]);
       }
       if (sensitive && cfg?.passcode_required_sensitive !== false && !b.passcode)
         throw problems.validation([{ path: '/passcode', code: 'required', message: 'A sensitive public target requires a passcode.' }]);
@@ -242,7 +244,7 @@ export class DashboardSharesService {
       allow_contacts: allowContacts,
       allow_prices: allowPrices,
       audience,
-      external_party_id: b.external_party_id ?? null,
+      external_party_id: isPortal ? (b.external_party_id ?? null) : null,
     };
     const r = await this.door(
       Prisma.sql`SELECT dashboard_share_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`,
@@ -297,18 +299,24 @@ export class DashboardSharesService {
   ): Promise<Json> {
     const peek = await this.publicCheck(token, meta, expect, false);
     if (peek.status !== 'ok') return peek;
-    if (peek.has_passcode === true && !verifySharePasscode(passcode ?? '', peek.passcode_hash as string)) {
+    const peekPortal = peek.audience === 'customer' || peek.audience === 'regulator';
+    // A portal link always requires its passcode, even if a stored row somehow lost the hash.
+    if ((peek.has_passcode === true || peekPortal) && !verifySharePasscode(passcode ?? '', peek.passcode_hash as string)) {
       return { status: 'passcode_required', label: peek.label, target_kind: peek.target_kind, expires_at: peek.expires_at };
     }
     const opened = await this.publicCheck(token, meta, expect, true);
     if (opened.status !== 'ok') return opened;
     const { passcode_hash: _ph, ...rest } = opened;
+    // Defense in depth: a portal audience never serves prices/contacts, whatever
+    // allow_* a stored row claims; the scrub and the returned flags are forced.
+    const isPortal = opened.audience === 'customer' || opened.audience === 'regulator';
+    const allowContacts = !isPortal && opened.allow_contacts === true;
+    const allowPrices = !isPortal && opened.allow_prices === true;
     return {
       ...rest,
-      snapshot: scrubShareSnapshotObject(opened.snapshot, {
-        allowContacts: opened.allow_contacts === true,
-        allowPrices: opened.allow_prices === true,
-      }),
+      allow_contacts: allowContacts,
+      allow_prices: allowPrices,
+      snapshot: scrubShareSnapshotObject(opened.snapshot, { allowContacts, allowPrices }),
     };
   }
 }
