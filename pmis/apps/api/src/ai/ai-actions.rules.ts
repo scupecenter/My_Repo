@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { externalPartyRefusal } from "../ask/ask-contract";
+import { externalPartyRefusal } from "../common/ask-contract";
 
 /**
  * Ahmed governed AI actions (backend, 2026-12-25): the pure policy layer.

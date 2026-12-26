@@ -3,7 +3,7 @@ import { evaluatePlan, type ReallocationCandidate } from '../pmo-allocation/real
 import { evmAnalysis, type EvmInput } from '../pmo-baseline/pmo-evm.rules';
 import { forecastExposure, type ExposurePoint } from '../pmo-predictive/pmo-predictive.rules';
 import { scheduleGraph } from '../engines/graph';
-import { analyseWbs } from '../pmo-wbs/pmo-wbs-graph';
+import { analyseWbs } from '../engines/wbs-graph';
 
 /**
  * What-If insight card (9700, sole carrier #4423): adapters over the existing

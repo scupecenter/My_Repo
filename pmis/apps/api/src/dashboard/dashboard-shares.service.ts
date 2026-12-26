@@ -7,9 +7,8 @@ import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
+import { ReportSnapshotPort } from '../common/report-snapshot.port';
 import { DbService } from '../db/db.service';
-import { ReportAdvancedService } from '../reports/report-advanced.service';
-import { ReportsService } from '../reports/reports.service';
 import { SecurityLocksService } from '../security/security-locks.service';
 import { DashboardService } from './dashboard.service';
 import { scrubShareSnapshotObject } from './share-snapshot';
@@ -109,8 +108,7 @@ export class DashboardSharesService {
     private readonly db: DbService,
     private readonly locks: SecurityLocksService,
     private readonly dashboard: DashboardService,
-    private readonly reports: ReportsService,
-    private readonly packs: ReportAdvancedService,
+    private readonly reports: ReportSnapshotPort,
   ) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
@@ -199,7 +197,7 @@ export class DashboardSharesService {
         rawSnapshot = await this.reports.run(auth, key, b.report_params ?? {});
       } else {
         if (!b.target_id) throw problems.notFound();
-        rawSnapshot = await this.packs.runPack(auth, b.target_id);
+        rawSnapshot = await this.reports.runPack(auth, b.target_id);
       }
       snapshot = scrubShareSnapshotObject(rawSnapshot, { allowContacts, allowPrices });
       snapshotAsOf = new Date().toISOString();
