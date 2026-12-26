@@ -52,6 +52,10 @@ const BOOL_TRUE_EXEMPT = new Set([
   // Safety sub-switch (999686): a sensitive public target requires a passcode by default;
   // it tightens the public surface, whose master switch share_links.public_enabled defaults false.
   "share_links.passcode_required_sensitive",
+  // Safety sub-switches (999691): a rejection must carry a reason and sensitive
+  // gateway work routes to QA_ASSURANCE. They tighten the contractors/vendors
+  // gateway, whose master switch portal.enabled defaults false.
+  "portal.rejection_requires_reason", "portal.sensitive_requires_qa",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }

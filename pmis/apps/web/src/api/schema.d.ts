@@ -32,8 +32,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * My company's tasks only, with baseline (read-only), forecast and actual dates
-         * @description Tasks whose external party is the caller's company. Refused while the portal or tasks switch is off, or the company/member is suspended.
+         * My assigned, actually-started tasks only, with baseline (read-only), forecast and actual dates
+         * @description Company tasks opened for this user by a live external_assignments row (12708) after work actually started on the task/PO/WO; company membership alone shows nothing, and a live PO/WO alone never opens access. Refused while the portal or tasks switch is off, or the company/member is suspended.
          */
         get: operations["listPortalTasks"];
         put?: never;
@@ -72,8 +72,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Related PO/WO, delivery, invoice and contract records of my company (EntityRelated only, with 3-way match flags)
-         * @description Rows come from EntityRelated's company anchor only. IPC/RFI/submittal have no register yet; their switches are off and IPC is a separate later carrier.
+         * Related PO/WO, delivery, invoice and contract records of my assigned, actually-started scope (EntityRelated only, with 3-way match flags)
+         * @description Rows come from EntityRelated's company anchor, filtered to the caller's visible scope (live assignment + work actually started); a same-company user with no such assignment gets an empty list. IPC/RFI/submittal have no register yet; their switches are off and IPC is a separate later carrier.
          */
         get: operations["listPortalRelated"];
         put?: never;
@@ -92,7 +92,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Document slots/files of my company's task (versions, sha256, EXIF/GPS, scan state)
+         * Document slots/files of my assigned, actually-started task (versions, sha256, EXIF/GPS, scan state)
          * @description Through the existing documents engine. A pending_rescan (quarantine) or infected file is listed as such and cannot be downloaded.
          */
         get: operations["listPortalTaskDocuments"];
@@ -114,7 +114,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload a document/photo into a slot of my company's task (existing documents engine)
+         * Upload a document/photo into a slot of my assigned, actually-started task (existing documents engine)
          * @description Sniff/format/size as the internal upload; storage scans with clamd before storing, EXIF capture date and media_geo GPS are recorded, and the versioned file row carries sha256.
          */
         post: operations["uploadPortalDocument"];
@@ -134,8 +134,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Issue a short signed download link for a clean file of my company
-         * @description Only the token hash is stored. Redemption re-checks suspension, expiry, revocation and scan state, so a suspension kills live links.
+         * Issue a short signed download link for a clean file of my assigned, actually-started task
+         * @description Only the token hash is stored. Redemption re-checks suspension, expiry, revocation, scan state and the live started assignment, so a suspension or a withdrawn actual start kills live links.
          */
         post: operations["issuePortalDownloadLink"];
         delete?: never;
@@ -155,7 +155,7 @@ export interface paths {
         put?: never;
         /**
          * May the offline queue flush these actions now?
-         * @description Refused after the company/member is suspended or the named PO/WO has ended; refused actions stay queued as attention. Every write door re-checks server-side.
+         * @description Refused after the company/member is suspended, the named PO/WO has ended, or no live assignment with work actually started covers the user or the named PO/WO (no_active_assignment); refused actions stay queued as attention. Every write door re-checks server-side.
          */
         post: operations["portalFlushCheck"];
         delete?: never;
@@ -193,7 +193,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve or reject a portal date proposal (actual/forecast only, baseline asserted unchanged) */
+        /**
+         * Approve or reject a portal date proposal (actual/forecast only, baseline asserted unchanged)
+         * @description Contractors/Procurement edit. Approves or rejects one portal date proposal, moving actual/forecast dates only; the baseline is asserted unchanged.
+         */
         post: operations["decidePortalProposal"];
         delete?: never;
         options?: never;
@@ -228,7 +231,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My company's date proposals and their internal decisions (12730) */
+        /**
+         * My own date proposals on assigned, actually-started tasks and their internal decisions (12730)
+         * @description Portal members only. Lists the caller's own date proposals on assigned, actually-started tasks with their internal decisions.
+         */
         get: operations["listMyPortalProposals"];
         put?: never;
         post?: never;
@@ -265,10 +271,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Portal accounts by company (Settings admin only, 12730) */
+        /**
+         * Portal accounts by company (Settings admin only, 12730)
+         * @description Settings admin only. Lists portal accounts grouped by company with their binding and suspension state.
+         */
         get: operations["listPortalAdminMembers"];
         put?: never;
-        /** Bind or suspend a portal account (Settings admin, step-up, 12730) */
+        /**
+         * Bind or suspend a portal account (Settings admin, step-up, 12730)
+         * @description Settings admin with step-up. Binds a portal account to its company or suspends it; audited.
+         */
         post: operations["setPortalAdminMember"];
         delete?: never;
         options?: never;
@@ -303,9 +315,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Contractors/vendors portal switches (all off until activation) */
+        /**
+         * Contractors/vendors portal switches (all off until activation)
+         * @description Reads the contractors/vendors portal switches; all off until activation.
+         */
         get: operations["getContractorsPortalSettings"];
-        /** Save the portal switches (System Admin, reason, step-up, If-Match) */
+        /**
+         * Save the portal switches (System Admin, reason, step-up, If-Match)
+         * @description System Admin with reason, step-up and If-Match. Saves the portal switches; audited.
+         */
         put: operations["putContractorsPortalSettings"];
         post?: never;
         delete?: never;
@@ -321,7 +339,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Contractors/vendors portal switches, settings-tree alias of /settings/contractors-portal (12730) */
+        /**
+         * Contractors/vendors portal switches, settings-tree alias of /settings/contractors-portal (12730)
+         * @description Settings-tree alias of /settings/contractors-portal; reads the same portal switches.
+         */
         get: operations["getContractorsPortalSettingsAlias"];
         put?: never;
         post?: never;

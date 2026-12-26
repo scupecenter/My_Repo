@@ -946,6 +946,8 @@ tags:
     description: The caller's profile, effective permissions and My Work.
   - name: users
     description: Registered employees and their status.
+  - name: contractors
+    description: "Contractors/vendors external gateway and portal workspace (12708, 12730): assigned, actually-started scope only; switches off until activation."
   - name: intake
     description: "Public intake forms: the managers' screen (forms, links, submissions) and the public page of a shared link (no session)."
   - name: invitations
@@ -1233,6 +1235,7 @@ paths:
       tags: [contractors]
       operationId: decidePortalProposal
       summary: Approve or reject a portal date proposal (actual/forecast only, baseline asserted unchanged)
+      description: Contractors/Procurement edit. Approves or rejects one portal date proposal, moving actual/forecast dates only; the baseline is asserted unchanged.
       parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
       requestBody:
         required: true
@@ -1263,6 +1266,7 @@ paths:
       tags: [contractors]
       operationId: listMyPortalProposals
       summary: My own date proposals on assigned, actually-started tasks and their internal decisions (12730)
+      description: Portal members only. Lists the caller's own date proposals on assigned, actually-started tasks with their internal decisions.
       responses:
         '200': { description: My proposals., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1284,6 +1288,7 @@ paths:
       tags: [contractors]
       operationId: listPortalAdminMembers
       summary: Portal accounts by company (Settings admin only, 12730)
+      description: Settings admin only. Lists portal accounts grouped by company with their binding and suspension state.
       parameters: [{ name: party_id, in: query, required: false, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Portal members., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -1293,6 +1298,7 @@ paths:
       tags: [contractors]
       operationId: setPortalAdminMember
       summary: Bind or suspend a portal account (Settings admin, step-up, 12730)
+      description: Settings admin with step-up. Binds a portal account to its company or suspends it; audited.
       requestBody:
         required: true
         content:
@@ -1337,6 +1343,7 @@ paths:
       tags: [settings]
       operationId: getContractorsPortalSettings
       summary: Contractors/vendors portal switches (all off until activation)
+      description: Reads the contractors/vendors portal switches; all off until activation.
       responses:
         '200': { description: Portal settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1344,6 +1351,7 @@ paths:
       tags: [settings]
       operationId: putContractorsPortalSettings
       summary: Save the portal switches (System Admin, reason, step-up, If-Match)
+      description: System Admin with reason, step-up and If-Match. Saves the portal switches; audited.
       parameters: [{ name: If-Match, in: header, required: true, schema: { type: string } }]
       requestBody:
         required: true
@@ -1359,6 +1367,7 @@ paths:
       tags: [settings]
       operationId: getContractorsPortalSettingsAlias
       summary: Contractors/vendors portal switches, settings-tree alias of /settings/contractors-portal (12730)
+      description: Settings-tree alias of /settings/contractors-portal; reads the same portal switches.
       responses:
         '200': { description: Portal settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }

@@ -209,6 +209,26 @@ export function MasterOrderStatusCard() {
   );
 }
 
+/** Shared draft controls of the bool/int registry cards (document_engine, contractors_portal). */
+function boolIntControls(args: {
+  v: Record<string, boolean | number>;
+  ints: { key: string; min: number; max: number }[];
+  setDraft: (next: Record<string, boolean | number> | null) => void;
+  save: ReturnType<typeof useSaveSettingValue>;
+  item: SettingsRegistryItem;
+  onSaved: () => void;
+}) {
+  const bad = args.ints.some((i) => {
+    const n = args.v[i.key] as number;
+    return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
+  });
+  const set = (k: string, val: boolean | number) => args.setDraft({ ...args.v, [k]: val });
+  const submit = (reason: string, done: (ok: boolean) => void) =>
+    args.save.mutate({ key: args.item.key, scope: 'global', value: args.v, reason, version: args.item.value_version },
+      { onSuccess: () => { args.onSaved(); args.setDraft(null); done(true); }, onError: () => done(false) });
+  return { bad, set, submit };
+}
+
 const DE_BOOLS = [
   'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
   'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
@@ -244,14 +264,7 @@ export function DocumentEngineSettingsCard() {
       {(it) => {
         const cur = { ...(it.default as DocumentEngineValue), ...((it.current_value ?? {}) as DocumentEngineValue) };
         const v: DocumentEngineValue = draft ?? cur;
-        const bad = DE_INTS.some((i) => {
-          const n = v[i.key] as number;
-          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
-        });
-        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
-        const submit = (reason: string, done: (ok: boolean) => void) =>
-          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
-            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        const { bad, set, submit } = boolIntControls({ v, ints: DE_INTS, setDraft, save, item: it, onSaved: () => toast(t('settings.audited')) });
         return (
           <>
             <div className="flex flex-wrap gap-4">
@@ -330,14 +343,7 @@ export function ContractorsPortalSettingsCard() {
       {(it) => {
         const cur = { ...CP_DEFAULTS, ...((it.current_value ?? {}) as Record<string, boolean | number>) };
         const v: Record<string, boolean | number> = draft ?? cur;
-        const bad = CP_INTS.some((i) => {
-          const n = v[i.key] as number;
-          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
-        });
-        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
-        const submit = (reason: string, done: (ok: boolean) => void) =>
-          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
-            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        const { bad, set, submit } = boolIntControls({ v, ints: CP_INTS, setDraft, save, item: it, onSaved: () => toast(t('settings.audited')) });
         return (
           <>
             <div className="flex flex-wrap gap-4">
