@@ -54951,7 +54951,7 @@ export interface components {
             latency_ms?: number | null;
             attempt?: number;
             /** @enum {string} */
-            delivery_state?: "delivered" | "retry_pending" | "dead_letter";
+            delivery_state?: "delivered" | "retry_pending" | "dead_letter" | "not_configured";
         };
         /** @description Sealed heartbeat/alert URLs are never returned; has_* flags only. */
         ExternalMonitorSettings: {
@@ -55001,7 +55001,7 @@ export interface components {
                     latency_ms?: number;
                     attempts?: number;
                     /** @enum {string} */
-                    delivery_state?: "delivered" | "retry_pending" | "dead_letter";
+                    delivery_state?: "delivered" | "retry_pending" | "dead_letter" | "not_configured";
                 };
             };
         };

@@ -18295,6 +18295,7 @@
     "ext_delivery_delivered": "delivered",
     "ext_delivery_retry_pending": "retry pending",
     "ext_delivery_dead_letter": "dead letter",
+    "ext_delivery_not_configured": "not configured",
     "settings_saved": "Saved",
     "settings_confirm": "A reason is required and the change is audited.",
     "alerts_open_zero": "No open alerts",

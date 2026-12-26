@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../common/auth.types';
-import { applyContext, jobContext } from '../common/context';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException } from '../common/problem';
 import { applyContext, jobContext } from '../common/context';
@@ -68,19 +67,6 @@ export class DbCallService {
     return this.db.runIn(tx, fn);
   }
 
-  /**
-   * One definer-function statement as a named background job: a short
-   * transaction carrying the signed job context (migration 0069), so a
-   * job-only door (for example external_monitor_record) checks the job name
-   * in the database exactly as it would for an inline job transaction.
-   */
-  async jobRows<T>(jobName: string, sql: Prisma.Sql): Promise<T[]> {
-    return this.db.client.$transaction(async (tx: Tx) => {
-      await applyContext(tx, jobContext(jobName));
-      return tx.$queryRaw<T[]>(sql);
-    });
-  }
-
   /** Single JSON result value (the `j` column) through the same door. */
   async json<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.rows<{ j: T }>(sql);
@@ -108,6 +94,13 @@ export class DbCallService {
     });
   }
 
+  /** One statement under a signed job context in its own transaction, for doors that refuse any other context (for example the Slack event lookups). */
+  async jobRows<T>(jobName: string, sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(jobName));
+      return tx.$queryRaw<T[]>(sql);
+    });
+  }
   /**
    * Single result value (the `r` column) on the plain client, outside any
    * request transaction: the session-less doors (the signed mail bounce

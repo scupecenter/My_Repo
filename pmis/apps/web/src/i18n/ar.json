@@ -18338,6 +18338,7 @@
     "ext_delivery_delivered": "سُلّم",
     "ext_delivery_retry_pending": "بانتظار إعادة المحاولة",
     "ext_delivery_dead_letter": "رسالة ميتة",
+    "ext_delivery_not_configured": "غير مُهيأ",
     "settings_saved": "تم الحفظ",
     "settings_confirm": "السبب مطلوب والتغيير مُدقَّق."
   },

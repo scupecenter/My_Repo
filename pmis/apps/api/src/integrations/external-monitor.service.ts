@@ -1,11 +1,12 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { ProblemException, problems } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbCallService } from '../db/db-call.service';
 import { integrationEncKeys } from './external-integrations.service';
 import { makeVault } from './framework/secret-vault';
-import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from './pinned-https';
 import {
   EXTERNAL_MONITOR_DEFAULTS,
   EXTERNAL_MONITOR_MAX_ATTEMPTS,
@@ -124,29 +125,31 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     return rows[0]?.j ?? {};
   }
 
-  private async post(url: string, payload: unknown, timeoutMs: number): Promise<{ ok: boolean; status: number | null; error: string | null; latency: number }> {
+  private async post(url: string, payload: unknown, timeoutMs: number): Promise<{ ok: boolean; status: number | null; error: string | null; latency: number; retryAfterSeconds?: number }> {
     const started = Date.now();
     try {
       const resolved = await resolveWebhookUrl(url);
       if ('error' in resolved) return { ok: false, status: null, error: 'url_refused', latency: Date.now() - started };
-      const status = await requestPinnedHttps(resolved.target, {
+      const { status, headers } = await requestPinnedHttpsMeta(resolved.target, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': 'ShamEPM-ExternalMonitor/1' },
         body: JSON.stringify(payload),
         timeoutMs,
       });
-      return { ok: status >= 200 && status < 300, status, error: status >= 200 && status < 300 ? null : 'http_status', latency: Date.now() - started };
+      return { ok: status >= 200 && status < 300, status, error: status >= 200 && status < 300 ? null : 'http_status', latency: Date.now() - started, retryAfterSeconds: retryAfterOf(headers) };
     } catch {
       return { ok: false, status: null, error: 'unreachable', latency: Date.now() - started };
     }
   }
 
-  private async record(kind: string, r: { ok: boolean; status: number | null; error: string | null; latency: number }, failures: number, action: string, attempt = 1, deliveryState?: string): Promise<void> {
+  private async record(kind: string, r: { ok: boolean; status: number | null; error: string | null; latency: number }, failures: number, action: string, attempt = 1, deliveryState?: string,
+    opts: { healthOk?: boolean | null; dedupeKey?: string | null } = {}): Promise<void> {
     const state = deliveryState ?? externalMonitorDeliveryState(r.ok, attempt, r.status, r.error);
     await this.db.jobRows('external_monitor', Prisma.sql`
       SELECT external_monitor_record(${kind}::text, ${r.ok}::boolean,
         ${r.status}::integer, ${r.error}::text, ${r.latency}::integer,
-        ${failures}::integer, ${action}::text, ${attempt}::integer, ${state}::text) AS j`);
+        ${failures}::integer, ${action}::text, ${attempt}::integer, ${state}::text,
+        ${opts.healthOk ?? null}::boolean, ${opts.dedupeKey ?? null}::text) AS j`);
   }
 
   /**
@@ -156,15 +159,21 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
    * action 'none' so state folds once, on the final attempt. A record/audit
    * failure propagates to the caller — it is never swallowed.
    */
-  private async postWithRetry(kind: string, url: string, payload: unknown, timeoutMs: number, failures: number, action: string) {
-    let last = { ok: false, status: null as number | null, error: 'unreachable' as string | null, latency: 0 };
+  private async postWithRetry(kind: string, url: string, payload: unknown, timeoutMs: number,
+    failures: number | ((r: { ok: boolean }, final: boolean) => number), action: string,
+    opts: { healthOkForFinal?: (r: { ok: boolean }) => boolean; dedupePrefix?: string } = {}) {
+    let last = { ok: false, status: null as number | null, error: 'unreachable' as string | null, latency: 0, retryAfterSeconds: undefined as number | undefined };
     for (let attempt = 1; attempt <= EXTERNAL_MONITOR_MAX_ATTEMPTS; attempt += 1) {
       last = await this.post(url, payload, timeoutMs);
       const state = externalMonitorDeliveryState(last.ok, attempt, last.status, last.error);
       const final = state !== 'retry_pending';
-      await this.record(kind, last, failures, final ? action : 'none', attempt, state);
+      const n = typeof failures === 'function' ? failures(last, final) : failures;
+      await this.record(kind, last, n, final ? action : 'none', attempt, state, {
+        healthOk: final && opts.healthOkForFinal ? opts.healthOkForFinal(last) : null,
+        dedupeKey: opts.dedupePrefix ? `${opts.dedupePrefix}:${attempt}` : null,
+      });
       if (final) return { ...last, attempts: attempt, delivery_state: state };
-      await new Promise((resolve) => { setTimeout(resolve, externalMonitorRetryDelayMs(attempt)); });
+      await new Promise((resolve) => { setTimeout(resolve, externalMonitorRetryDelayMs(attempt, last.retryAfterSeconds)); });
     }
     return { ...last, attempts: EXTERNAL_MONITOR_MAX_ATTEMPTS, delivery_state: 'dead_letter' as const };
   }
@@ -174,11 +183,14 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     const rows = await this.db.rows<{ j: Json }>(Prisma.sql`SELECT external_monitor_cfg_for_job() AS j`);
     const cfg = rows[0]?.j ?? {};
     const timeout = typeof cfg.timeout_ms === 'number' ? cfg.timeout_ms : EXTERNAL_MONITOR_DEFAULTS.timeout_ms;
+    // Audited before anything leaves: if the audit write fails, no test is sent.
+    await this.db.rows(Prisma.sql`SELECT external_monitor_test_audit() AS j`);
     const results: Json = {};
     for (const [name, enc] of [['heartbeat', cfg.heartbeat_url_enc], ['alert', cfg.alert_url_enc]] as const) {
       const url = this.unseal(enc);
       if (!url) { results[name] = { configured: false }; continue; }
-      const r = await this.postWithRetry('test', url, externalMonitorPayload('test', { database: 'ok' }, 0), timeout, 0, 'none');
+      const r = await this.postWithRetry('test', url, externalMonitorPayload('test', { database: 'ok' }, 0), timeout, 0, 'none',
+        { dedupePrefix: `test:${name}:${randomUUID()}` });
       results[name] = { configured: true, ok: r.ok, status_code: r.status, error_code: r.error,
         latency_ms: r.latency, attempts: r.attempts, delivery_state: r.delivery_state };
     }
@@ -216,17 +228,32 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
       const heartbeatUrl = this.unseal(cfg.heartbeat_url_enc);
       const alertUrl = this.unseal(cfg.alert_url_enc);
       let delivered = true;
-      let result = { ok: true, status: null as number | null, error: null as string | null, latency: 0 };
       if (heartbeatUrl) {
-        result = await this.post(heartbeatUrl,
-          externalMonitorPayload('heartbeat', words, st.consecutive_failures), settings.timeout_ms);
-        delivered = result.ok;
+        // The heartbeat retries and dead-letters like every other delivery;
+        // transport outcome (ok/status) and cycle health fold separately, so a
+        // delivered ping during a health failure is never a dead letter.
+        const r = await this.postWithRetry('heartbeat', heartbeatUrl,
+          externalMonitorPayload('heartbeat', words, st.consecutive_failures), settings.timeout_ms,
+          (res, final) => (final && res.ok && healthOk ? 0 : st.consecutive_failures + 1), 'none',
+          { healthOkForFinal: (res) => res.ok && healthOk });
+        delivered = r.ok;
+        if (!r.ok) this.log.warn(`external monitor heartbeat delivery ${r.delivery_state} after ${r.attempts} attempts (${r.error ?? r.status})`);
+      } else if (cfg.has_heartbeat_url === true) {
+        // Configured but unreadable (sealed value/key): a dead letter, never a fake delivery.
+        delivered = false;
+        await this.record('heartbeat', { ok: false, status: null, error: 'no_target', latency: 0 },
+          st.consecutive_failures + 1, 'none', EXTERNAL_MONITOR_MAX_ATTEMPTS, 'dead_letter', { healthOk: false });
+        this.log.error('external monitor heartbeat dead-lettered: configured URL could not be read');
+      } else {
+        // Alert-only mode: no heartbeat is configured, recorded as such while
+        // the health outcome still folds into the failure state.
+        await this.record('heartbeat', { ok: healthOk, status: null, error: 'no_heartbeat', latency: 0 },
+          healthOk ? 0 : st.consecutive_failures + 1, 'none', 1, 'not_configured', { healthOk });
       }
       const ok = delivered && healthOk;
       const decision = externalMonitorDecision(settings, st, ok, new Date());
-      await this.record('heartbeat', { ...result, ok }, decision.consecutive_failures, 'none');
       if (decision.action !== 'none') {
-        const target = alertUrl ?? heartbeatUrl;
+        const target = cfg.has_alert_url === true ? alertUrl : (alertUrl ?? heartbeatUrl);
         if (!target) {
           // Enabled with nowhere to send is a dead letter, recorded and
           // logged — never a silent drop.

@@ -93,11 +93,11 @@ export function isExternalMonitorUrl(v: unknown): v is string {
 /** Bounded delivery retry (item 13): 3 attempts total, then dead-letter. */
 export const EXTERNAL_MONITOR_MAX_ATTEMPTS = 3;
 export const EXTERNAL_MONITOR_RETRY_BACKOFF_MS = [250, 1000] as const;
-export type ExternalMonitorDeliveryState = 'delivered' | 'retry_pending' | 'dead_letter';
-/** Only transient failures retry: network/unreachable, 429 and 5xx. A 4xx refusal dead-letters at once. */
+export type ExternalMonitorDeliveryState = 'delivered' | 'retry_pending' | 'dead_letter' | 'not_configured';
+/** Only transient failures retry: network/unreachable, 408, 429 and 5xx. Other 4xx refusals dead-letter at once. */
 export function externalMonitorRetryable(status: number | null, error: string | null): boolean {
   if (status === null) return error === 'unreachable';
-  return status === 429 || status >= 500;
+  return status === 408 || status === 429 || status >= 500;
 }
 export function externalMonitorDeliveryState(
   ok: boolean, attempt: number, status: number | null, error: string | null,
@@ -106,8 +106,11 @@ export function externalMonitorDeliveryState(
   return attempt < EXTERNAL_MONITOR_MAX_ATTEMPTS && externalMonitorRetryable(status, error)
     ? 'retry_pending' : 'dead_letter';
 }
-export function externalMonitorRetryDelayMs(attempt: number): number {
-  return EXTERNAL_MONITOR_RETRY_BACKOFF_MS[Math.min(Math.max(attempt - 1, 0), EXTERNAL_MONITOR_RETRY_BACKOFF_MS.length - 1)] ?? 1000;
+export function externalMonitorRetryDelayMs(attempt: number, retryAfterSeconds?: number): number {
+  const backoff = EXTERNAL_MONITOR_RETRY_BACKOFF_MS[Math.min(Math.max(attempt - 1, 0), EXTERNAL_MONITOR_RETRY_BACKOFF_MS.length - 1)] ?? 1000;
+  if (retryAfterSeconds === undefined || !Number.isFinite(retryAfterSeconds)) return backoff;
+  // Honour the receiver's Retry-After, bounded so one destination cannot stall the cycle.
+  return Math.min(60000, Math.max(backoff, Math.floor(retryAfterSeconds) * 1000));
 }
 
 export interface ExternalMonitorState {
@@ -172,7 +175,7 @@ export function externalMonitorPayload(
     event,
     status: event === 'alert' || event === 'escalate' ? 'down' : 'ok',
     checks: safe,
-    consecutive_failures: Math.max(0, Math.floor(consecutiveFailures)),
+    consecutive_failures: Number.isFinite(consecutiveFailures) ? Math.max(0, Math.floor(consecutiveFailures)) : 0,
     at: new Date().toISOString(),
   };
 }

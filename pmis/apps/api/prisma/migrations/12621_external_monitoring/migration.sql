@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.external_monitor_pings (
   latency_ms integer CHECK (latency_ms IS NULL OR latency_ms >= 0),
   attempt integer NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3),
   delivery_state text NOT NULL DEFAULT 'delivered'
-    CHECK (delivery_state IN ('delivered', 'retry_pending', 'dead_letter')),
+    CHECK (delivery_state IN ('delivered', 'retry_pending', 'dead_letter', 'not_configured')),
   dedupe_key text NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS external_monitor_pings_at_idx ON public.external_monitor_pings (at DESC);
@@ -218,15 +218,38 @@ BEGIN
     'state', coalesce((SELECT to_jsonb(s) FROM public.external_monitor_state s WHERE s.id = 1), '{}'::jsonb));
 END $$;
 
+-- Connection-test audit: a settings-edit admin, audited before anything is
+-- sent; if log_audit_write fails the test never leaves. Flags only, no URLs.
+CREATE OR REPLACE FUNCTION external_monitor_test_audit() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  cfg := public.external_monitor_cfg();
+  PERFORM public.log_audit_write('external_monitor_test', 'setting',
+    'observability.external_monitoring',
+    jsonb_build_object('has_heartbeat_url', cfg -> 'has_heartbeat_url', 'has_alert_url', cfg -> 'has_alert_url'),
+    jsonb_build_object('has_heartbeat_url', cfg -> 'has_heartbeat_url', 'has_alert_url', cfg -> 'has_alert_url'),
+    'External monitoring connection test sent from Settings > System health.');
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
 -- Record one delivery attempt and fold it into the state, atomically. Job-only
 -- (the admin test records through the same job context in the API). The dedupe
--- key makes a retried cycle a no-op instead of a second external message.
+-- key makes a retried cycle a no-op instead of a second external message; the
+-- state folds once, on the final inserted attempt (never on retry_pending,
+-- never on a deduped row). p_ok is the transport outcome; p_health_ok, when
+-- given, is the cycle outcome (transport AND health words) the state folds on,
+-- so a delivered heartbeat during a health failure is delivered, not dead.
+DROP FUNCTION IF EXISTS external_monitor_record(text,boolean,integer,text,integer,integer,text,integer,text);
 CREATE OR REPLACE FUNCTION external_monitor_record(
   p_kind text, p_ok boolean, p_status integer, p_error text, p_latency integer,
   p_failures integer, p_action text,
-  p_attempt integer DEFAULT 1, p_delivery_state text DEFAULT 'delivered') RETURNS jsonb
+  p_attempt integer DEFAULT 1, p_delivery_state text DEFAULT 'delivered',
+  p_health_ok boolean DEFAULT NULL, p_dedupe_key text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb; inserted boolean;
+DECLARE cfg jsonb; inserted boolean; cycle_ok boolean;
 BEGIN
   IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
      OR public.app_ctx_get('job_name') IS DISTINCT FROM 'external_monitor' THEN
@@ -236,26 +259,29 @@ BEGIN
   IF p_kind NOT IN ('heartbeat', 'alert', 'escalate', 'recovery', 'test')
      OR p_action NOT IN ('none', 'alert', 'escalate', 'recovery')
      OR coalesce(p_attempt, 0) NOT BETWEEN 1 AND 3
-     OR coalesce(p_delivery_state, '') NOT IN ('delivered', 'retry_pending', 'dead_letter')
-     OR (p_ok AND p_delivery_state <> 'delivered')
-     OR (NOT p_ok AND p_delivery_state = 'delivered') THEN
+     OR coalesce(p_delivery_state, '') NOT IN ('delivered', 'retry_pending', 'dead_letter', 'not_configured')
+     OR (p_delivery_state = 'delivered' AND NOT (p_ok AND coalesce(p_status, 0) BETWEEN 200 AND 299))
+     OR (p_delivery_state IN ('retry_pending', 'dead_letter') AND p_ok)
+     OR (p_dedupe_key IS NOT NULL AND p_dedupe_key !~ '^[A-Za-z0-9:_-]{1,200}$') THEN
     RAISE EXCEPTION 'invalid external monitoring record' USING ERRCODE = 'check_violation'; END IF;
   cfg := public.external_monitor_cfg();
   INSERT INTO public.external_monitor_pings (kind, ok, status_code, error_code, latency_ms, attempt, delivery_state, dedupe_key)
   VALUES (p_kind, p_ok, p_status, nullif(p_error, ''), p_latency, p_attempt, p_delivery_state,
-          p_kind || ':' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') || ':' || p_attempt::text)
+          coalesce(nullif(p_dedupe_key, ''),
+            p_kind || ':' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') || ':' || p_attempt::text))
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING true INTO inserted;
-  IF p_kind = 'heartbeat' THEN
+  cycle_ok := coalesce(p_health_ok, p_ok);
+  IF p_kind = 'heartbeat' AND coalesce(inserted, false) AND p_delivery_state <> 'retry_pending' THEN
     UPDATE public.external_monitor_state SET
       consecutive_failures = greatest(coalesce(p_failures, 0), 0),
-      down_since = CASE WHEN p_ok THEN NULL
+      down_since = CASE WHEN cycle_ok THEN NULL
                         WHEN coalesce(p_failures, 0) >= (cfg ->> 'failure_threshold')::int
                           THEN coalesce(down_since, now()) ELSE down_since END,
-      last_ok_at = CASE WHEN p_ok THEN now() ELSE last_ok_at END,
-      last_fail_at = CASE WHEN p_ok THEN last_fail_at ELSE now() END,
-      escalation_count = CASE WHEN p_ok THEN 0 ELSE escalation_count END,
-      next_escalation_at = CASE WHEN p_ok THEN NULL ELSE next_escalation_at END,
+      last_ok_at = CASE WHEN cycle_ok THEN now() ELSE last_ok_at END,
+      last_fail_at = CASE WHEN cycle_ok THEN last_fail_at ELSE now() END,
+      escalation_count = CASE WHEN cycle_ok THEN 0 ELSE escalation_count END,
+      next_escalation_at = CASE WHEN cycle_ok THEN NULL ELSE next_escalation_at END,
       updated_at = now()
      WHERE id = 1;
   END IF;
@@ -268,7 +294,7 @@ BEGIN
       escalation_count = escalation_count + 1,
       next_escalation_at = now() + make_interval(mins => (cfg ->> 'escalation_repeat_minutes')::int),
       updated_at = now() WHERE id = 1;
-  ELSIF p_action = 'recovery' THEN
+  ELSIF p_action = 'recovery' AND coalesce(inserted, false) THEN
     UPDATE public.external_monitor_state SET down_since = NULL, escalation_count = 0,
       next_escalation_at = NULL, updated_at = now() WHERE id = 1;
   END IF;
@@ -299,7 +325,8 @@ BEGIN
    WHERE rolname IN ('sham_definer', 'pmis_definer') ORDER BY (rolname = 'sham_definer') DESC LIMIT 1;
   FOREACH f IN ARRAY ARRAY['external_monitor_cfg()', 'external_monitor_settings_json()',
     'admin_set_external_monitor_settings(jsonb,text)', 'external_monitor_cfg_for_job()',
-    'external_monitor_record(text,boolean,integer,text,integer,integer,text,integer,text)',
+    'external_monitor_test_audit()',
+    'external_monitor_record(text,boolean,integer,text,integer,integer,text,integer,text,boolean,text)',
     'external_monitor_purge()'] LOOP
     IF owner_role IS NOT NULL THEN EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f, owner_role); END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

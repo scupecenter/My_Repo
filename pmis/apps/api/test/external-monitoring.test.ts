@@ -10,9 +10,11 @@ import {
   externalMonitorDeliveryState,
   externalMonitorRetryable,
   externalMonitorPayload,
+  externalMonitorRetryDelayMs,
   isExternalMonitorUrl,
   normaliseExternalMonitorSettings,
 } from '../src/health/external-monitor';
+import { ExternalMonitorService } from '../src/integrations/external-monitor.service';
 
 /** ARCH46-21: shipped external (independent-channel) monitoring. Pure decision rules. */
 describe('external monitoring (ARCH46-21)', () => {
@@ -86,15 +88,38 @@ describe('external monitoring doors (12621)', () => {
       await db.query('ROLLBACK TO SAVEPOINT ext_direct');
       await db.query('SAVEPOINT ext_cfg');
       await expect(db.query(`SELECT external_monitor_cfg_for_job()`)).rejects.toMatchObject({ code: '42501' });
-      await db.query('ROLLBACK TO SAVEPOINT ext_cfg');
+      await db.query('SAVEPOINT ext_audit');
+      await expect(db.query(`SELECT external_monitor_test_audit()`)).rejects.toMatchObject({ code: '42501' });
+      await db.query('ROLLBACK TO SAVEPOINT ext_audit');
       // the signed job records once; the same minute dedupes
       await beginAs(db, null, { via: 'job', jobName: 'external_monitor' });
       const first = (await db.query(
-        `SELECT external_monitor_record('heartbeat', false, 503, 'http_status', 12, 3, 'alert') AS j`)).rows[0].j;
+        `SELECT external_monitor_record('heartbeat', false, 503, 'http_status', 12, 3, 'none', 3, 'dead_letter', false) AS j`)).rows[0].j;
       expect(first.recorded).toBe(true);
+      expect(first.state.consecutive_failures).toBe(3);
       const second = (await db.query(
-        `SELECT external_monitor_record('heartbeat', false, 503, 'http_status', 12, 3, 'alert') AS j`)).rows[0].j;
+        `SELECT external_monitor_record('heartbeat', false, 503, 'http_status', 12, 3, 'none', 3, 'dead_letter', false) AS j`)).rows[0].j;
       expect(second.recorded).toBe(false);
+      // retry_pending never folds state; the final attempt folds once
+      const pending = (await db.query(
+        `SELECT external_monitor_record('heartbeat', false, 503, 'http_status', 12, 99, 'none', 1, 'retry_pending', false, 'probe:retry:1') AS j`)).rows[0].j;
+      expect(pending.state.consecutive_failures).toBe(3);
+      // delivered transport during a health failure is delivered, not dead-letter, and still folds the failure
+      const deliveredDown = (await db.query(
+        `SELECT external_monitor_record('heartbeat', true, 200, NULL, 9, 4, 'none', 2, 'delivered', false, 'probe:retry:2') AS j`)).rows[0].j;
+      expect(deliveredDown.state.consecutive_failures).toBe(4);
+      expect(deliveredDown.state.down_since).not.toBeNull();
+      // per-target test dedupe keys: heartbeat and alert tests in one minute both record
+      const testA = (await db.query(
+        `SELECT external_monitor_record('test', true, 200, NULL, 5, 0, 'none', 1, 'delivered', NULL, 'test:heartbeat:probe-a:1') AS j`)).rows[0].j;
+      const testB = (await db.query(
+        `SELECT external_monitor_record('test', false, 400, 'http_status', 5, 0, 'none', 1, 'dead_letter', NULL, 'test:alert:probe-b:1') AS j`)).rows[0].j;
+      expect(testA.recorded).toBe(true);
+      expect(testB.recorded).toBe(true);
+      // alert-only mode folds health without faking a heartbeat delivery
+      const notConfigured = (await db.query(
+        `SELECT external_monitor_record('heartbeat', true, NULL, 'no_heartbeat', 0, 0, 'none', 1, 'not_configured', true, 'probe:not-configured') AS j`)).rows[0].j;
+      expect(notConfigured.state.consecutive_failures).toBe(0);
       const alert = (await db.query(
         `SELECT external_monitor_record('alert', true, 200, NULL, 9, 3, 'alert') AS j`)).rows[0].j;
       expect(alert.state.escalation_count).toBe(0);
@@ -121,7 +146,11 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
     expect(externalMonitorRetryable(null, 'unreachable')).toBe(true);
     expect(externalMonitorRetryable(429, 'http_status')).toBe(true);
     expect(externalMonitorRetryable(503, 'http_status')).toBe(true);
+    expect(externalMonitorRetryable(408, 'http_status')).toBe(true);
     expect(externalMonitorRetryable(400, 'http_status')).toBe(false);
+    expect(externalMonitorRetryDelayMs(1)).toBe(250);
+    expect(externalMonitorRetryDelayMs(1, 5)).toBe(5000);
+    expect(externalMonitorRetryDelayMs(2, 86400)).toBe(60000);
     expect(externalMonitorRetryable(null, 'url_refused')).toBe(false);
     expect(externalMonitorDeliveryState(true, 1, 200, null)).toBe('delivered');
     expect(externalMonitorDeliveryState(false, 1, 503, 'http_status')).toBe('retry_pending');
@@ -142,6 +171,7 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
     const text = JSON.stringify(p);
     expect(text).not.toMatch(/https?:|secret|password|token|bearer|hunter2/i);
     expect(Object.keys(p).sort()).toEqual(['at', 'checks', 'consecutive_failures', 'event', 'status']);
+    expect(externalMonitorPayload('heartbeat', {}, Number.NaN).consecutive_failures).toBe(0);
   });
 
   it('service retries, dead-letters a missing target, and never swallows record/audit failures', () => {
@@ -155,7 +185,10 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
     const migration = readFileSync(join(__dirname, '../prisma/migrations/12621_external_monitoring/migration.sql'), 'utf8');
     const mirror = readFileSync(join(__dirname, '../../../db/sql/12621_external_monitoring.sql'), 'utf8');
     expect(mirror).toBe(migration);
-    expect(migration).toContain("delivery_state IN ('delivered', 'retry_pending', 'dead_letter')");
+    expect(migration).toContain("delivery_state IN ('delivered', 'retry_pending', 'dead_letter', 'not_configured')");
+    expect(migration).toContain('external_monitor_test_audit');
+    expect(svc).toContain("from './pinned-https'");
+    expect(svc).not.toContain("from './outbound.service'");
     expect(migration).toContain('attempt integer NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3)');
     // Audit shares the save transaction: failure rolls the save back.
     expect(migration).toContain('log_audit_write');
@@ -164,6 +197,7 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
     const openapi = readFileSync(join(__dirname, '../../../contracts/openapi.yaml'), 'utf8');
     expect(openapi).toContain('ExternalMonitorSettings:');
     expect(openapi).toContain('dead_letter_count');
+    expect(openapi).toContain('not_configured');
     expect(openapi).toContain('zero secrets');
     const schema = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'api', 'schema.d.ts'), 'utf8');
     expect(schema).toContain('ExternalMonitorDelivery:');
@@ -172,6 +206,41 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
       const i18n = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'i18n', `${lang}.json`), 'utf8');
       expect(i18n, lang).toContain('ext_delivery_dead_letter');
       expect(i18n, lang).toContain('ext_retry_note');
+      expect(i18n, lang).toContain('ext_delivery_not_configured');
     }
+  });
+
+  it('test send actually retries transient failures, records every attempt, and dead-letters a 4xx at once', async () => {
+    const records: unknown[] = [];
+    const db = {
+      rows: async (sql: { strings?: string[] }) => {
+        const text = (sql.strings ?? []).join(' ');
+        if (text.includes('external_monitor_test_audit')) return [{ j: { ok: true } }];
+        return [{ j: { timeout_ms: 1000, heartbeat_url_enc: 'sealed', alert_url_enc: null } }];
+      },
+      jobRows: async (_job: string, sql: unknown) => { records.push(sql); return [{ j: { recorded: true } }]; },
+    };
+    const svc = new ExternalMonitorService(db as never, {} as never, {} as never);
+    const internals = svc as unknown as {
+      unseal: (enc: unknown) => string | null;
+      post: () => Promise<{ ok: boolean; status: number; error: string | null; latency: number }>;
+    };
+    internals.unseal = (enc) => (enc ? 'https://monitor.example/ping' : null);
+    const outcomes = [
+      { ok: false, status: 503, error: 'http_status', latency: 1 },
+      { ok: false, status: 429, error: 'http_status', latency: 1 },
+      { ok: true, status: 200, error: null, latency: 1 },
+    ];
+    internals.post = async () => outcomes.shift() as never;
+    const retried = await svc.test() as { results: Record<string, { attempts: number; delivery_state: string }> };
+    expect(retried.results.heartbeat?.attempts).toBe(3);
+    expect(retried.results.heartbeat?.delivery_state).toBe('delivered');
+    expect(records).toHaveLength(3);
+    records.length = 0;
+    internals.post = async () => ({ ok: false, status: 400, error: 'http_status', latency: 1 });
+    const refused = await svc.test() as { results: Record<string, { attempts: number; delivery_state: string }> };
+    expect(refused.results.heartbeat?.attempts).toBe(1);
+    expect(refused.results.heartbeat?.delivery_state).toBe('dead_letter');
+    expect(records).toHaveLength(1);
   });
 });

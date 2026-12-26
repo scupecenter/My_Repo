@@ -56,7 +56,7 @@ export interface ExternalMonitorSettings {
   can_edit: boolean;
   state?: { consecutive_failures?: number; last_ok_at?: string | null; last_fail_at?: string | null };
   dead_letter_count?: number;
-  recent?: { at: string; kind: string; ok: boolean; status_code: number | null; error_code?: string | null; latency_ms?: number | null; attempt?: number; delivery_state?: string }[];
+  recent?: { at: string; kind: string; ok: boolean; status_code: number | null; error_code?: string | null; latency_ms?: number | null; attempt?: number; delivery_state?: 'delivered' | 'retry_pending' | 'dead_letter' | 'not_configured' }[];
 }
 export const useExternalMonitorSettings = () =>
   useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/external-monitoring') });
