@@ -82,5 +82,13 @@ describe("om audit pack + tco items 36/40/46", () => {
     expect(sql753).toContain("tco_complete");
     expect(sql753).toContain("'telemetry', telemetry");
     expect(sql753).toContain("energy/TCO report is switched off");
+    // Bound to source + actor/region + signing; TCO no double count.
+    expect(sql753).toContain("source_sha256");
+    expect(sql753).toContain("om_audit_guard");
+    expect(sql753).toContain("empty region scope is closed");
+    expect(sql753).toContain("signing is required");
+    expect(sql753).toContain("downloaded_by");
+    expect(sql753).toContain("double_count_guard");
+    expect(sql753).toContain("fuel-counted energy is not priced again");
   });
 });

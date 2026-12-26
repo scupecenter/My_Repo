@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
-  useOmAuditPackCreate, useOmAuditPackRevoke, useOmMetrics, useOmMetricsSnapshot,
+  downloadOmAuditPack, useOmAuditPackCreate, useOmAuditPackRevoke,
+  useOmMetrics, useOmMetricsSnapshot,
   type OmAuditPackRow, type OmTcoSummary,
 } from '@/api/omMetrics';
 
@@ -74,6 +75,11 @@ export function OmMetricsPanel({ tco, packs }: { tco?: OmTcoSummary; packs: OmAu
       </button>
       {packs.map((p) => (
         <p key={p.id}>{p.audience} · {p.status} · expires {p.expires_at}
+          {' '}· {p.signed ? 'signed' : 'unsigned'}
+          <button type="button" disabled={p.status !== 'ready'}
+            onClick={() => { void downloadOmAuditPack(p.id); }}>
+            Download ZIP
+          </button>
           <button type="button" onClick={() => packRevoke.mutate(p.id)}>Revoke</button>
         </p>
       ))}

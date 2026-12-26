@@ -56,3 +56,19 @@ SELECT om_metrics_report((SELECT id FROM projects LIMIT 1), now() - interval '1 
 -- @expect error P0001 action_forbidden
 SELECT om_metrics_snapshot((SELECT id FROM projects LIMIT 1), now() - interval '1 day', now());
 -- @end
+-- @case OM6-07
+-- @title The one computation engine is not callable by the app role
+-- @category om-metrics
+-- @actor ALICE
+-- @region *
+-- @expect error 42501 permission denied
+SELECT om_metrics_engine('{"from":"2026-01-01","to":"2026-02-01"}'::jsonb);
+-- @end
+-- @case OM6-08
+-- @title Per-stream ingest writers are internal; only the one OFF door is granted
+-- @category om-metrics
+-- @actor ALICE
+-- @region *
+-- @expect error 42501 permission denied
+SELECT om_kpi_ingest_noc('{"source_ref":"x","region_id":1}'::jsonb);
+-- @end

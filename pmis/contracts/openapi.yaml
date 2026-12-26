@@ -74354,16 +74354,20 @@ paths:
     get:
       tags: [registers]
       operationId: listOmAuditPacks
-      summary: Audit pack evidence list (0.15.999753)
+      summary: Audit pack evidence list in the caller region scope (0.15.999753)
+      description: 'Actor and non-empty region scope required; empty scope is closed. Rows carry region, creator, source hash and signed state, never file bodies or signatures.'
       x-db-path: om_audit_pack_list
+      parameters:
+      - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
-        '200': {description: Done.}
+        '200': {description: 'Audit packs visible in the caller region scope.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [registers]
       operationId: createOmAuditPack
       summary: Generate audit pack (PDF/Excel/CSV) from system data only; caller-sent rows refused (0.15.999753)
+      description: 'The database recomputes the system source and binds the pack to its source_sha256, datasets, actor and region. Signing only with a real KMS/HSM signature and key reference when the settings require it; unsigned is stated, never faked.'
       x-db-path: om_audit_pack_create
       requestBody:
         required: true
@@ -74380,10 +74384,12 @@ paths:
     get:
       tags: [registers]
       operationId: downloadOmAuditPack
-      summary: Download audit pack ZIP (summary.pdf, data.xlsx, data.csv, manifest.json); expiry/revoke enforced (0.15.999753)
+      summary: Download audit pack ZIP (summary.pdf, data.xlsx, data.csv, manifest.json); actor, region, expiry and revoke enforced (0.15.999753)
+      description: 'The download is recorded with the actor and region; an empty region scope is closed.'
       x-db-path: om_audit_pack_get
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
-        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Audit pack ZIP archive.', content: {application/zip: {schema: {type: string, format: binary}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -74392,10 +74398,12 @@ paths:
     post:
       tags: [registers]
       operationId: revokeOmAuditPack
-      summary: Revoke audit pack link (0.15.999753)
+      summary: Revoke audit pack link in the caller region scope (0.15.999753)
+      description: 'Actor and the pack region inside the caller membership scope are required.'
       x-db-path: om_audit_pack_revoke
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
-        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Revoked audit pack acknowledgement.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -74404,14 +74412,15 @@ paths:
     get:
       tags: [registers]
       operationId: getOmTcoSummary
-      summary: Actual TCO by currency/period/settings plus telemetry display, missing named (0.15.999753)
+      summary: Actual TCO by currency/period/settings plus telemetry display, missing named, no double count (0.15.999753)
+      description: 'Fuel-counted energy is not priced again and lease obligations count in one currency only. Actor and a non-empty region scope are required.'
       x-db-path: om_tco_summary
       parameters:
       - {name: from, in: query, required: false, schema: {type: string}}
       - {name: to, in: query, required: false, schema: {type: string}}
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1}}
       responses:
-        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Actual TCO summary with components, missing sources and telemetry display.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -109827,6 +109836,8 @@ components:
         audience: {type: string, enum: [internal, customer, regulator]}
         period_from: {type: string, format: date}
         period_to: {type: string, format: date}
+        signature: {type: string, minLength: 8, maxLength: 8192, description: 'Real signature from the KMS/HSM door; refused while signing is off, required when signing is required.'}
+        signing_key_ref: {type: string, maxLength: 300, description: 'KMS/HSM key reference for the signature; never a secret.'}
     OmMetricsSettingsInput:
       type: object
       required: [reason, enabled, uptime_target_pct, response_minutes, resolution_minutes, dlp_aging_days, ai]

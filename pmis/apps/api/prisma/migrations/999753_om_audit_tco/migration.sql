@@ -44,12 +44,21 @@ CREATE INDEX IF NOT EXISTS om_audit_packs_project_idx
   ON public.om_audit_packs (project_id, created_at DESC);
 ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS pdf_base64 text;
 ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS xlsx_base64 text;
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS created_by uuid;
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS source_sha256 text
+  CHECK (source_sha256 IS NULL OR source_sha256 ~ '^[0-9a-f]{64}$');
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS source_datasets jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS signature text;
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS signing_key_ref text;
+ALTER TABLE public.om_audit_packs ADD COLUMN IF NOT EXISTS signed_at timestamptz(6);
 
 CREATE TABLE IF NOT EXISTS public.om_audit_pack_downloads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   pack_id uuid NOT NULL REFERENCES public.om_audit_packs(id) ON DELETE RESTRICT,
   downloaded_at timestamptz(6) NOT NULL DEFAULT now()
 );
+ALTER TABLE public.om_audit_pack_downloads ADD COLUMN IF NOT EXISTS downloaded_by uuid;
+ALTER TABLE public.om_audit_pack_downloads ADD COLUMN IF NOT EXISTS region_id int;
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('compliance.audit_pack','{"enabled":false,"link_hours":72,"redact_fields":["price","amount","contact","contacts","internal_note","secret","token"],"signing":"off"}'::jsonb,'Audit Pack (999753, item 46): OFF default, audience redaction, timed link, optional X.509 signing via KMS/HSM door.',now()),
@@ -110,6 +119,29 @@ BEGIN
   RETURN v;
 END $$;
 
+-- Actor + region guard for every audit/TCO door: a signed-in actor (or a
+-- named job) and a non-empty region scope; empty scope is closed, never
+-- all regions. p_region NULL is allowed only under an explicit '*' scope
+-- or a membership list (the read then stays inside that list).
+CREATE OR REPLACE FUNCTION public.om_audit_guard(p_region int) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v text := nullif(current_setting('app.region_ids', true), '');
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'audit pack requires a session or a job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF v IS NULL OR btrim(v) = '' THEN
+    RAISE EXCEPTION 'audit pack: empty region scope is closed, never all regions'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF v <> '*' AND p_region IS NOT NULL
+     AND NOT (p_region::text = ANY (string_to_array(v, ','))) THEN
+    RAISE EXCEPTION 'audit pack: region outside your membership scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
 -- System-data source for a pack: KPI rows + energy/TCO + telemetry read
 -- here under the caller's region scope. Caller-sent rows are refused;
 -- prices/costs are stripped for customer/regulator audiences in the
@@ -137,11 +169,11 @@ BEGIN
   IF v_audience NOT IN ('internal','customer','regulator') THEN
     RAISE EXCEPTION 'audit pack: unknown audience' USING ERRCODE = 'check_violation';
   END IF;
-  IF v_region IS NULL OR (v IS NOT NULL AND v <> '*'
-     AND NOT (v_region::text = ANY (string_to_array(v, ',')))) THEN
-    RAISE EXCEPTION 'audit pack: region outside your membership scope'
+  IF v_region IS NULL THEN
+    RAISE EXCEPTION 'audit pack: region is required'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
+  PERFORM public.om_audit_guard(v_region);
   IF d_to < d_from THEN
     RAISE EXCEPTION 'audit pack: period_to is before period_from'
       USING ERRCODE = 'invalid_parameter_value';
@@ -198,7 +230,11 @@ BEGIN
   RETURN jsonb_build_object('can_execute', false, 'rows', rows,
     'datasets', datasets, 'missing', missing,
     'period_from', d_from, 'period_to', d_to, 'region_id', v_region,
-    'audience', v_audience);
+    'audience', v_audience, 'actor', public.app_actor(),
+    'source_sha256', encode(sha256(convert_to(
+      jsonb_build_object('rows', rows, 'datasets', datasets, 'missing', missing,
+        'period_from', d_from, 'period_to', d_to, 'region_id', v_region,
+        'audience', v_audience)::text, 'UTF8')), 'hex'));
 END $$;
 
 -- Store a pack built from om_audit_pack_source rows (PDF + Excel + CSV).
@@ -216,6 +252,10 @@ DECLARE
   v_manifest jsonb;
   v_sha text;
   subj jsonb;
+  src jsonb;
+  v_signing text := coalesce(nullif(s ->> 'signing', ''), 'off');
+  v_signature text := nullif(p ->> 'signature', '');
+  v_key_ref text := nullif(p ->> 'signing_key_ref', '');
 BEGIN
   IF p ? 'rows' THEN
     RAISE EXCEPTION 'audit pack: caller-sent rows are refused; packs are built from system data'
@@ -224,6 +264,36 @@ BEGIN
   IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'audit pack is switched off (compliance.audit_pack)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  PERFORM public.om_audit_guard((p ->> 'region_id')::int);
+  -- Bind the pack to its source: recompute the system rows here and
+  -- require the exact source hash + datasets the files were built from.
+  src := public.om_audit_pack_source(jsonb_build_object(
+    'region_id', (p ->> 'region_id')::int,
+    'project_id', p -> 'project_id',
+    'external_party_id', p -> 'external_party_id',
+    'audience', p ->> 'audience',
+    'period_from', p ->> 'period_from',
+    'period_to', p ->> 'period_to'));
+  IF coalesce(p ->> 'source_sha256', '') <> coalesce(src ->> 'source_sha256', '')
+     OR coalesce(p -> 'datasets', '[]'::jsonb) <> coalesce(src -> 'datasets', '[]'::jsonb) THEN
+    RAISE EXCEPTION 'audit pack: files do not match the system source (source_sha256/datasets)'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  -- Signing: only a real signature + key reference from the KMS/HSM door
+  -- is stored; required signing without one refuses, off signing with a
+  -- claimed signature refuses. Unsigned is stated, never faked.
+  IF v_signing NOT IN ('off','optional','required') THEN
+    RAISE EXCEPTION 'audit pack: unknown signing mode in compliance.audit_pack'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_signing = 'required' AND (v_signature IS NULL OR v_key_ref IS NULL) THEN
+    RAISE EXCEPTION 'audit pack: signing is required (signature + signing_key_ref from the KMS/HSM door)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF v_signing = 'off' AND v_signature IS NOT NULL THEN
+    RAISE EXCEPTION 'audit pack: signing is off; a claimed signature is refused'
+      USING ERRCODE = 'check_violation';
   END IF;
   IF v_csv = '' OR v_summary = '' OR v_pdf = '' OR v_xlsx = '' THEN
     RAISE EXCEPTION 'audit pack: summary.pdf, data.xlsx and data.csv are all required'
@@ -237,7 +307,15 @@ BEGIN
   v_manifest := jsonb_build_object(
     'project_id', p -> 'project_id', 'audience', p ->> 'audience',
     'generated_at', now(), 'source', 'system_data',
-    'datasets', coalesce(p -> 'datasets', '[]'::jsonb),
+    'source_sha256', src ->> 'source_sha256',
+    'region_id', (p ->> 'region_id')::int,
+    'created_by', public.app_actor(),
+    'period_from', src ->> 'period_from', 'period_to', src ->> 'period_to',
+    'datasets', coalesce(src -> 'datasets', '[]'::jsonb),
+    'missing', coalesce(src -> 'missing', '[]'::jsonb),
+    'signed', v_signature IS NOT NULL,
+    'signing', v_signing, 'signing_key_ref', v_key_ref,
+    'signature', v_signature,
     'files', jsonb_build_array(
       jsonb_build_object('name', 'summary.pdf',
         'sha256', encode(sha256(decode(v_pdf, 'base64')), 'hex'),
@@ -256,12 +334,18 @@ BEGIN
   INSERT INTO public.om_audit_packs
     (region_id, project_id, external_party_id, audience, period_from, period_to,
      manifest, pack_sha256, csv_text, summary_text, pdf_base64, xlsx_base64,
-     signed, expires_at)
+     signed, expires_at, created_by, source_sha256, source_datasets,
+     signature, signing_key_ref, signed_at)
   VALUES ((p ->> 'region_id')::int, nullif(p ->> 'project_id', '')::uuid,
     nullif(p ->> 'external_party_id', '')::uuid, p ->> 'audience',
-    nullif(p ->> 'period_from', '')::date, nullif(p ->> 'period_to', '')::date,
-    v_manifest, v_sha, v_csv, v_summary, v_pdf, v_xlsx, false,
-    now() + make_interval(hours => coalesce((s ->> 'link_hours')::int, 72)))
+    (src ->> 'period_from')::date, (src ->> 'period_to')::date,
+    v_manifest, v_sha, v_csv, v_summary, v_pdf, v_xlsx,
+    v_signature IS NOT NULL,
+    now() + make_interval(hours => coalesce((s ->> 'link_hours')::int, 72)),
+    public.app_actor(), src ->> 'source_sha256',
+    coalesce(src -> 'datasets', '[]'::jsonb),
+    v_signature, v_key_ref,
+    CASE WHEN v_signature IS NOT NULL THEN now() END)
   RETURNING * INTO r;
   subj := jsonb_build_object('pack_id', r.id, 'project_id', r.project_id,
     'audience', r.audience, 'pack_sha256', r.pack_sha256, 'region_id', r.region_id,
@@ -282,6 +366,7 @@ BEGIN
   IF r.id IS NULL THEN
     RAISE EXCEPTION 'audit pack not found' USING ERRCODE = 'no_data_found';
   END IF;
+  PERFORM public.om_audit_guard(r.region_id);
   IF r.status = 'revoked' OR r.revoked_at IS NOT NULL THEN
     RAISE EXCEPTION 'audit pack revoked' USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
@@ -289,7 +374,8 @@ BEGIN
     UPDATE public.om_audit_packs SET status = 'expired' WHERE id = r.id;
     RAISE EXCEPTION 'audit pack link expired' USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  INSERT INTO public.om_audit_pack_downloads (pack_id) VALUES (r.id);
+  INSERT INTO public.om_audit_pack_downloads (pack_id, downloaded_by, region_id)
+  VALUES (r.id, public.app_actor(), r.region_id);
   RETURN to_jsonb(r) || jsonb_build_object('can_execute', false);
 END $$;
 
@@ -297,11 +383,13 @@ CREATE OR REPLACE FUNCTION public.om_audit_pack_revoke(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_audit_packs%ROWTYPE;
 BEGIN
-  UPDATE public.om_audit_packs SET status = 'revoked', revoked_at = now()
-   WHERE id = p_id RETURNING * INTO r;
+  SELECT * INTO r FROM public.om_audit_packs WHERE id = p_id;
   IF r.id IS NULL THEN
     RAISE EXCEPTION 'audit pack not found' USING ERRCODE = 'no_data_found';
   END IF;
+  PERFORM public.om_audit_guard(r.region_id);
+  UPDATE public.om_audit_packs SET status = 'revoked', revoked_at = now()
+   WHERE id = p_id RETURNING * INTO r;
   RETURN jsonb_build_object('id', r.id, 'status', r.status, 'can_execute', false);
 END $$;
 
@@ -309,10 +397,12 @@ CREATE OR REPLACE FUNCTION public.om_audit_pack_list(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v text := nullif(current_setting('app.region_ids', true), '');
 BEGIN
+  PERFORM public.om_audit_guard(NULL);
   RETURN jsonb_build_object('can_execute', false, 'rows', coalesce((
-    SELECT jsonb_agg(to_jsonb(x) - 'csv_text' - 'pdf_base64' - 'xlsx_base64' ORDER BY x.created_at DESC)
+    SELECT jsonb_agg(to_jsonb(x) - 'csv_text' - 'pdf_base64' - 'xlsx_base64'
+                     - 'signature' ORDER BY x.created_at DESC)
     FROM public.om_audit_packs x
-    WHERE (v IS NULL OR v = '*' OR x.region_id::text = ANY (string_to_array(v, ',')))
+    WHERE (v = '*' OR x.region_id::text = ANY (string_to_array(v, ',')))
       AND (nullif(p ->> 'project_id', '') IS NULL
            OR x.project_id = (p ->> 'project_id')::uuid)), '[]'::jsonb));
 END $$;
@@ -361,11 +451,7 @@ BEGIN
     RAISE EXCEPTION 'energy/TCO: to must be after from'
       USING ERRCODE = 'invalid_parameter_value';
   END IF;
-  IF v_region IS NOT NULL AND v IS NOT NULL AND v <> '*'
-     AND NOT (v_region::text = ANY (string_to_array(v, ','))) THEN
-    RAISE EXCEPTION 'energy/TCO: region outside your membership scope'
-      USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.om_audit_guard(v_region);
   IF has_readings THEN
     has_mapping := EXISTS (SELECT 1 FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'om_telemetry_readings'
@@ -379,7 +465,11 @@ BEGIN
           a.readings,
           CASE WHEN $7 AND $5 IS NOT NULL AND a.fuel_litres IS NOT NULL
                THEN round(a.fuel_litres * $5, 2) END AS fuel_cost,
+          -- No double count: energy generated from counted fuel is not
+          -- priced again; energy cost applies only where no fuel was
+          -- counted for the same site/asset (e.g. grid energy).
           CASE WHEN $8 AND $6 IS NOT NULL AND a.energy_kwh IS NOT NULL
+                    AND NOT ($7 AND a.fuel_litres IS NOT NULL)
                THEN round(a.energy_kwh * $6, 2) END AS energy_cost
         FROM (
           SELECT site_id, asset_id,
@@ -507,15 +597,23 @@ BEGIN
     'lease_currencies', lease_currencies,
     'components', jsonb_build_object('lease', lease_period,
       'fuel', fuel_cost, 'energy', energy_cost),
+    'double_count_guard', 'fuel-counted energy is not priced again; lease in one currency only',
     'tco_total', tco_total,
     'tco_complete', jsonb_array_length(missing) = 0 AND tco_total IS NOT NULL,
     'missing', missing);
 END $$;
 
 DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['om_audit_settings(text)', 'om_audit_guard(int)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM pmis_app', f);
+    END IF;
+  END LOOP;
   FOREACH f IN ARRAY ARRAY[
-    'om_audit_settings(text)', 'om_audit_pack_source(jsonb)',
-    'om_audit_pack_create(jsonb)',
+    'om_audit_pack_source(jsonb)', 'om_audit_pack_create(jsonb)',
     'om_audit_pack_get(uuid)', 'om_audit_pack_revoke(uuid)',
     'om_audit_pack_list(jsonb)', 'om_tco_summary(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);

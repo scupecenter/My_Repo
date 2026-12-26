@@ -80,11 +80,14 @@ describe('O&M metrics (999748, PR6): approved formulas', () => {
     expect(sql725).toContain('"enabled":false');
   });
 
-  it('999725 creates no NOC/ticket/on-call table; KPI columns only', () => {
+  it('999725 unified IF NOT EXISTS tables shared with 999724; one engine/DLP', () => {
     for (const t of ['om_noc_events', 'om_tickets', 'om_oncall_shifts']) {
-      expect(sql725).not.toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
+      expect(sql725).toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
       expect(sql725).toContain(`ALTER TABLE public.${t} ADD COLUMN IF NOT EXISTS`);
     }
+    expect(sql).toContain('om_metrics_engine');
+    expect(sql).not.toContain('warranty_dlp');
+    expect(sql725).not.toContain('warranty_dlp');
     expect(sql725).toContain('approved_maintenance');
     expect(sql725).toContain('documented_paused_minutes');
     expect(sql725).toContain('telemetry_mapped_pct');

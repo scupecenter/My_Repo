@@ -48,7 +48,7 @@ export class OmAuditPackService {
       period_from: b.period_from ?? null,
       period_to: b.period_to ?? null,
     }) as { rows?: Record<string, unknown>[]; datasets?: string[]; missing?: string[];
-            period_from?: string; period_to?: string };
+            period_from?: string; period_to?: string; source_sha256?: string };
     const built = buildAuditPack({
       audience: b.audience,
       projectId: b.project_id ?? null,
@@ -57,6 +57,8 @@ export class OmAuditPackService {
       missing: source.missing ?? [],
       periodFrom: source.period_from ?? b.period_from ?? null,
       periodTo: source.period_to ?? b.period_to ?? null,
+      sourceSha256: source.source_sha256 ?? null,
+      regionId: b.region_id,
       generatedAt: new Date().toISOString(),
     });
     return this.door("om_audit_pack_create", {
@@ -67,6 +69,9 @@ export class OmAuditPackService {
       period_from: source.period_from ?? b.period_from ?? null,
       period_to: source.period_to ?? b.period_to ?? null,
       datasets: source.datasets ?? [],
+      source_sha256: source.source_sha256 ?? null,
+      signature: b.signature ?? null,
+      signing_key_ref: b.signing_key_ref ?? null,
       csv_text: built.csvText,
       summary_text: built.summaryText,
       pdf_base64: built.pdf.toString("base64"),

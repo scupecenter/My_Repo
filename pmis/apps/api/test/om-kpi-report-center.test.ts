@@ -28,10 +28,17 @@ describe('om kpi formulas (pure rules)', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('NULL when N=0');
     for (const t of ['om_noc_events', 'om_tickets', 'om_oncall_shifts']) {
-      // Tables are owned/created by 999724 (#4463); 999725 adds KPI columns.
-      expect(sql).not.toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
+      // Unified IF NOT EXISTS base shared with 999724 (#4463): either
+      // carrier lands first on a fresh database, one schema only.
+      expect(sql).toContain(`CREATE TABLE IF NOT EXISTS public.${t}`);
       expect(sql).toContain(`ALTER TABLE public.${t} ADD COLUMN IF NOT EXISTS`);
     }
+    // One engine, one DLP source, one OFF ingest door, empty scope closed.
+    expect(sql).toContain('om_metrics_engine(jsonb)');
+    expect(sql).toContain('om_kpi_ingest(jsonb)');
+    expect(sql).toContain('om kpi ingest is switched off (om.metrics)');
+    expect(sql).toContain('empty region scope is closed');
+    expect(sql).not.toContain('warranty_dlp');
     expect(sql).not.toContain("'om.kpi'");
     expect(sql).toContain("key = 'om.metrics'");
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');

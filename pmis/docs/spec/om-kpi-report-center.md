@@ -7,22 +7,24 @@ single computation door, like `pmo_metrics` reads `pmo_metric_value`.
 
 ## Sources
 
-Three door tables owned and created by the operations carrier (999724,
-#4463); this carrier (999725) creates none of them and only adds the KPI
-columns (`ADD COLUMN IF NOT EXISTS`: approved maintenance, documented
-paused minutes, owning unit, custody holder, priority, DLP fields).
-Written through the ingest doors (upsert by the source system's
-`source_ref`, so a replayed feed never double-counts) and read by
-`om_kpi_json` under the caller's region scope. RLS is enabled and forced
+Three door tables shared with the operations carrier (999724, #4463):
+the base definitions are identical `CREATE TABLE IF NOT EXISTS` in both
+carriers and every extra column is `ADD COLUMN IF NOT EXISTS`, so either
+lands first on a fresh database with one union schema. Written through
+the ONE ingest door `om_kpi_ingest` (kind noc/ticket/oncall, upsert by
+`source_ref`, refused while `om.metrics` is OFF) and read by
+`om_kpi_json` under the caller's region scope; an empty region scope is
+closed, never all regions. All figures come from the one engine
+`om_metrics_engine`; DLP has one source, DLP-flagged `om_tickets`. RLS is enabled and forced
 with a `pmis_definer` policy only; the application role has no grant, so
 a direct read is refused. Telemetry display rows read the one
 `om_telemetry_readings` table (999751) when present.
 
 | Table | One row per | Ingest door |
 | --- | --- | --- |
-| `om_noc_events` | NOC outage/alarm episode | `om_kpi_ingest_noc(jsonb)` |
-| `om_tickets` | O&M ticket (`dlp = true` = defects-liability ticket) | `om_kpi_ingest_ticket(jsonb)` |
-| `om_oncall_shifts` | On-call shift + acknowledgement | `om_kpi_ingest_oncall(jsonb)` |
+| `om_noc_events` | NOC outage/alarm episode | `om_kpi_ingest` kind `noc` |
+| `om_tickets` | O&M ticket (`dlp = true` = defects-liability ticket) | `om_kpi_ingest` kind `ticket` |
+| `om_oncall_shifts` | On-call shift + acknowledgement | `om_kpi_ingest` kind `oncall` |
 
 ## Approved formulas
 
@@ -82,10 +84,7 @@ read-only and adds no AI door.
 This carrier is the survivor for O&M KPI/metrics. #4467 (migration
 999748, metrics/reports) is folded into it below; see
 `docs/ops/om-metrics.md`. The KPI report above and the metrics snapshot
-door share the exact approved formulas, the one `om.metrics` key and
-the same source door tables (`om_noc_events`/`om_tickets`, created by
-the operations carrier 999724, KPI columns added here); no second
-metrics engine and no
-parallel dashboard. DLP aging here reads DLP-flagged `om_tickets`; the
-snapshot door additionally preserves #4467's `warranty_dlp` register
-aging. AI `can_execute=false` hard.
+door both format the one engine `om_metrics_engine` over the same
+source door tables and the one `om.metrics` key; no second metrics
+engine and no parallel dashboard. DLP aging in both doors reads the one
+DLP source, DLP-flagged `om_tickets`. AI `can_execute=false` hard.

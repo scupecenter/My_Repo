@@ -4,8 +4,9 @@
 -- carrier was stacked on a superseded operations draft (om_faults /
 -- om_scope_check / om_require_actor, none of which exist in the surviving
 -- carriers), so the computation is re-based on the surviving source door
--- tables om_noc_events / om_tickets (created by 999724, #4463; KPI
--- columns added by 999725) plus the existing warranty_dlp register.
+-- tables om_noc_events / om_tickets (unified IF NOT EXISTS definitions
+-- shared by 999724 #4463 and 999725). DLP has ONE source in both doors:
+-- DLP-flagged om_tickets; no second DLP register is read here.
 -- Every unique #4467 function is preserved: the ONE om.metrics settings
 -- key (OFF by default; it also carries the KPI report's SLA targets,
 -- uptime target and DLP bucket edges -- there is no second KPI key) +
@@ -13,8 +14,9 @@
 -- report/snapshot/list doors, data-reset classification.
 -- Mirror: db/sql/999748_om_metrics_reports.sql (kept byte-identical).
 --
--- APPROVED FORMULAS (exact; one definition in om_metrics_compute, mirrored
--- by om_kpi_json in 999725 and the API rules files; NULL when N=0):
+-- APPROVED FORMULAS (exact; ONE definition in om_metrics_engine, 999725;
+-- om_kpi_json and om_metrics_compute only format its aggregates;
+-- NULL when N=0):
 --   T_total                  = period length
 --   T_approved_maintenance   = clipped overlap of planned AND approved
 --                              maintenance episodes
@@ -26,8 +28,8 @@
 --   sla compliance response/resolution = 100 * within target / measured,
 --     overall and per priority P1-P4 (targets from Settings om.metrics by
 --     severity critical=P1, high=P2, medium=P3, low=P4)
---   dlp_aging  = open warranty_dlp claims (Raised/Accepted) bucketed by age
---     in days at period end: 0-30, 31-60, 61-90, 91+
+--   dlp_aging  = open DLP-flagged om_tickets bucketed by age in days at
+--     period end: 0-30, 31-60, 61-90, 91+ (the one DLP source)
 -- Doors fail closed: signed-in actor + project visibility
 -- (app_project_visible) under FORCE RLS; surface (report_center / exports /
 -- reports) is named in the scope check. Snapshots are stored per
@@ -121,10 +123,11 @@ BEGIN
   END IF;
 END $$;
 
+-- The one settings reader is om_kpi_settings() (999725, key om.metrics);
+-- this is only its projection without the derived bucket alias.
 CREATE OR REPLACE FUNCTION public.om_metrics_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT coalesce((SELECT value FROM public.settings WHERE key = 'om.metrics'),
-    '{"version":0,"enabled":false,"uptime_target_pct":99.5,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_aging_days":[30,60,90],"ai":{"can_execute":false}}'::jsonb)
+  SELECT public.om_kpi_settings() - 'dlp_bucket_days'
 $$;
 
 CREATE OR REPLACE FUNCTION public.om_metrics_require_actor() RETURNS void
@@ -160,113 +163,50 @@ BEGIN
   RETURN cfg;
 END $$;
 
--- The project-scoped computation. Pure over om_noc_events + om_tickets (999724 tables, 999725 KPI columns,
--- tables, project/site carried) and the warranty_dlp register; no
--- hand-written numbers anywhere else in the system.
+-- The project-scoped door over the ONE engine (om_metrics_engine, 999725):
+-- same aggregates, same DLP source (DLP-flagged om_tickets), formatted as
+-- the project summary. No formula is recomputed here.
 CREATE OR REPLACE FUNCTION public.om_metrics_compute(p_project uuid, p_from timestamptz, p_to timestamptz)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   cfg jsonb := public.om_metrics_cfg();
-  resp_t jsonb := coalesce(cfg -> 'response_minutes', '{}'::jsonb);
-  reso_t jsonb := coalesce(cfg -> 'resolution_minutes', '{}'::jsonb);
-  b1 int := coalesce((cfg -> 'dlp_aging_days' ->> 0)::int, 30);
-  b2 int := coalesce((cfg -> 'dlp_aging_days' ->> 1)::int, 60);
-  b3 int := coalesce((cfg -> 'dlp_aging_days' ->> 2)::int, 90);
-  period_h numeric := extract(epoch FROM (p_to - p_from)) / 3600.0;
-  approved_h numeric; unplanned_h numeric; failures int;
-  restored_total int; restored_on_time int; mttr_h numeric;
+  e jsonb;
+  period_h numeric; approved_h numeric; unplanned_h numeric;
+  failures int; restored_total int; mttr_h numeric;
   response_total int; response_on_time int;
-  sla_p jsonb; dlp jsonb;
+  resolution_total int; resolution_on_time int;
+  sla_p jsonb;
 BEGIN
   IF p_from IS NULL OR p_to IS NULL OR p_to <= p_from THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'period_to must be after period_from.'));
   END IF;
-  SELECT coalesce(sum(extract(epoch FROM
-           (least(coalesce(f.restored_at, p_to), p_to) - greatest(f.started_at, p_from))) / 3600.0), 0)
-    INTO approved_h
-    FROM public.om_noc_events f
-   WHERE f.planned AND f.approved_maintenance
-     AND (f.project_id = p_project
-          OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = f.site_id AND s.project_id = p_project))
-     AND f.started_at < p_to AND coalesce(f.restored_at, p_to) > p_from;
-  SELECT coalesce(sum(greatest(extract(epoch FROM
-           (least(coalesce(f.restored_at, p_to), p_to) - greatest(f.started_at, p_from))) / 3600.0
-           - f.documented_paused_minutes / 60.0, 0)), 0),
-         count(*)::int,
-         count(f.restored_at) FILTER (WHERE f.restored_at >= p_from AND f.restored_at < p_to)::int,
-         CASE WHEN count(f.restored_at) FILTER (WHERE f.restored_at >= p_from AND f.restored_at < p_to) = 0
-              THEN NULL
-              ELSE sum(greatest(extract(epoch FROM (f.restored_at - f.started_at)) / 3600.0
-                                - f.documented_paused_minutes / 60.0, 0))
-                   FILTER (WHERE f.restored_at >= p_from AND f.restored_at < p_to)
-                   / count(f.restored_at) FILTER (WHERE f.restored_at >= p_from AND f.restored_at < p_to)
-              END
-    INTO unplanned_h, failures, restored_total, mttr_h
-    FROM public.om_noc_events f
-   WHERE NOT (f.planned AND f.approved_maintenance)
-     AND (f.project_id = p_project
-          OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = f.site_id AND s.project_id = p_project))
-     AND f.started_at < p_to AND coalesce(f.restored_at, p_to) > p_from;
-  SELECT count(t.first_response_at)::int,
-         count(*) FILTER (WHERE t.first_response_at IS NOT NULL
-           AND greatest(extract(epoch FROM (t.first_response_at - t.opened_at)) / 60
-                        - t.documented_paused_minutes, 0)
-               <= coalesce((resp_t ->> t.severity)::numeric, 240))::int,
-         count(*) FILTER (WHERE t.resolved_at IS NOT NULL
-           AND greatest(extract(epoch FROM (t.resolved_at - t.opened_at)) / 60
-                        - t.documented_paused_minutes, 0)
-               <= coalesce((reso_t ->> t.severity)::numeric, 1440))::int
-    INTO response_total, response_on_time, restored_on_time
-    FROM public.om_tickets t
-   WHERE t.status <> 'cancelled'
-     AND (t.project_id = p_project
-          OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = t.site_id AND s.project_id = p_project))
-     AND t.opened_at >= p_from AND t.opened_at < p_to;
-  -- Resolution measured count is the SLA denominator (restored_total above
-  -- is the MTTR denominator over NOC episodes; keep both explicit).
-  SELECT coalesce(jsonb_object_agg(pr, jsonb_build_object(
-           'response_total', resp_n, 'response_on_time', resp_ok,
-           'response_pct', CASE WHEN resp_n = 0 THEN NULL
-                                ELSE round((100.0 * resp_ok / resp_n)::numeric, 4) END,
-           'resolution_total', reso_n, 'resolution_on_time', reso_ok,
-           'resolution_pct', CASE WHEN reso_n = 0 THEN NULL
-                                  ELSE round((100.0 * reso_ok / reso_n)::numeric, 4) END)),
+  e := public.om_metrics_engine(jsonb_build_object(
+    'from', p_from, 'to', p_to, 'project_id', p_project,
+    'dlp_as_of', p_to::date));
+  period_h := (e ->> 'period_min')::numeric / 60;
+  approved_h := (e ->> 'approved_min')::numeric / 60;
+  unplanned_h := (e ->> 'downtime_min')::numeric / 60;
+  failures := (e ->> 'n_fail')::int;
+  restored_total := (e ->> 'n_restored')::int;
+  mttr_h := (e ->> 'mttr_h')::numeric;
+  response_total := (e ->> 'n_resp')::int;
+  response_on_time := (e ->> 'resp_ok')::int;
+  resolution_total := (e ->> 'n_reso')::int;
+  resolution_on_time := (e ->> 'reso_ok')::int;
+  SELECT coalesce(jsonb_object_agg(k, jsonb_build_object(
+           'response_total', (v ->> 'resp_n')::int,
+           'response_on_time', (v ->> 'resp_ok')::int,
+           'response_pct', CASE WHEN (v ->> 'resp_n')::int = 0 THEN NULL
+                                ELSE round((100.0 * (v ->> 'resp_ok')::numeric
+                                            / (v ->> 'resp_n')::numeric)::numeric, 4) END,
+           'resolution_total', (v ->> 'reso_n')::int,
+           'resolution_on_time', (v ->> 'reso_ok')::int,
+           'resolution_pct', CASE WHEN (v ->> 'reso_n')::int = 0 THEN NULL
+                                  ELSE round((100.0 * (v ->> 'reso_ok')::numeric
+                                              / (v ->> 'reso_n')::numeric)::numeric, 4) END)),
          '{}'::jsonb)
     INTO sla_p
-    FROM (
-      SELECT coalesce(t.priority, CASE t.severity WHEN 'critical' THEN 'P1'
-                        WHEN 'high' THEN 'P2' WHEN 'low' THEN 'P4' ELSE 'P3' END) AS pr,
-             count(t.first_response_at)::int AS resp_n,
-             count(*) FILTER (WHERE t.first_response_at IS NOT NULL
-               AND greatest(extract(epoch FROM (t.first_response_at - t.opened_at)) / 60
-                            - t.documented_paused_minutes, 0)
-                   <= coalesce((resp_t ->> t.severity)::numeric, 240))::int AS resp_ok,
-             count(t.resolved_at)::int AS reso_n,
-             count(*) FILTER (WHERE t.resolved_at IS NOT NULL
-               AND greatest(extract(epoch FROM (t.resolved_at - t.opened_at)) / 60
-                            - t.documented_paused_minutes, 0)
-                   <= coalesce((reso_t ->> t.severity)::numeric, 1440))::int AS reso_ok
-        FROM public.om_tickets t
-       WHERE t.status <> 'cancelled'
-         AND (t.project_id = p_project
-              OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = t.site_id AND s.project_id = p_project))
-         AND t.opened_at >= p_from AND t.opened_at < p_to
-       GROUP BY 1) q;
-  SELECT jsonb_build_object(
-      'bucket_0_30', count(*) FILTER (WHERE age_days <= b1),
-      'bucket_31_60', count(*) FILTER (WHERE age_days > b1 AND age_days <= b2),
-      'bucket_61_90', count(*) FILTER (WHERE age_days > b2 AND age_days <= b3),
-      'bucket_91_plus', count(*) FILTER (WHERE age_days > b3),
-      'open_total', count(*))
-    INTO dlp
-    FROM (SELECT (p_to::date - (r.data ->> 'claim_date')::date) AS age_days
-            FROM public.register_records r
-           WHERE r.register_key = 'warranty_dlp' AND r.is_current AND r.state <> 'voided'
-             AND coalesce(r.data ->> 'claim_status', '') IN ('Raised','Accepted')
-             AND coalesce(r.data ->> 'claim_date', '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-             AND (r.data ->> 'project_id' = p_project::text
-                  OR EXISTS (SELECT 1 FROM public.sites s
-                              WHERE s.id = r.site_id AND s.project_id = p_project))) q;
+    FROM jsonb_each(e -> 'sla_p') AS t(k, v);
   RETURN jsonb_build_object(
     'project_id', p_project, 'period_from', p_from, 'period_to', p_to,
     'formula_version', 2,
@@ -281,18 +221,26 @@ BEGIN
     'mtbf_hours', CASE WHEN failures = 0 THEN NULL
       ELSE round(((period_h - approved_h - unplanned_h) / failures)::numeric, 4) END,
     'restored_total', restored_total,
-    'restored_on_time', restored_on_time,
+    'restored_on_time', resolution_on_time,
     'response_total', response_total,
     'response_on_time', response_on_time,
+    'resolution_total', resolution_total,
+    'resolution_on_time', resolution_on_time,
     'sla_response_pct', CASE WHEN response_total = 0 THEN NULL
       ELSE round((100.0 * response_on_time / response_total)::numeric, 4) END,
-    'sla_compliance_pct', CASE WHEN coalesce((SELECT sum((v ->> 'resolution_total')::int)
-                                                FROM jsonb_each(sla_p) AS e(k, v)), 0) = 0 THEN NULL
-      ELSE round((100.0 * restored_on_time
-                  / (SELECT sum((v ->> 'resolution_total')::int)
-                       FROM jsonb_each(sla_p) AS e(k, v)))::numeric, 4) END,
+    'sla_compliance_pct', CASE WHEN resolution_total = 0 THEN NULL
+      ELSE round((100.0 * resolution_on_time / resolution_total)::numeric, 4) END,
     'sla_by_priority', sla_p,
-    'dlp_aging', dlp,
+    'dlp_aging', jsonb_build_object(
+      'bucket_0_30', (e ->> 'dlp_b1')::int,
+      'bucket_31_60', (e ->> 'dlp_b2')::int,
+      'bucket_61_90', (e ->> 'dlp_b3')::int,
+      'bucket_91_plus', (e ->> 'dlp_b4')::int,
+      'open_total', (e ->> 'n_dlp')::int,
+      'avg_age_days', CASE WHEN (e ->> 'n_dlp')::int = 0 THEN NULL
+                           ELSE round((e ->> 'dlp_avg')::numeric, 2) END,
+      'overdue_count', (e ->> 'dlp_overdue')::int,
+      'source', 'om_tickets_dlp'),
     'ai_can_execute', false);
 END $$;
 

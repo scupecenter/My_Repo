@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './client';
+import { api, downloadFile } from './client';
 
 /** O&M metrics (999748, PR6): Uptime/MTTR/MTBF/SLA/DLP aging. Off by default. */
-export interface OmMetricsReport {
+interface OmMetricsReport {
   project_id: string;
   period_from: string;
   period_to: string;
@@ -90,10 +90,14 @@ export interface OmTcoSummary {
 export interface OmAuditPackRow {
   id: string; audience: string; status: string; pack_sha256: string;
   expires_at: string; created_at: string;
+  region_id?: number; created_by?: string | null;
+  source_sha256?: string | null; signed?: boolean;
 }
-export interface OmAuditPackCreate {
+interface OmAuditPackCreate {
   region_id: number;
   project_id?: string;
+  signature?: string;
+  signing_key_ref?: string;
   audience: 'internal' | 'customer' | 'regulator';
   period_from?: string;
   period_to?: string;
@@ -121,4 +125,10 @@ export function useOmAuditPackRevoke() {
     mutationFn: (id: string) => api.post(`/om/audit-packs/${id}/revoke`, { body: {} }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['om-audit-packs'] }),
   });
+}
+
+/** Download the stored audit-pack ZIP (summary.pdf + data.xlsx + data.csv
+ * + manifest.json); the API/DB enforce actor, region, expiry and revoke. */
+export function downloadOmAuditPack(id: string): Promise<string> {
+  return downloadFile(`/om/audit-packs/${id}/download`);
 }

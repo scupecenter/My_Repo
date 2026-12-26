@@ -23,6 +23,10 @@ export const omAuditPackSchema = z.object({
   audience: z.enum(["internal", "customer", "regulator"]),
   period_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   period_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  // Optional real signature from the KMS/HSM door; the database refuses
+  // it while signing is off and requires it when signing is required.
+  signature: z.string().min(8).max(8192).optional(),
+  signing_key_ref: z.string().min(1).max(300).optional(),
 }).strict().refine(
   (v) => !v.period_from || !v.period_to || v.period_to >= v.period_from,
   { message: "period_to must not be before period_from" },
@@ -211,6 +215,8 @@ export function buildAuditPack(input: {
   periodFrom?: string | null;
   periodTo?: string | null;
   generatedAt: string;
+  sourceSha256?: string | null;
+  regionId?: number | null;
   sign?: (packSha256: string) => string;
 }): AuditPackBuilt {
   const safe = input.rows.map((r) => redactRow(r, input.audience));
@@ -239,6 +245,8 @@ export function buildAuditPack(input: {
     audience: input.audience,
     generated_at: input.generatedAt,
     source: "system_data",
+    source_sha256: input.sourceSha256 ?? null,
+    region_id: input.regionId ?? null,
     datasets: input.datasets ?? [],
     files: files.map((f) => ({
       name: f.name, sha256: sha(f.data), bytes: Buffer.byteLength(f.data as Buffer),
