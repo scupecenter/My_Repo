@@ -117,7 +117,8 @@ export const useAiOpsPlan = () => useMutation<AiOpsPlan, ApiError, { instruction
   mutationFn: (body) => api.post('/ai/write/ops-plan', { body }),
 });
 /** Contract 0.15.9586: GET /ai/records/{kind}/{id} - the AI record reader: one record of any of the five kinds, read as the caller behind the ai right and the kind's ai_read scope (9592); masked field codes omitted; a hidden record is a 404. */
-export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item';
+export type AiRecordKind = 'register-record' | 'task' | 'document' | 'company' | 'warehouse-item'
+  | 'om-handover-batch' | 'om-custody-transfer' | 'om-ticket' | 'om-noc-event' | 'om-asset';
 export interface AiRecordField { code: string; value: string | number | boolean | null }
 export interface AiRecordView { kind: AiRecordKind; id: string; display: string; fields: AiRecordField[] }
 export const useAiRecord = (kind: AiRecordKind | null, id: string | null) => useQuery({

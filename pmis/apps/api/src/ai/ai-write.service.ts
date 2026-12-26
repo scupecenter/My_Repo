@@ -425,6 +425,14 @@ export class AiWriteService {
     const reply = await this.ai.runWrite(b.scope, prompt);
     const proposal = this.parseProposal(b.scope, reply.text);
     this.checkInContext(proposal, b.target);
+    // Item 37 hard ban: PAC/FAC issuance, custody transfer and retention
+    // release are never AI proposals. Refused before anything is stored;
+    // no approval or setting lifts it (the DB door refuses it too).
+    const verdict = classifyProposal(b.scope, proposal, b.target as Record<string, unknown>);
+    if (verdict.hardBanned) {
+      throw problems.validation([{ path: "/instruction", code: "invalid",
+        message: "AI may not propose PAC/FAC issuance, custody transfer or retention release. A person does that through its own door." }]);
+    }
     const dry0 = await this.dryRun(auth, proposal);
     const cfg = this.qcConfig(await this.state());
     const qc = cfg.enabled
@@ -437,7 +445,6 @@ export class AiWriteService {
     // 99985 HITL: a sensitive action (status move, document, money/identity/credential
     // fields) never executes silently either — QC passing is not a human decision.
     // It stays proposed for the asker's explicit approval, whatever the scope says.
-    const verdict = classifyProposal(b.scope, proposal);
     // Item 81 (decision 551): while the layer is on, every proposed action
     // enters HITL (ai.action_proposed) and nothing auto-executes, whatever
     // the scope relaxation or QC say — can_execute is false.
@@ -450,7 +457,8 @@ export class AiWriteService {
         scope: b.scope, sensitive: verdict.sensitive, reasons: verdict.reasons });
     }
     return { ...row, approval_required: true, can_execute: false, executed: false,
-      hitl: { sensitive: verdict.sensitive, reasons: verdict.reasons, auto_executed: false } };
+      hitl: { sensitive: verdict.sensitive, reasons: verdict.reasons, auto_executed: false,
+        maker_checker_required: verdict.makerCheckerRequired } };
   }
 
   /** The person who asked approves (and the proposal runs once) or rejects. */
@@ -459,6 +467,21 @@ export class AiWriteService {
     if (approve) {
       const mine = await this.list(false);
       const row = mine.find((r) => r.id === id) as (WriteRow & { dry_run?: { qc?: { decision?: string } } }) | undefined;
+      // Item 37, re-checked on the stored payload at settle time: a
+      // sovereign proposal stored before 999696 still cannot be approved,
+      // and a sensitive one needs the independent second approver first
+      // (ai_write_decide enforces both in the database as well).
+      if (row?.payload) {
+        const verdict = classifyProposal(row.scope, row.payload, row.target);
+        if (verdict.hardBanned) {
+          throw problems.validation([{ path: "/id", code: "invalid",
+            message: "AI may not propose PAC/FAC issuance, custody transfer or retention release. Reject this proposal." }]);
+        }
+        if (verdict.makerCheckerRequired && !(row as { second_approved?: boolean }).second_approved) {
+          throw problems.validation([{ path: "/id", code: "invalid",
+            message: "Maker-checker: a second, independent person with the ai.write right must approve this sensitive proposal first." }]);
+        }
+      }
       if (row?.dry_run?.qc?.decision === "blocked") {
         throw problems.validation([{ path: "/id", code: "invalid", message: "QC quarantined this proposal (blocker findings). Reject it or submit a corrected proposal; it cannot be approved as-is." }]);
       }

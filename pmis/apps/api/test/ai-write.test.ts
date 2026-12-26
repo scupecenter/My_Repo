@@ -178,3 +178,42 @@ describe('AI write maker-checker scopes and proposal expiry', () => {
     await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false });
   });
 });
+
+describe('item 37 independent maker-checker and sovereign ban (999696)', () => {
+  it('a sensitive draft needs an independent checker even with every switch off; a low-risk draft does not', async () => {
+    await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false, maker_checker_scopes: [] });
+    reply = '{"kind":"record_create","register_key":"invoices","body":{"amount":5}}';
+    const p = await propose(writer, 'client-item37-sensitive');
+    expect(p.status).toBe(201);
+    expect(p.body.hitl.maker_checker_required).toBe(true);
+    // The asker alone cannot settle it, and cannot check their own work.
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(422);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(404);
+    // It waits in the independent checker's pending list.
+    expect((await writer2.api.call('get', '/ai/write/requests?pending=1')).body.items.map((r: { id: string }) => r.id)).toContain(p.body.id);
+    expect((await writer2.api.call('post', `/ai/write/requests/${p.body.id}/second`, {})).status).toBe(200);
+    expect((await writer.api.call('post', `/ai/write/requests/${p.body.id}/approve`, {})).status).toBe(200);
+    // Low-risk draft: normal single human review, no checker.
+    reply = '{"kind":"record_create","register_key":"no_such_register","body":{"a":1}}';
+    const low = await propose(writer, 'client-item37-lowrisk');
+    expect(low.status).toBe(201);
+    expect(low.body.hitl.maker_checker_required).toBe(false);
+    expect((await writer.api.call('post', `/ai/write/requests/${low.body.id}/approve`, {})).status).toBe(200);
+  });
+
+  it('PAC/FAC/custody/retention proposals are refused outright and never stored', async () => {
+    await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false, maker_checker_scopes: [] });
+    for (const [client, payload] of [
+      ['client-item37-pac', '{"kind":"record_create","register_key":"pac_certificates","body":{"title":"x"}}'],
+      ['client-item37-fac', '{"kind":"record_create","register_key":"fac","body":{"title":"x"}}'],
+      ['client-item37-custody', '{"kind":"record_create","register_key":"custody_transfers","body":{"title":"x"}}'],
+      ['client-item37-retention', '{"kind":"record_create","register_key":"sites","body":{"retention_release":true}}'],
+    ] as const) {
+      reply = payload;
+      expect((await propose(writer, client)).status).toBe(422);
+      const rows = await db.query(`SELECT count(*)::int AS n FROM ai_write_requests WHERE client_id = $1`, [client]);
+      expect(rows.rows[0].n).toBe(0);
+    }
+    await saveWrite({ ...WRITE, per_user_daily_writes: 50, second_approver: false });
+  });
+});

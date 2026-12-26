@@ -26,9 +26,33 @@ import { aiCostSnapshot, aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCalle
  * the caller's regions where the record carries one. An ai_read scope alone
  * never opens a record whose module the caller cannot use; the record simply
  * does not exist for them (404 / absent from lists and counts).
+ *
+ * Item 38 (inside #4416, sequenced after the O&M carriers): the O&M kinds
+ * (handover batch, custody transfer, O&M ticket, NOC event, asset) read
+ * through the one database door of migration 999697, never the tables
+ * directly (the app role holds no SELECT on them). The door re-checks, in
+ * the database, the ai_read.om scope, the caller's own unit view right,
+ * region and project visibility, break-glass refusal and, once the O&M
+ * custody scope exists, Delivery-vs-O&M custody visibility; a row outside
+ * that scope is absent, exactly like a missing id. While an O&M table does
+ * not exist yet the door answers absent/empty, so this carrier is safe to
+ * merge in its sequence after O&M and invents no row before then. Masked
+ * fields are omitted here as for every kind; citations and mandatory HITL
+ * are unchanged, and can_execute stays false.
  */
 
-export const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
+export const AI_RECORD_KINDS = [
+  "register-record", "task", "document", "company", "warehouse-item",
+  "om-handover-batch", "om-custody-transfer", "om-ticket", "om-noc-event", "om-asset",
+] as const;
+
+/** The O&M kinds of item 38; each reads only through the 999697 door. */
+export const AI_OM_RECORD_KINDS = [
+  "om-handover-batch", "om-custody-transfer", "om-ticket", "om-noc-event", "om-asset",
+] as const;
+export type AiOmRecordKind = (typeof AI_OM_RECORD_KINDS)[number];
+export const isOmKind = (kind: AiRecordKind): kind is AiOmRecordKind =>
+  (AI_OM_RECORD_KINDS as readonly string[]).includes(kind);
 export type AiRecordKind = (typeof AI_RECORD_KINDS)[number];
 
 export const kindParam = z.enum(AI_RECORD_KINDS);
@@ -40,6 +64,11 @@ const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
   document: "documents",
   company: "companies",
   "warehouse-item": "warehouse",
+  "om-handover-batch": "om",
+  "om-custody-transfer": "om",
+  "om-ticket": "om",
+  "om-noc-event": "om",
+  "om-asset": "om",
 };
 
 /**
@@ -55,6 +84,11 @@ const AI_RECORD_UNITS: Record<AiRecordKind, string | null> = {
   document: "library",
   company: "contractors",
   "warehouse-item": "warehouse",
+  "om-handover-batch": "sites",
+  "om-custody-transfer": "sites",
+  "om-ticket": "corrective_work_orders",
+  "om-noc-event": "corrective_work_orders",
+  "om-asset": "sites",
 };
 
 export interface AiRecordField {
@@ -224,6 +258,7 @@ export class AiReaderService {
     if (!z.string().uuid().safeParse(id).success) return null;
     await this.gate(kind);
     const masked = await this.maskedAiFields();
+    if (isOmKind(kind)) return await this.readOmRecord(kind, id, masked);
     return kind === "register-record" ? await this.readRegisterRecord(id, masked)
       : kind === "task" ? await this.readTask(id, masked)
       : kind === "document" ? await this.readDocument(id, masked)
@@ -246,8 +281,8 @@ export class AiReaderService {
     const take = Math.max(1, Math.min(limit ?? cap, cap));
     const skip = Math.max(0, cursor);
     const pat = q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
-    const { items, total } =
-      kind === "register-record" ? await this.listRegisterRecords(pat, take, skip)
+    const { items, total } = isOmKind(kind) ? await this.listOmRecords(kind, pat, take, skip)
+      : kind === "register-record" ? await this.listRegisterRecords(pat, take, skip)
       : kind === "task" ? await this.listTasks(pat, take, skip)
       : kind === "document" ? await this.listDocuments(pat, take, skip)
       : kind === "company" ? await this.listCompanies(pat, take, skip)
@@ -344,8 +379,8 @@ export class AiReaderService {
     await this.gate(kind);
     const cap = await this.maxRecords();
     const pat = q && q.trim() ? `%${q.trim().replace(/[%_\\]/g, (c) => "\\" + c)}%` : null;
-    const total =
-      kind === "register-record" ? await this.countRegisterRecords(pat)
+    const total = isOmKind(kind) ? await this.countOmRecords(kind, pat)
+      : kind === "register-record" ? await this.countRegisterRecords(pat)
       : kind === "task" ? await this.countTasks(pat)
       : kind === "document" ? await this.countDocuments(pat)
       : kind === "company" ? await this.countCompanies(pat)
@@ -634,4 +669,37 @@ export class AiReaderService {
     return Number(rows[0]?.n ?? 0);
   }
 
+  /**
+   * Item 38: one O&M record through the 999697 door. The door returns
+   * {id, display, fields} or null (hidden, missing, or the O&M table not
+   * merged yet); masked codes are omitted here, never placeholdered.
+   */
+  private async readOmRecord(kind: AiOmRecordKind, id: string, masked: Set<string>): Promise<AiRecordView | null> {
+    const rows = await this.db.tx.$queryRaw<{ r: { id: string; display: string; fields: Record<string, unknown> } | null }[]>(
+      Prisma.sql`SELECT public.ai_om_record(${kind}::text, ${id}::uuid) AS r`);
+    const r = rows[0]?.r;
+    if (!r) return null;
+    const fields = Object.entries(r.fields ?? {})
+      .filter(([code]) => !masked.has(code))
+      .map(([code, value]) => ({
+        code,
+        value: (value === null || ["string", "number", "boolean"].includes(typeof value)
+          ? value
+          : JSON.stringify(value)) as AiRecordField["value"],
+      }));
+    return { kind, id: r.id, display: r.display, fields };
+  }
+
+  private async listOmRecords(kind: AiOmRecordKind, pat: string | null, take: number, skip: number): Promise<{ items: { id: string; display: string }[]; total: number }> {
+    const rows = await this.db.tx.$queryRaw<{ r: { items: { id: string; display: string }[]; total: number } | null }[]>(
+      Prisma.sql`SELECT public.ai_om_list(${kind}::text, ${pat}::text, ${take}::int, ${skip}::int) AS r`);
+    const r = rows[0]?.r;
+    return { items: r?.items ?? [], total: Number(r?.total ?? 0) };
+  }
+
+  private async countOmRecords(kind: AiOmRecordKind, pat: string | null): Promise<number> {
+    const rows = await this.db.tx.$queryRaw<{ r: number | null }[]>(
+      Prisma.sql`SELECT public.ai_om_count(${kind}::text, ${pat}::text) AS r`);
+    return Number(rows[0]?.r ?? 0);
+  }
 }

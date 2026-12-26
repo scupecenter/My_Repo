@@ -48,7 +48,7 @@ afterAll(async () => {
 
 describe('AI read scopes', () => {
   it('the catalogue lists the ai_read scopes', () => {
-    for (const k of ['ai_read', 'ai_read.sites', 'ai_read.tasks', 'ai_read.registers', 'ai_read.documents', 'ai_read.companies', 'ai_read.warehouse', 'ai_read.reports', 'ai_read.dashboards']) expect(MODULE_KEYS.has(k)).toBe(true);
+    for (const k of ['ai_read', 'ai_read.sites', 'ai_read.tasks', 'ai_read.registers', 'ai_read.documents', 'ai_read.companies', 'ai_read.warehouse', 'ai_read.reports', 'ai_read.dashboards', 'ai_read.om']) expect(MODULE_KEYS.has(k)).toBe(true);
   });
 
   it('mode off: nobody reads anything', async () => {
@@ -71,6 +71,6 @@ describe('AI read scopes', () => {
     expect((await db.query(`SELECT ai_can_read('companies') AS ok`)).rows[0]!.ok).toBe(false);
     expect((await db.query(`SELECT ai_can_read('nonsense') AS ok`)).rows[0]!.ok).toBe(false);
     });
-    await asActor(wholeModule, async () => { expect(((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s as string[]).length).toBe(8); });
+    await asActor(wholeModule, async () => { expect(((await db.query(`SELECT ai_read_scopes() AS s`)).rows[0]!.s as string[]).length).toBe(9); });
   });
 });
