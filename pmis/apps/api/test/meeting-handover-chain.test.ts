@@ -93,6 +93,10 @@ describe('meeting/handover chain policy (999996)', () => {
     expect(migration).toContain('ON CONFLICT (dedupe_key) DO NOTHING');
     // Recovery + tower gate are in the SQL, not only in this mirror.
     expect(migration).toContain('chain_reevaluate');
+    // Item 19: direct insert is OFF-gated and parked from the generic drain.
+    expect(migration).toContain("'event_intake_off'");
+    expect(migration).toContain("automation_orchestration_enabled('event_intake')");
+    expect(migration).toContain("'retry_after'");
     expect(migration).toContain('automation_tower_flows_gate()');
     expect(migration).toContain("'infinity'::timestamptz");
     expect(chainOutcomeIsRecoverable({ status: 'blocked', blocked: 'handover_gate' })).toBe(true);
@@ -110,6 +114,7 @@ describe('meeting/handover chain policy (999996)', () => {
 describe('meeting/handover chain in the database (999996)', () => {
   let db: PgClient;
   let savedSettings = '';
+  let savedOrchestration = '';
   let userId = '';
   let taskDefCode = '';
 
@@ -179,11 +184,18 @@ describe('meeting/handover chain in the database (999996)', () => {
       `SELECT id FROM users WHERE status = 'active' AND deleted_at IS NULL AND NOT is_break_glass LIMIT 1`)).rows[0].id;
     taskDefCode = (await db.query(
       `SELECT code FROM task_definitions WHERE is_active ORDER BY effective_from DESC LIMIT 1`)).rows[0].code;
+    savedOrchestration = (await db.query(
+      `SELECT value::text AS v FROM settings WHERE key = 'automation.orchestration'`)).rows[0]?.v ?? '{}';
+    await db.query(
+      `UPDATE settings SET value = value || '{"enabled":true,"event_intake":true,"outbox":true}'::jsonb
+        WHERE key = 'automation.orchestration'`);
     await setChain(true);
   });
   afterAll(async () => {
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now()
                      WHERE key = 'automation.meeting_handover_chain'`, [savedSettings]);
+    await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now()
+                     WHERE key = 'automation.orchestration'`, [savedOrchestration]);
     await db.query(`SELECT pg_advisory_unlock(hashtext('meeting.handover.chain.suite'))`);
     await db.end();
   });

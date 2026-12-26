@@ -286,11 +286,26 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE v_seq bigint; o public.automation_event_outbox;
 BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
+  -- Item 19: the direct insert never bypasses an OFF gate. Chain off or
+  -- automation event_intake off queues nothing and fires nothing, exactly
+  -- as automation_emit_event; the row is parked at infinity so the
+  -- generic automation_outbox_drain can never consume a chain step as a
+  -- flow dispatch -- chain_outbox_drain is the sole drain owner and
+  -- unparks its own rows only while every gate is on.
+  IF NOT coalesce((public.chain_settings() ->> 'enabled')::boolean, false) THEN
+    RETURN jsonb_build_object('status', 'off', 'reason', 'chain_off',
+      'dedupe_key', p_dedupe, 'can_execute', false);
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake') THEN
+    RETURN jsonb_build_object('status', 'off', 'reason', 'event_intake_off',
+      'dedupe_key', p_dedupe, 'can_execute', false);
+  END IF;
   INSERT INTO public.automation_event_outbox
-    (dedupe_key, source, event, subject, subject_key, origin_actor, correlation_id, hop_depth, max_hop_depth)
+    (dedupe_key, source, event, subject, subject_key, origin_actor, correlation_id, hop_depth, max_hop_depth, available_at)
   VALUES (p_dedupe, p_source, p_event, coalesce(p_subject, '{}'::jsonb),
           public.automation_event_subject_key(coalesce(p_subject, '{}'::jsonb), p_dedupe),
-          coalesce(public.app_actor()::text, p_source), gen_random_uuid(), 0, 8)
+          coalesce(public.app_actor()::text, p_source), gen_random_uuid(), 0, 8,
+          'infinity'::timestamptz)
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING seq INTO v_seq;
   -- The emitting trigger drains immediately: mark this subject so
@@ -309,7 +324,7 @@ BEGIN
      OR coalesce(o.result ->> 'status', '') IN ('blocked', 'skipped', 'escalated', 'parked')
      OR o.result ? 'blocked' OR o.result ? 'skipped' THEN
     UPDATE public.automation_event_outbox
-       SET status = 'pending', attempts = 0, available_at = now(),
+       SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz,
            processed_at = NULL, updated_at = now()
      WHERE id = o.id;
     RETURN jsonb_build_object('status', 'requeued', 'seq', o.seq, 'dedupe_key', p_dedupe);
@@ -327,7 +342,7 @@ DECLARE n int;
 BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   UPDATE public.automation_event_outbox o
-     SET status = 'pending', attempts = 0, available_at = now(),
+     SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz,
          processed_at = NULL, updated_at = now()
    WHERE o.source IN ('meeting_chain', 'handover_chain')
      AND (o.status = 'dead'
@@ -840,12 +855,18 @@ BEGIN
       'reason', 'tower_gate_unavailable');
   END;
   IF NOT (cfg ->> 'enabled')::boolean
+     OR NOT public.automation_orchestration_enabled('event_intake')
+     OR NOT public.automation_orchestration_enabled('outbox')
      OR coalesce((tower_gate ->> 'allowed')::boolean, false) IS NOT TRUE THEN
     UPDATE public.automation_event_outbox
        SET available_at = 'infinity'::timestamptz, updated_at = now(),
            result = jsonb_build_object('status', 'parked',
-             'reason', CASE WHEN NOT (cfg ->> 'enabled')::boolean
-                            THEN 'chain_off' ELSE tower_gate ->> 'reason' END,
+             'reason', CASE WHEN NOT (cfg ->> 'enabled')::boolean THEN 'chain_off'
+                            WHEN NOT public.automation_orchestration_enabled('event_intake')
+                              THEN 'event_intake_off'
+                            WHEN NOT public.automation_orchestration_enabled('outbox')
+                              THEN 'outbox_off'
+                            ELSE tower_gate ->> 'reason' END,
              'tower_gate', tower_gate)
      WHERE source IN ('meeting_chain', 'handover_chain')
        AND status = 'pending' AND available_at <= now();
@@ -869,7 +890,10 @@ BEGIN
   UPDATE public.automation_event_outbox
      SET available_at = now(), updated_at = now()
    WHERE source IN ('meeting_chain', 'handover_chain')
-     AND status = 'pending' AND result ->> 'status' = 'parked';
+     AND status = 'pending'
+     AND (result IS NULL OR result ->> 'status' = 'parked'
+          OR (result ? 'retry_after'
+              AND (result ->> 'retry_after')::timestamptz <= now()));
   IF coalesce(current_setting('app.chain_draining', true), '') = '1' THEN
     RETURN jsonb_build_object('status', 'already_draining', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
   END IF;
@@ -917,9 +941,13 @@ BEGIN
         processed_at = now(), updated_at = now() WHERE id = o.id;
       dead_n := dead_n + 1;
     ELSE
-      UPDATE public.automation_event_outbox SET attempts = attempts + 1, result = res,
+      -- Parked at infinity with the retry instant in result: the generic
+      -- drain never consumes a chain row, chain drain unparks when due.
+      UPDATE public.automation_event_outbox SET attempts = attempts + 1,
+        result = res || jsonb_build_object('retry_after',
+          now() + make_interval(mins => retry_min)),
         last_error = left(coalesce(res ->> 'reason', 'escalated'), 500),
-        available_at = now() + make_interval(mins => retry_min), updated_at = now() WHERE id = o.id;
+        available_at = 'infinity'::timestamptz, updated_at = now() WHERE id = o.id;
       retry_n := retry_n + 1;
     END IF;
   END LOOP;
@@ -949,7 +977,7 @@ BEGIN
     RETURN jsonb_build_object('status', 'already_done', 'seq', p_seq, 'result', o.result);
   END IF;
   UPDATE public.automation_event_outbox
-     SET status = 'pending', attempts = 0, available_at = now(), processed_at = NULL, updated_at = now()
+     SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz, processed_at = NULL, updated_at = now()
    WHERE id = o.id;
   PERFORM public.log_audit_write('chain_event_replay', 'automation_event_outbox', p_seq::text,
     jsonb_build_object('status', o.status), jsonb_build_object('status', 'pending'), btrim(p_reason));
