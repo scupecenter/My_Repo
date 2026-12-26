@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Download, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOmAuditPacks, useOmTcoSummary } from '@/api/omMetrics';
+import { OmMetricsPanel } from '@/components/OmMetricsPanel';
 import { useReportLibrary, useRunReport, type CalculatedField, type ReportJoin, type ReportLayout, type ReportRun } from '@/api/reports';
 import { ReportAdvancedPanel } from '@/components/ReportAdvancedPanel';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
@@ -213,6 +214,7 @@ export function ReportCenter() {
               expires {p.expires_at}</li>
           ))}
         </ul>
+        <OmMetricsPanel tco={omTco.data} packs={omAuditPacks.data?.rows ?? []} />
       </section>
     </div>
   );

@@ -5,7 +5,7 @@ import type { ReportRun } from '../src/reports/reports.service';
 /** ISO-GAPOPP-02 / ISO-DEEP-E-PROB-04: join contract — multi-column keys and the row-multiplication warning. */
 const run = (rows: Record<string, unknown>[], cols: string[]): ReportRun => ({
   key: 'k', title_en: 'T', title_ar: 'ت', as_of: '2026-12-12T00:00:00Z', freshness: 'live',
-  params: { region_id: null, from: null, to: null, company_id: null, group_by: 'region' as ReportRun['params']['group_by'] },
+  params: { region_id: null, from: null, to: null, company_id: null, owning_unit: null, custody_holder: null, group_by: 'region' as ReportRun['params']['group_by'] },
   columns: cols.map((code) => ({ code, label_en: code, label_ar: code, kind: 'text' as const })),
   rows, truncated: false, groups: [], totals: { count: rows.length, sums: {} },
   chart: { type: 'bar', series: [] },
