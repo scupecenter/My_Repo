@@ -21,6 +21,32 @@ describe('om core migration text (999721)', () => {
   it('the Prisma copy is byte-identical to the db/sql mirror', () => {
     expect(mirror).toBe(sql);
   });
+  it('one union block, one settings family, frozen_by in the CREATE', () => {
+    // Dedup vs the sibling handover carrier: the shared-table union runs
+    // once at the top; fresh installs get every union column (frozen_by
+    // included) from the CREATE TABLE itself, never a tail patch-up.
+    expect(sql.match(/UNION block/g)).toHaveLength(1);
+    const dossiers = sql.match(
+      /CREATE TABLE IF NOT EXISTS public\.handover_dossiers \(([\s\S]*?)\n\);/)?.[1] ?? '';
+    for (const col of ['batch_id', 'frozen_by', 'frozen_at', 'dossier_hash',
+      'manifest', 'links', 'hashes', 'version']) {
+      expect(dossiers).toMatch(new RegExp(`^\\s+${col}\\s`, 'm'));
+    }
+    expect(dossiers).toMatch(/^\s+signed_by\s+text/m);
+    // Unified settings: no parallel core key; the core cfg derives from
+    // the one om.* family and its save door delegates to the one door.
+    expect(sql).not.toContain("'om.core'");
+    const cfg = sql.slice(sql.indexOf('FUNCTION public.om_core_cfg'),
+      sql.indexOf('FUNCTION public.om_core_require_enabled'));
+    expect(cfg).toContain('public.om_cfg()');
+    const save = sql.slice(sql.indexOf('FUNCTION public.admin_save_om_core'),
+      sql.indexOf('FUNCTION public.om_handover_batch_create'));
+    expect(save).toContain('public.admin_save_om_settings(');
+    // CMDB / asset identity (items 16+34): real FKs, no parallel table.
+    expect(sql).toContain('parent_asset_id uuid REFERENCES public.asset_lifecycle');
+    expect(sql).toContain('warehouse_serial_id uuid REFERENCES public.warehouse_serials');
+    expect(sql).toContain('asset_cmdb_json');
+  });
   it('drops no trigger, grants no table right to the app roles, forces RLS', () => {
     expect(sql).not.toMatch(/DROP\s+TRIGGER/i);
     expect(sql).not.toMatch(/GRANT[^;]*ON public\.(custody_transfers|handover_batches|handover_batch_items|handover_dossiers) TO (pmis_app|sham_app)/);

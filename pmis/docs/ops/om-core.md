@@ -1,7 +1,8 @@
 # O&M core: dual custody and Batch Handover (999721)
 
-Off by default. A System Admin enables it in Settings (`om.core`, reason,
-step-up, If-Match, audited) and sets the default transfer trigger, DLP
+Off by default. A System Admin enables O&M once in Settings (the one
+`om.*` family, master switch `om.enabled`, reason, step-up, If-Match,
+audited) and sets the default transfer trigger, DLP
 months and expiry alerts, the FAC critical-snag gate, DLP fault routing
 and the customer-site hierarchy switch.
 
