@@ -4,8 +4,8 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999737 (2026-12-26, migration 999737, mirror `db/sql/999737_om_fac_retention_warranty.sql`): O&M FAC only in survivor #4482, one superset migration folding #4471/#4473/#4475 with no loss (former numbers 999726/999743/999747 folded into 999737); info.version stays 0.15.999997. pmo_contracts gains contract_role (delivery/om/supply/other), cost_class (CAPEX/OPEX; delivery/supply default CAPEX, om default OPEX), retention_pct, fac_ref/fac_date, bond fields, final-account fields, om_contract_id, origin_project_id, O&M recommendation and Delivery financial-approval fields. FAC sequence: O&M recommendation, then independent Delivery financial approval, then retention release / contractor access withdrawal. A retention release / final account is an Invoices record (invoice_kind RetentionRelease/FinalAccount) carrying contract_id + fac_ref/fac_date/cost_class, emitted deduped as finance/fac_retention_release / finance/fac_final_account through automation_emit_event. FAC certificates (om_fac_certificates) end contract custody into operational custody with append-only dual-custody transfers; retention releases (om_retention_releases) carry the existing PO/IPC references; CAPEX/OPEX cost lines (om_cost_lines) carry the financial material variance. A DLP/warranty fault (warranty_dlp claim + contract_id + origin_project_id + asset_id to warehouse_serials) routes to the executing contractor as exactly one corrective work order; warehouse_serials gains lifecycle_state, replaced_by_serial_id and capitalization fields. Settings finance_hub.om_fac_retention, om.fac_retention and om.fac are OFF by default (fields inert); when on, an O&M contract releasing alone, a delivery contract closing without an O&M contract, a release before FAC or above the retention held, a DLP fault routed away from the executing contractor, a final account before FAC/bond settlement and a broken serial lifecycle are refused 422 and roll back. Paths: GET /finance-hub/om-fac-retention, GET/POST /finance-hub/fac-retention/{contractId}[/recommend|/approve|/release], POST /finance-hub/warranty-fault-route, GET/PUT /settings/om-fac, /om/fac[/{id}], /om/retention-releases[/{id}], POST /om/faults/{id}/routing, /om/cost-lines[/{id}], GET /om/cost-summary. Spare parts and warehouse material reconciliation are not in this carrier; they live in survivor #4481 (999730/999812). FORCE RLS on every new table, no DROP TRIGGER, no parallel register/engine, can_execute hard false.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
-    - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
     - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
     - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
@@ -22020,6 +22020,128 @@ paths:
               schema: {$ref: '#/components/schemas/FinancePaymentMilestones'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/om-fac-retention:
+    get:
+      tags: [finance]
+      operationId: getFinanceOmFacRetention
+      summary: O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999737)
+      description: Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (finance_hub.om_fac_retention, default off).
+      responses:
+        '200':
+          description: The O&M FAC retention summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceOmFacRetention'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/fac-retention/{contractId}:
+    get:
+      tags: [finance]
+      operationId: getFacRetentionStatus
+      summary: FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
+      description: O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The FAC retention status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/fac-retention/{contractId}/recommend:
+    post:
+      tags: [finance]
+      operationId: recommendFacRetention
+      summary: O&M recommends FAC for a contract (0.15.999737)
+      description: O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacRetentionRecommendInput'}
+      responses:
+        '201':
+          description: The FAC retention status after the recommendation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/fac-retention/{contractId}/approve:
+    post:
+      tags: [finance]
+      operationId: approveFacRetention
+      summary: Delivery financially approves FAC; retention becomes eligible (0.15.999737)
+      description: O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacRetentionActionInput'}
+      responses:
+        '201':
+          description: The FAC retention status after the approval.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/fac-retention/{contractId}/release:
+    post:
+      tags: [finance]
+      operationId: releaseFacRetention
+      summary: Release the retention of an eligible contract (0.15.999737)
+      description: O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+      parameters:
+      - {name: contractId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FacRetentionActionInput'}
+      responses:
+        '201':
+          description: The FAC retention status after the release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FacRetentionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /finance-hub/warranty-fault-route:
+    post:
+      tags: [finance]
+      operationId: routeWarrantyFault
+      summary: Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
+      description: O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WarrantyFaultRouteInput'}
+      responses:
+        '201':
+          description: The routing decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WarrantyFaultRoute'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /finance-hub/summary:
     get:
       tags: [templates]
@@ -52916,19 +53038,8 @@ paths:
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
                 reason: { type: string }
-                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
-                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
-                target_id: { type: string, description: '999686 report key or report-pack id.' }
-                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
-                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
-                sensitive: { type: boolean }
-                max_views: { type: integer, minimum: 1 }
-                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
-                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
-                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
-                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -52967,22 +53078,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'Already revoked (conflict).' }
-  /dashboard/shared/{token}:
-    get:
-      tags: [dashboard]
-      operationId: resolveDashboardShare
-      summary: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
-      description: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
-      parameters:
-        - { name: token, in: path, required: true, schema: { type: string } }
-      responses:
-        '200':
-          description: The envelope.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DashboardShareResolve' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '410': { description: 'gone: the link expired or was revoked.' }
   /dashboard/share-links/settings:
     get:
       tags: [dashboard]
@@ -53072,6 +53167,22 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
         '429': { description: 'Rate limit per IP and token.' }
+  /dashboard/shared/{token}:
+    get:
+      tags: [dashboard]
+      operationId: resolveDashboardShare
+      summary: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      description: '0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardShareResolve' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired or was revoked.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -73226,6 +73337,204 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /settings/om-fac:
+    get:
+      tags: [om-fac]
+      operationId: getOmFacSettings
+      summary: O&M FAC and costs settings (signed-in user)
+      responses:
+        '200':
+          description: The setting with version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFacSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [om-fac]
+      operationId: putOmFacSettings
+      summary: Save O&M FAC settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFacSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/fac:
+    post:
+      tags: [om-fac]
+      operationId: createOmFac
+      summary: Create a draft Final Acceptance certificate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacInput'}
+      responses:
+        '200':
+          description: The draft FAC.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFac'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/fac/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: issueOmFac
+      summary: Issue FAC; ends contract custody and unlocks retention release
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmFacIssueInput'}
+      responses:
+        '200':
+          description: The issued FAC.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmFac'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/retention-releases:
+    post:
+      tags: [om-fac]
+      operationId: requestOmRetentionRelease
+      summary: Request a retention release against an issued FAC (PO/IPC references)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRetentionInput'}
+      responses:
+        '200':
+          description: The requested release.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmRetentionRelease'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/retention-releases/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: decideOmRetentionRelease
+      summary: Approve, release or reject a retention release (requester never approves)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmRetentionDecisionInput'}
+      responses:
+        '200':
+          description: The release after the decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmRetentionRelease'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/faults/{id}/routing:
+    post:
+      tags: [om-fac]
+      operationId: routeOmFaultWarranty
+      summary: Route a fault to warranty contractor or O&M operations
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The routing decision.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmWarrantyRouting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/cost-lines:
+    post:
+      tags: [om-fac]
+      operationId: createOmCostLine
+      summary: Create a CAPEX or OPEX cost line with material quantities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCostLineInput'}
+      responses:
+        '200':
+          description: The cost line with generated variance.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostLine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/cost-lines/{id}:
+    patch:
+      tags: [om-fac]
+      operationId: closeOmCostLine
+      summary: Close a cost line; material variance needs reason and second-person approval
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OmCostLineCloseInput'}
+      responses:
+        '200':
+          description: The closed cost line.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostLine'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/cost-summary:
+    get:
+      tags: [om-fac]
+      operationId: getOmCostSummary
+      summary: CAPEX/OPEX totals, open material variance value and released retention
+      parameters:
+      - {name: project_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The cost summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OmCostSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:
@@ -74172,7 +74481,6 @@ components:
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
-        contract_ref: {type: [string, 'null']}
         project_ref: {type: [string, 'null']}
         title_en: {type: string}
         title_ar: {type: [string, 'null']}
@@ -74205,7 +74513,6 @@ components:
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
-        contract_ref: {type: [string, 'null']}
         project_ref: {type: [string, 'null']}
         title_en: {type: string}
         title_ar: {type: [string, 'null']}
@@ -74223,7 +74530,6 @@ components:
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
-        contract_ref: {type: [string, 'null']}
         project_ref: {type: [string, 'null']}
         title_en: {type: string}
         title_ar: {type: [string, 'null']}
@@ -74242,7 +74548,6 @@ components:
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
-        contract_ref: {type: [string, 'null']}
         project_ref: {type: [string, 'null']}
         title_en: {type: string}
         title_ar: {type: [string, 'null']}
@@ -74384,7 +74689,6 @@ components:
       required: [contract_ref, title_en]
       additionalProperties: false
       properties:
-        contract_ref: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9\-/]{0,59}$'}
         title_en: {type: string, minLength: 1, maxLength: 200}
         title_ar: {type: string, minLength: 1, maxLength: 200}
         project_label: {type: string, minLength: 1, maxLength: 32}
@@ -74402,13 +74706,24 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: integer, minimum: 1, maximum: 365}
         renewal_terms: {type: string, minLength: 1, maxLength: 2000}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999737 (O&M 7/8), default delivery.'}
+        cost_class: {type: string, enum: [capex, opex]}
+        retention_pct: {type: number, minimum: 0, maximum: 100}
+        fac_ref: {type: string, maxLength: 120}
+        fac_date: {type: string, format: date}
+        bond_kind: {type: string, enum: [performance, advance_payment, retention, other]}
+        bond_amount: {type: number, minimum: 0}
+        bond_expiry_date: {type: string, format: date}
+        bond_released_date: {type: string, format: date}
+        final_account_amount: {type: number, minimum: 0}
+        final_account_date: {type: string, format: date}
+        om_contract_id: {type: string, format: uuid}
     ContractDetail:
       description: '0.15.9636. One contract with resolved links, amendments and append-only history.'
       type: object
       required: [id, contract_ref, title_en, state, version, amendments, events]
       properties:
         id: {type: string, format: uuid}
-        contract_ref: {type: string}
         title_en: {type: string}
         title_ar: {type: [string, 'null']}
         project_label: {type: [string, 'null']}
@@ -74451,6 +74766,18 @@ components:
         days_to_renewal: {type: [integer, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999737 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ContractExpiryAlerts:
       type: object
       required: [items, settings]
@@ -74503,7 +74830,6 @@ components:
       required: [id, contract_ref, title_en, state, version, currency, contract_value]
       properties:
         id: {type: string, format: uuid}
-        contract_ref: {type: string}
         title_en: {type: string}
         title_ar: {type: [string, 'null']}
         project_label: {type: [string, 'null']}
@@ -74526,6 +74852,18 @@ components:
         days_to_renewal: {type: [integer, 'null']}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999737 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ContractReasonInput:
       type: object
       additionalProperties: false
@@ -74556,6 +74894,18 @@ components:
         auto_renewal: {type: boolean}
         renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
         renewal_terms: {type: [string, 'null'], maxLength: 2000}
+        contract_role: {type: string, enum: [delivery, om, supply, other], description: '0.15.999737 (O&M 7/8).'}
+        cost_class: {type: [string, 'null'], enum: [capex, opex, null]}
+        retention_pct: {type: [number, 'null']}
+        fac_ref: {type: [string, 'null']}
+        fac_date: {type: [string, 'null'], format: date}
+        bond_kind: {type: [string, 'null'], enum: [performance, advance_payment, retention, other, null]}
+        bond_amount: {type: [number, 'null']}
+        bond_expiry_date: {type: [string, 'null'], format: date}
+        bond_released_date: {type: [string, 'null'], format: date}
+        final_account_amount: {type: [number, 'null']}
+        final_account_date: {type: [string, 'null'], format: date}
+        om_contract_id: {type: [string, 'null'], format: uuid}
     ReadyReportLibrary:
       type: object
       required: [groups, items]
@@ -84676,7 +85026,6 @@ components:
         site_id: { type: [string, 'null'], format: uuid }
         site_code: { type: [string, 'null'] }
         site_name: { type: [string, 'null'] }
-        contract_ref: { type: [string, 'null'], format: uuid, description: '0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.' }
         contract_ref_basis: { type: [string, 'null'], enum: [pmo_contract, contracts_register, unresolved_until_3867, null], description: 'How contract_ref resolved when it was recorded.' }
         currency: { type: string }
         committed_amount: { type: number }
@@ -84706,7 +85055,6 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         funder_party_id: { type: string, format: uuid }
         site_id: { type: string, format: uuid }
-        contract_ref: { type: string, format: uuid, description: 'A PMO contract id; refused when it does not resolve once the contract carrier is merged.' }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
         committed_amount: { type: number, minimum: 0, maximum: 1000000000000 }
         notes: { type: string, maxLength: 2000 }
@@ -85744,6 +86092,99 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+        om_fac_retention: { type: boolean, description: '0.15.999737 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC.' }
+    FinanceOmFacRetention:
+      type: object
+      description: 0.15.999737. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register.
+      required: [enabled, currency, summary]
+      properties:
+        enabled: { type: boolean, description: 'finance_hub.om_fac_retention of ui.features (default false, fields inert).' }
+        currency: { type: string }
+        summary:
+          oneOf:
+          - type: 'null'
+          - type: object
+            required: [contracts, delivery_contracts, om_contracts, capex_value, opex_value, retention_held, retention_released, retention_remaining, bonds_held, bonds_released, final_accounts, final_account_value, capitalized_assets, capitalized_value, dlp_open_faults, dlp_routed_to_executing]
+            properties:
+              contracts: { type: integer }
+              delivery_contracts: { type: integer }
+              om_contracts: { type: integer }
+              capex_value: { type: number }
+              opex_value: { type: number }
+              retention_held: { type: number }
+              retention_released: { type: number }
+              retention_remaining: { type: number }
+              bonds_held: { type: number }
+              bonds_released: { type: number }
+              final_accounts: { type: integer }
+              final_account_value: { type: number }
+              capitalized_assets: { type: integer }
+              capitalized_value: { type: number }
+              dlp_open_faults: { type: integer }
+              dlp_routed_to_executing: { type: integer }
+    FacRetentionStatus:
+      type: object
+      description: 0.15.999737. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false.
+      required: [contract_id, contract_ref, contract_role, site_id, state, currency, contract_value, retention_pct, retention_amount, retention_state, fac_recommended_by, fac_recommended_at, fac_approved_by, fac_approved_at, fac_exception_ref, retention_released_by, retention_released_at, critical_snags_open, open_warranty_claims, missing, enabled, can_execute]
+      properties:
+        contract_id: {type: string, format: uuid}
+        contract_role: {type: string}
+        site_id: {type: [string, 'null'], format: uuid}
+        state: {type: string}
+        currency: {type: string}
+        contract_value: {type: number}
+        retention_pct: {type: [number, 'null']}
+        retention_amount: {type: [number, 'null']}
+        retention_state: {type: string, enum: [locked, eligible, released]}
+        fac_recommended_by: {type: [string, 'null'], format: uuid}
+        fac_recommended_at: {type: [string, 'null'], format: date-time}
+        fac_approved_by: {type: [string, 'null'], format: uuid}
+        fac_approved_at: {type: [string, 'null'], format: date-time}
+        fac_exception_ref: {type: [string, 'null']}
+        retention_released_by: {type: [string, 'null'], format: uuid}
+        retention_released_at: {type: [string, 'null'], format: date-time}
+        critical_snags_open: {type: integer}
+        open_warranty_claims: {type: integer}
+        missing:
+          type: array
+          items: {type: string, enum: [disabled, om_recommendation, delivery_approval, independent_approval, zero_critical_snags]}
+        enabled: {type: boolean, description: 'om.fac_retention setting (default false).'}
+        can_execute: {type: boolean, enum: [false]}
+    FacRetentionRecommendInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1}
+        exception_ref: {type: [string, 'null']}
+    FacRetentionActionInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1}
+    WarrantyFaultRouteInput:
+      type: object
+      required: [warranty_entity_id]
+      properties:
+        warranty_entity_id: {type: string, format: uuid}
+        fault_date: {type: string, format: date, description: 'Defaults to today.'}
+    WarrantyFaultRoute:
+      type: object
+      description: 0.15.999737. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false.
+      required: [warranty_entity_id, site_id, contract_id, contractor_record_id, discipline, fault_date, dlp_start_date, dlp_end_date, inside_dlp, route_to, owning_unit, cost_class, can_execute]
+      properties:
+        warranty_entity_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contract_id: {type: [string, 'null']}
+        contractor_record_id: {type: [string, 'null']}
+        discipline: {type: [string, 'null']}
+        fault_date: {type: string, format: date}
+        dlp_start_date: {type: [string, 'null'], format: date}
+        dlp_end_date: {type: [string, 'null'], format: date}
+        inside_dlp: {type: boolean}
+        route_to: {type: string, enum: [EXECUTING_CONTRACTOR, OM]}
+        owning_unit: {type: string, enum: [DELIVERY, OM]}
+        cost_class: {type: string, enum: [CAPEX, OPEX]}
+        can_execute: {type: boolean, enum: [false]}
     FinancePaymentMilestones:
       type: object
       description: 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register.
@@ -98260,19 +98701,6 @@ components:
         last_opened_at: { type: [string, 'null'], format: date-time }
         created_by_name: { type: string }
         mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
-        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
-        target_id: { type: [string, 'null'] }
-        project_id: { type: [string, 'null'], format: uuid }
-        is_public: { type: boolean }
-        view_count: { type: integer }
-        max_views: { type: [integer, 'null'] }
-        rate_limit_per_min: { type: integer }
-        allow_contacts: { type: boolean }
-        allow_prices: { type: boolean }
-        sensitive: { type: boolean }
-        has_passcode: { type: boolean }
-        snapshot_as_of: { type: [string, 'null'], format: date-time }
-        state: { type: string, enum: [active, expired, revoked, exhausted] }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -107334,7 +107762,6 @@ components:
       required: [id, contract_ref, vendor_name, plan, support_email, support_phone, support_hours, starts_at, expires_at, included_modules, status, version]
       properties:
         id: { type: string }
-        contract_ref: { type: string }
         vendor_name: { type: string }
         plan: { type: string, enum: [standard, premium] }
         support_email: { type: [string, 'null'] }
@@ -107418,7 +107845,6 @@ components:
       additionalProperties: false
       required: [contract_ref, vendor_name]
       properties:
-        contract_ref: { type: string, minLength: 1, maxLength: 80 }
         vendor_name: { type: string, minLength: 1, maxLength: 120 }
         plan: { type: string, enum: [standard, premium] }
         support_email: { type: [string, 'null'] }
@@ -108183,3 +108609,409 @@ components:
         recipe:
           type: array
           items: {type: string}
+    OmSlaHours:
+      type: object
+      required: [response, restore]
+      additionalProperties: false
+      properties:
+        response: {type: number, exclusiveMinimum: 0}
+        restore: {type: number, exclusiveMinimum: 0}
+    OmOperationsSettings:
+      type: object
+      required: [version, enabled, sla_hours, dispatch, ai, platform_scope]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        sla_hours:
+          type: object
+          required: [PM, CM, EM]
+          properties:
+            PM: {$ref: '#/components/schemas/OmSlaHours'}
+            CM: {$ref: '#/components/schemas/OmSlaHours'}
+            EM: {$ref: '#/components/schemas/OmSlaHours'}
+        dispatch:
+          type: object
+          required: [auto_assign, require_custody_scope]
+          properties:
+            auto_assign: {type: boolean}
+            require_custody_scope: {type: boolean}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        platform_scope:
+          type: array
+          items: {type: string}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmOperationsSettingsInput:
+      type: object
+      required: [reason, enabled, sla_hours, dispatch, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        sla_hours:
+          type: object
+          required: [PM, CM, EM]
+          additionalProperties: false
+          properties:
+            PM: {$ref: '#/components/schemas/OmSlaHours'}
+            CM: {$ref: '#/components/schemas/OmSlaHours'}
+            EM: {$ref: '#/components/schemas/OmSlaHours'}
+        dispatch:
+          type: object
+          required: [auto_assign, require_custody_scope]
+          additionalProperties: false
+          properties:
+            auto_assign: {type: boolean}
+            require_custody_scope: {type: boolean}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmFault:
+      type: object
+      required: [id, project_id, kind, domain, severity, status, title, reported_at, sla_response_due, sla_restore_due, sla_response_breached, sla_restore_breached, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [PM, CM, EM]}
+        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
+        severity: {type: string, enum: [critical, major, minor]}
+        status: {type: string, enum: [reported, assigned, dispatched, in_progress, restored, closed, cancelled]}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        asset_ref: {type: [string, 'null']}
+        reported_at: {type: string, format: date-time}
+        assigned_to: {type: [string, 'null'], format: uuid}
+        assigned_at: {type: [string, 'null'], format: date-time}
+        dispatched_at: {type: [string, 'null'], format: date-time}
+        restored_at: {type: [string, 'null'], format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+        sla_response_due: {type: string, format: date-time}
+        sla_restore_due: {type: string, format: date-time}
+        sla_response_breached: {type: boolean}
+        sla_restore_breached: {type: boolean}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmFaultList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/OmFault'}
+    OmFaultInput:
+      type: object
+      required: [project_id, kind, domain, title]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        kind: {type: string, enum: [PM, CM, EM]}
+        domain: {type: string, enum: [site_hub, grid_power, optical_fiber, other]}
+        severity: {type: string, enum: [critical, major, minor]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        description: {type: [string, 'null'], maxLength: 4000}
+        asset_ref: {type: [string, 'null'], maxLength: 200}
+    OmFaultTransitionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [assign, dispatch, start, restore, close, cancel]}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: [string, 'null'], format: uuid}
+        assigned_to: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null'], maxLength: 1000}
+    OmFaultEventList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, event, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              event: {type: string}
+              actor_id: {type: [string, 'null'], format: uuid}
+              payload: {type: object}
+              created_at: {type: string, format: date-time}
+    OmMetricsSettings:
+      type: object
+      required: [version, enabled, uptime_target_pct, dlp_aging_days, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          items: {type: integer}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmMetricsSettingsInput:
+      type: object
+      required: [reason, enabled, uptime_target_pct, dlp_aging_days, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        uptime_target_pct: {type: number, minimum: 0, maximum: 100}
+        dlp_aging_days:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items: {type: integer, minimum: 1}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmMetricsPeriodInput:
+      type: object
+      required: [project_id, period_from, period_to]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+    OmMetricsReport:
+      type: object
+      required: [project_id, period_from, period_to, formula_version, period_hours, downtime_hours, failures, restored_total, restored_on_time, dlp_aging, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        period_from: {type: string, format: date-time}
+        period_to: {type: string, format: date-time}
+        formula_version: {type: integer}
+        period_hours: {type: number}
+        downtime_hours: {type: number}
+        uptime_pct: {type: [number, 'null']}
+        uptime_target_pct: {type: number}
+        failures: {type: integer}
+        mttr_hours: {type: [number, 'null']}
+        mtbf_hours: {type: [number, 'null']}
+        restored_total: {type: integer}
+        restored_on_time: {type: integer}
+        sla_compliance_pct: {type: [number, 'null']}
+        dlp_aging:
+          type: object
+          required: [bucket_0_30, bucket_31_60, bucket_61_90, bucket_91_plus, open_total]
+          properties:
+            bucket_0_30: {type: integer}
+            bucket_31_60: {type: integer}
+            bucket_61_90: {type: integer}
+            bucket_91_plus: {type: integer}
+            open_total: {type: integer}
+        ai_can_execute: {type: boolean, enum: [false]}
+        snapshot_id: {type: string, format: uuid}
+        computed_at: {type: string, format: date-time}
+    OmMetricsSnapshotList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, period_from, period_to, metrics, computed_at]
+            properties:
+              id: {type: string, format: uuid}
+              period_from: {type: string, format: date-time}
+              period_to: {type: string, format: date-time}
+              metrics: {$ref: '#/components/schemas/OmMetricsReport'}
+              computed_at: {type: string, format: date-time}
+    OmFacSettings:
+      type: object
+      required: [version, enabled, retention_release_pct, require_dlp_end, material_variance_tolerance_qty, ai]
+      properties:
+        version: {type: integer}
+        enabled: {type: boolean}
+        retention_release_pct: {type: number, minimum: 0, maximum: 100}
+        require_dlp_end: {type: boolean}
+        material_variance_tolerance_qty: {type: number, minimum: 0}
+        ai:
+          type: object
+          required: [can_execute]
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    OmFacSettingsInput:
+      type: object
+      required: [reason, enabled, retention_release_pct, require_dlp_end, material_variance_tolerance_qty, ai]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        retention_release_pct: {type: number, minimum: 0, maximum: 100}
+        require_dlp_end: {type: boolean}
+        material_variance_tolerance_qty: {type: number, minimum: 0}
+        ai:
+          type: object
+          required: [can_execute]
+          additionalProperties: false
+          properties:
+            can_execute: {type: boolean, enum: [false]}
+    OmFacInput:
+      type: object
+      required: [project_id, contractor_record_id, custody_holder_id]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        dlp_end: {type: [string, 'null'], format: date}
+        retention_total: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+    OmFacIssueInput:
+      type: object
+      additionalProperties: false
+      properties:
+        waiver_reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+    OmFac:
+      type: object
+      required: [id, project_id, contractor_record_id, custody_holder_id, status, retention_total, currency, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        status: {type: string, enum: [draft, issued, rejected]}
+        dlp_end: {type: [string, 'null'], format: date}
+        waiver_reason: {type: [string, 'null']}
+        retention_total: {type: number}
+        currency: {type: string}
+        issued_by: {type: [string, 'null'], format: uuid}
+        issued_at: {type: [string, 'null'], format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmRetentionInput:
+      type: object
+      required: [fac_id, amount]
+      additionalProperties: false
+      properties:
+        fac_id: {type: string, format: uuid}
+        amount: {type: number, exclusiveMinimum: 0}
+        po_ref: {type: [string, 'null'], maxLength: 200}
+        ipc_no: {type: [string, 'null'], maxLength: 200}
+    OmRetentionDecisionInput:
+      type: object
+      required: [action]
+      additionalProperties: false
+      properties:
+        action: {type: string, enum: [approve, release, reject]}
+    OmRetentionRelease:
+      type: object
+      required: [id, fac_id, project_id, contractor_record_id, custody_holder_id, amount, currency, status, requested_by, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        fac_id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        amount: {type: number}
+        currency: {type: string}
+        po_ref: {type: [string, 'null']}
+        ipc_no: {type: [string, 'null']}
+        status: {type: string, enum: [requested, approved, released, rejected]}
+        requested_by: {type: string, format: uuid}
+        approved_by: {type: [string, 'null'], format: uuid}
+        released_at: {type: [string, 'null'], format: date-time}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmWarrantyRouting:
+      type: object
+      required: [route, fault_id, ai_can_execute]
+      properties:
+        route: {type: string, enum: [warranty_contractor, om_operations]}
+        fault_id: {type: string, format: uuid}
+        corrective_work_order_id: {type: string, format: uuid}
+        ai_can_execute: {type: boolean, enum: [false]}
+    OmCostLineInput:
+      type: object
+      required: [project_id, custody_holder_id, cost_class, description]
+      additionalProperties: false
+      properties:
+        project_id: {type: string, format: uuid}
+        fault_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        cost_class: {type: string, enum: [CAPEX, OPEX]}
+        description: {type: string, minLength: 1, maxLength: 400}
+        amount: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        material_ref: {type: [string, 'null'], maxLength: 200}
+        qty_issued: {type: number, minimum: 0}
+        qty_returned: {type: number, minimum: 0}
+        qty_consumed: {type: number, minimum: 0}
+        unit_cost: {type: number, minimum: 0}
+    OmCostLineCloseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        variance_reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+    OmCostLine:
+      type: object
+      required: [id, project_id, custody_holder_id, cost_class, description, amount, currency, qty_issued, qty_returned, qty_consumed, unit_cost, variance_qty, variance_value, status, ai_can_execute, version]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        fault_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        custody_holder_id: {type: string, format: uuid}
+        cost_class: {type: string, enum: [CAPEX, OPEX]}
+        description: {type: string}
+        amount: {type: number}
+        currency: {type: string}
+        material_ref: {type: [string, 'null']}
+        qty_issued: {type: number}
+        qty_returned: {type: number}
+        qty_consumed: {type: number}
+        unit_cost: {type: number}
+        variance_qty: {type: number}
+        variance_value: {type: number}
+        status: {type: string, enum: [open, reconciled, closed]}
+        variance_reason: {type: [string, 'null']}
+        variance_approved_by: {type: [string, 'null'], format: uuid}
+        ai_can_execute: {type: boolean, enum: [false]}
+        version: {type: integer}
+        created_by: {type: [string, 'null'], format: uuid}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    OmCostSummary:
+      type: object
+      required: [project_id, capex_total, opex_total, open_variance_value, retention_released, ai_can_execute]
+      properties:
+        project_id: {type: string, format: uuid}
+        capex_total: {type: number}
+        opex_total: {type: number}
+        open_variance_value: {type: number}
+        retention_released: {type: number}
+        ai_can_execute: {type: boolean, enum: [false]}
