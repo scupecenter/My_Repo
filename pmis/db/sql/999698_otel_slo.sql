@@ -157,7 +157,8 @@ BEGIN
     'tail_sample_errors', coalesce((v ->> 'tail_sample_errors')::boolean, true),
     'exporter', jsonb_build_object(
       'enabled', coalesce((ex ->> 'enabled')::boolean, false),
-      'endpoint', CASE WHEN coalesce(ex ->> 'endpoint', '') ~ '^https?://[^[:space:]]+$'
+      'endpoint', CASE WHEN coalesce(ex ->> 'endpoint', '') ~ '^https?://[^[:space:]@?#]+$'
+        AND coalesce(ex ->> 'endpoint', '') !~* '://(169\.254\.|0\.|100\.100\.100\.200([:/]|$)|metadata\.google\.internal([:/]|$)|\[fe[89ab][0-9a-f]:)'
         THEN rtrim(ex ->> 'endpoint', '/') ELSE '' END,
       'protocol', 'http/json',
       'timeout_ms', least(greatest(coalesce((ex ->> 'timeout_ms')::int, 5000), 100), 60000),

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   OTEL_DEFAULTS, RedRegistry, currentTrace, evaluateSlo, formatTraceparent,
-  isSloEcho, normalizeOtelSettings, otelReadiness, otlpMetricsPayload,
+  exporterMayReceiveEnvHeaders, isSloEcho, normalizeOtelSettings,
+  otelReadiness, otlpMetricsPayload,
   otlpTracePayload, outgoingTraceparent, parseTraceparent, sampledByRate,
-  setOtelRuntime, sloDedupeKey, sloTransitionEvent, withSpan,
+  safeExporterEndpoint, setOtelRuntime, sloDedupeKey, sloTransitionEvent,
+  withSpan,
   type SpanRecord,
 } from '../src/observability/otel';
 
@@ -29,6 +31,20 @@ describe('item 79 settings: feature flag OFF by default, readiness gate', () => 
     expect(otelReadiness(noEndpoint).problems).toContain('exporter_enabled_without_endpoint');
     const inverted = enabled({ slo: { ...OTEL_DEFAULTS.slo, burn_warning_threshold: 5, burn_breach_threshold: 2 } });
     expect(otelReadiness(inverted).problems).toContain('burn_breach_below_warning');
+  });
+
+  it('refuses metadata/link-local/credential exporter endpoints, keeps on-prem collectors', () => {
+    expect(safeExporterEndpoint('http://169.254.169.254/latest')).toBe('');
+    expect(safeExporterEndpoint('http://metadata.google.internal/')).toBe('');
+    expect(safeExporterEndpoint('https://user:pass@collector.example.com:4318')).toBe('');
+    expect(safeExporterEndpoint('https://collector.example.com:4318?x=1')).toBe('');
+    expect(safeExporterEndpoint('http://localhost:4318/')).toBe('http://localhost:4318');
+    expect(safeExporterEndpoint('http://10.0.0.5:4318')).toBe('http://10.0.0.5:4318');
+    const unsafe = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true, endpoint: 'http://169.254.169.254' } });
+    expect(otelReadiness(unsafe).problems).toContain('exporter_enabled_without_endpoint');
+    expect(exporterMayReceiveEnvHeaders('https://collector.example.com:4318')).toBe(true);
+    expect(exporterMayReceiveEnvHeaders('http://localhost:4318')).toBe(true);
+    expect(exporterMayReceiveEnvHeaders('http://10.0.0.5:4318')).toBe(false);
   });
 });
 

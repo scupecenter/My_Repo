@@ -20,7 +20,10 @@ Nothing traces, records or evaluates until an admin does both:
 
 Exporter auth headers come from `OTEL_EXPORTER_OTLP_HEADERS` in the server
 environment (`key=value,key2=value2`), never from settings, and are never
-displayed. With no exporter endpoint, spans land only in `otel_spans`.
+displayed; they are sent only over TLS or to a loopback collector.
+Metadata/link-local exporter endpoints and endpoints with embedded
+credentials are refused, and exporter redirects are not followed. With no
+exporter endpoint, spans land only in `otel_spans`.
 
 ## What is traced
 

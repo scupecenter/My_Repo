@@ -104,6 +104,35 @@ const bool = (v: unknown, dflt: boolean): boolean => (typeof v === 'boolean' ? v
 const obj = (v: unknown): Record<string, unknown> =>
   (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
+
+/**
+ * SSRF guard for the admin-configured OTLP endpoint (item 39 repair inside
+ * #4414): an on-prem collector on loopback/private addresses stays usable,
+ * but cloud-metadata and link-local targets, embedded credentials and
+ * query/fragment smuggling are refused. Returns '' for anything unsafe;
+ * readiness then reports the exporter as not ready instead of exporting.
+ */
+export function safeExporterEndpoint(raw: string): string {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { return ''; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+  if (u.username || u.password || u.search || u.hash) return '';
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'metadata.google.internal') return '';
+  if (/^169\.254\./.test(host) || /^0\./.test(host) || host === '100.100.100.200') return '';
+  if (/^fe[89ab][0-9a-f]:/.test(host) || host === 'fd00:ec2::254') return '';
+  return u.toString().replace(/\/+$/, '');
+}
+
+/** Env auth headers travel only over TLS or to a loopback collector, never cleartext to a remote host. */
+export function exporterMayReceiveEnvHeaders(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return u.protocol === 'https:' || host === 'localhost' || host === '::1' || /^127\./.test(host);
+  } catch { return false; }
+}
+
 /** Merge an untrusted stored value over the shipped defaults, clamping every knob. Never throws. */
 export function normalizeOtelSettings(raw: unknown): OtelSettings {
   const v = obj(raw);
@@ -123,7 +152,7 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
     tail_sample_errors: bool(v.tail_sample_errors, d.tail_sample_errors),
     exporter: {
       enabled: bool(ex.enabled, d.exporter.enabled),
-      endpoint: /^https?:\/\/[^\s]+$/.test(endpoint) ? endpoint.replace(/\/+$/, '') : '',
+      endpoint: safeExporterEndpoint(endpoint),
       protocol: 'http/json',
       timeout_ms: clamp(ex.timeout_ms, 100, 60_000, d.exporter.timeout_ms),
       batch_size: clamp(ex.batch_size, 1, 10_000, d.exporter.batch_size),

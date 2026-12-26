@@ -12,7 +12,8 @@ import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { SettingsEngineService } from '../settings/settings-engine.service';
 import {
-  OTEL_DEFAULTS, evaluateSlo, isSloEcho, normalizeOtelSettings, otelReadiness,
+  OTEL_DEFAULTS, evaluateSlo, exporterMayReceiveEnvHeaders, isSloEcho,
+  normalizeOtelSettings, otelReadiness,
   otlpMetricsPayload, otlpTracePayload, red, setOtelRuntime,
   type OtelSettings, type SloObservation, type SpanRecord,
 } from './otel';
@@ -202,14 +203,17 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
   private async exportOtlp(spans: SpanRecord[]): Promise<void> {
     const base = this.cfg.exporter.endpoint;
     const headers: Record<string, string> = { 'content-type': 'application/json' };
-    // Sealed by environment: header values never enter settings, logs or UI.
-    for (const pair of (process.env.OTEL_EXPORTER_OTLP_HEADERS ?? '').split(',')) {
+    // Sealed by environment: header values never enter settings, logs or UI,
+    // and travel only over TLS or to a loopback collector (SSRF/secret guard).
+    const envHeaders = exporterMayReceiveEnvHeaders(base)
+      ? (process.env.OTEL_EXPORTER_OTLP_HEADERS ?? '') : '';
+    for (const pair of envHeaders.split(',')) {
       const eq = pair.indexOf('=');
       if (eq > 0) headers[pair.slice(0, eq).trim().toLowerCase()] = pair.slice(eq + 1).trim();
     }
     const post = async (path: string, body: unknown): Promise<void> => {
       const res = await fetch(`${base}${path}`, {
-        method: 'POST', headers, body: JSON.stringify(body),
+        method: 'POST', headers, body: JSON.stringify(body), redirect: 'error',
         signal: AbortSignal.timeout(this.cfg.exporter.timeout_ms),
       });
       if (!res.ok) throw new Error(`OTLP export ${path} answered ${res.status}`);
