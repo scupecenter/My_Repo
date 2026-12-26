@@ -145,6 +145,8 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/locks': { en: 'The lock keys of the security section: who can lock and unlock.', ar: 'مفاتيح القفل في قسم الأمان: من يستطيع القفل وفتح القفل.' },
   'security/limits': { en: 'The operational limits of the system, applied across screens and jobs.', ar: 'الحدود التشغيلية للنظام، وتُطبق في الشاشات والمهام.' },
   'security/alerts': { en: 'The security alert rules and what they flag.', ar: 'قواعد تنبيهات الأمان وما تُبلغ عنه.' },
+  'data/updater': { en: 'On-prem pull updates: signed packages, anti-rollback, backup, health gate and automatic rollback by the host service outside the API. System administrators only.', ar: 'التحديثات المسحوبة محليًا: حزم موقعة ومنع الرجوع ونسخة احتياطية وبوابة صحة وتراجع تلقائي بخدمة المضيف خارج الواجهة. لمديري النظام فقط.' },
+  'security/support-centre': { en: 'Support centre: company support contact, tickets with scanned attachments and redacted diagnostics, delivery with dead-letter handling, and break-glass access. Ticketing and break-glass are off by default.', ar: 'مركز الدعم: بيانات دعم الشركة والتذاكر بمرفقات مفحوصة وتشخيص منقح والتسليم مع معالجة الرسائل الميتة ووصول كسر الزجاج. التذاكر وكسر الزجاج معطلان افتراضيًا.' },
   'security/support': { en: 'Time-limited support access to the workspace.', ar: 'وصول الدعم المحدود بوقت إلى مساحة العمل.' },
   'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },
   'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },

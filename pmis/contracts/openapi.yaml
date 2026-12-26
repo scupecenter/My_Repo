@@ -13,6 +13,8 @@ info:
     - 0.15.999992 (2026-12-25, migration 999992, mirror `db/sql/999992_ai_governed_actions.sql`): governed AI actions (Confirm-to-Run + Low-Risk Auto) over the existing AI governance, Capability Registry and durable-job outbox; `can_execute=false` stays hard in ai-governance and the AI only emits a structured Action Proposal, execution is exclusively by the independent ProposalExecutor as the acting user under project scope and FORCE RLS, hard-deny surfaces (baseline, approvals, steering, What-If apply, finance/procurement/contracts, roles/settings, delete/bulk export, external accounts) answer 403 with an immutable audit row, master kill switch `ai.actions.enabled` defaults false and external users have no execution path. New paths: `GET /ai/actions/state`, `GET`/`POST /ai/actions/proposals`, `POST /ai/actions/proposals/{id}/confirm`, `POST /ai/actions/proposals/{id}/edit`, `POST /ai/actions/proposals/{id}/reject`, `POST /ai/actions/proposals/{id}/undo`, `GET /ai/actions/log`, `GET`/`PUT /ai/actions/settings`. Additive, off by default.
     - 0.15.999711 (2026-12-24, migration 999711): centralization items 66-68 de-mix, Field mode server validation, acceptance isolation. New `GET /registers/field_assignments/records/{record_id}/readiness` (the 999641 register's readiness; the Procurement route stays for legacy assignments).
     - 0.15.999641 (2026-12-24, migration 999641, mirror `db/sql/999641_field_assignments_centralization.sql`): field assignments separated from Procurement into site-scoped `field_assignments` register, bookings site/project-scoped vehicles global, custody by project, unified Outbox + lifecycle.
+    - 0.15.9704 (2026-12-24, migrations 9704 + 999683, mirrors `db/sql/9704_support_centre_tickets_break_glass.sql`, `db/sql/999683_support_mail_kind_guard.sql`): Support Centre, tickets and break-glass (items 124-129) over the existing SupportAccess delegation (0291): contact details from `support.*` settings (never hard-coded), report button in the top bar and on error screens for authorized roles only (403 otherwise), tickets `TKT-YYYY-XXXX` with P1-P4 priorities, categories, type/size/ClamAV-scanned attachments, secret-redacted diagnostics previewed before sending, states draft->sent->acknowledged->in_progress->resolved->closed, delivery email (default) / HMAC webhook (secret sealed in the Secret Vault) / air-gapped file / multi with DLQ after 3 attempts and a file fallback. Break-glass off by default (`support.break_glass_enabled=false`), TTL cap 24h, ticket reference required, expiry closes it. Events `support.ticket_created/sent/send_failed`, `support.access_opened/expired/revoked` via the support_events Outbox and Automation Tower intake; no private cron. New paths under `/support-centre/*`, `/settings/support-centre`, `POST /support-access/break-glass`. Additive.
+    - 0.15.97031 (2026-12-24, migration 97031, mirror `db/sql/97031_onprem_pull_updater.sql`): On-Prem Pull Updater (items 118-123): a host service outside the API pulls a signed manifest/package from `updater.feed_url` or imports one air-gapped bundle; Ed25519 + SHA-256, anti-rollback, compatibility, full backup, expand -> /health -> contract, automatic rollback, audit log. Settings-engine keys `updater.mode` (off by default), `feed_url`, `maintenance_window`, `require_backup`, `allow_airgapped_import`, `signing_public_key`, `current_version`, `approved_version`, `report_token_hash`. New paths `GET`/`PUT /settings/updater`, `POST /settings/updater/approve`, `POST /settings/updater/import`, `POST /updater/report` (host token hash). Events `updater.available/started/succeeded/failed/rolled_back` through the updater_events Outbox and the Automation Tower intake; no private cron. Additive.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
     - 0.15.99995 (2026-12-22, migration 99981, mirror `db/sql/99981_durable_job_queue.sql`): the one durable job engine on PostgreSQL, no Redis: `durable_jobs` queue with atomic FOR UPDATE SKIP LOCKED claim across worker processes, transactional enqueue with a unique (queue, idempotency_key), lease + heartbeat + claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter with audit, admin alert and audited requeue, pg_notify wake-up with polling fallback, job_registry code durable_jobs seeded ON. No new path, operation, permission key or role; the existing loops keep their doors.
@@ -33018,6 +33020,400 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/updater:
+    get:
+      tags: [settings]
+      operationId: getUpdater
+      summary: On-prem pull updater settings, runs and pending events (System Admin only) (0.15.97031)
+      description: System Admin only (403 `action_forbidden` otherwise). The report token hash is never returned, only `report_token_set`.
+      x-db-path: updater_state
+      responses:
+        '200':
+          description: The updater state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setUpdater
+      summary: Save updater.* settings (System Admin, reason, step-up, audited) (0.15.97031)
+      description: Writes each updater.* key through the one settings-engine door. `feed_url` must be https. Mode `off` by default.
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/approve:
+    post:
+      tags: [settings]
+      operationId: approveUpdate
+      summary: Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.97031)
+      description: Manual-approve mode. A supplied manifest is verified (Ed25519, anti-rollback) and must name the approved version.
+      x-step-up: true
+      x-db-path: updater_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterApproveInput'}
+      responses:
+        '201':
+          description: Approved run recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/import:
+    post:
+      tags: [settings]
+      operationId: importUpdateBundle
+      summary: Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.97031)
+      description: Same Ed25519 + SHA-256 + anti-rollback checks as the pull path. The host service applies the bundle.
+      x-step-up: true
+      x-db-path: updater_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterImportInput'}
+      responses:
+        '201':
+          description: Bundle validated and approved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/host-token:
+    post:
+      tags: [settings]
+      operationId: rotateUpdaterHostToken
+      summary: Rotate the host updater token, shown once (System Admin, reason, step-up) (0.15.97031)
+      description: Generates the host token in the API, stores only its SHA-256 hash (updater.report_token_hash) and returns the token once for the host config. The old token stops working immediately.
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '201':
+          description: The new host token, shown once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostToken'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /updater/claim:
+    post:
+      tags: [settings]
+      operationId: claimUpdaterSettings
+      summary: Host updater claims screen settings + approved version (host-token proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time. Returns mode/feed/window/signing key/channel/approved version from the screen settings; the token hash itself is never returned. A wrong or rotated token is 403.
+      x-db-path: updater_state
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      responses:
+        '200':
+          description: The claimed host settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostClaim'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /updater/report:
+    post:
+      tags: [settings]
+      operationId: reportUpdaterRun
+      summary: Host updater reports a run (report-token hash proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
+      x-db-path: updater_record
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterReportInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/config:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreConfig
+      summary: Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportCentreConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-centre:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreSettings
+      summary: Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAdminSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: setSupportCentreSettings
+      summary: Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+      x-db-path: admin_save_setting
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportSettingsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAdminSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/diagnostics/preview:
+    post:
+      tags: [settings]
+      operationId: previewSupportDiagnostics
+      summary: Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportDiagnosticsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportDiagnosticsPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets:
+    get:
+      tags: [settings]
+      operationId: listSupportTickets
+      summary: Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+      x-db-path: support_ticket_list
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicketList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createSupportTicket
+      summary: Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+      x-db-path: support_ticket_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTicketInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}:
+    get:
+      tags: [settings]
+      operationId: getSupportTicket
+      summary: One ticket with attachments and deliveries (0.15.9704)
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/attachments:
+    post:
+      tags: [settings]
+      operationId: attachSupportTicket
+      summary: Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+      x-db-path: support_ticket_attach
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportAttachmentInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAttachment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/send:
+    post:
+      tags: [settings]
+      operationId: sendSupportTicket
+      summary: Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+      x-db-path: support_delivery_record
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/transition:
+    post:
+      tags: [settings]
+      operationId: transitionSupportTicket
+      summary: Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+      x-db-path: support_ticket_transition
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTransitionInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/file:
+    get:
+      tags: [settings]
+      operationId: downloadSupportTicketFile
+      summary: Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The ticket file.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /support-access/break-glass:
+    post:
+      tags: [settings]
+      operationId: openBreakGlass
+      summary: Open temporary break-glass support access over the 0291 delegation (System Admin, step-up, ticket reference, TTL cap) (0.15.9704)
+      description: Refused while support.break_glass_enabled is off. Expiry closes the grant by itself; support.access_opened/expired/revoked events are emitted.
+      x-step-up: true
+      x-db-path: support_break_glass_check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BreakGlassInput'}
+      responses:
+        '201':
+          description: Break-glass grant opened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BreakGlassGrant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/guest-access:
     get:
       tags: [settings]
@@ -91215,6 +91611,228 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    UpdaterRun:
+      type: object
+      description: '0.15.97031. One updater run (migration 97031).'
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [check, approve, import, apply, rollback] }
+        state: { type: string, enum: [available, awaiting_approval, approved, started, succeeded, failed, rolled_back, refused] }
+        from_version: { type: [string, 'null'] }
+        to_version: { type: string }
+        source: { type: string, enum: [pull, airgapped, host_report] }
+        detail: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    UpdaterState:
+      type: object
+      description: '0.15.97031. Updater settings (never the report token hash), last runs, pending Outbox events.'
+      required: [settings, report_token_set, runs, pending_events]
+      properties:
+        settings: { type: object, additionalProperties: true }
+        report_token_set: { type: boolean }
+        runs: { type: array, items: {$ref: '#/components/schemas/UpdaterRun'} }
+        pending_events: { type: integer }
+    UpdaterSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [mode, feed_url, maintenance_window, require_backup, allow_airgapped_import, signing_public_key]
+          properties:
+            mode: { type: string, enum: [off, check_only, manual_approve, auto_in_window] }
+            feed_url: { type: string, description: 'HTTPS manifest URL, empty by default.' }
+            maintenance_window:
+              type: object
+              required: [days, start, end]
+              properties:
+                days: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+                start: { type: string, pattern: '^\d{2}:\d{2}$' }
+                end: { type: string, pattern: '^\d{2}:\d{2}$' }
+            require_backup: { type: boolean }
+            allow_airgapped_import: { type: boolean }
+            signing_public_key: { type: string, description: Ed25519 public key PEM; empty refuses every package. }
+            report_token_hash: { type: string, pattern: '^([0-9a-f]{64})?$', description: SHA-256 of the host report token; the token itself is never stored. }
+            channel: { type: string, description: 'Update channel the host pulls from (stable by default); a manifest for another channel is refused.' }
+            auto_rollback: { type: boolean, description: 'Restore the pre-update backup automatically when the new version is unhealthy (on by default).' }
+            health_url: { type: string, description: 'Health endpoint the host requires after switching to the new version.' }
+    UpdaterApproveInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: string }
+            manifest: { type: object, additionalProperties: true, description: 'Optional signed manifest, verified when supplied.' }
+            allow_downgrade_override: { type: boolean, description: Explicit customer-admin anti-rollback override. }
+    UpdaterImportInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [manifest, package_base64]
+          properties:
+            manifest: { type: object, additionalProperties: true }
+            package_base64: { type: string }
+            allow_downgrade_override: { type: boolean }
+    UpdaterReportInput:
+      type: object
+      required: [event, version]
+      properties:
+        event: { type: string, enum: [updater.available, updater.started, updater.succeeded, updater.failed, updater.rolled_back] }
+        version: { type: string }
+        from_version: { type: [string, 'null'] }
+        state: { type: string, enum: [available, started, succeeded, failed, rolled_back] }
+        detail: { type: [string, 'null'] }
+    UpdaterHostToken:
+      type: object
+      description: '0.15.97031. The rotated host token, shown once; only its SHA-256 hash is stored.'
+      required: [token, note]
+      properties:
+        token: { type: string }
+        note: { type: string }
+    UpdaterHostClaim:
+      type: object
+      description: '0.15.97031. Screen settings claimed by the host updater; never the token hash.'
+      required: [settings, claimed_at]
+      properties:
+        settings: { type: object, additionalProperties: true }
+        claimed_at: { type: string, format: date-time }
+    SupportCentreConfig:
+      type: object
+      description: '0.15.9704. Contact details from support.* settings only, switches, and whether this caller may open a ticket.'
+      properties:
+        company_name: {type: string}
+        company_email: {type: string}
+        company_phone: {type: string}
+        company_whatsapp: {type: string}
+        working_hours: {type: string}
+        portal_url: {type: string}
+        emergency_note: {type: string}
+        ticketing_enabled: {type: boolean}
+        delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+        include_diagnostics_default: {type: boolean}
+        max_attachment_mb: {type: integer}
+        can_open_ticket: {type: boolean}
+        is_system_admin: {type: boolean}
+    SupportAdminSettings:
+      type: object
+      properties:
+        settings: {type: object, additionalProperties: true}
+        webhook_secret_set: {type: boolean, description: The secret itself is sealed in the Secret Vault and never returned.}
+    SupportSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [company_name, company_email, company_phone, company_whatsapp, working_hours, portal_url, emergency_note, ticketing_enabled, delivery_mode, webhook_url, allowed_roles_to_open_ticket, include_diagnostics_default, max_attachment_mb, redact_extra_patterns, break_glass_enabled, break_glass_max_ttl_hours, break_glass_require_ticket_ref]
+          properties:
+            company_name: {type: string}
+            company_email: {type: string}
+            company_phone: {type: string}
+            company_whatsapp: {type: string}
+            working_hours: {type: string}
+            portal_url: {type: string}
+            emergency_note: {type: string}
+            ticketing_enabled: {type: boolean}
+            delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+            webhook_url: {type: string}
+            webhook_secret: {type: string, description: Write-only; sealed in the Secret Vault.}
+            allowed_roles_to_open_ticket: {type: array, items: {type: string}}
+            include_diagnostics_default: {type: boolean}
+            max_attachment_mb: {type: integer, minimum: 1, maximum: 100}
+            redact_extra_patterns: {type: array, items: {type: string}}
+            break_glass_enabled: {type: boolean, description: false by default.}
+            break_glass_max_ttl_hours: {type: integer, minimum: 1, maximum: 168, description: Default 24.}
+            break_glass_require_ticket_ref: {type: boolean, description: Default true.}
+            break_glass_allowed_rights: {type: array, items: {type: string}, description: 'Break-glass rights allowlist; empty refuses every grant.'}
+    SupportDiagnosticsInput:
+      type: object
+      required: [diagnostics]
+      properties:
+        diagnostics: {description: Any JSON; returned secret-redacted.}
+    SupportDiagnosticsPreview:
+      type: object
+      properties:
+        diagnostics: {description: The redacted bundle exactly as it would be attached.}
+    SupportTicketInput:
+      type: object
+      required: [title, body, category, priority]
+      properties:
+        title: {type: string}
+        body: {type: string}
+        category: {type: string, enum: [incident, question, access, data, performance, integration, other]}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+        include_diagnostics: {type: boolean}
+        diagnostics: {description: Redacted server-side before storage.}
+        reason: {type: string}
+    SupportTicket:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        ref: {type: string, pattern: '^TKT-[0-9]{4}-[0-9]{4,}$'}
+        title: {type: string}
+        body: {type: string}
+        category: {type: string}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        state: {type: string, enum: [draft, sent, acknowledged, in_progress, resolved, closed]}
+        delivery_mode: {type: string}
+        include_diagnostics: {type: boolean}
+        diagnostics: {}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        sent_at: {type: [string, 'null'], format: date-time}
+        attachments: {type: array, items: {$ref: '#/components/schemas/SupportAttachment'}}
+        deliveries: {type: array, items: {type: object, additionalProperties: true}}
+    SupportTicketList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SupportTicket'}}
+    SupportAttachmentInput:
+      type: object
+      required: [name, content_type, content_base64]
+      properties:
+        name: {type: string}
+        content_type: {type: string}
+        content_base64: {type: string}
+    SupportAttachment:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        content_type: {type: string}
+        size_bytes: {type: integer}
+        sha256: {type: string}
+        scan_state: {type: string, enum: [clean, infected, unscanned]}
+    SupportTransitionInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to]
+          properties:
+            to: {type: string, enum: [sent, acknowledged, in_progress, resolved, closed]}
+    SupportSendResult:
+      type: object
+      properties:
+        ticket: {$ref: '#/components/schemas/SupportTicket'}
+        deliveries: {type: array, items: {type: object, additionalProperties: true}}
+        file_fallback: {type: boolean}
+    BreakGlassInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to_user_id, rights, hours]
+          properties:
+            to_user_id: {type: string, format: uuid}
+            rights: {type: array, items: {type: string}}
+            hours: {type: integer, minimum: 1, maximum: 168}
+            ticket_ref: {type: string, pattern: '^TKT-[0-9]{4}-[0-9]{4,}$'}
+    BreakGlassGrant:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        delegation_id: {type: string, format: uuid}
+        ticket_ref: {type: [string, 'null']}
+        expires_at: {type: string, format: date-time}
+        state: {type: string, enum: [active, expired, revoked]}
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'

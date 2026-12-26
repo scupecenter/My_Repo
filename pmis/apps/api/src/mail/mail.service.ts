@@ -31,6 +31,8 @@ export interface MailMessage {
   sensitive?: boolean;
   /** A mail with a key already queued is not queued again (the call answers null). */
   dedupKey?: string;
+  /** Real attachments, stored with the queued mail (mail_outbox_attachments, 9704) and sent as MIME/provider attachments by the worker. */
+  attachments?: { name: string; contentType: string; contentBase64: string }[];
 }
 
 const MAIL_EVERY_MS = 60_000;
@@ -115,9 +117,21 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   async sendToAddress(address: string, msg: MailMessage): Promise<string | null> {
+    if (msg.attachments && msg.attachments.length > 0) {
+      const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
+        SELECT mail_send_to_address_attachments(${msg.kind}::text, ${address}::text, ${msg.subject}::text, ${msg.text}::text, ${msg.dedupKey ?? null}::text, ${msg.sensitive === true}::boolean, ${JSON.stringify(msg.attachments.map((a) => ({ name: a.name, content_type: a.contentType, content_base64: a.contentBase64 })))}::jsonb)::text AS id`);
+      return r[0]?.id ?? null;
+    }
     const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
       SELECT mail_send_to_address(${msg.kind}::text, ${address}::text, ${msg.subject}::text, ${msg.text}::text, ${msg.dedupKey ?? null}::text, ${msg.sensitive === true}::boolean)::text AS id`);
     return r[0]?.id ?? null;
+  }
+
+  /** Attachments queued with one mail; a read failure fails the attempt (retry), never a silent send without them. */
+  private async attachmentsOf(mailId: string): Promise<{ name: string; contentType: string; contentBase64: string }[]> {
+    const rows = await this.db.client.$queryRaw<{ a: { name: string; content_type: string; content_base64: string }[] }[]>(
+      Prisma.sql`SELECT mail_outbox_attachments(${mailId}::uuid) AS a`);
+    return (rows[0]?.a ?? []).map((a) => ({ name: a.name, contentType: a.content_type, contentBase64: a.content_base64 }));
   }
 
   // ------------------------------------------------------------------ the worker
@@ -200,11 +214,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       const foot = await this.db.client.$queryRaw<{ f: string }[]>(Prisma.sql`SELECT client_branding_email_footer() AS f`);
       const footer = foot[0]?.f?.trim() ?? '';
       const text = footer && !rendered.trimEnd().endsWith(footer) ? `${rendered.trimEnd()}\n\n--\n${footer}\n` : rendered;
+      const attachments = await this.attachmentsOf(m.id);
       if (api) {
-        const r = await mailApiSend(api, { to: m.to_address, subject: m.subject, text });
+        const r = await mailApiSend(api, { to: m.to_address, subject: m.subject, text, attachments });
         return { outcome: 'sent', error: null, messageId: r.messageId };
       }
-      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';

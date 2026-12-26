@@ -43,6 +43,12 @@ const BOOL_TRUE_EXEMPT = new Set([
   "sales.setup.show_wizard", "sales.backup.require_before_restore",
   // Seeded true by 10301 before registration in 9989 (impact preview availability, on by default in the spec).
   "reports.impact_preview_enabled",
+  // Safety sub-switches (97031/9704, items 118-129): require a backup before an
+  // update, restore it automatically when unhealthy, and require a ticket
+  // reference for break-glass. They tighten safety; their master switches
+  // (updater.mode=off, support.break_glass_enabled=false) default off.
+  "updater.require_backup", "updater.auto_rollback",
+  "support.break_glass_require_ticket_ref",
   // Safety sub-switch (999686): a sensitive public target requires a passcode by default;
   // it tightens the public surface, whose master switch share_links.public_enabled defaults false.
   "share_links.passcode_required_sensitive",
