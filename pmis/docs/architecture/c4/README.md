@@ -1,12 +1,16 @@
 # C4 architecture model (Structurizr)
 
-`workspace.dsl` is the living C4 model of the Asset Lifecycle Management (ALM) product: one PMO governance
-layer over one PMIS delivery layer and one operations and maintenance (O&M) layer, settings-driven, no mandatory programme
-layer, notifications as one central unit, Report Center as the intelligence
-center, and no PMO on mobile. It was extracted statically from `main`
-(`fb0b58e99de8`) and from a fresh merged+open union on 2026-12-15 and is
-kept in the repository for continuous checking and documentation only; it
-never runs the system.
+`workspace.dsl` is the living C4 model of the Telecom Asset Lifecycle
+Management (ALM) Platform, built for telecom only: Steering Committee,
+Portfolio Management, Direct Projects or optional Programs, PMO &
+Governance, Project Delivery (PMIS), Asset Handover & Custody, and
+Operations & Maintenance over the Shared Data Platform and Shared
+Intelligence, with Decommission / Refresh proposals returning from
+Operations & Maintenance to Portfolio Management and the Steering
+Committee. It is settings-driven, with no mandatory programme layer,
+notifications as one central unit, Report Center as the intelligence
+center, and no PMO on mobile. It is kept in the repository for continuous
+checking and documentation only; it never runs the system.
 
 ## Rules
 

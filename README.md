@@ -10,15 +10,17 @@ Work moves through configured review and approval workflows. Documents are versi
 
 ## Product model
 
-The hierarchy is: Steering Committee, then Portfolio, then Direct Projects or optional Programs, then PMO & Governance, then Project Delivery (PMIS), then Asset Handover & Custody (PAC/HOTO/DLP/FAC, evidence, and ownership), then Operations & Maintenance (O&M: NOC, faults, PM/CM/EM, SLA, warranty, and spares). O&M feeds Decommission / Refresh proposals back to Portfolio and the Steering Committee. Below all layers sit the Shared Data Platform (registers, documents, assets, projects, custody, audit) and Shared Intelligence (AI, reports, dashboards, alerts, automation).
+The hierarchy is: Steering Committee, then Portfolio Management, then Direct Projects (without a Program) or optional Programs, then PMO & Governance, then Project Delivery (PMIS), then Asset Handover & Custody (PAC/HOTO/DLP/FAC, evidence, and ownership), then Operations & Maintenance (O&M: NOC, faults, PM/CM/EM, SLA, warranty, and spares). O&M feeds Decommission / Refresh proposals back to Portfolio and the Steering Committee. Below all layers sit the Shared Data Platform (registers, documents, assets, projects, custody, audit) and Shared Intelligence (AI, reports, dashboards, alerts, automation).
 
 - **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
 - **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
 - **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
 - **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control.
-- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
-- **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
-- **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
+- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, and acceptance.
+- **Asset Handover & Custody** — PAC, HOTO, DLP, and FAC with evidence and ownership, transferring delivered assets into operations on the same records.
+- **Operations & Maintenance (O&M)** — NOC, faults, preventive, corrective, and emergency maintenance, SLA, warranty, and spares for delivered sites and assets, using the same registers and records; Decommission / Refresh proposals return to Portfolio Management and the Steering Committee.
+- **Shared Data Platform** — registers, documents, assets, projects, custody, and audit beneath every layer, with identity and row-level permissions and settings.
+- **Shared Intelligence** — AI and Ask, Report Center, dashboards, alerts, notifications, workflow and automation engines, Connect, mobile, licensing, and signed updates.
 
 ## Domain
 

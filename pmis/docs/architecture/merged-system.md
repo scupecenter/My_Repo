@@ -18,7 +18,7 @@ flowchart TB
   n2["PMO / Portfolio User"]
   n3["PMIS Project / Site User"]
   n4["Field User (Connect Mobile)"]
-  subgraph n13["Telecom PMO over PMIS (merged on main)"]
+  subgraph n13["Telecom ALM (merged on main)"]
     n14["Web App"]
     n18["Connect Mobile Library"]
     n22["API"]
@@ -115,21 +115,21 @@ flowchart TB
 | From | To | Relationship |
 |---|---|---|
 | System Administrator | Web App | Configures |
-| System Administrator | Telecom PMO over PMIS | Configures |
+| System Administrator | Telecom ALM | Configures |
 | PMO / Portfolio User | Web App | Governance and reporting |
-| PMO / Portfolio User | Telecom PMO over PMIS | Governance and reporting |
+| PMO / Portfolio User | Telecom ALM | Governance and reporting |
 | PMIS Project / Site User | Web App | Project/site execution |
-| PMIS Project / Site User | Telecom PMO over PMIS | Project/site execution |
+| PMIS Project / Site User | Telecom ALM | Project/site execution |
 | Field User (Connect Mobile) | Connect Mobile Library | Field work, offline-first |
-| Field User (Connect Mobile) | Telecom PMO over PMIS | Field work, offline-first |
-| Telecom PMO over PMIS | Microsoft Entra ID / M365 | OIDC / SCIM |
-| Telecom PMO over PMIS | SMTP Mail Relay | Mail channel |
-| Telecom PMO over PMIS | Notification Channels | SMS/chat/push/webhook channels |
-| Telecom PMO over PMIS | ERP | Sync |
-| Telecom PMO over PMIS | GitHub | Sync |
-| Telecom PMO over PMIS | AI Provider | Completion/reading |
-| Telecom PMO over PMIS | Map Tiles | Tiles via proxy |
-| Telecom PMO over PMIS | Weather Service | Forecast |
+| Field User (Connect Mobile) | Telecom ALM | Field work, offline-first |
+| Telecom ALM | Microsoft Entra ID / M365 | OIDC / SCIM |
+| Telecom ALM | SMTP Mail Relay | Mail channel |
+| Telecom ALM | Notification Channels | SMS/chat/push/webhook channels |
+| Telecom ALM | ERP | Sync |
+| Telecom ALM | GitHub | Sync |
+| Telecom ALM | AI Provider | Completion/reading |
+| Telecom ALM | Map Tiles | Tiles via proxy |
+| Telecom ALM | Weather Service | Forecast |
 | Web App | API | HTTPS /api/v1 |
 | Web App | OpenAPI Contract | Types generated (gen:api -> schema.d.ts) |
 | Connect Mobile Library | API | HTTPS, bearer, sync |

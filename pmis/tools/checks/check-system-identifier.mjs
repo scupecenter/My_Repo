@@ -101,6 +101,45 @@ if (!readme.startsWith('# Telecom Asset Lifecycle Management (ALM) Platform')) p
 if (!readme.includes('Asset Lifecycle Management (ALM)')) problems.push('README must spell out Asset Lifecycle Management (ALM) at first mention');
 if (readme.includes('Sham')) problems.push('README (repository description) must not carry Sham');
 
+// ARCHITECTURE.md and README.md carry the full Telecom ALM sequence and the
+// reverse Decommission / Refresh arrow; the ambiguous 'Both layers' wording
+// and Site Hub detail in external descriptions must not return.
+const architecture = read(join(repo, 'ARCHITECTURE.md'));
+const sequence = [
+  'Steering Committee', 'Portfolio Management', 'Direct Projects',
+  'Programs - optional', 'PMO & Governance', 'Project Delivery / PMIS',
+  'Asset Handover & Custody', 'Operations & Maintenance',
+  'Shared Data Platform', 'Shared Intelligence',
+];
+let sequenceAt = -1;
+for (const step of sequence) {
+  const at = architecture.indexOf(step, sequenceAt + 1);
+  if (at < 0) problems.push(`ARCHITECTURE.md sequence is missing or out of order at: ${step}`);
+  else sequenceAt = at;
+}
+if ((architecture.match(/Decommission \/ Refresh/g) ?? []).length < 2) {
+  problems.push('ARCHITECTURE.md must show Decommission / Refresh arrows from Operations & Maintenance to Portfolio Management and the Steering Committee');
+}
+if (architecture.includes('Both layers') || readme.includes('Both layers')) {
+  problems.push("ARCHITECTURE.md/README.md must not use the ambiguous 'Both layers' wording");
+}
+for (const external of [
+  'pmis/apps/api/package.json',
+  'pmis/apps/web/public/manifest.webmanifest',
+  'pmis/docs/changelog-fragments/2026-12-26-alm-product-identity.md',
+]) {
+  if (read(join(repo, external)).includes('Site Hub')) {
+    problems.push(`${external}: external description must not carry Site Hub detail`);
+  }
+}
+const c4Workspace = read(join(pmis, 'docs/architecture/c4/workspace.dsl'));
+if (!c4Workspace.startsWith('workspace "Telecom ALM"')) {
+  problems.push('C4 workspace must be named Telecom ALM');
+}
+if (c4Workspace.split('\n')[0].includes('Site Hub')) {
+  problems.push('C4 workspace description must not carry Site Hub detail');
+}
+
 if (problems.length) {
   console.error(`system identity gate FAILED (${problems.length}):`);
   for (const p of problems) console.error(`- ${p}`);
