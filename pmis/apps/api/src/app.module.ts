@@ -45,10 +45,8 @@ import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { QrLabelsController } from './settings/qr-labels.controller'; // 999685 QR labels (item 178)
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
-import { BatchHandoverController } from './acceptance/batch-handover.controller'; // 999733 Batch Handover (O&M 3/8)
-import { BatchHandoverService } from './acceptance/batch-handover.service'; // 999733
-import { OmCoreController } from './om/om-core.controller'; // 999742 O&M core
-import { OmCoreService } from './om/om-core.service'; // 999742
+import { BatchHandoverController } from './acceptance/batch-handover.controller'; // 999722 Batch Handover (O&M 3/8)
+import { BatchHandoverService } from './acceptance/batch-handover.service'; // 999722
 import { OmHandoverController } from './om/handover.controller'; // 999722 O&M PR3
 import { OmHandoverService } from './om/handover.service'; // 999722
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
@@ -550,8 +548,7 @@ export function appModuleFor(config: AppConfig) {
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
-      BatchHandoverController, // 999733 Batch Handover (own line)
-      OmCoreController, // 999742 O&M core (own line)
+      BatchHandoverController, // 999722 Batch Handover (own line)
       OmHandoverController, // 999722 PAC/DLP/FAC handover (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
@@ -695,8 +692,7 @@ GuestAccessController,
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
-      BatchHandoverService, // 999733 Batch Handover (own line)
-      OmCoreService, // 999742 O&M core (own line)
+      BatchHandoverService, // 999722 Batch Handover (own line)
       OmHandoverService, // 999722 PAC/DLP/FAC handover (own line)
       CustomRegistersService,
       IntakeFormsService,

@@ -70,7 +70,7 @@ interface SettingJson {
 }
 
 /**
- * Batch Handover (O&M 3/8, migration 999733). Off by default. The database
+ * Batch Handover (O&M 3/8, migration 999722). Off by default. The database
  * doors decide everything: the setting guard, per-item independent decisions
  * (ACCEPT / ACCEPT_WITH_SNAGS / REJECT with reason), frozen dossiers, PAC
  * starting DLP + operational transfer only, FAC requiring O&M sign-off and

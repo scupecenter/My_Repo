@@ -822,7 +822,7 @@ model Site {
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  // O&M union (999722+999733+999742, survivor #4481): operational responsibility
+  // O&M union (999722, survivor #4481): operational responsibility
   // and acceptance state on the same site row; project_id above never changes.
   operational_status   String                 @default("not_operational") // not_operational | operational | suspended
   operational_since    DateTime?              @db.Date
@@ -2787,8 +2787,8 @@ model WarehouseItem {
   max_stock      Decimal? @db.Decimal(14, 3)
   reorder_point  Decimal? @db.Decimal(14, 3)
   lead_time_days Int?
-  contract_allocation_qty Decimal? @db.Decimal(14, 3) // 999812: allocated quantity under contract_ref
-  contract_ref String? // 999812: contract of the spare allocation
+  contract_allocation_qty Decimal? @db.Decimal(14, 3) // 999730: allocated quantity under contract_ref
+  contract_ref String? // 999730: contract of the spare allocation
   serials    WarehouseSerial[]
   spare_allocations WarehouseSpareAllocation[]
   reconciliation_lines WarehouseMaterialReconciliationLine[]
@@ -2817,7 +2817,7 @@ model WarehouseSerial {
   installed        Boolean       @default(false)
   item             WarehouseItem @relation(fields: [item_id], references: [id])
   custom           Json          @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  lifecycle_status String        @default("active") // 999742: active | replaced | retired
+  lifecycle_status String        @default("active") // 999722: active | replaced | retired
   replaced_by_serial_id String?  @db.Uuid
 
   @@index([site_id])
@@ -5070,7 +5070,7 @@ model DocumentEngineAudit {
   @@map("document_engine_audit")
 }
 
-// O&M union (999722 + 999733 + 999742 folded into survivor #4481): ONE
+// O&M union (999722 folded into survivor #4481): ONE
 // handover_batches / handover_batch_items / handover_dossiers set; carrier
 // names the creating door family. Custody ledger model lives with 999721.
 model HandoverBatch {

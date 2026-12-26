@@ -91,7 +91,7 @@ const itemFields = {
   need_rules: z.array(needRule).max(50),
   code_source: z.enum(["master", "internal_provisional"]),
   is_active: z.boolean(),
-  // 999812: spare parts inside Warehouse; a contract allocation belongs to a spare only.
+  // 999730: spare parts inside Warehouse; a contract allocation belongs to a spare only.
   is_spare: z.boolean(),
   contract_allocation_qty: z.number().min(0).nullable(),
   contract_ref: z.string().trim().min(1).max(120).nullable(),
@@ -463,7 +463,7 @@ export class WarehouseService {
       Prisma.sql`SELECT id::text, is_spare, contract_allocation_qty::float8 AS contract_allocation_qty, contract_ref FROM warehouse_items WHERE id = ${id}::uuid`,
     );
     if (!exists[0]) throw problems.notFound("The item does not exist.");
-    // 999812: judge the allocation on the merged state, so unmarking a spare
+    // 999730: judge the allocation on the merged state, so unmarking a spare
     // that still carries an allocation is refused instead of stored.
     const spareErrors = spareAllocationErrors({
       is_spare: b.is_spare ?? exists[0].is_spare,

@@ -9,7 +9,7 @@ interface MaterialFlowRow {
   item_id: string; item_code: string; name: string; name_ar: string | null; unit: string | null;
   boq: number | null; ordered: number | null; received: number; issued: number; returned: number; installed: number | null;
   on_hand_site: number; // issued - returned: what is on the sites
-  // 999812: spare parts inside Warehouse (is_spare + contract allocation on the
+  // 999730: spare parts inside Warehouse (is_spare + contract allocation on the
   // item, reorder from the existing warehouse_reorder_limits, reconciliation
   // remaining = issued - installed - returned; null while installed is unknown).
   is_spare: boolean; contract_allocation_qty: number | null; contract_ref: string | null;
@@ -83,7 +83,7 @@ export class MaterialsFlowService {
       for (const r of rows) asBuilt.set(r.item_id, Number(r.qty));
     }
     const installedKnown = installedIncluded || asBuilt.size > 0;
-    // 999812: a spare part is reconciled even before its first movement, so its
+    // 999730: a spare part is reconciled even before its first movement, so its
     // contract allocation and reorder state are visible from day one.
     const spareIds = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT id::text AS id FROM public.warehouse_items WHERE is_spare AND is_active`)).map((x) => x.id);
@@ -123,7 +123,7 @@ export class MaterialsFlowService {
   }
 
   /**
-   * 999812: the spare-parts reconciliation alone (is_spare items only), derived
+   * 999730: the spare-parts reconciliation alone (is_spare items only), derived
    * from the same flow: contract allocation, reorder state and
    * issued - installed - returned = remaining per spare part. Read only; null
    * without the Warehouse view, exactly like the materials flow.

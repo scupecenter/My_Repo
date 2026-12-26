@@ -5,7 +5,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { BatchHandoverService } from './batch-handover.service';
 
-/** Batch Handover (O&M 3/8, migration 999733): off by default, per-item decisions. */
+/** Batch Handover (O&M 3/8, migration 999722): off by default, per-item decisions. */
 @Controller()
 export class BatchHandoverController {
   constructor(private readonly svc: BatchHandoverService) {}

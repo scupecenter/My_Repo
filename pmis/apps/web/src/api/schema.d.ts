@@ -36458,7 +36458,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Spare-parts material reconciliation (999812)
+         * Spare-parts material reconciliation (999730)
          * @description Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
          */
         get: operations["getSparePartsReconciliation"];
@@ -59368,23 +59368,23 @@ export interface components {
             installed: number | null;
             /** @description Issued minus returned. */
             on_hand_site: number;
-            /** @description 999812: spare part. */
+            /** @description 999730: spare part. */
             is_spare: boolean;
-            /** @description 999812: allocated quantity under contract_ref. */
+            /** @description 999730: allocated quantity under contract_ref. */
             contract_allocation_qty: number | null;
             contract_ref: string | null;
-            /** @description 999812: the existing reorder limit of the item, null when none is set. */
+            /** @description 999730: the existing reorder limit of the item, null when none is set. */
             reorder_level: number | null;
             reorder_qty: number | null;
-            /** @description 999812: available stock at or under the reorder level. */
+            /** @description 999730: available stock at or under the reorder level. */
             below_reorder: boolean;
-            /** @description 999812: issued - installed - returned; null while the installed quantity is unknown. */
+            /** @description 999730: issued - installed - returned; null while the installed quantity is unknown. */
             remaining: number | null;
             /** @enum {string} */
             reconciliation_status: "balanced" | "remaining_on_site" | "over_installed" | "installed_unknown";
             flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
         };
-        /** @description 999812. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
+        /** @description 999730. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
         SparePartsReconciliation: {
             installed_included: boolean;
             items: number;
@@ -75887,11 +75887,11 @@ export interface components {
              */
             code_source?: "master" | "internal_provisional";
             is_active?: boolean;
-            /** @description 999812: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
+            /** @description 999730: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
             is_spare?: boolean;
-            /** @description 999812: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
+            /** @description 999730: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
             contract_allocation_qty?: number | null;
-            /** @description 999812: contract of the spare allocation; required when contract_allocation_qty is set. */
+            /** @description 999730: contract of the spare allocation; required when contract_allocation_qty is set. */
             contract_ref?: string | null;
             /** @description Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one. */
             custom?: {

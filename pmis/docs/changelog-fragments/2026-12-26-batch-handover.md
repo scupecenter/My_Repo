@@ -1,4 +1,4 @@
-- Batch Handover (O&M 3/8, migration 999733): handover batches with trigger PAC, HOTO,
+- Batch Handover (O&M 3/8, migration 999722): handover batches with trigger PAC, HOTO,
   FAC or LEGACY; every item (site or spare line) decides independently ACCEPT,
   ACCEPT_WITH_SNAGS or REJECT with a reason. Frozen dossiers (links + sha256 hashes,
   immutable). PAC starts DLP in warranty_dlp and transfers operational responsibility

@@ -198,7 +198,7 @@ export const warehouseHandlers = [
       { item_id: 'i-2', item_code: 'ODF-02', name: 'ODF 24 port', name_ar: null, unit: 'pc', boq: 10, ordered: 10, received: 10, issued: 8, returned: 0, installed: 8, on_hand_site: 8, is_spare: true, contract_allocation_qty: 10, contract_ref: 'CT-DEMO-1', reorder_level: 2, reorder_qty: 5, below_reorder: false, remaining: 0, reconciliation_status: 'balanced', flags: [] },
     ],
   })),
-  // 999812: spare-parts reconciliation (spare rows of the flow above).
+  // 999730: spare-parts reconciliation (spare rows of the flow above).
   http.get(`${B}/warehouse/spare-parts/reconciliation`, () => HttpResponse.json({
     installed_included: true, items: 1, unaccounted: 0, below_reorder: 0, truncated: false,
     rows: [

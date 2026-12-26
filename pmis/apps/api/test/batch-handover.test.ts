@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
 import { Actor, makeSite, plainAdmin } from './wf-helpers';
 
-/** Migration 999733 (O&M 3/8): Batch Handover. Independent per-item decisions
+/** Migration 999722 (O&M 3/8): Batch Handover. Independent per-item decisions
  * (reject 1 of 5), triggers PAC/HOTO/FAC/LEGACY, frozen dossiers with hashes,
  * PAC starts DLP + operational only, FAC needs O&M sign-off + zero critical
  * CW/TE snags then transfers contract + releases retention, spare lines inside
@@ -102,7 +102,7 @@ async function addSnag(siteId: string, scope: 'CW' | 'TE', severity: string) {
     [siteId, REGION, t.rows[0].id, scope, `${scope} ${severity} snag`, severity, admin.user.id]);
 }
 
-describe('batch handover (999733)', () => {
+describe('batch handover (999722)', () => {
   it('rejects 1 of 5 independently; PAC starts DLP and moves operational only', async () => {
     await inTx(async () => {
       const batch = await makeBatch('PAC', 'pac5');
@@ -279,7 +279,7 @@ describe('batch handover (999733)', () => {
   });
 });
 
-describe('union negative: reject 1 of 5 keeps it and its spare in Delivery (999722+999733+999742)', () => {
+describe('union negative: reject 1 of 5 keeps it and its spare in Delivery (999722)', () => {
   it('four sites and their spares transfer; the rejected fifth and its spare do not', async () => {
     await inTx(async () => {
       const batch = await makeBatch('PAC', 'union5');

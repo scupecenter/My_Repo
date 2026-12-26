@@ -1,5 +1,5 @@
 /**
- * Batch Handover (O&M 3/8, migration 999733) shared vocabulary. The database
+ * Batch Handover (O&M 3/8, migration 999722) shared vocabulary. The database
  * doors decide everything; these constants only shape the API surface.
  */
 export const HANDOVER_TRIGGERS = ['PAC', 'HOTO', 'FAC', 'LEGACY'] as const;
