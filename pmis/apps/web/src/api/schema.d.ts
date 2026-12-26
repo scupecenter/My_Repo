@@ -27293,6 +27293,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The QR labels switch and display choices (any signed-in user)
+         * @description The QR labels switch and display choices (any signed-in user)
+         */
         get: operations["getQrLabels"];
         put?: never;
         post?: never;
@@ -27309,7 +27313,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * QR labels settings (System Admin)
+         * @description QR labels settings (System Admin)
+         */
         get: operations["getQrLabelsSettings"];
+        /**
+         * Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+         * @description Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+         */
         put: operations["putQrLabelsSettings"];
         post?: never;
         delete?: never;
@@ -27327,6 +27339,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+         * @description Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+         */
         post: operations["ensureQrLabel"];
         delete?: never;
         options?: never;
@@ -27343,6 +27359,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+         * @description Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+         */
         post: operations["printQrLabels"];
         delete?: never;
         options?: never;
@@ -27359,6 +27379,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+         * @description Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+         */
         post: operations["resolveQrLabel"];
         delete?: never;
         options?: never;
@@ -27375,6 +27399,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Rotate the token immediately (the old code opens nothing from that moment)
+         * @description Rotate the token immediately (the old code opens nothing from that moment)
+         */
         post: operations["rotateQrLabel"];
         delete?: never;
         options?: never;
@@ -27391,6 +27419,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke the label immediately
+         * @description Revoke the label immediately
+         */
         post: operations["revokeQrLabel"];
         delete?: never;
         options?: never;
@@ -27405,6 +27437,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The scan history of one label (entity edit right)
+         * @description The scan history of one label (entity edit right)
+         */
         get: operations["listQrLabelScans"];
         put?: never;
         post?: never;
@@ -39535,25 +39571,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dashboard/share-links/settings": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["getShareLinkSettings"];
-        put: operations["saveShareLinkSettings"];
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/dashboard/share-links/kill-switch": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
-        post: operations["shareLinkKillSwitch"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
-    "/public/share/{token}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: operations["openPublicShareLink"];
-        put?: never;
-        post: operations["openPublicShareLinkWithPasscode"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
-    };
     "/dashboard/shared/{token}": {
         parameters: {
             query?: never;
@@ -39568,6 +39585,74 @@ export interface paths {
         get: operations["resolveDashboardShare"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/share-links/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.
+         * @description 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.
+         */
+        get: operations["getShareLinkSettings"];
+        /**
+         * 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).
+         * @description 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).
+         */
+        put: operations["saveShareLinkSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/share-links/kill-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.
+         * @description 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.
+         */
+        post: operations["shareLinkKillSwitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/share/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.
+         * @description 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.
+         */
+        get: operations["openPublicShareLink"];
+        put?: never;
+        /**
+         * 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
+         * @description 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
+         */
+        post: operations["openPublicShareLinkWithPasscode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -54152,7 +54237,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
+        /** @enum {string} */
         QrLabelSize: "small" | "medium" | "large" | "thermal_58" | "thermal_80";
         QrLabelsView: {
             enabled: boolean;
@@ -54201,8 +54288,11 @@ export interface components {
         };
         QrLabelPrintInput: {
             items: components["schemas"]["QrLabelEnsureInput"][];
-            /** @default sheet */
-            format?: "sheet" | "pdf" | "thermal_58" | "thermal_80";
+            /**
+             * @default sheet
+             * @enum {string}
+             */
+            format: "sheet" | "pdf" | "thermal_58" | "thermal_80";
         };
         QrLabelPrintResult: {
             /** @enum {string} */
@@ -54215,8 +54305,11 @@ export interface components {
             token: string;
             /** Format: uuid */
             project_id?: string | null;
-            /** @default web */
-            source?: "web" | "mobile" | "offline";
+            /**
+             * @default web
+             * @enum {string}
+             */
+            source: "web" | "mobile" | "offline";
         };
         QrLabelResolveResult: components["schemas"]["QrLabel"] & {
             allow_offline_scan_cache: boolean;
@@ -132016,8 +132109,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The setting view. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132026,6 +132120,7 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelsView"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getQrLabelsSettings: {
@@ -132035,8 +132130,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The setting with version and updater. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132045,6 +132141,8 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelsSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     putQrLabelsSettings: {
@@ -132062,7 +132160,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The saved setting. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132071,6 +132169,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelsSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     ensureQrLabel: {
@@ -132086,7 +132188,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The label, with its scan path for the authorised printer. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132095,6 +132197,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabel"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     printQrLabels: {
@@ -132110,7 +132216,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The labels to print; any item the caller may not print refuses the batch. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132119,6 +132225,9 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelPrintResult"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     resolveQrLabel: {
@@ -132134,7 +132243,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The record to open, without the token. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132143,6 +132252,9 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelResolveResult"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     rotateQrLabel: {
@@ -132160,7 +132272,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The label with its new scan path. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132169,6 +132281,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabel"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     revokeQrLabel: {
@@ -132186,7 +132302,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The revoked label, without a scan path. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132195,6 +132311,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabel"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listQrLabelScans: {
@@ -132206,8 +132326,9 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The latest scan attempts. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132216,6 +132337,9 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelScans"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listFleetAvailability: {
@@ -152824,18 +152948,30 @@ export interface operations {
                     /** @description Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30). */
                     days?: number;
                     reason: string;
+                    /** @description 999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind. */
                     is_public?: boolean;
-                    /** @enum {string} */
+                    /**
+                     * @description 999686 target kind (default dashboard).
+                     * @enum {string}
+                     */
                     target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
+                    /** @description 999686 report key or report-pack id. */
                     target_id?: string;
-                    /** Format: uuid */
+                    /**
+                     * Format: uuid
+                     * @description 999686 project the link is bound to; closing the project revokes it.
+                     */
                     project_id?: string;
+                    /** @description 999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets). */
                     passcode?: string;
                     sensitive?: boolean;
                     max_views?: number;
                     rate_limit_per_min?: number;
+                    /** @description Only effective when the admin setting also allows contacts (off by default). */
                     allow_contacts?: boolean;
+                    /** @description Only effective when the admin setting also allows prices (off by default). */
                     allow_prices?: boolean;
+                    /** @description Report run parameters for the snapshot (region_id, from, to, company_id, group_by). */
                     report_params?: Record<string, never>;
                 };
             };
@@ -152899,55 +153035,6 @@ export interface operations {
             };
         };
     };
-    getShareLinkSettings: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody?: never;
-        responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } } };
-    };
-    saveShareLinkSettings: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": components["schemas"]["ShareLinkSettingsInput"] } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    shareLinkKillSwitch: {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        requestBody: { content: { "application/json": { on: boolean; reason: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["ShareLinkSettings"] } };
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    openPublicShareLink: {
-        parameters: {
-            query?: { target_kind?: string; target_id?: string; project_id?: string };
-            header?: never; path: { token: string }; cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "text/html": string } };
-            401: { headers: { [name: string]: unknown }; content?: never };
-            403: { headers: { [name: string]: unknown }; content?: never };
-            404: components["responses"]["NotFound"];
-            410: { headers: { [name: string]: unknown }; content?: never };
-            429: { headers: { [name: string]: unknown }; content?: never };
-        };
-    };
-    openPublicShareLinkWithPasscode: {
-        parameters: { query?: never; header?: never; path: { token: string }; cookie?: never };
-        requestBody: { content: { "application/json": { passcode?: string } } };
-        responses: {
-            200: { headers: { [name: string]: unknown }; content: { "text/html": string } };
-            401: { headers: { [name: string]: unknown }; content?: never };
-            403: { headers: { [name: string]: unknown }; content?: never };
-            404: components["responses"]["NotFound"];
-            410: { headers: { [name: string]: unknown }; content?: never };
-            429: { headers: { [name: string]: unknown }; content?: never };
-        };
-    };
     resolveDashboardShare: {
         parameters: {
             query?: never;
@@ -152971,6 +153058,193 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description gone: the link expired or was revoked. */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getShareLinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveShareLinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    shareLinkKillSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings after the toggle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    openPublicShareLink: {
+        parameters: {
+            query?: {
+                target_kind?: string;
+                target_id?: string;
+                project_id?: string;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshot page (text/html). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Passcode required (text/html form). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kill switch on or public sharing disabled. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description gone: the link expired, was revoked or reached its view limit. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit per IP and token. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    openPublicShareLinkWithPasscode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    passcode?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The snapshot page (text/html). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Passcode required or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kill switch on or public sharing disabled. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description gone: the link expired, was revoked or reached its view limit. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit per IP and token. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

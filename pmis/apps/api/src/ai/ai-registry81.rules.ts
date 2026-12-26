@@ -20,7 +20,6 @@ export const AI_CAPABILITY_POSTURE = {
   can_execute: false,
   hitl_required: true,
 } as const;
-export type AiCapabilityPosture = typeof AI_CAPABILITY_POSTURE;
 
 type Ai81CitationMode = "reject" | "flag";
 

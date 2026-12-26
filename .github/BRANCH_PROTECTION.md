@@ -5,27 +5,16 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-25 (GitHub API, `branches/main/protection`, `main` head `79504871c8c3`):
-exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
-only the 8 required checks; every other check runs on push to `main` and nightly, never on
-a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
-required, dismiss stale approvals on (preparatory while the count is 0),
-`enforce_admins=false` as measured live on 2026-12-25. Activation
-(items 15/28, carrier #4428) happens only after `main` is proven green (0 failure, 0 pending),
-followed by protection read-back and direct-push refusal proof; the head measured here
-(`79504871c8c3`, descriptive-files refresh `b2f253419f38` on top of `69ec9ff328cd` after merges #4441, #4405 and #4303, followed by neutral issue-tracker wording in `pmis/HANDOVER.md`) has 19 check runs reported so far = 2 success,
-2 failure (Knip + jscpd + Spectral (shrink-only ratchet gate) and Structurizr/C4 model and drift check),
-2 skipped and 13 pending (measured 2026-12-25 15:13 EET), so `main` is red, the activation condition is not
-met yet, and repair carrier #4453 is open with no baseline raised and no gate weakened. This document records the measurement, it does not
-change the setting. Required
-signatures off, conversation resolution required, force-push and branch deletion
-forbidden, no rulesets. Ledger total is 173 with 0 dropped (Master decisions 588-591); #4449 renumbered to migration 999996 (head `4cf1adb1cdc7`, open and unmerged) and #4452 renumbered to migration 999997 (head `92585241fb3f`, open and unmerged); open heads #4440 `196de9f50fe1`, #4439 `ad396c6c5394` and #4417 `0f7e6038d0f7`; #3103 is closed and not merged. The last complete Drive code copy is `My_Repo-2026-12-25-14-14.tar.gz`, uploaded on 2026-12-25 at 14:14 EET, 368408507 bytes, 9534 refs, `main` snapshot `65ffa1652afa`, https://drive.google.com/file/d/1faDyATU02TWaocWS5kjk7PagwqRzRfvI/view?usp=drivesdk.
+Recorded protection: exactly the 8 required checks listed below, `strict=false`,
+`enforce_admins=false`, required conversation resolution, force-push and branch
+deletion forbidden, and no rulesets. Administrator enforcement is activated only
+after `main` is proven green (0 failure, 0 pending), followed by protection
+read-back and direct-push refusal proof.
 
 ## Required status checks (exact names)
 
-Applied and required now (items 1–8). Every one reports on every pull request to `main`:
-no `paths:` filter can starve it, and each was measured reporting on a merged carrier
-(#3939 head, all success, 2026-12-18) before it was required.
+Applied and required now. Every one reports on every pull request to `main`:
+no `paths:` filter can starve it.
 
 1. `OpenAPI contract lint`
 2. `Installer scripts (syntax and shellcheck)`
@@ -61,7 +50,7 @@ reports blocks forever):
 ## Other protection settings
 
 - `strict` (require branches to be up to date before merging): **on, after the merge queue
-  can absorb it**. Today most open carriers are behind `main`; turning strict on now forces
+  can absorb it**. Today most open pull requests are behind `main`; turning strict on now forces
   an update-branch plus a full CI re-run before every single merge and serialises merging
   behind that cycle. The merge owner already restacks sequentially; strict becomes safe
   when a merge queue (or equivalent) re-tests the exact merge result. Recorded here so the
@@ -73,10 +62,9 @@ reports blocks forever):
   second identity exists the count stays 0 by necessity, not by preference. When it exists:
   1 approval, code-owner review required, dismiss stale approvals on, approval of the most
   recent push on.
-- `enforce_admins`: **intended on, measured live `false` on 2026-12-25**
-  (GitHub API, `branches/main/protection`). Activation (items 15/28) is a one-time narrow
-  step taken only after `main` is proven green (0 failure, 0 pending), never before; the open carrier #4428
-  documents that activation. The recorded intent: binding admins does not hang the merging
+- `enforce_admins`: **intended on** (GitHub API, `branches/main/protection`).
+  Activation is a one-time narrow step taken only after `main` is proven green
+  (0 failure, 0 pending), never before. The recorded intent: binding admins does not hang the merging
   flow that already merges only on full green, and it removes the admin bypass for direct
   pushes and for merging past a red or missing required context or an unresolved
   conversation. Until it is activated on a proven-green `main`, that bypass exists; this

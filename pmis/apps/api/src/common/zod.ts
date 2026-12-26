@@ -19,6 +19,9 @@ export function zodErrors(e: ZodError): FieldError[] {
   });
 }
 
+/** One email shape check for SSO hints and id-token claims (not a deliverability check). */
+export const isEmailLike = (s: string): boolean => { const at = s.indexOf('@'); const dot = s.lastIndexOf('.'); return at > 0 && at === s.lastIndexOf('@') && dot > at + 1 && dot < s.length - 1 && !/\s/.test(s); };
+
 /** Parses with a zod schema; a failure is 422 validation_failed with field-level errors[]. */
 export function parse<T extends ZodTypeAny>(schema: T, value: unknown): z.infer<T> {
   const r = schema.safeParse(value);
