@@ -38,16 +38,4 @@ export const TOKEN_PREFIX = 'pmt_';
 /** A token is pmt_ plus 43 characters of base64url (32 random bytes). */
 export const TOKEN_RE = /^pmt_[A-Za-z0-9_-]{43}$/;
 
-/** The route path without the API prefix and the query string, for tokenMayCall. */
-
-/** TEST2-20261218-05: decode percent-encoding once before any deny/scope test, so an encoded
- * segment (e.g. %65xport) cannot slip past READ_DENY while Express matches the decoded route.
- * A malformed encoding is left as-is; it matches no allowlisted prefix either way. */
-function decodePathOnce(path: string): string {
-  try { return decodeURIComponent(path); } catch { return path; }
-}
-
-export function apiPath(originalUrl: string): string {
-  const noQuery = decodePathOnce(originalUrl.split('?')[0] ?? '');
-  return noQuery.replace(/^\/api\/v1(?=\/|$)/, '').replace(/^\/{2,}$/, '/').replace(/([^/])\/+$/, '$1') || '/';
-}
+export { apiPath } from './guest-routes';

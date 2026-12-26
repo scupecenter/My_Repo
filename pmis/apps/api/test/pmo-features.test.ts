@@ -177,19 +177,19 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(ccb.status, JSON.stringify(ccb.body)).toBe(201);
     const boardId = ccb.body.id as string;
     expect((await admin.api.call("post", `/pmo-features/change-boards/${boardId}/members`, {
-      reason: REASON, user_id: a.entry.user.id, role: "chair",
+      reason: REASON, user_id: admin.user.id, role: "chair",
     })).status).toBe(200);
     const change = await admin.api.call("post", "/pmo-features/changes", {
       reason: REASON, board_id: boardId, portfolio_id: portfolioId, project_id: projectA,
       title: "Hold the late project", kind: "schedule", description: "The project is late; hold it at the gate.",
-      impact_jsonb: [{ project_id: projectB, effect: "delay" }],
+      impact_jsonb: [{ project_id: projectB, effect: "delay" }], status: "submitted",
     });
     expect(change.status, JSON.stringify(change.body)).toBe(201);
     expect(change.body.code).toBe("PCC-0001");
     const changeId = change.body.id as string;
     const undecided = await admin.api.call("post", "/pmo-features/changes", {
       reason: REASON, board_id: boardId, portfolio_id: portfolioId, project_id: projectB,
-      title: "Undecided change", kind: "scope", description: "No decision yet.",
+      title: "Undecided change", kind: "scope", description: "No decision yet.", status: "submitted",
     });
     expect(undecided.status, JSON.stringify(undecided.body)).toBe(201);
     expect((await admin.api.call("post", "/pmo-features/changes/enforce", {

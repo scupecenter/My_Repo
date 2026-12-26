@@ -61,19 +61,42 @@ function moveKeyTo(out: NavHead[], key: string, group: string) {
 
 /**
  * 144: the unified menu — 7 main groups (was 12): Dashboard (Steering Committee prominent,
- * above PMO), Projects, Operational registers (45 folded into category sub-headings), My Work,
+ * above PMO), Projects, Operational registers (all 45 folded into the 4 category sub-headings, none at the
+ * top level of the heading), My Work,
  * Communication (Connect and the central Notifications unit as separate sub-headings), AI/Ask,
  * and Library/Data/Settings/Logs (admin screens folded in). Every NAV screen appears exactly
  * once; a future registers key lands at the top level of its group until categorised.
  * Saved layouts are untouched by this default (resolveLayout keeps their headings).
  */
 const REGISTER_CATEGORIES: { id: string; name_en: string; name_ar: string; keys: string[] }[] = [
-  { id: 'reg_quality', name_en: 'Quality & Safety', name_ar: 'الجودة والسلامة', keys: ['quality', 'permits_hse', 'incidents', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators', 'acceptance_tests', 'warranty_dlp', 'lessons_learned'] },
+  { id: 'reg_quality', name_en: 'Quality & Safety', name_ar: 'الجودة والسلامة', keys: ['quality', 'permits_hse', 'incidents', 'permit_to_work', 'ehs_certificates', 'ppe_issues', 'hse_indicators', 'acceptance_tests', 'warranty_dlp', 'lessons_learned', 'staff_competencies'] },
   { id: 'reg_procurement', name_en: 'Procurement, Finance & Contracts', name_ar: 'المشتريات والمالية والعقود', keys: ['procurement', 'tenders', 'contract_boq', 'contract_lifecycle', 'invoices', 'finance_hub', 'financial_advances', 'warehouse', 'contractors', 'car_dispatcher'] },
-  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['gecol', 'hlc', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors'] },
-  { id: 'reg_risk', name_en: 'Risks, Change & Benefits', name_ar: 'المخاطر والتغيير والمنافع', keys: ['issues', 'risks', 'change_control', 'meetings', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'capacity', 'pmo_allocation', 'registers.custom'] },
+  { id: 'reg_engineering', name_en: 'Engineering & Delivery', name_ar: 'الهندسة والتسليم', keys: ['gecol', 'hlc', 'deliverables', 'tools_equipment', 'site_daily_reports', 'readiness', 'as_built', 'rf_design', 'acquisition', 'sms_connectors', 'calendar_connectors', 'field_assignments'] },
+  { id: 'reg_risk', name_en: 'Risks, Change & Benefits', name_ar: 'المخاطر والتغيير والمنافع', keys: ['issues', 'risks', 'change_control', 'meetings', 'benefits_realization', 'benefit_reviews', 'corrective_work_orders', 'pmo', 'workload', 'capacity', 'pmo_allocation', 'registers.custom'] },
 ];
 const sub = (id: string, name_en: string, name_ar: string, children: string[]): NavSub => ({ id, name_en, name_ar, icon: null, children });
+
+/**
+ * The 7 matrix-only register definitions (enabled=false in register_definitions:
+ * scope/stream rows of a parent register, site_creation, daily_plan). They exist
+ * for the responsibility Matrix only and are never operational registers, so they
+ * never appear in the operational register lists (this menu's registers heading
+ * or the API catalogues, which list enabled definitions only). daily_plan keeps
+ * its own My Work screen; that screen is not a register list entry.
+ */
+export const MATRIX_ONLY_REGISTER_KEYS: readonly string[] = [
+  'procurement_hlc', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om',
+  'quality_te', 'site_creation', 'daily_plan',
+];
+
+/**
+ * Readiness key decision (one key per layer, no duplicate): the screen/module
+ * key is `readiness` (permission catalogue, saved layouts, nav) and the one
+ * register it opens is `readiness_handover` (register_definitions). There is
+ * no `readiness_handover` screen key and no second readiness entry.
+ */
+export const READINESS_SCREEN_KEY = 'readiness';
+export const READINESS_REGISTER_KEY = 'readiness_handover';
 
 /** The layout of the code: the 7 unified headings with their screens. */
 export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
@@ -81,7 +104,7 @@ export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   const pick = (keys: string[]) => keys.filter(has);
   const group = (g: string) => nav.filter((n) => n.group === g).map((n) => n.key);
   const categorised = new Set(REGISTER_CATEGORIES.flatMap((c) => c.keys));
-  const registerRest = group('registers').filter((k) => !categorised.has(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
+  const registerRest = group('registers').filter((k) => !categorised.has(k) && !MATRIX_ONLY_REGISTER_KEYS.includes(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
   const head = (id: string, children: (string | NavSub)[]): NavHead => ({ id, name_en: groupName(id, en), name_ar: groupName(id, ar), icon: null, children });
   const headings: NavHead[] = [
     head('home', pick(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center'])),
@@ -99,7 +122,11 @@ export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   // Any screen the lists above did not place (a future carrier) joins its declared group, never dropped.
   const placed = new Set(headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children))));
   const homeOf: Record<string, string> = { steering: 'home', notifications: 'connect', data: 'admin', library: 'admin', logs: 'admin' };
-  for (const n of nav) if (!placed.has(n.key)) (headings.find((h) => h.id === (homeOf[n.group] ?? n.group)) ?? headings[headings.length - 1]!).children.push(n.key);
+  for (const n of nav) {
+    if (placed.has(n.key)) continue;
+    if (n.group === 'registers' && MATRIX_ONLY_REGISTER_KEYS.includes(n.key)) continue; // matrix-only: never an operational register entry
+    (headings.find((h) => h.id === (homeOf[n.group] ?? n.group)) ?? headings[headings.length - 1]!).children.push(n.key);
+  }
   return { headings };
 }
 

@@ -89,7 +89,7 @@ export function cumulativePctError(link: PaymentMilestoneLink, otherPct: number)
   };
 }
 
-export const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 
 export interface PaymentMilestoneRow {
   milestone_code: string;
@@ -209,10 +209,9 @@ export function milestoneAutoDate(dates: {
   const present = [dates.cpm, dates.predecessor, dates.task]
     .filter((d): d is string => d !== null);
   if (present.length === 0) return { date: null, source: null };
-  const date = present.sort().at(-1) as string;
+  const date = present.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).at(-1) as string;
   const source = date === dates.task ? 'milestone_task'
     : date === dates.cpm ? 'cpm' : 'predecessor';
   return { date, source };
 }
 
-export const CAN_EXECUTE = false as const;

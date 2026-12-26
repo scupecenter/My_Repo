@@ -9,8 +9,15 @@
 name: Security
 
 on:
-  # TEST2-20261218-37 (A01): stacked carriers get the security scan too, not only main-based ones.
+  # Owner order 2026-12-25 (CI speed): fast required security checks
+  # (Secrets, SAST, Dependencies) stay on every pull request, but only for
+  # pull requests targeting main. Stacked carriers get no scan until
+  # retargeted to main. No docs paths-ignore here: a secret can hide in a
+  # Markdown file, so gitleaks runs on docs-only pull requests too. Heavy
+  # overlapping scans stay off pull requests: CodeQL (codeql.yml) and IaC /
+  # OWASP Dependency-Check (security-extended.yml) run on main and nightly.
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened, labeled]
   merge_group:
     types: [checks_requested]
@@ -18,7 +25,7 @@ on:
     branches: [main]
   # A weekly scan of the whole git history, the same as the push to main (the pull request scan covers only its own commits).
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 * * 2'  # Tuesday: off the security-extended nightly (03:17 daily) overlap
   workflow_dispatch:
 
 permissions:

@@ -33,6 +33,7 @@ const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').th
 const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
 const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
 const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
+const ContractorPortal = lazy(() => import('@/pages/ContractorPortal').then((m) => ({ default: m.ContractorPortal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
 const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
 const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
@@ -139,6 +140,7 @@ const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ de
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
 const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
 const Site = lazy(() => import('@/pages/Site').then((m) => ({ default: m.Site })));
+const QrResolve = lazy(() => import('./pages/QrResolve').then((m) => ({ default: m.QrResolve })));
 const Sites = lazy(() => import('@/pages/Sites').then((m) => ({ default: m.Sites })));
 const NewSite = lazy(() => import('@/pages/NewSite').then((m) => ({ default: m.NewSite })));
 const Absence = lazy(() => import('@/pages/Absence').then((m) => ({ default: m.Absence })));
@@ -218,7 +220,7 @@ function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
 const spec = (to: string, el: ReactNode) => <SpecialistGate to={to}>{el}</SpecialistGate>;
 
 /** A functional AI surface linked for ai.view holders (Ask draft): gated by that grant, not System Admin. */
-export function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
+function AiViewGate({ to, children }: { to: string; children: ReactNode }) {
   const me = useMe(true);
   if (me.isLoading || !me.data) return <ScreenSkeleton />;
   if (!canViewModule(me.data, 'ai')) return <Navigate to={to} replace />;
@@ -226,7 +228,7 @@ export function AiViewGate({ to, children }: { to: string; children: ReactNode }
 }
 
 /** An old settings door landing on its canonical home, keeping the query string and hash. */
-export function DoorRedirect({ to }: { to: string }) {
+function DoorRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
   return <Navigate to={{ pathname: to, search, hash }} replace />;
 }
@@ -288,6 +290,19 @@ function GuestOrStaff() {
   const me = useMe(true);
   useEffect(() => { if (me.data) void loadPerfSettingsOnce(); }, [me.data]);
   if (me.isLoading || !me.data) return <ScreenSkeleton testid="gate-loading" />;
+  // 12730: a contractors/vendors account is routed by its company binding to the one
+  // portal workspace automatically (one sign-in, no internal/external selector).
+  if ((me.data as { external_portal?: unknown }).external_portal) {
+    return (
+      <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
+      <Routes>
+        <Route path="portal" element={<ContractorPortal me={me.data} />} />
+        {changePasswordRoute}
+        {wildcardRoute(<Navigate to="/portal" replace />)}
+      </Routes>
+      </Suspense></RouteErrorBoundary>
+    );
+  }
   if (guestAssignment(me.data)) {
     return (
       <RouteErrorBoundary><Suspense fallback={<ScreenSkeleton />}>
@@ -384,6 +399,7 @@ function staffRoutes(me: Me) {
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="qr/:token" element={<QrResolve />} />
         <Route path="entities/:kind/:id" element={<EntityPage />} />
         <Route path="menu/:id" element={<MenuGroup />} />
         <Route path="registers/dismantle" element={<DismantleRedirect />} />

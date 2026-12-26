@@ -206,7 +206,7 @@ export function SsoSettings() {
         <h2 className="flex items-center gap-2 font-bold"><KeyRound size={16} aria-hidden />{t('sso.title')}</h2>
         <p className="text-sm text-mute">{t('sso.note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm">
+      <label aria-label={t('sso.enabled')} className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" data-testid="sso-enabled" checked={v.enabled} disabled={ro} onChange={(e) => patch({ enabled: e.target.checked })} />
         <span><span className="font-semibold">{t('sso.enabled')}</span><span className="block text-xs text-mute">{t('sso.enabled_note')}</span></span>
       </label>
@@ -255,11 +255,11 @@ export function SsoSettings() {
           </div>
         </div>
         <div className="mt-3 space-y-2">
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.oidc_enabled')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-oidc-enabled" checked={v.oidc_enabled} disabled={ro} onChange={(e) => patch({ oidc_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.oidc_enabled')}</span><span className="block text-xs text-mute">{t('sso.oidc_enabled_note')}</span></span>
           </label>
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.jit')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-jit" checked={v.jit_provision} disabled={ro} onChange={(e) => patch({ jit_provision: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.jit')}</span><span className="block text-xs text-mute">{t('sso.jit_note')}</span></span>
           </label>
@@ -278,7 +278,7 @@ export function SsoSettings() {
               onChange={(e) => patch({ oidc_client_secret_expires_at: e.target.value })} />
             <p className="mt-1 text-xs text-mute">{t('sso.secret_expiry_note')}</p>
           </div>
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.oidc_group_sync')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-oidc-group-sync" checked={v.oidc_group_sync_enabled}
               disabled={ro} onChange={(e) => patch({ oidc_group_sync_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.oidc_group_sync')}</span>
@@ -410,7 +410,7 @@ export function SsoSettings() {
           </div>
         </div>
         <div className="mt-3 space-y-2">
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.saml_enabled')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-saml-enabled" checked={v.saml_enabled} disabled={ro}
               onChange={(e) => patch({ saml_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.saml_enabled')}</span><span className="block text-xs text-mute">{t('sso.saml_enabled_note')}</span></span>
@@ -421,7 +421,7 @@ export function SsoSettings() {
             ['saml_jit_enabled', 'saml_jit'],
             ['saml_jit_require_allowed_domain', 'saml_jit_domain'],
           ] as const).map(([field, key]) => (
-            <label key={field} className="flex items-start gap-2 text-sm">
+            <label aria-label={t(`sso.${key}`)} key={field} className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" data-testid={`sso-${field}`} checked={v[field]} disabled={ro}
                 onChange={(e) => patch({ [field]: e.target.checked } as Partial<Draft>)} />
               <span><span className="font-semibold">{t(`sso.${key}`)}</span>
@@ -502,7 +502,7 @@ export function SsoSettings() {
           </div>
         </div>
         <div className="mt-3 space-y-2">
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.ldap_enabled')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-ldap-enabled" checked={v.ldap_enabled} disabled={ro}
               onChange={(e) => patch({ ldap_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.ldap_enabled')}</span>
@@ -518,7 +518,7 @@ export function SsoSettings() {
             </select>
             <p className="mt-1 text-xs text-mute">{t('sso.ldap_bind_mode_note')}</p>
           </div>
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.ldap_group_sync')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-ldap-group-sync" checked={v.ldap_group_sync_enabled} disabled={ro}
               onChange={(e) => patch({ ldap_group_sync_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.ldap_group_sync')}</span>
@@ -538,13 +538,13 @@ export function SsoSettings() {
         <legend className="mb-1 text-sm font-semibold">{t('sso.identity_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('sso.identity_note')}</p>
         <div className="space-y-2">
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.identity_enforce')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-enforce" checked={v.enforce_sso} disabled={ro}
               onChange={(e) => patch({ enforce_sso: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.identity_enforce')}</span>
               <span className="block text-xs text-mute">{t('sso.identity_enforce_note')}</span></span>
           </label>
-          <label className="flex items-start gap-2 text-sm">
+          <label aria-label={t('sso.identity_link_consent')} className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" data-testid="sso-link-consent" checked={v.link_consent_required} disabled={ro}
               onChange={(e) => patch({ link_consent_required: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.identity_link_consent')}</span>

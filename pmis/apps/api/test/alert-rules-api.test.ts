@@ -60,6 +60,10 @@ describe('alert-rules routes (0342)', () => {
     expect(dfs.some((d) => d.register_key === 'invoices' && d.code === 'due_date')).toBe(true);
     expect(res.body.catalogue.kpis.some((k: { code: string }) => k.code === 'sla_breach')).toBe(true);
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
+    // Negative: matrix-only definitions never appear in the operational catalogue.
+    for (const k of ['procurement_hlc', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om', 'quality_te', 'site_creation', 'daily_plan']) {
+      expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === k), k).toBe(false);
+    }
 
     expect((await plain.api.call('get', PATH)).status).toBe(403);
     expect((await plain.api.call('post', PATH, { ...RULE, reason: 'x' })).status).toBe(403);
