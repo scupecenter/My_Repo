@@ -1,5 +1,53 @@
 # Workspace: Handover to the implementation developer
 
+> **Final system handover:** The product is the Telecom Asset Lifecycle
+> Management (ALM) Platform, telecom only, on-premise, settings-driven.
+> Hierarchy: Steering Committee, then Portfolio Management, then direct
+> projects or optional Programs, then PMO & Governance, then Project
+> Delivery (PMIS), then Asset Handover & Custody, then Operations &
+> Maintenance; Decommission / Refresh proposals return from operations to
+> Portfolio and the Steering Committee. Shared Data Platform (registers,
+> documents, assets, projects, custody, audit) and Shared Intelligence
+> (AI, reports, dashboards, alerts, automation) sit beneath every layer.
+> One project identity (one portfolio, optional program, joining or leaving
+> a program changes no project identity or records, portfolio counts each
+> project once), one asset identity linked to site and serial, one custody
+> ledger, one handover authority chain, and one governance and approval
+> authority. Delivery and operations use the same site row, project, and
+> registers under permission; there is no parallel operations system,
+> register, table, queue, or engine. Existing registers and engines are
+> expanded, never duplicated. Every activation feature is complete in the
+> product: settings screen, data/link/sealed key entered on screen and
+> never displayed, connection test, activate/deactivate/delete, and real
+> server linking, with no server setup and no extra code afterwards.
+> Settings live only in the central registry, default off, are admin-only,
+> and every change is audited; off hides the surface and stops automation
+> and notifications while history stays read-only. Database triggers, not
+> the interface alone, enforce integrity in link, derive, automation, alert
+> order; automation runs only through the one event outbox with
+> source-entity/event-type/version deduplication; no financial, custody, or
+> sovereign approval is automatic. Row-level security is forced, sensitive
+> writes require an independent maker-checker, and AI/Ask is read-governed
+> with citations and human confirmation and can never execute a sovereign
+> act.
+>
+> Programs and Steering relations are explicit foreign keys, never free text:
+> `pmo_programme_projects.programme_id` references `pmo_programmes.id` and
+> `pmo_programme_projects.project_id` references `projects.id`, so a project
+> joins or leaves an optional Program by that link row alone and keeps its
+> `projects.id` and records; there is no `projects.program_id` column and no
+> second programs table. Steering: `steering_committees.parent_committee_id`
+> references `steering_committees.id`, `steering_committee_members.committee_id`
+> and `steering_submissions.committee_id` reference `steering_committees.id`,
+> `steering_submissions.parent_submission_id` references
+> `steering_submissions.id`, `steering_decisions.submission_id` references
+> `steering_submissions.id`, `steering_actions.decision_id` references
+> `steering_decisions.id`, and `steering_effects.action_id` references
+> `steering_actions.id`.
+> Dated notes below are history; where they disagree with the code,
+> the contract, and `CHANGELOG.md`, those win.
+
+
 > **SharePoint / OneDrive files (2026-12-18, migration 99966, contract 0.15.99966):** Microsoft Graph files on the external-integrations framework, activation-only (off by default): connection test/status, items, folders, upload, download, copy/move/rename/delete, permissions, invites, sharing links, record links, decision-document link with its automatic queue, delegated OAuth, event log; forced-RLS tables, definer doors. Tests `m365-files.test.ts`. Operational acceptance needs the customer's tenant/app consent at activation.
 
 > **Durable job engine (2026-12-22, migrations 99981/99982, contract 0.15.99996):** one PostgreSQL queue (`durable_jobs`), no Redis: atomic SKIP LOCKED claim across worker processes, transactional enqueue with unique (queue, idempotency_key), lease/heartbeat/claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter audited + alerted with admin requeue, pg_notify wake-up with polling fallback; circuit breaker per (queue, kind) shared in the database (threshold opens, claim skips without burning attempts, half-open probes, audited/alerted, admin reset); full settings under `jobs.durable` in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, backoff, circuit) edited with the monitor, dead letter and circuits in Logs > Job runs (`GET /settings/durable-jobs`); loop switch `durable_jobs` seeded ON. Service `apps/api/src/jobs/durable-jobs.service.ts` (register a handler by kind, enqueue with the caller transaction, through DbCallService); spec `docs/spec/durable-job-engine.md`; tests `durable-jobs.test.ts`.
@@ -286,7 +334,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-12-04 (PR #2168, branch `fix/mirror-0772-register-link-fills`): Rename db/sql mirror to 0772_register_link_fills.sql to match its migration (byte-identical). Spec: docs/plans/specs/pr-2168-fix-mirror-0772-register-link-fills.md.
 - 2026-12-01 (FINAL-C5 finish: offline register entry in Field mode, migration 1502, mirror db/sql/1501_field_registers.sql, contract 0.15.1502; spec docs/plans/2026-11-29-field-registers.md): main merged into feat/field-registers (PR #1120), 28 conflicts settled (Settings validator chain, Field.tsx tabs + registers panel, outbox/sync union, i18n key union); migration renumbered 1044 to 1502 (db/sql 1501) because 1044 was taken on main. Feature unchanged: admins open registers for offline entry in Settings > Screens > Field mode; site teams queue entries on the device, sync sends them through the normal register endpoints (rights re-checked), a 412 record_changed shows "needs attention", nothing overwritten. Off by default. Tests: FieldRegisters.test.tsx, FieldPwaSettings.test.tsx, fieldSync.test.ts, navLayout.test.tsx (32 vitest), e2e field-registers.spec.ts EN/AR.
 - 2026-11-29 (L5 cross-module link triggers, migration 0629, mirror db/sql/628_link_triggers.sql, contract 0.15.488): a trigger watches one register and, when its condition is met, proposes a new version of a linked record; it never writes to an approved record. The holder of the entry applies or dismisses a proposal through the normal new-version call as themselves, so the responsibility matrix and the approval chain apply. Each trigger is off until switched on, with a dry-run preview, before/after values, a notification and an audit row. Tables link_triggers and link_trigger_proposals (7 functions, data_reset_plan patched in place, reset grants). API: `/settings/link-triggers`, job result key `linkProposals`. Web: Settings > Alerts > Link triggers (admin), page /link-proposals. Docs: docs/customer/link-triggers.md, docs/plans/spec-link-triggers.md. Migration 1070 (mirror db/sql/1070_link_trigger_mail_kind.sql) puts the mail kind `alert_rule` back into mail_kind_catalogue() after 824 redefined the list; patched in place, idempotent, anchor checked.
-| Product name (Settings > Identity) in the tab title and manifest | `db/sql/920_product_name.sql`, `apps/api/src/settings/ui-identity.service.ts`, `apps/web/src/components/DocumentTitle.tsx`, `apps/web/src/lib/pageTitle.ts`, `pages/settings/Identity.tsx` | Setting `ui.product_name` (default ALM), edited with a reason, step-up and If-Match, audited `ui_product_name_update`. `GET /ui/public/product-name` and `GET /ui/public/manifest` need no session. The sidebar, sign-in pages and print header wordmarks read the same name (`useProductNameText`). The tab title is `<page> | <product name>` (page = first heading of the page); manifest `name` is the product name, `short_name` is the name or its initials when longer than 12 characters. |
+| Product name (Settings > Identity) in the tab title and manifest | `db/sql/920_product_name.sql`, `apps/api/src/settings/ui-identity.service.ts`, `apps/web/src/components/DocumentTitle.tsx`, `apps/web/src/lib/pageTitle.ts`, `pages/settings/Identity.tsx` | Setting `ui.product_name` (default Telecom Asset Lifecycle Management (ALM) Platform, migration 999688 moves former defaults to the visible name and keeps a custom name), edited with a reason, step-up and If-Match, audited `ui_product_name_update`. `GET /ui/public/product-name` and `GET /ui/public/manifest` need no session. The sidebar, sign-in pages and print header wordmarks read the same name (`useProductNameText`). The tab title is `<page> | <product name>` (page = first heading of the page); manifest `name` is the product name, `short_name` is the name or its initials when longer than 12 characters. |
 - 2026-11-29 (Automation centre, migration 0614, mirror db/sql/613_automation_centre.sql, contract 0.15.473): a "when ... do" view over the existing alert rules, no second engine (the only action is a notification). Templates are a closed list in the catalogue of `GET /settings/alert-rules`; "Use this template" calls the normal create. New LOG table `alert_rule_runs` (data_reset_plan patched in place, pmis_reset_owner grants); `alert_rules_runs_record()` runs in the daily job (one row per enabled rule, an audit row `alert_rule_run` with no actor when a rule fired; an empty run is kept at most once per 12 hours). `GET /settings/alert-rules/runs` (System Admin). Screen: Settings > Alerts > Automation. Docs: docs/customer/automation-centre.md, docs/plans/2026-11-28-spec-automation-centre.md.
 - 2026-11-29 (data intake DI-2, migration 0931, contract 0.15.931): the match engine. `data_match(kind, text)` scores every candidate 0 to 100 (code 100, alias 98, same name 95, similar up to 90) and labels the answer match, review or none; it only labels, nothing is linked. Thresholds are the setting `imports.match` (auto 90, review 60, gap 10) in Settings > Imports, with a box to try names (`POST /settings/imports/match/test`, same right as the aliases). The engine is not granted to the application role. Test: `data-match.test.ts`.
 - 2026-11-29 (data intake DI-1, migration 0930, contract 0.15.930): one normaliser (`alias_norm`, built on `search_norm`) and one alias table (`entity_aliases`) for the names that mean a site, a contractor or a person, on the existing `/import-aliases` endpoint and the Template mapping screen (three more tabs). Same right as the region and role aliases (templates edit for all regions, a reason, audited); an alias is never a grant and is switched off, never deleted. `entity_alias_resolve(kind, text)` is what the next matching steps (DI-2 on) call. Test: `entity-aliases.test.ts`.

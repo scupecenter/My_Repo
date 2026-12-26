@@ -70,7 +70,7 @@ export class UploadInterceptor implements NestInterceptor {
             audit, req.auth.user.id, req.id, 'template-check');
         }
         throw new ProblemException(422, 'template_rejected', {
-          detail: 'Only plain .xlsx workbooks made from Sham EPM template are accepted (no macros, no .xls, .xlsb or .xlsm).',
+          detail: 'Only plain .xlsx workbooks made from Sham ALM template are accepted (no macros, no .xls, .xlsb or .xlsm).',
           extra: { reason: 'macros_not_allowed' },
           commit: true,
         });

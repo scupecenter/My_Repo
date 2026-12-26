@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for a signed Sham EPM update (mode/window/approval decide whether anything applies)
+Description=Check for a signed Sham ALM update (mode/window/approval decide whether anything applies)
 
 [Timer]
 OnCalendar=hourly

@@ -281,7 +281,7 @@ describe('the email bridge and the digest', () => {
     await db.query('UPDATE message_participants SET last_digest_at = now() - interval \'2 hours\' WHERE thread_id = $1 AND user_id = $2', [id, user.id]);
     const due = await db.query('SELECT * FROM msg_external_digest_due()');
     expect(due.rows.some((r: { msg_external_digest_due: { user_id: string } }) => r.msg_external_digest_due.user_id === user.id)).toBe(true);
-    await db.query(`SELECT msg_external_digest_send($1::uuid, $2::uuid, 'Sham EPM: new messages', 'a digest body')`, [id, user.id]);
+    await db.query(`SELECT msg_external_digest_send($1::uuid, $2::uuid, 'Sham ALM: new messages', 'a digest body')`, [id, user.id]);
     const mail = await db.query(`SELECT kind, to_address FROM mail_outbox WHERE kind = 'connect.external_digest' AND to_address = lower($1)`, [email]);
     expect(mail.rows).toHaveLength(1);
     const mark = (await db.query('SELECT last_digest_at FROM message_participants WHERE thread_id = $1 AND user_id = $2', [id, user.id])).rows[0];

@@ -91,24 +91,24 @@ const externalReceiveSchema = z.object({
 const EXTERNAL_MAIL = {
   invite: (channel: string, token: string) => ({
     kind: 'connect.external_invite',
-    subject: `Sham EPM: you are invited to the channel "${channel}"`,
+    subject: `Sham ALM: you are invited to the channel "${channel}"`,
     sensitive: true,
     text:
       `Hello,
 
-You are invited as a guest to the external channel "${channel}" in Sham EPM. Open this link once, choose your display name and password, and you will see exactly that channel:
+You are invited as a guest to the external channel "${channel}" in Sham ALM. Open this link once, choose your display name and password, and you will see exactly that channel:
 ` +
       `{{app_url}}/connect/accept/${token}
 
 The link works once. You can also take part by replying to the channel's emails without signing in. If you did not expect this invitation, ignore this message.
 
 ` +
-      `تمت دعوتك ضيفًا إلى القناة الخارجية «${channel}» في نظام Sham EPM. افتح الرابط أعلاه مرة واحدة واختر اسمك الظاهر وكلمة المرور، وسترى تلك القناة فقط. الرابط يعمل مرة واحدة، ويمكنك أيضًا المشاركة بالرد على رسائل القناة البريدية دون تسجيل الدخول. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.
+      `تمت دعوتك ضيفًا إلى القناة الخارجية «${channel}» في نظام Sham ALM. افتح الرابط أعلاه مرة واحدة واختر اسمك الظاهر وكلمة المرور، وسترى تلك القناة فقط. الرابط يعمل مرة واحدة، ويمكنك أيضًا المشاركة بالرد على رسائل القناة البريدية دون تسجيل الدخول. إن لم تتوقع هذه الدعوة فتجاهل الرسالة.
 `,
   }),
   digest: (name: string, channel: string, messages: { author: string; body: string }[]) => ({
     kind: 'connect.external_digest',
-    subject: `Sham EPM: new messages in "${channel}"`,
+    subject: `Sham ALM: new messages in "${channel}"`,
     sensitive: false,
     text:
       `Hello ${name},

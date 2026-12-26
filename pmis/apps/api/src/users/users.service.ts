@@ -88,14 +88,14 @@ export interface MfaExemptionDto {
 /** The mail to the user (0143). It never carries the reason or a link that signs in. */
 const MFA_MAIL = (granted: boolean, until: Date | null): Omit<MailMessage, 'to'> => ({
   category: 'security_notice',
-  subject: granted ? 'Sham EPM: your account is exempt from the MFA requirement' : 'Sham EPM: your MFA exemption was revoked',
+  subject: granted ? 'Sham ALM: your account is exempt from the MFA requirement' : 'Sham ALM: your MFA exemption was revoked',
   text: (granted
-    ? `An administrator exempted your Sham EPM account from the Sham EPM MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
+    ? `An administrator exempted your Sham ALM account from the Sham ALM MFA requirement ${until ? `until ${until.toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'until it is revoked'}. `
       + 'MFA required by Microsoft 365 is not changed. '
-    : 'An administrator revoked the exemption of your Sham EPM account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
+    : 'An administrator revoked the exemption of your Sham ALM account from the MFA requirement. Sign-in and step-up follow the normal MFA rule again. ')
     + 'If you did not expect this, tell an administrator.\n\n'
-    + (granted ? 'أعفى المسؤول حسابك في نظام Sham EPM من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
-      : 'ألغى المسؤول إعفاء حسابك في نظام Sham EPM من شرط التحقق متعدد العوامل.'),
+    + (granted ? 'أعفى المسؤول حسابك في نظام Sham ALM من شرط التحقق متعدد العوامل الخاص بالنظام. لا يتغير ما يفرضه Microsoft 365.'
+      : 'ألغى المسؤول إعفاء حسابك في نظام Sham ALM من شرط التحقق متعدد العوامل.'),
 });
 
 export interface UserDetailDto extends UserDto {
@@ -473,7 +473,7 @@ export class UsersService {
   /**
    * PUT /users/{id}/mfa-exemption and POST /users/{id}/mfa-exemption/revoke (0143, idm_set_mfa_exempt). System Admin, or a delegate holding
    * users.administer for all regions; a reason and the acting admin's own step-up; nobody exempts themselves; admins and delegates are exempted
-   * by a System Admin only. Removes only Sham EPM's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
+   * by a System Admin only. Removes only Sham ALM's own MFA check (auth_mfa_required), never Entra Conditional Access. The user is told in the
    * inbox (database) and by mail (outbox).
    */
   async setMfaExemption(auth: AuthContext, id: string, raw: unknown, revoke: boolean): Promise<MfaExemptionDto> {

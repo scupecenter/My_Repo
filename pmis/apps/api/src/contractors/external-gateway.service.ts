@@ -174,14 +174,14 @@ export class ExternalGatewayService {
     const signed = this.signInvite(invite.id, new Date(invite.expires_at), token);
     await this.mail.sendToAddress(b.email, {
       kind: 'identity.user_invitation',
-      subject: 'Sham EPM: external gateway invitation',
+      subject: 'Sham ALM: external gateway invitation',
       sensitive: true,
       text:
-        `Hello ${b.display_name},\n\nYou are invited to the Sham EPM contractors/vendors gateway for your company. ` +
+        `Hello ${b.display_name},\n\nYou are invited to the Sham ALM contractors/vendors gateway for your company. ` +
         `Open this link once and choose your password; multi-factor authentication is required:\n` +
         `{{app_url}}/external-invite/${signed}\n\nThe link works once and expires at ${new Date(invite.expires_at).toISOString()}. ` +
         `If you did not expect this invitation, ignore this message.\n\n` +
-        `تمت دعوتك إلى بوابة المقاولين والمورّدين في نظام Sham EPM عن شركتك. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور؛ ` +
+        `تمت دعوتك إلى بوابة المقاولين والمورّدين في نظام Sham ALM عن شركتك. افتح الرابط أعلاه مرة واحدة واختر كلمة المرور؛ ` +
         `التحقق متعدد العوامل إلزامي. يعمل الرابط مرة واحدة وينتهي في الموعد المذكور أعلاه.\n`,
     });
     return invite;

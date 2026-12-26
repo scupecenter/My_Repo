@@ -363,7 +363,7 @@ export class SlackService {
     if (!verifySlackSignature(this.decrypt(ws.signing_secret_enc, ws.id), timestamp, signature, rawBody)) {
       throw new ProblemException(401, 'unauthenticated', { detail: 'The Slack signature is not valid.' });
     }
-    const command = typeof form.command === 'string' && form.command ? form.command : '/epm';
+    const command = typeof form.command === 'string' && form.command ? form.command : '/alm';
     const text = typeof form.text === 'string' ? form.text.trim() : '';
     const [subRaw, ...rest] = text.split(/\s+/).filter(Boolean);
     const sub = (subRaw ?? 'help').toLowerCase();

@@ -1,4 +1,4 @@
-# Gap 6: What's new page and short guide (Sham EPM)
+# Gap 6: What's new page and short guide (Sham ALM)
 
 Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 

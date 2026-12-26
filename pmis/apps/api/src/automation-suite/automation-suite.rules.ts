@@ -18,7 +18,7 @@ const DEFAULT_SETTINGS: AutomationSuiteSettings = {
   approval_token_hours: 72,
   compliance_enabled: false,
   compliance_triggers: { committee: true, stage_gate: true, project_closure: true },
-  signer_name: 'Sham EPM automation',
+  signer_name: 'Sham ALM automation',
   reconciliation_enabled: false,
   reconciliation_auto_fix_enabled: false,
   reconciliation_hour: 2,
@@ -154,7 +154,7 @@ export function complianceHtml(title: string, triggerKind: string, manifest: Rec
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title>
 <style>body{font-family:sans-serif;margin:40px;color:#111}h1{font-size:20px}h2{font-size:15px;margin-top:28px}
 pre{white-space:pre-wrap;word-break:break-word;background:#f6f6f6;padding:12px;font-size:11px}</style></head>
-<body><h1>${esc(title)}</h1><p>Trigger: ${esc(triggerKind)} · Generated automatically by Sham EPM (zero-touch compliance pack).</p>
+<body><h1>${esc(title)}</h1><p>Trigger: ${esc(triggerKind)} · Generated automatically by Sham ALM (zero-touch compliance pack).</p>
 ${section('Minutes', manifest.minutes ?? '')}
 ${section('Attendance', manifest.attendance ?? [])}
 ${section('Decision', manifest.decision ?? {})}

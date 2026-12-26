@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sham EPM: database security suite (P1-QA-02).
+// Sham ALM: database security suite (P1-QA-02).
 //
 // Builds a scratch database, applies the migrations and the grants, loads synthetic fixtures, then runs every negative
 // case as the application role sham_app and checks the outcome. Zero dependencies: it drives the psql client.
@@ -390,7 +390,7 @@ if (listOnly) {
   process.exit(0);
 }
 
-console.log(`Sham EPM database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
+console.log(`Sham ALM database security suite: database ${cfg.db} on ${cfg.host}:${cfg.port}`);
 console.log('Building the scratch database');
 const ids = buildDatabase();
 

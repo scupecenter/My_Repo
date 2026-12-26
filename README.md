@@ -1,6 +1,6 @@
-# Asset Lifecycle Management (ALM) Platform
+# Telecom Asset Lifecycle Management (ALM) Platform
 
-An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
+An on-premise Telecom Asset Lifecycle Management (ALM) Platform, built for telecom only. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
 
 ## Overview
 
@@ -10,15 +10,31 @@ Work moves through configured review and approval workflows. Documents are versi
 
 ## Product model
 
-The hierarchy is: Steering Committee, then Portfolio, then optional Programs, then PMO, then Delivery (PMIS) and Operations & Maintenance (O&M).
+The hierarchy is: Steering Committee, then Portfolio Management, then Direct Projects (without a Program) or optional Programs, then PMO & Governance, then Project Delivery (PMIS), then Asset Handover & Custody (PAC/HOTO/DLP/FAC, evidence, and ownership), then Operations & Maintenance (O&M: NOC, faults, PM/CM/EM, SLA, warranty, and spares). O&M feeds Decommission / Refresh proposals back to Portfolio and the Steering Committee. Below all layers sit the Shared Data Platform (registers, documents, assets, projects, custody, audit) and Shared Intelligence (AI, reports, dashboards, alerts, automation).
 
 - **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
 - **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
 - **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
+
+Programs and Steering relations are explicit foreign keys, never free text:
+`pmo_programme_projects.programme_id` references `pmo_programmes.id` and
+`pmo_programme_projects.project_id` references `projects.id`, so a project
+joins or leaves an optional Program by that link row alone and keeps its
+`projects.id` and records; there is no `projects.program_id` column and no
+second programs table. Steering: `steering_committees.parent_committee_id`
+references `steering_committees.id`, `steering_committee_members.committee_id`
+and `steering_submissions.committee_id` reference `steering_committees.id`,
+`steering_submissions.parent_submission_id` references
+`steering_submissions.id`, `steering_decisions.submission_id` references
+`steering_submissions.id`, `steering_actions.decision_id` references
+`steering_decisions.id`, and `steering_effects.action_id` references
+`steering_actions.id`.
 - **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control.
-- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
-- **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
-- **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
+- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, and acceptance.
+- **Asset Handover & Custody** — PAC, HOTO, DLP, and FAC with evidence and ownership, transferring delivered assets into operations on the same records.
+- **Operations & Maintenance (O&M)** — NOC, faults, preventive, corrective, and emergency maintenance, SLA, warranty, and spares for delivered sites and assets, using the same registers and records; Decommission / Refresh proposals return to Portfolio Management and the Steering Committee.
+- **Shared Data Platform** — registers, documents, assets, projects, custody, and audit beneath every layer, with identity and row-level permissions and settings.
+- **Shared Intelligence** — AI and Ask, Report Center, dashboards, alerts, notifications, workflow and automation engines, Connect, mobile, licensing, and signed updates.
 
 ## Domain
 
@@ -86,6 +102,79 @@ The system covers the full telecom asset lifecycle:
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
+
+## Complete system
+
+The complete system is one governed record chain from strategic decision to
+decommissioning. No layer copies another layer's records: each layer reads and
+extends the same projects, sites, assets, contracts, documents, and registers
+according to permission.
+
+- **Governance** — Steering Committee decisions, Portfolio prioritization,
+  optional Programs, PMO stage gates, benefits, risks, change control, and an
+  authority matrix with independent maker-checker approval for sensitive
+  asset, custody, contract, financial, and operational-state writes.
+- **Delivery** — plans, tasks, sites, procurement, contractors, warehouse,
+  quality, snags, readiness, as-built records, and acceptance. The contractor
+  portal is isolated by company and project across web, mobile, attachments,
+  QR access, finance, and AI surfaces.
+- **Handover and custody** — PAC, HOTO, DLP, and FAC over one custody ledger,
+  with batch handover decided per site and discipline, frozen evidence
+  dossiers, retention control, and contractual ownership kept distinct from
+  operational custody.
+- **Operations and maintenance** — NOC events, faults, preventive, corrective
+  and emergency maintenance, SLA response and resolution clocks, warranty,
+  spares from the warehouse, readiness and hypercare, and Decommission /
+  Refresh proposals returned to Portfolio and the Steering Committee.
+- **Rent, permits, and safety** — rent obligations flow into operating cost
+  through the existing contracts; expired mandatory permits hard-gate
+  readiness and new planned work; permit-to-work and lockout/tagout prevent
+  high-risk work from starting or closing unsafely, with audited emergency
+  break-glass only.
+- **Telemetry, OSS/NMS, and energy** — alarms and time-series readings are
+  matched to the asset register (unmatched records wait in an unmapped queue),
+  degradation is explained before a confirmed alert raises one work order,
+  and meter, manual, and invoice energy and fuel records reconcile without
+  double counting into operating cost and total cost of ownership.
+- **Maintenance windows and change freeze** — approved windows link site,
+  asset, ticket, and permit-to-work, check blast radius, block scheduled
+  change during a freeze, and deduct approved maintenance time from uptime;
+  emergency restoration proceeds only as a recorded, notified bypass.
+- **Field and offline work** — QR check-in, inspections, notes, compressed
+  photos, and ticket drafts work offline as drafts; sovereign acts such as
+  PAC, FAC, custody transfer, retention release, financial approval, and
+  lifting a lock are online-only, and a version conflict is preserved for
+  human review instead of overwriting server data.
+- **Dashboards and reporting** — one dashboard with governance, delivery,
+  operations, finance, and executive perspectives over live readings; the
+  Report Center is the reporting and intelligence center, including uptime,
+  MTTR, MTBF, SLA, aging, total cost of ownership, and portfolio-to-asset
+  value from existing sources, with no parallel ledger.
+- **Audit pack and external portals** — internal, customer, and regulator
+  audit packs are generated from existing records as PDF, spreadsheet, and
+  CSV with a signed manifest and per-file hashes; prices, contacts, and
+  internal data are hidden from external audiences by default, every export
+  is audited, and share links expire. Customer and regulator portals are
+  read-only and scoped to their own projects and sites.
+- **Command palette and saved views** — Ctrl+K searches, navigates, and opens
+  contextual forms only; it never writes directly. Saved views keep filters,
+  columns, sort, and grouping per user and role under row-level security.
+- **Integrations, activation only** — single sign-on (OIDC, SAML, LDAP),
+  issue tracking, ERP, document libraries, chat, meetings, calls, messaging,
+  maps, external monitoring, and key management (KMS/HSM) are completed in
+  the product and switched on from the screen: enter the data or key, test
+  the connection, activate, deactivate, or delete. Secrets are sealed and
+  never displayed, payloads carry no secrets, and delivery retries with a
+  dead-letter record instead of failing silently. No server setup and no
+  extra code are needed after activation.
+- **AI and Ask** — one governed engine behind its doors, reading only what
+  the signed-in user may read, with citations, evaluation, cost ceilings, a
+  kill switch, and human confirmation for every proposed write; AI can never
+  execute a sovereign act.
+- **Security and settings** — row-level security is forced in the database,
+  every feature switch lives in the central settings registry and defaults
+  off, switching a feature off hides its surface and stops its automation
+  while preserving history read-only, and every change is audited.
 
 ## Modules and Records
 

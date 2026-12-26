@@ -1,6 +1,6 @@
 # Dashboard: Add-widget picker and custom metric widget
 
-Status: built in this PR (contract 0.15.594). Product: Sham EPM.
+Status: built in this PR (contract 0.15.594). Product: Sham ALM.
 Non-AI, additive, reuse only.
 
 ## What it does

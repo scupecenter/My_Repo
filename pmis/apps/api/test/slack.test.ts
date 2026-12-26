@@ -163,7 +163,7 @@ describe('slack endpoints', () => {
     const anon = new Api(app);
     const command = (text: string, secret: string = SECRET) => {
       const raw = new URLSearchParams({
-        command: '/epm', text, user_id: 'U-NONE', channel_id: 'C1', team_id: 'T-FT18',
+        command: '/alm', text, user_id: 'U-NONE', channel_id: 'C1', team_id: 'T-FT18',
         trigger_id: `trig-native-${text}`, response_url: 'https://hooks.slack.com/commands/T-FT18/1/x',
       }).toString();
       const ts = String(Math.floor(Date.now() / 1000));

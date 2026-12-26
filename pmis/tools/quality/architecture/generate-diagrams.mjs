@@ -7,12 +7,9 @@
 //   2. full-system.md    - the whole system, merged + unmerged, generated
 //      from full-system.components.json; every component is tagged
 //      "merged" or "open #<carrier PR>".
-// Plus the foreign-key appendix of pmis/docs/reference/relations-map.md,
-// regenerated from the current migrations under
-// pmis/apps/api/prisma/migrations (SQL text only, nothing is executed).
 //
 // Usage:
-//   node generate-diagrams.mjs            regenerate all three outputs
+//   node generate-diagrams.mjs            regenerate both outputs
 //   node generate-diagrams.mjs --check    fail (exit 1) if any output drifts
 //   node generate-diagrams.mjs --check-tags
 //        fail if a full-system tag is stale against GitHub (needs
@@ -37,8 +34,6 @@ const P = {
   merged: "pmis/docs/architecture/merged-system.md",
   manifest: "pmis/docs/architecture/full-system.components.json",
   full: "pmis/docs/architecture/full-system.md",
-  relations: "pmis/docs/reference/relations-map.md",
-  migrations: "pmis/apps/api/prisma/migrations",
 };
 const read = (p) => readFileSync(join(root, p), "utf8");
 const esc = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
@@ -165,126 +160,6 @@ function fullDiagram(manifest) {
   return lines.join("\n");
 }
 
-// ---------- 3. relations-map FK appendix from current migrations ----------
-function splitStatements(sql) {
-  const out = []; let cur = "", i = 0;
-  while (i < sql.length) {
-    if (sql.startsWith("--", i)) { const e = sql.indexOf("\n", i); i = e < 0 ? sql.length : e; continue; }
-    if (sql.startsWith("/*", i)) { const e = sql.indexOf("*/", i); i = e < 0 ? sql.length : e + 2; continue; }
-    const ch = sql[i];
-    if (ch === "'") { let j = i + 1; while (j < sql.length && (sql[j] !== "'" || sql[j + 1] === "'")) j += sql[j] === "'" ? 2 : 1; cur += sql.slice(i, j + 1); i = j + 1; continue; }
-    if (ch === "$") { const m = sql.slice(i).match(/^\$[A-Za-z_][A-Za-z0-9_]*\$|^\$\$/); if (m) { const tag = m[0]; const e = sql.indexOf(tag, i + tag.length); const end = e < 0 ? sql.length : e + tag.length; cur += sql.slice(i, end); i = end; continue; } }
-    if (ch === ";") { out.push(cur); cur = ""; i++; continue; }
-    cur += ch; i++;
-  }
-  if (cur.trim()) out.push(cur);
-  return out;
-}
-const ident = (s) => s.replace(/"/g, "").split(".").pop().trim().toLowerCase();
-function topSplit(body) {
-  const parts = []; let cur = "", depth = 0;
-  for (const ch of body) {
-    if (ch === "(") depth++; if (ch === ")") depth--;
-    if (ch === "," && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
-  }
-  if (cur.trim()) parts.push(cur);
-  return parts;
-}
-function parseMigrations() {
-  const dir = join(root, P.migrations);
-  const folders = readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory()).map((e) => e.name).sort();
-  const tables = new Set(); const fks = new Map(); // key -> {child, cols, parent, constraint}
-  const addFk = (child, cols, parent, constraint) => {
-    const key = `${child}|${cols.join(",")}|${parent}`;
-    fks.set(key, { child, cols, parent, constraint: constraint || null });
-  };
-  const fkFrom = (child, text) => {
-    let m = text.match(/FOREIGN\s+KEY\s*\(([^)]*)\)\s*REFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
-    if (m) {
-      const cm = text.match(/CONSTRAINT\s+"?([A-Za-z_][\w]*)"?/i);
-      addFk(child, m[1].split(",").map((c) => ident(c)), ident(m[2]), cm && cm[1].toLowerCase());
-      return true;
-    }
-    return false;
-  };
-  for (const folder of folders) {
-    const file = join(dir, folder, "migration.sql");
-    if (!existsSync(file)) continue;
-    for (const stmt of splitStatements(readFileSync(file, "utf8"))) {
-      const s = stmt.trim(); if (!s) continue;
-      let m;
-      if ((m = s.match(/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[A-Za-z_][\w."]*"?)\s*\(([\s\S]*)\)\s*(?:PARTITION|INHERITS|TABLESPACE|;|$)/i)) ||
-          (m = s.match(/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[A-Za-z_][\w."]*"?)\s*\(([\s\S]*)\)/i))) {
-        const table = ident(m[1]); tables.add(table);
-        for (const part of topSplit(m[2])) {
-          const t = part.trim();
-          if (fkFrom(table, t)) continue;
-          const cm = t.match(/^"?([A-Za-z_][\w]*)"?\s+[\s\S]*?\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
-          if (cm && !/^(PRIMARY|UNIQUE|CHECK|CONSTRAINT|FOREIGN|EXCLUDE|LIKE)$/i.test(cm[1]))
-            addFk(table, [cm[1].toLowerCase()], ident(cm[2]), null);
-        }
-      } else if ((m = s.match(/^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?("?[A-Za-z_][\w."]*"?)\s+([\s\S]*)$/i))) {
-        const table = ident(m[1]); tables.add(table);
-        for (const action of topSplit(m[2])) {
-          const a = action.trim();
-          if (fkFrom(table, a)) continue;
-          let am;
-          if ((am = a.match(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?\s+[\s\S]*?\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i)))
-            addFk(table, [am[1].toLowerCase()], ident(am[2]), null);
-          else if ((am = a.match(/DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?/i))) {
-            for (const [k, v] of fks) if (v.child === table && v.constraint === am[1].toLowerCase()) fks.delete(k);
-          } else if ((am = a.match(/DROP\s+COLUMN\s+(?:IF\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?/i))) {
-            for (const [k, v] of fks) if (v.child === table && v.cols.includes(am[1].toLowerCase())) fks.delete(k);
-          } else if ((am = a.match(/RENAME\s+TO\s+"?([A-Za-z_][\w]*)"?/i))) {
-            const nn = am[1].toLowerCase(); tables.delete(table); tables.add(nn);
-            for (const [k, v] of [...fks]) {
-              if (v.child === table) v.child = nn;
-              if (v.parent === table) v.parent = nn;
-              const nk = `${v.child}|${v.cols.join(",")}|${v.parent}`;
-              if (nk !== k) { fks.delete(k); fks.set(nk, v); }
-            }
-          }
-        }
-      } else if ((m = s.match(/^DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\s\S]*?)(?:\s+CASCADE|\s+RESTRICT)?$/i))) {
-        for (const name of m[1].split(",")) {
-          const table = ident(name); tables.delete(table);
-          for (const [k, v] of fks) if (v.child === table || v.parent === table) fks.delete(k);
-        }
-      }
-    }
-  }
-  return { folders: folders.length, tables, fks: [...fks.values()] };
-}
-const FK_START = "<!-- generated:fk-appendix:start -->";
-const FK_END = "<!-- generated:fk-appendix:end -->";
-function relationsMap() {
-  const { folders, tables, fks } = parseMigrations();
-  const byParent = new Map();
-  for (const fk of fks) {
-    if (!byParent.has(fk.parent)) byParent.set(fk.parent, []);
-    byParent.get(fk.parent).push(fk);
-  }
-  const lines = [FK_START,
-    `Generated from the ${folders} migration folders under \`${P.migrations}\` on main`,
-    `(${tables.size} tables, ${fks.length} foreign keys) by`,
-    "`pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on",
-    "every push to main and fails on drift. The part in brackets is the",
-    "referencing column(s). Do not hand-edit between the markers.",
-    ""];
-  for (const parent of [...byParent.keys()].sort()) {
-    const kids = byParent.get(parent)
-      .sort((a, b) => (a.child + a.cols).localeCompare(b.child + b.cols))
-      .map((fk) => `\`${fk.child}\` (${fk.cols.join(",")})`);
-    lines.push(`- **${parent}**: ${kids.join(", ")}`);
-  }
-  lines.push(FK_END);
-  const current = read(P.relations);
-  const start = current.indexOf(FK_START), end = current.indexOf(FK_END);
-  if (start < 0 || end < 0) throw new Error(`${P.relations}: generated fk-appendix markers missing`);
-  return current.slice(0, start) + lines.join("\n") + current.slice(end + FK_END.length);
-}
-
 // ---------- GitHub tag checks ----------
 async function prState(n) {
   // The PR number comes from the committed manifest file; only a positive
@@ -355,7 +230,6 @@ if (mode === "--check-tags" || mode === "--update-tags") {
 const outputs = new Map([
   [P.merged, mergedDiagram()],
   [P.full, fullDiagram(manifest)],
-  [P.relations, relationsMap()],
 ]);
 let drift = 0;
 for (const [path, content] of outputs) {

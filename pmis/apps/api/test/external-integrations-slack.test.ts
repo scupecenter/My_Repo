@@ -440,13 +440,13 @@ describe('channel chat integration (99959)', () => {
     const { api } = await adminApi(app, db);
     const saved = await api.call('put', '/settings/integrations/external/slack', {
       enabled: true,
-      config: { ...config, commands_enabled: true, command_name: '/epm' },
+      config: { ...config, commands_enabled: true, command_name: '/alm' },
       secret: envelope, reason,
     });
     expect(saved.status).toBe(200);
-    const command = (text: string, secret: string = SIGNING, trigger = `trig-${TAG}-${text}`) => {
+    const command = (text: string, secret: string = SIGNING, trigger = `trig-${TAG}-${text}`, cmd = '/alm') => {
       const raw = new URLSearchParams({
-        command: '/epm', text, user_id: 'U1', channel_id: 'C1', team_id: 'T-kind',
+        command: cmd, text, user_id: 'U1', channel_id: 'C1', team_id: 'T-kind',
         team_domain: 'acme', trigger_id: trigger,
         response_url: 'https://hooks.slack.com/commands/T-kind/1/x',
       }).toString();
@@ -461,10 +461,12 @@ describe('channel chat integration (99959)', () => {
     const help = await command('help');
     expect(help.status).toBe(200);
     expect(help.body.response_type).toBe('ephemeral');
-    expect(help.body.text).toContain('/epm status');
+    expect(help.body.text).toContain('/alm status');
     expect(help.body.duplicate).toBe(false);
     const replay = await command('help');
     expect(replay.body.duplicate).toBe(true);
+    const legacy = await command('ping', SIGNING, `trig-legacy-${TAG}`, '/epm');
+    expect(legacy.body.text).toContain('pong');
     const status = await command('status');
     expect(status.body.text).toContain('Channel chat is enabled');
     expect(JSON.stringify(status.body)).not.toContain(SIGNING);
@@ -475,7 +477,7 @@ describe('channel chat integration (99959)', () => {
     expect(cmds.filter((m) => m.event_type === 'command:help').length).toBe(1);
     expect(cmds.some((m) => m.event_type === 'command:status')).toBe(true);
     const off = await api.call('put', '/settings/integrations/external/slack', {
-      enabled: true, config: { ...config, commands_enabled: false, command_name: '/epm' }, reason,
+      enabled: true, config: { ...config, commands_enabled: false, command_name: '/alm' }, reason,
     });
     expect(off.status).toBe(200);
     const disabled = await command('ping', SIGNING, `trig-off-${TAG}`);

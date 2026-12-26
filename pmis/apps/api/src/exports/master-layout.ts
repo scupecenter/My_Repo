@@ -187,7 +187,7 @@ export class SheetWriter {
 /** The streaming writer of the Excel gateway (item 9): each committed row goes to the temporary file, nothing is kept in memory. */
 export function workbookWriter(filename: string): ExcelWorkbookWriter {
   const wb = streamExcelWorkbookWriter('master-layout', filename);
-  wb.creator = 'Sham EPM';
+  wb.creator = 'Sham ALM';
   wb.created = new Date();
   return wb;
 }

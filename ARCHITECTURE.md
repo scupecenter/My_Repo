@@ -1,6 +1,29 @@
 # Architecture
 
-The product is one Asset Lifecycle Management (ALM) system for telecom sites: a Portfolio and PMO governance layer, with optional Programs, over a project Delivery (PMIS) layer and an Operations & Maintenance (O&M) layer that manage telecom sites (towers, telecom equipment, civil works) from acquisition through delivery, handover and operations. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
+The product is the **Telecom Asset Lifecycle Management (ALM) Platform**, built for telecom only: towers, telecom equipment, civil works, power and utilities, and optical fiber from acquisition through delivery, handover, operations, and decommissioning. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
+
+```mermaid
+flowchart TB
+  SC[Steering Committee] --> PF[Portfolio Management]
+  PF --> DP[Direct Projects<br/>without a Program]
+  PF --> PG[Programs - optional]
+  DP --> PMO[PMO & Governance]
+  PG --> PMO
+  PMO --> DEL[Project Delivery / PMIS]
+  DEL --> HO[Asset Handover & Custody<br/>PAC / HOTO / DLP / FAC / Evidence / Ownership]
+  HO --> OM[Operations & Maintenance<br/>NOC / Faults / PM / CM / EM / SLA / Warranty / Spares]
+  OM -.->|Decommission / Refresh| PF
+  OM -.->|Decommission / Refresh| SC
+  subgraph SHARED[Beneath every layer]
+    direction LR
+    SDP[Shared Data Platform<br/>Registers / Documents / Assets / Projects / Custody / Audit]
+    SI[Shared Intelligence<br/>AI / Reports / Dashboards / Alerts / Automation]
+  end
+  OM ~~~ SDP
+  OM ~~~ SI
+```
+
+All layers share identity, permissions, settings, engines, reporting, and the same execution data, over the Shared Data Platform and Shared Intelligence beneath them. A project may sit directly under Portfolio Management or within an optional Program; joining or leaving a Program changes no project identity or records. Decommission / Refresh proposals return from Operations & Maintenance to Portfolio Management and the Steering Committee.
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
@@ -123,16 +146,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1129, "mirrors": 1129, "models": 246, "enums": 35, "paths": 2527, "operations": 3131, "apiDirs": 139, "webPages": 475, "apiTests": 918, "webTests": 742} -->
-| Fact | Value on 2026-12-25 | Recount |
+<!-- architecture-snapshot: {"migrations": 1131, "mirrors": 1131, "models": 246, "enums": 35, "paths": 2527, "operations": 3131, "apiDirs": 139, "webPages": 475, "apiTests": 919, "webTests": 742} -->
+| Fact | Value on 2026-12-26 | Recount |
 |---|---|---|
-| Prisma migrations | 1129 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1129 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1131 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1131 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 246 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 2527 and 3131 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 139 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 475 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 918 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 919 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 742 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate

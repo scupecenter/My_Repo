@@ -1,5 +1,5 @@
 [Unit]
-Description=Sham EPM on-prem pull updater (signed pull or air-gapped import; never inbound)
+Description=Sham ALM on-prem pull updater (signed pull or air-gapped import; never inbound)
 After=network-online.target
 Wants=network-online.target
 
