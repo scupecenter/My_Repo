@@ -242,6 +242,25 @@ describe("programs core and security (999770)", () => {
     expect(scope.body.grants_no_bypass).toEqual(
       expect.arrayContaining(["rls", "custody", "fac_closure", "contract_owner"]));
 
+    // FK integrity: portfolio and project keys exist as real constraints.
+    const fks = await db.query(
+      `SELECT conname FROM pg_constraint
+        WHERE conname IN ('pmo_programmes_portfolio_fk',
+                          'pmo_programme_projects_project_fk')
+        ORDER BY conname`,
+    );
+    expect(fks.rows.map((r: { conname: string }) => r.conname)).toEqual([
+      "pmo_programme_projects_project_fk", "pmo_programmes_portfolio_fk",
+    ]);
+
+    // Scope wiring: the existing PMO visibility helper unions program scope,
+    // so manager A sees project A through it, never B or the direct project.
+    const visible = await db.query(
+      "SELECT public.pmo_member_project_ids($1) AS ids", [mgrA.user.id]);
+    expect(visible.rows[0].ids).toContain(projectA);
+    expect(visible.rows[0].ids).not.toContain(projectB);
+    expect(visible.rows[0].ids).not.toContain(projectDirect);
+
     // FORCE RLS on the scope tables; the app role holds no direct grant.
     const rls = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class

@@ -265,6 +265,52 @@ BEGIN
     'grants_no_bypass', jsonb_build_array('rls', 'custody', 'fac_closure', 'contract_owner'));
 END $$;
 
+-- Foreign keys re-asserted: 9690 adds the portfolio/project keys only when
+-- the J-1 tables already exist at its apply time; if that order ever flips,
+-- the keys would be missing forever. Idempotent: existing keys are kept.
+DO $$
+BEGIN
+  IF to_regclass('public.projects') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint
+        WHERE conname = 'pmo_programme_projects_project_fk'
+          AND conrelid = 'public.pmo_programme_projects'::regclass) THEN
+    ALTER TABLE public.pmo_programme_projects
+      ADD CONSTRAINT pmo_programme_projects_project_fk
+      FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE CASCADE;
+  END IF;
+  IF to_regclass('public.pmo_portfolios') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint
+        WHERE conname = 'pmo_programmes_portfolio_fk'
+          AND conrelid = 'public.pmo_programmes'::regclass) THEN
+    ALTER TABLE public.pmo_programmes
+      ADD CONSTRAINT pmo_programmes_portfolio_fk
+      FOREIGN KEY (portfolio_id) REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS pmo_programme_assignments_created_by
+  ON public.pmo_programme_assignments (created_by);
+CREATE INDEX IF NOT EXISTS pmo_programme_benefits_created_by
+  ON public.pmo_programme_benefits (created_by);
+
+-- Scope wiring on the existing engine: the one PMO project-visibility helper
+-- (9643) now unions portfolio membership with the caller's program scope, so
+-- every existing consumer (metrics, PLC rollup, board pack, PMO features)
+-- sees exactly the projects of the programs the caller holds a scoped role
+-- in -- never another program's projects, and no custody/FAC/contract-owner
+-- bypass (visibility only; writes stay with their own doors).
+CREATE OR REPLACE FUNCTION public.pmo_member_project_ids(p_user uuid) RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT CASE WHEN public.app_user_is_system_admin(p_user)
+    THEN (SELECT coalesce(array_agg(id), '{}'::uuid[]) FROM public.projects)
+    ELSE (SELECT coalesce(array_agg(DISTINCT pid), '{}'::uuid[])
+          FROM (SELECT pp.project_id AS pid
+                  FROM public.pmo_portfolio_projects pp
+                  JOIN public.pmo_portfolio_members m
+                    ON m.portfolio_id = pp.portfolio_id AND m.user_id = p_user
+                UNION
+                SELECT unnest(public.pmo_programme_visible_project_ids(p_user))) s)
+  END $$;
+
 -- ---------------------------------------------------------------- readers (9690, scope-aware)
 CREATE OR REPLACE FUNCTION public.pmo_programme_json(p_programme uuid, p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
