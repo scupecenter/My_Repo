@@ -276,6 +276,7 @@ export class AskService extends DoorService {
     context: AskContext | null,
     narrative: string | null,
     pending = false,
+    extras: { citations?: unknown[]; clarification?: unknown } = {},
   ): Json {
     const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
     const { table, chart } = tableAndChart(engine, out);
@@ -303,6 +304,7 @@ export class AskService extends DoorService {
       query_plan: legacy.query_plan, preview: legacy.preview,
       quick_actions: legacy.quick_actions, followups: legacy.followups,
       context: legacy.context, state: legacy.state,
+      citations: extras.citations ?? [], clarification: extras.clarification ?? null,
       execution_status: engine === 'clarification' ? 'needs_clarification' : narrative ? 'answered' : 'no_evidence',
     });
     return { ...legacy, version: 1, execution_status: unified.execution_status, answer: unified.answer,
@@ -610,7 +612,7 @@ export class AskService extends DoorService {
       return {
         engine: 'clarification', resolved: { engine: 'clarification' }, confirm_query: f.confirm_query !== false,
         clarification: clarification as unknown as Json,
-        ...this.bundle('clarification', question, {}, f, ctx, null),
+        ...this.bundle('clarification', question, {}, f, ctx, null, false, { clarification }),
       };
     }
     // Anchored ("Ask about this record") and surface questions take the one answer path below.
@@ -622,7 +624,7 @@ export class AskService extends DoorService {
         engine: a.engine, resolved: { engine: a.engine }, confirm_query: f.confirm_query !== false,
         can_execute: false, portfolio_id: portfolioId,
         text: a.text, sources: a.sources, citations: a.citations, caps: a.caps, id: a.id,
-        ...this.bundle(a.engine, question, {}, f, ctx, a.text),
+        ...this.bundle(a.engine, question, {}, f, ctx, a.text, false, { citations: a.citations }),
       };
     }
     // A follow-up with visible state re-runs that engine with the new wording
@@ -872,7 +874,7 @@ export class AskService extends DoorService {
       const sources = [...sample, ...links];
       const text = this.renderDeterministic(intent.engine, out, lang);
       await audit(intent.engine, sources.length);
-      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text) };
+      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text, false, { citations: citationsOf(sources) }) };
     }
     const ai = this.ai(auth, projectId);
     if (!ai) {
@@ -989,7 +991,7 @@ export class AskService extends DoorService {
     const citedSources = sources.filter((s) => v.cited.includes(`${s.entity}:${s.id}`));
     await audit('ai', citedSources.length);
     const text = v.text.slice(0, cfg.max_answer_chars);
-    return { id: reply.id, text, sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps, portfolio_id: portfolioId, can_execute: false, records_read: read.records, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
+    return { id: reply.id, text, sources: citedSources, citations: citationsOf(citedSources), engine: 'ai', caps, portfolio_id: portfolioId, can_execute: false, records_read: read.records, bundle: this.bundle('ai', question, {}, f, input.context ?? null, text, false, { citations: citationsOf(citedSources) }) };
   }
 
   private renderDeterministic(engine: string, out: Json, lang: 'ar' | 'en'): string {

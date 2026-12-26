@@ -70,7 +70,6 @@ export interface AskBundle {
   // Item 20 unified superset (same shape on every door).
   narrative: string | null;
   query_plan: unknown;
-  qc_warnings_extra?: never;
   quick_actions: unknown[];
   followups: unknown[];
   preview: unknown;

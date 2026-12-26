@@ -1,6 +1,7 @@
 /**
- * Item 20: THE one Ask result bundle. Every door (POST /ask, POST /ai/ask,
- * POST /connect/ask/questions) returns this exact shape from the one engine;
+ * Item 20: THE one Ask result bundle. Every bundle-returning door (POST /ask,
+ * POST /ai/ask) returns this exact shape from the one engine; Connect Ask
+ * writes the same engine's answer into its thread (text + citations);
  * door-specific legacy fields ride alongside, never instead. can_execute is
  * hard false in type and value: Ask/AI propose, a human approves and acts.
  */

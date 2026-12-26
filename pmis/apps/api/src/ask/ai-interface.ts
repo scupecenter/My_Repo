@@ -7,7 +7,7 @@
  * `AiService.runFeature` (item 20; no ModuleRef, no dynamic import, no silent null);
  * records are read as the caller through the
  * existing permission-scoped search, never through a second data path.
- * No other Ask file imports from `../ai/`, and no AI file implements Ask logic: the AI carrier's
+ * AskService imports only the AiService class for Nest DI; no AI file implements Ask logic: the AI carrier's
  * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
  */
 
@@ -49,7 +49,7 @@ export interface AiInterface {
 }
 
 export interface AiServiceLike {
-  runFeature?: (feature: string, prompt: string, images?: unknown[], sourceKinds?: string[], opts?: { cited_values?: number[]; portfolio_id?: string | null }) => Promise<{ id: string; text: string }>;
+  runFeature?: (feature: 'ask' | 'draft_text' | 'summarize', prompt: string, images?: { mime: string; data_base64: string }[], sourceKinds?: string[], opts?: { cited_values?: number[]; portfolio_id?: string | null }) => Promise<{ id: string; text: string }>;
   askSettings?: () => Promise<Partial<AiAskSettingsLike>>;
   assertCostHeadroom?: () => Promise<void>;
 }
@@ -75,7 +75,7 @@ export function loadAiInterface(
   reader: AiRecordReader,
 ): AiInterface {
   if (!ai?.runFeature) throw new Error('AiService.runFeature is required (direct DI, item 20)');
-  const featureOf = (f: AiAskFeature): string => (f === 'ask' ? 'ask' : f === 'writing' ? 'draft_text' : 'summarize');
+  const featureOf = (f: AiAskFeature): 'ask' | 'draft_text' | 'summarize' => (f === 'ask' ? 'ask' : f === 'writing' ? 'draft_text' : 'summarize');
   return {
     askSettings: async () => {
       const s = (await ai.askSettings?.().catch(() => null)) ?? {};

@@ -187,8 +187,10 @@ describe('production caller wiring', () => {
     expect(engine).toContain("await this.assertCapabilityGate(opts.door ?? 'ask', input.context, roles)");
     // Connect thread answering gates before the thread history is read.
     expect(engine).toContain("await this.assertCapabilityGate('connect-ask', null, roles)");
-    expect(engine).toContain('await askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance })');
-    expect(engine).not.toMatch(/from ['"]\.\.\/ai\//);
+    expect(engine).toContain('askCapabilityGateRefusal(door, context, roles, { raw: cfg?.governance })');
+    // Item 20: the one allowed ../ai import is the AiService class for static DI.
+    expect(engine).toContain("import { AiService } from '../ai/ai.service';");
+    expect(engine).not.toMatch(/from ['"]\.\.\/ai\/(?!ai\.service['"])/);
     // POST /connect/ask/questions gates before queueing: the one 403,
     // never a queued question answered written:false.
     expect(connect).toContain("askCapabilityGateRefusal(null, 'connect-ask', null, roles)");
@@ -337,7 +339,7 @@ describe('negative: refused capability is 403 at every Ask door', () => {
     const seen: string[] = [];
     const svc = new AskService(
       rolesOnlyDb([], seen) as never, {} as never, {} as never, {} as never,
-      {} as never, {} as never, {} as never, { write: async () => undefined } as never,
+      {} as never, {} as never, {} as never, { write: async () => undefined } as never, {} as never,
     );
     await expect403(svc.answerConnectThread(auth, {
       thread_id: '11111111-1111-4111-8111-111111111111', question: 'Where is site X?',
