@@ -230,8 +230,39 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
 
   /** Rows after filtering + sorting, before pagination: the export and totals scope. */
   const filteredRows = table.getFilteredRowModel().rows;
-  const sortedRows = table.getSortedRowModel().rows;
-  const pageRows = pageSize ? table.getPaginationRowModel().rows : sortedRows;
+  const rawSortedRows = table.getSortedRowModel().rows;
+  // Item 47: the saved view's group_by actually groups the rows. The group
+  // column (from the TableKit prefs the view applied) orders the rows first
+  // (blanks last, stable inside a group so the person's sort still decides
+  // there), and `groups` names each run with its count for the header rows
+  // the screens draw. A group column that is not a column of this table
+  // groups nothing.
+  const groupColId = tbl?.prefs.group_by?.[0];
+  const groupCol = groupColId ? cols.find((c) => c.id === groupColId && !c.action) : undefined;
+  const groupValue = (r: Row<T>): string => {
+    if (!groupCol) return '';
+    const v = groupCol.value?.(r.original) ?? groupCol.text(r.original);
+    return v === null || v === undefined ? '' : String(v);
+  };
+  const sortedRows = groupCol
+    ? [...rawSortedRows].sort((a, b) => {
+        const va = groupValue(a), vb = groupValue(b);
+        if (!va || !vb) return va === vb ? 0 : va ? -1 : 1;
+        return compareEngineValues(va, vb, lang);
+      })
+    : rawSortedRows;
+  const groups: { value: string; count: number; start: number }[] = [];
+  if (groupCol) {
+    sortedRows.forEach((r, i) => {
+      const v = groupValue(r);
+      const last = groups[groups.length - 1];
+      if (last && last.value === v) last.count += 1;
+      else groups.push({ value: v, count: 1, start: i });
+    });
+  }
+  const pageRows = pageSize
+    ? sortedRows.slice(pagination.pageIndex * pagination.pageSize, (pagination.pageIndex + 1) * pagination.pageSize)
+    : sortedRows;
 
   const toggleSort = useCallback(
     (id: string, multi: boolean) => {
@@ -289,6 +320,14 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
     filteredRows,
     sortedRows,
     pageRows,
+    /** item 47 grouping: the column and each run of rows under it */
+    groupBy: groupCol ? { id: groupCol.id, label: groupCol.label } : null,
+    groups,
+    groupValueOf: (r: T) => {
+      if (!groupCol) return '';
+      const v = groupCol.value?.(r) ?? groupCol.text(r);
+      return v === null || v === undefined ? '' : String(v);
+    },
     totals,
     exportData,
     exportCsv,

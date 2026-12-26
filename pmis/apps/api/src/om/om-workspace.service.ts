@@ -11,22 +11,6 @@ import { DbCallService } from "../db/db-call.service";
 import { OM_READINESS_ACTIONS, OM_SHARE_KINDS, OM_STAGES, checkinValid } from "./om-workspace.rules";
 import { omLifecycleTransitionSchema, omSiteIdSchema } from "./om-workspace.schema";
 
-const transitionBody = z.object({
-  site_id: uuidSchema,
-  to_stage: z.enum(OM_STAGES),
-  reason: z.string().trim().min(3).max(1000),
-  payload: z.object({
-    discipline: z.enum(["grid_power", "optical_fiber"]).optional(),
-    spare_status: z.enum(["available", "reserved", "missing"]).nullish(),
-    spare_ref: z.string().trim().min(1).max(200).nullish(),
-    fault_ref: z.string().trim().min(1).max(200).nullish(),
-    customer_site_ref: z.string().trim().min(1).max(200).nullish(),
-    sub_wo_ref: z.string().trim().min(1).max(200).nullish(),
-    evidence_ref: z.string().trim().min(1).max(500).nullish(),
-    retention_percent: z.number().gt(0).max(100).nullish(),
-  }).strict().default({}),
-}).strict();
-
 const escalateBody = z.object({
   site_id: uuidSchema,
   direction: z.enum(["out", "in"]),
@@ -164,25 +148,41 @@ export class OmWorkspaceService {
     };
   }
 
-  /** One lifecycle step (999749 door). */
-  transition(raw: unknown) {
-    const b = parse(transitionBody, raw);
-    return this.door<Json>(Prisma.sql`
-      SELECT om_workspace_transition(${b.site_id}::uuid, ${b.to_stage}::text,
-        ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
-  }
-
-  /** One lifecycle step (999746 door, owning-register-module gated). */
+  /** The one lifecycle step (om_lifecycle_transition, owning-register-module
+   * gated). The Outbox emit the deleted parallel door carried lives here, on
+   * the sole door, so a step still leaves through the one Outbox. */
   async lifecycle(auth: AuthContext, siteId: string, raw: unknown) {
     await this.access.requireModuleView(auth, "dashboard");
     const id = parse(omSiteIdSchema, siteId);
     const b = parse(omLifecycleTransitionSchema, raw);
     const { to_stage, reason, ...payload } = b;
-    return this.db.call(
+    const r = await this.db.call<Json>(
       auth,
       Prisma.sql`SELECT om_lifecycle_transition(${id}::uuid, ${to_stage}::text,
         ${JSON.stringify(payload)}::jsonb, ${reason}::text) AS r`,
     );
+    await this.db.call(
+      auth,
+      Prisma.sql`SELECT jsonb_build_object('emitted', true) AS r FROM (SELECT om_emit(${"lifecycle_" + to_stage.toLowerCase()}::text, ${id}::uuid,
+        ${JSON.stringify({
+          stage: to_stage,
+          project_id: r.project_id ?? null,
+          occurrence_key: String(r.version ?? ""),
+        })}::jsonb)) e`,
+    );
+    if (to_stage === "FAULT") {
+      await this.db.call(
+        auth,
+        Prisma.sql`SELECT jsonb_build_object('emitted', true) AS r FROM (SELECT om_emit('fault_corrective_draft'::text, ${id}::uuid,
+          ${JSON.stringify({
+            fault_ref: r.fault_ref ?? null,
+            project_id: r.project_id ?? null,
+            register_key: "corrective_work_orders",
+            occurrence_key: String(r.fault_ref ?? ""),
+          })}::jsonb)) e`,
+      );
+    }
+    return r;
   }
 
   /** Steering/authority escalation out, and the authority answer back in. */

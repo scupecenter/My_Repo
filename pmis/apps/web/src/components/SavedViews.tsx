@@ -18,7 +18,7 @@ import { useToast } from './Toast';
 import { Select } from '@/components/ui/Select';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
-export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string; setGroupBy?: (id: string) => void };
+export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string; setGroupBy?: (id: string) => void; /** column id -> the label the screen shows, for the group_by selector */ labels?: Record<string, string> };
 
 /**
  * Column isolation: a view stores the columns of the table it was saved from, and stamps that table's key in its filters
@@ -176,7 +176,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
         <Select className="input w-auto" aria-label={t('savedViews.group_by')} title={t('savedViews.group_by')} data-testid="views-group-by"
           value={table.prefs.group_by?.[0] ?? ''} onChange={(e) => table.setGroupBy?.(e.target.value)}>
           <option value="">{t('savedViews.group_none')}</option>
-          {table.prefs.order.filter((id) => !table.prefs.hidden.includes(id)).map((id) => <option key={id} value={id}>{id}</option>)}
+          {table.prefs.order.filter((id) => !table.prefs.hidden.includes(id)).map((id) => <option key={id} value={id}>{table.labels?.[id] ?? id}</option>)}
         </Select>
       )}
       {view?.stripped_columns ? <span className="chip bg-waitBg text-waitInk" data-testid="views-stripped" title={t('savedViews.stripped_hint')}>{t('savedViews.stripped', { count: view.stripped_columns })}</span> : null}

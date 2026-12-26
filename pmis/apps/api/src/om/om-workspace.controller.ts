@@ -14,7 +14,7 @@ import { OmWorkspaceService } from "./om-workspace.service";
  * #4476): Portfolio/Delivery/O&M switcher and role routing, the O&M
  * dashboard inside the Dashboard engine, Site Hub (scope=om) / mobile / QR
  * field check-in, customer share links over the existing engines, the site
- * lifecycle (both doors, one mirrored state), steering/authority
+ * lifecycle (one door: sites/:site_id/lifecycle), steering/authority
  * escalation through the one Outbox, internal named-user sharing, mobile
  * delta sync and Operational Readiness/Go-No-Go/Hypercare gates. Off by
  * default; activation only from Settings; the database doors decide
@@ -32,14 +32,7 @@ export class OmWorkspaceController {
     return this.svc.view(auth);
   }
 
-  /** One lifecycle step (999749 door: om_workspace_transition). */
-  @Post("dashboard/om-workspace/transition")
-  @HttpCode(200)
-  transition(@Body() body: unknown) {
-    return this.svc.transition(body);
-  }
-
-  /** One lifecycle step (999746 door: om_lifecycle_transition, register-module gated). */
+  /** The one lifecycle step (om_lifecycle_transition, register-module gated). */
   @Post("dashboard/om-workspace/sites/:site_id/lifecycle")
   lifecycle(
     @Auth() auth: AuthContext,

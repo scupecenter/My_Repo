@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Me } from "@/api/types";
-import { PERSPECTIVE_SURFACES, allowedWorkspaces, defaultWorkspace, perspectiveTab, workspaceFromPath, workspaceRoute } from "./workspace";
+import { PERSPECTIVE_SURFACES, allowedWorkspaces, defaultWorkspace, perspectiveTab, perspectiveView, workspaceFromPath, workspaceRoute } from "./workspace";
 
 function me(partial: Partial<Me>): Me {
   return {
@@ -26,14 +26,16 @@ const assignment = (code: string, name_en: string, team = "none", is_primary = t
 describe("workspaces (999746)", () => {
   it("routes each workspace into an existing engine", () => {
     expect(workspaceRoute("portfolio")).toBe("/dashboard?workspace=portfolio");
-    expect(workspaceRoute("program")).toBe("/dashboard?workspace=program");
-    expect(workspaceRoute("project")).toBe("/dashboard?workspace=project");
+    expect(workspaceRoute("program")).toBe("/pmo");
+    expect(workspaceRoute("project")).toBe("/projects");
     expect(workspaceRoute("delivery")).toBe("/dashboard?workspace=delivery");
     expect(workspaceRoute("om")).toBe("/dashboard?workspace=om");
     expect(workspaceFromPath("/dashboard", "?workspace=om")).toBe("om");
     expect(workspaceFromPath("/sites", "?layout=hub&scope=om")).toBe("om");
     expect(workspaceFromPath("/sites", "?layout=hub")).toBe("delivery");
     expect(workspaceFromPath("/portfolio", "")).toBe("portfolio");
+    expect(workspaceFromPath("/pmo", "")).toBe("program");
+    expect(workspaceFromPath("/projects", "")).toBe("project");
   });
 
   it("perspectives scope real dashboard data and open real surfaces", () => {
@@ -42,6 +44,12 @@ describe("workspaces (999746)", () => {
     expect(perspectiveTab("project")).toBe("pmo");
     expect(perspectiveTab("delivery")).toBe("cw");
     expect(perspectiveTab("om")).toBe("pmo");
+    // the figures are filtered by the workflow view, not only the tab chrome
+    expect(perspectiveView("portfolio")).toBe("");
+    expect(perspectiveView("program")).toBe("");
+    expect(perspectiveView("project")).toBe("");
+    expect(perspectiveView("delivery")).toBe("CW");
+    expect(perspectiveView("om")).toBe("OM");
     expect(PERSPECTIVE_SURFACES).toEqual({
       portfolio: "/portfolio", program: "/pmo", project: "/projects",
       delivery: "/sites", om: "/sites?layout=hub&scope=om",

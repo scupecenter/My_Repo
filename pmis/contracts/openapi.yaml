@@ -53955,25 +53955,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'The step is not the next lifecycle stage (invalid_transition).' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-  /dashboard/om-workspace/transition:
-    post:
-      tags: [dashboard]
-      operationId: postOmWorkspaceTransition
-      summary: One O&M lifecycle step with stage gates (PAC spare, FAULT fault_ref, CUSTOMER_SITE Sub-WO, FAC evidence)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The updated lifecycle row.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/om-workspace/escalate:
     post:
       tags: [dashboard]

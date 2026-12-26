@@ -28,7 +28,7 @@ test("O&M workspace switcher, dashboard and full lifecycle chain", async ({ page
 
   // Full chain + negatives through the same doors the screens call.
   const result = await page.evaluate(async () => {
-    const site = "11111111-1111-4111-8111-111111111111";
+    const site = "00000000-0000-4000-8000-0000000000a1"; // mock site at IN_EXECUTION
     const post = async (path: string, body: unknown) => {
       const r = await fetch(`/api/v1${path}`, {
         method: "POST",
@@ -48,15 +48,17 @@ test("O&M workspace switcher, dashboard and full lifecycle chain", async ({ page
     ];
     const out: Record<string, number> = {};
     // Negative: skipping a stage is refused.
-    out.skip = (await post("/dashboard/om-workspace/transition",
-      { site_id: site, to_stage: "PAC", reason: "skip attempt", payload: { spare_status: "available" } })).status;
+    // The one lifecycle door; there is no parallel transition endpoint.
+    const door = `/dashboard/om-workspace/sites/${site}/lifecycle`;
+    out.skip = (await post(door,
+      { to_stage: "PAC", reason: "skip attempt", spare_status: "available" })).status;
     for (const [to, payload] of steps) {
-      out[to] = (await post("/dashboard/om-workspace/transition",
-        { site_id: site, to_stage: to, reason: `step to ${to}`, payload })).status;
+      out[to] = (await post(door,
+        { to_stage: to, reason: `step to ${to}`, ...payload })).status;
     }
     // Negative: no step exists after RETENTION.
-    out.afterEnd = (await post("/dashboard/om-workspace/transition",
-      { site_id: site, to_stage: "RETENTION", reason: "again", payload: {} })).status;
+    out.afterEnd = (await post(door,
+      { to_stage: "RETENTION", reason: "again" })).status;
     // QR check-in: refused without the token, accepted with it.
     out.checkinNoQr = (await post("/dashboard/om-workspace/checkin",
       { site_id: site, source: "mobile" })).status;
@@ -69,11 +71,11 @@ test("O&M workspace switcher, dashboard and full lifecycle chain", async ({ page
       { site_id: site, direction: "in", reason: "steering approved", payload: { decision: "approved" } })).status;
     return out;
   });
-  expect(result.skip).toBe(422);
+  expect(result.skip).toBe(409);
   for (const s of ["READINESS", "PAC", "HYPERCARE_DLP", "FAULT", "CUSTOMER_SITE", "FAC", "RETENTION"]) {
-    expect(result[s], s).toBe(200);
+    expect(result[s], s).toBe(201);
   }
-  expect(result.afterEnd).toBe(422);
+  expect(result.afterEnd).toBe(409);
   expect(result.checkinNoQr).toBe(422);
   expect(result.checkinQr).toBe(200);
   expect(result.escalateOut).toBe(200);

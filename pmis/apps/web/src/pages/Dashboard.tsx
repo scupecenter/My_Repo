@@ -98,7 +98,7 @@ import {
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { OmWorkspacePanel } from "@/components/OmWorkspacePanel";
-import { PERSPECTIVE_SURFACES, isWorkspaceKey, perspectiveTab } from "@/lib/workspace";
+import { PERSPECTIVE_SURFACES, isWorkspaceKey, perspectiveTab, perspectiveView } from "@/lib/workspace";
 import { LoadingSkeleton } from '@/components/States';
 import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
 import { Select } from '@/components/ui/Select';
@@ -160,7 +160,9 @@ export function Dashboard() {
     scenario: sp.get("scenario") ?? "",
     project_phase: sp.get("project_phase") ?? "",
     stream: sp.get("stream") ?? "",
-    view: tab === "pmo" ? (sp.get("view") ?? "") : tabView(tab),
+    // a workspace perspective scopes the figures by its workflow view
+    // (delivery=CW, om=OM) unless the person picked a view explicitly
+    view: sp.get("view") ?? (perspective ? perspectiveView(perspective) : tabView(tab)),
     // 0.15.45: the unified filter tree (screen `dashboard`) goes to every dashboard endpoint as `filter`
     filter: encodeFilter(decodeFilter(sp.get("adv"))),
   };
@@ -261,7 +263,9 @@ export function Dashboard() {
   useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
-    setParam({ tab: next });
+    // choosing a tab by hand leaves the workspace perspective: its chip,
+    // panel and view filter must not keep claiming the old scope
+    setParam({ tab: next, workspace: "", view: "" });
   };
   const activeFilters =
     ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view"].filter((k) =>

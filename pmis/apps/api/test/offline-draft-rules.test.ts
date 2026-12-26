@@ -22,12 +22,22 @@ describe('item 45 offline drafts', () => {
     expect(svc).toContain('kind_class');
   });
 
-  it('one lifecycle door: workspace transition delegates, no parallel logic', () => {
+  it('one lifecycle door: no parallel transition function or endpoint', () => {
     const sql = readFileSync(resolve(__dirname, '../../../db/sql/999749_om_workspace_mobile_qr.sql'), 'utf8');
-    const fn = sql.slice(sql.indexOf('om_workspace_transition('), sql.indexOf('-- Escalation'));
-    expect(fn).toContain('om_lifecycle_transition(p_site, p_to');
-    expect(fn).not.toContain('INSERT INTO public.om_site_lifecycle');
-    expect(fn).not.toContain('om_next_stage');
+    expect(sql).not.toContain('om_workspace_transition');
+    const ctrl = readFileSync(resolve(__dirname, '../src/om/om-workspace.controller.ts'), 'utf8');
+    expect(ctrl).not.toContain('om-workspace/transition');
+    expect(ctrl).toContain('om-workspace/sites/:site_id/lifecycle');
+    const svc = readFileSync(resolve(__dirname, '../src/om/om-workspace.service.ts'), 'utf8');
+    expect(svc).toContain('om_lifecycle_transition(');
+    expect(svc).toContain('om_emit(');
+  });
+
+  it('offline door: transient off-state is not ledgered, casts are guarded', () => {
+    const sql = readFileSync(resolve(__dirname, '../../../db/sql/999749_om_workspace_mobile_qr.sql'), 'utf8');
+    expect(sql).toContain("v_reason = 'offline_sync_off'");
+    expect(sql).toContain("'photo_too_large'");
+    expect(sql).not.toContain("nullif(p_payload ->> 'base_version', '')::integer");
   });
 
   it('stale base version conflicts', () => {

@@ -54,7 +54,8 @@ append-only events with audit rows.
   (only sites the caller may view), `om.*` settings visibility (admin: all
   with values; sites viewer: keys + enabled flag; external: none), Ask
   gate.
-- `POST /dashboard/om-workspace/transition`
+- `POST /dashboard/om-workspace/sites/{site_id}/lifecycle` — the one
+  lifecycle door (no parallel transition endpoint)
 - `POST /dashboard/om-workspace/escalate`
 - `POST /dashboard/om-workspace/checkin` — QR/mobile check-in; the QR
   token reference is never returned or stored in events/audit/Outbox.
@@ -77,5 +78,5 @@ functional loss and no duplicate table or migration number:
 `om_workspace_cfg()` is one normalised config over `om.workspace` and
 `om.workspace`; the most recently saved row decides `enabled`,
 so either Settings screen switches the whole workspace, and it ships OFF.
-`GET /dashboard/om-workspace` is one union read. Both lifecycle doors
-mirror into both lifecycle tables, so the stage is never split.
+`GET /dashboard/om-workspace` is one union read. The one lifecycle door
+writes the one lifecycle state, so the stage is never split.

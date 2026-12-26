@@ -517,7 +517,6 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.402 (0561): dashboard share links (apps/api: dashboard-shares.controller).
   ['get', '/dashboard/om-workspace'], // 999744-999746 O&M workspace (folded union)
   ['post', '/dashboard/om-workspace/sites/:site_id/lifecycle'],
-  ['post', '/dashboard/om-workspace/transition'],
   ['post', '/dashboard/om-workspace/escalate'],
   ['post', '/dashboard/om-workspace/checkin'],
   ['get', '/settings/om-workspace'],

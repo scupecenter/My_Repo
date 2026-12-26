@@ -40225,23 +40225,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dashboard/om-workspace/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** One O&M lifecycle step with stage gates (PAC spare, FAULT fault_ref, CUSTOMER_SITE Sub-WO, FAC evidence) */
-        post: operations["postOmWorkspaceTransition"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/dashboard/om-workspace/escalate": {
         parameters: {
             query?: never;
@@ -156063,37 +156046,6 @@ export interface operations {
                 };
                 content?: never;
             };
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postOmWorkspaceTransition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The updated lifecycle row. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

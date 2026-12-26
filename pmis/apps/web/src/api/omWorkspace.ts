@@ -6,7 +6,7 @@ export type OmFault = { id: string; [key: string]: unknown };
 
 /**
  * O&M workspace client (migrations 999744-999746; #4478/#4479 folded into
- * #4476). One GET /dashboard/om-workspace union read, both lifecycle doors,
+ * #4476). One GET /dashboard/om-workspace union read, the one lifecycle door,
  * escalation, QR check-in, settings, switcher over member projects, Site
  * Hub aggregate, mobile delta/acks, internal sharing and readiness gates.
  * Off by default; Ask can_execute is hard false.
@@ -59,7 +59,7 @@ export const useOmWorkspace = (enabled = true) =>
     retry: false,
   });
 
-/** POST one lifecycle step (999746 door); the server re-checks module, region, sequence and gates. */
+/** POST the one lifecycle step; the server re-checks module, region, sequence and gates. */
 export function useOmLifecycleTransition() {
   const qc = useQueryClient();
   return useMutation<OmLifecycleTransition, ApiError, { siteId: string; body: OmLifecycleTransitionInput }>({
@@ -70,22 +70,6 @@ export function useOmLifecycleTransition() {
     },
   });
 }
-
-export interface OmTransitionInput {
-  site_id: string;
-  to_stage: string;
-  reason: string;
-  payload?: Record<string, unknown>;
-}
-
-/** POST one lifecycle step (999749 door). */
-export const useOmTransition = () => {
-  const qc = useQueryClient();
-  return useMutation<Record<string, unknown>, ApiError, OmTransitionInput>({
-    mutationFn: (b) => api.post<Record<string, unknown>>("/dashboard/om-workspace/transition", { body: b }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["omWorkspace"] }),
-  });
-};
 
 export interface OmCheckinInput {
   site_id: string;

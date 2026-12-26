@@ -130,7 +130,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     count: shown.length,
     scrollRef,
     density: tbl.density,
-    enabled: !pageSize && !rowExpand,
+    enabled: !pageSize && !rowExpand && !engine.groupBy,
   });
   const visible = shown.slice(virt.start, virt.end);
   const totalFigures = totals ? engine.totals('sum') : {};
@@ -189,8 +189,15 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
           {visible.map((r, vi) => {
             const i = virt.start + vi;
             const id = rowId(r), on = id === activeId;
+            const grp = engine.groupBy ? engine.groups.find((g) => g.start === i) : undefined;
             return (
               <Fragment key={id}>
+              {grp && engine.groupBy && (
+                <div role="row" data-testid={`${testid}-group-${grp.value || 'blank'}`} data-group={grp.value}
+                  className="border-b border-line bg-card2 px-2 py-1 text-sm font-semibold">
+                  {engine.groupBy.label}: {grp.value || '—'} ({grp.count})
+                </div>
+              )}
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={sel ? engine.selected.has(id) : onOpen ? on : undefined} data-row-index={i} {...rowAttrs?.(r)}
                 onClick={onOpen ? () => onOpen(r) : undefined} onKeyDown={onOpen ? (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(r); } : undefined}
                 style={{ gridTemplateColumns: tracks(tbl.cols, sel), minWidth: totalWidth(tbl.cols, sel) }}

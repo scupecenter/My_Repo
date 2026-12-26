@@ -8,11 +8,11 @@ import {
   useOmRetentionDecide, useOmRetentionRequest, useOmWarrantyRoute,
 } from '@/api/omFac';
 import {
-  useOmCheckin, useOmEscalate, useOmMobileAck, useOmMobileDelta, useOmReadinessCreate,
-  useOmReadinessDecide, useOmShareCreate, useOmShares, useOmSiteHub, useOmTransition,
+  useOmCheckin, useOmEscalate, useOmLifecycleTransition, useOmMobileAck, useOmMobileDelta,
+  useOmReadinessCreate, useOmReadinessDecide, useOmShareCreate, useOmShares, useOmSiteHub,
   useOmWorkspace, useOmWorkspaceSwitch, useOmWorkspaces,
   type OmCheckinInput, type OmEscalateInput, type OmFault, type OmStage,
-  type OmTransitionInput, type OmWorkspaceProject, type OmWorkspaceView,
+  type OmWorkspaceProject, type OmWorkspaceView,
 } from '@/api/omWorkspace';
 
 /**
@@ -36,7 +36,7 @@ export function OmWorkspace() {
   const transitionTicket = useOmTicketTransition();
   const checkin = useOmCheckin();
   const escalate = useOmEscalate();
-  const transition = useOmTransition();
+  const transition = useOmLifecycleTransition();
   const period = useMemo(() => {
     const to = new Date();
     const from = new Date(to.getTime() - 30 * 24 * 3600 * 1000);
@@ -75,7 +75,7 @@ export function OmWorkspace() {
   const hubFaults: OmFault[] = siteHub.data?.open_faults ?? [];
   const checkinInput: OmCheckinInput = { site_id: siteId, source: 'web' };
   const escalateInput: OmEscalateInput = { site_id: siteId, direction: 'out', reason: 'O&M workspace escalation' };
-  const transitionInput: OmTransitionInput = { site_id: siteId, to_stage: stage, reason: 'O&M workspace transition' };
+  const transitionInput = { siteId, body: { to_stage: stage, reason: 'O&M workspace transition' } };
   return (
     <div>
       <PageHeader title="O&M workspace" />

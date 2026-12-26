@@ -285,35 +285,9 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- write doors
--- One lifecycle step at a time, with the stage gates. A FAULT step also
--- emits the corrective-work draft request through the Outbox (the existing
--- corrective_work_orders register stays the only work-order surface; this
--- door never approves anything).
-CREATE OR REPLACE FUNCTION public.om_workspace_transition(
-  p_site uuid, p_to text, p_payload jsonb, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE
-  payload jsonb := coalesce(p_payload, '{}'::jsonb);
-  r jsonb;
-BEGIN
-  -- ONE lifecycle: this endpoint is a thin alias of the single door
-  -- om_lifecycle_transition (999746) -- same permission (owning register
-  -- module), same sequential gates, same event/audit/CWO draft. No parallel
-  -- lifecycle logic lives here; only the Outbox emit is added.
-  PERFORM public.om_require_enabled();
-  r := public.om_lifecycle_transition(p_site, p_to, payload - 'qr_token', p_reason);
-  PERFORM public.om_emit('lifecycle_' || lower(p_to), p_site,
-    jsonb_build_object('stage', p_to, 'project_id', r -> 'project_id',
-                       'occurrence_key', r ->> 'version'));
-  IF p_to = 'FAULT' THEN
-    PERFORM public.om_emit('fault_corrective_draft', p_site,
-      jsonb_build_object('fault_ref', r ->> 'fault_ref', 'project_id', r -> 'project_id',
-                         'register_key', 'corrective_work_orders',
-                         'occurrence_key', r ->> 'fault_ref'));
-  END IF;
-  RETURN r;
-END $$;
-
+-- The one lifecycle door is om_lifecycle_transition (999746); there is no
+-- parallel transition function here. Its Outbox emit rides the API service
+-- on that sole door.
 -- Escalation to steering/authority, and the authority answer back
 -- (bidirectional control): direction 'out' needs sites edit, direction
 -- 'in' (the steering decision) needs sites approve or System Admin.
@@ -412,7 +386,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'om_workspace_cfg()', 'om_actor_external()', 'om_actor_can(uuid, text)',
     'om_require_enabled()', 'om_emit(text, uuid, jsonb)', 'om_next_stage(text)',
-    'om_workspace_json()', 'om_workspace_transition(uuid, text, jsonb, text)',
+    'om_workspace_json()',
     'om_workspace_escalate(uuid, text, uuid, jsonb, text)',
     'om_field_checkin(uuid, text, numeric, numeric, text, text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
@@ -477,11 +451,17 @@ BEGIN
       FROM public.settings WHERE key = 'mobile.offline_sync';
     IF NOT coalesce(v_enabled, false) THEN
       v_state := 'attention'; v_reason := 'offline_sync_off';
+    ELSIF p_kind = 'photo_draft'
+          AND (CASE WHEN p_payload ->> 'photo_bytes' ~ '^[0-9]{1,12}$' THEN (p_payload ->> 'photo_bytes')::bigint ELSE 0 END) >
+              coalesce((SELECT (value ->> 'max_photo_bytes')::bigint FROM public.settings
+                         WHERE key = 'mobile.offline_sync'), 2097152) THEN
+      v_state := 'attention'; v_reason := 'photo_too_large';
     ELSE
       v_key := 'form.offline.' || p_kind || '.' ||
                left(regexp_replace(coalesce(p_payload ->> 'record_id', p_payload ->> 'site_id', p_client_action_id),
                                    '[^A-Za-z0-9_.-]', '-', 'g'), 160);
-      v_base := nullif(p_payload ->> 'base_version', '')::integer;
+      v_base := CASE WHEN p_payload ->> 'base_version' ~ '^-?[0-9]{1,9}$'
+                     THEN (p_payload ->> 'base_version')::integer END;
       SELECT version INTO v_cur FROM public.user_drafts WHERE user_id = v_actor AND draft_key = v_key;
       IF v_cur IS NOT NULL AND v_base IS NOT NULL AND v_base <> v_cur THEN
         v_state := 'attention'; v_reason := 'conflict';
@@ -509,6 +489,14 @@ BEGIN
     v_state := 'done'; v_reason := NULL;
   ELSE
     v_state := 'attention'; v_reason := 'unknown_kind';
+  END IF;
+  IF v_reason = 'offline_sync_off' THEN
+    -- Transient refusal: no ledger row, so the same queued action can be
+    -- resent unchanged once an admin enables offline sync. (A ledgered
+    -- replay would answer attention forever.)
+    PERFORM public.log_audit_write('connect_mobile_sync_action', 'connect_mobile_sync_action', p_client_action_id, NULL,
+      jsonb_build_object('kind', p_kind, 'state', v_state, 'reason', v_reason), NULL);
+    RETURN jsonb_build_object('id', p_client_action_id, 'kind', p_kind, 'state', v_state, 'reason', v_reason, 'replayed', false);
   END IF;
   INSERT INTO public.connect_mobile_sync_actions (user_id, client_action_id, kind, group_id, state, reason, payload)
   VALUES (v_actor, p_client_action_id, p_kind, left(p_group_id, 128), v_state, v_reason, coalesce(p_payload, '{}'::jsonb))
