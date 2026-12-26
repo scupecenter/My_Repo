@@ -3,7 +3,8 @@ import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { callEmbeddings, callModel, checkAiEndpoint, guardedLookup, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
+import { callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
+import { resolvePinnedUrl } from '../src/integrations/pinned-https';
 import { q } from './calc-helpers';
 import { beginAs, delegate, startApp } from './helpers';
 import { G } from './reg-helpers';
@@ -258,10 +259,38 @@ describe('clear key and audited connection test (9981)', () => {
     expect((await put(admin, { ...CFG, reason: REASON }, etag(after))).status).toBe(200);
   });
 
-  it('the connection resolves the name itself and refuses an address the rule forbids (no rebinding between check and call)', async () => {
-    const lookupFor = (kind: 'local' | 'external', host: string) => new Promise<unknown>((resolve) => guardedLookup(kind)(host, { all: true }, (err, addr) => resolve(err ? err.message : addr)));
-    expect(await lookupFor('external', 'localhost')).toBe('address not allowed');
-    expect(await lookupFor('local', 'localhost')).toEqual(expect.arrayContaining([expect.objectContaining({ address: expect.stringMatching(/^(127\.0\.0\.1|::1)$/) })]));
+  it('the endpoint is resolved once and pinned: every answer must satisfy the kind rule (no rebinding between check and call)', async () => {
+    // External rule (https + public): localhost and a private literal never pin.
+    await expect(resolvePinnedUrl('https://localhost/v1', { schemes: ['https'], address: 'public' })).resolves.toEqual({ error: 'address not allowed' });
+    await expect(resolvePinnedUrl('https://127.0.0.1/v1', { schemes: ['https'], address: 'public' })).resolves.toEqual({ error: 'address not allowed' });
+    await expect(resolvePinnedUrl('http://api.example.com/v1', { schemes: ['https'], address: 'public' })).resolves.toEqual({ error: 'https only' });
+    // Local rule (http/https + private only): localhost pins to loopback answers, a public literal is refused.
+    const local = await resolvePinnedUrl('http://localhost:11434/v1', { schemes: ['http', 'https'], address: 'private' });
+    expect('target' in local && local.target.addresses.length).toBeGreaterThan(0);
+    if ('target' in local) for (const a of local.target.addresses) expect(a.address).toMatch(/^(127\.0\.0\.1|::1)$/);
+    await expect(resolvePinnedUrl('http://8.8.8.8/v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'not a private address' });
+    await expect(resolvePinnedUrl('file:///v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'http or https only' });
+    await expect(resolvePinnedUrl('http://user:pass@127.0.0.1/v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'no credentials in the URL' });
+  });
+
+  it('bounded retry: transient statuses retry inside the budget, refusals and streamed tokens never do', async () => {
+    const noSleep = async () => undefined;
+    let n = 0;
+    const ok = await withAiRetry(10_000, async () => { n += 1; if (n < 3) throw new AiHttpError(503); return 'done'; }, { sleep: noSleep, random: () => 0 });
+    expect(ok).toEqual({ value: 'done', attempts: 3 });
+    // A redirect or another 4xx is a refusal, not a transient failure: one attempt only.
+    let m = 0;
+    await expect(withAiRetry(10_000, async () => { m += 1; throw new AiHttpError(302); }, { sleep: noSleep })).rejects.toThrow('http 302');
+    expect(m).toBe(1);
+    // Once a token streamed, a later failure never re-sends (no second billed generation).
+    let k = 0;
+    await expect(withAiRetry(10_000, async () => { k += 1; throw new AiHttpError(503); }, { sleep: noSleep, emitted: () => true })).rejects.toThrow('http 503');
+    expect(k).toBe(1);
+    // Exhaustion reports the attempt count for the audit trace; the error carries no key or body.
+    const err = await withAiRetry(10_000, async () => { throw new AiHttpError(429, 10); }, { sleep: noSleep }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiHttpError);
+    expect((err as AiHttpError).attempts).toBe(3);
+    expect((err as Error).message).toBe('http 429');
   });
 });
 
