@@ -24518,7 +24518,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704) */
+        /**
+         * Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+         * @description Contact details and switches come from support.* settings only; can_open_ticket reflects this caller.
+         */
         get: operations["getSupportCentreConfig"];
         put?: never;
         post?: never;
@@ -24535,9 +24538,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704) */
+        /**
+         * Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+         * @description System Admin only. The webhook secret is never returned, only webhook_secret_set.
+         */
         get: operations["getSupportCentreSettings"];
-        /** Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704) */
+        /**
+         * Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+         * @description Writes each support.* key through the one settings-engine door; the webhook secret is sealed in the Secret Vault. Reason, step-up and audit required.
+         */
         put: operations["setSupportCentreSettings"];
         post?: never;
         delete?: never;
@@ -24555,7 +24564,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704) */
+        /**
+         * Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+         * @description Returns the diagnostics bundle secret-redacted, exactly as it would be attached to a ticket.
+         */
         post: operations["previewSupportDiagnostics"];
         delete?: never;
         options?: never;
@@ -24570,10 +24582,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tickets visible to the caller (own, or all for a System Admin) (0.15.9704) */
+        /**
+         * Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+         * @description A caller sees own tickets; a System Admin sees all.
+         */
         get: operations["listSupportTickets"];
         put?: never;
-        /** Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704) */
+        /**
+         * Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+         * @description Ticketing must be on and the caller role authorized, 403 otherwise. The ticket starts as a draft.
+         */
         post: operations["createSupportTicket"];
         delete?: never;
         options?: never;
@@ -24588,7 +24606,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One ticket with attachments and deliveries (0.15.9704) */
+        /**
+         * One ticket with attachments and deliveries (0.15.9704)
+         * @description Returns one ticket with its attachments and deliveries.
+         */
         get: operations["getSupportTicket"];
         put?: never;
         post?: never;
@@ -24607,7 +24628,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Attach a type/size/virus-scanned file to a draft ticket (0.15.9704) */
+        /**
+         * Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+         * @description The file is type/size checked and virus-scanned before it is stored on the draft ticket.
+         */
         post: operations["attachSupportTicket"];
         delete?: never;
         options?: never;
@@ -24624,7 +24648,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704) */
+        /**
+         * Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+         * @description Delivery follows the ticket mode (email, webhook, air-gapped file or multi); failures record DLQ state and keep the file fallback.
+         */
         post: operations["sendSupportTicket"];
         delete?: never;
         options?: never;
@@ -24641,7 +24668,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704) */
+        /**
+         * Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+         * @description Allowed moves follow draft, sent, acknowledged, in_progress, resolved, closed.
+         */
         post: operations["transitionSupportTicket"];
         delete?: never;
         options?: never;
@@ -24656,7 +24686,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download one air-gapped ticket file (the delivery fallback) (0.15.9704) */
+        /**
+         * Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+         * @description Returns the air-gapped ticket file used as the delivery fallback.
+         */
         get: operations["downloadSupportTicketFile"];
         put?: never;
         post?: never;
