@@ -279,3 +279,134 @@ describe('public share links (999686, item 179)', () => {
     }
   });
 });
+
+describe('customer/regulator portal links (999989, item 24): DB isolation and leak checks', () => {
+  const setShare = async (key: string, value: string) =>
+    db.query(`UPDATE settings SET value = $2::jsonb WHERE key = $1`, [key, value]);
+
+  it('portal link is bound to one project/party, prices/contacts forced off, passcode mandatory, no cross-project leak', async () => {
+    const api = await person();
+    const suffix = `${Date.now()}`;
+    const projA = (await db.query(
+      `INSERT INTO projects (code, name_en, status) VALUES ($1, $2, 'active') RETURNING id`,
+      [`PORTAL-A-${suffix}`, `Portal Alpha ${suffix}`])).rows[0].id as string;
+    const projB = (await db.query(
+      `INSERT INTO projects (code, name_en, status) VALUES ($1, $2, 'active') RETURNING id`,
+      [`PORTAL-B-${suffix}`, `Portal Beta ${suffix}`])).rows[0].id as string;
+    const party = (await db.query(
+      `INSERT INTO external_parties (name, type) VALUES ($1, 'other') RETURNING id`,
+      [`Portal Party ${suffix}`])).rows[0].id as string;
+
+    // OFF by default per audience: creation is refused before any snapshot.
+    const off = await api.call('post', '/dashboard/share-links', {
+      params: {}, reason: 'customer portal', is_public: true, target_kind: 'dashboard', days: 7,
+      audience: 'customer', project_id: projA, external_party_id: party, passcode: 'portal-pass',
+    });
+    expect(off.status).toBe(403);
+
+    await setShare('share_links.public_enabled', 'true');
+    await setShare('share_links.customer_portal_enabled', 'true');
+    // Even with the admin allow switches ON, a portal link must force them off.
+    await setShare('share_links.allow_prices', 'true');
+    await setShare('share_links.allow_contacts', 'true');
+    try {
+      // Passcode is mandatory for a portal link.
+      const noPass = await api.call('post', '/dashboard/share-links', {
+        params: {}, reason: 'customer portal', is_public: true, target_kind: 'dashboard', days: 7,
+        audience: 'customer', project_id: projA, external_party_id: party,
+      });
+      expect(noPass.status).toBe(422);
+
+      const res = await api.call('post', '/dashboard/share-links', {
+        params: {}, reason: 'customer portal', is_public: true, target_kind: 'dashboard', days: 7,
+        audience: 'customer', project_id: projA, external_party_id: party, passcode: 'portal-pass',
+        allow_prices: true, allow_contacts: true,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.audience).toBe('customer');
+      expect(res.body.external_party_id).toBe(party);
+      expect(res.body.allow_prices).toBe(false);
+      expect(res.body.allow_contacts).toBe(false);
+      expect(res.body.portal_scope).toMatchObject({
+        audience: 'customer', project_id: projA, external_party_id: party, read_only: true,
+      });
+      const token = res.body.token as string;
+
+      const row = await db.query(
+        `SELECT allow_prices, allow_contacts, sensitive, portal_scope, snapshot, passcode_hash
+           FROM dashboard_share_links WHERE id = $1`, [res.body.id]);
+      expect(row.rows[0].allow_prices).toBe(false);
+      expect(row.rows[0].allow_contacts).toBe(false);
+      expect(row.rows[0].sensitive).toBe(true);
+      expect(row.rows[0].portal_scope.project_id).toBe(projA);
+      expect(row.rows[0].snapshot.project.id).toBe(projA);
+      expect(row.rows[0].snapshot.external_party.id).toBe(party);
+      expect(JSON.stringify(row.rows[0].snapshot)).not.toMatch(/price|cost|contact|email|phone/i);
+      expect(row.rows[0].passcode_hash).toMatch(/^scrypt\$/);
+
+      // Audit reports the enforced flags, not the raw request.
+      const audit = await db.query(
+        `SELECT after FROM audit_log WHERE entity_type = 'dashboard_share_link' AND entity_id = $1
+          AND action = 'dashboard_share_created'`, [res.body.id]);
+      expect(audit.rows[0].after.allow_prices).toBe(false);
+      expect(audit.rows[0].after.allow_contacts).toBe(false);
+      expect(audit.rows[0].after.portal_scope.project_id).toBe(projA);
+
+      // No passcode / wrong passcode: nothing leaks. Correct passcode: only project A.
+      expect((await request(app.getHttpServer()).get(`/api/v1/public/share/${token}`)).status).toBe(401);
+      expect((await request(app.getHttpServer()).post(`/api/v1/public/share/${token}`).send({ passcode: 'wrong' })).status).toBe(401);
+      const open = await request(app.getHttpServer()).post(`/api/v1/public/share/${token}`).send({ passcode: 'portal-pass' });
+      expect(open.status).toBe(200);
+      expect(open.text).toContain(`PORTAL-A-${suffix}`);
+      expect(open.text).not.toContain(`PORTAL-B-${suffix}`);
+      expect(open.text).not.toContain(token);
+
+      // A swapped project in the URL never crosses to the other project.
+      const swapped = await request(app.getHttpServer())
+        .get(`/api/v1/public/share/${token}?project_id=${projB}`);
+      expect(swapped.status).toBe(404);
+      expect(swapped.text).not.toContain(`PORTAL-B-${suffix}`);
+
+      // Direct row tampering is forced back by the guard trigger: flags off,
+      // canonical scope restored; a swapped snapshot is rejected outright.
+      await db.query(
+        `UPDATE dashboard_share_links SET allow_prices = true, allow_contacts = true,
+           portal_scope = $2::jsonb WHERE id = $1`,
+        [res.body.id, JSON.stringify({ audience: 'customer', project_id: projB, external_party_id: party, read_only: true })]);
+      const after = await db.query(
+        'SELECT allow_prices, allow_contacts, portal_scope FROM dashboard_share_links WHERE id = $1', [res.body.id]);
+      expect(after.rows[0].allow_prices).toBe(false);
+      expect(after.rows[0].allow_contacts).toBe(false);
+      expect(after.rows[0].portal_scope.project_id).toBe(projA);
+      await expect(db.query(
+        `UPDATE dashboard_share_links
+            SET snapshot = jsonb_set(snapshot, '{project,id}', to_jsonb($2::text)) WHERE id = $1`,
+        [res.body.id, projB])).rejects.toThrow();
+
+      // Switching the audience off stops the existing link at once.
+      await setShare('share_links.customer_portal_enabled', 'false');
+      try {
+        const stopped = await request(app.getHttpServer())
+          .post(`/api/v1/public/share/${token}`).send({ passcode: 'portal-pass' });
+        expect(stopped.status).toBe(403);
+        expect(stopped.text).not.toContain(`PORTAL-A-${suffix}`);
+      } finally {
+        await setShare('share_links.customer_portal_enabled', 'true');
+      }
+
+      // Grants: no PUBLIC execute on the new doors.
+      const grants = await db.query(
+        `SELECT p.proname, has_function_privilege('public', p.oid, 'EXECUTE') AS pub
+           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+          WHERE n.nspname = 'public'
+            AND p.proname IN ('dashboard_share_portal_guard', 'dashboard_share_portal_snapshot')`);
+      expect(grants.rows).toHaveLength(2);
+      expect(grants.rows.every((g: { pub: boolean }) => g.pub === false)).toBe(true);
+    } finally {
+      await setShare('share_links.allow_prices', 'false');
+      await setShare('share_links.allow_contacts', 'false');
+      await setShare('share_links.customer_portal_enabled', 'false');
+      await setShare('share_links.public_enabled', 'false');
+    }
+  });
+});

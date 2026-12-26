@@ -7,6 +7,8 @@ export type DashboardShareLink = S['DashboardShareLink'];
 export type DashboardShareResolve = S['DashboardShareResolve'];
 export type ShareLinkSettings = S['ShareLinkSettings'];
 export type ShareTargetKind = 'dashboard' | 'report' | 'report_pack' | 'board_pack';
+/** 999989 (item 24): portal audience bound to one project + one external party. */
+export type ShareAudience = 'internal' | 'customer' | 'regulator';
 
 export interface ShareCreateBody {
   label?: string;
@@ -23,6 +25,8 @@ export interface ShareCreateBody {
   rate_limit_per_min?: number;
   allow_contacts?: boolean;
   allow_prices?: boolean;
+  audience?: ShareAudience;
+  external_party_id?: string;
   report_params?: { region_id?: number; from?: string; to?: string; company_id?: string; group_by?: string };
 }
 

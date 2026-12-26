@@ -53961,6 +53961,8 @@ paths:
                 rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
                 allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
                 allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                audience: { type: string, enum: [internal, customer, regulator], description: '999989 customer/regulator portal audience (item 24); portal links bind one project and one external party, prices/contacts always hidden, passcode mandatory, off by default per audience.' }
+                external_party_id: { type: string, format: uuid, description: '999989 external party a portal link is bound to.' }
                 report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
@@ -99692,6 +99694,16 @@ components:
               planned_pct: { type: [number, 'null'] }
               forecast_date: { type: [string, 'null'], format: date, description: '0.15.269 (migration 0545): the forecast completion date of the row; null when it cannot be forecast.' }
               activities: { type: object, additionalProperties: { type: number }, description: 'Activity code to progress %.' }
+    DashboardSharePortalScope:
+      type: object
+      description: '999989 canonical customer/regulator portal scope bound on the link row; empty object for internal links. No other keys ever ride it.'
+      additionalProperties: false
+      properties:
+        audience: { type: string, enum: [customer, regulator] }
+        project_id: { type: string, format: uuid }
+        external_party_id: { type: string, format: uuid }
+        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
+        read_only: { type: boolean }
     DashboardShareLink:
       type: object
       description: '0.15.402 (0561). A durable, revocable link to a read-only dashboard view. The link is only an envelope for the dashboard query: opening it needs a session and the data is the normal GET /dashboard of the opener (their own role and region visibility). Every create, open and revoke is audited.'
@@ -99720,6 +99732,9 @@ components:
         has_passcode: { type: boolean }
         snapshot_as_of: { type: [string, 'null'], format: date-time }
         state: { type: string, enum: [active, expired, revoked, exhausted] }
+        audience: { type: string, enum: [internal, customer, regulator] }
+        external_party_id: { type: [string, 'null'], format: uuid }
+        portal_scope: { $ref: '#/components/schemas/DashboardSharePortalScope' }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -99730,6 +99745,13 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
+        target_id: { type: [string, 'null'] }
+        project_id: { type: [string, 'null'], format: uuid }
+        is_public: { type: boolean }
+        audience: { type: string, enum: [internal, customer, regulator], description: '999989 portal audience bound on the link (internal for ordinary links).' }
+        external_party_id: { type: [string, 'null'], format: uuid, description: '999989 external party a portal link is bound to; null for internal links.' }
+        portal_scope: { $ref: '#/components/schemas/DashboardSharePortalScope' }
     ShareLinkSettings:
       type: object
       description: '0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more.'
@@ -99744,6 +99766,8 @@ components:
         passcode_required_sensitive: { type: boolean }
         rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
         expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        customer_portal_enabled: { type: boolean }
+        regulator_portal_enabled: { type: boolean }
         version: { type: integer }
         can_edit: { type: boolean }
     ShareLinkSettingsInput:
@@ -99759,6 +99783,8 @@ components:
         passcode_required_sensitive: { type: boolean }
         rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
         expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        customer_portal_enabled: { type: boolean }
+        regulator_portal_enabled: { type: boolean }
         reason: { type: string }
     ProjectStatusSnapshot:
       type: object

@@ -17756,7 +17756,16 @@
     "kill_on": "Turn kill switch on",
     "kill_off": "Turn kill switch off",
     "kill_active": "Kill switch is on: every public link is refused.",
-    "settings_failed": "The share-link settings could not be saved."
+    "settings_failed": "The share-link settings could not be saved.",
+    "audience": "Audience",
+    "audience_internal": "Internal / public",
+    "audience_customer": "Customer portal",
+    "audience_regulator": "Regulator portal",
+    "portal_hint": "A portal link is read-only for one project and one external party. Prices and contacts are always hidden and a passcode is required.",
+    "portal_project": "Project ID",
+    "portal_party": "External party ID",
+    "customer_portal": "Enable customer portal links",
+    "regulator_portal": "Enable regulator portal links"
   },
   "contractorMerge": {
     "title": "Merge duplicate contractors",

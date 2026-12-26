@@ -80300,6 +80300,18 @@ export interface components {
             }[];
         };
         /** @description 0.15.402 (0561). A durable, revocable link to a read-only dashboard view. The link is only an envelope for the dashboard query: opening it needs a session and the data is the normal GET /dashboard of the opener (their own role and region visibility). Every create, open and revoke is audited. */
+        /** @description 999989 canonical customer/regulator portal scope bound on the link row; empty object for internal links. No other keys ever ride it. */
+        DashboardSharePortalScope: {
+            /** @enum {string} */
+            audience?: "customer" | "regulator";
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            external_party_id?: string;
+            /** @enum {string} */
+            target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
+            read_only?: boolean;
+        };
         DashboardShareLink: {
             /** Format: uuid */
             id: string;
@@ -80335,6 +80347,11 @@ export interface components {
             snapshot_as_of?: string | null;
             /** @enum {string} */
             state?: "active" | "expired" | "revoked" | "exhausted";
+            /** @enum {string} */
+            audience?: "internal" | "customer" | "regulator";
+            /** Format: uuid */
+            external_party_id?: string | null;
+            portal_scope?: components["schemas"]["DashboardSharePortalScope"];
         };
         /** @description 0.15.402. The envelope of an opened share link; the web renders the dashboard with these params. */
         DashboardShareResolve: {
@@ -80346,6 +80363,20 @@ export interface components {
             expires_at?: string | null;
             /** @description Display name of the creator. */
             created_by?: string;
+            /** @enum {string} */
+            target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
+            target_id?: string | null;
+            /** Format: uuid */
+            project_id?: string | null;
+            is_public?: boolean;
+            /**
+             * @description 999989 portal audience bound on the link (internal for ordinary links).
+             * @enum {string}
+             */
+            audience?: "internal" | "customer" | "regulator";
+            /** Format: uuid */
+            external_party_id?: string | null;
+            portal_scope?: components["schemas"]["DashboardSharePortalScope"];
         };
         /** @description 0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more. */
         ShareLinkSettings: {
@@ -80358,6 +80389,8 @@ export interface components {
             passcode_required_sensitive: boolean;
             rate_limit_per_min: number;
             expiry_warning_days: number;
+            customer_portal_enabled: boolean;
+            regulator_portal_enabled: boolean;
             version: number;
             can_edit: boolean;
         };
@@ -80371,6 +80404,8 @@ export interface components {
             passcode_required_sensitive: boolean;
             rate_limit_per_min: number;
             expiry_warning_days: number;
+            customer_portal_enabled: boolean;
+            regulator_portal_enabled: boolean;
             reason: string;
         };
         ProjectStatusSnapshot: {

@@ -34,6 +34,8 @@ const createBody = z
     rate_limit_per_min: z.number().int().min(1).max(600).optional(),
     allow_contacts: z.boolean().optional(),
     allow_prices: z.boolean().optional(),
+    audience: z.enum(['internal', 'customer', 'regulator']).optional(),
+    external_party_id: z.string().uuid().optional(),
     report_params: z
       .object({
         region_id: z.number().int().min(1).max(99).optional(),
@@ -58,6 +60,8 @@ const settingsBody = z
     passcode_required_sensitive: z.boolean(),
     rate_limit_per_min: z.number().int().min(1).max(600),
     expiry_warning_days: z.number().int().min(0).max(30),
+    customer_portal_enabled: z.boolean().optional(),
+    regulator_portal_enabled: z.boolean().optional(),
     reason: z.string().trim().min(3).max(1000),
   })
   .strict();
@@ -152,7 +156,9 @@ export class DashboardSharesService {
   async create(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(createBody, raw);
     const kind = b.target_kind ?? 'dashboard';
-    const isPublic = b.is_public === true;
+    const audience = b.audience ?? 'internal';
+    const isPortal = audience !== 'internal';
+    const isPublic = b.is_public === true || isPortal;
     // a share link is a link that is handed on: the admin lock "block public sharing" stops it
     await this.locks.assertSharingAllowed();
     const params: Record<string, string> = {};
@@ -165,10 +171,10 @@ export class DashboardSharesService {
       throw problems.validation([{ path: '/params', code: 'required', message: 'The dashboard query parameters are required.' }]);
 
     const cfg = isPublic ? await this.settings() : null;
-    const allowContacts = b.allow_contacts === true && cfg?.allow_contacts === true;
-    const allowPrices = b.allow_prices === true && cfg?.allow_prices === true;
+    const allowContacts = !isPortal && b.allow_contacts === true && cfg?.allow_contacts === true;
+    const allowPrices = !isPortal && b.allow_prices === true && cfg?.allow_prices === true;
     const sensitive =
-      b.sensitive === true || allowPrices || (kind === 'board_pack') || (kind === 'report' && SENSITIVE_REPORTS.has(b.target_id ?? ''));
+      isPortal || b.sensitive === true || allowPrices || (kind === 'board_pack') || (kind === 'report' && SENSITIVE_REPORTS.has(b.target_id ?? ''));
 
     if (isPublic) {
       // Refuse before taking any snapshot: a disabled/killed public surface or a
@@ -179,6 +185,16 @@ export class DashboardSharesService {
       const allowed = Array.isArray(cfg?.allowed_targets) ? (cfg.allowed_targets as unknown[]) : [];
       if (!allowed.includes(kind))
         throw problems.forbidden('action_forbidden', 'This target kind is not allowed for public share links by an admin.');
+      if (isPortal) {
+        if (cfg?.[`${audience}_portal_enabled`] !== true)
+          throw problems.forbidden('action_forbidden', `The ${audience} portal is switched off (Settings > Dashboard > Share links).`);
+        if (!b.project_id || !b.external_party_id)
+          throw problems.validation([{ path: '/project_id', code: 'required', message: 'A portal link binds one project and one external party.' }]);
+        if (!b.passcode)
+          throw problems.validation([{ path: '/passcode', code: 'required', message: 'A portal link requires a passcode.' }]);
+        if (kind !== 'dashboard')
+          throw problems.validation([{ path: '/target_kind', code: 'invalid', message: 'A portal link serves its bound project snapshot (target_kind dashboard).' }]);
+      }
       if (sensitive && cfg?.passcode_required_sensitive !== false && !b.passcode)
         throw problems.validation([{ path: '/passcode', code: 'required', message: 'A sensitive public target requires a passcode.' }]);
     }
@@ -189,7 +205,13 @@ export class DashboardSharesService {
       // The snapshot is taken NOW under the creator's own grants; the public
       // door later serves only this scrubbed copy, never a live query.
       let rawSnapshot: unknown;
-      if (kind === 'dashboard') {
+      if (isPortal) {
+        // Item 24: a portal link serves ONLY its bound project/party summary,
+        // never a portfolio dashboard/report snapshot (scope by construction).
+        rawSnapshot = await this.door(
+          Prisma.sql`SELECT dashboard_share_portal_snapshot(${b.project_id}::uuid, ${b.external_party_id}::uuid, ${audience}::text) AS r`,
+        );
+      } else if (kind === 'dashboard') {
         rawSnapshot = await this.dashboard.get(auth, params);
       } else if (kind === 'report' || kind === 'board_pack') {
         const key = kind === 'board_pack' ? 'board_pack' : (b.target_id ?? '');
@@ -221,6 +243,8 @@ export class DashboardSharesService {
       rate_limit_per_min: b.rate_limit_per_min ?? null,
       allow_contacts: allowContacts,
       allow_prices: allowPrices,
+      audience,
+      external_party_id: isPortal ? (b.external_party_id ?? null) : null,
     };
     const r = await this.door(
       Prisma.sql`SELECT dashboard_share_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`,
@@ -275,18 +299,24 @@ export class DashboardSharesService {
   ): Promise<Json> {
     const peek = await this.publicCheck(token, meta, expect, false);
     if (peek.status !== 'ok') return peek;
-    if (peek.has_passcode === true && !verifySharePasscode(passcode ?? '', peek.passcode_hash as string)) {
+    const peekPortal = peek.audience === 'customer' || peek.audience === 'regulator';
+    // A portal link always requires its passcode, even if a stored row somehow lost the hash.
+    if ((peek.has_passcode === true || peekPortal) && !verifySharePasscode(passcode ?? '', peek.passcode_hash as string)) {
       return { status: 'passcode_required', label: peek.label, target_kind: peek.target_kind, expires_at: peek.expires_at };
     }
     const opened = await this.publicCheck(token, meta, expect, true);
     if (opened.status !== 'ok') return opened;
     const { passcode_hash: _ph, ...rest } = opened;
+    // Defense in depth: a portal audience never serves prices/contacts, whatever
+    // allow_* a stored row claims; the scrub and the returned flags are forced.
+    const isPortal = opened.audience === 'customer' || opened.audience === 'regulator';
+    const allowContacts = !isPortal && opened.allow_contacts === true;
+    const allowPrices = !isPortal && opened.allow_prices === true;
     return {
       ...rest,
-      snapshot: scrubShareSnapshotObject(opened.snapshot, {
-        allowContacts: opened.allow_contacts === true,
-        allowPrices: opened.allow_prices === true,
-      }),
+      allow_contacts: allowContacts,
+      allow_prices: allowPrices,
+      snapshot: scrubShareSnapshotObject(opened.snapshot, { allowContacts, allowPrices }),
     };
   }
 }
