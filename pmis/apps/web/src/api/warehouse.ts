@@ -30,7 +30,7 @@ export type MaterialsFlow = components['schemas']['MaterialsFlow'];
 export const useMaterialsFlow = () => useQuery({ queryKey: ['wh-materials-flow'], staleTime: 15_000, queryFn: () => api.get<MaterialsFlow | null>('/warehouse/materials-flow') });
 /** GET /warehouse/spare-parts/reconciliation (999730): spare items only, contract allocation + reorder + issued - installed - returned. */
 export type SparePartsReconciliation = components['schemas']['SparePartsReconciliation'];
-export const useSparePartsReconciliation = () => useQuery({ queryKey: ['wh-spare-reconciliation'], staleTime: 15_000, queryFn: () => api.get<SparePartsReconciliation | null>('/warehouse/spare-parts/reconciliation') });
+const useSparePartsReconciliation = () => useQuery({ queryKey: ['wh-spare-reconciliation'], staleTime: 15_000, queryFn: () => api.get<SparePartsReconciliation | null>('/warehouse/spare-parts/reconciliation') });
 // Migration 0053 (P7): the TE dispatch of the sites (D6) and the owner data still missing (Q107).
 export const useDispatchList = (need_status: string) =>
   useQuery({ queryKey: ['wh-dispatch', need_status], queryFn: () => api.get<Page<SiteDispatch>>('/warehouse/dispatch-status', { query: { ...(need_status ? { need_status } : {}), limit: 200 } }) });
@@ -134,7 +134,7 @@ export function useCreateMovement() {
 }
 
 /** 999730: contractual spare parts and material reconciliation in the one Warehouse. */
-export type SpareAllocation = {
+type SpareAllocation = {
   id: string; item_id: string; item_code: string; item_name: string;
   part_number: string | null; criticality: string | null; unit: string | null;
   contract_id: string | null; site_id: string | null; project_id: string | null;
@@ -143,8 +143,8 @@ export type SpareAllocation = {
   returned_qty: number; damaged_qty: number; remaining_qty: number;
   available_qty: number; low_stock: boolean; status: string; version: number;
 };
-export type SpareAllocations = { enabled: boolean; items: SpareAllocation[]; total: number };
-export type MaterialReconciliationRow = {
+type SpareAllocations = { enabled: boolean; items: SpareAllocation[]; total: number };
+type MaterialReconciliationRow = {
   item_id: string; item_code: string; name: string; name_ar: string | null;
   unit: string | null; is_spare: boolean; boq_qty: number; ordered_qty: number;
   received_qty: number; issued_qty: number; returned_qty: number;
@@ -152,7 +152,7 @@ export type MaterialReconciliationRow = {
   on_hand_qty: number; spare_allocated_qty: number; spare_remaining_qty: number;
   variance_qty: number; flags: string[];
 };
-export type MaterialReconciliation = {
+type MaterialReconciliation = {
   enabled: boolean; id?: string; status?: string;
   rows: MaterialReconciliationRow[];
   totals: Record<string, number>;
