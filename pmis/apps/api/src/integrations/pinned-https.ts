@@ -153,6 +153,7 @@ export async function resolvePublicUrl(raw: string, schemes: readonly string[]):
 export async function resolvePinnedUrl(
   raw: string,
   rule: { schemes: readonly string[]; address: "public" | "private" },
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
 ): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   const addressError = rule.address === "public" ? "address not allowed" : "not a private address";
   const addressOk = (addr: string): boolean => (rule.address === "public" ? !isBlockedAddress(addr) : isBlockedAddress(addr));
@@ -176,13 +177,24 @@ export async function resolvePinnedUrl(
       : { error: addressError };
   }
   if (rule.address === "public" && (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal"))) return { error: addressError };
+  // The DNS wait is bounded by the caller's own budget (and abort signal) when it gives one:
+  // a resolution that outlives the attempt deadline would silently stretch the call past it.
+  const dnsBudgetMs = Math.max(1, Math.min(TIMEOUT_MS, opts.timeoutMs ?? TIMEOUT_MS));
   let timer: NodeJS.Timeout | undefined;
+  let onAbort: (() => void) | undefined;
   try {
     const all = await Promise.race([
       lookup(host, { all: true, verbatim: true }),
       new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("dns timeout")), TIMEOUT_MS);
+        timer = setTimeout(() => reject(new Error("dns timeout")), dnsBudgetMs);
         timer.unref();
+        if (opts.signal) {
+          if (opts.signal.aborted) reject(new Error("dns timeout"));
+          else {
+            onAbort = () => reject(new Error("dns timeout"));
+            opts.signal.addEventListener("abort", onAbort, { once: true });
+          }
+        }
       }),
     ]);
     const addresses: PinnedAddress[] = [];
@@ -197,6 +209,7 @@ export async function resolvePinnedUrl(
     return { error: "host not found" };
   } finally {
     if (timer) clearTimeout(timer);
+    if (onAbort && opts.signal) opts.signal.removeEventListener("abort", onAbort);
   }
 }
 
@@ -314,10 +327,14 @@ export function requestPinnedUrlStream(
   });
 }
 
-/** Retry-After header (delta-seconds) of a pinned response, bounded. */
+/** Retry-After header of a pinned response, bounded: delta-seconds or the HTTP-date form. */
 export function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
   const v = headers?.["retry-after"]?.trim();
-  return v && /^[0-9]{1,7}$/.test(v) ? Math.min(Number(v), 86400) : undefined;
+  if (!v) return undefined;
+  if (/^[0-9]{1,7}$/.test(v)) return Math.min(Number(v), 86400);
+  const at = Date.parse(v);
+  if (Number.isNaN(at)) return undefined;
+  return Math.min(86400, Math.max(0, Math.ceil((at - Date.now()) / 1000)));
 }
 
 function pinnedHttps(

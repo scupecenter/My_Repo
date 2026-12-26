@@ -1,7 +1,5 @@
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import type { Readable } from "node:stream";
-import { isBlockedAddress, requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
+import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 import {
   aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryModels, discoverySupported,
   embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,
@@ -132,7 +130,7 @@ export async function withAiRetry<T>(
  */
 async function requestPinned(kind: AiProviderKind, method: string, urlText: string,
   headers: Record<string, string>, body: string | undefined, timeoutMs: number): Promise<Readable> {
-  const resolved = await resolvePinnedUrl(urlText, pinnedRule(kind));
+  const resolved = await resolvePinnedUrl(urlText, pinnedRule(kind), { timeoutMs });
   if ("error" in resolved) throw new Error(resolved.error);
   // The body is the AI request the admin configured this provider to receive (prompt/embeddings
   // input, never a local file read): the target was just resolved and pinned under the kind rule
@@ -157,7 +155,7 @@ async function requestPinned(kind: AiProviderKind, method: string, urlText: stri
  * injectable seam the fake-provider tests stub.
  */
 async function pinnedOAuthFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal } = {}): Promise<Response> {
-  const resolved = await resolvePinnedUrl(url, { schemes: ["https"], address: "public" });
+  const resolved = await resolvePinnedUrl(url, { schemes: ["https"], address: "public" }, { signal: init.signal });
   if ("error" in resolved) throw new Error(`vertex oauth: ${resolved.error}`);
   const res = await requestPinnedUrlStream(resolved.target, {
     method: init.method ?? "POST", headers: init.headers ?? {}, body: init.body, signal: init.signal,
@@ -174,9 +172,10 @@ async function pinnedOAuthFetch(url: string, init: { method?: string; headers?: 
   }
 }
 
-async function readPinnedText(stream: Readable): Promise<string> {
+async function readPinnedText(stream: Readable, onActivity?: () => void): Promise<string> {
   let text = "";
   for await (const chunk of stream) {
+    onActivity?.();
     text += chunk.toString("utf8");
     if (text.length > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
   }
@@ -204,38 +203,14 @@ async function checkDerivedHost(kind: AiProviderKind, p: AiProviderCfg, purpose:
   return null;
 }
 
-/** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
+/** The endpoint rule. Returns an error text, or null when the endpoint may be called for this
+ * provider kind. One door: the same one-resolution pinning rule the connection itself enforces
+ * (resolvePinnedUrl), so the save-time/call-time check can never drift from the connect-time
+ * rule, and its DNS wait is bounded instead of hanging past the provider timeout. The check
+ * alone never authorises a connection — requestPinned re-resolves and pins per attempt. */
 export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string): Promise<string | null> {
-  let u: URL;
-  try {
-    u = new URL(endpointUrl);
-  } catch {
-    return "not a URL";
-  }
-  if (u.username || u.password) return "no credentials in the URL";
-  const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (kind === "external") {
-    if (u.protocol !== "https:") return "https only";
-    if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
-    if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
-    try {
-      const all = await lookup(host, { all: true });
-      if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) return "address not allowed";
-    } catch {
-      return "host not found";
-    }
-    return null;
-  }
-  // local: the model runs inside the network, so http is fine, but the host must resolve to loopback or private addresses only.
-  if (u.protocol !== "http:" && u.protocol !== "https:") return "http or https only";
-  if (isIP(host)) return isBlockedAddress(host) ? null : "not a private address";
-  try {
-    const all = await lookup(host, { all: true });
-    if (all.length === 0 || all.some((a) => !isBlockedAddress(a.address))) return "not a private address";
-  } catch {
-    return "host not found";
-  }
-  return null;
+  const resolved = await resolvePinnedUrl(endpointUrl, pinnedRule(kind));
+  return "error" in resolved ? resolved.error : null;
 }
 
 /** Applies the admin's redaction list (literal substrings) to outgoing text. */
@@ -268,7 +243,7 @@ export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
 
 /** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
-async function readStream(res: Readable, onToken: ((token: string) => void) | undefined): Promise<string> {
+async function readStream(res: Readable, onToken: ((token: string) => void) | undefined, onActivity?: () => void): Promise<string> {
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
@@ -276,6 +251,7 @@ async function readStream(res: Readable, onToken: ((token: string) => void) | un
   // small lines cannot burn CPU until its timeout.
   let totalBytes = 0;
   for await (const value of res) {
+    onActivity?.();
     totalBytes += (value as Buffer).byteLength;
     if (totalBytes > MAX_STREAM_TOTAL_BYTES) throw new Error("bad stream");
     buf += dec.decode(value as Buffer, { stream: true });
@@ -321,18 +297,19 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
   }
   const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms, pinnedOAuthFetch as typeof fetch, new Date(), embeddingsKey);
   const started = Date.now();
+  let responded = false;
   try {
     const { value, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
       const stream = await requestPinned(kind, shape.method, shape.url, shape.headers, shape.body, remainingMs);
       try {
-        const text = await readPinnedText(stream);
+        const text = await readPinnedText(stream, () => { responded = true; });
         const vector = embeddingsVector(shape.style, model, JSON.parse(text));
         if (!vector) throw new Error("empty reply");
         return { vector, responseBytes: Buffer.byteLength(text) };
       } finally {
         stream.destroy();
       }
-    });
+    }, { emitted: () => responded });
     return { vector: value.vector, requestBytes: Buffer.byteLength(shape.body), responseBytes: value.responseBytes, attempts };
   } catch (e) {
     if (Date.now() - started >= p.timeout_ms && !(e instanceof AiHttpError)) throw new Error("timeout", { cause: e });
@@ -375,16 +352,20 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = await resolveChatRequest(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, p.timeout_ms, pinnedOAuthFetch as typeof fetch);
   const body = shape.body;
+  // Generation-started guard for the retry policy: set on the first response byte or token,
+  // whether or not the caller listens for tokens — most service calls pass no onToken, and a
+  // retry after a partial stream would bill a second generation for the same prompt.
   let emitted = false;
-  const onToken = opts.onToken ? (tok: string) => { emitted = true; opts.onToken!(tok); } : undefined;
+  const markEmitted = () => { emitted = true; };
+  const onToken = (tok: string) => { emitted = true; opts.onToken?.(tok); };
   const started = Date.now();
   try {
     const { value: text, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
       const stream = await requestPinned(kind, "POST", shape.url, shape.headers, body, remainingMs);
       try {
         const text = (shape.stream
-          ? await readStream(stream, onToken)
-          : chatReplyText(shape.style, JSON.parse(await readPinnedText(stream)))).slice(0, MAX_RESPONSE_CHARS);
+          ? await readStream(stream, onToken, markEmitted)
+          : chatReplyText(shape.style, JSON.parse(await readPinnedText(stream, markEmitted)))).slice(0, MAX_RESPONSE_CHARS);
         if (!text) throw new Error("empty reply");
         return text;
       } finally {

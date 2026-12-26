@@ -1,8 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callEmbeddings, callModel, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
-import { resolvePinnedUrl } from '../src/integrations/pinned-https';
+import { callEmbeddings, callModel, checkAiEndpoint, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
+import { resolvePinnedUrl, retryAfterOf } from '../src/integrations/pinned-https';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
   discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken,
@@ -366,5 +366,37 @@ describe('endpoint pinning and bounded retry (item 21)', () => {
     expect(err).toBeInstanceOf(AiHttpError);
     expect((err as AiHttpError).attempts).toBe(3);
     expect((err as Error).message).toBe('http 429');
+  });
+
+  it('never retries after a token streamed, even with no onToken listener', async () => {
+    let hits = 0;
+    const dying = createServer((req, res) => {
+      hits += 1;
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write('data: {"choices":[{"delta":{"content":"partial"}}]}\n');
+        setTimeout(() => res.socket?.destroy(), 20);
+      });
+    });
+    await new Promise<void>((r) => dying.listen(0, '127.0.0.1', r));
+    port = (dying.address() as { port: number }).port;
+    // No onToken: the shape most service calls use. A retry here would bill a second generation.
+    await expect(callModel('local', cfg({ style: 'openai_compatible' }), 'm1', 'sk-fake', 'hi')).rejects.toThrow();
+    expect(hits).toBe(1);
+    await new Promise((r) => dying.close(r));
+  });
+
+  it('honours Retry-After in both forms and keeps the endpoint rule texts', async () => {
+    expect(retryAfterOf({ 'retry-after': '7' })).toBe(7);
+    const date = new Date(Date.now() + 3000).toUTCString();
+    expect(retryAfterOf({ 'retry-after': date })).toBeGreaterThanOrEqual(2);
+    expect(retryAfterOf({ 'retry-after': date })).toBeLessThanOrEqual(3);
+    expect(retryAfterOf({ 'retry-after': 'nonsense' })).toBeUndefined();
+    await expect(checkAiEndpoint('external', 'http://8.8.8.8/v1')).resolves.toBe('https only');
+    await expect(checkAiEndpoint('external', 'https://127.0.0.1/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('local', 'http://8.8.8.8/v1')).resolves.toBe('not a private address');
+    await expect(checkAiEndpoint('local', 'http://127.0.0.1:11434/v1')).resolves.toBeNull();
+    await expect(checkAiEndpoint('external', 'https://user:pass@8.8.8.8/v1')).resolves.toBe('no credentials in the URL');
   });
 });
