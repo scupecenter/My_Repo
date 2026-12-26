@@ -409,7 +409,7 @@ describe('zoom integration (99988)', () => {
   it('timer wiring is registered and the tick drains trigger-enqueued meeting + decision', async () => {
     // Timer: bootstrap with jobs enabled arms the 60s zoom_sync interval; destroy clears it.
     const fake = new ExternalIntegrationsService(
-      {} as never, {} as never, { jobsEnabled: true } as never);
+      {} as never, {} as never, { jobsEnabled: true } as never, {} as never);
     fake.onApplicationBootstrap();
     expect((fake as unknown as { zoomTimer?: unknown }).zoomTimer).toBeDefined();
     await fake.onModuleDestroy();

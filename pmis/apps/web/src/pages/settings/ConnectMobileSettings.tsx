@@ -32,7 +32,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
 
-type FieldKind = 'bool' | 'num' | 'text' | 'color' | 'sel' | 'locked-bool' | 'locked-text' | 'packages';
+type FieldKind = 'bool' | 'num' | 'text' | 'color' | 'sel' | 'locked-bool' | 'locked-text' | 'packages' | 'list';
 interface FieldDef { path: string; kind: FieldKind; min?: number; max?: number; options?: string[] }
 interface SectionDef { key: string; fields: FieldDef[] }
 
@@ -373,6 +373,134 @@ const SECTIONS: SectionDef[] = [
       {
         "path": "employee.weatherEnabled",
         "kind": "bool"
+      }
+    ]
+  },
+  {
+    "key": "interfaces",
+    "fields": [
+      {
+        "path": "interfaces.field.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.field.tabOrder",
+        "kind": "list"
+      },
+      {
+        "path": "interfaces.field.startRoute",
+        "kind": "sel",
+        "options": [
+          "/field",
+          "/my-work",
+          "/sites",
+          "/inbox",
+          "/connect/chat",
+          "/attendance"
+        ]
+      },
+      {
+        "path": "interfaces.field.executivePulse",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "interfaces.field.geofenceQcEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.field.offlineEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.contractor.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.contractor.tabOrder",
+        "kind": "list"
+      },
+      {
+        "path": "interfaces.contractor.startRoute",
+        "kind": "sel",
+        "options": [
+          "/portal",
+          "/sites",
+          "/inbox"
+        ]
+      },
+      {
+        "path": "interfaces.contractor.executivePulse",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "interfaces.contractor.geofenceQcEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.contractor.offlineEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.reviewer.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.reviewer.tabOrder",
+        "kind": "list"
+      },
+      {
+        "path": "interfaces.reviewer.startRoute",
+        "kind": "sel",
+        "options": [
+          "/approvals",
+          "/inbox",
+          "/my-work",
+          "/dashboard",
+          "/sites"
+        ]
+      },
+      {
+        "path": "interfaces.reviewer.executivePulse",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "interfaces.reviewer.geofenceQcEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.reviewer.offlineEnabled",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "interfaces.executive.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.executive.tabOrder",
+        "kind": "list"
+      },
+      {
+        "path": "interfaces.executive.startRoute",
+        "kind": "sel",
+        "options": [
+          "/dashboard",
+          "/steering-committee",
+          "/approvals",
+          "/inbox",
+          "/my-work"
+        ]
+      },
+      {
+        "path": "interfaces.executive.executivePulse",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.executive.geofenceQcEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "interfaces.executive.offlineEnabled",
+        "kind": "locked-bool"
       }
     ]
   },
@@ -873,6 +1001,18 @@ export function ConnectMobileSettings() {
             ))}
           </span>
         </div>
+      );
+    }
+    if (f.kind === 'list') {
+      const selected = Array.isArray(value) ? (value as string[]) : [];
+      return (
+        <label key={f.path} className="block text-sm">
+          <span className="font-semibold">{label}</span>
+          {/* Uncontrolled while typing (the resolver drops unknown tabs, which would eat keystrokes); commits on blur. */}
+          <input type="text" dir="ltr" className="input ms-2 w-72 max-w-full" data-testid={testidOf(f.path)} disabled={ro}
+            key={selected.join(',')} defaultValue={selected.join(', ')}
+            onBlur={(e) => setDraft(setPath(v, f.path, e.target.value.split(',').map((x) => x.trim()).filter(Boolean)))} />
+        </label>
       );
     }
     if (f.kind === 'sel') {

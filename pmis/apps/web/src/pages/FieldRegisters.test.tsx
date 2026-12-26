@@ -5,7 +5,7 @@ import { api, ApiError } from '@/api/client';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
 import { FieldRegistersPanel, type EntryDraft } from '@/components/FieldRegistersPanel';
 import { enqueue, memoryStore } from '@/lib/fieldOutbox';
-import { entryProblems, entrySupported } from '@/lib/fieldRegisters';
+import { entryFields, entryProblems, entrySupported } from '@/lib/fieldRegisters';
 import { apiSender, syncOutbox } from '@/lib/fieldSync';
 import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 
@@ -25,6 +25,21 @@ describe('offline register entry rules', () => {
     expect(entrySupported(HARD)).toBe(false);
     expect(entryProblems(DEF, {})).toEqual(['title']);
     expect(entryProblems(DEF, { title: 'x', qty: 'a' })).toEqual(['qty']);
+  });
+
+  it('999711: list_code options and multi_list work offline; required file does not; deprecated duplicates are hidden', () => {
+    const def = { ...DEF, fields: [
+      F('category', 'list', { required: true, options: [{ value: 'Safety', label_en: 'Safety' }] }),
+      F('tags', 'multi_list', { options: [{ value: 'A', label_en: 'A' }, { value: 'B', label_en: 'B' }] }),
+      F('when', 'date', { required: true }),
+      F('legacy', 'text', { deprecated_by: 'benefit_reviews' }),
+    ] } as unknown as RegisterDefinition;
+    expect(entrySupported(def)).toBe(true);
+    expect(entryFields(def).map((f) => f.code)).toEqual(['category', 'tags', 'when']);
+    expect(entryProblems(def, { category: 'Safety', tags: ['A'], when: '2026-12-24' })).toEqual([]);
+    expect(entryProblems(def, { category: 'Nope', tags: ['C'], when: '24/12/2026' })).toEqual(['category', 'tags', 'when']);
+    const fileDef = { ...DEF, fields: [F('photo', 'file', { required: true })] } as unknown as RegisterDefinition;
+    expect(entrySupported(fileDef)).toBe(false);
   });
 
   it('sends a new entry with the action id as Idempotency-Key, and a change with the version it was read at', async () => {

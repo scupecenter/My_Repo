@@ -48,14 +48,12 @@ export class StateKindColoursService {
   async get() {
     const rows = await this.db.rows<{ json: unknown }>(Prisma.sql`
       SELECT public.state_kind_colours_json() AS json`);
-    return rows[0]?.json;
-  }
+    return rows[0]?.json;  }
 
   async save(input: z.infer<typeof stateKindColoursSchema>) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const rows = await this.db.rows<{ json: unknown }>(Prisma.sql`
       SELECT public.admin_save_state_kind_colours(
         ${JSON.stringify(input.colours)}::jsonb, ${input.reason}::text, ${input.version}::int) AS json`);
-    return rows[0]?.json;
-  }
+    return rows[0]?.json;  }
 }

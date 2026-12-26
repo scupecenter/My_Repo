@@ -21,17 +21,17 @@ export const JOB_REGISTRY_CODES = [
   'dashboard_snapshot', 'calendar_year_reset', 'alert_rules', 'link_triggers', 'module_no_grants', 'expiry_radar',
   'template_change_notice', 'automation_flows', 'sales_readiness', 'security_alerts', 'backup_check', 'historical_waiver_expire', 'daily_plan', 'log_purge',
   'client_setup_overdue',
-  'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'document_text_index',
+  'integrity_chain', 'storage_purge', 'malware_rescan', 'mail_send', 'web_push', 'outbound_send', 'inbound_retry', 'document_text_index',
   'document_ocr', 'import_batch_resume', 'export_schedules', 'weather_refresh', 'data_reset_cooloff', 'ai_retention', 'pmo_ticks', 'ai_ask_memory', 'pmo_report_schedules',
-  'task_due', 'ext_sync', 'jira_sync', 'approval_escalation', 'm365_files', 'notifications_retention', 'zoom_sync',
+  'task_due', 'ext_sync', 'jira_sync', 'erp_sync', 'approval_escalation', 'm365_files', 'notifications_retention', 'zoom_sync',
   'ai_semantic_ingest_documents', 'ai_semantic_ingest_messages', 'ai_semantic_ingest_mail', 'ai_semantic_ingest_calendar', 'ai_semantic_ingest_dashboards', 'ai_semantic_tombstones', 'ai_visual_retention', 'ai48_triggers', 'steering_committee',
-  'automation_event_bus', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor',
+  'automation_event_bus', 'automation_reliability', 'connector_maintenance', 'durable_jobs', 'absence_delegation', 'connector_self_healing', 'silent_failure_monitor', 'field_assignment_lifecycle',
 ] as const;
 export type JobRegistryCode = (typeof JOB_REGISTRY_CODES)[number];
 
 /** Codes seeded OFF in job_registry: the seed is an activation lock, so the gate fails closed for them. */
 const FAIL_CLOSED_LOOP_CODES = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
-const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus']);
+const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_LOOP_CODES, 'automation_event_bus', 'automation_reliability']);
 
 /**
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a

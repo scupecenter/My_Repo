@@ -58,6 +58,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },
   { key: 'deliverables', name_en: 'Deliverables', actions: OPERATIONAL },
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
+  // 999685 (item 178): QR labels over sites, warehouse lots/serials, tools, vehicles, as-built and deliverables; the entity module right still decides each label.
+  { key: 'qr', name_en: 'QR labels', screens: [{ key: 'qr.labels', name_en: 'QR labels' }], actions: ['view', 'create', 'edit', 'export', 'view_audit'] },
   { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
   { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
   { key: 'permit_to_work', name_en: 'Permit to Work', actions: OPERATIONAL },
@@ -70,6 +72,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'hse_indicators', name_en: 'HSE Indicators', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
   { key: 'corrective_work_orders', name_en: 'Field Work Orders', actions: OPERATIONAL },
+  { key: 'field_assignments', name_en: 'Field Assignments', actions: OPERATIONAL }, // 999641: separated from Procurement
+  { key: 'staff_competencies', name_en: 'Staff Competencies', actions: OPERATIONAL }, // 999651: seeded register, no longer a ghost
   // PMO-11 (9628): Benefits Realization Management (BRM).
   { key: 'benefits_realization', name_en: 'Benefits Realization', actions: OPERATIONAL },
   { key: 'benefit_reviews', name_en: 'Benefit Realization Reviews', actions: OPERATIONAL },

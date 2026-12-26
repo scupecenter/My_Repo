@@ -8,13 +8,15 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { DbCallService, readDoorNumber } from '../db/db-call.service';
-import { SettingsEngineService } from '../settings/settings-engine.service';
+import { SettingsEngineService } from '../platform/settings-engine.service';
 import { AutomationFlowsService } from '../jobs/automation-flows.service';
 import { gated } from '../jobs/job-gate';
 import { JobRegistryService } from '../jobs/job-registry.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
+import { GatewayAutomationService } from '../contractors/gateway-automation.service';
+import { engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings } from '../jobs/event-coverage-registry';
 import {
   normalizeRule, normalizeTowerSettings, orderedEngines, retryableCodes, RULE_ENGINE_ADAPTERS,
   type RuleEngineKey, type TowerSettings,
@@ -39,7 +41,6 @@ const retryBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,6
 
 /** Retryable codes are derived from the live job registry (registered AND
  * backed by a real runner), never a fixed list. Re-exported for tests. */
-export { RETRY_RUNNER_CODES, retryableCodes } from './engine-adapters';
 
 /**
  * Automation Control Tower (99962): one read model over loops, jobs,
@@ -69,6 +70,7 @@ export class AutomationTowerService {
     private readonly jobs: JobsService,
     private readonly flows: AutomationFlowsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly gateway: GatewayAutomationService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -162,6 +164,15 @@ export class AutomationTowerService {
       settings, can_edit: registry.can_edit === true, registry_version: registry.version ?? null,
       health: healthWord(settings, alerts.open),
       engines, jobs, connectors, escalation, silent_alerts: alerts,
+      // Contractors/vendors gateway (carrier 3): outbox health read through the
+      // existing tower scan — no gateway cron, no second store.
+      contractors_gateway: await this.gateway.towerSummary(),
+      // Item 29: the one engine priority/conflict policy under the live
+      // tower settings (winner/losers audited), same resolver as dispatch.
+      engine_conflict_policy: engineConflictPolicy(parseEngineConflictSettings(settings)),
+      // Item 29: the exact dispatch decision the runtime path takes under
+      // these settings (executed order, suppressed engines, audit).
+      engine_dispatch_plan: engineDispatchPlan(parseEngineConflictSettings(settings)),
       summary: {
         jobs_total: jobs.length, jobs_active: jobs.filter((j) => j.is_active).length,
         jobs_stale: jobs.filter((j) => j.alerts.length > 0).length,
@@ -220,6 +231,15 @@ export class AutomationTowerService {
     await this.door.json(Prisma.sql`
       SELECT log_audit_write('automation_tower_retry', 'job', ${b.code}::text, NULL,
         ${JSON.stringify({ code: b.code, by: auth.user.id })}::jsonb, ${b.reason}::text) AS j`);
+    // Item 29: a tower retry of an engine obeys the same resolver decision
+    // as the daily dispatch - switched off in the tower (master or
+    // per-engine) means suppressed here too, never executed via retry.
+    if (b.code === 'automation_flows') {
+      const plan = engineDispatchPlan(parseEngineConflictSettings(await this.cfg()));
+      if (!plan.order.includes('automation_flows')) {
+        return { code: b.code, result: 0, ok: true, suppressed: true, engine_dispatch_plan: plan };
+      }
+    }
     const result = b.code === 'daily' ? await this.jobs.runOnce()
       : b.code === 'automation_flows' ? await this.runs.run('automation_flows', (tx) => this.flows.runDaily(tx))
       : b.code === 'security_alerts' ? await this.runs.evaluateAlerts()
