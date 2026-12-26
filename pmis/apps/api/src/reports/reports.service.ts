@@ -92,6 +92,7 @@ export class ReportsService {
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
       if (r.source === 'om_kpi' && !omKpiReady) continue;
+      if ((r.source === 'om_energy' || r.source === 'om_audit') && !(await this.omAuditReady())) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -353,7 +354,7 @@ export class ReportsService {
       throw new ProblemException(403, 'module_forbidden', {
         detail: 'That region is outside your membership scope.' });
     }
-    if ((def.source === 'pmo_metrics' || def.source === 'board_pack' || def.source === 'om_kpi') && regions !== null && p.region_id === undefined) {
+    if ((def.source === 'pmo_metrics' || def.source === 'board_pack' || def.source === 'om_kpi' || def.source === 'om_energy' || def.source === 'om_audit') && regions !== null && p.region_id === undefined) {
       if (regions.length === 1) return regions[0]!;
       throw problems.validation([{ path: '/region_id', code: 'required', message: 'Pick a region inside your membership scope.' }]);
     }
@@ -501,6 +502,8 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'om_kpi') base = await this.omKpiRun(def, p, by);
+      else if (def.source === 'om_energy') base = await this.omEnergyRun(def, p, by);
+      else if (def.source === 'om_audit') base = await this.omAuditRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -703,6 +706,66 @@ export class ReportsService {
     const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
       metric: i.metric, name_en: i.name_en, state: i.state,
       value: i.value ?? null, unit: i.unit ?? '', n: i.n ?? 0, formula: i.formula ?? '',
+    }));
+    return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
+  }
+
+
+  /** True once 999753 has landed and its settings enable the reports. */
+  private async omAuditReady(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ ok: boolean }[]>`
+        SELECT (to_regprocedure('public.om_tco_summary(jsonb)') IS NOT NULL
+          AND to_regprocedure('public.om_audit_pack_list(jsonb)') IS NOT NULL) AS ok`;
+      return r[0]?.ok === true;
+    } catch { return false; }
+  }
+
+  /** Items 36/40 (999753): energy/TCO rows from om_tco_summary, sources named. */
+  private async omEnergyRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const { effectiveRegion } = await this.dashboardScope(p);
+    if (!(await this.omAuditReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The O&M energy/TCO report is off in Settings > Reports.' }]);
+    }
+    const out = await this.door.queryRows<{ r: { energy_rows?: Item[]; lease_monthly_total?: number | null; sources?: Record<string, boolean> } }[]>(Prisma.sql`
+      SELECT om_tco_summary(${JSON.stringify({ from: p.from ?? null })}::jsonb) AS r`);
+    const items = out[0]?.r.energy_rows ?? [];
+    const columns: Col[] = [
+      { code: 'site_id', label_en: 'Site', label_ar: 'الموقع', kind: 'text' },
+      { code: 'asset_id', label_en: 'Asset', label_ar: 'الأصل', kind: 'text' },
+      { code: 'fuel_litres', label_en: 'Fuel (L)', label_ar: 'الوقود (لتر)', kind: 'number' },
+      { code: 'energy_kwh', label_en: 'Energy (kWh)', label_ar: 'الطاقة (ك.و.س)', kind: 'number' },
+      { code: 'specific_consumption_l_per_kwh', label_en: 'Specific consumption (L/kWh)', label_ar: 'الاستهلاك النوعي', kind: 'number' },
+      { code: 'readings', label_en: 'Readings', label_ar: 'القراءات', kind: 'number' },
+    ];
+    const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
+      site_id: i.site_id ?? '', asset_id: i.asset_id ?? '',
+      fuel_litres: i.fuel_litres ?? null, energy_kwh: i.energy_kwh ?? null,
+      specific_consumption_l_per_kwh: i.specific_consumption_l_per_kwh ?? null,
+      readings: i.readings ?? 0,
+    }));
+    return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
+  }
+
+  /** Item 46 (999753): audit pack evidence list from om_audit_pack_list. */
+  private async omAuditRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const { effectiveRegion } = await this.dashboardScope(p);
+    if (!(await this.omAuditReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The audit pack report is off in Settings > Reports.' }]);
+    }
+    const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(Prisma.sql`
+      SELECT om_audit_pack_list(${JSON.stringify({})}::jsonb) AS r`);
+    const items = out[0]?.r.rows ?? [];
+    const columns: Col[] = [
+      { code: 'id', label_en: 'Pack', label_ar: 'الحزمة', kind: 'text' },
+      { code: 'audience', label_en: 'Audience', label_ar: 'الجمهور', kind: 'text' },
+      { code: 'status', label_en: 'Status', label_ar: 'الحالة', kind: 'text' },
+      { code: 'pack_sha256', label_en: 'SHA-256', label_ar: 'بصمة SHA-256', kind: 'text' },
+      { code: 'expires_at', label_en: 'Expires', label_ar: 'الانتهاء', kind: 'text' },
+    ];
+    const rows: Item[] = items.slice(0, MAX_ROWS).map((i) => ({
+      id: i.id ?? '', audience: i.audience ?? '', status: i.status ?? '',
+      pack_sha256: i.pack_sha256 ?? '', expires_at: i.expires_at ?? '',
     }));
     return this.finish(def, { ...p, region_id: effectiveRegion ?? undefined }, by, columns, rows, items.length > rows.length);
   }

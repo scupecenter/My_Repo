@@ -50,3 +50,39 @@ export function useOmMetricsSnapshot() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['om-metrics'] }),
   });
 }
+
+/** Items 36/40/46 (999753): energy/TCO summary + audit packs. */
+export interface OmTcoSummary {
+  can_execute: false;
+  sources: { telemetry_readings: boolean; lease_obligations: boolean };
+  energy_rows: { site_id: string | null; asset_id: string | null;
+    fuel_litres: number | null; energy_kwh: number | null;
+    specific_consumption_l_per_kwh: number | null; readings: number }[];
+  lease_monthly_total: number | null;
+}
+export interface OmAuditPackRow {
+  id: string; audience: string; status: string; pack_sha256: string;
+  expires_at: string; created_at: string;
+}
+export function useOmTcoSummary() {
+  return useQuery({ queryKey: ['om-tco-summary'],
+    queryFn: () => api.get<OmTcoSummary>('/om/tco-summary') });
+}
+export function useOmAuditPacks() {
+  return useQuery({ queryKey: ['om-audit-packs'],
+    queryFn: () => api.get<{ can_execute: false; rows: OmAuditPackRow[] }>('/om/audit-packs') });
+}
+export function useOmAuditPackCreate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) => api.post('/om/audit-packs', { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['om-audit-packs'] }),
+  });
+}
+export function useOmAuditPackRevoke() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.post(`/om/audit-packs/${id}/revoke`, { body: {} }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['om-audit-packs'] }),
+  });
+}

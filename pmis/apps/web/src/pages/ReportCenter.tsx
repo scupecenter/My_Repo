@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { Download, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useOmAuditPacks, useOmTcoSummary } from '@/api/omMetrics';
 import { useReportLibrary, useRunReport, type CalculatedField, type ReportJoin, type ReportLayout, type ReportRun } from '@/api/reports';
 import { ReportAdvancedPanel } from '@/components/ReportAdvancedPanel';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
@@ -53,6 +54,8 @@ export function ReportCenter() {
   const run = useRunReport();
   const gate = useDownloadGate();
   const [picked, setPicked] = useState('');
+  const omTco = useOmTcoSummary();
+  const omAuditPacks = useOmAuditPacks();
   const [pickedView, setPickedView] = useState<View | ''>('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -188,6 +191,29 @@ export function ReportCenter() {
           )}
         </PrintSheet>
       )}
+
+      <section aria-label="O&M energy TCO and audit packs" className="card p-3 text-sm">
+        <h2>O&amp;M energy / TCO</h2>
+        {omTco.isLoading && <p>Loading energy/TCO…</p>}
+        {omTco.isError && <p>Energy/TCO is not available for your scope.</p>}
+        <ul>
+          {(omTco.data?.energy_rows ?? []).map((r, i) => (
+            <li key={i}>Site {r.site_id ?? 'unmapped'}: fuel {r.fuel_litres ?? '—'} L,
+              energy {r.energy_kwh ?? '—'} kWh, specific consumption{' '}
+              {r.specific_consumption_l_per_kwh ?? '—'} L/kWh</li>
+          ))}
+        </ul>
+        <p>Lease monthly total: {omTco.data?.lease_monthly_total ?? '—'}</p>
+        <h2>Audit packs</h2>
+        {omAuditPacks.isLoading && <p>Loading audit packs…</p>}
+        {omAuditPacks.isError && <p>Audit packs are not available for your scope.</p>}
+        <ul>
+          {(omAuditPacks.data?.rows ?? []).map((p) => (
+            <li key={p.id}>{p.audience} · {p.status} · SHA-256 {p.pack_sha256.slice(0, 12)}… ·
+              expires {p.expires_at}</li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
