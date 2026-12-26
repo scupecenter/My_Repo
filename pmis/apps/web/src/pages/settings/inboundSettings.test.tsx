@@ -70,6 +70,32 @@ describe('inbound integrations', () => {
     expect(await screen.findByTestId('inbound-proposals')).toBeInTheDocument();
   }, 30_000);
 
+  it('activates the retry policy of a source with the chosen numbers (9901)', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('inbound-add'));
+    await u.type(await screen.findByTestId('inbound-code'), 'erp-retry');
+    await u.type(screen.getByTestId('inbound-label'), 'ERP retry');
+    await pickSelect(u, screen.getByTestId('inbound-register'), 'issues');
+    await u.type(screen.getByTestId('inbound-map'), 'po.number=reference');
+    await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
+    await u.click(screen.getByTestId('inbound-source-dialog-submit'));
+    await u.click(await screen.findByTestId('inbound-retry-policy-erp-retry'));
+    expect(await screen.findByTestId('inbound-retry-policy-enabled')).not.toBeChecked();
+    await u.click(screen.getByTestId('inbound-retry-policy-enabled'));
+    await u.clear(screen.getByTestId('inbound-retry-max'));
+    await u.type(screen.getByTestId('inbound-retry-max'), '3');
+    await u.click(screen.getByTestId('inbound-retry-alert'));
+    await u.type(await screen.findByTestId('inbound-retry-policy-dialog-reason'), 'Retry three times and alert');
+    await u.click(screen.getByTestId('inbound-retry-policy-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('inbound-retry-policy-dialog')).toBeNull());
+    await u.click(screen.getByTestId('inbound-retry-policy-erp-retry'));
+    expect(await screen.findByTestId('inbound-retry-policy-enabled')).toBeChecked();
+    expect(screen.getByTestId('inbound-retry-max')).toHaveValue('3');
+    expect(screen.getByTestId('inbound-retry-alert')).toBeChecked();
+  }, 30_000);
+
   it('the server refuses a bad code and a missing reason', async () => {
     await signIn('pm');
     const body = { code: 'X', label: 'a', register_key: 'issues', field_map: [], enabled: false, dry_run: true, daily_cap: 10, rate_per_min: 10, ip_allowlist: [], reason: 'Test source' };

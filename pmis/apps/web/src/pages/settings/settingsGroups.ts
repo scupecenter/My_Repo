@@ -13,7 +13,7 @@ export function hubOfTab(tab: string): SettingsGroup | null {
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'core', tabs: ['workflow', 'sla', 'registers', 'documents'] },
   { key: 'experience', tabs: ['screens', 'alerts', 'mail', 'connect'] },
-  { key: 'administration', tabs: ['client-setup', 'data', 'access', 'identity', 'security', 'ai'] },
+  { key: 'administration', tabs: ['client-setup', 'data', 'access', 'identity', 'security', 'ai', 'integration'] },
   // P2-1: the PMO tab (overview, export, allocation, reports, advanced) sits in its own group.
   { key: 'pmo', tabs: ['pmo'] },
 ];

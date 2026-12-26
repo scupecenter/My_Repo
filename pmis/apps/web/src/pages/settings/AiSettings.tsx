@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
+import { AiActionsGovernanceSettings } from '../ai/AiActionsGovernanceSettings';
 import { Select } from '@/components/ui/Select';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
@@ -551,6 +552,13 @@ export function AiSettings() {
               {['public', 'internal', 'sensitive'].map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.platform_privacy_mode')}</span>
+            <Select className="input" data-testid="aiset-platform-privacy-mode"
+              value={typeof platAt(plat, ['privacy_mode']) === 'string' ? (platAt(plat, ['privacy_mode']) as string) : 'local_only'}
+              onChange={(e) => setPlat(['privacy_mode'], e.target.value)}>
+              {['cloud_allowed', 'local_only', 'disabled'].map((c) => <option key={c} value={c}>{c}</option>)}
+            </Select>
+          </label>
           {platNum('aiset.platform_max_steps', ['orchestrator', 'max_steps'], 'aiset-platform-max-steps')}
           {platNum('aiset.platform_max_records', ['limits', 'max_records'], 'aiset-platform-max-records')}
           {platNum('aiset.platform_max_cost_day', ['limits', 'max_cost_per_day'], 'aiset-platform-max-cost-day', '0.01')}
@@ -607,6 +615,7 @@ export function AiSettings() {
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
       </FormDialog>
       <AiWriteSettings />
+      <AiActionsGovernanceSettings />
       {calls.data && (
         <div>
           <h3 className="font-medium">{t('aiset.calls_title')}</h3>

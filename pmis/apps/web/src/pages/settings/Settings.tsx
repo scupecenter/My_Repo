@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Star } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
@@ -128,11 +128,20 @@ import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
+import { UpdaterSettings } from '../UpdaterCentre';
+import { SupportCentre } from '../SupportCentre';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
 import { SigninBlockSettings } from './SigninBlock';
+import { SsoSettings } from './SsoSettings';
 import { ApiTokens } from './ApiTokens';
 import { ExternalIntegrations } from './ExternalIntegrations';
+import { IntegrationGlobalSettings } from './integration/GlobalSettings';
+import { IntegrationLinkPolicies } from './integration/LinkPolicies';
+import { IntegrationTemplates } from './integration/Templates';
+import { IntegrationIdentities } from './integration/Identities';
+import { IntegrationOwnership } from './integration/Ownership';
+import { IntegrationMapping } from './integration/Mapping';
 import { Passkeys } from './Passkeys';
 import { DisplaySettings } from './DisplaySettings';
 import { PmSchedulesSettings } from './PmSchedulesSettings';
@@ -144,7 +153,7 @@ import { WarrantyDefaultMonths } from './WarrantyDefaultMonths';
 import { DraftRegion } from '@/components/DraftRegion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
-import { AutomationCentre } from './AutomationCentre';
+import { AutomationCentre, AutomationReliability } from './AutomationCentre';
 import { AutomationSuite } from '../AutomationSuite';
 import { Orchestration } from './Orchestration';
 import { AutomationFlows } from './AutomationFlows';
@@ -217,7 +226,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard } from './RegistryKeyCards';
+import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -263,6 +272,11 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   // Site Hub slice 1 (decision 450): the Master column menus and the Site Hub lists are defined in Settings > Registers alone.
   site360: 'registers/columns?register=stream:design_acq',
   'site360-columns': 'registers/columns?register=stream:design_acq',
+  // 141 (Coding 2): the two old Settings doors whose links were corrected in #4426 keep working as redirects
+  // to the one canonical Settings door, like /perf/settings and /settings/engines-hub in App.tsx. The short
+  // forms (/settings/automation, /settings/ai/write) reach these through the SettingsAlias in App.tsx.
+  automation: 'alerts/automation',
+  'ai/write': 'ai/config',
 };
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
@@ -574,6 +588,12 @@ function AccessHub() {
   );
 }
 
+
+// 141: the former standalone settings doors live inside the one Settings door now
+// (/perf/settings and /settings/engines-hub redirect here from App.tsx).
+const PerfSettings = lazy(() => import('@/pages/PerfSettings').then((m) => ({ default: m.PerfSettings })));
+const EnginesHubPage = lazy(() => import('@/pages/EnginesHubPage').then((m) => ({ default: m.EnginesHubPage })));
+
 /** Mounted at `admin/settings/*`. */
 export function SettingsRoutes() {
   return (
@@ -581,6 +601,15 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<SettingsHomeRedirect />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="integration" element={<TabFrame tab="integration" />}>
+          <Route index element={<Navigate to="global" replace />} />
+          <Route path="global" element={<IntegrationGlobalSettings />} />
+          <Route path="links" element={<IntegrationLinkPolicies />} />
+          <Route path="templates" element={<IntegrationTemplates />} />
+          <Route path="identities" element={<IntegrationIdentities />} />
+          <Route path="ownership" element={<IntegrationOwnership />} />
+          <Route path="mapping" element={<IntegrationMapping />} />
+        </Route>
         <Route path="group/:g" element={<SettingsGroupPage />} />
         <Route path="ai" element={<TabFrame tab="ai" />}>
           <Route index element={<Navigate to="config" replace />} />
@@ -624,6 +653,7 @@ export function SettingsRoutes() {
           <Route path="goals" element={<GoalsSettings />} />
           <Route path="pm-schedules" element={<PmSchedulesSettings />} />
           <Route path="motion" element={<MotionSettings />} />
+          <Route path="perf" element={<Suspense fallback={null}><PerfSettings /></Suspense>} />
           <Route path="login" element={<LoginPageSettings />} />
           <Route path="capacity" element={<CapacitySettings />} />
           <Route path="pmo-demand" element={<PmoDemandSettings />} />
@@ -672,6 +702,7 @@ export function SettingsRoutes() {
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="automation-suite" element={<AutomationSuite />} />
           <Route path="automation-flows" element={<AutomationFlows />} />
+          <Route path="automation-reliability" element={<AutomationReliability />} />
           <Route path="sector-blueprints" element={<SectorBlueprints />} />
           <Route path="orchestration" element={<Orchestration />} />
           <Route path="outbound" element={<OutboundSettings />} />
@@ -712,10 +743,11 @@ export function SettingsRoutes() {
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
+          <Route path="qr-labels" element={<QrLabelsSettingsCard />} />
           <Route path="link-health" element={<LinkHealthPanel />} />
           <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
-          <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
+          <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /><ContractorsPortalSettingsCard /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
           <Route path="derive" element={<DeriveRulesScreen />} />
           <Route path="ready" element={<ReadyNotifyRulesScreen />} />
@@ -743,6 +775,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="imports" replace />} />
           <Route path="imports" element={<><Imports /><DocumentEngineSettingsCard /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
+          <Route path="engines-hub" element={<Suspense fallback={null}><EnginesHubPage /></Suspense>} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
@@ -773,6 +806,7 @@ export function SettingsRoutes() {
           <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="system" element={<SettingsSystem />} />
+          <Route path="updater" element={<UpdaterSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="pmo-export" element={<PmoExportSettings />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
@@ -790,6 +824,7 @@ export function SettingsRoutes() {
           <Route path="limits" element={<RequireSecurity><RowWhereUsed row="ops-limits" /><OpsLimits /></RequireSecurity>} />
           <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
           <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
+          <Route path="support-centre" element={<SupportCentre />} />
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
           <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
@@ -800,10 +835,12 @@ export function SettingsRoutes() {
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />
+          <Route path="support-centre" element={<SupportCentre />} />
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
           <Route path="signinblock" element={<SigninBlockSettings />} />
+          <Route path="sso" element={<RequireSecurity><SsoSettings /></RequireSecurity>} />
           <Route path="explain" element={<AccessExplanationSettings />} />
           <Route path="project-authority" element={<RequireSecurity><ProjectAuthoritySettings /></RequireSecurity>} />
           <Route path="review" element={<AccessReviewSettings />} />

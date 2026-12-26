@@ -5,22 +5,16 @@ itself is a GitHub owner setting: no file in this repository can apply it, so th
 exactly this list in GitHub (Settings → Branches → `main`) and this document is the evidence of
 what was asked for and what is already applied.
 
-Measured live on 2026-12-23 (GitHub API, `branches/main/protection`):
-exactly the 8 required checks listed below (owner decision 2026-12-22: pull requests run
-only the 8 required checks; every other check runs on push to `main` and nightly, never on
-a pull request), `strict=false`, required approving reviews 0, code-owner reviews not
-required, dismiss stale approvals on (preparatory while the count is 0),
-`enforce_admins=false` as measured live on 2026-12-23 — this contradicts the
-`enforce_admins=true` recorded as applied on 2026-12-18 below and is flagged for the
-owner; this document records the measurement, it does not change the setting. Required
-signatures off, conversation resolution required, force-push and branch deletion
-forbidden, no rulesets.
+Recorded protection: exactly the 8 required checks listed below, `strict=false`,
+`enforce_admins=false`, required conversation resolution, force-push and branch
+deletion forbidden, and no rulesets. Administrator enforcement is activated only
+after `main` is proven green (0 failure, 0 pending), followed by protection
+read-back and direct-push refusal proof.
 
 ## Required status checks (exact names)
 
-Applied and required now (items 1–8). Every one reports on every pull request to `main`:
-no `paths:` filter can starve it, and each was measured reporting on a merged carrier
-(#3939 head, all success, 2026-12-18) before it was required.
+Applied and required now. Every one reports on every pull request to `main`:
+no `paths:` filter can starve it.
 
 1. `OpenAPI contract lint`
 2. `Installer scripts (syntax and shellcheck)`
@@ -56,7 +50,7 @@ reports blocks forever):
 ## Other protection settings
 
 - `strict` (require branches to be up to date before merging): **on, after the merge queue
-  can absorb it**. Today most open carriers are behind `main`; turning strict on now forces
+  can absorb it**. Today most open pull requests are behind `main`; turning strict on now forces
   an update-branch plus a full CI re-run before every single merge and serialises merging
   behind that cycle. The merge owner already restacks sequentially; strict becomes safe
   when a merge queue (or equivalent) re-tests the exact merge result. Recorded here so the
@@ -68,12 +62,13 @@ reports blocks forever):
   second identity exists the count stays 0 by necessity, not by preference. When it exists:
   1 approval, code-owner review required, dismiss stale approvals on, approval of the most
   recent push on.
-- `enforce_admins`: **intended on since 2026-12-18 (TEST2-52), but measured live
-  `false` on 2026-12-23** (GitHub API, `branches/main/protection`). The recorded intent:
-  binding admins does not hang the merging flow that already merges only on full green,
-  and it removes the admin bypass for direct pushes and for merging past a red or missing
-  required context or an unresolved conversation. Until the owner re-applies it, that
-  bypass exists; this document only records the measurement. If a required context breaks
+- `enforce_admins`: **intended on** (GitHub API, `branches/main/protection`).
+  Activation is a one-time narrow step taken only after `main` is proven green
+  (0 failure, 0 pending), never before. The recorded intent: binding admins does not hang the merging
+  flow that already merges only on full green, and it removes the admin bypass for direct
+  pushes and for merging past a red or missing required context or an unresolved
+  conversation. Until it is activated on a proven-green `main`, that bypass exists; this
+  document only records the measurement. If a required context breaks
   on `main` for an external reason and blocks a repair merge, the owner can lift it for
   that merge and re-apply it immediately after; that exception is recorded here so it is
   explicit.

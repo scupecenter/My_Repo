@@ -19,8 +19,8 @@
  * and returns verdicts. All writes stay in the audited database doors.
  */
 
-export type HostingMode = 'embedded' | 'self_hosted' | 'cloud';
-export type ActivationAuthType = 'api_key' | 'oauth2' | 'webhook' | 'none';
+type HostingMode = 'embedded' | 'self_hosted' | 'cloud';
+type ActivationAuthType = 'api_key' | 'oauth2' | 'webhook' | 'none';
 
 export interface ConnectorTemplate {
   /** Stable template id stored in config.template. */
@@ -200,8 +200,8 @@ export interface ActivationConnection {
   circuit?: unknown;
 }
 
-export interface SmokeCheck { id: string; status: 'pass' | 'warn' | 'fail'; detail: string }
-export interface ExpiryAlert { field: string; expires_at: string; days_left: number; level: 'warning' | 'expired' }
+interface SmokeCheck { id: string; status: 'pass' | 'warn' | 'fail'; detail: string }
+interface ExpiryAlert { field: string; expires_at: string; days_left: number; level: 'warning' | 'expired' }
 
 export interface ActivationVerdict {
   template: string | null;

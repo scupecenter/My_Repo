@@ -9,7 +9,7 @@ import { RuleSaveService } from '../platform/rule-save.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { EVENT_COVERAGE_SOURCES } from './event-coverage-registry';
+import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
 import type { AuthContext } from '../auth/auth.types';
 import {
   analyzeWorkflowRuns,
@@ -81,15 +81,19 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     });
   }
 
-  /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
+  /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues.
+   * The register catalogue lists enabled definitions only: the 7 matrix-only definitions
+   * (procurement_hlc, permits_hse_te/acq/om, quality_te, site_creation, daily_plan) never
+   * appear as operational registers. DEFERRED (declared, not wired): link_triggers are
+   * manual/suggestive only -- a trigger proposes, a human applies; no automatic write. */
   async get() {
     await this.requireAdmin();
     const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown>; event_bus: Record<string, unknown>; event_coverage: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json(), 'event_bus', automation_event_bus_json(50), 'event_coverage', automation_event_coverage_json()) AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
+      SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
-       WHERE d.is_active AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
+       WHERE d.is_active AND d.enabled AND f.field_type = 'date' ORDER BY d.sort_order, f.sort_order`);
     const groups = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM groups WHERE is_active ORDER BY name`);
     const roles = await this.db.tx.$queryRaw<{ code: string; name_en: string }[]>(Prisma.sql`SELECT code, name_en FROM roles WHERE is_active ORDER BY code`);
     const schedules = (await this.db.tx.$queryRaw<{ j: { schedules: unknown[] } }[]>(Prisma.sql`SELECT pm_schedules_json() AS j`))[0]!.j.schedules;
@@ -98,7 +102,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       FROM users WHERE status = 'active' AND deleted_at IS NULL AND NOT is_break_glass ORDER BY name LIMIT 500`);
     const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
-       WHERE d.is_active AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
+       WHERE d.is_active AND d.enabled AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
     return {
       ...data,
       catalogue: {
@@ -279,7 +283,19 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   async runDaily(tx: Tx): Promise<number> {
     // P4: drain due transactional-outbox events first (no-op while the outbox switch is OFF).
     const drained = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_outbox_drain() AS j`;
-    const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
+    const pendingAll = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
+    // Item 29: pending fires pass through the one conflict resolver before
+    // any execution. An exact echo (same rule, period and target) is
+    // suppressed so it cannot fire twice; different rules on the same
+    // target keep their own slot. The database claim is the second guard.
+    const pendingReactions = pendingAll.map((row) => ({
+      engine: 'automation_flows' as const, target: row.target,
+      field: `${row.rule_id}|${row.period_key}`,
+      value: row.actions.map((a) => String(a.type ?? '')),
+      refId: `${row.rule_id}|${row.period_key}|${row.target}`,
+    }));
+    const acceptedPending = new Set(resolveEngineConflicts(pendingReactions).accepted);
+    const pending = pendingAll.filter((_, i) => acceptedPending.has(pendingReactions[i]!));
     let total = Number(drained[0]?.j?.done ?? 0);
     const gov = await tx.$queryRaw<{ j: { total?: number } }[]>`SELECT governance_automation_run() AS j`;
     total += Number(gov[0]?.j?.total ?? 0);

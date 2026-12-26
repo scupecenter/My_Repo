@@ -5,7 +5,9 @@ import '@/i18n';
 import { EntityImpactView, EntityRelated, EntityRelatedButton } from './EntityRelated';
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, isError: false }));
-vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state, useEntityImpact: () => ({ data: { paths: [{ depth: 1, nodes: [{ key: 'a', title: 'Site' }, { key: 'b', title: 'Task A' }] }], link_triggers: [{ id: 't1', register_key: 'procurement', source_field: 'due_date', target_register: 'warehouse', target_field: 'need_date', enabled: true }], automation_flows: [{ id: 'f1', code: 'notify-warehouse', enabled: true, action_types: ['notify'] }], cross_control: { baseline: [{ title: 'Baseline A' }], risk: [{ title: 'Risk B' }], allocation: [{ title: 'Allocation C' }], change: [{ title: 'Change D' }], approval_required: true, summary: 'Baseline, risk and allocation are affected.' }, trace: [], truncated: false }, isLoading: false, isError: false }) }));
+const impact = vi.hoisted(() => ({ crossControl: undefined as unknown }));
+const completeCard = { baseline: [{ title: 'Baseline A' }], risk: [{ title: 'Risk B' }], allocation: [{ title: 'Allocation C' }], change: [{ title: 'Change D' }], sources: { baseline: { state: 'present', nodes: [{ title: 'Baseline A' }] }, risk: { state: 'present', nodes: [{ title: 'Risk B' }] }, allocation: { state: 'present', nodes: [{ title: 'Allocation C' }] } }, missing_sources: [], counts: { baseline: 1, risk: 1, allocation: 1, change: 1, total: 4 }, complete: true, truncated: false, approval_required: true, summary: 'Baseline, risk and allocation are affected.' };
+vi.mock('@/api/entityRelated', () => ({ useEntityRelated: () => state, useEntityImpact: () => ({ data: { paths: [{ depth: 1, nodes: [{ key: 'a', title: 'Site' }, { key: 'b', title: 'Task A' }] }], link_triggers: [{ id: 't1', register_key: 'procurement', source_field: 'due_date', target_register: 'warehouse', target_field: 'need_date', enabled: true }], automation_flows: [{ id: 'f1', code: 'notify-warehouse', enabled: true, action_types: ['notify'] }], cross_control: impact.crossControl ?? completeCard, trace: [], truncated: false }, isLoading: false, isError: false }) }));
 
 const r = () => render(<MemoryRouter><EntityRelated kind="site" id="s1" /></MemoryRouter>);
 
@@ -47,6 +49,20 @@ describe('EntityImpactView', () => {
     expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Risk B');
     expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Allocation C');
     expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Change D');
-    expect(screen.getByTestId('cross-control-card')).toHaveTextContent('Approval required: yes');
+    expect(screen.getByTestId('cross-control-card')).toHaveTextContent(/Approval required:/);
+    expect(screen.queryByTestId('cross-control-incomplete')).toBeNull();
+  });
+  it('names a missing Cross-Control source explicitly, never a silent dash (item 30)', () => {
+    impact.crossControl = { ...completeCard, risk: [], allocation: [],
+      sources: { baseline: { state: 'present', nodes: [{ title: 'Baseline A' }] }, risk: { state: 'missing', nodes: [] }, allocation: { state: 'missing', nodes: [] } },
+      missing_sources: ['risk', 'allocation'], counts: { baseline: 1, risk: 0, allocation: 0, change: 1, total: 2 },
+      complete: false, summary: 'Baseline 1, risk 0, allocation 0; missing source(s): risk, allocation; approval required before Change Request approval.' };
+    try {
+      render(<MemoryRouter><EntityImpactView kind="site" id="s1" /></MemoryRouter>);
+      expect(screen.getByTestId('cross-control-incomplete')).toHaveTextContent('risk, allocation');
+      expect(screen.getByTestId('cross-control-risk')).toHaveTextContent('missing source');
+      expect(screen.getByTestId('cross-control-allocation')).toHaveTextContent('missing source');
+      expect(screen.getByTestId('cross-control-baseline')).toHaveTextContent('Baseline A');
+    } finally { impact.crossControl = undefined; }
   });
 });

@@ -342,7 +342,7 @@ export class IntegrationFrameworkService {
       const canonical = (v: unknown): string => (Array.isArray(v)
         ? `[${v.map(canonical).join(',')}]`
         : v && typeof v === 'object'
-          ? `{${Object.keys(v as Json).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(',')}}`
+          ? `{${Object.keys(v as Json).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(',')}}`
           : JSON.stringify(v) ?? 'null');
       const unchanged = listed !== undefined && !b.secret && !b.clear_secret
         && canonical(listed.config ?? {}) === canonical(config);

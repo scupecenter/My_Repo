@@ -172,9 +172,9 @@ describe('corrective_work_orders register', () => {
     ]));
   });
 
-  it('seeds no matrix holder, is a data-reset part, and the summary answers', async () => {
+  it('seeds L1/L2 matrix holders (999671 item 65), is a data-reset part, and the summary answers', async () => {
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'corrective_work_orders' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    expect(holders.rows[0].n).toBe(2);
     const part = await db.query(`SELECT 1 FROM data_reset_parts() p WHERE p.code = 'corrective_work_orders'`);
     expect(part.rowCount).toBe(1);
     const api = await loggedIn(app, await makeAdmin(db));
