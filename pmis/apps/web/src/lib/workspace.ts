@@ -21,7 +21,6 @@ export const WORKSPACE_ROUTES: Record<WorkspaceKey, string> = {
 export function isWorkspaceKey(v: string | null | undefined): v is WorkspaceKey {
   return (WORKSPACE_KEYS as string[]).includes(v ?? "");
 }
-export function askVisible(external: boolean): boolean { return !external; }
 
 export function workspaceRoute(key: WorkspaceKey): string {
   return WORKSPACE_ROUTES[key];

@@ -1359,6 +1359,15 @@ export class RegistersService {
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
+    // 999695: tolerance/CCB from the register approval path itself. Submit
+    // evaluates the Authority & Tolerance Matrix and opens the linked
+    // steering submission when the change is outside tolerance (the database
+    // trigger enforces the same on every path); approve answers the loop
+    // status after the transition, whose AFTER trigger has applied the
+    // approved change to baseline draft/cost/EVM/risk with one Outbox event.
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      await this.call(auth, Prisma.sql`SELECT cc_ensure_steering(${id}::uuid) AS r`);
+    }
     const info = await this.call<TransitionInfo>(
       auth,
       action === 'reject' && body.rejected_slots && body.rejected_slots.length > 0
@@ -1366,7 +1375,11 @@ export class RegistersService {
         : Prisma.sql`SELECT reg_transition_record(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`,
     );
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id, info);
+    const out = await this.get(auth, key, id, info);
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      out.change_control_loop = await this.call(auth, Prisma.sql`SELECT cc_loop_status(${id}::uuid) AS r`);
+    }
+    return out;
   }
 
   async claim(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, release: boolean): Promise<Record<string, unknown>> {

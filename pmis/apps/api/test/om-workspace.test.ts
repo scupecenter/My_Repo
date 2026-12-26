@@ -208,8 +208,8 @@ describe("O&M workspace/mobile/QR (999749)", () => {
       RETENTION: { retention_percent: 5 },
     };
     for (let i = 0; i < OM_STAGES.length - 1; i++) {
-      const from = OM_STAGES[i];
-      const to = OM_STAGES[i + 1];
+      const from = OM_STAGES[i]!;
+      const to = OM_STAGES[i + 1]!;
       expect(nextStage(from)).toBe(to);
       expect(transitionRefusal(from, to, payloads[to], cfg)).toBeNull();
     }

@@ -154,6 +154,29 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Shared O&M doors (also defined by the O&M core carriers; CREATE OR REPLACE
+-- keeps this carrier replayable on its own and identical when they merge).
+CREATE OR REPLACE FUNCTION public.om_require_actor() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om: signed-in actor required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_scope_check(
+  p_surface text, p_project uuid, p_contractor uuid, p_custody uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.om_require_actor();
+  IF p_surface NOT IN ('documents','exports','rules','audit','reports','search','connect') THEN RETURN false; END IF;
+  IF p_project IS NULL OR NOT public.app_project_visible(p_project) THEN RETURN false; END IF;
+  IF p_custody IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_custody) THEN
+    RETURN false;
+  END IF;
+  RETURN true;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.om_workspace_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -167,6 +190,17 @@ BEGIN
     'enabled', coalesce((om ->> 'enabled')::boolean, false),
     'ask_can_execute', false, 'ask_external_blocked', true,
     'ai', jsonb_build_object('can_execute', false));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_workspace_require_enabled() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.om_workspace_cfg();
+BEGIN
+  PERFORM public.om_require_actor();
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'O&M workspace is switched off in Settings.'));
+  END IF;
+  RETURN cfg;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.om_workspace_emit(p_event text, p_subject jsonb, p_dedupe text)
@@ -242,19 +276,29 @@ END $$;
 -- Workspace Switcher: membership decides, is_default only remembers.
 CREATE OR REPLACE FUNCTION public.om_workspace_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb;
 BEGIN
   PERFORM public.om_workspace_require_enabled();
-  RETURN jsonb_build_object('items', coalesce((
-    SELECT jsonb_agg(jsonb_build_object(
-             'project_id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar,
-             'is_default', m.is_default,
-             'open_faults', (SELECT count(*) FROM public.om_faults f
+  IF to_regclass('public.om_faults') IS NOT NULL THEN
+    EXECUTE 'SELECT coalesce(jsonb_agg(jsonb_build_object(
+             ''project_id'', p.id, ''code'', p.code, ''name_en'', p.name_en, ''name_ar'', p.name_ar,
+             ''is_default'', m.is_default,
+             ''open_faults'', (SELECT count(*) FROM public.om_faults f
                               WHERE f.project_id = p.id
-                                AND f.status IN ('reported','assigned','dispatched','in_progress')))
-             ORDER BY m.is_default DESC, p.code)
+                                AND f.status IN (''reported'',''assigned'',''dispatched'',''in_progress'')))
+             ORDER BY m.is_default DESC, p.code), ''[]''::jsonb)
       FROM public.project_members m JOIN public.projects p ON p.id = m.project_id
-     WHERE m.user_id = public.app_actor()), '[]'::jsonb),
-    'ai_can_execute', false);
+     WHERE m.user_id = public.app_actor()' INTO items;
+  ELSE
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+             'project_id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar,
+             'is_default', m.is_default, 'open_faults', 0)
+             ORDER BY m.is_default DESC, p.code), '[]'::jsonb)
+      INTO items
+      FROM public.project_members m JOIN public.projects p ON p.id = m.project_id
+     WHERE m.user_id = public.app_actor();
+  END IF;
+  RETURN jsonb_build_object('items', items, 'ai_can_execute', false);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.om_workspace_switch(p_project uuid) RETURNS jsonb
@@ -277,7 +321,8 @@ END $$;
 -- QR label presence (never the token), latest metrics snapshot.
 CREATE OR REPLACE FUNCTION public.om_site_hub(p_project uuid, p_site uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE s public.sites%ROWTYPE;
+DECLARE s public.sites%ROWTYPE; faults jsonb := '[]'::jsonb; fac jsonb; custody jsonb := '[]'::jsonb;
+  latest_metrics jsonb;
 BEGIN
   PERFORM public.om_workspace_require_enabled();
   IF NOT public.om_scope_check('search', p_project, NULL, NULL) THEN
@@ -287,21 +332,36 @@ BEGIN
   IF NOT FOUND OR (s.project_id IS NOT NULL AND s.project_id <> p_project) THEN
     PERFORM public.wf_err('not_found');
   END IF;
+  IF to_regclass('public.om_faults') IS NOT NULL
+     AND to_regprocedure('public.om_fault_json(public.om_faults)') IS NOT NULL THEN
+    EXECUTE 'SELECT coalesce(jsonb_agg(public.om_fault_json(f) ORDER BY f.reported_at DESC), ''[]''::jsonb)
+      FROM (SELECT * FROM public.om_faults WHERE project_id = $1 AND site_id = $2
+              AND status IN (''reported'',''assigned'',''dispatched'',''in_progress'')
+             ORDER BY reported_at DESC LIMIT 100) f' INTO faults USING p_project, p_site;
+  END IF;
+  IF to_regclass('public.om_fac_certificates') IS NOT NULL THEN
+    EXECUTE 'SELECT to_jsonb(c) - ''ai_can_execute'' FROM public.om_fac_certificates c
+             WHERE c.project_id = $1 AND c.site_id = $2
+             ORDER BY c.created_at DESC LIMIT 1' INTO fac USING p_project, p_site;
+  END IF;
+  IF to_regclass('public.om_custody_transfers') IS NOT NULL THEN
+    EXECUTE 'SELECT coalesce(jsonb_agg(jsonb_build_object(
+              ''custody_kind'', t.custody_kind, ''from_holder'', t.from_holder,
+              ''to_holder'', t.to_holder, ''created_at'', t.created_at) ORDER BY t.created_at DESC), ''[]''::jsonb)
+      FROM (SELECT * FROM public.om_custody_transfers
+             WHERE project_id = $1 AND site_id = $2
+             ORDER BY created_at DESC LIMIT 20) t' INTO custody USING p_project, p_site;
+  END IF;
+  IF to_regclass('public.om_metric_snapshots') IS NOT NULL THEN
+    EXECUTE 'SELECT m.metrics FROM public.om_metric_snapshots m
+             WHERE m.project_id = $1 ORDER BY m.period_to DESC LIMIT 1'
+      INTO latest_metrics USING p_project;
+  END IF;
   RETURN jsonb_build_object(
     'project_id', p_project, 'site_id', s.id, 'site_code', s.site_code,
-    'open_faults', coalesce((SELECT jsonb_agg(public.om_fault_json(f) ORDER BY f.reported_at DESC)
-      FROM (SELECT * FROM public.om_faults WHERE project_id = p_project AND site_id = p_site
-              AND status IN ('reported','assigned','dispatched','in_progress')
-             ORDER BY reported_at DESC LIMIT 100) f), '[]'::jsonb),
-    'fac', (SELECT to_jsonb(c) - 'ai_can_execute' FROM public.om_fac_certificates c
-             WHERE c.project_id = p_project AND c.site_id = p_site
-             ORDER BY c.created_at DESC LIMIT 1),
-    'custody', coalesce((SELECT jsonb_agg(jsonb_build_object(
-              'custody_kind', t.custody_kind, 'from_holder', t.from_holder,
-              'to_holder', t.to_holder, 'created_at', t.created_at) ORDER BY t.created_at DESC)
-      FROM (SELECT * FROM public.om_custody_transfers
-             WHERE project_id = p_project AND site_id = p_site
-             ORDER BY created_at DESC LIMIT 20) t), '[]'::jsonb),
+    'open_faults', faults,
+    'fac', fac,
+    'custody', custody,
     'readiness', (SELECT to_jsonb(g) - 'ai_can_execute' FROM public.om_readiness_gates g
                    WHERE g.project_id = p_project AND g.site_id = p_site
                    ORDER BY g.created_at DESC LIMIT 1),
@@ -310,8 +370,7 @@ BEGIN
                   FROM public.qr_labels q
                  WHERE q.entity_type = 'site' AND q.entity_id = p_site::text AND q.status = 'active'
                  LIMIT 1),
-    'latest_metrics', (SELECT m.metrics FROM public.om_metric_snapshots m
-                        WHERE m.project_id = p_project ORDER BY m.period_to DESC LIMIT 1),
+    'latest_metrics', latest_metrics,
     'ai_can_execute', false);
 END $$;
 
@@ -439,7 +498,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_readiness_decide(p_gate uuid, p_action text, p_reason text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.om_workspace_require_enabled();
-  g public.om_readiness_gates%ROWTYPE; failing int; nxt text;
+  g public.om_readiness_gates%ROWTYPE; failing int; nxt text; crit_open boolean := false;
 BEGIN
   SELECT * INTO g FROM public.om_readiness_gates WHERE id = p_gate FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
@@ -470,10 +529,14 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail',
         'Hypercare has not elapsed; an exit waiver reason is required.'));
     END IF;
-    IF EXISTS (SELECT 1 FROM public.om_faults x WHERE x.project_id = g.project_id
-                 AND (g.site_id IS NULL OR x.site_id = g.site_id) AND x.severity = 'critical'
-                 AND x.status IN ('reported','assigned','dispatched','in_progress')) THEN
-      PERFORM public.wf_err('open_snags', jsonb_build_object('detail', 'Open critical faults block hypercare exit.'));
+    IF to_regclass('public.om_faults') IS NOT NULL THEN
+      EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.om_faults x WHERE x.project_id = $1
+                 AND ($2::uuid IS NULL OR x.site_id = $2) AND x.severity = ''critical''
+                 AND x.status IN (''reported'',''assigned'',''dispatched'',''in_progress''))'
+        INTO crit_open USING g.project_id, g.site_id;
+      IF crit_open THEN
+        PERFORM public.wf_err('open_snags', jsonb_build_object('detail', 'Open critical faults block hypercare exit.'));
+      END IF;
     END IF;
   END IF;
   UPDATE public.om_readiness_gates SET
@@ -498,7 +561,7 @@ DO $$
 DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'om_workspace_cfg()','om_workspace_require_enabled()','om_workspace_emit(text,jsonb,text)'] LOOP
+    'om_require_actor()','om_scope_check(text,uuid,uuid,uuid)','om_workspace_cfg()','om_workspace_require_enabled()','om_workspace_emit(text,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { useOmWorkspace } from "@/api/omWorkspace";
-import { WORKSPACE_ROUTES, allowedWorkspaces, workspaceFromPath } from "@/lib/workspace";
+import { WORKSPACE_KEYS, WORKSPACE_ROUTES, allowedWorkspaces, workspaceFromPath } from "@/lib/workspace";
 
 /**
  * Workspace Switcher [Portfolio | Delivery | O&M] (migration 999749,
@@ -15,7 +15,7 @@ export function WorkspaceSwitcher({ onNavigate }: { onNavigate?: () => void }) {
   const loc = useLocation();
   const q = useOmWorkspace();
   const me = useMe(true);
-  const allowed = allowedWorkspaces(me.data);
+  const allowed = WORKSPACE_KEYS.filter((k) => allowedWorkspaces(me.data).includes(k));
   if (!q.data?.enabled || allowed.length === 0) return null;
   const active = workspaceFromPath(loc.pathname, loc.search) ?? "delivery";
   return (

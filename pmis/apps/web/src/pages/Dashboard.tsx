@@ -124,7 +124,8 @@ export function Dashboard() {
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
   // 0163: the role limits the tabs (Settings > Roles); a tab outside them is not shown and cannot be reached by the URL either
   const tabsAllowed = allowedTabs(me.data?.effective.dashboard_tabs);
-  const perspective = isWorkspaceKey(sp.get("workspace")) ? sp.get("workspace") : null;
+  const workspaceParam = sp.get("workspace");
+  const perspective = isWorkspaceKey(workspaceParam) ? workspaceParam : null;
   const tab: DashTab = clampTab(
     resolveTab(
       sp.get("tab") ?? (perspective ? perspectiveTab(perspective) : null),

@@ -32,7 +32,7 @@ export type OmDiscipline = (typeof OM_DISCIPLINES)[number];
 
 export function nextStage(stage: OmStage): OmStage | null {
   const i = OM_STAGES.indexOf(stage);
-  return i >= 0 && i < OM_STAGES.length - 1 ? OM_STAGES[i + 1] : null;
+  return i >= 0 && i < OM_STAGES.length - 1 ? (OM_STAGES[i + 1] ?? null) : null;
 }
 
 export interface OmTransitionPayload {

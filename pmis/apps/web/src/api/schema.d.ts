@@ -79631,7 +79631,7 @@ export interface components {
              * @enum {string}
              */
             density?: "comfortable" | "normal" | "compact";
-            /** @description Item 47: grouping columns of the view (filters/columns/sort/groupBy). */
+            /** @description Item 47: grouping columns of the view (filters/columns/sort/groupBy). A grouping column the reader may not see is stripped like the other columns. */
             group_by?: string[];
             /** @description 0.15.68 (W8 item 4): the Display options of the view (any subset; the missing ones follow the user and the defaults). */
             display?: {

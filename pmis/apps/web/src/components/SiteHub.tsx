@@ -70,8 +70,8 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
   const columns = siteHubScopeColumns(menus, chosen, new Set(hub?.hidden_cols ?? []));
   const qrCol: StdCol<HubRow> = {
     id: 'om_qr', label: t('workspace.om_qr'), w: 64, pinned: true,
-    text: (r) => r.site_code,
-    cell: (r) => (
+    text: (r: HubRow) => r.site_code,
+    cell: (r: HubRow) => (
       <span onClick={(e) => e.stopPropagation()}>
         <SiteQrButton
           site={{ id: r.site_id, site_code: r.site_code, name: r.values['3'] ?? r.site_code, name_ar: r.values['4'] ?? null }}
@@ -86,7 +86,7 @@ export function SiteHub({ projectId: projectProp }: { projectId?: string } = {})
     return {
       id: `c${c.ord}`, label: (ar && c.name_ar) || c.header, w: c.ord <= 4 ? 140 : 150, pinned: i < pinned,
       text,
-      cell: (r) => {
+      cell: (r: HubRow) => {
         if (c.ord === 2) return <Link className="mono font-semibold text-accentText hover:underline" to={siteHref(r.site_id)}>{text(r) || r.site_code}</Link>;
         const target = r.cells?.[String(c.ord)];
         if (target?.editable) {

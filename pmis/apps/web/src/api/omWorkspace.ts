@@ -18,7 +18,7 @@ export type OmLifecycleTransitionInput = components["schemas"]["OmLifecycleTrans
 export type OmLifecycleTransition = components["schemas"]["OmLifecycleTransition"];
 
 /** The union dashboard read: the typed OmWorkspace plus the 999749 fields. */
-export interface OmWorkspaceView extends OmWorkspace {
+export interface OmWorkspaceView extends Omit<OmWorkspace, 'settings_list' | 'cfg' | 'dashboard' | 'role_default_workspace'> {
   role_default_workspace: WorkspaceKey;
   settings_list: { key: string; screen: string | null; enabled?: boolean; value?: unknown }[];
   cfg: Record<string, unknown>;
@@ -46,7 +46,7 @@ export const OM_STAGES: OmStage[] = [
 
 export function nextOmStage(stage: OmStage): OmStage | null {
   const i = OM_STAGES.indexOf(stage);
-  return i >= 0 && i < OM_STAGES.length - 1 ? OM_STAGES[i + 1] : null;
+  return i >= 0 && i < OM_STAGES.length - 1 ? (OM_STAGES[i + 1] ?? null) : null;
 }
 
 /** GET /dashboard/om-workspace: the O&M dashboard inside the Dashboard engine. */
