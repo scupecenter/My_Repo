@@ -8,8 +8,11 @@ import { makeVault } from './framework/secret-vault';
 import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
 import {
   EXTERNAL_MONITOR_DEFAULTS,
+  EXTERNAL_MONITOR_MAX_ATTEMPTS,
   externalMonitorDecision,
+  externalMonitorDeliveryState,
   externalMonitorPayload,
+  externalMonitorRetryDelayMs,
   isExternalMonitorUrl,
   normaliseExternalMonitorSettings,
   type ExternalMonitorSettings,
@@ -45,7 +48,10 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     if (!this.config.jobsEnabled) return;
     const tick = () => {
       void this.cycle()
-        .catch(() => undefined)
+        .catch((e: unknown) => {
+          // Never silent, never secret-bearing: error class only, no URL/message.
+          this.log.error(`external monitor cycle failed (${e instanceof Error ? e.name : 'unknown'})`);
+        })
         .finally(() => { void this.schedule(tick); });
     };
     void this.schedule(tick);
@@ -61,7 +67,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
       const rows = await this.db.rows<{ j: Json }>(Prisma.sql`SELECT external_monitor_cfg() AS j`);
       const v = rows[0]?.j?.heartbeat_interval_minutes;
       if (typeof v === 'number' && v > 0) minutes = v;
-    } catch { /* default cadence stands (pre-12621 database) */ }
+    } catch (e) { this.log.warn(`external monitor cadence read failed (${e instanceof Error ? e.name : 'unknown'}); default cadence stands`); }
     this.timer = setTimeout(tick, minutes * 60000);
     this.timer.unref();
   }
@@ -135,11 +141,32 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
-  private async record(kind: string, r: { ok: boolean; status: number | null; error: string | null; latency: number }, failures: number, action: string): Promise<void> {
+  private async record(kind: string, r: { ok: boolean; status: number | null; error: string | null; latency: number }, failures: number, action: string, attempt = 1, deliveryState?: string): Promise<void> {
+    const state = deliveryState ?? externalMonitorDeliveryState(r.ok, attempt, r.status, r.error);
     await this.db.jobRows('external_monitor', Prisma.sql`
       SELECT external_monitor_record(${kind}::text, ${r.ok}::boolean,
         ${r.status}::integer, ${r.error}::text, ${r.latency}::integer,
-        ${failures}::integer, ${action}::text) AS j`);
+        ${failures}::integer, ${action}::text, ${attempt}::integer, ${state}::text) AS j`);
+  }
+
+  /**
+   * Bounded retry with dead-letter (item 13): up to 3 attempts on transient
+   * failure (network, 429, 5xx) with backoff; every attempt is recorded
+   * (retry_pending, then delivered or dead_letter). Intermediate attempts use
+   * action 'none' so state folds once, on the final attempt. A record/audit
+   * failure propagates to the caller — it is never swallowed.
+   */
+  private async postWithRetry(kind: string, url: string, payload: unknown, timeoutMs: number, failures: number, action: string) {
+    let last = { ok: false, status: null as number | null, error: 'unreachable' as string | null, latency: 0 };
+    for (let attempt = 1; attempt <= EXTERNAL_MONITOR_MAX_ATTEMPTS; attempt += 1) {
+      last = await this.post(url, payload, timeoutMs);
+      const state = externalMonitorDeliveryState(last.ok, attempt, last.status, last.error);
+      const final = state !== 'retry_pending';
+      await this.record(kind, last, failures, final ? action : 'none', attempt, state);
+      if (final) return { ...last, attempts: attempt, delivery_state: state };
+      await new Promise((resolve) => { setTimeout(resolve, externalMonitorRetryDelayMs(attempt)); });
+    }
+    return { ...last, attempts: EXTERNAL_MONITOR_MAX_ATTEMPTS, delivery_state: 'dead_letter' as const };
   }
 
   /** Connection test from the screen: one test message to each configured URL, recorded like a cycle. */
@@ -151,9 +178,9 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     for (const [name, enc] of [['heartbeat', cfg.heartbeat_url_enc], ['alert', cfg.alert_url_enc]] as const) {
       const url = this.unseal(enc);
       if (!url) { results[name] = { configured: false }; continue; }
-      const r = await this.post(url, externalMonitorPayload('test', { database: 'ok' }, 0), timeout);
-      results[name] = { configured: true, ok: r.ok, status_code: r.status, error_code: r.error, latency_ms: r.latency };
-      await this.record('test', r, 0, 'none').catch(() => undefined);
+      const r = await this.postWithRetry('test', url, externalMonitorPayload('test', { database: 'ok' }, 0), timeout, 0, 'none');
+      results[name] = { configured: true, ok: r.ok, status_code: r.status, error_code: r.error,
+        latency_ms: r.latency, attempts: r.attempts, delivery_state: r.delivery_state };
     }
     return { results };
   }
@@ -165,7 +192,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     try {
       const cfg = await this.db.jobRows<{ j: Json }>('external_monitor',
         Prisma.sql`SELECT external_monitor_cfg_for_job() AS j`)
-        .then((rows) => rows[0]?.j ?? {}).catch(() => null);
+        .then((rows) => rows[0]?.j ?? {}).catch((e: unknown) => { this.log.warn(`external monitor config read failed (${e instanceof Error ? e.name : 'unknown'})`); return null; });
       if (!cfg || cfg.enabled !== true) return;
       const settings = normaliseExternalMonitorSettings(
         Object.fromEntries(Object.entries(cfg).filter(([k]) => k in EXTERNAL_MONITOR_DEFAULTS)),
@@ -200,15 +227,24 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
       await this.record('heartbeat', { ...result, ok }, decision.consecutive_failures, 'none');
       if (decision.action !== 'none') {
         const target = alertUrl ?? heartbeatUrl;
-        if (target) {
-          const r = await this.post(target,
-            externalMonitorPayload(decision.action, words, decision.consecutive_failures), settings.timeout_ms);
-          await this.record(decision.action, r, decision.consecutive_failures, decision.action);
-          if (!r.ok) this.log.warn(`external monitor ${decision.action} delivery failed (${r.error ?? r.status})`);
+        if (!target) {
+          // Enabled with nowhere to send is a dead letter, recorded and
+          // logged — never a silent drop.
+          await this.record(decision.action,
+            { ok: false, status: null, error: 'no_target', latency: 0 },
+            decision.consecutive_failures, decision.action, EXTERNAL_MONITOR_MAX_ATTEMPTS, 'dead_letter');
+          this.log.error(`external monitor ${decision.action} dead-lettered: no alert or heartbeat URL configured`);
+        } else {
+          const r = await this.postWithRetry(decision.action, target,
+            externalMonitorPayload(decision.action, words, decision.consecutive_failures),
+            settings.timeout_ms, decision.consecutive_failures, decision.action);
+          if (!r.ok) this.log.warn(`external monitor ${decision.action} delivery ${r.delivery_state} after ${r.attempts} attempts (${r.error ?? r.status})`);
         }
       }
       await this.db.jobRows('external_monitor', Prisma.sql`SELECT external_monitor_purge() AS n`)
-        .catch(() => undefined);
+        .catch((e: unknown) => {
+          this.log.warn(`external monitor retention purge failed (${e instanceof Error ? e.name : 'unknown'})`);
+        });
     } finally {
       this.inflight = false;
     }

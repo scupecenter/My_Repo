@@ -35786,20 +35786,20 @@ paths:
       tags: [settings]
       operationId: getExternalMonitorSettings
       summary: External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
-      description: External independent monitoring settings (ARCH46-21, 12621; sealed URLs never returned)
+      description: 'Off by default. Returns settings, has_heartbeat_url/has_alert_url flags only (sealed URLs are never returned), state, recent deliveries with attempt and delivery_state (delivered, retry_pending, dead_letter), and dead_letter_count.'
       responses:
-        '200': {description: 'The settings with has_heartbeat_url/has_alert_url flags, state and recent deliveries.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: The settings with state and recent deliveries., content: {application/json: {schema: {$ref: '#/components/schemas/ExternalMonitorSettings'}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
     put:
       tags: [settings]
       operationId: putExternalMonitorSettings
       summary: Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
-      description: Save external monitoring settings (admin, reason, audited; URLs sealed, omitted fields keep current values)
+      description: 'The audit write shares the save transaction: if auditing fails the whole save rolls back. URL fields are write-only and sealed; the audit row carries has_* flags only.'
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, heartbeat_interval_minutes: {type: integer, minimum: 1, maximum: 60}, failure_threshold: {type: integer, minimum: 1, maximum: 100}, alert_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}, escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}, escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}, escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}, retention_days: {type: integer, minimum: 7, maximum: 3650}, timeout_ms: {type: integer, minimum: 500, maximum: 30000}, alert_on_recovery: {type: boolean}, include_health_words: {type: boolean}, heartbeat_url: {type: [string, 'null'], maxLength: 1000}, alert_url: {type: [string, 'null'], maxLength: 1000}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExternalMonitorSettingsInput'}}}
       responses:
-        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: The saved settings., content: {application/json: {schema: {$ref: '#/components/schemas/ExternalMonitorSettings'}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/external-monitoring/test:
@@ -35807,9 +35807,9 @@ paths:
       tags: [settings]
       operationId: testExternalMonitor
       summary: Send one test message to each configured external monitoring URL (admin)
-      description: Send one test message to each configured external monitoring URL (admin)
+      description: 'Transient failures retry up to 3 attempts, then dead-letter; every attempt is recorded. The payload carries status words only — zero secrets, no URL, no error text.'
       responses:
-        '200': {description: Per-URL delivery result (status words only)., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: Per-URL delivery result with attempts and delivery_state., content: {application/json: {schema: {$ref: '#/components/schemas/ExternalMonitorTestResult'}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/api-perf:
     get:
@@ -74666,6 +74666,72 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ExternalMonitorDelivery:
+      type: object
+      required: [at, kind, ok]
+      properties:
+        at: {type: string, format: date-time}
+        kind: {type: string, enum: [heartbeat, alert, escalate, recovery, test]}
+        ok: {type: boolean}
+        status_code: {type: [integer, 'null']}
+        error_code: {type: [string, 'null']}
+        latency_ms: {type: [integer, 'null'], minimum: 0}
+        attempt: {type: integer, minimum: 1, maximum: 3}
+        delivery_state: {type: string, enum: [delivered, retry_pending, dead_letter]}
+    ExternalMonitorSettings:
+      type: object
+      description: Sealed heartbeat/alert URLs are never returned; has_* flags only.
+      properties:
+        enabled: {type: boolean}
+        heartbeat_interval_minutes: {type: integer, minimum: 1, maximum: 60}
+        failure_threshold: {type: integer, minimum: 1, maximum: 100}
+        alert_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}
+        escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}
+        escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}
+        escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}
+        retention_days: {type: integer, minimum: 7, maximum: 3650}
+        timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        alert_on_recovery: {type: boolean}
+        include_health_words: {type: boolean}
+        has_heartbeat_url: {type: boolean}
+        has_alert_url: {type: boolean}
+        can_edit: {type: boolean}
+        state: {type: object, additionalProperties: true}
+        recent: {type: array, items: {$ref: '#/components/schemas/ExternalMonitorDelivery'}}
+        dead_letter_count: {type: integer, minimum: 0}
+    ExternalMonitorSettingsInput:
+      type: object
+      required: [reason]
+      properties:
+        enabled: {type: boolean}
+        heartbeat_interval_minutes: {type: integer, minimum: 1, maximum: 60}
+        failure_threshold: {type: integer, minimum: 1, maximum: 100}
+        alert_cooldown_minutes: {type: integer, minimum: 1, maximum: 10080}
+        escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}
+        escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}
+        escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}
+        retention_days: {type: integer, minimum: 7, maximum: 3650}
+        timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        alert_on_recovery: {type: boolean}
+        include_health_words: {type: boolean}
+        heartbeat_url: {type: [string, 'null'], maxLength: 1000, writeOnly: true}
+        alert_url: {type: [string, 'null'], maxLength: 1000, writeOnly: true}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ExternalMonitorTestResult:
+      type: object
+      properties:
+        results:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              configured: {type: boolean}
+              ok: {type: boolean}
+              status_code: {type: [integer, 'null']}
+              error_code: {type: [string, 'null']}
+              latency_ms: {type: integer, minimum: 0}
+              attempts: {type: integer, minimum: 1, maximum: 3}
+              delivery_state: {type: string, enum: [delivered, retry_pending, dead_letter]}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]

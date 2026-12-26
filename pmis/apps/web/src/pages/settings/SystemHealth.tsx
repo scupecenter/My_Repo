@@ -178,6 +178,10 @@ function ExternalMonitorSlice() {
       <h3 className="font-bold">{t('health.ext_title')}</h3>
       <p className="text-sm text-mute">{t('health.ext_note')}</p>
       <p className="text-sm" data-testid="ext-state">{t('health.ext_state', { failures: row.state?.consecutive_failures ?? 0 })}</p>
+      <p className="text-sm text-mute" data-testid="ext-retry-note">{t('health.ext_retry_note')}</p>
+      {(row.dead_letter_count ?? 0) > 0 && (
+        <p className="text-sm text-lateInk" role="alert" data-testid="ext-dead-letter">{t('health.ext_dead_letter', { count: row.dead_letter_count })}</p>
+      )}
       {EXT_BOOLS.map((k) => (
         <label key={k} className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid={`ext-${k}`} checked={row[k]} disabled={!row.can_edit}
@@ -205,7 +209,7 @@ function ExternalMonitorSlice() {
           <p className="text-sm font-semibold">{t('health.ext_recent')}</p>
           <ul className="text-xs text-mute">
             {(row.recent ?? []).slice(0, 5).map((r, i) => (
-              <li key={i}>{r.at} — {r.kind} — {r.ok ? 'ok' : 'failed'}{r.status_code ? ` (${r.status_code})` : ''}</li>
+              <li key={i}>{r.at} — {r.kind} — {r.ok ? 'ok' : 'failed'}{r.status_code ? ` (${r.status_code})` : ''}{r.attempt ? ` — ${t('health.ext_attempt', { attempt: r.attempt })}` : ''}{r.delivery_state ? ` — ${t(`health.ext_delivery_${r.delivery_state}`)}` : ''}</li>
             ))}
           </ul>
         </div>

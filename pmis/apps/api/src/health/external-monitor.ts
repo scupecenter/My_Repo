@@ -89,6 +89,27 @@ export function isExternalMonitorUrl(v: unknown): v is string {
   }
 }
 
+
+/** Bounded delivery retry (item 13): 3 attempts total, then dead-letter. */
+export const EXTERNAL_MONITOR_MAX_ATTEMPTS = 3;
+export const EXTERNAL_MONITOR_RETRY_BACKOFF_MS = [250, 1000] as const;
+export type ExternalMonitorDeliveryState = 'delivered' | 'retry_pending' | 'dead_letter';
+/** Only transient failures retry: network/unreachable, 429 and 5xx. A 4xx refusal dead-letters at once. */
+export function externalMonitorRetryable(status: number | null, error: string | null): boolean {
+  if (status === null) return error === 'unreachable';
+  return status === 429 || status >= 500;
+}
+export function externalMonitorDeliveryState(
+  ok: boolean, attempt: number, status: number | null, error: string | null,
+): ExternalMonitorDeliveryState {
+  if (ok) return 'delivered';
+  return attempt < EXTERNAL_MONITOR_MAX_ATTEMPTS && externalMonitorRetryable(status, error)
+    ? 'retry_pending' : 'dead_letter';
+}
+export function externalMonitorRetryDelayMs(attempt: number): number {
+  return EXTERNAL_MONITOR_RETRY_BACKOFF_MS[Math.min(Math.max(attempt - 1, 0), EXTERNAL_MONITOR_RETRY_BACKOFF_MS.length - 1)] ?? 1000;
+}
+
 export interface ExternalMonitorState {
   consecutive_failures: number;
   down_since: string | null;
@@ -138,9 +159,14 @@ export function externalMonitorPayload(
   checks: Record<string, string>,
   consecutiveFailures: number,
 ): { event: string; status: string; checks: Record<string, string>; consecutive_failures: number; at: string } {
+  // Allow-list, not pattern-match: only named checks with status-word values
+  // can leave. A URL, token, error text or any other string is dropped, so
+  // the payload provably carries zero secrets.
+  const allowedKeys = new Set(['database', 'storage', 'migrations', 'pdf', 'mail', 'integrity', 'jobs']);
+  const allowedWords = new Set(['ok', 'failing', 'down', 'degraded', 'unknown', 'behind', 'broken', 'disabled']);
   const safe: Record<string, string> = {};
   for (const [k, v] of Object.entries(checks)) {
-    if (/^[a-z_]{1,40}$/.test(k) && /^[a-z_]{1,40}$/.test(v)) safe[k] = v;
+    if (allowedKeys.has(k) && allowedWords.has(v)) safe[k] = v;
   }
   return {
     event,

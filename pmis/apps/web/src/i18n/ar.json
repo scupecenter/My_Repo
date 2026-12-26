@@ -18332,6 +18332,12 @@
     "ext_test_done": "أُرسل الاختبار",
     "ext_state": "الحالة الأخيرة: {{failures}} إخفاقات متتالية",
     "ext_recent": "التسليمات الأخيرة",
+    "ext_retry_note": "تُعاد محاولة إخفاقات التسليم العابرة حتى 3 محاولات، ثم تنتقل إلى الرسائل الميتة وتبقى ظاهرة هنا.",
+    "ext_dead_letter": "{{count}} تسليمات ميتة في فترة الاحتفاظ.",
+    "ext_attempt": "المحاولة {{attempt}}",
+    "ext_delivery_delivered": "سُلّم",
+    "ext_delivery_retry_pending": "بانتظار إعادة المحاولة",
+    "ext_delivery_dead_letter": "رسالة ميتة",
     "settings_saved": "تم الحفظ",
     "settings_confirm": "السبب مطلوب والتغيير مُدقَّق."
   },

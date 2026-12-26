@@ -43,9 +43,13 @@ CREATE TABLE IF NOT EXISTS public.external_monitor_pings (
   status_code integer CHECK (status_code IS NULL OR status_code BETWEEN 100 AND 599),
   error_code text CHECK (error_code IS NULL OR error_code ~ '^[a-z_]{1,40}$'),
   latency_ms integer CHECK (latency_ms IS NULL OR latency_ms >= 0),
+  attempt integer NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3),
+  delivery_state text NOT NULL DEFAULT 'delivered'
+    CHECK (delivery_state IN ('delivered', 'retry_pending', 'dead_letter')),
   dedupe_key text NOT NULL UNIQUE
 );
 CREATE INDEX IF NOT EXISTS external_monitor_pings_at_idx ON public.external_monitor_pings (at DESC);
+CREATE INDEX IF NOT EXISTS external_monitor_pings_dead_idx ON public.external_monitor_pings (delivery_state, at DESC) WHERE delivery_state = 'dead_letter';
 
 ALTER TABLE public.external_monitor_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.external_monitor_state FORCE ROW LEVEL SECURITY;
@@ -108,13 +112,18 @@ BEGIN
     'can_edit', public.app_actor_is_admin('settings', 'edit'),
     'state', coalesce(st, '{}'::jsonb),
     'recent', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.at DESC) FROM
-      (SELECT at, kind, ok, status_code, error_code, latency_ms
-         FROM public.external_monitor_pings ORDER BY at DESC LIMIT 20) x), '[]'::jsonb));
+      (SELECT at, kind, ok, status_code, error_code, latency_ms, attempt, delivery_state
+         FROM public.external_monitor_pings ORDER BY at DESC LIMIT 20) x), '[]'::jsonb),
+    'dead_letter_count', (SELECT count(*)::int FROM public.external_monitor_pings
+       WHERE delivery_state = 'dead_letter'
+         AND at > now() - make_interval(days => (public.external_monitor_cfg() ->> 'retention_days')::int)));
 END $$;
 
 -- Save: partial fields keep current values; heartbeat_url_enc / alert_url_enc
 -- arrive already sealed by the API (empty string clears, absent keeps). The
--- audit row records only the non-secret before/after plus has_* flags.
+-- audit row records only the non-secret before/after plus has_* flags. The
+-- audit write is in this same transaction: if log_audit_write fails, the
+-- whole save rolls back — a settings change is never unaudited or silent.
 CREATE OR REPLACE FUNCTION admin_set_external_monitor_settings(p jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb; raw jsonb; nxt jsonb; bad text; k text;
@@ -214,7 +223,8 @@ END $$;
 -- key makes a retried cycle a no-op instead of a second external message.
 CREATE OR REPLACE FUNCTION external_monitor_record(
   p_kind text, p_ok boolean, p_status integer, p_error text, p_latency integer,
-  p_failures integer, p_action text) RETURNS jsonb
+  p_failures integer, p_action text,
+  p_attempt integer DEFAULT 1, p_delivery_state text DEFAULT 'delivered') RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; inserted boolean;
 BEGIN
@@ -224,12 +234,16 @@ BEGIN
       DETAIL = 'External monitoring results are recorded only by its job.';
   END IF;
   IF p_kind NOT IN ('heartbeat', 'alert', 'escalate', 'recovery', 'test')
-     OR p_action NOT IN ('none', 'alert', 'escalate', 'recovery') THEN
+     OR p_action NOT IN ('none', 'alert', 'escalate', 'recovery')
+     OR coalesce(p_attempt, 0) NOT BETWEEN 1 AND 3
+     OR coalesce(p_delivery_state, '') NOT IN ('delivered', 'retry_pending', 'dead_letter')
+     OR (p_ok AND p_delivery_state <> 'delivered')
+     OR (NOT p_ok AND p_delivery_state = 'delivered') THEN
     RAISE EXCEPTION 'invalid external monitoring record' USING ERRCODE = 'check_violation'; END IF;
   cfg := public.external_monitor_cfg();
-  INSERT INTO public.external_monitor_pings (kind, ok, status_code, error_code, latency_ms, dedupe_key)
-  VALUES (p_kind, p_ok, p_status, nullif(p_error, ''), p_latency,
-          p_kind || ':' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI'))
+  INSERT INTO public.external_monitor_pings (kind, ok, status_code, error_code, latency_ms, attempt, delivery_state, dedupe_key)
+  VALUES (p_kind, p_ok, p_status, nullif(p_error, ''), p_latency, p_attempt, p_delivery_state,
+          p_kind || ':' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') || ':' || p_attempt::text)
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING true INTO inserted;
   IF p_kind = 'heartbeat' THEN
@@ -285,7 +299,7 @@ BEGIN
    WHERE rolname IN ('sham_definer', 'pmis_definer') ORDER BY (rolname = 'sham_definer') DESC LIMIT 1;
   FOREACH f IN ARRAY ARRAY['external_monitor_cfg()', 'external_monitor_settings_json()',
     'admin_set_external_monitor_settings(jsonb,text)', 'external_monitor_cfg_for_job()',
-    'external_monitor_record(text,boolean,integer,text,integer,integer,text)',
+    'external_monitor_record(text,boolean,integer,text,integer,integer,text,integer,text)',
     'external_monitor_purge()'] LOOP
     IF owner_role IS NOT NULL THEN EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f, owner_role); END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

@@ -54940,6 +54940,71 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
+        ExternalMonitorDelivery: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            kind: "heartbeat" | "alert" | "escalate" | "recovery" | "test";
+            ok: boolean;
+            status_code?: number | null;
+            error_code?: string | null;
+            latency_ms?: number | null;
+            attempt?: number;
+            /** @enum {string} */
+            delivery_state?: "delivered" | "retry_pending" | "dead_letter";
+        };
+        /** @description Sealed heartbeat/alert URLs are never returned; has_* flags only. */
+        ExternalMonitorSettings: {
+            enabled?: boolean;
+            heartbeat_interval_minutes?: number;
+            failure_threshold?: number;
+            alert_cooldown_minutes?: number;
+            escalation_after_minutes?: number;
+            escalation_repeat_minutes?: number;
+            escalation_max_repeats?: number;
+            retention_days?: number;
+            timeout_ms?: number;
+            alert_on_recovery?: boolean;
+            include_health_words?: boolean;
+            has_heartbeat_url?: boolean;
+            has_alert_url?: boolean;
+            can_edit?: boolean;
+            state?: {
+                [key: string]: unknown;
+            };
+            recent?: components["schemas"]["ExternalMonitorDelivery"][];
+            dead_letter_count?: number;
+        };
+        ExternalMonitorSettingsInput: {
+            enabled?: boolean;
+            heartbeat_interval_minutes?: number;
+            failure_threshold?: number;
+            alert_cooldown_minutes?: number;
+            escalation_after_minutes?: number;
+            escalation_repeat_minutes?: number;
+            escalation_max_repeats?: number;
+            retention_days?: number;
+            timeout_ms?: number;
+            alert_on_recovery?: boolean;
+            include_health_words?: boolean;
+            heartbeat_url?: string | null;
+            alert_url?: string | null;
+            reason: string;
+        };
+        ExternalMonitorTestResult: {
+            results?: {
+                [key: string]: {
+                    configured?: boolean;
+                    ok?: boolean;
+                    status_code?: number | null;
+                    error_code?: string | null;
+                    latency_ms?: number;
+                    attempts?: number;
+                    /** @enum {string} */
+                    delivery_state?: "delivered" | "retry_pending" | "dead_letter";
+                };
+            };
+        };
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
         /** @enum {string} */
         QrLabelSize: "small" | "medium" | "large" | "thermal_58" | "thermal_80";
@@ -132177,9 +132242,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ExternalMonitorSettings"];
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -132194,22 +132257,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    enabled?: boolean;
-                    heartbeat_interval_minutes?: number;
-                    failure_threshold?: number;
-                    alert_cooldown_minutes?: number;
-                    escalation_after_minutes?: number;
-                    escalation_repeat_minutes?: number;
-                    escalation_max_repeats?: number;
-                    retention_days?: number;
-                    timeout_ms?: number;
-                    alert_on_recovery?: boolean;
-                    include_health_words?: boolean;
-                    heartbeat_url?: string | null;
-                    alert_url?: string | null;
-                    reason: string;
-                };
+                "application/json": components["schemas"]["ExternalMonitorSettingsInput"];
             };
         };
         responses: {
@@ -132219,9 +132267,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ExternalMonitorSettings"];
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -132243,9 +132289,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ExternalMonitorTestResult"];
                 };
             };
             403: components["responses"]["Forbidden"];

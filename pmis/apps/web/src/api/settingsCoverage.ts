@@ -55,7 +55,8 @@ export interface ExternalMonitorSettings {
   include_health_words: boolean; has_heartbeat_url: boolean; has_alert_url: boolean;
   can_edit: boolean;
   state?: { consecutive_failures?: number; last_ok_at?: string | null; last_fail_at?: string | null };
-  recent?: { at: string; kind: string; ok: boolean; status_code: number | null }[];
+  dead_letter_count?: number;
+  recent?: { at: string; kind: string; ok: boolean; status_code: number | null; error_code?: string | null; latency_ms?: number | null; attempt?: number; delivery_state?: string }[];
 }
 export const useExternalMonitorSettings = () =>
   useQuery({ queryKey: ['external-monitor-settings'], retry: false, queryFn: () => api.get<ExternalMonitorSettings>('/settings/external-monitoring') });
@@ -70,7 +71,7 @@ export function useSaveExternalMonitorSettings() {
 export function useTestExternalMonitor() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<{ results: Record<string, { configured: boolean; ok?: boolean }> }>('/settings/external-monitoring/test', { body: {} }),
+    mutationFn: () => api.post<{ results: Record<string, { configured: boolean; ok?: boolean; attempts?: number; delivery_state?: string }> }>('/settings/external-monitoring/test', { body: {} }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
   });
 }

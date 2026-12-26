@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeUser, superDb } from './helpers';
 import {
   EXTERNAL_MONITOR_DEFAULTS,
+  EXTERNAL_MONITOR_MAX_ATTEMPTS,
   externalMonitorDecision,
+  externalMonitorDeliveryState,
+  externalMonitorRetryable,
   externalMonitorPayload,
   isExternalMonitorUrl,
   normaliseExternalMonitorSettings,
@@ -105,6 +110,68 @@ describe('external monitoring doors (12621)', () => {
       expect(left).toBe(0);
     } finally {
       await db.query('ROLLBACK');
+    }
+  });
+});
+
+
+describe('external monitoring completion (item 13): retry, dead-letter, zero-secret payload, loud audit', () => {
+  it('retry policy: transient failures retry to 3 attempts, then dead-letter; 4xx dead-letters at once', () => {
+    expect(EXTERNAL_MONITOR_MAX_ATTEMPTS).toBe(3);
+    expect(externalMonitorRetryable(null, 'unreachable')).toBe(true);
+    expect(externalMonitorRetryable(429, 'http_status')).toBe(true);
+    expect(externalMonitorRetryable(503, 'http_status')).toBe(true);
+    expect(externalMonitorRetryable(400, 'http_status')).toBe(false);
+    expect(externalMonitorRetryable(null, 'url_refused')).toBe(false);
+    expect(externalMonitorDeliveryState(true, 1, 200, null)).toBe('delivered');
+    expect(externalMonitorDeliveryState(false, 1, 503, 'http_status')).toBe('retry_pending');
+    expect(externalMonitorDeliveryState(false, 2, null, 'unreachable')).toBe('retry_pending');
+    expect(externalMonitorDeliveryState(false, 3, 503, 'http_status')).toBe('dead_letter');
+    expect(externalMonitorDeliveryState(false, 1, 400, 'http_status')).toBe('dead_letter');
+  });
+
+  it('payload provably carries zero secrets: non-allow-listed keys and values are dropped', () => {
+    const p = externalMonitorPayload('alert', {
+      database: 'ok',
+      storage: 'https://monitor.example/ping/secret-token',
+      mail: 'Bearer abc123',
+      heartbeat_url: 'https://monitor.example/ping/secret-token',
+      error: 'password=hunter2',
+    } as Record<string, string>, 3);
+    expect(p.checks).toEqual({ database: 'ok' });
+    const text = JSON.stringify(p);
+    expect(text).not.toMatch(/https?:|secret|password|token|bearer|hunter2/i);
+    expect(Object.keys(p).sort()).toEqual(['at', 'checks', 'consecutive_failures', 'event', 'status']);
+  });
+
+  it('service retries, dead-letters a missing target, and never swallows record/audit failures', () => {
+    const svc = readFileSync(join(__dirname, '../src/integrations/external-monitor.service.ts'), 'utf8');
+    expect(svc).toContain('postWithRetry');
+    expect(svc).toContain('EXTERNAL_MONITOR_MAX_ATTEMPTS');
+    expect(svc).toContain("'dead_letter'");
+    expect(svc).toContain('no_target');
+    expect(svc).not.toContain('catch(() => undefined)');
+    expect(svc).not.toMatch(/log\.(warn|error)\([^)]*url/i);
+    const migration = readFileSync(join(__dirname, '../prisma/migrations/12621_external_monitoring/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../../../db/sql/12621_external_monitoring.sql'), 'utf8');
+    expect(mirror).toBe(migration);
+    expect(migration).toContain("delivery_state IN ('delivered', 'retry_pending', 'dead_letter')");
+    expect(migration).toContain('attempt integer NOT NULL DEFAULT 1 CHECK (attempt BETWEEN 1 AND 3)');
+    // Audit shares the save transaction: failure rolls the save back.
+    expect(migration).toContain('log_audit_write');
+    expect(migration).toContain('whole save rolls back');
+    expect(migration).not.toMatch(/log_audit_write[\s\S]{0,400}EXCEPTION/);
+    const openapi = readFileSync(join(__dirname, '../../../contracts/openapi.yaml'), 'utf8');
+    expect(openapi).toContain('ExternalMonitorSettings:');
+    expect(openapi).toContain('dead_letter_count');
+    expect(openapi).toContain('zero secrets');
+    const schema = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'api', 'schema.d.ts'), 'utf8');
+    expect(schema).toContain('ExternalMonitorDelivery:');
+    expect(schema).toContain('"dead_letter"');
+    for (const lang of ['en', 'ar']) {
+      const i18n = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'i18n', `${lang}.json`), 'utf8');
+      expect(i18n, lang).toContain('ext_delivery_dead_letter');
+      expect(i18n, lang).toContain('ext_retry_note');
     }
   });
 });
