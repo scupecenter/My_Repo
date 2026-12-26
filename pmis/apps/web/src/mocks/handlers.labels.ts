@@ -97,7 +97,7 @@ const qrSetting = {
 interface QrMockLabel { id: string; entity_type: string; entity_id: string; token: string; status: string; generation: number }
 const qrLabels = new Map<string, QrMockLabel>();
 let qrSeq = 0;
-const qrToken = () => Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+const qrToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 const qrView = (l: QrMockLabel, withToken: boolean) => ({
   id: l.id, entity_type: l.entity_type, entity_id: l.entity_id, code: 'QR-' + l.entity_id.slice(0, 8),
   name: qrSetting.include_name ? 'Demo record' : null, name_ar: null, project_id: null,
