@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 
 const putBody = z.object({
   on: z.boolean(),
@@ -30,11 +30,10 @@ export interface TrainingModeDto {
  */
 @Injectable()
 export class TrainingModeService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbCallService, private readonly stepUp: StepUpService) {}
 
   private async one(sql: Prisma.Sql): Promise<TrainingModeDto> {
-    const rows = await this.db.tx.$queryRaw<{ r: TrainingModeDto }[]>(sql);
-    return rows[0]!.r;
+    return this.db.result<TrainingModeDto>(sql);
   }
 
   get(): Promise<TrainingModeDto> {

@@ -128,6 +128,8 @@ import { PmoFeaturesSettings } from './PmoFeaturesSettings';
 import { OpsLimits } from './OpsLimits';
 import { SchedulesSettings } from './SchedulesSettings';
 import { SupportAccess } from './SupportAccess';
+import { UpdaterSettings } from '../UpdaterCentre';
+import { SupportCentre } from '../SupportCentre';
 import { GuestAccess } from './GuestAccess';
 import { NewDeviceCode } from './NewDeviceCode';
 import { SigninBlockSettings } from './SigninBlock';
@@ -224,7 +226,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard } from './RegistryKeyCards';
+import { DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -270,6 +272,11 @@ export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
   // Site Hub slice 1 (decision 450): the Master column menus and the Site Hub lists are defined in Settings > Registers alone.
   site360: 'registers/columns?register=stream:design_acq',
   'site360-columns': 'registers/columns?register=stream:design_acq',
+  // 141 (Coding 2): the two old Settings doors whose links were corrected in #4426 keep working as redirects
+  // to the one canonical Settings door, like /perf/settings and /settings/engines-hub in App.tsx. The short
+  // forms (/settings/automation, /settings/ai/write) reach these through the SettingsAlias in App.tsx.
+  automation: 'alerts/automation',
+  'ai/write': 'ai/config',
 };
 
 /** N-050: a security settings page for a role that may not see it. The API answers 403 the same way; this is the UI half of the same rule. */
@@ -736,6 +743,7 @@ export function SettingsRoutes() {
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
+          <Route path="qr-labels" element={<QrLabelsSettingsCard />} />
           <Route path="link-health" element={<LinkHealthPanel />} />
           <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
@@ -798,6 +806,7 @@ export function SettingsRoutes() {
           <Route path="rollout-plan" element={<RolloutPlanSettings />} />
           <Route path="features" element={<PmoFeaturesSettings />} />
           <Route path="system" element={<SettingsSystem />} />
+          <Route path="updater" element={<UpdaterSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
                   <Route path="pmo-export" element={<PmoExportSettings />} />
                   <Route path="external-services" element={<ExternalServicesSettings />} />
@@ -815,6 +824,7 @@ export function SettingsRoutes() {
           <Route path="limits" element={<RequireSecurity><RowWhereUsed row="ops-limits" /><OpsLimits /></RequireSecurity>} />
           <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
           <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
+          <Route path="support-centre" element={<SupportCentre />} />
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
           <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
@@ -825,6 +835,7 @@ export function SettingsRoutes() {
           <Route path="limits" element={<OpsLimits />} />
           <Route path="alerts" element={<AlertSettingsPanel />} />
           <Route path="support" element={<SupportAccess />} />
+          <Route path="support-centre" element={<SupportCentre />} />
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
           <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />

@@ -3,6 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { ToastProvider } from './components/Toast';
 import { applyLocale, applyTheme, currentLocale, currentTheme, scheduleFullLocale } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
@@ -41,7 +42,7 @@ async function boot() {
           {/* StepUp/ChangePreview providers mount inside App's Gate (signed-in only, lazy):
               a /login visitor does not download the dialog/two-factor code they wrap. */}
           <ToastProvider>
-            <App />
+            <AppErrorBoundary><App /></AppErrorBoundary>
           </ToastProvider>
         </BrowserRouter>
       </QueryClientProvider>

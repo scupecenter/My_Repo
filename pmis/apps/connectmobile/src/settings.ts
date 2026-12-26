@@ -11,6 +11,142 @@
  * notifications, calendar, documents, search) and field work. PMO is not
  * part of the mobile application.
  */
+// mobile-role-interfaces:start
+/**
+ * Role-aware mobile companion interfaces (Master decision 557, items 104-117).
+ * One interface per role, chosen automatically from the person's role and
+ * permissions - never by a manual picker. Every interface is OFF until an
+ * admin enables it here; the sub-switches only take effect inside an enabled
+ * interface. Tab order and start route are validated against the tabs the
+ * role may ever see, so a stored value can never widen a role's surface.
+ * This block is byte-identical in apps/connectmobile/src/settings.ts and
+ * apps/web/src/api/connectMobile.ts (parity-tested); the API zod contract in
+ * apps/api/src/connect-mobile/connect-mobile.service.ts carries the same
+ * roles, fields and defaults.
+ */
+export type MobileRoleKey = 'field' | 'contractor' | 'reviewer' | 'executive';
+export type MobileTabKey =
+  | 'field' | 'my_work' | 'sites' | 'inbox' | 'approvals'
+  | 'dashboard' | 'steering_committee' | 'portal' | 'connect' | 'attendance';
+
+export interface MobileRoleInterfaceSettings {
+  /** Interface switch. Default off until an admin enables it. */
+  enabled: boolean;
+  /** Bottom-tab order, validated to the role's allowed tabs, duplicates dropped. */
+  tabOrder: MobileTabKey[];
+  /** Landing route on native sign-in / app start, validated to the role's tabs. */
+  startRoute: string;
+  /** Executive pulse strip (live readings only). Meaningful for executive; kept uniform. */
+  executivePulse: boolean;
+  /** Geofence QC stamp required on field proof capture. Meaningful for field; kept uniform. */
+  geofenceQcEnabled: boolean;
+  /** Offline briefcase/queue for this interface. Approvals deciding stays online-only regardless. */
+  offlineEnabled: boolean;
+}
+
+export type MobileRoleInterfaces = Record<MobileRoleKey, MobileRoleInterfaceSettings>;
+
+const MOBILE_ROLE_KEYS: readonly MobileRoleKey[] = ['field', 'contractor', 'reviewer', 'executive'];
+
+export const MOBILE_TAB_ROUTES: Record<MobileTabKey, string> = {
+  field: '/field',
+  my_work: '/my-work',
+  sites: '/sites',
+  inbox: '/inbox',
+  approvals: '/approvals',
+  dashboard: '/dashboard',
+  steering_committee: '/steering-committee',
+  portal: '/portal',
+  connect: '/connect/chat',
+  attendance: '/attendance',
+};
+
+/** The only tabs each role may ever be offered; stored tab orders are filtered to this set. */
+export const MOBILE_ROLE_ALLOWED_TABS: Record<MobileRoleKey, readonly MobileTabKey[]> = {
+  field: ['field', 'my_work', 'sites', 'inbox', 'connect', 'attendance'],
+  contractor: ['portal', 'sites', 'inbox'],
+  reviewer: ['approvals', 'inbox', 'my_work', 'dashboard', 'sites'],
+  executive: ['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'],
+};
+
+export const DEFAULT_MOBILE_ROLE_INTERFACES: MobileRoleInterfaces = {
+  field: {
+    enabled: false,
+    tabOrder: ['field', 'my_work', 'sites', 'inbox'],
+    startRoute: '/field',
+    executivePulse: false,
+    geofenceQcEnabled: true,
+    offlineEnabled: true,
+  },
+  contractor: {
+    enabled: false,
+    tabOrder: ['portal', 'sites', 'inbox'],
+    startRoute: '/portal',
+    executivePulse: false,
+    geofenceQcEnabled: false,
+    offlineEnabled: false,
+  },
+  reviewer: {
+    enabled: false,
+    tabOrder: ['approvals', 'inbox', 'my_work', 'dashboard'],
+    startRoute: '/approvals',
+    executivePulse: false,
+    geofenceQcEnabled: false,
+    offlineEnabled: false,
+  },
+  executive: {
+    enabled: false,
+    tabOrder: ['dashboard', 'steering_committee', 'approvals', 'inbox'],
+    startRoute: '/dashboard',
+    executivePulse: true,
+    geofenceQcEnabled: false,
+    offlineEnabled: false,
+  },
+};
+
+/** Merge a stored interfaces value over the defaults; unknown roles, tabs and routes are dropped. */
+export function resolveMobileRoleInterfaces(stored: unknown): MobileRoleInterfaces {
+  const src = stored !== null && typeof stored === 'object' ? (stored as Record<string, unknown>) : {};
+  const out = {} as MobileRoleInterfaces;
+  for (const role of MOBILE_ROLE_KEYS) {
+    const d = DEFAULT_MOBILE_ROLE_INTERFACES[role];
+    const raw = src[role];
+    const s = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+    const allowed = MOBILE_ROLE_ALLOWED_TABS[role];
+    const rawTabs = Array.isArray(s.tabOrder)
+      ? s.tabOrder
+      : typeof s.tabOrder === 'string'
+        ? s.tabOrder.split(',')
+        : [];
+    const tabs: MobileTabKey[] = [];
+    for (const t of rawTabs) {
+      const key = typeof t === 'string' ? (t.trim() as MobileTabKey) : null;
+      if (key && allowed.includes(key) && !tabs.includes(key)) tabs.push(key);
+    }
+    const tabOrder = tabs.length ? tabs : [...d.tabOrder];
+    const allowedRoutes = allowed.map((t) => MOBILE_TAB_ROUTES[t]);
+    const startRoute =
+      typeof s.startRoute === 'string' && allowedRoutes.includes(s.startRoute.trim())
+        ? s.startRoute.trim()
+        : d.startRoute;
+    out[role] = {
+      enabled: bool(s.enabled, d.enabled),
+      tabOrder,
+      startRoute,
+      // The Executive Pulse is executive-interface data only: a stored
+      // value can never widen a lower role interface with it.
+      executivePulse: role === 'executive' ? bool(s.executivePulse, d.executivePulse) : false,
+      geofenceQcEnabled: bool(s.geofenceQcEnabled, d.geofenceQcEnabled),
+      // Approvals deciding is online-only and the executive pulse is live-only:
+      // those interfaces can never be given an offline queue by a stored value.
+      offlineEnabled: role === 'reviewer' || role === 'executive' ? false : bool(s.offlineEnabled, d.offlineEnabled),
+    };
+  }
+  return out;
+}
+// mobile-role-interfaces:end
+
 export interface ConnectMobileSettings {
   /** Marketplace install/enable switch. Default off until an admin enables it. */
   enabled: boolean;
@@ -105,6 +241,8 @@ export interface ConnectMobileSettings {
     knowledgeEnabled: boolean;
     weatherEnabled: boolean;
   };
+  /** Role-aware companion interfaces (decision 557): one per role, off until enabled. */
+  interfaces: MobileRoleInterfaces;
   server: {
     /** Production server origin the native app calls, e.g. https://pmis.example.com. Empty = same-origin web only; the native build takes it from the CONNECT_SERVER_URL build variable or the on-device runtime override. Admin-entered here, never coded. */
     productionUrl: string;
@@ -389,6 +527,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     knowledgeEnabled: true,
     weatherEnabled: true,
   },
+  interfaces: structuredClone(DEFAULT_MOBILE_ROLE_INTERFACES),
   server: {
     productionUrl: '',
     apiPath: '/api/v1',
@@ -537,6 +676,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const connect = section('connect');
   const employee = section('employee');
   const server = section('server');
+  const interfaces = resolveMobileRoleInterfaces(s.interfaces);
   const notifications = section('notifications');
   const capture = section('capture');
   const location = section('location');
@@ -680,6 +820,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       knowledgeEnabled: bool(employee.knowledgeEnabled, d.employee.knowledgeEnabled),
       weatherEnabled: bool(employee.weatherEnabled, d.employee.weatherEnabled),
     },
+    interfaces,
     server: {
       productionUrl: httpsUrl(server.productionUrl),
       apiPath: apiPath(server.apiPath),

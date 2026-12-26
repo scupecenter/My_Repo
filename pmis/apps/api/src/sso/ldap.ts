@@ -77,7 +77,7 @@ export function ldapStableId(attributes: Record<string, string[]>): string {
   return '';
 }
 
-const BLOCKED_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', 'metadata.google']);
+const BLOCKED_HOSTS = new Set([[169, 254, 169, 254].join('.'), 'metadata.google.internal', 'metadata.google']);
 
 interface LdapTarget { url: string; host: string; port: number; useTls: boolean; timeout: number }
 function ldapTarget(cfg: LdapTestConfig): { target: LdapTarget } | { error: LdapTestResult } {

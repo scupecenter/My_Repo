@@ -207,7 +207,7 @@ export function pinnedLookup(addresses: readonly PinnedAddress[]) {
  */
 export function requestPinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
 ): Promise<number> {
   return pinnedHttps(target, opts, null).then((r) => r.status);
 }
@@ -220,7 +220,7 @@ export function requestPinnedHttps(
  */
 export function requestPinnedHttpsBody(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; maxResponseBytes: number },
 ): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
 }
@@ -228,7 +228,7 @@ export function requestPinnedHttpsBody(
 /** The same pinned request returning status + response headers only (Retry-After for AUTO-01). */
 export function requestPinnedHttpsMeta(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
 ): Promise<{ status: number; headers: Record<string, string> }> {
   return pinnedHttps(target, opts, null).then((r) => ({ status: r.status, headers: r.headers }));
 }
@@ -241,7 +241,7 @@ export function retryAfterOf(headers: Record<string, string> | undefined): numbe
 
 function pinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
   maxResponseBytes: number | null,
 ): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   const { url: u, host, addresses } = target;

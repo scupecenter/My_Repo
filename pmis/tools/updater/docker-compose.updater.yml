@@ -1,0 +1,26 @@
+# Host updater overlay: runs OUTSIDE the API container, pulls only.
+#   docker compose -f infra/docker/docker-compose.yml -f tools/updater/docker-compose.updater.yml up -d updater
+services:
+  updater:
+    image: node:24-alpine
+    restart: "no"
+    working_dir: /opt/sham/tools/updater
+    environment:
+      UPDATER_CONFIG: /etc/sham/updater.config.json
+      # Optional env activation (empty = use updater.config.json):
+      UPDATER_API_URL: "${UPDATER_API_URL:-}"
+      UPDATER_REPORT_TOKEN: "${UPDATER_REPORT_TOKEN:-}"
+    # Optional immediate trigger: command ["node","updater.mjs","serve"]
+    # plus loopback-only ports ["127.0.0.1:8791:8791"] (token required).
+    volumes:
+      - ../../tools/updater:/opt/sham/tools/updater:ro
+      - ./updater.config.json:/etc/sham/updater.config.json:ro
+      - updater-state:/var/lib/sham-updater
+      - updater-logs:/var/log/sham-updater
+    command: ["node", "updater.mjs", "poll"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  updater-state:
+  updater-logs:

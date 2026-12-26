@@ -1,3 +1,4 @@
+const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 /** FT-42 (0.15.7230): the Jira REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
 
 export interface JiraIssue {
@@ -18,7 +19,7 @@ export function jiraSearchUrl(baseUrl: string, projectKey: string, maxItems: num
     return null;
   }
   if (u.protocol !== "https:") return null;
-  const path = u.pathname.replace(/\/+$/, "");
+  const path = stripTrailingSlashes(u.pathname);
   const jql = `project=${projectKey} ORDER BY updated DESC`;
   return `https://${u.host}${path}/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=${maxItems}&fields=summary,status,assignee,updated`;
 }

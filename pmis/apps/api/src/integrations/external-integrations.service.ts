@@ -27,7 +27,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
@@ -35,17 +35,13 @@ const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   zoom: ['client_secret', 'webhook_secret_token'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
-/** Connector registrations of this carrier in the one registry (#3862): Jira is the
- *  implementation; teams registers kind+config only, the owner engine delivers.
- *  Slack (9615), Calendar (9621) and schedule sync (9622) are not registered here: their
- *  full implementations live in carrier #3886, so this carrier carries no duplicate. */
-export const CONNECTOR_REGISTRATIONS = [
-  { kind: 'jira', category: 'tracker', owner_engine: 'integration' },
-  { kind: 'teams', category: 'messaging', owner_engine: 'notifications' },
-] as const;
-/** One integration engine: ERP registers in the connector registry (#3862, kind erp); this carrier
- *  only adds its company_code gate + scheduled sync tick over the shared sync_links/outbox doors. */
-export const ERP_CONNECTOR_REGISTRATION = { kind: 'erp', category: 'erp', owner_engine: 'integration', capabilities: ['sync', 'scheduled_tick'] } as const;
+/** Connector registrations live in the one framework registry
+ *  (framework/connector-templates.ts: jira, teams and erp templates, #3862).
+ *  This carrier adds the Jira implementation, the Teams kind+config (the
+ *  owner engine delivers), and the ERP company_code gate + scheduled sync
+ *  tick over the shared sync_links/outbox doors. Slack (9615), Calendar
+ *  (9621) and schedule sync (9622) are not registered here: their full
+ *  implementations live in carrier #3886, so this carrier carries no duplicate. */
 
 /** One scheduled-sync pass for one system (migration 96311). */
 export interface ExtSyncTickResult {
@@ -430,7 +426,7 @@ function withoutJiraActivationProof(config: Json): Json {
 
 /** Jira credentials from the sealed secret: the envelope {api_token, webhook_secret},
  *  or a legacy plain API token (pre-envelope rows keep working unchanged). */
-export function jiraSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
+function jiraSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
   if (!raw) return { apiToken: '', webhookSecret: '' };
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -448,7 +444,7 @@ export function jiraSecrets(raw: string | null): { apiToken: string; webhookSecr
 
 /** REST API v3 auth: Basic email:api_token for Jira Cloud when auth_email is set,
  *  otherwise the Bearer personal access token (Data Center). */
-export function jiraAuthHeader(config: Json, rawSecret: string | null): string {
+function jiraAuthHeader(config: Json, rawSecret: string | null): string {
   const { apiToken } = jiraSecrets(rawSecret);
   const email = typeof config.auth_email === 'string' ? config.auth_email.trim() : '';
   return email ? `Basic ${Buffer.from(`${email}:${apiToken}`).toString('base64')}` : `Bearer ${apiToken}`;
@@ -456,7 +452,7 @@ export function jiraAuthHeader(config: Json, rawSecret: string | null): string {
 
 /** Verifies a native Jira webhook delivery: X-Hub-Signature is sha256=<HMAC-SHA256
  *  of the raw body with the webhook secret> (Jira Cloud dynamic webhooks). */
-export function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffer | undefined,
+function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffer | undefined,
   signature: string | undefined): boolean {
   if (!webhookSecret) return false;
   const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
@@ -468,7 +464,7 @@ export function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffe
 /** Translates one native Jira webhook payload (webhookEvent + issue{key,fields} +
  *  changelog) into the sync-inbound shape, through the stored type/status maps.
  *  Returns null when the payload carries no issue identity. */
-export function parseJiraWebhook(body: Json, config: Json): Json | null {
+function parseJiraWebhook(body: Json, config: Json): Json | null {
   const issue = (body.issue as Json) ?? {};
   const fields = (issue.fields as Json) ?? {};
   const externalKey = typeof issue.key === 'string' ? issue.key : '';

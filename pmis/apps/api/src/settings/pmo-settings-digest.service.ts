@@ -87,8 +87,9 @@ export class PmoSettingsDigestService {
 
   private async requireBoardRead(auth: AuthContext): Promise<DigestSettings> {
     const s = await this.readSettings();
-    if (auth.state.isAdmin || s.recipients.includes(auth.user.id) || s.unsubscribed.includes(auth.user.id)) return s;
-    await this.access.requireModuleView(auth, 'admin.settings');
+    if (!(auth.state.isAdmin || s.recipients.includes(auth.user.id) || s.unsubscribed.includes(auth.user.id))) {
+      await this.access.requireModuleView(auth, 'admin.settings');
+    }
     return s;
   }
 

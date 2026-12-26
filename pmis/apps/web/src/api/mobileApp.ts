@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { API_BASE, api } from './client';
+const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 
 /**
  * The two Connect Mobile native app files as App Marketplace releases.
@@ -48,7 +49,7 @@ export function downloadUrl(release: MobileAppRelease | undefined): string | nul
  * release). This is what the settings QR code encodes, so a phone scan
  * lands on the file itself — never an external store. */
 export function mobileInstallUrl(file: MobileAppFile, origin = window.location.origin): string {
-  const base = API_BASE.startsWith('http') ? API_BASE.replace(/\/+$/, '') : `${origin}${API_BASE}`;
+  const base = API_BASE.startsWith('http') ? stripTrailingSlashes(API_BASE) : `${origin}${API_BASE}`;
   return `${base}/connect-mobile/app-releases/${file}/download`;
 }
 
