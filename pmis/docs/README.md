@@ -1,6 +1,6 @@
 # Documentation index
 
-The product is an Asset Lifecycle Management (ALM) platform combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle. Every document folder of the project and what it holds. Start with the first three rows if you are new.
+The product is an on-premise Asset Lifecycle Management (ALM) platform for telecom, combining Portfolio and PMO governance, optional Programs, PMIS delivery, and Operations & Maintenance (O&M). Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|

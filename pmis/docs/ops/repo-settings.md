@@ -4,9 +4,9 @@ These settings live on GitHub, not in the code. The owner applies them in the re
 
 ## 1. About box (the gear next to "About")
 
-- Description: `On-prem Asset Lifecycle Management (ALM) for telecom sites, combining PMO governance, PMIS delivery, and operations & maintenance across the full asset lifecycle.`
+- Description: `On-premise Asset Lifecycle Management (ALM) platform for telecom: Portfolio governance, optional Programs, PMIS delivery, and operations & maintenance (O&M).`
 - Website: leave empty.
-- Topics: `arabic-rtl`, `alm`, `asset-lifecycle-management`, `nestjs`, `operations-maintenance`, `pmis`, `pmo`, `portfolio-management`, `postgresql`, `prisma`, `react`, `telecom`, `typescript`.
+- Topics: `alm`, `arabic-rtl`, `asset-lifecycle-management`, `docker`, `field-operations`, `nestjs`, `on-premise`, `operations-maintenance`, `pmis`, `pmo`, `portfolio-management`, `postgresql`, `prisma`, `react`, `telecom`, `typescript`.
 
 ## 2. Branch protection for `main` (Settings > Branches > Add branch protection rule, pattern `main`)
 

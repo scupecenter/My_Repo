@@ -1,6 +1,6 @@
 # Architecture
 
-The product is one Asset Lifecycle Management (ALM) system for telecom sites: a portfolio (PMO) governance and decision layer over a project execution (PMIS) layer and an operations and maintenance (O&M) layer that manage telecom sites (towers, telecom equipment, civil works) from acquisition through delivery, handover and operations. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
+The product is one Asset Lifecycle Management (ALM) system for telecom sites: a Portfolio and PMO governance layer, with optional Programs, over a project Delivery (PMIS) layer and an Operations & Maintenance (O&M) layer that manage telecom sites (towers, telecom equipment, civil works) from acquisition through delivery, handover and operations. Both layers share identity, permissions, settings, engines, reporting, and the same execution data. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
@@ -148,7 +148,7 @@ What the audit changed in the picture: Steering Committee is merged on
 `main` above PMO, with committee decision links reading it;
 central registers live in the PMO layer as the single source of truth and
 appear inside each project filtered to that project's data and permissions,
-Site Hub and Dismantle being perspectives on the same source,
+sites and dismantle being perspectives on the same source,
 never a second register; one engine per concern behind
 declared module boundaries, one settings gateway, and one event bus with
 order, dedupe, retry and dead-letter handling; a single SSO stack
