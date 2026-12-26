@@ -183,6 +183,45 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 - Knowledge Base (N-135): `kb_article_files.file_id` points to `document_files.id` (RESTRICT); `kb_articles.route` is an app path, not a foreign key; `kb_articles.roles` holds role codes.
 
+## 3A. Final spine relations
+
+The complete system keeps one identity per concern. Ownership is always a
+real foreign key, never free text: `project_id` to projects, `site_id` to the
+site register, `asset_id` to the asset lifecycle record or warehouse serial,
+`contract_id` to the contract register, and `work_order_id` to corrective
+work orders. Links surface automatically in the central link system and this
+map without copying records. Sovereign, asset, custody, operational,
+financial, and audit history use `RESTRICT` on delete; cascade is only for
+wholly owned child rows with no independent history, and `SET NULL` only for
+an optional non-historical reference. Database triggers enforce integrity in
+link, derive, automation, alert order, row-level security is forced, and
+automation deduplicates on source entity, event type, and version through
+the one event outbox.
+
+| From | To | Relation |
+|---|---|---|
+| Steering Committee | Portfolio, Programs, projects | Decisions and submissions above delegation; optional program link; evidence pinned by version and hash |
+| Portfolio | Projects | One portfolio per active project; portfolio counts each project once |
+| Program (optional) | Projects | Many projects per program; a project works with no program and keeps its identity and records when joining or leaving |
+| Project | Sites, registers, contracts, documents | One project identity over delivery and operations; register records link back by project and site |
+| Site | Assets, tasks, permits, work orders, telemetry | Same site row in delivery and operations; no copied operations site |
+| Asset lifecycle | Site, serial, parent asset, class, criticality | One asset identity; commissioning, condition, maintenance, lifecycle cost, capitalization, and disposal read their existing sources |
+| Readiness handover | Handover batches, items, dossiers | One handover authority chain; batch decision per site and discipline, accepted items only, frozen dossier links and hashes |
+| Custody transfers | Site, discipline, contract, asset | The sole custody ledger; contractual ownership distinct from operational custody; idempotent transfer |
+| Contracts | Rent, permits, invoices, retention, warranty | Rent obligation and operating cost through the contract; invoice approval independent of recommendation |
+| Permits | Site, readiness, planned work | Expired mandatory permit hard-gates readiness and new planned work; renewal task and escalation before expiry |
+| OSS/NMS and telemetry | Asset, site, NOC event, work order | Source of alarms and readings only, never the asset master; unmatched records to the unmapped queue; one deduplicated work order |
+| Energy and fuel | Meter/telemetry, warehouse movement, site, generator, contract | Source-tagged readings and inventory movements reconcile into operating cost without double counting |
+| Permit-to-work / lockout | Work order, site, asset, person | High-risk work cannot start without a valid permit or close before lock removal; emergency removal is break-glass with independent approval and audit |
+| Maintenance window / freeze | Site, asset, ticket, permit-to-work, change control | Blast-radius conflict check; scheduled change hard-blocked in a freeze; approved maintenance deducted from uptime |
+| Offline draft | Server record | Drafts only offline; version mismatch preserved in the conflict queue for human review, never silent overwrite |
+| Report Center / audit pack | Registers, documents, contracts, custody | Generated from existing sources, no copied register; manifest hashes, audience redaction, expiring link, audited export |
+| External party | Customer/regulator portal, share link, QR | Read-only scope to its own projects and sites; prices and contacts hidden by default |
+| AI/Ask | Authorized records only | Same user and contractor scope, citations, evaluation, human confirmation; never executes a sovereign act |
+
+The generated foreign-key appendix in section 5 is regenerated from the
+merged migrations by CI; it is never hand-edited.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in

@@ -1,5 +1,38 @@
 # Workspace: Handover to the implementation developer
 
+> **Final system handover:** The product is the Telecom Asset Lifecycle
+> Management (ALM) Platform, telecom only, on-premise, settings-driven.
+> Hierarchy: Steering Committee, then Portfolio Management, then direct
+> projects or optional Programs, then PMO & Governance, then Project
+> Delivery (PMIS), then Asset Handover & Custody, then Operations &
+> Maintenance; Decommission / Refresh proposals return from operations to
+> Portfolio and the Steering Committee. Shared Data Platform (registers,
+> documents, assets, projects, custody, audit) and Shared Intelligence
+> (AI, reports, dashboards, alerts, automation) sit beneath every layer.
+> One project identity (one portfolio, optional program, joining or leaving
+> a program changes no project identity or records, portfolio counts each
+> project once), one asset identity linked to site and serial, one custody
+> ledger, one handover authority chain, and one governance and approval
+> authority. Delivery and operations use the same site row, project, and
+> registers under permission; there is no parallel operations system,
+> register, table, queue, or engine. Existing registers and engines are
+> expanded, never duplicated. Every activation feature is complete in the
+> product: settings screen, data/link/sealed key entered on screen and
+> never displayed, connection test, activate/deactivate/delete, and real
+> server linking, with no server setup and no extra code afterwards.
+> Settings live only in the central registry, default off, are admin-only,
+> and every change is audited; off hides the surface and stops automation
+> and notifications while history stays read-only. Database triggers, not
+> the interface alone, enforce integrity in link, derive, automation, alert
+> order; automation runs only through the one event outbox with
+> source-entity/event-type/version deduplication; no financial, custody, or
+> sovereign approval is automatic. Row-level security is forced, sensitive
+> writes require an independent maker-checker, and AI/Ask is read-governed
+> with citations and human confirmation and can never execute a sovereign
+> act. Dated notes below are history; where they disagree with the code,
+> the contract, and `CHANGELOG.md`, those win.
+
+
 > **SharePoint / OneDrive files (2026-12-18, migration 99966, contract 0.15.99966):** Microsoft Graph files on the external-integrations framework, activation-only (off by default): connection test/status, items, folders, upload, download, copy/move/rename/delete, permissions, invites, sharing links, record links, decision-document link with its automatic queue, delegated OAuth, event log; forced-RLS tables, definer doors. Tests `m365-files.test.ts`. Operational acceptance needs the customer's tenant/app consent at activation.
 
 > **Durable job engine (2026-12-22, migrations 99981/99982, contract 0.15.99996):** one PostgreSQL queue (`durable_jobs`), no Redis: atomic SKIP LOCKED claim across worker processes, transactional enqueue with unique (queue, idempotency_key), lease/heartbeat/claim-token fencing, restart recovery on lease expiry, exponential-backoff retry, dead letter audited + alerted with admin requeue, pg_notify wake-up with polling fallback; circuit breaker per (queue, kind) shared in the database (threshold opens, claim skips without burning attempts, half-open probes, audited/alerted, admin reset); full settings under `jobs.durable` in the central registry (automation switch, concurrency, poll, lease, retention, default attempts, backoff, circuit) edited with the monitor, dead letter and circuits in Logs > Job runs (`GET /settings/durable-jobs`); loop switch `durable_jobs` seeded ON. Service `apps/api/src/jobs/durable-jobs.service.ts` (register a handler by kind, enqueue with the caller transaction, through DbCallService); spec `docs/spec/durable-job-engine.md`; tests `durable-jobs.test.ts`.

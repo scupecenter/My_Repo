@@ -2,6 +2,24 @@
 
 This folder holds the whole application: one Telecom Asset Lifecycle Management (ALM) Platform, built for telecom only, whose portfolio (PMO) governance layer sits over its delivery (PMIS) and operations and maintenance layers, sharing identity, data, settings, and services. The product overview is in the root [`README.md`](../README.md) and the system map in [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
+## Final system map
+
+One Telecom ALM system: Steering Committee, then Portfolio Management, then
+direct projects or optional Programs, then PMO & Governance, then Project
+Delivery (PMIS), then Asset Handover & Custody, then Operations &
+Maintenance, with Decommission / Refresh proposals returning to Portfolio and
+the Steering Committee. Shared Data Platform and Shared Intelligence sit
+beneath every layer. The same site, asset, contract, and register records
+serve delivery and operations; there is no parallel operations system, no
+second custody ledger, and no copied register. Every integration and
+activation feature is completed in the product and switched on from the
+screen after entering its data or sealed key and passing its connection
+test. Read the root [`README.md`](../README.md) for the product,
+[`ARCHITECTURE.md`](../ARCHITECTURE.md) for the map, [`HANDOVER.md`](HANDOVER.md)
+for implementation guidance, and
+[`docs/reference/relations-map.md`](docs/reference/relations-map.md) for the
+data relations.
+
 ## Folders
 
 | Folder | Holds |

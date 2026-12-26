@@ -89,6 +89,79 @@ The system covers the full telecom asset lifecycle:
 - **Phone layout**: a bottom tab bar (My Work, Approvals, Inbox, Sites, More), pull down to refresh and the + shortcuts within thumb reach on phones; each is switched in Settings > Screens > Interface (EN/AR), all off by default. Layout only. Plan `pmis/docs/plans/2026-11-29-field-first.md`.
 - **Configuration changes**: a read-only list in Settings > Data of every change to the settings (who, when, why) with the value before and after. Plan `pmis/docs/plans/2026-11-29-config-diff.md`.
 
+## Complete system
+
+The complete system is one governed record chain from strategic decision to
+decommissioning. No layer copies another layer's records: each layer reads and
+extends the same projects, sites, assets, contracts, documents, and registers
+according to permission.
+
+- **Governance** — Steering Committee decisions, Portfolio prioritization,
+  optional Programs, PMO stage gates, benefits, risks, change control, and an
+  authority matrix with independent maker-checker approval for sensitive
+  asset, custody, contract, financial, and operational-state writes.
+- **Delivery** — plans, tasks, sites, procurement, contractors, warehouse,
+  quality, snags, readiness, as-built records, and acceptance. The contractor
+  portal is isolated by company and project across web, mobile, attachments,
+  QR access, finance, and AI surfaces.
+- **Handover and custody** — PAC, HOTO, DLP, and FAC over one custody ledger,
+  with batch handover decided per site and discipline, frozen evidence
+  dossiers, retention control, and contractual ownership kept distinct from
+  operational custody.
+- **Operations and maintenance** — NOC events, faults, preventive, corrective
+  and emergency maintenance, SLA response and resolution clocks, warranty,
+  spares from the warehouse, readiness and hypercare, and Decommission /
+  Refresh proposals returned to Portfolio and the Steering Committee.
+- **Rent, permits, and safety** — rent obligations flow into operating cost
+  through the existing contracts; expired mandatory permits hard-gate
+  readiness and new planned work; permit-to-work and lockout/tagout prevent
+  high-risk work from starting or closing unsafely, with audited emergency
+  break-glass only.
+- **Telemetry, OSS/NMS, and energy** — alarms and time-series readings are
+  matched to the asset register (unmatched records wait in an unmapped queue),
+  degradation is explained before a confirmed alert raises one work order,
+  and meter, manual, and invoice energy and fuel records reconcile without
+  double counting into operating cost and total cost of ownership.
+- **Maintenance windows and change freeze** — approved windows link site,
+  asset, ticket, and permit-to-work, check blast radius, block scheduled
+  change during a freeze, and deduct approved maintenance time from uptime;
+  emergency restoration proceeds only as a recorded, notified bypass.
+- **Field and offline work** — QR check-in, inspections, notes, compressed
+  photos, and ticket drafts work offline as drafts; sovereign acts such as
+  PAC, FAC, custody transfer, retention release, financial approval, and
+  lifting a lock are online-only, and a version conflict is preserved for
+  human review instead of overwriting server data.
+- **Dashboards and reporting** — one dashboard with governance, delivery,
+  operations, finance, and executive perspectives over live readings; the
+  Report Center is the reporting and intelligence center, including uptime,
+  MTTR, MTBF, SLA, aging, total cost of ownership, and portfolio-to-asset
+  value from existing sources, with no parallel ledger.
+- **Audit pack and external portals** — internal, customer, and regulator
+  audit packs are generated from existing records as PDF, spreadsheet, and
+  CSV with a signed manifest and per-file hashes; prices, contacts, and
+  internal data are hidden from external audiences by default, every export
+  is audited, and share links expire. Customer and regulator portals are
+  read-only and scoped to their own projects and sites.
+- **Command palette and saved views** — Ctrl+K searches, navigates, and opens
+  contextual forms only; it never writes directly. Saved views keep filters,
+  columns, sort, and grouping per user and role under row-level security.
+- **Integrations, activation only** — single sign-on (OIDC, SAML, LDAP),
+  issue tracking, ERP, document libraries, chat, meetings, calls, messaging,
+  maps, external monitoring, and key management (KMS/HSM) are completed in
+  the product and switched on from the screen: enter the data or key, test
+  the connection, activate, deactivate, or delete. Secrets are sealed and
+  never displayed, payloads carry no secrets, and delivery retries with a
+  dead-letter record instead of failing silently. No server setup and no
+  extra code are needed after activation.
+- **AI and Ask** — one governed engine behind its doors, reading only what
+  the signed-in user may read, with citations, evaluation, cost ceilings, a
+  kill switch, and human confirmation for every proposed write; AI can never
+  execute a sovereign act.
+- **Security and settings** — row-level security is forced in the database,
+  every feature switch lives in the central settings registry and defaults
+  off, switching a feature off hides its surface and stops its automation
+  while preserving history read-only, and every change is audited.
+
 ## Modules and Records
 
 Derived from the running system:
