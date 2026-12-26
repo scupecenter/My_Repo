@@ -15,6 +15,14 @@ const putSettings = z.object({
   enabled: z.boolean(),
   retention_release_pct: z.number().min(0).max(100),
   require_dlp_end: z.boolean(),
+  require_zero_critical_snags: z.boolean().optional(),
+  auto_route_dlp_fault_to_contractor: z.boolean().optional(),
+  default_retention_pct: z.number().min(0).max(100).optional(),
+  cost_class_rules: z.object({
+    warranty: z.enum(['CAPEX', 'OPEX']),
+    post_warranty: z.enum(['CAPEX', 'OPEX']),
+    capital_replacement: z.enum(['CAPEX', 'OPEX']),
+  }).strict().optional(),
   material_variance_tolerance_qty: z.number().min(0),
   ai: z.object({ can_execute: z.literal(false) }).strict(),
 }).strict();

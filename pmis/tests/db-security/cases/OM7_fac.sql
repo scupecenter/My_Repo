@@ -31,12 +31,12 @@ UPDATE om_retention_releases SET status = 'released';
 -- @end
 
 -- @case OM7-04
--- @title DELETE from om_custody_transfers (rewriting custody) is refused
+-- @title DELETE from custody_transfers (rewriting custody) is refused
 -- @category om-fac
 -- @actor ADMIN
 -- @region *
 -- @expect error 42501 permission denied
-DELETE FROM om_custody_transfers;
+DELETE FROM custody_transfers;
 -- @end
 
 -- @case OM7-05

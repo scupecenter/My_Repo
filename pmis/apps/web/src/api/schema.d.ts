@@ -4,6 +4,354 @@
  */
 
 export interface paths {
+    "/portal/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My contractors/vendors portal identity and switches (12730, all off until Settings activation)
+         * @description The signed-in account's company binding and the portal switches. Staff get 404; a suspended company is reported, never hidden.
+         */
+        get: operations["getPortalWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My assigned, actually-started tasks only, with baseline (read-only), forecast and actual dates
+         * @description Company tasks opened for this user by a live external_assignments row (12708) after work actually started on the task/PO/WO; company membership alone shows nothing, and a live PO/WO alone never opens access. Refused while the portal or tasks switch is off, or the company/member is suspended.
+         */
+        get: operations["listPortalTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/tasks/{id}/date-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose actual/forecast dates for internal approval (baseline never moves)
+         * @description The proposal writes nothing on the task. Internal approval writes actual_start/actual_date and the forecast (planned_start/planned_date) only; baseline_date is asserted unchanged.
+         */
+        post: operations["proposePortalDates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/related": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Related PO/WO, delivery, invoice and contract records of my assigned, actually-started scope (EntityRelated only, with 3-way match flags)
+         * @description Rows come from EntityRelated's company anchor, filtered to the caller's visible scope (live assignment + work actually started); a same-company user with no such assignment gets an empty list. IPC/RFI/submittal have no register yet; their switches are off and IPC is a separate later carrier.
+         */
+        get: operations["listPortalRelated"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/tasks/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document slots/files of my assigned, actually-started task (versions, sha256, EXIF/GPS, scan state)
+         * @description Through the existing documents engine. A pending_rescan (quarantine) or infected file is listed as such and cannot be downloaded.
+         */
+        get: operations["listPortalTaskDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/tasks/{id}/documents/{slotId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a document/photo into a slot of my assigned, actually-started task (existing documents engine)
+         * @description Sniff/format/size as the internal upload; storage scans with clamd before storing, EXIF capture date and media_geo GPS are recorded, and the versioned file row carries sha256.
+         */
+        post: operations["uploadPortalDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/documents/files/{fileId}/download-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a short signed download link for a clean file of my assigned, actually-started task
+         * @description Only the token hash is stored. Redemption re-checks suspension, expiry, revocation, scan state and the live started assignment, so a suspension or a withdrawn actual start kills live links.
+         */
+        post: operations["issuePortalDownloadLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/offline/flush-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * May the offline queue flush these actions now?
+         * @description Refused after the company/member is suspended, the named PO/WO has ended, or no live assignment with work actually started covers the user or the named PO/WO (no_active_assignment); refused actions stay queued as attention. Every write door re-checks server-side.
+         */
+        post: operations["portalFlushCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/admin/date-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Internal approval queue of portal date proposals (Contractors/Procurement edit)
+         * @description A portal member never sees or decides this queue (no self-approval).
+         */
+        get: operations["listPortalAdminProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/admin/date-proposals/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject a portal date proposal (actual/forecast only, baseline asserted unchanged)
+         * @description Contractors/Procurement edit. Approves or rejects one portal date proposal, moving actual/forecast dates only; the baseline is asserted unchanged.
+         */
+        post: operations["decidePortalProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My contractors/vendors portal identity, or null for staff (12730)
+         * @description The signed-in account's company binding; shells route on it automatically (one sign-in, no internal/external selector).
+         */
+        get: operations["getPortalMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/date-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My own date proposals on assigned, actually-started tasks and their internal decisions (12730)
+         * @description Portal members only. Lists the caller's own date proposals on assigned, actually-started tasks with their internal decisions.
+         */
+        get: operations["listMyPortalProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/documents/download/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Redeem a signed portal download link (re-checked at redemption, 12730)
+         * @description Membership, company suspension, the signed-links switch and link expiry/revocation are re-checked when the link is redeemed, so a suspension kills outstanding links.
+         */
+        get: operations["downloadPortalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/admin/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portal accounts by company (Settings admin only, 12730)
+         * @description Settings admin only. Lists portal accounts grouped by company with their binding and suspension state.
+         */
+        get: operations["listPortalAdminMembers"];
+        put?: never;
+        /**
+         * Bind or suspend a portal account (Settings admin, step-up, 12730)
+         * @description Settings admin with step-up. Binds a portal account to its company or suspends it; audited.
+         */
+        post: operations["setPortalAdminMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/admin/companies/{partyId}/suspension": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend or reactivate a whole portal company (Settings admin, step-up, reason, 12730)
+         * @description Suspension takes effect at once - write doors refuse, signed links are refused at redemption and an offline flush is refused.
+         */
+        post: operations["setPortalCompanySuspension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractors-portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contractors/vendors portal switches (all off until activation)
+         * @description Reads the contractors/vendors portal switches; all off until activation.
+         */
+        get: operations["getContractorsPortalSettings"];
+        /**
+         * Save the portal switches (System Admin, reason, step-up, If-Match)
+         * @description System Admin with reason, step-up and If-Match. Saves the portal switches; audited.
+         */
+        put: operations["putContractorsPortalSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractors/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contractors/vendors portal switches, settings-tree alias of /settings/contractors-portal (12730)
+         * @description Settings-tree alias of /settings/contractors-portal; reads the same portal switches.
+         */
+        get: operations["getContractorsPortalSettingsAlias"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/erp/status": {
         parameters: {
             query?: never;
@@ -15984,14 +16332,12 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                contractId: string;
-            };
+            path?: never;
             cookie?: never;
         };
         /**
          * FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
-         * @description O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
+         * @description O&M pack 7/8 (999737), folded from
          */
         get: operations["getFacRetentionStatus"];
         put?: never;
@@ -16006,17 +16352,15 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                contractId: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        /**
-         * O&M recommends FAC for a contract (0.15.999737)
-         * @description O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
-         */
         get?: never;
         put?: never;
+        /**
+         * O&M recommends FAC for a contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac is off, without a reason, or when already recommended.
+         */
         post: operations["recommendFacRetention"];
         delete?: never;
         options?: never;
@@ -16028,17 +16372,15 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                contractId: string;
-            };
+            path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Delivery financially approves FAC; retention becomes eligible (0.15.999737)
          * @description O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
          */
-        get?: never;
-        put?: never;
         post: operations["approveFacRetention"];
         delete?: never;
         options?: never;
@@ -16050,17 +16392,15 @@ export interface paths {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                contractId: string;
-            };
+            path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Release the retention of an eligible contract (0.15.999737)
          * @description O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
          */
-        get?: never;
-        put?: never;
         post: operations["releaseFacRetention"];
         delete?: never;
         options?: never;
@@ -16075,12 +16415,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        get?: never;
+        put?: never;
         /**
          * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
          * @description O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
          */
-        get?: never;
-        put?: never;
         post: operations["routeWarrantyFault"];
         delete?: never;
         options?: never;
@@ -24515,6 +24855,572 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/updater": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * On-prem pull updater settings, runs and pending events (System Admin only) (0.15.97031)
+         * @description System Admin only (403 `action_forbidden` otherwise). The report token hash is never returned, only `report_token_set`.
+         */
+        get: operations["getUpdater"];
+        /**
+         * Save updater.* settings (System Admin, reason, step-up, audited) (0.15.97031)
+         * @description Writes each updater.* key through the one settings-engine door. `feed_url` must be https. Mode `off` by default.
+         */
+        put: operations["setUpdater"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.97031)
+         * @description Manual-approve mode. A supplied manifest is verified (Ed25519, anti-rollback) and must name the approved version.
+         */
+        post: operations["approveUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.97031)
+         * @description Same Ed25519 + SHA-256 + anti-rollback checks as the pull path. The host service applies the bundle.
+         */
+        post: operations["importUpdateBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/host-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate the host updater token, shown once (System Admin, reason, step-up) (0.15.97031)
+         * @description Generates the host token in the API, stores only its SHA-256 hash (updater.report_token_hash) and returns the token once for the host config. The old token stops working immediately.
+         */
+        post: operations["rotateUpdaterHostToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updater/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Host updater claims screen settings + approved version (host-token proof, no session) (0.15.97031)
+         * @description The `x-updater-token` header is compared by SHA-256 hash in constant time. Returns mode/feed/window/signing key/channel/approved version from the screen settings; the token hash itself is never returned. A wrong or rotated token is 403.
+         */
+        post: operations["claimUpdaterSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updater/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Host updater reports a run (report-token hash proof, no session) (0.15.97031)
+         * @description The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
+         */
+        post: operations["reportUpdaterRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+         * @description Contact details and switches come from support.* settings only; can_open_ticket reflects this caller.
+         */
+        get: operations["getSupportCentreConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/support-centre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+         * @description System Admin only. The webhook secret is never returned, only webhook_secret_set.
+         */
+        get: operations["getSupportCentreSettings"];
+        /**
+         * Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+         * @description Writes each support.* key through the one settings-engine door; the webhook secret is sealed in the Secret Vault. Reason, step-up and audit required.
+         */
+        put: operations["setSupportCentreSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/diagnostics/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+         * @description Returns the diagnostics bundle secret-redacted, exactly as it would be attached to a ticket.
+         */
+        post: operations["previewSupportDiagnostics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+         * @description A caller sees own tickets; a System Admin sees all.
+         */
+        get: operations["listSupportTickets"];
+        put?: never;
+        /**
+         * Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+         * @description Ticketing must be on and the caller role authorized, 403 otherwise. The ticket starts as a draft.
+         */
+        post: operations["createSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/tickets/{ticket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One ticket with attachments and deliveries (0.15.9704)
+         * @description Returns one ticket with its attachments and deliveries.
+         */
+        get: operations["getSupportTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/tickets/{ticket_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+         * @description The file is type/size checked and virus-scanned before it is stored on the draft ticket.
+         */
+        post: operations["attachSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/tickets/{ticket_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+         * @description Delivery follows the ticket mode (email, webhook, air-gapped file or multi); failures record DLQ state and keep the file fallback.
+         */
+        post: operations["sendSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/tickets/{ticket_id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+         * @description Allowed moves follow draft, sent, acknowledged, in_progress, resolved, closed.
+         */
+        post: operations["transitionSupportTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-centre/tickets/{ticket_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+         * @description Returns the air-gapped ticket file used as the delivery fallback.
+         */
+        get: operations["downloadSupportTicketFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support-access/break-glass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open temporary break-glass support access over the 0291 delegation (System Admin, step-up, ticket reference, TTL cap) (0.15.9704)
+         * @description Refused while support.break_glass_enabled is off. Expiry closes the grant by itself; support.access_opened/expired/revoked events are emitted.
+         */
+        post: operations["openBreakGlass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/external-gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contractors/vendors gateway setting (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). `enabled` is `false` until a System Admin turns it on; `require_mfa` is always true for external identities.
+         */
+        get: operations["getExternalGateway"];
+        /**
+         * Turn the gateway on or off and set its limits (System Admin, reason, step-up, If-Match, audited) (0.15.12708)
+         * @description System Admin only. A reason, a step-up and `If-Match` are required. `invite_ttl_hours` is 1 to 72, `max_assignment_days` 1 to 730, `default_assignment_days` 1 to `max_assignment_days`.
+         *     Saving the values already in force is 409 `invalid_transition`. Audited `external_gateway_update`. Turning it off locks every live assignment and revokes every external session at once.
+         */
+        put: operations["setExternalGateway"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external gateway identities with their company (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Lists every external gateway identity with its company party and current status.
+         */
+        get: operations["listExternalIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/identities/{user_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend, revoke or reactivate an external identity (System Admin, step-up, reason) (0.15.12708)
+         * @description Suspending or revoking revokes every session of the user at once and locks (revoke closes) their assignments. A revoked identity is not reopened (409 `invalid_transition`). Audited `external_identity_suspended` / `external_identity_revoked` / `external_identity_active`.
+         */
+        post: operations["setExternalIdentityStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external gateway invitations (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Lists the external gateway invitations with their party, state and expiry.
+         */
+        get: operations["listExternalInvitations"];
+        put?: never;
+        /**
+         * Invite an external person of a contractors-register company (System Admin, step-up, reason) (0.15.12708)
+         * @description Needs the gateway on (409 `invalid_transition` while off) and an active company from the existing contractors register (422 otherwise).
+         *     Creates an ordinary invitation with MFA required and enforced and exactly the capped external assignment (CONTRACTOR_TEAM_LEADER at level entry with the data_entry ceiling, or SUPPLIER_VIEWER read-only), then mails a short HMAC-signed one-time link expiring within `invite_ttl_hours`. The token is never returned. Audited `external_invitation_created`.
+         */
+        post: operations["createExternalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/invitations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Revokes one live external gateway invitation; the mailed link dies with it.
+         */
+        post: operations["revokeExternalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a signed external gateway invitation (public) (0.15.12708)
+         * @description Public and rate-limited. The HMAC signature and expiry are verified first; a forged, expired, used or revoked link answers the same 404 `invitation_invalid`. Accepting creates the account through the ordinary invitation accept and the external identity bound to its company in the same transaction; MFA enrolment is then required before any gateway route opens.
+         */
+        post: operations["acceptExternalInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external assignments, the only isolation source (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Lists the external assignments, the only isolation source for external users.
+         */
+        get: operations["listExternalAssignments"];
+        put?: never;
+        /**
+         * Assign a task and/or PO/WO order of the identity company (System Admin, step-up, reason) (0.15.12708)
+         * @description The task and the order must belong to the identity company in the contractors register (422 otherwise) and, when both are named, to the same site. The assignment stays `pending` until work actually started (task `actual_start` set, task open) and locks automatically when the PO/WO closes, suspends or cancels. Audited `external_assignment_created`.
+         */
+        post: operations["createExternalAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/assignments/{id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Locks one external assignment so it grants no further access.
+         */
+        post: operations["lockExternalAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/me/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My open assigned tasks/orders (external session only) (0.15.12708)
+         * @description Only live `open` rows of `external_assignments` for the caller; pending, locked, expired and other companies' work does not exist here. Every other route is 403 `external_forbidden` for an external session.
+         */
+        get: operations["listMyExternalTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/me/tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of my open assigned tasks (external session only) (0.15.12708)
+         * @description A task without a live open assignment for the caller answers 404, whatever company it belongs to.
+         */
+        get: operations["getMyExternalTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-gateway/me/tasks/{task_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Level-1 entry submission on my open assigned task (contractor team leader only) (0.15.12708)
+         * @description A supplier viewer is read-only (403 `action_forbidden`, and the route guard refuses the write). An unassigned, pending or locked task answers 404. Internal review and approval stay with internal holders. Audited `external_submission_created`.
+         */
+        post: operations["submitMyExternalTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/guest-access": {
         parameters: {
             query?: never;
@@ -27165,6 +28071,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The QR labels switch and display choices (any signed-in user)
+         * @description The QR labels switch and display choices (any signed-in user)
+         */
         get: operations["getQrLabels"];
         put?: never;
         post?: never;
@@ -27181,7 +28091,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * QR labels settings (System Admin)
+         * @description QR labels settings (System Admin)
+         */
         get: operations["getQrLabelsSettings"];
+        /**
+         * Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+         * @description Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+         */
         put: operations["putQrLabelsSettings"];
         post?: never;
         delete?: never;
@@ -27199,6 +28117,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+         * @description Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+         */
         post: operations["ensureQrLabel"];
         delete?: never;
         options?: never;
@@ -27215,6 +28137,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+         * @description Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+         */
         post: operations["printQrLabels"];
         delete?: never;
         options?: never;
@@ -27231,6 +28157,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+         * @description Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+         */
         post: operations["resolveQrLabel"];
         delete?: never;
         options?: never;
@@ -27247,6 +28177,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Rotate the token immediately (the old code opens nothing from that moment)
+         * @description Rotate the token immediately (the old code opens nothing from that moment)
+         */
         post: operations["rotateQrLabel"];
         delete?: never;
         options?: never;
@@ -27263,6 +28197,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * Revoke the label immediately
+         * @description Revoke the label immediately
+         */
         post: operations["revokeQrLabel"];
         delete?: never;
         options?: never;
@@ -27277,6 +28215,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * The scan history of one label (entity edit right)
+         * @description The scan history of one label (entity edit right)
+         */
         get: operations["listQrLabelScans"];
         put?: never;
         post?: never;
@@ -39408,23 +40350,72 @@ export interface paths {
         trace?: never;
     };
     "/dashboard/share-links/settings": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.
+         * @description 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.
+         */
         get: operations["getShareLinkSettings"];
+        /**
+         * 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).
+         * @description 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).
+         */
         put: operations["saveShareLinkSettings"];
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/dashboard/share-links/kill-switch": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get?: never; put?: never;
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.
+         * @description 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.
+         */
         post: operations["shareLinkKillSwitch"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/public/share/{token}": {
-        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.
+         * @description 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.
+         */
         get: operations["openPublicShareLink"];
         put?: never;
+        /**
+         * 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
+         * @description 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
+         */
         post: operations["openPublicShareLinkWithPasscode"];
-        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/dashboard/shared/{token}": {
         parameters: {
@@ -54020,11 +55011,167 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/om-fac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O&M FAC and costs settings (signed-in user) */
+        get: operations["getOmFacSettings"];
+        /** Save O&M FAC settings (System Admin, reason, step-up, If-Match, audited) */
+        put: operations["putOmFacSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/fac": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a draft Final Acceptance certificate */
+        post: operations["createOmFac"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/fac/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Issue FAC; ends contract custody and unlocks retention release */
+        patch: operations["issueOmFac"];
+        trace?: never;
+    };
+    "/om/retention-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a retention release against an issued FAC (PO/IPC references) */
+        post: operations["requestOmRetentionRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/retention-releases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Approve, release or reject a retention release (requester never approves) */
+        patch: operations["decideOmRetentionRelease"];
+        trace?: never;
+    };
+    "/om/faults/{id}/routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Route a fault to warranty contractor or O&M operations */
+        post: operations["routeOmFaultWarranty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/cost-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a CAPEX or OPEX cost line with material quantities */
+        post: operations["createOmCostLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/cost-lines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Close a cost line; material variance needs reason and second-person approval */
+        patch: operations["closeOmCostLine"];
+        trace?: never;
+    };
+    "/om/cost-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CAPEX/OPEX totals, open material variance value and released retention */
+        get: operations["getOmCostSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
+        /** @enum {string} */
         QrLabelSize: "small" | "medium" | "large" | "thermal_58" | "thermal_80";
         QrLabelsView: {
             enabled: boolean;
@@ -54073,8 +55220,11 @@ export interface components {
         };
         QrLabelPrintInput: {
             items: components["schemas"]["QrLabelEnsureInput"][];
-            /** @default sheet */
-            format?: "sheet" | "pdf" | "thermal_58" | "thermal_80";
+            /**
+             * @default sheet
+             * @enum {string}
+             */
+            format: "sheet" | "pdf" | "thermal_58" | "thermal_80";
         };
         QrLabelPrintResult: {
             /** @enum {string} */
@@ -54087,8 +55237,11 @@ export interface components {
             token: string;
             /** Format: uuid */
             project_id?: string | null;
-            /** @default web */
-            source?: "web" | "mobile" | "offline";
+            /**
+             * @default web
+             * @enum {string}
+             */
+            source: "web" | "mobile" | "offline";
         };
         QrLabelResolveResult: components["schemas"]["QrLabel"] & {
             allow_offline_scan_cache: boolean;
@@ -54621,7 +55774,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
-            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -54656,7 +55808,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
-            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -54677,7 +55828,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
-            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -54701,7 +55851,6 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
-            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -54857,7 +56006,6 @@ export interface components {
             reason?: string | null;
         };
         ContractCreateInput: {
-            contract_ref: string;
             title_en: string;
             title_ar?: string;
             project_label?: string;
@@ -54911,7 +56059,6 @@ export interface components {
         ContractDetail: {
             /** Format: uuid */
             id: string;
-            contract_ref: string;
             title_en: string;
             title_ar?: string | null;
             project_label?: string | null;
@@ -55031,7 +56178,6 @@ export interface components {
         ContractListItem: {
             /** Format: uuid */
             id: string;
-            contract_ref: string;
             title_en: string;
             title_ar?: string | null;
             project_label?: string | null;
@@ -58699,7 +59845,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
-        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "method_not_allowed" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
+        ErrorCode: "validation_failed" | "legal_hold" | "restricted_document" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "license_module_not_licensed" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "external_forbidden" | "portal_only" | "last_admin" | "not_found" | "method_not_allowed" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "trial_read_only" | "trial_expired" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "ask_model_unavailable" | "service_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
             page: components["schemas"]["PageInfo"];
@@ -59577,6 +60723,10 @@ export interface components {
             /** @description Delegations I hold now (banner "X on behalf of System Admin"). */
             acting_delegations?: components["schemas"]["Delegation"][];
             effective: components["schemas"]["EffectivePermissions"];
+            /** @description 12730: the contractors/vendors portal binding of this account, or null for staff. Shells route a bound account to the one portal workspace automatically (one sign-in, no internal/external selector). */
+            external_portal?: {
+                [key: string]: unknown;
+            } | null;
         };
         EffectivePermissions: {
             /** @description 0.15.80 (0163). The Dashboard tabs the roles held now allow; all three for a System Admin or a user with no active role. */
@@ -65681,11 +66831,6 @@ export interface components {
             site_code?: string | null;
             site_name?: string | null;
             /**
-             * Format: uuid
-             * @description 0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.
-             */
-            contract_ref?: string | null;
-            /**
              * @description How contract_ref resolved when it was recorded.
              * @enum {string|null}
              */
@@ -65721,11 +66866,6 @@ export interface components {
             funder_party_id?: string;
             /** Format: uuid */
             site_id?: string;
-            /**
-             * Format: uuid
-             * @description A PMO contract id; refused when it does not resolve once the contract carrier is merged.
-             */
-            contract_ref?: string;
             currency: string;
             committed_amount: number;
             notes?: string;
@@ -66637,7 +67777,6 @@ export interface components {
         FacRetentionStatus: {
             /** Format: uuid */
             contract_id: string;
-            contract_ref: string | null;
             contract_role: string;
             /** Format: uuid */
             site_id: string | null;
@@ -66664,7 +67803,7 @@ export interface components {
             critical_snags_open: number;
             open_warranty_claims: number;
             missing: ("disabled" | "om_recommendation" | "delivery_approval" | "independent_approval" | "zero_critical_snags")[];
-            /** @description om.fac_retention setting (default false). */
+            /** @description om.fac setting (default false). */
             enabled: boolean;
             /** @enum {boolean} */
             can_execute: false;
@@ -72307,6 +73446,239 @@ export interface components {
             /** @description The types currently recorded. */
             entity_types: string[];
         };
+        /** @description 0.15.97031. One updater run (migration 97031). */
+        UpdaterRun: {
+            /** Format: uuid */
+            id?: string;
+            /** @enum {string} */
+            kind?: "check" | "approve" | "import" | "apply" | "rollback";
+            /** @enum {string} */
+            state?: "available" | "awaiting_approval" | "approved" | "started" | "succeeded" | "failed" | "rolled_back" | "refused";
+            from_version?: string | null;
+            to_version?: string;
+            /** @enum {string} */
+            source?: "pull" | "airgapped" | "host_report";
+            detail?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+        };
+        /** @description 0.15.97031. Updater settings (never the report token hash), last runs, pending Outbox events. */
+        UpdaterState: {
+            settings: {
+                [key: string]: unknown;
+            };
+            report_token_set: boolean;
+            runs: components["schemas"]["UpdaterRun"][];
+            pending_events: number;
+        };
+        UpdaterSettingsInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            mode: "off" | "check_only" | "manual_approve" | "auto_in_window";
+            /** @description HTTPS manifest URL, empty by default. */
+            feed_url: string;
+            maintenance_window: {
+                days: number[];
+                start: string;
+                end: string;
+            };
+            require_backup: boolean;
+            allow_airgapped_import: boolean;
+            /** @description Ed25519 public key PEM; empty refuses every package. */
+            signing_public_key: string;
+            /** @description SHA-256 of the host report token; the token itself is never stored. */
+            report_token_hash?: string;
+            /** @description Update channel the host pulls from (stable by default); a manifest for another channel is refused. */
+            channel?: string;
+            /** @description Restore the pre-update backup automatically when the new version is unhealthy (on by default). */
+            auto_rollback?: boolean;
+            /** @description Health endpoint the host requires after switching to the new version. */
+            health_url?: string;
+        };
+        UpdaterApproveInput: components["schemas"]["WithReason"] & {
+            version: string;
+            /** @description Optional signed manifest, verified when supplied. */
+            manifest?: {
+                [key: string]: unknown;
+            };
+            /** @description Explicit customer-admin anti-rollback override. */
+            allow_downgrade_override?: boolean;
+        };
+        UpdaterImportInput: components["schemas"]["WithReason"] & {
+            manifest: {
+                [key: string]: unknown;
+            };
+            package_base64: string;
+            allow_downgrade_override?: boolean;
+        };
+        UpdaterReportInput: {
+            /** @enum {string} */
+            event: "updater.available" | "updater.started" | "updater.succeeded" | "updater.failed" | "updater.rolled_back";
+            version: string;
+            from_version?: string | null;
+            /** @enum {string} */
+            state?: "available" | "started" | "succeeded" | "failed" | "rolled_back";
+            detail?: string | null;
+        };
+        /** @description 0.15.97031. The rotated host token, shown once; only its SHA-256 hash is stored. */
+        UpdaterHostToken: {
+            token: string;
+            note: string;
+        };
+        /** @description 0.15.97031. Screen settings claimed by the host updater; never the token hash. */
+        UpdaterHostClaim: {
+            settings: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            claimed_at: string;
+        };
+        /** @description 0.15.9704. Contact details from support.* settings only, switches, and whether this caller may open a ticket. */
+        SupportCentreConfig: {
+            company_name?: string;
+            company_email?: string;
+            company_phone?: string;
+            company_whatsapp?: string;
+            working_hours?: string;
+            portal_url?: string;
+            emergency_note?: string;
+            ticketing_enabled?: boolean;
+            /** @enum {string} */
+            delivery_mode?: "email" | "webhook" | "airgapped_file" | "multi";
+            include_diagnostics_default?: boolean;
+            max_attachment_mb?: number;
+            can_open_ticket?: boolean;
+            is_system_admin?: boolean;
+        };
+        SupportAdminSettings: {
+            settings?: {
+                [key: string]: unknown;
+            };
+            /** @description The secret itself is sealed in the Secret Vault and never returned. */
+            webhook_secret_set?: boolean;
+        };
+        SupportSettingsInput: components["schemas"]["WithReason"] & {
+            company_name: string;
+            company_email: string;
+            company_phone: string;
+            company_whatsapp: string;
+            working_hours: string;
+            portal_url: string;
+            emergency_note: string;
+            ticketing_enabled: boolean;
+            /** @enum {string} */
+            delivery_mode: "email" | "webhook" | "airgapped_file" | "multi";
+            webhook_url: string;
+            /** @description Write-only; sealed in the Secret Vault. */
+            webhook_secret?: string;
+            allowed_roles_to_open_ticket: string[];
+            include_diagnostics_default: boolean;
+            max_attachment_mb: number;
+            redact_extra_patterns: string[];
+            /** @description false by default. */
+            break_glass_enabled: boolean;
+            /** @description Default 24. */
+            break_glass_max_ttl_hours: number;
+            /** @description Default true. */
+            break_glass_require_ticket_ref: boolean;
+            /** @description Break-glass rights allowlist; empty refuses every grant. */
+            break_glass_allowed_rights?: string[];
+        };
+        SupportDiagnosticsInput: {
+            /** @description Any JSON; returned secret-redacted. */
+            diagnostics: unknown;
+        };
+        SupportDiagnosticsPreview: {
+            /** @description The redacted bundle exactly as it would be attached. */
+            diagnostics?: unknown;
+        };
+        SupportTicketInput: {
+            title: string;
+            body: string;
+            /** @enum {string} */
+            category: "incident" | "question" | "access" | "data" | "performance" | "integration" | "other";
+            /** @enum {string} */
+            priority: "P1" | "P2" | "P3" | "P4";
+            /** @enum {string} */
+            delivery_mode?: "email" | "webhook" | "airgapped_file" | "multi";
+            include_diagnostics?: boolean;
+            /** @description Redacted server-side before storage. */
+            diagnostics?: unknown;
+            reason?: string;
+        };
+        SupportTicket: {
+            /** Format: uuid */
+            id?: string;
+            ref?: string;
+            title?: string;
+            body?: string;
+            category?: string;
+            /** @enum {string} */
+            priority?: "P1" | "P2" | "P3" | "P4";
+            /** @enum {string} */
+            state?: "draft" | "sent" | "acknowledged" | "in_progress" | "resolved" | "closed";
+            delivery_mode?: string;
+            include_diagnostics?: boolean;
+            diagnostics?: unknown;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            sent_at?: string | null;
+            attachments?: components["schemas"]["SupportAttachment"][];
+            deliveries?: {
+                [key: string]: unknown;
+            }[];
+        };
+        SupportTicketList: {
+            items?: components["schemas"]["SupportTicket"][];
+        };
+        SupportAttachmentInput: {
+            name: string;
+            content_type: string;
+            content_base64: string;
+        };
+        SupportAttachment: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            content_type?: string;
+            size_bytes?: number;
+            sha256?: string;
+            /** @enum {string} */
+            scan_state?: "clean" | "infected" | "unscanned";
+        };
+        SupportTransitionInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            to: "sent" | "acknowledged" | "in_progress" | "resolved" | "closed";
+        };
+        SupportSendResult: {
+            ticket?: components["schemas"]["SupportTicket"];
+            deliveries?: {
+                [key: string]: unknown;
+            }[];
+            file_fallback?: boolean;
+        };
+        BreakGlassInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            to_user_id: string;
+            rights: string[];
+            hours: number;
+            ticket_ref?: string;
+        };
+        BreakGlassGrant: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            delegation_id?: string;
+            ticket_ref?: string | null;
+            /** Format: date-time */
+            expires_at?: string;
+            /** @enum {string} */
+            state?: "active" | "expired" | "revoked";
+        };
         /** @description 0.15.191. The support access setting (`security.support_access`, migration 0291). */
         SupportAccessSetting: {
             /** @description false until a System Admin turns it on. */
@@ -72326,6 +73698,214 @@ export interface components {
             enabled: boolean;
             max_hours: number;
             default_hours: number;
+        };
+        /** @description 0.15.12708. The contractors/vendors gateway setting (`security.external_gateway`, migration 12708). */
+        ExternalGatewaySetting: {
+            /** @description false until a System Admin turns it on. */
+            enabled: boolean;
+            /** @description Lifetime of the signed external invitation link. */
+            invite_ttl_hours: number;
+            default_assignment_days: number;
+            max_assignment_days: number;
+            /** @description Always true; MFA cannot be switched off or exempted for an external identity. */
+            require_mfa: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ExternalGatewaySettingInput: components["schemas"]["WithReason"] & {
+            enabled: boolean;
+            invite_ttl_hours: number;
+            default_assignment_days: number;
+            max_assignment_days: number;
+        };
+        /** @description 0.15.12708. An external gateway user bound to one company of the contractors register. */
+        ExternalIdentity: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            /** Format: email */
+            email: string;
+            /**
+             * Format: uuid
+             * @description The contractors register entity (external_parties.id).
+             */
+            party_id: string;
+            party_name: string;
+            /** @enum {string} */
+            kind: "contractor" | "supplier";
+            /** @enum {string} */
+            role_code: "CONTRACTOR_TEAM_LEADER" | "SUPPLIER_VIEWER";
+            /** @enum {string} */
+            status: "active" | "suspended" | "revoked";
+            mfa_required: boolean;
+            /** Format: date-time */
+            created_at: string;
+            created_by?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            end_reason?: string | null;
+            open_assignments: number;
+        };
+        ExternalIdentityStatusInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            status: "active" | "suspended" | "revoked";
+        };
+        /** @description 0.15.12708. A short signed external invitation (the token itself is only mailed, never returned). */
+        ExternalInvitation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invitation_id: string;
+            /** Format: email */
+            email: string;
+            /** Format: uuid */
+            party_id: string;
+            party_name: string;
+            /** @enum {string} */
+            kind: "contractor" | "supplier";
+            /** @enum {string} */
+            role_code: "CONTRACTOR_TEAM_LEADER" | "SUPPLIER_VIEWER";
+            /** @enum {string} */
+            status: "pending" | "accepted" | "revoked" | "expired";
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            accepted_user_id?: string | null;
+        };
+        ExternalInvitationInput: components["schemas"]["WithReason"] & {
+            /** Format: email */
+            email: string;
+            display_name: string;
+            /**
+             * Format: uuid
+             * @description An active company from the existing contractors register.
+             */
+            party_id: string;
+            /** @enum {string} */
+            kind: "contractor" | "supplier";
+        };
+        ExternalInvitationAcceptInput: {
+            /** @description The signed one-time link token. */
+            token: string;
+            /** Format: password */
+            password: string;
+        };
+        /** @description 0.15.12708. One external_assignments row, the only isolation source of the gateway. */
+        ExternalAssignment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            display_name?: string;
+            /** Format: uuid */
+            party_id: string;
+            party_name: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            procurement_record_id?: string | null;
+            po_wo_no?: string | null;
+            order_status?: string | null;
+            task_state?: string | null;
+            /** Format: date */
+            task_actual_start?: string | null;
+            /** @enum {string} */
+            state: "pending" | "open" | "locked" | "closed";
+            /** Format: date-time */
+            valid_from: string;
+            /** Format: date-time */
+            valid_to: string;
+            /** Format: date-time */
+            opened_at?: string | null;
+            /** Format: date-time */
+            locked_at?: string | null;
+            lock_reason?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExternalAssignmentInput: components["schemas"]["WithReason"] & {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: uuid */
+            task_id?: string | null;
+            /** Format: uuid */
+            procurement_record_id?: string | null;
+            /** @description Omitted = default_assignment_days. */
+            days?: number | null;
+        };
+        ExternalAssignmentLockInput: components["schemas"]["WithReason"] & {
+            /** @description true closes for good; false locks. */
+            close?: boolean;
+        };
+        ExternalMyTasks: {
+            identity: components["schemas"]["ExternalIdentity"];
+            items: {
+                /** Format: uuid */
+                assignment_id: string;
+                /** @enum {string} */
+                state: "open";
+                /** Format: date-time */
+                valid_to: string;
+                /** Format: uuid */
+                task_id?: string | null;
+                task_state?: string | null;
+                /** Format: date */
+                actual_start?: string | null;
+                /** Format: date */
+                planned_date?: string | null;
+                /** Format: date */
+                due_date?: string | null;
+                /** Format: uuid */
+                site_id?: string | null;
+                /** Format: uuid */
+                procurement_record_id?: string | null;
+                po_wo_no?: string | null;
+                order_status?: string | null;
+                scope?: string | null;
+            }[];
+        };
+        ExternalMyTask: {
+            assignment: components["schemas"]["ExternalAssignment"];
+            task: {
+                /** Format: uuid */
+                id: string;
+                state: string;
+                /** Format: uuid */
+                site_id: string;
+                region_id: number;
+                /** Format: date */
+                actual_start?: string | null;
+                /** Format: date */
+                planned_date?: string | null;
+                /** Format: date */
+                due_date?: string | null;
+                values?: {
+                    [key: string]: unknown;
+                };
+            };
+            submissions: components["schemas"]["ExternalSubmission"][];
+        };
+        ExternalSubmissionInput: {
+            note: string;
+            progress_percent?: number | null;
+        };
+        ExternalSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            assignment_id: string;
+            /** Format: uuid */
+            task_id: string;
+            note: string;
+            progress_percent?: number | null;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description 0.15.730. The guest access setting (`security.guest_access`, migration 0872). */
         GuestAccessSetting: {
@@ -79201,6 +80781,7 @@ export interface components {
             /** @description Display name of the creator. */
             created_by?: string;
         };
+        /** @description 0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more. */
         ShareLinkSettings: {
             public_enabled: boolean;
             allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
@@ -84630,7 +86211,6 @@ export interface components {
         };
         SalesVendorSupportContract: {
             id: string;
-            contract_ref: string;
             vendor_name: string;
             /** @enum {string} */
             plan: "standard" | "premium";
@@ -84710,7 +86290,6 @@ export interface components {
             expires_at?: string | null;
         };
         SalesEntitlementsSupportContractRecordInput: {
-            contract_ref: string;
             vendor_name: string;
             /** @enum {string} */
             plan?: "standard" | "premium";
@@ -85449,6 +87028,441 @@ export interface components {
             pat_expires_at: string | null;
             recipe: string[];
         };
+        OmSlaHours: {
+            response: number;
+            restore: number;
+        };
+        OmOperationsSettings: {
+            version: number;
+            enabled: boolean;
+            sla_hours: {
+                PM: components["schemas"]["OmSlaHours"];
+                CM: components["schemas"]["OmSlaHours"];
+                EM: components["schemas"]["OmSlaHours"];
+            };
+            dispatch: {
+                auto_assign: boolean;
+                require_custody_scope: boolean;
+            };
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            platform_scope: string[];
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmOperationsSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            sla_hours: {
+                PM: components["schemas"]["OmSlaHours"];
+                CM: components["schemas"]["OmSlaHours"];
+                EM: components["schemas"]["OmSlaHours"];
+            };
+            dispatch: {
+                auto_assign: boolean;
+                require_custody_scope: boolean;
+            };
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmFault: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** @enum {string} */
+            kind: "PM" | "CM" | "EM";
+            /** @enum {string} */
+            domain: "site_hub" | "grid_power" | "optical_fiber" | "other";
+            /** @enum {string} */
+            severity: "critical" | "major" | "minor";
+            /** @enum {string} */
+            status: "reported" | "assigned" | "dispatched" | "in_progress" | "restored" | "closed" | "cancelled";
+            title: string;
+            description?: string | null;
+            asset_ref?: string | null;
+            /** Format: date-time */
+            reported_at: string;
+            /** Format: uuid */
+            assigned_to?: string | null;
+            /** Format: date-time */
+            assigned_at?: string | null;
+            /** Format: date-time */
+            dispatched_at?: string | null;
+            /** Format: date-time */
+            restored_at?: string | null;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: date-time */
+            sla_response_due: string;
+            /** Format: date-time */
+            sla_restore_due: string;
+            sla_response_breached: boolean;
+            sla_restore_breached: boolean;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmFaultList: {
+            items: components["schemas"]["OmFault"][];
+        };
+        OmFaultInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** @enum {string} */
+            kind: "PM" | "CM" | "EM";
+            /** @enum {string} */
+            domain: "site_hub" | "grid_power" | "optical_fiber" | "other";
+            /** @enum {string} */
+            severity?: "critical" | "major" | "minor";
+            title: string;
+            description?: string | null;
+            asset_ref?: string | null;
+        };
+        OmFaultTransitionInput: {
+            /** @enum {string} */
+            action: "assign" | "dispatch" | "start" | "restore" | "close" | "cancel";
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** Format: uuid */
+            assigned_to?: string | null;
+            note?: string | null;
+        };
+        OmFaultEventList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                event: string;
+                /** Format: uuid */
+                actor_id?: string | null;
+                payload?: Record<string, never>;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        OmMetricsSettings: {
+            version: number;
+            enabled: boolean;
+            uptime_target_pct: number;
+            dlp_aging_days: number[];
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmMetricsSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            uptime_target_pct: number;
+            dlp_aging_days: number[];
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmMetricsPeriodInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: date-time */
+            period_from: string;
+            /** Format: date-time */
+            period_to: string;
+        };
+        OmMetricsReport: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: date-time */
+            period_from: string;
+            /** Format: date-time */
+            period_to: string;
+            formula_version: number;
+            period_hours: number;
+            downtime_hours: number;
+            uptime_pct?: number | null;
+            uptime_target_pct?: number;
+            failures: number;
+            mttr_hours?: number | null;
+            mtbf_hours?: number | null;
+            restored_total: number;
+            restored_on_time: number;
+            sla_compliance_pct?: number | null;
+            dlp_aging: {
+                bucket_0_30: number;
+                bucket_31_60: number;
+                bucket_61_90: number;
+                bucket_91_plus: number;
+                open_total: number;
+            };
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            /** Format: uuid */
+            snapshot_id?: string;
+            /** Format: date-time */
+            computed_at?: string;
+        };
+        OmMetricsSnapshotList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                period_from: string;
+                /** Format: date-time */
+                period_to: string;
+                metrics: components["schemas"]["OmMetricsReport"];
+                /** Format: date-time */
+                computed_at: string;
+            }[];
+        };
+        OmFacSettings: {
+            version: number;
+            enabled: boolean;
+            retention_release_pct: number;
+            require_dlp_end: boolean;
+            require_zero_critical_snags?: boolean;
+            auto_route_dlp_fault_to_contractor?: boolean;
+            default_retention_pct?: number;
+            cost_class_rules?: {
+                /** @enum {string} */
+                warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                post_warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                capital_replacement: "CAPEX" | "OPEX";
+            };
+            material_variance_tolerance_qty: number;
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmFacSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            retention_release_pct: number;
+            require_dlp_end: boolean;
+            require_zero_critical_snags?: boolean;
+            auto_route_dlp_fault_to_contractor?: boolean;
+            default_retention_pct?: number;
+            cost_class_rules?: {
+                /** @enum {string} */
+                warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                post_warranty: "CAPEX" | "OPEX";
+                /** @enum {string} */
+                capital_replacement: "CAPEX" | "OPEX";
+            };
+            material_variance_tolerance_qty: number;
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmFacInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id: string;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** Format: date */
+            dlp_end?: string | null;
+            retention_total?: number;
+            currency?: string;
+        };
+        OmFacIssueInput: {
+            waiver_reason?: string | null;
+        };
+        OmFac: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id: string;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** @enum {string} */
+            status: "draft" | "issued" | "rejected";
+            /** Format: date */
+            dlp_end?: string | null;
+            waiver_reason?: string | null;
+            retention_total: number;
+            currency: string;
+            /** Format: uuid */
+            issued_by?: string | null;
+            /** Format: date-time */
+            issued_at?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmRetentionInput: {
+            /** Format: uuid */
+            fac_id: string;
+            amount: number;
+            po_ref?: string | null;
+            ipc_no?: string | null;
+        };
+        OmRetentionDecisionInput: {
+            /** @enum {string} */
+            action: "approve" | "release" | "reject";
+        };
+        OmRetentionRelease: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fac_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            contractor_record_id: string;
+            /** Format: uuid */
+            custody_holder_id: string;
+            amount: number;
+            currency: string;
+            po_ref?: string | null;
+            ipc_no?: string | null;
+            /** @enum {string} */
+            status: "requested" | "approved" | "released" | "rejected";
+            /** Format: uuid */
+            requested_by: string;
+            /** Format: uuid */
+            approved_by?: string | null;
+            /** Format: date-time */
+            released_at?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmWarrantyRouting: {
+            /** @enum {string} */
+            route: "warranty_contractor" | "om_operations";
+            /** Format: uuid */
+            fault_id: string;
+            /** Format: uuid */
+            corrective_work_order_id?: string;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmCostLineInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            fault_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** @enum {string} */
+            cost_class: "CAPEX" | "OPEX";
+            description: string;
+            amount?: number;
+            currency?: string;
+            material_ref?: string | null;
+            qty_issued?: number;
+            qty_returned?: number;
+            qty_consumed?: number;
+            unit_cost?: number;
+        };
+        OmCostLineCloseInput: {
+            variance_reason?: string | null;
+        };
+        OmCostLine: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            fault_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id: string;
+            /** @enum {string} */
+            cost_class: "CAPEX" | "OPEX";
+            description: string;
+            amount: number;
+            currency: string;
+            material_ref?: string | null;
+            qty_issued: number;
+            qty_returned: number;
+            qty_consumed: number;
+            unit_cost: number;
+            variance_qty: number;
+            variance_value: number;
+            /** @enum {string} */
+            status: "open" | "reconciled" | "closed";
+            variance_reason?: string | null;
+            /** Format: uuid */
+            variance_approved_by?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        OmCostSummary: {
+            /** Format: uuid */
+            project_id: string;
+            capex_total: number;
+            opex_total: number;
+            open_variance_value: number;
+            retention_released: number;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
     };
     responses: {
         /** @description Malformed request. */
@@ -85668,6 +87682,551 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPortalWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portal workspace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPortalTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portal tasks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    proposePortalDates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    actual_start?: string | null;
+                    /** Format: date */
+                    actual_date?: string | null;
+                    /** Format: date */
+                    forecast_start?: string | null;
+                    /** Format: date */
+                    forecast_date?: string | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Proposal created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPortalRelated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Related records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPortalTaskDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document slots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    uploadPortalDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                slotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: uuid */
+                    replaces_file_group_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description File stored. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    issuePortalDownloadLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed link. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    portalFlushCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    actions: {
+                        id: string;
+                        kind: string;
+                        po_ref?: string | null;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Per-action decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listPortalAdminProposals: {
+        parameters: {
+            query?: {
+                status?: "pending" | "approved" | "rejected" | "withdrawn" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decidePortalProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided proposal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortalMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portal identity or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    } | null;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMyPortalProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My proposals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadPortalDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPortalAdminMembers: {
+        parameters: {
+            query?: {
+                party_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portal members. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortalAdminMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    user_id: string;
+                    /** Format: uuid */
+                    party_id: string;
+                    /** @enum {string} */
+                    role: "member" | "company_admin";
+                    /** @enum {string} */
+                    status: "active" | "suspended";
+                };
+            };
+        };
+        responses: {
+            /** @description The bound member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPortalCompanySuspension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    reason?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Company suspension state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getContractorsPortalSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portal settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putContractorsPortalSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getContractorsPortalSettingsAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portal settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getErpSyncStatus: {
         parameters: {
             query?: never;
@@ -127748,6 +130307,914 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getUpdater: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updater state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setUpdater: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterApproveInput"];
+            };
+        };
+        responses: {
+            /** @description Approved run recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    importUpdateBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterImportInput"];
+            };
+        };
+        responses: {
+            /** @description Bundle validated and approved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rotateUpdaterHostToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The new host token, shown once. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterHostToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    claimUpdaterSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-updater-token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The claimed host settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterHostClaim"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    reportUpdaterRun: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-updater-token": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdaterReportInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdaterRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportCentreConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportCentreConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportCentreSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAdminSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSupportCentreSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAdminSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewSupportDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportDiagnosticsInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportDiagnosticsPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSupportTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicketList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTicketInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    attachSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportAttachmentInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    transitionSupportTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadSupportTicketFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ticket file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    openBreakGlass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BreakGlassInput"];
+            };
+        };
+        responses: {
+            /** @description Break-glass grant opened. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BreakGlassGrant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExternalGateway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalGatewaySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalGateway: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalGatewaySettingInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalGatewaySetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listExternalIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identities. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalIdentity"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalIdentityStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalIdentityStatusInput"];
+            };
+        };
+        responses: {
+            /** @description The identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalIdentity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listExternalInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invitations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalInvitation"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExternalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalInvitationInput"];
+            };
+        };
+        responses: {
+            /** @description The invitation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalInvitation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeExternalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The invitation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalInvitation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    acceptExternalInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalInvitationAcceptInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        created: boolean;
+                        two_factor_enrolment_pending: boolean;
+                    };
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listExternalAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ExternalAssignment"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createExternalAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    lockExternalAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalAssignmentLockInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMyExternalTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The identity and its open assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMyTasks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMyExternalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignment, task and submissions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalMyTask"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    submitMyExternalTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalSubmissionInput"];
+            };
+        };
+        responses: {
+            /** @description The submission. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSubmission"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getGuestAccess: {
         parameters: {
             query?: never;
@@ -132231,8 +135698,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The setting view. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132241,6 +135709,7 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelsView"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getQrLabelsSettings: {
@@ -132250,8 +135719,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The setting with version and updater. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132260,6 +135730,8 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelsSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     putQrLabelsSettings: {
@@ -132277,7 +135749,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The saved setting. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132286,6 +135758,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelsSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     ensureQrLabel: {
@@ -132301,7 +135777,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The label, with its scan path for the authorised printer. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132310,6 +135786,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabel"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     printQrLabels: {
@@ -132325,7 +135805,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The labels to print; any item the caller may not print refuses the batch. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132334,6 +135814,9 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelPrintResult"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     resolveQrLabel: {
@@ -132349,7 +135832,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The record to open, without the token. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132358,6 +135841,9 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelResolveResult"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     rotateQrLabel: {
@@ -132375,7 +135861,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The label with its new scan path. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132384,6 +135870,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabel"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     revokeQrLabel: {
@@ -132401,7 +135891,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description The revoked label, without a scan path. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132410,6 +135900,10 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabel"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listQrLabelScans: {
@@ -132421,8 +135915,9 @@ export interface operations {
             };
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description The latest scan attempts. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -132431,6 +135926,9 @@ export interface operations {
                     "application/json": components["schemas"]["QrLabelScans"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listFleetAvailability: {
@@ -148119,7 +151617,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    };
     listSiteDispatch: {
         parameters: {
             query?: {
@@ -153095,6 +156592,193 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description Already revoked (conflict). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getShareLinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveShareLinkSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    shareLinkKillSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The settings after the toggle. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLinkSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    openPublicShareLink: {
+        parameters: {
+            query?: {
+                target_kind?: string;
+                target_id?: string;
+                project_id?: string;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The snapshot page (text/html). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Passcode required (text/html form). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kill switch on or public sharing disabled. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description gone: the link expired, was revoked or reached its view limit. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit per IP and token. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    openPublicShareLinkWithPasscode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    passcode?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The snapshot page (text/html). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Passcode required or wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Kill switch on or public sharing disabled. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            /** @description gone: the link expired, was revoked or reached its view limit. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limit per IP and token. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -178018,6 +181702,288 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getOmFacSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFacSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putOmFacSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmFacSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFacSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmFac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmFacInput"];
+            };
+        };
+        responses: {
+            /** @description The draft FAC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFac"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueOmFac: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OmFacIssueInput"];
+            };
+        };
+        responses: {
+            /** @description The issued FAC. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmFac"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestOmRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmRetentionInput"];
+            };
+        };
+        responses: {
+            /** @description The requested release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmRetentionRelease"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideOmRetentionRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmRetentionDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description The release after the decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmRetentionRelease"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    routeOmFaultWarranty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The routing decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWarrantyRouting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmCostLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmCostLineInput"];
+            };
+        };
+        responses: {
+            /** @description The cost line with generated variance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmCostLine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeOmCostLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OmCostLineCloseInput"];
+            };
+        };
+        responses: {
+            /** @description The closed cost line. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmCostLine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmCostSummary: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cost summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmCostSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };

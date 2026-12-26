@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQrLabelsSettings, useSaveQrLabelsSettings, type QrEntityType, type QrLabelSize, type QrLabelsView } from '@/api/qrLabels';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
+import { useOmFacSettings, useSaveOmFacSettings, type OmFacSettings } from '@/api/omFac';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -209,6 +210,26 @@ export function MasterOrderStatusCard() {
   );
 }
 
+/** Shared draft controls of the bool/int registry cards (document_engine, contractors_portal). */
+function boolIntControls(args: {
+  v: Record<string, boolean | number>;
+  ints: { key: string; min: number; max: number }[];
+  setDraft: (next: Record<string, boolean | number> | null) => void;
+  save: ReturnType<typeof useSaveSettingValue>;
+  item: SettingsRegistryItem;
+  onSaved: () => void;
+}) {
+  const bad = args.ints.some((i) => {
+    const n = args.v[i.key] as number;
+    return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
+  });
+  const set = (k: string, val: boolean | number) => args.setDraft({ ...args.v, [k]: val });
+  const submit = (reason: string, done: (ok: boolean) => void) =>
+    args.save.mutate({ key: args.item.key, scope: 'global', value: args.v, reason, version: args.item.value_version },
+      { onSuccess: () => { args.onSaved(); args.setDraft(null); done(true); }, onError: () => done(false) });
+  return { bad, set, submit };
+}
+
 const DE_BOOLS = [
   'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
   'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
@@ -244,14 +265,7 @@ export function DocumentEngineSettingsCard() {
       {(it) => {
         const cur = { ...(it.default as DocumentEngineValue), ...((it.current_value ?? {}) as DocumentEngineValue) };
         const v: DocumentEngineValue = draft ?? cur;
-        const bad = DE_INTS.some((i) => {
-          const n = v[i.key] as number;
-          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
-        });
-        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
-        const submit = (reason: string, done: (ok: boolean) => void) =>
-          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
-            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        const { bad, set, submit } = boolIntControls({ v, ints: DE_INTS, setDraft, save, item: it, onSaved: () => toast(t('settings.audited')) });
         return (
           <>
             <div className="flex flex-wrap gap-4">
@@ -288,6 +302,83 @@ export function DocumentEngineSettingsCard() {
               busy={save.isPending} error={save.isError ? save.error : null}
               onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
               <p className="text-sm text-mute">{t('documentEngine.settings_note')}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}
+
+const CP_BOOLS = [
+  'enabled', 'tasks_enabled', 'date_proposals_enabled', 'documents_enabled', 'related_enabled',
+  'offline_enabled', 'signed_links_enabled', 'notify_enabled', 'require_gps_for_photos',
+  'ipc_enabled', 'rfi_enabled', 'submittal_enabled',
+] as const;
+const CP_INTS: { key: string; min: number; max: number }[] = [
+  { key: 'signed_link_ttl_minutes', min: 1, max: 1440 },
+  { key: 'max_tasks', min: 1, max: 2000 },
+];
+const CP_DEFAULTS: Record<string, boolean | number> = {
+  enabled: false, tasks_enabled: false, date_proposals_enabled: false, documents_enabled: false,
+  related_enabled: false, offline_enabled: false, signed_links_enabled: false, notify_enabled: false,
+  require_gps_for_photos: false, ipc_enabled: false, rfi_enabled: false, submittal_enabled: false,
+  signed_link_ttl_minutes: 15, max_tasks: 500,
+};
+
+/**
+ * contractors_portal (12730): the complete switches of the contractors/vendors
+ * portal workspace. Everything is OFF until a System Admin activates the
+ * portal and each feature here; IPC/RFI/submittal stay off until their
+ * registers exist (IPC is a separate later carrier).
+ */
+export function ContractorsPortalSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('contractors_portal');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<Record<string, boolean | number> | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="page-contractors-portal-settings" title={t('contractor_portal.settings_title')} note={t('contractor_portal.settings_note')} q={q} item={item}>
+      {(it) => {
+        const cur = { ...CP_DEFAULTS, ...((it.current_value ?? {}) as Record<string, boolean | number>) };
+        const v: Record<string, boolean | number> = draft ?? cur;
+        const { bad, set, submit } = boolIntControls({ v, ints: CP_INTS, setDraft, save, item: it, onSaved: () => toast(t('settings.audited')) });
+        return (
+          <>
+            <div className="flex flex-wrap gap-4">
+              {CP_BOOLS.map((k) => (
+                <label key={k} className="block text-sm">
+                  <span className="font-semibold">{t(`contractor_portal.set_${k}`)}</span>
+                  <input type="checkbox" className="mt-1 block" data-testid={`contractors-portal-set-${k}`}
+                    checked={v[k] === true} onChange={(e) => set(k, e.target.checked)} />
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {CP_INTS.map((i) => (
+                <label key={i.key} className="block text-sm">
+                  <span className="font-semibold">{t(`contractor_portal.set_${i.key}`)}</span>
+                  <input type="number" dir="ltr" className="input mt-1 block w-32" min={i.min} max={i.max} step={1}
+                    data-testid={`contractors-portal-set-${i.key}`}
+                    value={Number.isFinite(v[i.key] as number) ? (v[i.key] as number) : ''}
+                    onChange={(e) => set(i.key, e.target.value === '' ? Number.NaN : Number(e.target.value))} />
+                </label>
+              ))}
+            </div>
+            {bad && <p role="alert" className="text-xs text-lateInk" data-testid="contractors-portal-settings-invalid">{t('contractor_portal.settings_invalid')}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="contractors-portal-settings-save"
+                disabled={!draft || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+              <button type="button" className="btn" data-testid="contractors-portal-settings-discard"
+                disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            </div>
+            <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid="contractors-portal-settings" title={t('contractor_portal.settings_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
+              <p className="text-sm text-mute">{t('contractor_portal.settings_note')}</p>
             </SaveDialog>
           </>
         );
@@ -333,7 +424,7 @@ export function QrLabelsSettingsCard() {
         <h2 className="flex items-center gap-2 font-bold"><QrCode size={16} aria-hidden />{t('qr.settings_title')}</h2>
         <p className="text-sm text-mute">{t('qr.settings_note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm" title={t('qr.enabled_hint')}>
+      <label className="flex items-start gap-2 text-sm" title={t('qr.enabled_hint')} aria-label={t('qr.enabled')}>
         <input type="checkbox" className="mt-1" data-testid="qr-enabled" checked={v.enabled} title={t('qr.enabled_hint')}
           onChange={(e) => set({ enabled: e.target.checked })} />
         <span>
@@ -381,6 +472,88 @@ export function QrLabelsSettingsCard() {
             onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
           })}>
           <p className="text-sm text-mute" data-testid="qr-confirm">{t('qr.confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
+  );
+}
+
+/** om.fac (999737): the FAC/retention/costs switch and its rules. Off by default;
+ * reads/writes the dedicated door (GET/PUT /settings/om-fac, System Admin,
+ * step-up + reason, audited); AI can_execute stays hard false. */
+export function OmFacSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useOmFacSettings();
+  const save = useSaveOmFacSettings();
+  const [draft, setDraft] = useState<Omit<OmFacSettings, 'updated_at' | 'updated_by'> | null>(null);
+  const [open, setOpen] = useState(false);
+  if (q.isError && (q.error as { status?: number }).status === 403)
+    return <section className="card p-4" data-testid="om-fac-settings-readonly"><p className="text-sm text-mute">{t('registryCards.readonly')}</p></section>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="om-fac-settings-loading" />;
+  const cur = q.data;
+  const v = draft ?? {
+    version: cur.version, enabled: cur.enabled, retention_release_pct: cur.retention_release_pct,
+    require_dlp_end: cur.require_dlp_end, require_zero_critical_snags: cur.require_zero_critical_snags,
+    auto_route_dlp_fault_to_contractor: cur.auto_route_dlp_fault_to_contractor,
+    default_retention_pct: cur.default_retention_pct, cost_class_rules: cur.cost_class_rules,
+    material_variance_tolerance_qty: cur.material_variance_tolerance_qty, ai: { can_execute: false as const },
+  };
+  const bad = !(v.retention_release_pct >= 0 && v.retention_release_pct <= 100)
+    || !(v.default_retention_pct >= 0 && v.default_retention_pct <= 100)
+    || !(v.material_variance_tolerance_qty >= 0);
+  const set = (patch: Partial<typeof v>) => setDraft({ ...v, ...patch, ai: { can_execute: false } });
+  const boolField = (key: 'enabled' | 'require_dlp_end' | 'require_zero_critical_snags' | 'auto_route_dlp_fault_to_contractor') => (
+    <label key={key} className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={`om-fac-set-${key}`} checked={v[key]}
+        onChange={(e) => set({ [key]: e.target.checked } as Partial<typeof v>)} />
+      {t(`registryCards.omfac_${key}`)}
+    </label>
+  );
+  const numField = (key: 'retention_release_pct' | 'default_retention_pct' | 'material_variance_tolerance_qty') => (
+    <label key={key} className="block text-sm">
+      <span className="font-semibold">{t(`registryCards.omfac_${key}`)}</span>
+      <input type="number" dir="ltr" className="input mt-1 block w-32" min={0} step="any"
+        data-testid={`om-fac-set-${key}`} value={Number.isFinite(v[key]) ? v[key] : ''}
+        onChange={(e) => set({ [key]: e.target.value === '' ? Number.NaN : Number(e.target.value) } as Partial<typeof v>)} />
+    </label>
+  );
+  const classField = (key: keyof OmFacSettings['cost_class_rules']) => (
+    <label key={key} className="block text-sm">
+      <span className="font-semibold">{t(`registryCards.omfac_cost_${key}`)}</span>
+      <select className="input mt-1 block w-32" data-testid={`om-fac-set-cost-${key}`} value={v.cost_class_rules[key]}
+        onChange={(e) => set({ cost_class_rules: { ...v.cost_class_rules, [key]: e.target.value as 'CAPEX' | 'OPEX' } })}>
+        <option value="CAPEX">CAPEX</option><option value="OPEX">OPEX</option>
+      </select>
+    </label>
+  );
+  return (
+    <section className="card space-y-4 p-4" data-testid="om-fac-settings">
+      <div>
+        <h2 className="font-bold">{t('registryCards.omfac_title')}</h2>
+        <p className="text-sm text-mute">{t('registryCards.omfac_note')}</p>
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {boolField('enabled')}{boolField('require_dlp_end')}
+        {boolField('require_zero_critical_snags')}{boolField('auto_route_dlp_fault_to_contractor')}
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {numField('retention_release_pct')}{numField('default_retention_pct')}{numField('material_variance_tolerance_qty')}
+        {classField('warranty')}{classField('post_warranty')}{classField('capital_replacement')}
+      </div>
+      <label className="flex items-center gap-2 text-sm text-mute">
+        <input type="checkbox" data-testid="om-fac-set-ai-can-execute" checked={false} disabled readOnly />
+        {t('registryCards.omfac_ai_can_execute')}
+      </label>
+      {bad && <p role="alert" className="text-xs text-lateInk" data-testid="om-fac-settings-invalid">{t('registryCards.omfac_invalid')}</p>}
+      <button type="button" className="btn btn-accent" data-testid="om-fac-settings-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="om-fac-dialog" title={t('registryCards.omfac_title')}
+          busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ ...v, reason }, {
+            onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
+          })}>
+          <p className="text-sm text-mute" data-testid="om-fac-confirm">{t('registryCards.omfac_confirm')}</p>
         </FormDialog>
       )}
     </section>

@@ -13,7 +13,7 @@ parallel contract, warranty, finance or O&M engine:
 
 ## Settings
 
-`om.fac_retention` in `settings_registry`, off by default:
+`om.fac` in `settings_registry`, off by default:
 
 - `enabled`
 - `require_zero_critical_snags` (default true)

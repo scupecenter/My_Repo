@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  materialVariance, retentionNext, retentionReleasable, varianceNeedsApproval, warrantyRoute,
+  materialVariance, retentionDecideRefusal, retentionNext, retentionReleasable, varianceNeedsApproval, warrantyRoute,
 } from '../src/om/om-fac.rules';
 
 const sql = readFileSync(
@@ -17,6 +17,26 @@ describe('O&M FAC/costs (999737, PR7): rules', () => {
     expect(retentionNext('release', 'requested')).toBeNull();
     expect(sql).toContain('self_approval_forbidden');
     expect(sql).toContain('approved_by <> requested_by');
+  });
+
+  it('invoice approval independence: requester, FAC creator/issuer, approver, releaser differ', () => {
+    const base = { requestedBy: 'u-req', approvedBy: 'u-app', facIssuedBy: 'u-iss', facCreatedBy: 'u-cre' };
+    expect(retentionDecideRefusal({ ...base, action: 'approve', actorId: 'u-req' })).toBe('self_approval_forbidden');
+    expect(retentionDecideRefusal({ ...base, action: 'approve', actorId: 'u-iss' })).toBe('self_approval_forbidden');
+    expect(retentionDecideRefusal({ ...base, action: 'approve', actorId: 'u-cre' })).toBe('self_approval_forbidden');
+    expect(retentionDecideRefusal({ ...base, action: 'approve', actorId: 'u-app' })).toBeNull();
+    expect(retentionDecideRefusal({ ...base, action: 'release', actorId: 'u-app' })).toBe('self_approval_forbidden');
+    expect(retentionDecideRefusal({ ...base, action: 'release', actorId: 'u-third' })).toBeNull();
+    expect(sql).toContain('fac_approver_cannot_release_retention');
+    expect(sql).toContain('released_by <> approved_by');
+    expect(sql).toContain('The FAC creator cannot issue their own FAC');
+  });
+
+  it('FAC scope: warranty routing and settings read leak nothing outside scope', () => {
+    expect(sql).toContain("app_project_visible(s.project_id, 'warranty_dlp'");
+    expect(sql).toContain('om fac settings: admin.settings view only');
+    expect(sql).toContain('/admin/settings/screens/om-fac');
+    expect(sql).not.toContain('/admin/settings/operations/om-fac');
   });
 
   it('releasable ceiling respects percent and prior commitments', () => {
@@ -49,7 +69,14 @@ describe('O&M FAC/costs (999737, PR7): rules', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('GENERATED ALWAYS AS (qty_issued - qty_returned - qty_consumed)');
-    expect(sql).toContain('om_custody_transfers is append-only');
+    expect(sql).toContain('INSERT INTO public.custody_transfers');
+    expect(sql).not.toContain('CREATE TABLE IF NOT EXISTS public.om_custody_transfers');
+    expect(sql).toContain('om_apply_custody_scope');
+    expect(sql).toContain("cfg ->> 'require_zero_critical_snags'");
+    expect(sql).toContain('FROM public.om_faults WHERE id = p_fault FOR UPDATE');
+    expect(sql).toContain('site_id does not belong to project_id');
+    expect(sql).toContain('lifecycle_status');
+    expect(sql).not.toContain('lifecycle_state');
     expect(sql).not.toMatch(/tenant_id|DROP TRIGGER|DROP POLICY/);
   });
 });

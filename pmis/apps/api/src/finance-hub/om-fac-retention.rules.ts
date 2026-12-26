@@ -15,7 +15,7 @@
 //     routed to the executing (delivery) contractor of its delivery
 //     contract, never to the O&M contractor; the corrective work order the
 //     999999 register effect opens inherits that contractor.
-//   * warehouse_serials gains lifecycle_state, replaced_by_serial_id and
+//   * warehouse_serials gains lifecycle_status, replaced_by_serial_id and
 //     capitalization fields (capitalized_at/value, cost_class capex).
 // Optional from Settings: finance_hub.om_fac_retention (default OFF, fields
 // inert, nothing validated or emitted). When ON the guards below refuse
@@ -381,7 +381,7 @@ export function bondFinalAccountErrors(input: {
 }
 
 export const SERIAL_LIFECYCLES = [
-  'in_stock', 'dispatched', 'installed', 'in_service', 'replaced', 'retired', 'disposed',
+  'active', 'in_stock', 'dispatched', 'installed', 'in_service', 'replaced', 'retired', 'disposed',
 ] as const;
 
 /**
@@ -401,7 +401,7 @@ export function serialLifecycleErrors(input: {
   const errors: LinkError[] = [];
   if (input.lifecycleState !== null
     && !(SERIAL_LIFECYCLES as readonly string[]).includes(input.lifecycleState)) {
-    errors.push({ path: '/lifecycle_state', code: 'serial_lifecycle_invalid', message: `lifecycle_state is one of ${SERIAL_LIFECYCLES.join(', ')}.` });
+    errors.push({ path: '/lifecycle_status', code: 'serial_lifecycle_invalid', message: `lifecycle_status is one of ${SERIAL_LIFECYCLES.join(', ')}.` });
   }
   if (input.lifecycleState === 'replaced' && input.replacedBySerialId === null) {
     errors.push({ path: '/replaced_by_serial_id', code: 'serial_replaced_by_required', message: 'A replaced serial names its replacement (replaced_by_serial_id).' });
@@ -411,7 +411,7 @@ export function serialLifecycleErrors(input: {
       errors.push({ path: '/replaced_by_serial_id', code: 'serial_replaced_by_self', message: 'A serial cannot be replaced by itself.' });
     }
     if (input.lifecycleState !== 'replaced' && input.lifecycleState !== 'retired') {
-      errors.push({ path: '/lifecycle_state', code: 'serial_replaced_lifecycle', message: 'A serial with replaced_by_serial_id is lifecycle_state replaced (or retired).' });
+      errors.push({ path: '/lifecycle_status', code: 'serial_replaced_lifecycle', message: 'A serial with replaced_by_serial_id is lifecycle_status replaced (or retired).' });
     }
     if (input.replacementSameItem === false) {
       errors.push({ path: '/replaced_by_serial_id', code: 'serial_replacement_item_mismatch', message: 'The replacement serial is the same warehouse item.' });

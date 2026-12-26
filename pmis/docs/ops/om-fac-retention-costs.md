@@ -5,7 +5,7 @@ CAPEX/OPEX and financial material reconciliation. Off by default (`om.fac`).
 
 FAC issuing requires no open critical fault in scope and DLP ended, or a
 System Admin waiver with reason and step-up. Issuing ends contract custody:
-an append-only `om_custody_transfers` row moves contract_owner custody to
+an append-only `custody_transfers` row moves contract_owner custody to
 operational_custody (OM) — the dual-custody model by site and discipline.
 
 Retention releases only against an issued FAC, up to the configured percent

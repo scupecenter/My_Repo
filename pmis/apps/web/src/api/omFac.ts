@@ -27,6 +27,26 @@ export interface OmCostSummary {
   open_variance_value: number; retention_released: number; ai_can_execute: false;
 }
 
+export interface OmFacSettings {
+  version: number; enabled: boolean; retention_release_pct: number; require_dlp_end: boolean;
+  require_zero_critical_snags: boolean; auto_route_dlp_fault_to_contractor: boolean;
+  default_retention_pct: number;
+  cost_class_rules: { warranty: 'CAPEX' | 'OPEX'; post_warranty: 'CAPEX' | 'OPEX'; capital_replacement: 'CAPEX' | 'OPEX' };
+  material_variance_tolerance_qty: number; ai: { can_execute: false };
+  updated_at?: string | null; updated_by?: string | null;
+}
+export function useOmFacSettings() {
+  return useQuery({ queryKey: ['om-fac-settings'], queryFn: () => api.get<OmFacSettings>('/settings/om-fac') });
+}
+export function useSaveOmFacSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ version, ...body }: Omit<OmFacSettings, 'updated_at' | 'updated_by'> & { reason: string }) =>
+      api.put<OmFacSettings>('/settings/om-fac', { body, version }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['om-fac-settings'] }),
+  });
+}
+
 export function useOmCostSummary(projectId: string | null) {
   return useQuery({
     queryKey: ['om-cost-summary', projectId],

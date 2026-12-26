@@ -45,4 +45,17 @@ export function warrantyRoute(input: {
   return warranty && input.hasContractor ? 'warranty_contractor' : 'om_operations';
 }
 
+/** Invoice-approval independence: requester, FAC issuer/creator and approver
+ * are three different people; the releaser differs from all of them. */
+export function retentionDecideRefusal(input: {
+  action: (typeof OM_RETENTION_ACTIONS)[number]; actorId: string;
+  requestedBy: string; approvedBy: string | null;
+  facIssuedBy: string | null; facCreatedBy: string | null;
+}): 'self_approval_forbidden' | null {
+  if (input.action === 'reject') return null;
+  const barred = [input.requestedBy, input.facIssuedBy, input.facCreatedBy,
+    ...(input.action === 'release' ? [input.approvedBy] : [])];
+  return barred.includes(input.actorId) ? 'self_approval_forbidden' : null;
+}
+
 export const OM_FAC_AI_CAN_EXECUTE = false as const;

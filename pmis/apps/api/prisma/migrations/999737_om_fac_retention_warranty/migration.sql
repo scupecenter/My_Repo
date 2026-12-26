@@ -13,8 +13,8 @@
 -- lifecycle/capitalization, settings_registry, audit_log,
 -- automation_emit_event); no parallel table/register/engine, FORCE RLS on
 -- every new table, no trigger dropped, no baseline weakening, can_execute
--- hard false (HITL). Settings finance_hub.om_fac_retention, om.fac_retention
--- and om.fac are OFF by default (activation only). Mirror:
+-- hard false (HITL). Settings finance_hub.om_fac_retention (Finance Hub visibility toggle only)
+-- and om.fac (sole operational FAC key) are OFF by default (activation only). Mirror:
 -- db/sql/999737_om_fac_retention_warranty.sql (byte-identical;
 -- check-mirrors.sh enforces it). Contract 0.15.999737; info.version stays
 -- 0.15.999997.
@@ -41,7 +41,7 @@
 --   * A DLP fault is a warranty_dlp claim (new contract_id field) routed to
 --     the executing (delivery) contractor; its corrective work order carries
 --     dlp_contract_id and the same contractor (999999 effect inherits it).
---   * warehouse_serials gains lifecycle_state, replaced_by_serial_id
+--   * warehouse_serials gains lifecycle_status, replaced_by_serial_id
 --     (self link), capitalized_at/capitalized_value and cost_class.
 -- Optional from Settings: finance_hub.om_fac_retention (default OFF, fields
 -- inert, nothing validated or emitted). When ON, the API and the two guard
@@ -153,17 +153,18 @@ CREATE INDEX IF NOT EXISTS pmo_contracts_om_contract_idx ON public.pmo_contracts
 
 -- --------------------------------------------------------- warehouse_serials
 ALTER TABLE public.warehouse_serials
-  ADD COLUMN IF NOT EXISTS lifecycle_state text,
+  ADD COLUMN IF NOT EXISTS lifecycle_status text NOT NULL DEFAULT 'active',
   ADD COLUMN IF NOT EXISTS replaced_by_serial_id uuid REFERENCES public.warehouse_serials (id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS capitalized_at timestamptz,
   ADD COLUMN IF NOT EXISTS capitalized_value numeric(19, 2),
   ADD COLUMN IF NOT EXISTS cost_class text;
 
 DO $$ BEGIN
+  ALTER TABLE public.warehouse_serials DROP CONSTRAINT IF EXISTS warehouse_serials_lifecycle_status_check;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'warehouse_serials_lifecycle_check') THEN
     ALTER TABLE public.warehouse_serials ADD CONSTRAINT warehouse_serials_lifecycle_check
-      CHECK (lifecycle_state IS NULL OR lifecycle_state IN
-        ('in_stock', 'dispatched', 'installed', 'in_service', 'replaced', 'retired', 'disposed'));
+      CHECK (lifecycle_status IN
+        ('active', 'in_stock', 'dispatched', 'installed', 'in_service', 'replaced', 'retired', 'disposed'));
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'warehouse_serials_replaced_by_check') THEN
     ALTER TABLE public.warehouse_serials ADD CONSTRAINT warehouse_serials_replaced_by_check
@@ -179,7 +180,7 @@ DO $$ BEGIN
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS warehouse_serials_lifecycle_idx
-  ON public.warehouse_serials (lifecycle_state) WHERE lifecycle_state IS NOT NULL;
+  ON public.warehouse_serials (lifecycle_status);
 CREATE INDEX IF NOT EXISTS warehouse_serials_replaced_by_idx
   ON public.warehouse_serials (replaced_by_serial_id) WHERE replaced_by_serial_id IS NOT NULL;
 
@@ -272,11 +273,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp 
 DECLARE replacement_item uuid;
 BEGIN
   IF NOT public.om_fac_retention_enabled() THEN RETURN NEW; END IF;
-  IF NEW.lifecycle_state = 'replaced' AND NEW.replaced_by_serial_id IS NULL THEN
+  IF NEW.lifecycle_status = 'replaced' AND NEW.replaced_by_serial_id IS NULL THEN
     RAISE EXCEPTION 'serial_replaced_by_required: serial % is replaced and names no replacement', NEW.serial_no;
   END IF;
   IF NEW.replaced_by_serial_id IS NOT NULL THEN
-    IF NEW.lifecycle_state NOT IN ('replaced', 'retired') THEN
+    IF NEW.lifecycle_status NOT IN ('replaced', 'retired') THEN
       RAISE EXCEPTION 'serial_replaced_lifecycle: serial % with replaced_by_serial_id is replaced (or retired)', NEW.serial_no;
     END IF;
     SELECT item_id INTO replacement_item FROM public.warehouse_serials
@@ -286,7 +287,7 @@ BEGIN
     END IF;
   END IF;
   IF NEW.capitalized_at IS NOT NULL THEN
-    IF NEW.lifecycle_state NOT IN ('installed', 'in_service') THEN
+    IF NEW.lifecycle_status NOT IN ('installed', 'in_service') THEN
       RAISE EXCEPTION 'serial_capitalize_lifecycle: only an installed / in-service serial is capitalized (%)', NEW.serial_no;
     END IF;
     IF NEW.cost_class IS NOT NULL AND NEW.cost_class <> 'capex' THEN
@@ -393,30 +394,12 @@ END $$;
 -- Built only over pmo_contracts, warranty_dlp, quality, settings_registry,
 -- audit_log and automation_emit_event. No parallel contract, warranty,
 -- finance or O&M table/engine. project_id and Site Hub rows never move.
--- Settings om.fac_retention is OFF by default (activation only).
+-- Settings om.fac is OFF by default (activation only).
 -- Mirror: db/sql/999737_om_fac_retention_warranty.sql (byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
-INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('om.fac_retention',
-  '{"enabled":false,"require_zero_critical_snags":true,"auto_route_dlp_fault_to_contractor":true,"default_retention_pct":0,"cost_class_rules":{"warranty":"OPEX","post_warranty":"OPEX","capital_replacement":"CAPEX"}}'::jsonb,
-  'O&M FAC/retention/warranty routing (999737, pack 7/8). Off by default. FAC needs O&M technical recommendation then Delivery financial approval; retention release is a separate finance act. Warranty faults route to the executing contractor inside DLP and to O&M after DLP.',
-  now())
-ON CONFLICT (key) DO NOTHING;
-
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('om.fac_retention', 'operations', 'object',
-   '{"enabled":false,"require_zero_critical_snags":true,"auto_route_dlp_fault_to_contractor":true,"default_retention_pct":0,"cost_class_rules":{"warranty":"OPEX","post_warranty":"OPEX","capital_replacement":"CAPEX"}}'::jsonb,
-   'admin_save_setting', '/admin/settings/operations',
-   'O&M FAC recommendation, Delivery financial approval, retention release and warranty-fault CAPEX/OPEX routing over pmo_contracts and warranty_dlp.',
-   'om fac retention warranty (999737)', now(), ARRAY['global'],
-   '{"required_keys":["enabled","require_zero_critical_snags","auto_route_dlp_fault_to_contractor","default_retention_pct","cost_class_rules"]}'::jsonb,
-   '{"control":"json","section":"operations/fac-retention","label_en":"FAC, retention and warranty routing","label_ar":"FAC والاحتجاز وتوجيه الضمان","order":737}'::jsonb,
-   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"api","route":"/finance-hub/fac-retention","en":"Finance Hub FAC retention door","ar":"باب FAC والاحتجاز في المركز المالي"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+-- om.fac is the one FAC settings key (seeded below); no om.fac_retention key.
 
 -- contract_role ('delivery'/'om'/'supply'/'other') and retention_pct are
 -- already added by the FAC section above; only the retention-door columns
@@ -469,7 +452,7 @@ DECLARE
   d jsonb := '{"enabled":false,"require_zero_critical_snags":true,"auto_route_dlp_fault_to_contractor":true,"default_retention_pct":0,"cost_class_rules":{"warranty":"OPEX","post_warranty":"OPEX","capital_replacement":"CAPEX"}}'::jsonb;
   v jsonb;
 BEGIN
-  SELECT value INTO v FROM public.settings WHERE key = 'om.fac_retention';
+  SELECT value INTO v FROM public.settings WHERE key = 'om.fac';
   RETURN d || coalesce(v, '{}'::jsonb);
 END $$;
 
@@ -674,6 +657,9 @@ BEGIN
   IF actor = c.fac_recommended_by THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','om_recommender_cannot_release_retention'));
   END IF;
+  IF actor = c.fac_approved_by THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail','fac_approver_cannot_release_retention'));
+  END IF;
   UPDATE public.pmo_contracts
      SET retention_state = 'released', retention_released_by = actor,
          retention_released_at = now(), updated_by = actor
@@ -707,6 +693,15 @@ BEGIN
    WHERE register_key = 'warranty_dlp' AND entity_id = p_warranty_entity AND is_current
    ORDER BY version_no DESC LIMIT 1;
   IF NOT FOUND THEN
+    PERFORM public.wf_err('not_found', jsonb_build_object('detail','warranty_record_not_found'));
+  END IF;
+  -- Scope: outside the record's project the record does not exist for the
+  -- caller (no existence, contractor or DLP leakage across projects).
+  IF NOT public.app_actor_is_system_admin()
+     AND (r.site_id IS NULL
+          OR NOT EXISTS (SELECT 1 FROM public.sites s
+                          WHERE s.id = r.site_id
+                            AND public.app_project_visible(s.project_id, 'warranty_dlp', 'view'::"PermissionAction"))) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail','warranty_record_not_found'));
   END IF;
   start_d := nullif(r.data ->> 'start_date','')::date;
@@ -759,7 +754,7 @@ DO $$ DECLARE f text; BEGIN
 END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-SELECT 'om_fac_retention_warranty_applied', 'setting', 'om.fac_retention',
+SELECT 'om_fac_retention_warranty_applied', 'setting', 'om.fac',
        jsonb_build_object('migration', 999737, 'pack', 'om 7/8', 'default_off', true,
                           'new_table', false, 'can_execute', false),
        'Migration 999737: O&M FAC recommendation, Delivery approval, retention release and warranty routing over existing contracts/registers.'
@@ -777,8 +772,8 @@ WHERE NOT EXISTS (
 --   * om_fac_certificates: Final Acceptance per project/site/contractor.
 --     Issuing requires no open critical fault in scope and DLP ended (or a
 --     recorded waiver reason by a System Admin with step-up). FAC ends
---     contract custody: an append-only om_custody_transfers row moves
---     contract_owner custody to operational_custody (OM), dual-custody model.
+--     contract custody: an append-only custody_transfers row (the one ledger) moves
+--     contract custody to OM; site-less FAC writes no custody row.
 --   * om_retention_releases: the retention (holdback) released against an
 --     issued FAC, carrying the existing PO/IPC references from #4452
 --     (procurement order + ipc_no) instead of a parallel finance ledger.
@@ -807,7 +802,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.fac',
-        '{"version": 0, "enabled": false, "retention_release_pct": 100, "require_dlp_end": true, "material_variance_tolerance_qty": 0, "ai": {"can_execute": false}}'::jsonb,
+        '{"version": 0, "enabled": false, "retention_release_pct": 100, "require_dlp_end": true, "require_zero_critical_snags": true, "auto_route_dlp_fault_to_contractor": true, "default_retention_pct": 0, "cost_class_rules": {"warranty": "OPEX", "post_warranty": "OPEX", "capital_replacement": "CAPEX"}, "material_variance_tolerance_qty": 0, "ai": {"can_execute": false}}'::jsonb,
         'O&M FAC and costs (999737): switch (off by default), retention release percent on FAC, DLP-end requirement and material variance tolerance. AI can_execute stays false. Changed only through admin_save_om_fac.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -831,34 +826,17 @@ END $$;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.fac', 'data', 'object',
-   '{"version": 0, "enabled": false, "retention_release_pct": 100, "require_dlp_end": true, "material_variance_tolerance_qty": 0, "ai": {"can_execute": false}}'::jsonb,
-   'admin_save_om_fac', '/admin/settings/operations/om-fac',
+   '{"version": 0, "enabled": false, "retention_release_pct": 100, "require_dlp_end": true, "require_zero_critical_snags": true, "auto_route_dlp_fault_to_contractor": true, "default_retention_pct": 0, "cost_class_rules": {"warranty": "OPEX", "post_warranty": "OPEX", "capital_replacement": "CAPEX"}, "material_variance_tolerance_qty": 0, "ai": {"can_execute": false}}'::jsonb,
+   'admin_save_om_fac', '/admin/settings/screens/om-fac',
    'O&M FAC and costs (999737): switch (off by default), retention release percent, DLP-end requirement, material variance tolerance; AI can_execute hard false.',
    'om fac (999737): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","retention_release_pct","require_dlp_end","material_variance_tolerance_qty","ai"]}'::jsonb,
-   '{"control":"json","section":"operations/om-fac","label_en":"O&M FAC and costs","label_ar":"القبول النهائي والتكاليف","order":121}'::jsonb,
+   '{"required_keys":["version","enabled","retention_release_pct","require_dlp_end","require_zero_critical_snags","auto_route_dlp_fault_to_contractor","default_retention_pct","cost_class_rules","material_variance_tolerance_qty","ai"]}'::jsonb,
+   '{"control":"json","section":"screens/om-fac","label_en":"O&M FAC and costs","label_ar":"القبول النهائي والتكاليف","order":121}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/operations/om-fac","en":"O&M FAC settings screen","ar":"شاشة إعدادات القبول النهائي"}]'::jsonb)
+   '[{"surface":"web","route":"/admin/settings/screens/om-fac","en":"O&M FAC settings screen","ar":"شاشة إعدادات القبول النهائي"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
-CREATE TABLE IF NOT EXISTS public.om_custody_transfers (
-  id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  project_id           uuid NOT NULL REFERENCES public.projects (id) ON DELETE RESTRICT,
-  site_id              uuid REFERENCES public.sites (id) ON DELETE SET NULL,
-  discipline           text NOT NULL DEFAULT 'site_hub' CHECK (discipline IN ('site_hub','grid_power','optical_fiber','other')),
-  custody_kind         text NOT NULL CHECK (custody_kind IN ('contract_owner','operational_custody')),
-  from_holder          text NOT NULL CHECK (char_length(btrim(from_holder)) BETWEEN 1 AND 200),
-  to_holder            text NOT NULL CHECK (char_length(btrim(to_holder)) BETWEEN 1 AND 200),
-  contractor_record_id uuid,
-  custody_holder_id    uuid REFERENCES public.users (id) ON DELETE SET NULL,
-  reason               text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 3 AND 1000),
-  ai_can_execute       boolean NOT NULL DEFAULT false CHECK (ai_can_execute = false),
-  created_by           uuid REFERENCES public.users (id) ON DELETE SET NULL,
-  created_at           timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS om_custody_transfers_project_idx
-  ON public.om_custody_transfers (project_id, site_id, created_at DESC);
-COMMENT ON TABLE public.om_custody_transfers IS '999737: append-only dual custody transfers by site and discipline (contract_owner vs operational_custody DELIVERY/OM).';
+-- One custody ledger only: public.custody_transfers (999721/999722); no parallel custody table.
 
 CREATE TABLE IF NOT EXISTS public.om_fac_certificates (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -899,13 +877,15 @@ CREATE TABLE IF NOT EXISTS public.om_retention_releases (
   status               text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested','approved','released','rejected')),
   requested_by         uuid NOT NULL REFERENCES public.users (id) ON DELETE RESTRICT,
   approved_by          uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  released_by          uuid REFERENCES public.users (id) ON DELETE SET NULL,
   released_at          timestamptz,
   ai_can_execute       boolean NOT NULL DEFAULT false CHECK (ai_can_execute = false),
   version              integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now(),
   CHECK (approved_by IS NULL OR approved_by <> requested_by),
-  CHECK (status <> 'released' OR (approved_by IS NOT NULL AND released_at IS NOT NULL))
+  CHECK (released_by IS NULL OR (released_by <> requested_by AND released_by <> approved_by)),
+  CHECK (status <> 'released' OR (approved_by IS NOT NULL AND released_by IS NOT NULL AND released_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS om_retention_project_idx ON public.om_retention_releases (project_id, status);
 COMMENT ON TABLE public.om_retention_releases IS '999737: retention (holdback) releases against an issued FAC, carrying PO/IPC references from #4452; creator never approves.';
@@ -943,24 +923,10 @@ CREATE INDEX IF NOT EXISTS om_cost_lines_project_idx
 CREATE INDEX IF NOT EXISTS om_cost_lines_fault_idx ON public.om_cost_lines (fault_id) WHERE fault_id IS NOT NULL;
 COMMENT ON TABLE public.om_cost_lines IS '999737: CAPEX/OPEX lines with financial material reconciliation (variance qty and value generated, never hand-written).';
 
-CREATE OR REPLACE FUNCTION public.om_custody_transfers_guard() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  RAISE EXCEPTION 'om_custody_transfers is append-only' USING ERRCODE = 'insufficient_privilege';
-END $$;
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_custody_transfers_immutable'
-                   AND tgrelid = 'public.om_custody_transfers'::regclass AND NOT tgisinternal) THEN
-    CREATE TRIGGER om_custody_transfers_immutable BEFORE UPDATE OR DELETE ON public.om_custody_transfers
-      FOR EACH ROW EXECUTE FUNCTION public.om_custody_transfers_guard();
-  END IF;
-END $$;
-
 DO $$
 DECLARE t text; r text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['om_custody_transfers','om_fac_certificates','om_retention_releases','om_cost_lines'] LOOP
+  FOREACH t IN ARRAY ARRAY['om_fac_certificates','om_retention_releases','om_cost_lines'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_definer') THEN
@@ -987,7 +953,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_fac_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce((SELECT value FROM public.settings WHERE key = 'om.fac'),
-    '{"version":0,"enabled":false,"retention_release_pct":100,"require_dlp_end":true,"material_variance_tolerance_qty":0,"ai":{"can_execute":false}}'::jsonb)
+    '{"version":0,"enabled":false,"retention_release_pct":100,"require_dlp_end":true,"require_zero_critical_snags":true,"auto_route_dlp_fault_to_contractor":true,"default_retention_pct":0,"cost_class_rules":{"warranty":"OPEX","post_warranty":"OPEX","capital_replacement":"CAPEX"},"material_variance_tolerance_qty":0,"ai":{"can_execute":false}}'::jsonb)
 $$;
 
 CREATE OR REPLACE FUNCTION public.om_fac_require_enabled() RETURNS jsonb
@@ -1023,6 +989,10 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE s public.settings%ROWTYPE;
 BEGIN
   PERFORM public.om_require_actor();
+  IF NOT public.app_actor_is_system_admin()
+     AND NOT public.app_has_permission(public.app_actor(), 'admin.settings', 'view'::"PermissionAction") THEN
+    RAISE EXCEPTION 'om fac settings: admin.settings view only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'om.fac';
   RETURN public.om_fac_cfg() || jsonb_build_object('updated_at', s.updated_at, 'updated_by', s.updated_by);
 END $$;
@@ -1044,7 +1014,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_config) LOOP
-    IF k NOT IN ('enabled','retention_release_pct','require_dlp_end','material_variance_tolerance_qty','ai') THEN
+    IF k NOT IN ('enabled','retention_release_pct','require_dlp_end','require_zero_critical_snags','auto_route_dlp_fault_to_contractor','default_retention_pct','cost_class_rules','material_variance_tolerance_qty','ai') THEN
       errs := errs || public.reg_err_item('/' || k, 'unknown_key', 'Unknown key.');
     END IF;
   END LOOP;
@@ -1054,14 +1024,14 @@ BEGIN
   IF coalesce((p_config -> 'ai' ->> 'can_execute')::boolean, false) THEN
     errs := errs || public.reg_err_item('/ai/can_execute', 'invalid', 'AI can_execute stays false.');
   END IF;
-  IF coalesce((p_config ->> 'retention_release_pct')::numeric, -1) NOT BETWEEN 0 AND 100 THEN
+  IF coalesce((p_config ->> 'retention_release_pct')::numeric, (cur ->> 'retention_release_pct')::numeric, -1) NOT BETWEEN 0 AND 100 THEN
     errs := errs || public.reg_err_item('/retention_release_pct', 'invalid', 'Between 0 and 100.');
   END IF;
   IF jsonb_array_length(errs) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
   END IF;
   UPDATE public.settings
-     SET value = (p_config || jsonb_build_object('version', v + 1, 'ai', jsonb_build_object('can_execute', false))),
+     SET value = (cur || p_config || jsonb_build_object('version', v + 1, 'ai', jsonb_build_object('can_execute', false))),
          updated_by = public.app_actor(), updated_at = now()
    WHERE key = 'om.fac';
   PERFORM public.log_audit_write('om_fac_saved', 'setting', 'om.fac', cur, public.om_fac_cfg(), p_reason);
@@ -1081,6 +1051,11 @@ BEGIN
   END IF;
   IF NOT public.om_scope_check('documents', proj, contractor, custody) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
+  END IF;
+  IF nullif(p_input ->> 'site_id', '') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM public.sites s
+        WHERE s.id = (p_input ->> 'site_id')::uuid AND s.project_id = proj) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'site_id does not belong to project_id.'));
   END IF;
   INSERT INTO public.om_fac_certificates
     (project_id, site_id, contractor_record_id, custody_holder_id, dlp_end,
@@ -1107,7 +1082,12 @@ BEGIN
   IF f.status <> 'draft' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft FAC can be issued.'));
   END IF;
-  IF EXISTS (SELECT 1 FROM public.om_faults x WHERE x.project_id = f.project_id
+  IF public.app_actor() = f.created_by THEN
+    PERFORM public.wf_err('self_approval_forbidden', jsonb_build_object('detail',
+      'The FAC creator cannot issue their own FAC.'));
+  END IF;
+  IF coalesce((cfg ->> 'require_zero_critical_snags')::boolean, true)
+     AND EXISTS (SELECT 1 FROM public.om_faults x WHERE x.project_id = f.project_id
                AND (f.site_id IS NULL OR x.site_id = f.site_id)
                AND x.severity = 'critical'
                AND x.status IN ('reported','assigned','dispatched','in_progress')) THEN
@@ -1125,11 +1105,21 @@ BEGIN
      SET status = 'issued', issued_by = public.app_actor(), issued_at = now(),
          waiver_reason = nullif(btrim(p_waiver_reason), ''), version = version + 1, updated_at = now()
    WHERE id = f.id RETURNING * INTO f;
-  INSERT INTO public.om_custody_transfers
-    (project_id, site_id, custody_kind, from_holder, to_holder, contractor_record_id, custody_holder_id, reason, created_by)
-  VALUES (f.project_id, f.site_id, 'contract_owner', 'contractor', 'operational_custody:OM',
-          f.contractor_record_id, f.custody_holder_id,
-          'FAC issued: contract custody ends, operational custody (OM) begins.', public.app_actor());
+  IF f.site_id IS NOT NULL THEN
+    INSERT INTO public.custody_transfers
+      (site_id, project_id, discipline, contract_owner, operational_custody,
+       custody_kind, custody_phase, verification, entity_type, entity_id,
+       entity_ref, from_holder, to_holder, from_kind, to_kind, trigger_type,
+       decision, idempotency_key, reason, recorded_by)
+    VALUES (f.site_id, f.project_id, 'FULL_SITE', 'OM', 'OM',
+            'CONTRACT', 'OM', 'VERIFIED', 'om_fac_certificate', f.id::text,
+            f.contractor_record_id::text, 'contractor', 'operational_custody:OM',
+            'DELIVERY', 'OM', 'FAC', 'ACCEPT',
+            'om:fac:' || f.id::text,
+            'FAC issued: contract custody ends, operational custody (OM) begins.',
+            public.app_actor())
+    ON CONFLICT (idempotency_key) DO NOTHING;
+  END IF;
   PERFORM public.log_audit_write('om_fac_issued', 'om_fac', f.id::text, NULL,
     jsonb_build_object('project_id', f.project_id, 'retention_total', f.retention_total), p_waiver_reason);
   PERFORM public.om_fac_emit('fac_issued',
@@ -1173,6 +1163,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_retention_decide(p_release uuid, p_action text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_retention_releases%ROWTYPE; nxt text;
+  f public.om_fac_certificates%ROWTYPE;
 BEGIN
   PERFORM public.om_fac_require_enabled();
   SELECT * INTO r FROM public.om_retention_releases WHERE id = p_release FOR UPDATE;
@@ -1189,13 +1180,20 @@ BEGIN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail',
       'Cannot ' || coalesce(p_action, '?') || ' a retention release in status ' || r.status || '.'));
   END IF;
-  IF p_action IN ('approve','release') AND public.app_actor() = r.requested_by THEN
+  SELECT * INTO f FROM public.om_fac_certificates WHERE id = r.fac_id;
+  IF p_action IN ('approve','release') AND public.app_actor() IN
+       (r.requested_by, f.issued_by, f.created_by) THEN
     PERFORM public.wf_err('self_approval_forbidden', jsonb_build_object('detail',
-      'The requester cannot approve or release their own retention release.'));
+      'The requester and the FAC creator/issuer cannot approve or release this retention release.'));
+  END IF;
+  IF p_action = 'release' AND public.app_actor() = r.approved_by THEN
+    PERFORM public.wf_err('self_approval_forbidden', jsonb_build_object('detail',
+      'The approver cannot also release the retention; a third person releases.'));
   END IF;
   UPDATE public.om_retention_releases SET
     status = nxt,
     approved_by = CASE WHEN p_action = 'approve' THEN public.app_actor() ELSE approved_by END,
+    released_by = CASE WHEN p_action = 'release' THEN public.app_actor() ELSE released_by END,
     released_at = CASE WHEN p_action = 'release' THEN now() ELSE released_at END,
     version = version + 1, updated_at = now()
   WHERE id = r.id RETURNING * INTO r;
@@ -1217,7 +1215,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE f public.om_faults%ROWTYPE; warranty boolean; cwo_id uuid;
 BEGIN
   PERFORM public.om_fac_require_enabled();
-  SELECT * INTO f FROM public.om_faults WHERE id = p_fault;
+  SELECT * INTO f FROM public.om_faults WHERE id = p_fault FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT public.om_scope_check('rules', f.project_id, f.contractor_record_id, f.custody_holder_id) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
@@ -1370,7 +1368,7 @@ END $$;
 DO $$
 DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['om_cost_lines','om_retention_releases','om_fac_certificates','om_custody_transfers'] LOOP
+  FOREACH t IN ARRAY ARRAY['om_cost_lines','om_retention_releases','om_fac_certificates'] LOOP
     def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
     IF position('''' || t || '''' IN def) = 0 THEN
       IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
@@ -1397,3 +1395,10 @@ SELECT 'om_fac_applied', 'setting', 'om.fac',
         'Migration 999737: FAC, retention release over PO/IPC (#4452), warranty fault routing, CAPEX/OPEX and financial material reconciliation; off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_fac_applied');
 
+
+-- Custody scope (999723) covers tables created after it; re-apply when present.
+DO $$ BEGIN
+  IF to_regprocedure('public.om_apply_custody_scope()') IS NOT NULL THEN
+    PERFORM public.om_apply_custody_scope();
+  END IF;
+END $$;
