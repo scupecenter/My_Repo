@@ -71,10 +71,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS dashboard_share_portal_guard ON public.dashboard_share_links;
-CREATE TRIGGER dashboard_share_portal_guard
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'dashboard_share_portal_guard'
+                   AND tgrelid = 'public.dashboard_share_links'::regclass) THEN
+    CREATE TRIGGER dashboard_share_portal_guard
   BEFORE INSERT OR UPDATE OF audience, is_public, allow_prices, allow_contacts
   ON public.dashboard_share_links FOR EACH ROW EXECUTE FUNCTION public.dashboard_share_portal_guard();
+  END IF;
+END $$;
 
 -- Same create door, expanded with audience/external_party_id (999686 body otherwise unchanged).
 CREATE OR REPLACE FUNCTION public.dashboard_share_create(p jsonb, p_reason text) RETURNS jsonb
@@ -156,7 +160,7 @@ BEGIN
   PERFORM public.idm_audit('dashboard_share_created', 'dashboard_share_link', rid::text, NULL,
     jsonb_build_object('label', lbl, 'target_kind', kind, 'target_id', tid, 'project_id', proj,
       'is_public', pub, 'days', days, 'expires_at', exp, 'token_hash', th,
-      'allow_contacts', allow_c, 'allow_prices', allow_p, 'sensitive', sens, 'audience', aud, 'external_party_id', party, 'audience', aud, 'external_party_id', party), p_reason);
+      'allow_contacts', allow_c, 'allow_prices', allow_p, 'sensitive', sens, 'audience', aud, 'external_party_id', party), p_reason);
   PERFORM public.share_link_outbox(rid, 'share_link_created',
     jsonb_build_object('target_kind', kind, 'target_id', tid, 'project_id', proj, 'is_public', pub, 'expires_at', exp));
   RETURN jsonb_build_object('id', rid, 'label', lbl, 'params', params, 'expires_at', exp,
@@ -171,6 +175,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     FROM (SELECT s.id, s.label, s.params, s.created_at, s.expires_at, s.revoked_at, s.open_count, s.last_opened_at,
                  s.target_kind, s.target_id, s.project_id, s.is_public, s.view_count, s.max_views,
                  s.rate_limit_per_min, s.allow_contacts, s.allow_prices, s.sensitive,
+                 s.audience, s.external_party_id, s.portal_scope,
                  (s.passcode_hash IS NOT NULL) AS has_passcode, s.snapshot_as_of,
                  CASE WHEN s.revoked_at IS NOT NULL THEN 'revoked'
                       WHEN s.expires_at <= now() THEN 'expired'
