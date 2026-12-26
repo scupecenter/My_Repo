@@ -46,7 +46,7 @@ describe('RLS coverage guard (tools/check-rls.mjs)', () => {
   });
 
   it('passes when the table is allow-listed with a reason', () => {
-    const r = run({ '0001_a': 'CREATE TABLE beta (id int);\n' }, 'beta # definer only\n');
+    const r = run({ '0001_a': 'CREATE TABLE beta (id int);\n' }, 'beta # definer only [class:definer-only]\n');
     expect(r.code).toBe(0);
   });
 
@@ -104,8 +104,41 @@ describe('RLS coverage guard (tools/check-rls.mjs)', () => {
     expect(redeclared.code).toBe(0);
   });
 
+  it('fails an allowlist row without a classification, and a stale row whose table gained ENABLE+FORCE (999994)', () => {
+    const unclassified = run({ '0001_a': 'CREATE TABLE beta (id int);\n' }, 'beta # definer only\n');
+    expect(unclassified.code).toBe(1);
+    expect(unclassified.out).toContain('classification');
+    const stale = run(
+      { '0001_a': 'CREATE TABLE beta (id int);\nALTER TABLE beta ENABLE ROW LEVEL SECURITY;\nALTER TABLE beta FORCE ROW LEVEL SECURITY;\n' },
+      'beta # definer only [class:definer-only]\n',
+    );
+    expect(stale.code).toBe(1);
+    expect(stale.out).toContain('stale');
+  });
+
+  it('a 999994-style FOREACH closure loop marks its tables enabled and forced, so the allowlist can empty', () => {
+    const closure = [
+      'DO $$',
+      'DECLARE t text;',
+      'BEGIN',
+      "  FOREACH t IN ARRAY ARRAY['auth_passkey', 'nav_item_catalogue'] LOOP",
+      "    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);",
+      "    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);",
+      "    EXECUTE format('CREATE POLICY rls_closed_select ON public.%I FOR SELECT TO sham_app, pmis_app USING (public.app_is_seeding())', t);",
+      '  END LOOP;',
+      'END $$;',
+      '',
+    ].join('\n');
+    const r = run({
+      '0001_a': 'CREATE TABLE auth_passkey (id int);\nCREATE TABLE nav_item_catalogue (id int);\n',
+      '999994_closure': closure,
+    });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('0 allow-listed');
+  });
+
   it('fails on an allowlist row for a table that does not exist', () => {
-    const r = run({ '0001_a': 'CREATE TABLE eta (id int);\nALTER TABLE eta ENABLE ROW LEVEL SECURITY;\nALTER TABLE eta FORCE ROW LEVEL SECURITY;\n' }, 'ghost_table # gone\n');
+    const r = run({ '0001_a': 'CREATE TABLE eta (id int);\nALTER TABLE eta ENABLE ROW LEVEL SECURITY;\nALTER TABLE eta FORCE ROW LEVEL SECURITY;\n' }, 'ghost_table # gone [class:definer-only]\n');
     expect(r.code).toBe(1);
     expect(r.out).toContain('ghost_table');
   });

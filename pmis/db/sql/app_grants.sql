@@ -30,6 +30,62 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 
+
+-- 999994: the 74 former rls-allowlist tables are ENABLE+FORCE closed (migration
+-- 999994_rls_allowlist_closure). The blanket grant above must not reopen them at
+-- deploy time: the 50 definer-only tables hold no app-role privilege at all
+-- (reads and writes only through the BYPASSRLS SECURITY DEFINER doors), and the
+-- 15 app-read-reference, 4 app-lock and sensitive tables stay SELECT-only under
+-- their scoped policies (user_sessions keeps only its column UPDATE below).
+REVOKE ALL ON
+  audit_field_changes, audit_log_chain, security_log, security_log_chain, log_chain_heads, log_integrity_runs,
+  mail_outbox, security_alerts, security_alert_state, alert_rules, alert_rule_fires, deployments,
+  contractor_alerts_sent, local_credentials, auth_pending, user_totp, user_recovery_codes, auth_device_bypass,
+  auth_device_challenge, auth_device_pass, auth_known_device, auth_passkey, auth_passkey_challenge,
+  email_change_requests, phone_change_requests, guest_accounts, staff_registry,
+  staff_registry_visibility_entries, staff_registry_visibility_fields, staff_registry_visibility_state,
+  ui_assets, team_scope_checks, register_links, stored_object_meta, outbound_destinations, outbound_deliveries,
+  data_reset_marker, data_reset_requests, data_reset_request_files, workflow_version_archive,
+  company_score_config, company_score_adjustments, register_table_links, alert_rule_runs, company_score_custom,
+  api_tokens, inbound_sources, inbound_keys, inbound_requests, job_runs
+  FROM sham_app, pmis_app;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON
+  departments, master_columns, template_parts, template_task_fields, template_task_rules, nav_item_catalogue,
+  external_team_specializations, external_party_type_map, contractor_rules, team_specializations,
+  team_scope_match, team_scope_match_groups, team_scope_match_meta, team_scope_match_scopes, dlp_versions,
+  register_record_locks, register_column_locks, entity_locks, entity_column_locks, audit_log, system_log,
+  external_party_contracts, document_site_overrides
+  FROM sham_app, pmis_app;
+-- 999994: sequences owned by the definer-only tables (the blanket sequence
+-- grant above would otherwise leave nextval/currval with the app roles).
+DO $$ DECLARE s text; BEGIN
+  FOR s IN
+    SELECT seq.relname
+      FROM pg_class seq
+      JOIN pg_namespace n ON n.oid = seq.relnamespace
+      JOIN pg_depend d ON d.objid = seq.oid
+       AND d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass
+       AND d.deptype IN ('a', 'i')
+      JOIN pg_class owner_tbl ON owner_tbl.oid = d.refobjid
+     WHERE n.nspname = 'public' AND seq.relkind = 'S'
+       AND owner_tbl.relname IN (
+         audit_field_changes, audit_log_chain, security_log, security_log_chain, log_chain_heads,
+         log_integrity_runs, mail_outbox, security_alerts, security_alert_state, alert_rules, alert_rule_fires,
+         deployments, contractor_alerts_sent, local_credentials, auth_pending, user_totp, user_recovery_codes,
+         auth_device_bypass, auth_device_challenge, auth_device_pass, auth_known_device, auth_passkey,
+         auth_passkey_challenge, email_change_requests, phone_change_requests, guest_accounts, staff_registry,
+         staff_registry_visibility_entries, staff_registry_visibility_fields, staff_registry_visibility_state,
+         ui_assets, team_scope_checks, register_links, stored_object_meta, outbound_destinations,
+         outbound_deliveries, data_reset_marker, data_reset_requests, data_reset_request_files,
+         workflow_version_archive, company_score_config, company_score_adjustments, register_table_links,
+         alert_rule_runs, company_score_custom, api_tokens, inbound_sources, inbound_keys, inbound_requests,
+         job_runs
+       )
+  LOOP
+    EXECUTE format('REVOKE ALL ON SEQUENCE public.%I FROM sham_app, pmis_app, PUBLIC', s);
+  END LOOP;
+END $$;
+
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM sham_app, pmis_app;      -- 001: append-only
 SELECT idm_revoke_app_writes('sham_app');                         -- 008: identity tables only through idm_*
 SELECT idm_revoke_app_writes('pmis_app');
@@ -200,18 +256,18 @@ REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_dec
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named
 -- below is SECURITY DEFINER (checked in its migration), so a REVOKE from sham_app removes no used path (0 direct writes in apps/api/src).
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auth_passkey, auth_passkey_challenge FROM sham_app, pmis_app;  -- 293: passkeys and their challenges only through passkey_add, passkey_revoke, admin_passkey_revoke, auth_passkey_used and auth_passkey_challenge_create / auth_passkey_challenge_take (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON guest_accounts FROM sham_app, pmis_app;  -- 872: guest accounts only through admin_create_guest / admin_end_guest / admin_extend_guest (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations, outbound_deliveries FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets and deliveries only through admin_save_outbound_destination, admin_archive_outbound_destination and outbound_claim / outbound_mark / outbound_on_notification / outbound_on_register_record (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON alert_rules, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner sham_definer)
+REVOKE ALL ON auth_passkey, auth_passkey_challenge FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 293: passkeys and their challenges only through passkey_add, passkey_revoke, admin_passkey_revoke, auth_passkey_used and auth_passkey_challenge_create / auth_passkey_challenge_take (owner sham_definer)
+REVOKE ALL ON guest_accounts FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 872: guest accounts only through admin_create_guest / admin_end_guest / admin_extend_guest (owner sham_definer)
+REVOKE ALL ON outbound_destinations, outbound_deliveries FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 612 / 5066 / 860: outbound targets and deliveries only through admin_save_outbound_destination, admin_archive_outbound_destination and outbound_claim / outbound_mark / outbound_on_notification / outbound_on_register_record (owner sham_definer)
+REVOKE ALL ON alert_rules, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON automation_flows, automation_flow_fires, automation_event_outbox FROM sham_app, pmis_app;  -- 4297: only through the automation rule doors (security definer)
 REVOKE ALL ON automation_silent_alerts FROM sham_app, pmis_app;  -- 99962/99963: silent-failure alert state only through silent_failure_scan / automation_silent_alerts_json (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON governance_automation_runs FROM sham_app, pmis_app;  -- 10930: only through governance automation doors (security definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_locks, entity_column_locks FROM sham_app, pmis_app;  -- 564: edit and column locks only through ent_lock_set / ent_column_lock_set and the register mirror lock_mirror_register_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_record_locks, register_column_locks FROM sham_app, pmis_app;  -- 103: register edit locks only through the register lock doors (owner sham_definer); SELECT stays (read-only, rls-allowlist). Closes the last two table: findings of the db-grants baseline (isolated-test item 8).
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_links, register_table_links FROM sham_app, pmis_app;  -- 409 / 712 / 1088 / 1089: link declarations only through admin_register_link_catalogue_save, register_table_links_def and table_link_options (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON company_score_adjustments, company_score_config, company_score_custom FROM sham_app, pmis_app;  -- 878 / 1180: the company score only through company_score_set_adjustment, admin_set_company_score_config and admin_set_company_score_custom (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ui_assets, workflow_version_archive FROM sham_app, pmis_app;  -- 242 / 574: workspace assets and archived workflow versions only through admin_put_ui_asset / admin_set_ui_asset_display / admin_set_ui_asset_enabled and admin_wf_delete_version / admin_wf_restore_version (owner sham_definer)
+REVOKE ALL ON register_links, register_table_links FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 409 / 712 / 1088 / 1089: link declarations only through admin_register_link_catalogue_save, register_table_links_def and table_link_options (owner sham_definer)
+REVOKE ALL ON company_score_adjustments, company_score_config, company_score_custom FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 878 / 1180: the company score only through company_score_set_adjustment, admin_set_company_score_config and admin_set_company_score_custom (owner sham_definer)
+REVOKE ALL ON ui_assets, workflow_version_archive FROM sham_app, pmis_app;  -- 999994: SELECT closed too, definer doors only  -- 242 / 574: workspace assets and archived workflow versions only through admin_put_ui_asset / admin_set_ui_asset_display / admin_set_ui_asset_enabled and admin_wf_delete_version / admin_wf_restore_version (owner sham_definer)
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON access_requests, calendar_feed_tokens, dashboard_share_links FROM sham_app, pmis_app;  -- 873 / 599 / 560: access requests, calendar feed tokens and share links only through me_request_access / access_request_decide, calendar_feed_set / calendar_feed_revoke / calendar_feed_events and dashboard_share_create / dashboard_share_resolve / dashboard_share_revoke (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON company_contacts, company_document_types, company_documents, company_onboarding, company_onboarding_items FROM sham_app, pmis_app;  -- 744 / 745: company master data and onboarding only through company_contact_save, company_document_save, admin_save_company_doc_types, admin_save_company_onboarding_items and company_onboarding_apply (owner sham_definer)

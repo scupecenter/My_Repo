@@ -34,11 +34,6 @@ GET /generated-forms/{form_id}/download
 GET /me/notification-preferences
 PUT /me/notification-preferences
 POST /me/presence
-# Initiation resource drafts, documented in the contract, not served:
-GET /pmo/initiation-resource-drafts
-POST /pmo/initiation-resource-drafts
-GET /pmo/initiation-resource-drafts/{id}
-POST /pmo/initiation-resource-drafts/{id}/transition
 # Settings index and group edit, documented in the contract, not served:
 GET /settings
 PATCH /groups/{group_id}

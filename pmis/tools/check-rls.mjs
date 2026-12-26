@@ -9,16 +9,39 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = process.env.RLS_CHECK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..');
 const migDir = join(root, 'apps/api/prisma/migrations');
 const allowFile = join(root, 'tools/rls-allowlist.txt');
 
-const allow = new Map(); // table -> reason
+// Every allowlist entry carries exactly one classification, so the reason a
+// table has no RLS is machine-checked here and mirrored by the db-security
+// inventory (tests/db-security/cases/F5_grants_rls_inventory.sql):
+//   definer-only       sham_app/pmis_app hold no privilege at all; reads and
+//                      writes go through SECURITY DEFINER doors only.
+//   app-read-reference global reference/configuration rows, no per-user or
+//                      per-region scope; app roles may SELECT, never write.
+//   sensitive-app-read app roles may SELECT rows that are sensitive or
+//                      scoped (audit/session/contract data); the migration
+//                      that closes these must scope them (own-row/permission
+//                      policy) or revoke the SELECT. Never a write grant.
+//   app-lock           edit-lock rows the app roles read and write through
+//                      the lock doors; scoped by the lock owner/expiry.
+const allowClasses = new Set(['definer-only', 'app-read-reference', 'sensitive-app-read', 'app-lock']);
+const allow = new Map(); // table -> { reason, cls }
+const allowErrors = [];
 for (const line of readFileSync(allowFile, 'utf8').split('\n')) {
   const t = line.trim();
   if (!t || t.startsWith('#')) continue;
   const [name, ...why] = t.split(/\s+#\s*/);
-  allow.set(name.trim(), (why.join(' # ') || '').trim());
+  const table = name.trim();
+  const reason = (why.join(' # ') || '').trim();
+  if (allow.has(table)) allowErrors.push(`duplicate rls-allowlist.txt entry: ${table}`);
+  const cls = /\[class:([a-z-]+)\]\s*$/.exec(reason)?.[1] || null;
+  if (!cls || !allowClasses.has(cls))
+    allowErrors.push(`${table}: rls-allowlist.txt entry needs one classification [class:definer-only|app-read-reference|sensitive-app-read|app-lock] at the end of its reason`);
+  if (!reason.replace(/\[class:[a-z-]+\]\s*$/, '').trim())
+    allowErrors.push(`${table}: rls-allowlist.txt entry needs a reason before its classification`);
+  allow.set(table, { reason, cls });
 }
 
 const ident = '(?:(?:"public"|public)\\.)?"?([a-zA-Z_][a-zA-Z0-9_]*)"?';
@@ -152,8 +175,11 @@ for (const dir of dirs) {
 // Classification (isolated test 2026-12-12, F-13): every table is exactly one of
 //   policy      RLS enabled with at least one CREATE POLICY (region/user scoped reads)
 //   deny-all    RLS enabled, no policy: closed to every non-owner role (definer doors only)
-//   allow-listed no RLS, named in tools/rls-allowlist.txt with a reason (grants-closed / reference rows)
-// A new table that is none of these fails below; --strict also fails on allow-list entries without a reason.
+//   allow-listed no RLS, named in tools/rls-allowlist.txt with a reason and a classification
+// The allowlist emptied in migration 999994_rls_allowlist_closure (the last 74 exempt tables
+// gained ENABLE+FORCE with per-class scoped policies); a new exemption needs a classification
+// here and a mirrored grant case in tests/db-security/cases/F5_grants_rls_inventory.sql.
+// A new table that is none of these fails below; an allow-list entry without a reason or a classification fails too.
 // Strix 2026-12-18 (migration 9997): a CREATE POLICY without a TO clause applies to PUBLIC.
 // Historical migrations are covered by the 9997 sweep (and its app_grants.sql re-run at every
 // deploy); a new one must name its roles. New means sorting at or after 9997 in lexicographic
@@ -182,11 +208,10 @@ if (publicPolicyOffenders.length) {
   console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
 }
 
-const strict = process.argv.includes('--strict');
-const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
-if (noReason.length) {
-  console.error(`RLS classification: ${noReason.length} allow-list entr(ies) without a reason: ${noReason.join(', ')}`);
-  if (strict) process.exit(1);
+// --strict is accepted for compatibility; classification and reason are always required now.
+if (allowErrors.length) {
+  console.error(`RLS classification: ${allowErrors.length} rls-allowlist.txt error(s):`);
+  for (const e of allowErrors) console.error(`  - ${e}`);
 }
 // Identity tables were no-RLS by design until 12315 (nominal USING (true) reads) and
 // 12622 (ARCH46-22: real fail-closed party-scoped read policies on all eleven, including
@@ -201,6 +226,10 @@ for (const [name, t] of [...tables.entries()].sort()) {
 }
 
 const stale = [...allow.keys()].filter((n) => !tables.has(n));
+// An allowlisted table that gained ENABLE+FORCE row-level security no longer
+// needs its exemption: the entry is stale and must be deleted in the same
+// change, so the allowlist only ever shrinks.
+const staleForced = [...allow.keys()].filter((n) => tables.get(n)?.rls && tables.get(n)?.force);
 
 if (offenders.length) {
   console.error(`RLS coverage: ${offenders.length} table(s) without enabled and forced row-level security and not in tools/rls-allowlist.txt:`);
@@ -212,6 +241,10 @@ if (offenders.length) {
 if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
 }
+if (staleForced.length) {
+  console.error(`RLS coverage: ${staleForced.length} stale allowlist entr(ies) name a table that now has ENABLE+FORCE row-level security (delete the entry): ${staleForced.join(', ')}`);
+}
 const withRls = [...tables.values()].filter((t) => t.rls).length;
-if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
-console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables exempt, 0 unclassified.`);
+if (offenders.length || stale.length || staleForced.length || allowErrors.length || publicPolicyOffenders.length) process.exit(1);
+const byClass = [...allowClasses].map((c) => `${c}: ${[...allow.values()].filter((v) => v.cls === c).length}`).join(', ');
+console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason and classification (${byClass}), ${identityNoRls.size} identity tables exempt, 0 unclassified.`);

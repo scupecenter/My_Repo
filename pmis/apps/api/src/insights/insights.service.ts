@@ -16,15 +16,18 @@ type Kind = (typeof KINDS)[number];
 /**
  * The visits of a task to each level, rebuilt from the audit rows of the task (their `after.state`): consecutive rows in the same level form one visit,
  * which ends at the first row of the next state. The person who ended a visit is the one who acted on it. Time before the first audited change is not counted
- * (a task that started open has no row for that). `ids` is a SQL list of task ids as text.
+ * (a task that started open has no row for that). `ids` is a SQL text[] of task ids. The rows come through the
+ * insights_task_state_audit definer door (999994): the audit table itself is closed to the audit-log reader
+ * scope, which a sites/reports viewer need not hold, and the door returns only task id, row id, time, actor
+ * and state to a verified actor with sites view (both call sites are gated on it before the ids are built).
  */
 function visits(ids: Prisma.Sql): Prisma.Sql {
   return Prisma.sql`
     r AS (
-      SELECT al.entity_id AS task_id, al.id, al.at, al.actor_id,
-        CASE al.after->>'state' WHEN 'open' THEN 'entry' WHEN 'entry' THEN 'entry' WHEN 'rejected' THEN 'entry'
+      SELECT al.task_id, al.id, al.at, al.actor_id,
+        CASE al.state WHEN 'open' THEN 'entry' WHEN 'entry' THEN 'entry' WHEN 'rejected' THEN 'entry'
           WHEN 'in_review' THEN 'review' WHEN 'in_approval' THEN 'approve' ELSE 'other' END AS kind
-      FROM audit_log al WHERE al.entity_type = 'task' AND al.entity_id IN (${ids}) AND (al.after->>'state') IS NOT NULL
+      FROM public.insights_task_state_audit(${ids}) al
     ), f AS (
       SELECT r.*, CASE WHEN r.kind IS DISTINCT FROM lag(r.kind) OVER (PARTITION BY r.task_id ORDER BY r.id) THEN 1 ELSE 0 END AS chg FROM r
     ), g AS (
@@ -114,7 +117,7 @@ export class InsightsService extends DoorService {
         wd: number;
       }[]
     >(
-      Prisma.sql`WITH ${visits(Prisma.sql`${row.id}::text`)} SELECT kind, start_at, end_at, holder::text AS holder, seconds, wd FROM v ORDER BY start_at, kind`,
+      Prisma.sql`WITH ${visits(Prisma.sql`ARRAY[${row.id}::text]`)} SELECT kind, start_at, end_at, holder::text AS holder, seconds, wd FROM v ORDER BY start_at, kind`,
     );
     const refs = await this.view.userRefs([
       ...new Set(rows.map((r) => r.holder).filter((x): x is string => !!x)),
@@ -185,7 +188,7 @@ export class InsightsService extends DoorService {
     const rows = await this.db.tx.$queryRaw<
       (Agg & { key: string | null })[]
     >(Prisma.sql`
-      WITH ${visits(ids)}
+      WITH ${visits(Prisma.sql`ARRAY(${ids})`)}
       SELECT ${keyExpr} AS key, v.kind, count(*) AS visits, sum(v.seconds)::float8 AS total_seconds, max(v.seconds)::float8 AS max_seconds, sum(v.wd) AS wd
       FROM v WHERE ${Prisma.join(conds, " AND ")} GROUP BY 1, 2`);
     const refs =
