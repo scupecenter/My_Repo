@@ -2,7 +2,7 @@
 // a channel or a meeting, behind calls.features (off by default). The server mints the room token; the web joins with livekit-client.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { CallState, CallToken, CallsConfig, CallsConfigTest, CallsFeatures, CallsFeaturesState } from './types';
+import type { CallState, CallToken, CallsConfig, CallsConfigTest, CallsDeliveryLog, CallsFeatures, CallsFeaturesState } from './types';
 
 export type CallKind = 'direct' | 'channel' | 'meeting';
 
@@ -89,3 +89,6 @@ export function useClearCallsConfig() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
   });
 }
+
+/** The call-invitation delivery log (99956): counts by status + newest IDs-only rows. */
+export const useCallsDeliveries = (enabled = true) => useQuery({ queryKey: ['calls-deliveries'], enabled, queryFn: () => api.get<CallsDeliveryLog>('/settings/calls-deliveries'), staleTime: 15_000 });

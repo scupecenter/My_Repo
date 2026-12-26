@@ -769,6 +769,10 @@ export const orgHandlers = [
     O().callsConfigUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(callsConfigState());
   }),
+  http.get(`${B}/settings/calls-deliveries`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ counts: {}, rows: [] });
+  }),
   http.get(`${B}/calls/live`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);

@@ -5197,6 +5197,10 @@
     "device_level": "Microphone level",
     "turn_ready": "TURN relay (coturn) is part of this deployment; clients receive time-limited TURN credentials with the room token.",
     "turn_missing": "No TURN relay in this deployment; calls behind a restrictive NAT or firewall may fail. The embedded deployment ships coturn.",
+    "delivery": "Invitation delivery",
+    "delivery_note": "One IDs-only invitation per other participant when a call starts; retrying and dead-letter rows stay visible here.",
+    "delivery_empty": "No call invitations yet.",
+    "delivery_counts": "Pending {{pending}} · Sent {{sent}} · Retrying {{retry}} · Dead-letter {{dead}} · Expired {{expired}}",
     "turn_ports": "Ports to open: TURN 3478 UDP/TCP, TURN relay 49152-49252/udp, LiveKit media 7881/tcp and 50000-50100/udp. Signaling goes through this site at /livekit."
   },
   "metset": {

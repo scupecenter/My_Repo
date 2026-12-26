@@ -149,6 +149,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/calls/features'],
   ['get', '/calls/live'],
   ['get', '/settings/calls-config'],
+  ['get', '/settings/calls-deliveries'],
   ['get', '/settings/calls-features'],
   ['get', '/meetings'],
   ['get', '/meetings/:id'],

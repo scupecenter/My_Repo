@@ -13,6 +13,8 @@ import { problems, ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
+import { checkWebhookUrl, isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { isIP } from 'node:net';
 
 // Calls (migration 8064, contract 0.15.8064): voice, video and group calls in Connect, over LiveKit, behind
 // calls.features (off by default). The database keeps the ledger and the configuration; this service mints the
@@ -102,8 +104,41 @@ export function livekitHttpBase(url: string): string {
   return url.replace(/^ws:/i, 'http:').replace(/^wss:/i, 'https:').replace(/\/+$/, '');
 }
 
+/**
+ * Syntax/literal gate for a typed (cloud) LiveKit address, applied when the
+ * configuration is saved, when a room token is minted and before the
+ * connection test: wss/https only (the admin token and the room token never
+ * travel in clear), no credentials, no query/fragment, and never a
+ * loopback/private/link-local/reserved literal or an internal name. The
+ * connection test additionally resolves the name once, refuses it when ANY
+ * answer is non-public (DNS rebinding / mixed answers), and pins the socket
+ * to the validated addresses (pinned-https), so the admin token is only ever
+ * presented to the validated public endpoint over verified TLS. Embedded
+ * mode is exempt: its internal address comes from the installer environment,
+ * never from a typed setting.
+ */
+export function cloudCallUrlError(raw: string): string | null {
+  let u: URL;
+  try { u = new URL(raw); } catch { return 'The call server address is not a URL.'; }
+  if (u.protocol !== 'wss:' && u.protocol !== 'https:') return 'The call server address must start with wss:// (cloud mode never sends tokens over a clear connection).';
+  if (u.username || u.password) return 'The call server address must not carry credentials.';
+  if (u.search || u.hash) return 'The call server address must not carry a query or fragment.';
+  const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  if (!host || host.includes('%')) return 'The call server address is not allowed.';
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    return 'The call server address must be a public address, not an internal name.';
+  }
+  if (isIP(host) && isBlockedAddress(host)) return 'The call server address must be a public address, not a private or internal one.';
+  return null;
+}
+
 @Injectable()
 export class CallsService {
+  /** SSRF seams, replaced in tests: resolve+validate once, then connect only to the pinned addresses. */
+  resolvePinned = resolveWebhookUrl;
+  requestPinned = requestPinnedHttpsBody;
+  checkPinned = checkWebhookUrl;
+
   constructor(
     private readonly door: DbDoorService,
     private readonly stepUp: StepUpService,
@@ -173,6 +208,15 @@ export class CallsService {
     const b = parse(configBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
+    if (b.url) {
+      const syntax = cloudCallUrlError(b.url);
+      if (syntax) throw problems.validation([{ path: '/url', code: 'invalid', message: syntax }]);
+      // Save-time DNS gate: every answer must be public. The test re-resolves
+      // and pins per attempt, so a name that later rebinds inward is refused
+      // then and the admin token is never presented to it.
+      const dns = await this.checkPinned(livekitHttpBase(b.url));
+      if (dns) throw problems.validation([{ path: '/url', code: 'invalid', message: `The call server address is not a reachable public address (${dns}).` }]);
+    }
     const enc = b.secret ? encryptSecret(this.encKey(), 'calls:server', Buffer.from(b.secret, 'utf8')) : null;
     try {
       let state = await this.door.rawDoorR<Record<string, unknown>>(
@@ -225,23 +269,44 @@ export class CallsService {
       for (attempts = 1; attempts <= CALL_TEST_MAX_ATTEMPTS; attempts++) {
         let status: number | null = null;
         try {
-          const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` },
-            body: '{}',
-            signal: AbortSignal.timeout(8000),
-          });
-          status = res.status;
-          const text = await res.text();
-          if (res.ok) {
+          // Endpoint pinning: cloud mode resolves the typed host once per
+          // attempt, refuses any non-public answer (internal/rebinding), and
+          // connects only to the validated addresses over verified TLS;
+          // redirects are never followed, so the admin token cannot be
+          // steered to another host. Embedded mode talks to the installer
+          // internal address only, also without following redirects.
+          let resStatus: number;
+          let text: string;
+          const headers = { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` };
+          if (target.embedded) {
+            const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
+              method: 'POST', headers, body: '{}', redirect: 'manual', signal: AbortSignal.timeout(8000),
+            });
+            resStatus = res.status;
+            text = (await res.text()).slice(0, 65536);
+          } else {
+            const syntax = cloudCallUrlError(target.url);
+            if (syntax) throw new Error(syntax);
+            const resolved = await this.resolvePinned(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`);
+            if ('error' in resolved) throw new Error(`The call server address is not a public address (${resolved.error}); the admin token was not sent.`);
+            const res = await this.requestPinned(resolved.target, {
+              method: 'POST', headers, body: '{}', timeoutMs: 8000, maxResponseBytes: 65536,
+            });
+            resStatus = res.status;
+            text = res.body.toString('utf8');
+          }
+          status = resStatus;
+          if (resStatus >= 200 && resStatus < 300) {
             let rooms = 0;
             try { rooms = ((JSON.parse(text) as { rooms?: unknown[] }).rooms ?? []).length; } catch { rooms = 0; }
             ok = true;
             detail = `LiveKit answered ListRooms in ${Date.now() - started} ms (${rooms} live room${rooms === 1 ? '' : 's'}).`;
-          } else if (res.status === 401 || res.status === 403) {
-            detail = `LiveKit refused the API key/secret (HTTP ${res.status}): check the key pair in Settings > Connect > Calls.`;
+          } else if (resStatus === 401 || resStatus === 403) {
+            detail = `LiveKit refused the API key/secret (HTTP ${resStatus}): check the key pair in Settings > Connect > Calls.`;
+          } else if (resStatus >= 300 && resStatus < 400) {
+            detail = `LiveKit answered a redirect (HTTP ${resStatus}) to ListRooms; redirects are never followed with the admin token.`;
           } else {
-            detail = `LiveKit answered HTTP ${res.status} to ListRooms.`;
+            detail = `LiveKit answered HTTP ${resStatus} to ListRooms.`;
           }
         } catch (e) {
           detail = `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
@@ -274,6 +339,8 @@ export class CallsService {
     if (!cfg.url || !cfg.api_key || !cfg.secret_enc) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'The call server is not configured yet (Settings > Connect > Calls).' });
     }
+    const urlError = cloudCallUrlError(cfg.url);
+    if (urlError) throw new ProblemException(409, 'invalid_transition', { detail: urlError });
     let secret: string;
     try {
       secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8');
@@ -281,6 +348,17 @@ export class CallsService {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored call secret cannot be read.' });
     }
     return { url: cfg.url, httpBase: livekitHttpBase(cfg.url), apiKey: cfg.api_key, secret, embedded: false };
+  }
+
+  /** The call-invitation delivery log (99956): admin.settings only, IDs-only payloads, newest first. */
+  async deliveryLog(limitRaw: string | undefined): Promise<Record<string, unknown>> {
+    const limit = Math.min(200, Math.max(1, Number(limitRaw ?? 50) || 50));
+    try {
+      return await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT calls_delivery_log(${limit}::int) AS r`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
   }
 
   /** Start or return the live call of a conversation. */

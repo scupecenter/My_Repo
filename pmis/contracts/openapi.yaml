@@ -357,6 +357,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.99956 (2026-12-26): call-invitation delivery and cloud endpoint pinning (migration 99956, mirror `db/sql/99956_calls_delivery_log.sql`). Additive. New `GET /settings/calls-deliveries` (admin.settings, schema CallsDeliveryLog): starting a call enqueues one IDs-only invitation per other participant (dedupe key unique) into connect_call_deliveries (definer-only, FORCE RLS, FK to connect_calls/users/notifications); the signed calls_delivery job drains due rows into the central notifications unit (kind call_incoming, payload type/call_id/route_id only, zero secrets), retrying with backoff and dead-lettering after 5 attempts, expiring rows of ended calls. The cloud connection test resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the socket to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint; a typed cloud address must be wss/https and public at save time. Behind calls.features (off by default).
     - 0.15.8064 (2026-12-10): calls in Connect over LiveKit (migration 8064, mirror `db/sql/8064_connect_calls.sql`). Additive. New tag `calls` with paths `GET /calls/features`, `POST /calls`, `GET /calls/live`, `GET /calls/{call_id}`, `POST /calls/{call_id}/token` (the service mints the LiveKit room token in-process), `POST /calls/{call_id}/end`, plus settings `GET`/`PUT /settings/calls-features` and `GET`/`PUT /settings/calls-config` (the server secret is write-only, read by the signed job calls_token alone). New schemas CallState, CallStartInput, CallToken, CallsFeatures, CallsFeaturesState, CallsConfig. Behind `calls.features` (off by default). New tables connect_calls and connect_calls_config, definer-only; the 8064 data_reset_plan patch keeps both.
     - 0.15.9948 (2026-12-16): the milestone weight suggestion settings key registered in the central registry (migration 9948, mirror `db/sql/9948_milestone_weight_suggestion_registry_guard.sql`). Additive, no new path. `workflow.milestone_weight_suggestion` (seeded by migration 10570, which replays before 9639 creates `settings_registry`, so the declaration lives here after 9640) is declared once with its exact seed default (all switches on), global scope, owner door `admin_save_milestone_weight_suggestion`, its Dashboard settings screen, Arabic/English editor labels, audit policy and where-used consumers, so the completeness check stays empty. No default changes; admin-set values are untouched. No permission, role or grant change.
     - 0.15.10570 (2026-12-12): C5-2, milestone weight suggestion and dashboard display (migration 10570, mirror `db/sql/10570_milestone_weight_suggestion.sql`). Additive. `GET /workflow/versions/{version}/milestone-weights` items gain `suggested_weight` (the sum of the milestone's counting task weights, advice only, never applied automatically), `suggestion_diff`, `suggestion_applicable` and `task_weight_sum_is_100`, and the answer gains `suggestion_setting`. New `GET`/`PUT /settings/dashboard/milestone-weight-suggestion` (setting `workflow.milestone_weight_suggestion`, default all on: enabled, show_difference, warn_over_100, allow_apply; admin.settings edit, reason, If-Match, audited as `milestone_weight_suggestion_setting_update`). Applying a suggestion is an explicit user action through the existing milestone weight endpoint. The dashboard aggregate adds the milestone weight (latest published version, display only) next to the sum of its counting task weights: `headline.milestones[]` and `pipeline.nodes[]` gain `counts_in_weight`, `weight_value`, `weight_group`, `task_weight_sum`, `task_weight_tasks`, and each region gains `by_milestone_detail` beside the unchanged `by_milestone` counts. No progress math changes: PMO progress keeps using task weights.
@@ -14919,7 +14920,7 @@ paths:
       tags: [settings]
       operationId: testCallsConfig
       summary: Test the call server connection live (LiveKit RoomService)
-      description: '99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.'
+      description: '99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.'
       x-db-path: admin_record_calls_test
       requestBody:
         required: true
@@ -14940,6 +14941,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/calls-deliveries:
+    get:
+      tags: [settings]
+      operationId: getCallsDeliveries
+      summary: The call-invitation delivery log (Settings > Connect > Calls)
+      description: '99956. System Admin or an all-regions delegate of admin.settings only. Counts by status (pending, sent, retry, dead_letter, expired) plus the newest rows; payloads are IDs only (type, call_id, route_id), never a token, room name or secret.'
+      x-db-path: calls_delivery_log
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: The delivery log.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsDeliveryLog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /announcements:
     get:
       tags: [announcements]
@@ -84060,6 +84081,40 @@ components:
         detail: { type: string }
         latency_ms: { type: integer }
         config: { $ref: '#/components/schemas/CallsConfig' }
+    CallsDeliveryLog:
+      type: object
+      additionalProperties: false
+      description: '99956. Call-invitation delivery counts and newest rows; IDs-only payloads.'
+      required: [counts, rows]
+      properties:
+        counts:
+          type: object
+          additionalProperties: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, call_id, recipient, channel, status, attempts, payload, last_error, next_attempt_at, created_at, sent_at]
+            properties:
+              id: { type: string, format: uuid }
+              call_id: { type: string, format: uuid }
+              recipient: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+              channel: { type: string, enum: [in_app] }
+              status: { type: string, enum: [pending, sent, retry, dead_letter, expired] }
+              attempts: { type: integer }
+              payload:
+                type: object
+                additionalProperties: false
+                required: [type, call_id, route_id]
+                properties:
+                  type: { type: string, enum: [call_incoming] }
+                  call_id: { type: string, format: uuid }
+                  route_id: { type: string }
+              last_error: { type: [string, 'null'] }
+              next_attempt_at: { type: string, format: date-time }
+              created_at: { type: string, format: date-time }
+              sent_at: { type: [string, 'null'], format: date-time }
     MeetingFeatures:
       type: object
       description: '0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'

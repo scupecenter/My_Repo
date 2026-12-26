@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CALL_TEST_MAX_ATTEMPTS, callTestRetryDelayMs, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential } from '../src/calls/calls.service';
+import { CALL_TEST_MAX_ATTEMPTS, CallsService, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential } from '../src/calls/calls.service';
+import { encryptSecret, parseEncKey } from '../src/common/totp';
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
 
@@ -49,5 +50,91 @@ describe('embedded LiveKit calls (99953)', () => {
     expect(callTestRetryDelayMs(1)).toBe(400);
     expect(callTestRetryDelayMs(2)).toBe(800);
     expect(callTestRetryDelayMs(9)).toBe(2000);
+  });
+});
+
+const ENC_HEX = '11'.repeat(32);
+const sealed = () => encryptSecret(parseEncKey(ENC_HEX)!, 'calls:server', Buffer.from('cloud-secret', 'utf8'));
+
+function svcWith(cfg: Record<string, unknown>) {
+  const door = {
+    rawDoorR: async () => ({ mode: 'cloud', url: cfg.url, api_key: 'k', has_secret: true, version: 2, health: { status: 'unknown' } }),
+    ownTransactionDoorR: async () => cfg,
+  };
+  const svc = new CallsService(door as never, { require: async () => undefined } as never,
+    { totpEncKey: ENC_HEX, livekitEmbedded: null } as never);
+  return svc;
+}
+const AUTH = { user: { id: 'u1', displayName: 'Admin' } } as never;
+
+describe('cloud endpoint pinning / SSRF (item 27)', () => {
+  it('refuses internal, private, metadata and clear-text addresses (negative)', () => {
+    for (const bad of [
+      'wss://127.0.0.1:7880', 'wss://10.0.0.5', 'wss://172.16.1.1', 'wss://192.168.1.10',
+      'wss://169.254.169.254', 'wss://[::1]', 'wss://[fd00::1]', 'wss://[fe80::1]',
+      'wss://[::ffff:127.0.0.1]', 'wss://localhost:7880', 'wss://livekit.internal',
+      'wss://nas.local', 'ws://calls.example.com', 'http://calls.example.com',
+      'wss://user:pass@calls.example.com', 'wss://calls.example.com/?x=1', 'not-a-url',
+    ]) expect(cloudCallUrlError(bad), bad).not.toBeNull();
+  });
+
+  it('accepts a public wss address (positive)', () => {
+    expect(cloudCallUrlError('wss://calls.example.com')).toBeNull();
+    expect(cloudCallUrlError('wss://203.0.114.10:7880')).toBeNull();
+    expect(cloudCallUrlError('https://livekit.example.org/rtc')).toBeNull();
+  });
+
+  it('setConfig refuses a private address before any write', async () => {
+    const svc = svcWith({ mode: 'cloud', url: '', api_key: '', secret_enc: null });
+    let dnsChecked = false;
+    svc.checkPinned = async () => { dnsChecked = true; return null; };
+    await expect(svc.setConfig(AUTH, undefined, { reason: 'point at metadata', url: 'wss://169.254.169.254' }))
+      .rejects.toThrow();
+    expect(dnsChecked).toBe(false);
+  });
+
+  it('setConfig refuses a public name whose DNS answers inward (rebinding at save)', async () => {
+    const svc = svcWith({ mode: 'cloud', url: '', api_key: '', secret_enc: null });
+    svc.checkPinned = async () => 'address not allowed';
+    await expect(svc.setConfig(AUTH, undefined, { reason: 'rebinding name', url: 'wss://calls.example.com' }))
+      .rejects.toThrow();
+  });
+
+  it('testConfig never sends the admin token to a non-public resolution', async () => {
+    const svc = svcWith({ mode: 'cloud', url: 'wss://calls.example.com', api_key: 'k', secret_enc: sealed() });
+    svc.resolvePinned = async () => ({ error: 'address not allowed' });
+    let sent = false;
+    svc.requestPinned = async () => { sent = true; return { status: 200, body: Buffer.from('{}'), headers: {} }; };
+    const r = await svc.testConfig(AUTH, { reason: 'test the connection' });
+    expect(r.ok).toBe(false);
+    expect(String(r.detail)).toContain('admin token was not sent');
+    expect(sent).toBe(false);
+  });
+
+  it('testConfig presents the admin token only to the pinned public endpoint (positive)', async () => {
+    const svc = svcWith({ mode: 'cloud', url: 'wss://calls.example.com', api_key: 'k', secret_enc: sealed() });
+    const target = { url: new URL('https://calls.example.com/twirp/livekit.RoomService/ListRooms'), host: 'calls.example.com', addresses: [{ address: '203.0.114.10', family: 4 as const }] };
+    svc.resolvePinned = async () => ({ target });
+    let seen: { host: string; auth: string } | null = null;
+    svc.requestPinned = async (t, opts) => {
+      seen = { host: t.host, auth: opts.headers.authorization ?? '' };
+      return { status: 200, body: Buffer.from('{"rooms":[]}'), headers: {} };
+    };
+    const r = await svc.testConfig(AUTH, { reason: 'test the connection' });
+    expect(r.ok).toBe(true);
+    expect(seen!.host).toBe('calls.example.com');
+    expect(seen!.auth).toMatch(/^Bearer /);
+    expect(seen!.auth).not.toContain('cloud-secret');
+  });
+
+  it('testConfig never follows a redirect with the admin token', async () => {
+    const svc = svcWith({ mode: 'cloud', url: 'wss://calls.example.com', api_key: 'k', secret_enc: sealed() });
+    svc.resolvePinned = async () => ({ target: { url: new URL('https://calls.example.com/x'), host: 'calls.example.com', addresses: [{ address: '203.0.114.10', family: 4 as const }] } });
+    let calls = 0;
+    svc.requestPinned = async () => { calls++; return { status: 302, body: Buffer.alloc(0), headers: { location: 'https://169.254.169.254/' } }; };
+    const r = await svc.testConfig(AUTH, { reason: 'test the connection' });
+    expect(r.ok).toBe(false);
+    expect(String(r.detail)).toContain('redirect');
+    expect(calls).toBe(1);
   });
 });

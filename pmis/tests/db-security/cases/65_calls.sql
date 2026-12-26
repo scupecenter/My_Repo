@@ -82,3 +82,40 @@ SELECT call_end('{{CALL_ALICE}}');
 -- @expect error P0001
 SELECT calls_config_for_token();
 -- @end
+
+-- @case CA-10
+-- @title Carol counts the call delivery rows
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect output 0
+SELECT count(*) FROM connect_call_deliveries WHERE call_id = '{{CALL_ALICE}}';
+-- @end
+
+-- @case CA-11
+-- @title The application role cannot write the delivery log directly
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error 42501
+INSERT INTO connect_call_deliveries (call_id, recipient_id, dedupe_key, payload)
+VALUES ('{{CALL_ALICE}}', '{{CAROL}}', 'injected', '{"type":"call_incoming"}'::jsonb);
+-- @end
+
+-- @case CA-12
+-- @title Carol reads the delivery log through the admin door
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT calls_delivery_log(10);
+-- @end
+
+-- @case CA-13
+-- @title Carol drains deliveries without the signed job context
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error 42501
+SELECT call_delivery_drain(10);
+-- @end

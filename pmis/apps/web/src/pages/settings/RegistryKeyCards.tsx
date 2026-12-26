@@ -1,7 +1,7 @@
 import { Phone, QrCode } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCallsConfig, useCallsSettings, useClearCallsConfig, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
+import { useCallsConfig, useCallsSettings, useCallsDeliveries, useClearCallsConfig, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
 import { useQrLabelsSettings, useSaveQrLabelsSettings, type QrEntityType, type QrLabelSize, type QrLabelsView } from '@/api/qrLabels';
 import type { CallsFeatures } from '@/api/types';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
@@ -494,6 +494,7 @@ export function CallsSettings() {
   const toast = useToast();
   const q = useCallsSettings(), set = useSetCallsSettings();
   const cfg = useCallsConfig(), setCfg = useSetCallsConfig(), testCfg = useTestCallsConfig(), clearCfg = useClearCallsConfig();
+  const deliveries = useCallsDeliveries();
   const [draft, setDraft] = useState<CallsFeatures | null>(null);
   const [open, setOpen] = useState(false);
   const [cfgOpen, setCfgOpen] = useState(false);
@@ -610,6 +611,30 @@ export function CallsSettings() {
             <button type="button" className="btn" data-testid="callset-delete-open" onClick={() => setDeleteOpen(true)}>{t('callset.delete_config')}</button>
             <button type="button" className="btn" data-testid="callset-device-open" onClick={() => { setDevOpen(true); void startDevices(); }}>{t('callset.device_test')}</button>
           </span>
+        )}
+      </div>
+      <div className="rounded-md bg-soft p-3" data-testid="callset-delivery">
+        <h3 className="text-sm font-semibold">{t('callset.delivery')}</h3>
+        <p className="mt-1 text-xs text-mute">{t('callset.delivery_note')}</p>
+        {deliveries.data && (
+          <>
+            <p className="mt-1 text-sm" data-testid="callset-delivery-counts">
+              {t('callset.delivery_counts', {
+                pending: deliveries.data.counts.pending ?? 0, sent: deliveries.data.counts.sent ?? 0,
+                retry: deliveries.data.counts.retry ?? 0, dead: deliveries.data.counts.dead_letter ?? 0,
+                expired: deliveries.data.counts.expired ?? 0,
+              })}
+            </p>
+            {deliveries.data.rows.length === 0
+              ? <p className="mt-1 text-sm text-mute" data-testid="callset-delivery-empty">{t('callset.delivery_empty')}</p>
+              : (
+                <ul className="mt-1 space-y-1 text-xs" data-testid="callset-delivery-rows">
+                  {deliveries.data.rows.slice(0, 10).map((r) => (
+                    <li key={r.id}>{r.status} · {r.recipient?.display_name ?? r.payload.call_id} · ×{r.attempts}{r.last_error ? ` · ${r.last_error}` : ''}</li>
+                  ))}
+                </ul>
+              )}
+          </>
         )}
       </div>
       <p className="text-xs text-mute" data-testid="callset-updated">

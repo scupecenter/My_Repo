@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { CallsService } from '../calls/calls.service';
@@ -35,6 +35,12 @@ export class CallsSettingsController {
     @Body() body: unknown,
   ): Promise<Record<string, unknown>> {
     return this.calls.setConfig(auth, ifMatch, body);
+  }
+
+  /** Call-invitation delivery log (99956): pending/sent/retrying/dead-letter rows, IDs-only payloads. */
+  @Get('settings/calls-deliveries')
+  deliveryLog(@Query('limit') limit?: string): Promise<Record<string, unknown>> {
+    return this.calls.deliveryLog(limit);
   }
 
   /** Live test against the configured LiveKit server (99953); records connector health, audited. */

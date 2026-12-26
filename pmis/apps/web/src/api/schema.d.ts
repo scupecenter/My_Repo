@@ -11231,7 +11231,7 @@ export interface paths {
         put?: never;
         /**
          * Mint the room token for the caller
-         * @description 0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured.
+         * @description 0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured. Minting is idempotent for the caller, so clients retry transient failures (network, 408, 429, 5xx) with backoff, at most 3 attempts; refusals are never retried. The mobile calls/video switches (connect.callsEnabled, connect.videoCallsEnabled) are off by default.
          */
         post: operations["getCallToken"];
         delete?: never;
@@ -11323,9 +11323,29 @@ export interface paths {
         put?: never;
         /**
          * Test the call server connection live (LiveKit RoomService)
-         * @description 99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test.
+         * @description 99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.
          */
         post: operations["testCallsConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/calls-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The call-invitation delivery log (Settings > Connect > Calls)
+         * @description 99956. System Admin or an all-regions delegate of admin.settings only. Counts by status (pending, sent, retry, dead_letter, expired) plus the newest rows; payloads are IDs only (type, call_id, route_id), never a token, room name or secret.
+         */
+        get: operations["getCallsDeliveries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -64479,6 +64499,38 @@ export interface components {
             latency_ms: number;
             config: components["schemas"]["CallsConfig"];
         };
+        /** @description 99956. Call-invitation delivery counts and newest rows; IDs-only payloads. */
+        CallsDeliveryLog: {
+            counts: {
+                [key: string]: number;
+            };
+            rows: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                call_id: string;
+                recipient: components["schemas"]["UserRef"] | null;
+                /** @enum {string} */
+                channel: "in_app";
+                /** @enum {string} */
+                status: "pending" | "sent" | "retry" | "dead_letter" | "expired";
+                attempts: number;
+                payload: {
+                    /** @enum {string} */
+                    type: "call_incoming";
+                    /** Format: uuid */
+                    call_id: string;
+                    route_id: string;
+                };
+                last_error: string | null;
+                /** Format: date-time */
+                next_attempt_at: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                sent_at: string | null;
+            }[];
+        };
         /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
         MeetingFeatures: {
             enabled?: boolean;
@@ -105925,6 +105977,30 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getCallsDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delivery log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallsDeliveryLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listAnnouncements: {
         parameters: {
             query?: {
@@ -131629,8 +131705,16 @@ export interface operations {
                             chatEnabled?: boolean;
                             channelsEnabled?: boolean;
                             voiceNotesEnabled?: boolean;
-                            callsEnabled?: boolean;
-                            videoCallsEnabled?: boolean;
+                            /**
+                             * @description Mobile voice/group calls switch; off by default, on top of the server calls.features switch.
+                             * @default false
+                             */
+                            callsEnabled: boolean;
+                            /**
+                             * @description Mobile video calls switch; off by default.
+                             * @default false
+                             */
+                            videoCallsEnabled: boolean;
                             meetingsEnabled?: boolean;
                             screenShareEnabled?: boolean;
                             presenceEnabled?: boolean;

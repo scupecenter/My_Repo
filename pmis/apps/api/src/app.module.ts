@@ -1,4 +1,4 @@
-import { SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
+import { CALLS_CONTROLLERS, CALLS_PROVIDERS, SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
 import { PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
 import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS } from './settings/client-setup.providers';
 import { Design48ConnectController } from './ai-design48/connect.controller';
@@ -405,7 +405,6 @@ import { ConnectAskService } from './connect-ask/connect-ask.service';
 import { ConnectAdvancedController } from './connect-advanced/connect-advanced.controller';
 import { ConnectAdvancedService } from './connect-advanced/connect-advanced.service';
 import { MeetingsController } from './meetings/meetings.controller';
-import { CALLS_CONTROLLERS, CALLS_PROVIDERS } from './calls/calls.providers';
 import { MeetingsService } from './meetings/meetings.service';
 import { MessagesService } from './messages/messages.service';
 import { PortfoliosController } from './portfolios/portfolios.controller';
