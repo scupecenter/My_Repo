@@ -225,6 +225,9 @@ describe('change_control loop (999695)', () => {
     const otherProj = (await db.query(
       `INSERT INTO projects (code, name_en, status) VALUES ($1, $1, 'draft') RETURNING id`,
       [`PX${s.t}`])).rows[0].id as string;
+    await db.query(`SELECT set_config('app.project_activation', '1', false)`);
+    await db.query(`UPDATE projects SET status = 'active', is_active = true WHERE id = $1`, [otherProj]);
+    await db.query(`SELECT set_config('app.project_activation', '', false)`);
 
     // (b) a new change cannot be minted approved through the save door
     await expect(asAdmin(admin, () => db.query(
