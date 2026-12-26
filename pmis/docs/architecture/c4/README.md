@@ -1,7 +1,7 @@
 # C4 architecture model (Structurizr)
 
-`workspace.dsl` is the living C4 model of the Enterprise Project Management (EPM) product: one PMO governance
-layer over one PMIS execution layer, settings-driven, no mandatory programme
+`workspace.dsl` is the living C4 model of the Asset Lifecycle Management (ALM) product: one PMO governance
+layer over one PMIS delivery layer and one operations and maintenance (O&M) layer, settings-driven, no mandatory programme
 layer, notifications as one central unit, Report Center as the intelligence
 center, and no PMO on mobile. It was extracted statically from `main`
 (`fb0b58e99de8`) and from a fresh merged+open union on 2026-12-15 and is
