@@ -313,4 +313,3 @@ describe('O&M 4/8 shared dimensions and custody scope (999723)', () => {
     expect([...again.applied].sort()).toEqual([...applied.applied].sort());
   });
 });
-});
