@@ -1,0 +1,1 @@
+- Customer/regulator portal (item 24): audience-bound read-only snapshot links over the one share engine (QR-encodable), OFF by default per audience, prices/contacts always hidden, passcode/project/external-party mandatory, expiry/revoke/audit/rate-limit inherited.
