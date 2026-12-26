@@ -94,8 +94,8 @@ describe("governance duplication closure (999990)", () => {
         [`om1-legacy-${TAG}`, chair])).id;
 
       await db.query(
-        `INSERT INTO settings (key, value) VALUES ('governance.authority_matrix', $1::jsonb)
-         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [matrix(1000)]);
+        `INSERT INTO settings (key, value, updated_at) VALUES ('governance.authority_matrix', $1::jsonb, now())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [matrix(1000)]);
 
       // The one resolver: inside tolerance PMO, over/currency/gate steering.
       expect((await one(
