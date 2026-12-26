@@ -4,7 +4,7 @@ These settings live on GitHub, not in the code. The owner applies them in the re
 
 ## 1. About box (the gear next to "About")
 
-- Description: `Sham ALM — on-prem Asset Lifecycle Management (ALM) for telecom sites, combining PMO governance, PMIS delivery, Site Hub, and operations & maintenance across the full asset lifecycle.`
+- Description: `On-prem Asset Lifecycle Management (ALM) for telecom sites, combining PMO governance, PMIS delivery, and operations & maintenance across the full asset lifecycle.`
 - Website: leave empty.
 - Topics: `arabic-rtl`, `alm`, `asset-lifecycle-management`, `nestjs`, `operations-maintenance`, `pmis`, `pmo`, `portfolio-management`, `postgresql`, `prisma`, `react`, `telecom`, `typescript`.
 
@@ -23,7 +23,7 @@ These settings live on GitHub, not in the code. The owner applies them in the re
 - Secret scanning: enable. Push protection: enable.
 - Dependabot alerts: enable. Dependabot security updates: enable. Version updates come from `.github/dependabot.yml`.
 
-Description and topics verified live on 2026-12-26 through the API after the Sham ALM rename.
+Description and topics verified live on 2026-12-26 through the API after the ALM rename.
 
 Historical state found on 2026-11-27 through the API: the branch is not protected; secret scanning, push protection and Dependabot security updates are off; the repository has no description or topics; there was no license file (this PR adds one).
 

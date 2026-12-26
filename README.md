@@ -8,10 +8,6 @@ Delivering a telecom site involves dozens of coordinated tasks across acquisitio
 
 Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
 
-## Current build state
-
-**Current state (2026-12-26 02:00 EET):** `main` is `ec45bf60f835` before this descriptive-files refresh. The product name is Sham ALM — Asset Lifecycle Management (ALM); the repository description and topics already carry ALM. The ledger total is 186 = executed and uploaded 186 + remaining Coding 0, with 0 dropped and nothing deferred or awaiting a decision (Master decision 613, read back difference/duplication/loss 0/0/0). The intended open carriers for the newest scope are 11 only: 8 O&M (#4464, #4466, #4481, #4472, #4463, #4462, #4482, #4476), 1 ALM rename (#4483) and 2 Programs (#4487 core/security, #4484 dashboard/Portfolio/escalation); all are open, unmerged and blocked awaiting exact-head checks — uploaded is not merged, green or operationally accepted. Duplicate carriers were folded into these survivors and closed with zero-loss proof, including Programs duplicate #4486 folded into #4487. The dynamic O&M positions and `om.*` settings keys are implemented in code inside #4466 and #4463, not documentation only. Wave 1 merges include #4442, #4456 and #4455; #4417 remains open. `main` is not proven green: at this read its 13 head checks are 4 success, 3 failure (Merge gate (exact-head, ancestors, migrations, hot files), Structurizr/C4 model and drift check, Knip + jscpd + Spectral (shrink-only ratchet gate)), 4 pending and 2 skipped. Branch protection measured live: exactly the 8 required checks, `strict=false`, `enforce_admins=false`; #4428 activates `enforce_admins` only after `main` is proven 0 failure and 0 pending, with read-back and direct-push refusal proof; #3497 merges absolutely last. The canonical Master record remains the source of truth for item ownership and status.
-
 ## Product model
 
 - **Steering Committee** — separate, above the PMO; decides only above its delegation.
@@ -58,10 +54,10 @@ The system models the standard telecom site-delivery pipeline:
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
 - **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
-- **What-If scenarios**: save, compare, approve and apply a scenario (merged #4423, migration 9700).
-- **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle (items 52-68, merged #4406), and the unified interface surfaces (items 140-149, merged #4426).
-- **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout (merged #4058); Slack unification (merged #1812); Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun (merged #4330).
-- **Governance and coverage views**: Authority & Tolerance Matrix (merged #4401), PMO Command Center with proposal-only Copilot templates (merged #4402), Event Coverage Registry (merged #4397) and Relationship & Trigger Impact View (merged #4396).
+- **What-If scenarios**: save, compare, approve and apply a scenario.
+- **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle, and the unified interface surfaces.
+- **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout; Slack unification; Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun.
+- **Governance and coverage views**: Authority & Tolerance Matrix, PMO Command Center with proposal-only Copilot templates, Event Coverage Registry and Relationship & Trigger Impact View.
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
 - **Report Center and Companies**: the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
@@ -152,10 +148,10 @@ A scripted installer (`pmis/tools/install/`) provisions a production server, inc
 
 ## Documentation
 
-- `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
+- `ARCHITECTURE.md` — the system map with diagrams, layers and data model.
 - `pmis/docs/README.md` — index of every document folder, the API contract and the runbooks.
 - `pmis/README.md` — what each folder of the application holds.
-- `pmis/HANDOVER.md` — current build state and reading order for implementers.
+- `pmis/HANDOVER.md` — implementation guidance and reading order for implementers.
 - `pmis/CHANGELOG.md` — every rule and feature change, newest first.
 - `pmis/docs/adr/` — architecture decision records.
 - `pmis/docs/spec/` — task catalogue, business rules, and user stories.
