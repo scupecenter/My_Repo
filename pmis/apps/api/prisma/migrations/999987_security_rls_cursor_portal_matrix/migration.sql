@@ -2,7 +2,7 @@
 -- Item 8: every app-readable USING (true) SELECT/ALL policy (102 tables at audit;
 -- definer-only policies excluded by name) is replaced, in place, by an
 -- actor-or-signed-job predicate: the app role reads nothing without an
--- authenticated actor (app.user_id), a signed job (app.job_name) or the
+-- authenticated actor, a signed job or the
 -- automation emitter; migrator/reset/definer/identity owners keep their door.
 -- Acceptance: app-readable USING(true) 102 -> 0, proven by the count query at
 -- the end and by tools/check-rls.mjs refusing any new USING(true) read policy.
@@ -22,7 +22,9 @@ DECLARE
     OR coalesce(current_setting('app.automation_emit', true), '') <> ''
     OR session_user IN ('sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner')
   )$pred$;
-  roles constant text := 'sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner';
+  roles constant text := 'sham_app, pmis_app, sham_migrator, pmis_migrator, '
+    || 'sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, '
+    || 'sham_identity_owner, pmis_identity_owner';
 BEGIN
   FOR p IN
     SELECT tablename, policyname, cmd FROM pg_policies

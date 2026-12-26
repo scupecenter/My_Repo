@@ -204,7 +204,7 @@ for (const dir of dirs) {
 if (trueReadOffenders.length) {
   console.error(`RLS classification: ${trueReadOffenders.length} new USING (true) read polic(ies):`);
   for (const o of trueReadOffenders) console.error(`  - ${o}`);
-  console.error('Scope the predicate to the actor/job (app.user_id / app.job_name) as migration 999987 does; definer-only policies name definer in the policy name.');
+  console.error('Scope the predicate to the actor/job settings as migration 999987 does; definer-only policies name definer in the policy name.');
 }
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
