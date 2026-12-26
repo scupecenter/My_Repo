@@ -45,10 +45,9 @@ import { WarehouseLotsController } from './warehouse/warehouse-lots.controller';
 import { QrLabelsController } from './settings/qr-labels.controller'; // 999685 QR labels (item 178)
 import { WarehouseLotsService } from './warehouse/warehouse-lots.service';
 import { QrLabelsService } from './qr/qr-labels.service'; // 999685
-import { OmFacController } from './om/om-fac.controller'; // 999726 O&M PR7
-import { OmFacService } from './om/om-fac.service'; // 999726 O&M PR7
+import { OmFacController } from './om/om-fac.controller'; // 999737 O&M PR7
+import { OmFacService } from './om/om-fac.service'; // 999737 O&M PR7
 import { MaterialsFlowService } from './warehouse/materials-flow.service';
-import { SparePartsService } from './warehouse/spare-parts.service'; // 999726
 import { WarehouseConfigService } from './warehouse/warehouse-config.service';
 import { ImportService } from './templates/import.service';
 import { ImportJobsService } from './templates/import-jobs.service';
@@ -546,7 +545,7 @@ export function appModuleFor(config: AppConfig) {
       PublicIntakeController,
       WarehouseLotsController, // 3822 (own line)
       QrLabelsController, // 999685 QR labels (own line)
-      OmFacController, // 999726 O&M FAC PR7 (own line)
+      OmFacController, // 999737 O&M FAC PR7 (own line)
       // 0.15.2771 (own line)
       MeetingCarryController, // 0.15.6021 (own line)
       InvitationsController, PublicInvitationsController, // 0091: before UsersController, so /users/invitations is not read as /users/{user_id}
@@ -689,7 +688,7 @@ GuestAccessController,
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)
       WarehouseLotsService, // 3822 (own line)
       QrLabelsService, // 999685 QR labels (own line)
-      OmFacService, // 999726 O&M FAC PR7 (own line)
+      OmFacService, // 999737 O&M FAC PR7 (own line)
       CustomRegistersService,
       IntakeFormsService,
       PublicIntakeService,
@@ -699,7 +698,7 @@ GuestAccessController,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
 KnowledgeBaseService,       DepartmentsService, PendingDecisionsService, MessagesService, ConnectAskService, ConnectAdvancedService, MeetingsService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService, Design48Ask29Service,
-      AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, WhatIfService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, SparePartsService, WarehouseConfigService, AsBuiltItemsService,
+      AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, WhatIfService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationCenterService, NotificationPersonalService, PmoDashboardsService, ...ATTENDANCE_AREA_PROVIDERS, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, ...PMO_FOUNDATION_PROVIDERS, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService, PmoWbsService, Wbs21Service,
 TrainingModeService, DashboardService, SiteHealthService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, PortfolioInsightService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, ...CLIENT_SETUP_PROVIDERS, LoginPageService, SettingsScreensService, CommitteePolicyService, ProjectLinksService, AlertRulesService, AutomationFlowsService, AutomationReliabilityService, EnginesCatalogueService, P4cService, FleetService, ClientErrorsService, LogsService, SecurityLogService, JobRunsService, DurableJobsService, MailService, SecurityCompletionService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService, AiWriteService, Design48PlcExternal9Service,
 CapacityService,

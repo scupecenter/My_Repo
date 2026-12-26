@@ -14,7 +14,7 @@ export interface ContractListItem {
   current_amendment_no: number; renewal_due_date: string | null; auto_renewal: boolean;
   days_to_expiry: number | null; days_to_renewal: number | null;
   created_at: string; updated_at: string;
-  // 999726 (O&M 7/8): contract_role, CAPEX/OPEX, retention, FAC, bond,
+  // 999737 (O&M 7/8): contract_role, CAPEX/OPEX, retention, FAC, bond,
   // final account and the O&M handover link.
   contract_role: string; cost_class: string | null; retention_pct: number | null;
   fac_ref: string | null; fac_date: string | null; bond_kind: string | null;

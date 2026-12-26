@@ -1,4 +1,4 @@
-// O&M 7/8 (migration 999726): FAC-linked retention release, DLP fault routing,
+// O&M 7/8 (migration 999737): FAC-linked retention release, DLP fault routing,
 // CAPEX/OPEX, final account, bonds and asset capitalization. Pure rules.
 //
 // Built only over the existing tables/registers, no parallel table, register
@@ -167,7 +167,7 @@ export function facContractErrors(link: FacReleaseLink, contract: FacContract): 
       errors.push({ path: '/data/fac_date', code: 'fac_mismatch', message: 'fac_date does not match the FAC date recorded on the delivery contract.' });
     }
   }
-  // 999726 sequence: FAC is linked to the O&M recommendation first, then
+  // 999737 sequence: FAC is linked to the O&M recommendation first, then
   // Delivery financial approval; only then may retention be released.
   if (!contract.omRecommendationRef || !dateOk(contract.omRecommendationDate ?? null)) {
     errors.push({ path: '/data/fac_ref', code: 'fac_om_recommendation_required', message: 'FAC is linked to an O&M recommendation (om_recommendation_ref/om_recommendation_date) before any retention release.' });
@@ -241,7 +241,7 @@ export function dlpRoutingErrors(input: {
     errors.push({ path: '/data/contract_id', code: 'dlp_delivery_contract_required', message: 'A DLP fault links to a delivery contract (contract_role delivery).' });
     return errors;
   }
-  // 999726: the fault keeps its origin project and its asset
+  // 999737: the fault keeps its origin project and its asset
   // (asset_id -> warehouse_serials); neither may point elsewhere.
   if (input.originProjectId !== undefined) {
     if (!input.originProjectId) {
@@ -281,7 +281,7 @@ export function deliveryCloseErrors(input: {
       message: 'A delivery contract cannot close without an O&M contract (om_contract_id, or an O&M contract for the same site/project) to hand over to.',
     });
   }
-  // 999726: contractor access is withdrawn before the delivery contract closes.
+  // 999737: contractor access is withdrawn before the delivery contract closes.
   if (input.contractorAccessWithdrawn === false) {
     errors.push({
       path: '/to_state',
@@ -293,7 +293,7 @@ export function deliveryCloseErrors(input: {
 }
 
 /**
- * 999726 FAC sequence on the contract itself: O&M recommendation -> FAC ->
+ * 999737 FAC sequence on the contract itself: O&M recommendation -> FAC ->
  * Delivery financial approval -> retention release / contractor access
  * withdrawal. Each step refuses to jump the one before it.
  */
@@ -323,46 +323,13 @@ export function facSequenceErrors(input: {
   return errors;
 }
 
-/**
- * 999726 spare tag inside the one Warehouse: a spare serial/lot is tagged
- * contract_id (pmo_contracts) + site + qty + serial/lot, and custody moves
- * only for an accepted spare; a rejected spare never takes custody.
- */
-export function spareCustodyErrors(input: {
-  isSpare: boolean;
-  contractId: string | null;
-  siteId: string | null;
-  qty: number | null;
-  serialNo: string | null;
-  lotNo: string | null;
-  acceptanceState: string | null;
-  custodyHolderId: string | null;
-  previousCustodyHolderId: string | null;
-}): LinkError[] {
-  const errors: LinkError[] = [];
-  if (!input.isSpare) return errors;
-  if (!input.contractId) errors.push({ path: '/contract_id', code: 'spare_contract_required', message: 'A spare part is tagged with its contract (contract_id -> pmo_contracts).' });
-  if (!input.siteId) errors.push({ path: '/site_id', code: 'spare_site_required', message: 'A spare part is tagged with its site.' });
-  if (input.qty === null || !(input.qty > 0)) errors.push({ path: '/qty', code: 'spare_qty_required', message: 'A spare part carries a quantity above 0.' });
-  if (!input.serialNo && !input.lotNo) errors.push({ path: '/serial_no', code: 'spare_serial_or_lot_required', message: 'A spare part is tagged by serial_no or lot_no.' });
-  if (input.acceptanceState !== null && !['pending', 'accepted', 'rejected'].includes(input.acceptanceState)) {
-    errors.push({ path: '/spare_acceptance_state', code: 'spare_acceptance_invalid', message: 'spare_acceptance_state is pending, accepted or rejected.' });
-  }
-  const custodyMoves = input.custodyHolderId !== null
-    && input.custodyHolderId !== input.previousCustodyHolderId;
-  if (custodyMoves && input.acceptanceState !== 'accepted') {
-    errors.push({ path: '/custody_holder_id', code: 'spare_custody_accepted_only', message: 'Custody transfers only for an accepted spare; a pending or rejected spare never takes custody.' });
-  }
-  return errors;
-}
-
 export interface MaterialReconciliation {
   contractual: number; received: number; installed: number; consumed: number;
   remaining: number; surplus: number; damaged: number; flags: string[];
 }
 
 /**
- * 999726 material reconciliation over the existing Warehouse/BOQ figures:
+ * 999737 material reconciliation over the existing Warehouse/BOQ figures:
  * contractual / received / installed / consumed / remaining / surplus /
  * damaged, derived, never stored twice.
  */
@@ -539,9 +506,9 @@ export function summarizeOmFac(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Folded from #4471 (999726) into #4482: FAC gate, retention amount and
+// Folded from #4471 (999737) into #4482: FAC gate, retention amount and
 // warranty fault routing mirrors. Export names are disjoint from the
-// 999726 rules above; SQL doors in migration 999726 stay authoritative.
+// 999737 rules above; SQL doors in migration 999737 stay authoritative.
 
 export interface OmFacRetentionSettings {
   enabled: boolean;

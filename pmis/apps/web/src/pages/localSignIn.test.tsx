@@ -468,7 +468,7 @@ describe('hybrid mode list', () => {
       'GET /sites/:id/gate-events', 'GET /settings/scope-flags', 'PUT /settings/scope-flags',
       'GET /settings/scenario-rules', 'PUT /settings/scenario-rules', 'GET /settings/sla-master-columns',
       'GET /settings/sla-e2e-bounds', 'PUT /settings/sla-e2e-bounds', 'GET /sites/:id/sla-e2e',
-      'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/spare-parts/reconciliation', 'GET /warehouse/dispatch-status/:id',
+      'GET /warehouse/dispatch-status', 'GET /warehouse/materials-flow', 'GET /warehouse/dispatch-status/:id',
       'GET /warehouse/pac-settings', 'PUT /warehouse/pac-settings', 'GET /warehouse/region-vendors',
       'PUT /warehouse/region-vendors/:id', 'GET /warehouse/items/:id/suppliers', 'PUT /warehouse/items/:id/suppliers/:pid',
       'GET /warehouse/reorder-limits', 'PUT /warehouse/reorder-limits/:id', 'GET /warehouse/rma',

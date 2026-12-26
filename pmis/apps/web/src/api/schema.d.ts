@@ -15968,7 +15968,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999726)
+         * O&M FAC retention, CAPEX/OPEX, bonds, final account and DLP routing (0.15.999737)
          * @description Derived and read only over pmo_contracts (contract_role/cost_class), the Invoices register (RetentionRelease records, its visibility; summary null when not viewable), warehouse_serials capitalization and warranty_dlp claims. The link itself is optional from Settings (finance_hub.om_fac_retention, default off).
          */
         get: operations["getFinanceOmFacRetention"];
@@ -15990,8 +15990,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * FAC recommendation, Delivery approval and retention state of one contract (0.15.999726)
-         * @description O&M pack 7/8 (999726), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
+         * FAC recommendation, Delivery approval and retention state of one contract (0.15.999737)
+         * @description O&M pack 7/8 (999737), folded from #4471. Read only over pmo_contracts, quality critical snags and warranty_dlp open claims; missing lists what still blocks FAC (disabled, om_recommendation, delivery_approval, zero_critical_snags). Settings om.fac_retention off by default.
          */
         get: operations["getFacRetentionStatus"];
         put?: never;
@@ -16012,8 +16012,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * O&M recommends FAC for a contract (0.15.999726)
-         * @description O&M pack 7/8 (999726). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
+         * O&M recommends FAC for a contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Records the O&M technical recommendation with a reason; critical snags block unless an exception_ref is recorded. Refused 422 while om.fac_retention is off, without a reason, or when already recommended.
          */
         get?: never;
         put?: never;
@@ -16034,8 +16034,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Delivery financially approves FAC; retention becomes eligible (0.15.999726)
-         * @description O&M pack 7/8 (999726). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
+         * Delivery financially approves FAC; retention becomes eligible (0.15.999737)
+         * @description O&M pack 7/8 (999737). The recommender never approves their own FAC. Approval makes the retention eligible; release stays a separate finance act.
          */
         get?: never;
         put?: never;
@@ -16056,8 +16056,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Release the retention of an eligible contract (0.15.999726)
-         * @description O&M pack 7/8 (999726). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
+         * Release the retention of an eligible contract (0.15.999737)
+         * @description O&M pack 7/8 (999737). Only an eligible retention releases, and never by the O&M recommender. Audited and emitted deduped through the one Outbox.
          */
         get?: never;
         put?: never;
@@ -16076,8 +16076,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999726)
-         * @description O&M pack 7/8 (999726). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
+         * Route a warranty fault to the executing contractor or O&M, with CAPEX/OPEX (0.15.999737)
+         * @description O&M pack 7/8 (999737). Inside DLP (and before FAC) the fault routes to the executing contractor as warranty cost; after DLP/FAC it routes to O&M; a capital replacement is CAPEX. can_execute hard false.
          */
         get?: never;
         put?: never;
@@ -36578,26 +36578,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/warehouse/spare-parts/reconciliation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Spare-parts material reconciliation (999726)
-         * @description Spare items only (is_spare), derived and read only from the existing posted movements, installed quantities, contract allocation on the item and the existing reorder limits. Remaining = issued - installed - returned, null while installed is unknown. Null when the caller cannot view the Warehouse register.
-         */
-        get: operations["getSparePartsReconciliation"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/warehouse/dispatch-status": {
         parameters: {
             query?: never;
@@ -39426,6 +39406,25 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
+    };
+    "/dashboard/share-links/settings": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["getShareLinkSettings"];
+        put: operations["saveShareLinkSettings"];
+        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/dashboard/share-links/kill-switch": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        post: operations["shareLinkKillSwitch"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/public/share/{token}": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["openPublicShareLink"];
+        put?: never;
+        post: operations["openPublicShareLinkWithPasscode"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/dashboard/shared/{token}": {
         parameters: {
@@ -54885,7 +54884,7 @@ export interface components {
             renewal_notice_days?: number;
             renewal_terms?: string;
             /**
-             * @description 0.15.999726 (O&M 7/8), default delivery.
+             * @description 0.15.999737 (O&M 7/8), default delivery.
              * @enum {string}
              */
             contract_role?: "delivery" | "om" | "supply" | "other";
@@ -54965,7 +54964,7 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             /**
-             * @description 0.15.999726 (O&M 7/8).
+             * @description 0.15.999737 (O&M 7/8).
              * @enum {string}
              */
             contract_role?: "delivery" | "om" | "supply" | "other";
@@ -55063,7 +55062,7 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             /**
-             * @description 0.15.999726 (O&M 7/8).
+             * @description 0.15.999737 (O&M 7/8).
              * @enum {string}
              */
             contract_role?: "delivery" | "om" | "supply" | "other";
@@ -55121,7 +55120,7 @@ export interface components {
             renewal_notice_days?: number | null;
             renewal_terms?: string | null;
             /**
-             * @description 0.15.999726 (O&M 7/8).
+             * @description 0.15.999737 (O&M 7/8).
              * @enum {string}
              */
             contract_role?: "delivery" | "om" | "supply" | "other";
@@ -59552,49 +59551,23 @@ export interface components {
             items: number;
             flagged: number;
             truncated: boolean;
-            rows: components["schemas"]["MaterialsFlowRow"][];
-        };
-        MaterialsFlowRow: {
-            item_id: string;
-            item_code: string;
-            name: string;
-            name_ar: string | null;
-            unit: string | null;
-            boq: number | null;
-            /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
-            ordered: number | null;
-            received: number;
-            issued: number;
-            returned: number;
-            installed: number | null;
-            /** @description Issued minus returned. */
-            on_hand_site: number;
-            /** @description 999726: spare part. */
-            is_spare: boolean;
-            /** @description 999726: allocated quantity under contract_ref. */
-            contract_allocation_qty: number | null;
-            contract_ref: string | null;
-            /** @description 999726: the existing reorder limit of the item, null when none is set. */
-            reorder_level: number | null;
-            reorder_qty: number | null;
-            /** @description 999726: available stock at or under the reorder level. */
-            below_reorder: boolean;
-            /** @description 999726: issued - installed - returned; null while the installed quantity is unknown. */
-            remaining: number | null;
-            /** @enum {string} */
-            reconciliation_status: "balanced" | "remaining_on_site" | "over_installed" | "installed_unknown";
-            flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
-        };
-        /** @description 999726. Spare parts only (is_spare), derived from the materials flow: contract allocation, reorder state and issued - installed - returned = remaining per spare part. */
-        SparePartsReconciliation: {
-            installed_included: boolean;
-            items: number;
-            /** @description Spare rows remaining_on_site or over_installed. */
-            unaccounted: number;
-            /** @description Spare rows at or under their reorder level. */
-            below_reorder: number;
-            truncated: boolean;
-            rows: components["schemas"]["MaterialsFlowRow"][];
+            rows: {
+                item_id: string;
+                item_code: string;
+                name: string;
+                name_ar: string | null;
+                unit: string | null;
+                boq: number | null;
+                /** @description BOQ quantity of the lines that name a Procurement order; null without the Contract Quantities view. */
+                ordered: number | null;
+                received: number;
+                issued: number;
+                returned: number;
+                installed: number | null;
+                /** @description Issued minus returned. */
+                on_hand_site: number;
+                flags: ("received_over_boq" | "received_over_ordered" | "received_short" | "issued_over_received" | "installed_over_issued" | "not_installed")[];
+            }[];
         };
         Me: {
             user: components["schemas"]["User"];
@@ -66633,10 +66606,10 @@ export interface components {
             match_tolerance_pct?: number;
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
-            /** @description 0.15.999726 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC. */
+            /** @description 0.15.999737 (O&M 7/8): default false, FAC/retention fields inert. When true, retention releases only against the delivery contract FAC (O&M never releases alone, delivery never closes without O&M), DLP faults route to the executing contractor, and bonds/final account settle after FAC. */
             om_fac_retention?: boolean;
         };
-        /** @description 0.15.999726. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register. */
+        /** @description 0.15.999737. O&M FAC retention release, CAPEX/OPEX, bonds, final account, capitalized assets and DLP routing; derived, read only. Summary is null when the caller cannot view the Invoices register. */
         FinanceOmFacRetention: {
             /** @description finance_hub.om_fac_retention of ui.features (default false, fields inert). */
             enabled: boolean;
@@ -66660,7 +66633,7 @@ export interface components {
                 dlp_routed_to_executing: number;
             };
         };
-        /** @description 0.15.999726. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false. */
+        /** @description 0.15.999737. FAC recommendation by O&M, financial approval by Delivery and retention state of one pmo_contracts row, with open critical snags, open warranty claims and what still blocks FAC. can_execute hard false. */
         FacRetentionStatus: {
             /** Format: uuid */
             contract_id: string;
@@ -66712,7 +66685,7 @@ export interface components {
              */
             fault_date?: string;
         };
-        /** @description 0.15.999726. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false. */
+        /** @description 0.15.999737. Warranty-fault routing decision with CAPEX/OPEX classification. can_execute hard false. */
         WarrantyFaultRoute: {
             /** Format: uuid */
             warranty_entity_id: string;
@@ -76191,12 +76164,6 @@ export interface components {
              */
             code_source?: "master" | "internal_provisional";
             is_active?: boolean;
-            /** @description 999726: the item is a spare part; only spares carry a contract allocation and appear in the spare-parts reconciliation. */
-            is_spare?: boolean;
-            /** @description 999726: quantity of this spare allocated under contract_ref; null = no allocation. Refused on a non-spare item. */
-            contract_allocation_qty?: number | null;
-            /** @description 999726: contract of the spare allocation; required when contract_allocation_qty is set. */
-            contract_ref?: string | null;
             /** @description Values of the extra columns of the item master, by column code (P6). Send only the codes that change; null clears one. */
             custom?: {
                 [key: string]: string | number | boolean | null;
@@ -79233,6 +79200,31 @@ export interface components {
             expires_at?: string | null;
             /** @description Display name of the creator. */
             created_by?: string;
+        };
+        ShareLinkSettings: {
+            public_enabled: boolean;
+            allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
+            max_ttl_days: number;
+            kill_switch: boolean;
+            allow_contacts: boolean;
+            allow_prices: boolean;
+            passcode_required_sensitive: boolean;
+            rate_limit_per_min: number;
+            expiry_warning_days: number;
+            version: number;
+            can_edit: boolean;
+        };
+        ShareLinkSettingsInput: {
+            public_enabled: boolean;
+            allowed_targets: ("dashboard" | "report" | "report_pack" | "board_pack")[];
+            max_ttl_days: number;
+            kill_switch: boolean;
+            allow_contacts: boolean;
+            allow_prices: boolean;
+            passcode_required_sensitive: boolean;
+            rate_limit_per_min: number;
+            expiry_warning_days: number;
+            reason: string;
         };
         ProjectStatusSnapshot: {
             /** Format: uuid */
@@ -148127,27 +148119,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getSparePartsReconciliation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The reconciliation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": null | components["schemas"]["SparePartsReconciliation"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
     };
     listSiteDispatch: {
         parameters: {

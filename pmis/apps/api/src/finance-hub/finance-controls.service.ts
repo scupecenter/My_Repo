@@ -300,7 +300,7 @@ export class FinanceControlsService {
   }
 
   /**
-   * O&M 7/8 (999726), optional from Settings (finance_hub.om_fac_retention,
+   * O&M 7/8 (999737), optional from Settings (finance_hub.om_fac_retention,
    * default OFF: fields inert, nothing validated or emitted). When ON, a saved
    * invoice that claims a FAC retention release / final account
    * (invoice_kind RetentionRelease / FinalAccount, the #4452 pattern over the
@@ -371,7 +371,7 @@ export class FinanceControlsService {
   }
 
   /**
-   * O&M 7/8 (999726): DLP fault routing, same Settings switch. A warranty_dlp
+   * O&M 7/8 (999737): DLP fault routing, same Settings switch. A warranty_dlp
    * claim Raised/Accepted links to its delivery contract and carries that
    * contract's executing contractor (never O&M); a corrective work order
    * opened from a warranty claim (source_register warranty_dlp, the 999999
@@ -430,7 +430,7 @@ export class FinanceControlsService {
   }
 
   /**
-   * The O&M FAC summary (999726), derived and read only: CAPEX/OPEX contract
+   * The O&M FAC summary (999737), derived and read only: CAPEX/OPEX contract
    * value by contract_role/cost_class, retention held/released/remaining
    * against FAC, bonds held/released, final accounts, capitalized
    * warehouse_serials assets and open DLP faults routed to the executing

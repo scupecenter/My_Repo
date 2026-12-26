@@ -819,7 +819,6 @@ export const REAL_API_AUTH_USERS = [
   // missing (Q107) and the numbering service (Q106).
   ['get', '/warehouse/dispatch-status'],
   ['get', '/warehouse/materials-flow'],
-  ['get', '/warehouse/spare-parts/reconciliation'],
   ['get', '/warehouse/dispatch-status/:id'],
   ['get', '/warehouse/pac-settings'],
   ['put', '/warehouse/pac-settings'],

@@ -55,7 +55,7 @@ const createSchema = z.object({
   auto_renewal: z.boolean().optional(),
   renewal_notice_days: z.number().int().min(1).max(365).optional(),
   renewal_terms: z.string().trim().min(1).max(2000).optional(),
-  // 999726 (O&M 7/8): contract_role delivery/om/supply/other, CAPEX/OPEX
+  // 999737 (O&M 7/8): contract_role delivery/om/supply/other, CAPEX/OPEX
   // class, retention, FAC, bond, final account and the O&M handover link.
   contract_role: z.enum(['delivery', 'om', 'supply', 'other']).optional(),
   cost_class: z.enum(['capex', 'opex']).optional(),
@@ -574,7 +574,7 @@ export class ContractLifecycleService {
     // (422) even with a stale ETag; the precondition (412) still guards
     // editable states below.
     const renewalOnly = ['renewal_due_date', 'auto_renewal', 'renewal_notice_days', 'renewal_terms',
-      // 999726: FAC, bond, final account and the O&M link are recorded while
+      // 999737: FAC, bond, final account and the O&M link are recorded while
       // the contract is live; contract_role/cost_class stay draft/awarded only.
       'retention_pct', 'fac_ref', 'fac_date', 'bond_kind', 'bond_amount', 'bond_expiry_date',
       'bond_released_date', 'final_account_amount', 'final_account_date', 'om_contract_id',
@@ -642,7 +642,7 @@ export class ContractLifecycleService {
     put('delivery_financial_approved_by', b.delivery_financial_approved_by, '::uuid');
     put('contractor_access_withdrawn_at', b.contractor_access_withdrawn_at, '::timestamptz');
     put('contractor_access_withdrawn_by', b.contractor_access_withdrawn_by, '::uuid');
-    // 999726: bond/final-account settlement guard (DB trigger is the backstop).
+    // 999737: bond/final-account settlement guard (DB trigger is the backstop).
     if (await this.omFacEnabled()) {
       const errs = bondFinalAccountErrors({
         role: b.contract_role ?? row.contract_role,
@@ -681,7 +681,7 @@ export class ContractLifecycleService {
     const allowed = await this.door.queryRows<{ ok: boolean }[]>(Prisma.sql`
       SELECT pmo_contract_allowed_transition(${row.state}::pmo_contract_state, ${b.to_state}::pmo_contract_state) AS ok`);
     if (!allowed[0]?.ok) invalid(`A contract cannot move from ${row.state} to ${b.to_state}.`, '/to_state', 'invalid_transition');
-    // 999726: a delivery contract never closes without its O&M contract
+    // 999737: a delivery contract never closes without its O&M contract
     // (om_contract_id, or an O&M contract for the same site/project); the DB
     // trigger is the backstop. Termination is not closure and stays allowed.
     if (b.to_state === 'closed' && row.contract_role === 'delivery' && await this.omFacEnabled()) {
@@ -713,7 +713,7 @@ export class ContractLifecycleService {
     return this.detail(auth, await this.loadContract(id));
   }
 
-  /** 999726: finance_hub.om_fac_retention switch (default OFF, fields inert). */
+  /** 999737: finance_hub.om_fac_retention switch (default OFF, fields inert). */
   private async omFacEnabled(): Promise<boolean> {
     const rows = await this.door.queryRows<{ s: Record<string, unknown> | null }[]>(Prisma.sql`
       SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`);

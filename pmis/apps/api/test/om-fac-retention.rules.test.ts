@@ -15,7 +15,6 @@ import {
   facSequenceErrors,
   materialReconciliation,
   serialLifecycleErrors,
-  spareCustodyErrors,
   summarizeOmFac,
   facMissing,
   omFacRetentionSettings,
@@ -25,7 +24,7 @@ import {
 import type { FacContract } from "../src/finance-hub/om-fac-retention.rules";
 
 /**
- * O&M 7/8 (migration 999726): FAC-linked retention release over
+ * O&M 7/8 (migration 999737): FAC-linked retention release over
  * pmo_contracts contract_role, DLP routing to the executing contractor,
  * CAPEX/OPEX, final account, bonds and warehouse_serials lifecycle.
  * Pure rules; optional from Settings (default OFF, fields inert), no
@@ -44,7 +43,7 @@ const release = (over: Record<string, unknown> = {}) => facReleaseLink({
   fac_date: "2026-12-01", cost_class: "capex", amount: 40_000, ...over,
 });
 
-describe("om fac settings (999726)", () => {
+describe("om fac settings (999737)", () => {
   it("defaults OFF: fields inert, nothing validated or emitted", () => {
     expect(omFacSettings(null)).toEqual({ enabled: false });
     expect(omFacSettings({})).toEqual({ enabled: false });
@@ -53,7 +52,7 @@ describe("om fac settings (999726)", () => {
   });
 });
 
-describe("capex/opex by contract_role (999726)", () => {
+describe("capex/opex by contract_role (999737)", () => {
   it("delivery/supply are CAPEX, om is OPEX, explicit class wins", () => {
     expect(roleCostClass("delivery")).toBe("capex");
     expect(roleCostClass("supply")).toBe("capex");
@@ -72,7 +71,7 @@ describe("capex/opex by contract_role (999726)", () => {
   });
 });
 
-describe("fac retention release shape (999726)", () => {
+describe("fac retention release shape (999737)", () => {
   it("a plain invoice is not a FAC release and has no errors", () => {
     const link = facReleaseLink({ invoice_kind: "Supplier", amount: 100 });
     expect(isFacRelease(link)).toBe(false);
@@ -136,7 +135,7 @@ describe("fac retention release shape (999726)", () => {
   });
 });
 
-describe("final account and bonds (999726)", () => {
+describe("final account and bonds (999737)", () => {
   it("accepts a final account after FAC with the bond released", () => {
     const link = release({ invoice_kind: "FinalAccount", amount: 990_000 });
     expect(facContractErrors(link, delivery)).toEqual([]);
@@ -177,7 +176,7 @@ describe("final account and bonds (999726)", () => {
   });
 });
 
-describe("dlp fault routing to the executing contractor (999726)", () => {
+describe("dlp fault routing to the executing contractor (999737)", () => {
   const routed = {
     claimStatus: "Raised", contractorRecordId: "exec-1",
     contractRole: "delivery", executingContractorId: "exec-1", hasContract: true,
@@ -205,7 +204,7 @@ describe("dlp fault routing to the executing contractor (999726)", () => {
   });
 });
 
-describe("delivery closing without O&M (999726)", () => {
+describe("delivery closing without O&M (999737)", () => {
   it("accepts closing with an O&M contract; termination and O&M closing are free", () => {
     expect(deliveryCloseErrors({ role: "delivery", toState: "closed", hasOmContract: true })).toEqual([]);
     expect(deliveryCloseErrors({ role: "delivery", toState: "terminated", hasOmContract: false })).toEqual([]);
@@ -218,7 +217,7 @@ describe("delivery closing without O&M (999726)", () => {
   });
 });
 
-describe("warehouse_serials lifecycle and capitalization (999726)", () => {
+describe("warehouse_serials lifecycle and capitalization (999737)", () => {
   const serial = {
     id: "s1", lifecycleState: "in_service", replacedBySerialId: null,
     replacementSameItem: null, capitalizedAt: "2026-12-02",
@@ -262,7 +261,7 @@ describe("warehouse_serials lifecycle and capitalization (999726)", () => {
   });
 });
 
-describe("om fac summary (999726)", () => {
+describe("om fac summary (999737)", () => {
   it("totals CAPEX/OPEX, retention, bonds, final accounts and assets", () => {
     const summary = summarizeOmFac({
       contracts: [
@@ -284,7 +283,7 @@ describe("om fac summary (999726)", () => {
   });
 });
 
-describe("fac sequence, spare custody and reconciliation (999726)", () => {
+describe("fac sequence and financial material reconciliation (999737)", () => {
   it("negative financial: no release without O&M recommendation or Delivery financial approval", () => {
     expect(facContractErrors(release(), { ...delivery, omRecommendationRef: null })
       .map((e) => e.code)).toContain("fac_om_recommendation_required");
@@ -327,21 +326,6 @@ describe("fac sequence, spare custody and reconciliation (999726)", () => {
       .toContain("dlp_asset_unknown");
   });
 
-  it("rejected or pending spare never takes custody; accepted tagged spare does", () => {
-    const spare = {
-      isSpare: true, contractId: "c-1", siteId: "s-1", qty: 2,
-      serialNo: "SN-1", lotNo: "LOT-1", acceptanceState: "accepted",
-      custodyHolderId: "holder-1", previousCustodyHolderId: null,
-    };
-    expect(spareCustodyErrors(spare)).toEqual([]);
-    expect(spareCustodyErrors({ ...spare, acceptanceState: "rejected" }).map((e) => e.code))
-      .toEqual(["spare_custody_accepted_only"]);
-    expect(spareCustodyErrors({ ...spare, acceptanceState: "pending" }).map((e) => e.code))
-      .toEqual(["spare_custody_accepted_only"]);
-    expect(spareCustodyErrors({ ...spare, contractId: null, serialNo: null, lotNo: null })
-      .map((e) => e.code)).toEqual(["spare_contract_required", "spare_serial_or_lot_required"]);
-  });
-
   it("material reconciliation: contractual/received/installed/consumed/remaining/surplus/damaged", () => {
     expect(materialReconciliation({
       contractual: 100, received: 110, installed: 80, consumed: 10, damaged: 5,
@@ -357,8 +341,8 @@ describe("fac sequence, spare custody and reconciliation (999726)", () => {
   });
 });
 
-// Folded from #4471 (999726) into #4482.
-describe('O&M FAC retention settings (999726)', () => {
+// Folded from #4471 (999737) into #4482.
+describe('O&M FAC retention settings (999737)', () => {
   it('defaults OFF with zero-critical and contractor routing guards on', () => {
     expect(omFacRetentionSettings(null)).toEqual({
       enabled: false,
@@ -376,7 +360,7 @@ describe('O&M FAC retention settings (999726)', () => {
   });
 });
 
-describe('O&M FAC gate (999726)', () => {
+describe('O&M FAC gate (999737)', () => {
   const ready = {
     enabled: true,
     recommendedBy: 'om-user',
@@ -400,7 +384,7 @@ describe('O&M FAC gate (999726)', () => {
   });
 });
 
-describe('warranty fault routing (999726)', () => {
+describe('warranty fault routing (999737)', () => {
   const settings = omFacRetentionSettings({ enabled: true });
 
   it('routes inside DLP to the executing contractor as OPEX', () => {
