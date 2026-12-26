@@ -23,6 +23,16 @@
  *    schema.d.ts its generated mirror: paths AND operations must match
  *    exactly (contractOperationDrift), so a method added to the contract
  *    without regenerating the client fails CI.
+ * 39 Axes + offline (item 39, inside #4414): the four product axes PMO,
+ *    O&M, AI and Reporting are named explicitly in MODULE_AXES with
+ *    direction rules (AI and Reporting are read-side: they never import
+ *    the PMO/O&M core; O&M never imports Reporting; recorded legacy
+ *    cross-axis edges are a shrink-only baseline, a new one fails).
+ *    validateOfflineOnPremGuard fails when a shipped default outside an
+ *    activation template points at an external provider, when boot/config
+ *    code throws for a missing external-provider environment variable, or
+ *    when the OTel defaults stop shipping OFF with an empty endpoint:
+ *    no external provider may become a condition for operating on-prem.
  * 16 Settings: one registry, one read door, one write door (merged
  *    settings engine). check-architecture fails on any direct write to
  *    the settings table from api/src: consumers read through the resolver
@@ -31,7 +41,7 @@
  */
 export const MODULE_LAYERS = {
   'platform': ['access', 'auth', 'common', 'config', 'db', 'entity-locks', 'file-limits', 'health', 'ops', 'perf', 'permissions', 'platform', 'security', 'security-completion', 'sso'],  'engine': ['approvals', 'approvals-engine', 'calendar', 'comments', 'data-quality', 'engines', 'engines-hub', 'excel', 'pdf', 'search', 'template-engine', 'workflow'],
-  'settings-automation': ['automation-ops', 'automation-suite', 'automation-tower', 'jobs', 'settings'],
+  'settings-automation': ['automation-ops', 'automation-suite', 'automation-tower', 'jobs', 'observability', 'settings'],
   'connect': ['connect-advanced', 'connect-ask', 'connect-mobile', 'erp-sync', 'gis', 'integrations', 'jira-sync', 'mail', 'maps', 'messages', 'notifications', 'push', 'voice', 'weather'],
   'pmo': ['pmo', 'pmo-allocation', 'pmo-baseline', 'pmo-benefits', 'pmo-demand', 'pmo-exports', 'pmo-features', 'pmo-foundation', 'pmo-governance', 'pmo-integration', 'pmo-path', 'pmo-predictive', 'pmo-reports', 'pmo-risk', 'pmo-wbs', 'pmo-wbs21', 'pmo14', 'portfolio-insight', 'portfolios', 'rollout-plan', 'steering-committee'],
   'project': ['acceptance', 'advanced-ops', 'ai', 'ai-design48', 'ai-governance52', 'ai-qal22', 'announcements', 'ask', 'assignments', 'attendance', 'bi', 'board-pack', 'capacity', 'contract-lifecycle', 'contractors', 'custom-fields', 'custom-registers', 'daily-plan', 'dashboard', 'data-hub', 'delegations', 'departments', 'document-lifecycle', 'documents', 'exports', 'field-forms', 'finance-hub', 'follow', 'groups', 'imports', 'insights', 'intake', 'invitations', 'issues', 'kanban', 'knowledge', 'knowledge-base', 'labels', 'library', 'logs', 'mailbox', 'master-import', 'matrix', 'me', 'media', 'meeting-carry', 'meetings', 'presence', 'projects', 'qc', 'qr', 'reassignment', 'record-templates', 'regions', 'registers', 'relations', 'reports', 'roles', 'sales-readiness', 'scenario', 'schedules', 'site-master', 'sites', 'sla', 'staff-registry', 'status-updates', 'templates', 'time', 'users', 'views', 'warehouse', 'wiki'],
@@ -153,6 +163,10 @@ export function validateModuleBoundaries(modules, edges, ceilings) {
   for (const edge of ENGINE_UPPER_IMPORT_BASELINE) {
     if (!upperSeen.has(edge)) warnings.push(`engine upper-import baseline entry no longer violates; shrink it: ${edge}`);
   }
+  // Item 39: named PMO/O&M/AI/Reporting axes and their direction rules.
+  const axes = validateModuleAxes(modules, edges);
+  failures.push(...axes.failures);
+  warnings.push(...axes.warnings);
   // Cycle ratchet (shrink-only): no new SCC, no larger SCC than recorded.
   const sccs = stronglyConnectedComponents(edges);
   const maxSize = sccs.length ? sccs[0].length : 0;
@@ -166,6 +180,132 @@ export function validateModuleBoundaries(modules, edges, ceilings) {
     warnings.push(`module cycles shrank (SCCs ${sccs.length}/${ceilings.maxSccCount}, largest ${maxSize}/${ceilings.maxSccSize}); shrink moduleCycleCeilings in baseline.json`);
   }
   return { failures, warnings, sccs };
+}
+
+
+/**
+ * Item 39: the four product axes, named explicitly. PMO is the pmo layer;
+ * O&M is the operational core (acceptance/custody surface, SLA, sites,
+ * spares warehouse, field forms); AI and Reporting are read-side axes.
+ * Reporting may overlap PMO (pmo-reports, portfolio-insight are PMO-owned
+ * reporting); PMO, O&M and AI are disjoint.
+ */
+export const MODULE_AXES = {
+  pmo: [...MODULE_LAYERS.pmo],
+  om: ['acceptance', 'advanced-ops', 'field-forms', 'site-master', 'sites', 'sla', 'status-updates', 'warehouse'],
+  ai: ['ai', 'ai-design48', 'ai-governance52', 'ai-qal22', 'ask', 'connect-ask'],
+  reporting: ['bi', 'board-pack', 'dashboard', 'pmo-reports', 'portfolio-insight', 'reports'],
+};
+
+/**
+ * Cross-axis edges that already exist, recorded 2026-12-26 (item 39).
+ * Shrink-only ratchet: a NEW cross-axis edge in a guarded direction
+ * fails CI; removing one warns so the entry is deleted in the same
+ * change. Never add a line for new code. Guarded directions:
+ * ai -> pmo/om and reporting -> pmo/om (read-side axes read through
+ * governed doors, never core internals), om -> reporting (the
+ * operational core never depends on reporting), and any new
+ * pmo/om -> ai or pmo -> reporting/om edge beyond this list.
+ */
+const AXIS_EDGE_BASELINE = [
+  'om->ai:sites->ai',
+  'om->pmo:sites->pmo-allocation',
+  'om->pmo:sites->pmo-baseline',
+  'om->pmo:sites->pmo-predictive',
+  'pmo->ai:pmo->ai-design48',
+  'pmo->ai:pmo-features->ai-design48',
+  'pmo->ai:pmo-path->ai-design48',
+  'pmo->ai:pmo-wbs21->ai-design48',
+  'pmo->ai:pmo-wbs21->ask',
+  'pmo->ai:pmo14->ai-design48',
+  'pmo->om:pmo-exports->sites',
+  'pmo->reporting:pmo-foundation->dashboard',
+  'pmo->reporting:pmo-reports->bi',
+  'pmo->reporting:pmo-reports->dashboard',
+  'pmo->reporting:portfolios->dashboard',
+  'reporting->ai:reports->ai-design48',
+  'reporting->ai:reports->ask',
+  'reporting->om:dashboard->sites',
+];
+const GUARDED_AXIS_DIRECTIONS = new Set([
+  'ai->pmo', 'ai->om', 'reporting->pmo', 'reporting->om', 'om->reporting',
+  'om->ai', 'om->pmo', 'pmo->ai', 'pmo->om', 'pmo->reporting', 'reporting->ai',
+]);
+
+function axisOf(module) {
+  return Object.entries(MODULE_AXES)
+    .filter(([, mods]) => mods.includes(module))
+    .map(([axis]) => axis);
+}
+
+/** Item 39 axis validation, called from validateModuleBoundaries. */
+export function validateModuleAxes(modules, edges) {
+  const failures = []; const warnings = [];
+  for (const [axis, mods] of Object.entries(MODULE_AXES)) {
+    for (const m of mods) {
+      if (!modules.includes(m)) failures.push(`axis ${axis} names missing module: ${m} (item 39)`);
+    }
+  }
+  for (const m of modules) {
+    const axes = axisOf(m).filter((a) => a !== 'reporting');
+    if (axes.length > 1) failures.push(`module ${m} sits in two core axes (${axes.join(', ')}); PMO, O&M and AI are disjoint (item 39)`);
+  }
+  const seen = new Set();
+  for (const [from, tos] of edges) {
+    for (const to of tos) {
+      for (const a of axisOf(from)) {
+        for (const b of axisOf(to)) {
+          if (a === b || MODULE_AXES[a].includes(to)) continue;
+          const direction = `${a}->${b}`;
+          if (!GUARDED_AXIS_DIRECTIONS.has(direction)) continue;
+          const edge = `${direction}:${from}->${to}`;
+          seen.add(edge);
+          if (!AXIS_EDGE_BASELINE.includes(edge)) {
+            failures.push(`cross-axis import ${from} (${a}) -> ${to} (${b}) beyond the item 39 baseline; read-side axes use governed doors, the operational core never depends on reporting/AI`);
+          }
+        }
+      }
+    }
+  }
+  for (const edge of AXIS_EDGE_BASELINE) {
+    if (!seen.has(edge)) warnings.push(`axis baseline entry no longer violates; shrink it: ${edge}`);
+  }
+  return { failures, warnings };
+}
+
+/**
+ * Item 39 Offline/On-Prem guard. `sources` is [{ path, text }] over
+ * api/src. No external provider may become a condition for operating:
+ *  - a shipped default outside an activation template (integrations/)
+ *    must not point at an external provider endpoint;
+ *  - boot/config code must not throw for a missing external-provider
+ *    environment variable (activation is from Settings, OFF by default);
+ *  - the OTel surface itself ships OFF with an empty exporter endpoint
+ *    (database store only) until an admin activates it.
+ */
+export function validateOfflineOnPremGuard(sources) {
+  const failures = [];
+  const externalDefault = /(endpoint|base_url|api_url|provider_url)\s*[:=]\s*['"]https?:\/\//i;
+  const bootThrow = /throw new Error\([^)]*(process\.env|environment variable)[^)]*(required|must|missing)/i;
+  for (const { path, text } of sources) {
+    const inActivationTemplate = path.includes('/integrations/') || path.startsWith('integrations/');
+    if (!inActivationTemplate) {
+      for (const line of text.split('\n')) {
+        if (externalDefault.test(line)) {
+          failures.push(`offline/on-prem: shipped external-provider default outside an activation template: ${path}: ${line.trim().slice(0, 140)}`);
+        }
+      }
+    }
+    if (bootThrow.test(text)) {
+      failures.push(`offline/on-prem: boot/config throws for a missing external-provider environment variable: ${path}; activation belongs in Settings, OFF by default`);
+    }
+    if (path.endsWith('observability/otel.ts')) {
+      if (!/enabled:\s*false/.test(text) || !/endpoint:\s*''/.test(text)) {
+        failures.push('offline/on-prem: OTel defaults must ship OFF with an empty exporter endpoint (database store only) until activated from Settings');
+      }
+    }
+  }
+  return failures;
 }
 
 const CONTRACT_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
