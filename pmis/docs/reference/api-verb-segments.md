@@ -71,7 +71,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `login` | 1 | `POST /auth/local/login` |
 | `logout` | 1 | `POST /auth/logout` |
-| `verify` | 4 | `POST /me/email-change/verify` |
+| `verify` | 5 | `POST /me/email-change/verify`, `POST /trust/vc/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
@@ -194,3 +194,15 @@ access by token alone) and `revoke` 14 -> 15
 it atomically retires the active opaque token and issues its replacement,
 with no CRUD resource to rename it to. The gate baseline was raised to the
 measured counts in the same change, as the gate prescribes.
+
+## Trust conditional additions (12524, #4051)
+
+Trust conditional slices (items 4, 6, 7, 16, 17, 20, 21; carrier open
+2026-12-17) reuse classified workflow-transition segments on their own
+resource: `rotate` 1 -> 2 (`POST /trust/keys/rotate`, key rotation by
+purpose) and `verify` 4 -> 5 (`POST /trust/vc/verify`, verifiable
+credential verification). The new segment `wipe` 1
+(`POST /trust/secrets/wipe`) is classified here as a workflow transition:
+it wipes a sealed trust secret and deactivates its slice, with no CRUD
+resource to rename it to. The gate baseline was raised to the measured
+counts in the same change, as the gate prescribes.

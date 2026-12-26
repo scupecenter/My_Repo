@@ -8,7 +8,7 @@ import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
 import { normalizeKeyProviderSettings, pinnedExternalSigner, type KeyProviderSettings } from './key-provider';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -471,6 +471,7 @@ export class TrustConditionalService {
       provider: z.enum(['hsm', 'kms', 'pkcs11']).optional(),
       key_id: z.string().trim().min(1).max(200).optional(),
       endpoint: z.string().trim().min(1).max(500).optional(),
+      key_version: z.number().int().min(1).max(1000000).optional(),
       key_provider_secret: z.string().trim().min(1).max(4000).optional(),
     }).strict(), raw);
     const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
