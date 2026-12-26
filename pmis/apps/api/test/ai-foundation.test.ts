@@ -302,6 +302,15 @@ describe('clear key and audited connection test (999712)', () => {
     const mapped = await resolvePinnedUrl('http://[::ffff:127.0.0.1]:11434/v1', { schemes: ['http', 'https'], address: 'private' });
     expect('target' in mapped && mapped.target.addresses.length).toBe(1);
     await expect(resolvePinnedUrl('http://user:pass@127.0.0.1/v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'no credentials in the URL' });
+    // The save-time check is the same resolution the connection pins (no divergent second DNS
+    // rule): a trailing-dot localhost is still localhost for the external kind, and a query or
+    // fragment in the saved endpoint is refused, because the client appends its fixed path to
+    // the endpoint text and a smuggled `?`/`#` would move that path out of the request target
+    // the key was configured for.
+    await expect(checkAiEndpoint('external', 'https://localhost.:8080/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('local', 'http://127.0.0.1:11434/v1?next=/elsewhere')).resolves.toBe('no query or fragment in the endpoint');
+    await expect(checkAiEndpoint('external', 'https://api.example.com/v1#frag')).resolves.toBe('no query or fragment in the endpoint');
+    await expect(checkAiEndpoint('local', 'http://127.0.0.1:11434/v1')).resolves.toBeNull();
   });
 
   it('bounded retry: transient statuses retry inside the budget, refusals and streamed tokens never do', async () => {

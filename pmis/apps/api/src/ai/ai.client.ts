@@ -1,7 +1,5 @@
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import type { Readable } from "node:stream";
-import { isBlockedAddress, isPrivateAddress, requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
+import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -132,7 +130,16 @@ async function postPinned(kind: AiProviderKind, urlText: string, headers: Record
   return res.stream;
 }
 
-/** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
+/** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind.
+ * Save-time and pre-call check only — the connection itself re-resolves and pins in postPinned, so this
+ * check can never be the thing that lets a rebound address through. It runs the exact resolution the
+ * connection will run (resolvePinnedUrl under the kind rule: one bounded resolution, every answer
+ * judged, trailing-dot and credential forms judged the same way), so the rule an admin saves under is
+ * the rule the socket connects under, with no second, divergent DNS implementation to drift apart.
+ * A query or fragment in the saved endpoint is refused: the client appends its fixed path
+ * (/chat/completions, /embeddings, /messages) to the endpoint text, so a smuggled `?` or `#` would
+ * silently move that fixed path into the query/fragment and send the key to a request target that was
+ * never the configured one. The one legitimate query (Azure api-version) is added by the client itself. */
 export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string): Promise<string | null> {
   let u: URL;
   try {
@@ -140,30 +147,9 @@ export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string)
   } catch {
     return "not a URL";
   }
-  if (u.username || u.password) return "no credentials in the URL";
-  const host = u.hostname.replace(/^\[|\]$/g, "");
-  if (kind === "external") {
-    if (u.protocol !== "https:") return "https only";
-    if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
-    if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
-    try {
-      const all = await lookup(host, { all: true });
-      if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) return "address not allowed";
-    } catch {
-      return "host not found";
-    }
-    return null;
-  }
-  // local: the model runs inside the network, so http is fine, but the host must resolve to loopback or private addresses only.
-  if (u.protocol !== "http:" && u.protocol !== "https:") return "http or https only";
-  if (isIP(host)) return isPrivateAddress(host) ? null : "not a private address";
-  try {
-    const all = await lookup(host, { all: true });
-    if (all.length === 0 || all.some((a) => !isPrivateAddress(a.address))) return "not a private address";
-  } catch {
-    return "host not found";
-  }
-  return null;
+  if (u.search || u.hash) return "no query or fragment in the endpoint";
+  const resolved = await resolvePinnedUrl(endpointUrl, pinnedRule(kind));
+  return "error" in resolved ? resolved.error : null;
 }
 
 /** Applies the admin's redaction list (literal substrings) to outgoing text. */

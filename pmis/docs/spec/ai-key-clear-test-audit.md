@@ -39,6 +39,11 @@ or a rebound DNS answer could receive the key at an address that was never check
   the check and the connection cannot disagree (DNS rebinding / TOCTOU). TLS still verifies against the original
   host name. A redirect is never followed: a 3xx is refused as an http error, so the key only ever goes to the
   checked endpoint. One stream line is capped (a line that never ends is refused, not buffered).
+  The save-time endpoint check runs that same pinned resolution under the kind rule (one bounded
+  resolution, every answer judged, trailing-dot forms judged as the connection judges them), so no
+  second, divergent DNS rule can drift from the connect rule; a query or fragment in the saved
+  endpoint is refused, because the client appends its fixed path to the endpoint text and a smuggled
+  `?`/`#` would move that path out of the request target the key was configured for.
 
 ## Web
 
