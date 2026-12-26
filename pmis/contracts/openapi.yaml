@@ -25571,6 +25571,34 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability/test-connection:
+    post:
+      tags: [settings]
+      operationId: testObservabilityConnection
+      summary: Test the OTLP collector connection (admin.settings edit, reason, audited)
+      description: Pinned probe (resolve once, connect only to validated addresses; private collectors need allow_private_endpoint, metadata/link-local always refused) of the draft or stored endpoint with the draft or sealed secret. Result classifies ok/auth_failed/unreachable/provider_error/not_configured and never contains the secret or collector body.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}, endpoint: {type: string}, allow_private_endpoint: {type: boolean}, secret: {type: string}}}}}
+      responses:
+        '200': {description: The connection test result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability/exporter-secret:
+    post:
+      tags: [settings]
+      operationId: saveObservabilityExporterSecret
+      summary: Seal or clear the OTLP exporter secret (admin.settings edit, reason, audited)
+      description: The screen-entered secret is sealed with the one secret vault behind a definer door and never returned; clear wipes it. Exactly one of secret or clear. Failed export batches retry on the one durable queue and then dead-letter.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}, secret: {type: string}, clear: {type: boolean}}}}}
+      responses:
+        '200': {description: Whether a secret is configured., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/observability/evaluate:
     post:
       tags: [settings]

@@ -19,7 +19,7 @@ import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapt
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
-import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "../common/pinned-https";
 
 import { outgoingTraceparent, withSpan } from "../observability/otel";
 const EVERY_MS = 30_000;

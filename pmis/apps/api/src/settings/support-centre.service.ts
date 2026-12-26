@@ -9,7 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { ClamdScanner } from '../documents/clamav';
-import { makeVault } from '../integrations/framework/secret-vault';
+import { makeVault } from '../common/secret-vault';
 import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
 import { SupportAccessService } from '../security/support-access.service';

@@ -8,6 +8,7 @@ import {
   withSpan,
   type SpanRecord,
 } from '../src/observability/otel';
+import { isAlwaysBlockedAddress, resolvePinnedUrl } from '../src/common/pinned-https';
 
 const enabled = (over: Record<string, unknown> = {}) => normalizeOtelSettings({
   ...OTEL_DEFAULTS, enabled: true, sample_rate_percent: 100, ...over,
@@ -42,12 +43,33 @@ describe('item 79 settings: feature flag OFF by default, readiness gate', () => 
     expect(safeExporterEndpoint('http://10.0.0.5:4318')).toBe('http://10.0.0.5:4318');
     const onPrem = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true, endpoint: 'http://10.0.0.5:4318/' } });
     expect(onPrem.exporter.endpoint).toBe('http://10.0.0.5:4318');
-    expect(otelReadiness(onPrem)).toEqual({ ready: true, problems: [] });
+    // Private collectors need the explicit Settings opt-in (item 39).
+    expect(otelReadiness(onPrem).problems).toContain('exporter_private_endpoint_not_allowed');
+    const allowed = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true,
+      endpoint: 'http://10.0.0.5:4318/', allow_private_endpoint: true } });
+    expect(otelReadiness(allowed)).toEqual({ ready: true, problems: [] });
+    expect(OTEL_DEFAULTS.exporter.allow_private_endpoint).toBe(false);
+    expect(OTEL_DEFAULTS.exporter.max_attempts).toBe(5);
     const unsafe = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true, endpoint: 'http://169.254.169.254' } });
     expect(otelReadiness(unsafe).problems).toContain('exporter_enabled_without_endpoint');
     expect(exporterMayReceiveEnvHeaders('https://collector.example.com:4318')).toBe(true);
     expect(exporterMayReceiveEnvHeaders('http://localhost:4318')).toBe(true);
     expect(exporterMayReceiveEnvHeaders('http://10.0.0.5:4318')).toBe(false);
+  });
+});
+
+describe('item 39 pinned exporter SSRF profile', () => {
+  it('refuses private targets by default, pins them only with the opt-in, metadata never', async () => {
+    expect('error' in await resolvePinnedUrl('http://127.0.0.1:4318/v1/traces', { allowHttp: true })).toBe(true);
+    const pinned = await resolvePinnedUrl('http://127.0.0.1:4318/v1/traces',
+      { allowHttp: true, allowPrivate: true });
+    expect('target' in pinned && pinned.target.addresses).toEqual([{ address: '127.0.0.1', family: 4 }]);
+    expect('error' in await resolvePinnedUrl('http://169.254.169.254/latest',
+      { allowHttp: true, allowPrivate: true })).toBe(true);
+    expect('error' in await resolvePinnedUrl('https://[fd00:ec2::254]/',
+      { allowPrivate: true })).toBe(true);
+    expect(isAlwaysBlockedAddress('::ffff:169.254.169.254')).toBe(true);
+    expect(isAlwaysBlockedAddress('10.0.0.5')).toBe(false);
   });
 });
 

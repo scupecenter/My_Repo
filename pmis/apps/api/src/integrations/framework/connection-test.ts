@@ -7,7 +7,7 @@
  * locally expired OAuth token) / unreachable / provider_error. The result
  * never contains the secret, the token or the provider body.
  */
-import { requestPinnedHttps, resolveWebhookUrl } from '../pinned-https';
+import { requestPinnedHttps, resolveWebhookUrl } from '../../common/pinned-https';
 
 export type ConnectionTestStatus = 'ok' | 'auth_failed' | 'expired' | 'unreachable' | 'provider_error' | 'not_configured';
 

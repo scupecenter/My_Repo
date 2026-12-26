@@ -7,10 +7,10 @@ import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
-import { makeVault, Vault } from './secret-vault';
+import { makeVault, Vault } from '../../common/secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../../common/pinned-https';
 import {
   applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
   templateForProvider, webhookRenewalDue,

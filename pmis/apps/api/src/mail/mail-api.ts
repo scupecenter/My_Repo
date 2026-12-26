@@ -1,4 +1,4 @@
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../common/pinned-https';
 const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 
 /**

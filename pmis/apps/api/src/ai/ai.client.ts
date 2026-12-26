@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { isBlockedAddress } from "../integrations/pinned-https";
+import { isBlockedAddress } from "../common/pinned-https";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider

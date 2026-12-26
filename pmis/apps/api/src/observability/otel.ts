@@ -35,6 +35,12 @@ export interface OtelSettings {
     timeout_ms: number;
     batch_size: number;
     flush_interval_seconds: number;
+    /** Explicit opt-in for a loopback/private on-prem collector (item 39). Metadata/link-local stay refused. */
+    allow_private_endpoint: boolean;
+    /** Header carrying the sealed exporter secret (never the secret itself). */
+    auth_header_name: string;
+    /** Durable retry attempts before the export batch dead-letters. */
+    max_attempts: number;
   };
   retention_days: number;
   max_buffer_spans: number;
@@ -70,6 +76,7 @@ export const OTEL_DEFAULTS: OtelSettings = {
   exporter: {
     enabled: false, endpoint: '', protocol: 'http/json',
     timeout_ms: 5000, batch_size: 512, flush_interval_seconds: 15,
+    allow_private_endpoint: false, auth_header_name: 'authorization', max_attempts: 5,
   },
   retention_days: 14,
   max_buffer_spans: 5000,
@@ -124,14 +131,27 @@ export function safeExporterEndpoint(raw: string): string {
   return u.toString().replace(/\/+$/, '');
 }
 
-/** Env auth headers travel only over TLS or to a loopback collector, never cleartext to a remote host. */
-export function exporterMayReceiveEnvHeaders(endpoint: string): boolean {
+/** True for a loopback/private collector host (literal or local name); DNS answers are judged again at connect time by the pinned resolver. */
+export function isPrivateExporterHost(endpoint: string): boolean {
+  try {
+    const host = new URL(endpoint).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    return host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+      host.endsWith('.internal') || host === '::1' || /^127\./.test(host) || /^10\./.test(host) ||
+      /^192\.168\./.test(host) || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) ||
+      /^f[cd][0-9a-f]{2}:/.test(host);
+  } catch { return false; }
+}
+
+/** The sealed secret (and env headers) travel only over TLS or to a loopback collector, never cleartext to a remote host. */
+export function exporterMayReceiveSecret(endpoint: string): boolean {
   try {
     const u = new URL(endpoint);
     const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     return u.protocol === 'https:' || host === 'localhost' || host === '::1' || /^127\./.test(host);
   } catch { return false; }
 }
+
+export const exporterMayReceiveEnvHeaders = exporterMayReceiveSecret;
 
 /** Merge an untrusted stored value over the shipped defaults, clamping every knob. Never throws. */
 export function normalizeOtelSettings(raw: unknown): OtelSettings {
@@ -157,6 +177,11 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
       timeout_ms: clamp(ex.timeout_ms, 100, 60_000, d.exporter.timeout_ms),
       batch_size: clamp(ex.batch_size, 1, 10_000, d.exporter.batch_size),
       flush_interval_seconds: clamp(ex.flush_interval_seconds, 1, 3600, d.exporter.flush_interval_seconds),
+      allow_private_endpoint: bool(ex.allow_private_endpoint, d.exporter.allow_private_endpoint),
+      auth_header_name: typeof ex.auth_header_name === 'string' &&
+        /^[a-z][a-z0-9-]{0,63}$/.test(ex.auth_header_name.toLowerCase())
+        ? ex.auth_header_name.toLowerCase() : d.exporter.auth_header_name,
+      max_attempts: clamp(ex.max_attempts, 1, 10, d.exporter.max_attempts),
     },
     retention_days: clamp(v.retention_days, 1, 365, d.retention_days),
     max_buffer_spans: clamp(v.max_buffer_spans, 10, 100_000, d.max_buffer_spans),
@@ -196,6 +221,8 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
 export function otelReadiness(s: OtelSettings): { ready: boolean; problems: string[] } {
   const problems: string[] = [];
   if (s.exporter.enabled && !s.exporter.endpoint) problems.push('exporter_enabled_without_endpoint');
+  if (s.exporter.enabled && s.exporter.endpoint && isPrivateExporterHost(s.exporter.endpoint) &&
+      !s.exporter.allow_private_endpoint) problems.push('exporter_private_endpoint_not_allowed');
   if (s.slo.burn_breach_threshold < s.slo.burn_warning_threshold) problems.push('burn_breach_below_warning');
   if (s.slo.fast_window_minutes >= s.slo.slow_window_hours * 60) problems.push('fast_window_not_shorter_than_slow');
   if (s.sample_rate_percent === 0 && !s.tail_sample_errors) problems.push('sampling_records_nothing');

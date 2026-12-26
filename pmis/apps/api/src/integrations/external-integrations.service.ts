@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { makeVault } from '../common/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
@@ -14,7 +14,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from '../common/pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989

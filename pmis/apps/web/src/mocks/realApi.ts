@@ -618,6 +618,8 @@ export const REAL_API_AUTH_USERS = [
   // Item 79 (999698): OpenTelemetry + SLO settings, evaluation, trace lookup.
   ['get', '/settings/observability'],
   ['put', '/settings/observability/settings'],
+  ['post', '/settings/observability/test-connection'],
+  ['post', '/settings/observability/exporter-secret'],
   ['post', '/settings/observability/evaluate'],
   ['get', '/settings/observability/traces/:traceId'],
   ['get', '/settings/automation-suite'],

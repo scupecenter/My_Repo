@@ -26,6 +26,16 @@ export class ObservabilityController {
     return this.svc.setSettings(auth, body);
   }
 
+  @Post('test-connection')
+  testConnection(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testConnection(auth, body);
+  }
+
+  @Post('exporter-secret')
+  setExporterSecret(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setExporterSecret(auth, body);
+  }
+
   @Post('evaluate')
   evaluate(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.evaluateNow(auth, body);

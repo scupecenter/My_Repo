@@ -79,3 +79,18 @@ state beside the silent-failure alerts, and `GET /health` carries the
 
 Trace lookup: `GET /settings/observability/traces/:traceId` returns the
 spans with resolved request / job_run / connector / dead-letter links.
+
+## Exporter activation (item 39)
+
+From Settings > Automation (OpenTelemetry and SLO section) an admin sets
+the collector endpoint, sample rate, secret header name and retry
+attempts, seals the exporter secret (vault envelope behind a definer
+door, never returned), optionally allows a private/on-prem collector,
+and runs **Test connection** (`POST /settings/observability/test-connection`).
+Every probe and export resolves once and connects only to the validated
+addresses (`common/pinned-https`); metadata/link-local targets are always
+refused and the secret travels only over TLS or to loopback. A failed
+export batch is enqueued on the one durable queue
+(`observability.otlp_export`, `max_attempts` from settings) and
+dead-letters after exhausting retries, visible with the other dead
+letters. Clearing the secret wipes the sealed envelope.

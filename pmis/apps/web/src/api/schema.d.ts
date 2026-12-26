@@ -18713,6 +18713,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/observability/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the OTLP collector connection (admin.settings edit, reason, audited)
+         * @description Pinned probe (resolve once, connect only to validated addresses; private collectors need allow_private_endpoint, metadata/link-local always refused) of the draft or stored endpoint with the draft or sealed secret. Result classifies ok/auth_failed/unreachable/provider_error/not_configured and never contains the secret or collector body.
+         */
+        post: operations["testObservabilityConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/observability/exporter-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal or clear the OTLP exporter secret (admin.settings edit, reason, audited)
+         * @description The screen-entered secret is sealed with the one secret vault behind a definer door and never returned; clear wipes it. Exactly one of secret or clear. Failed export batches retry on the one durable queue and then dead-letter.
+         */
+        post: operations["saveObservabilityExporterSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/observability/evaluate": {
         parameters: {
             query?: never;
@@ -118488,6 +118528,73 @@ export interface operations {
         };
         responses: {
             /** @description The saved read model. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testObservabilityConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    endpoint?: string;
+                    allow_private_endpoint?: boolean;
+                    secret?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The connection test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveObservabilityExporterSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    secret?: string;
+                    clear?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Whether a secret is configured. */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -1,5 +1,5 @@
-import { decryptSecret, encryptSecret } from '../../common/totp';
-import type { MasterKeys } from '../../config/file-crypto';
+import { decryptSecret, encryptSecret } from './totp';
+import type { MasterKeys } from '../config/file-crypto';
 
 /**
  * Generic integration secret vault (migration 9991).

@@ -44,7 +44,7 @@ const provider = {
   tokenBody: null as Record<string, unknown> | null,
   lastTokenForm: '',
 };
-vi.mock('../src/integrations/pinned-https', () => ({
+vi.mock('../src/common/pinned-https', () => ({
   resolveWebhookUrl: async (raw: string) => ({
     target: { url: new URL(raw), host: new URL(raw).hostname, addresses: [{ address: '203.0.113.10', family: 4 }] },
   }),

@@ -1,11 +1,16 @@
 /**
- * Pinned HTTPS for outbound calls: resolve once, validate every address, then
- * connect only to those addresses (SSRF / DNS-rebinding defence). A leaf
- * module with no service imports, so the integration framework (OAuth,
- * connection tests) and the outbound service share it without an import
- * cycle through the outbound service.
+ * Pinned HTTP(S) for outbound calls: resolve once, validate every address,
+ * then connect only to those addresses (SSRF / DNS-rebinding defence). A
+ * leaf module in common/ with no service imports, so the integration
+ * framework (OAuth, connection tests), the outbound service and the OTel
+ * exporter (item 39) share the one pinning owner without an import cycle.
+ * Webhooks keep the strict profile (https + public addresses only); the
+ * OTel exporter may opt into http and/or private on-prem collector
+ * addresses from Settings, but metadata/link-local/unspecified/multicast
+ * targets are refused under every profile.
  */
 import { lookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
@@ -110,6 +115,33 @@ export function isBlockedAddress(addr: string): boolean {
   return false;
 }
 
+/**
+ * True for an address no outbound profile may ever reach, even an explicitly
+ * allowed private on-prem collector: unspecified, link-local (cloud
+ * metadata 169.254.0.0/16 and fe80::/10), multicast, the Alibaba metadata
+ * address and fd00:ec2::254, including IPv4-embedded IPv6 forms.
+ */
+export function isAlwaysBlockedAddress(addr: string): boolean {
+  const v4 = parseIpv4(addr);
+  if (v4) {
+    const [a, b, c, d] = v4;
+    return a === 0 || a >= 224 || (a === 169 && b === 254) ||
+      (a === 192 && b === 0 && c === 0) || (a === 100 && b === 100 && c === 100 && d === 200);
+  }
+  const bytes = parseIpv6(addr);
+  if (!bytes) return true;
+  const embedded = bytes.slice(12) as [number, number, number, number];
+  const is = (prefix: number[]) => prefix.every((v, i) => bytes[i] === v);
+  if (bytes.every((v) => v === 0)) return true; // ::
+  if (bytes[0] === 0xff) return true; // multicast
+  if (bytes[0] === 0xfe && (bytes[1]! & 0xc0) === 0x80) return true; // fe80::/10 link-local
+  if (is([0xfd, 0x00, 0x0e, 0xc2]) && bytes.slice(4, 15).every((v) => v === 0) && bytes[15] === 0xfe) return true;
+  if (is([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff])) return isAlwaysBlockedAddress(embedded.join('.'));
+  if (bytes.slice(0, 12).every((v) => v === 0)) return isAlwaysBlockedAddress(embedded.join('.'));
+  if (is([0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])) return isAlwaysBlockedAddress(embedded.join('.'));
+  return false;
+}
+
 export interface PinnedAddress {
   address: string;
   family: 4 | 6;
@@ -127,24 +159,37 @@ export interface ResolvedWebhookUrl {
  * the caller must connect through requestPinnedHttps with the returned addresses (never re-resolve by name),
  * which is what closes the DNS-rebinding window between checking and connecting.
  */
-export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+export interface PinnedUrlOptions {
+  /** Allow plain http (on-prem OTel collector). Default https only. */
+  allowHttp?: boolean;
+  /** Allow loopback/private addresses (explicit Settings opt-in). Metadata/link-local stay refused. */
+  allowPrivate?: boolean;
+}
+
+export async function resolvePinnedUrl(
+  raw: string, opts: PinnedUrlOptions = {},
+): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
     return { error: "not a URL" };
   }
-  if (u.protocol !== "https:") return { error: "https only" };
+  if (u.protocol !== "https:" && !(opts.allowHttp && u.protocol === "http:")) return { error: "https only" };
   if (u.username || u.password) return { error: "no credentials in the URL" };
   const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!host || host.includes("%")) return { error: "address not allowed" };
+  if (host === "metadata.google.internal") return { error: "address not allowed" };
   const literal = isIP(host);
   if (literal === 4 || literal === 6) {
-    return isBlockedAddress(host)
+    return isAlwaysBlockedAddress(host) || (!opts.allowPrivate && isBlockedAddress(host))
       ? { error: "address not allowed" }
       : { target: { url: u, host, addresses: [{ address: host, family: literal }] } };
   }
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return { error: "address not allowed" };
+  if (!opts.allowPrivate &&
+      (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal"))) {
+    return { error: "address not allowed" };
+  }
   let timer: NodeJS.Timeout | undefined;
   try {
     const all = await Promise.race([
@@ -157,7 +202,7 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
     const addresses: PinnedAddress[] = [];
     for (const a of all) {
       const family = a.family;
-      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || isBlockedAddress(a.address)) return { error: "address not allowed" };
+      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || isAlwaysBlockedAddress(a.address) || (!opts.allowPrivate && isBlockedAddress(a.address))) return { error: "address not allowed" };
       if (!addresses.some((x) => x.address === a.address && x.family === family)) addresses.push({ address: a.address, family });
     }
     if (addresses.length === 0) return { error: "address not allowed" };
@@ -167,6 +212,11 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/** The strict webhook profile: https and public addresses only. */
+export function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  return resolvePinnedUrl(raw);
 }
 
 /** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. Save-time check only; delivery resolves again and pins (resolveWebhookUrl). */
@@ -226,6 +276,14 @@ export function requestPinnedHttpsBody(
 }
 
 /** The same pinned request returning status + response headers only (Retry-After for AUTO-01). */
+/** One pinned http-or-https request (the OTel exporter profile); same pinning, redirects never followed. */
+export function requestPinnedHttpOrHttps(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
+): Promise<number> {
+  return pinnedHttps(target, opts, null).then((r) => r.status);
+}
+
 export function requestPinnedHttpsMeta(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
@@ -255,15 +313,15 @@ function pinnedHttps(
         fn();
       }
     };
-    const req = httpsRequest(
+    const req = (u.protocol === "http:" ? httpRequest : httpsRequest)(
       {
-        protocol: "https:",
+        protocol: u.protocol,
         hostname: host,
         port: u.port ? Number(u.port) : 443,
         path: `${u.pathname}${u.search}`,
         method: opts.method,
         agent: false,
-        servername: isIP(host) ? undefined : host,
+        servername: u.protocol === "https:" && !isIP(host) ? host : undefined,
         rejectUnauthorized: true,
         lookup: pinnedLookup(addresses) as unknown as LookupFunction,
         signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),

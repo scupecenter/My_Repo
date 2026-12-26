@@ -38,7 +38,9 @@ interface TowerData {
   silent_alerts: { open: number; items: { id: string; kind: string; subject_key: string; state: string; first_seen_at: string; last_seen_at: string }[] };
   slo: {
     enabled: boolean; slo_enabled: boolean;
-    exporter: { enabled: boolean; endpoint: string };
+    exporter: { enabled: boolean; endpoint: string; allow_private_endpoint: boolean;
+      auth_header_name: string; max_attempts: number };
+    exporter_secret_configured: boolean;
     sample_rate_percent: number;
     readiness: { ready: boolean; problems: string[] };
     open_alerts: number;
@@ -72,6 +74,12 @@ export const useRetryTowerJob = () =>
 export const useSaveObservabilitySettings = () =>
   useTowerMutation<{ reason: string; settings: Record<string, unknown> }>(
     (b) => api.put('/settings/observability/settings', { body: b }));
+export const useTestObservabilityConnection = () =>
+  useTowerMutation<{ reason: string; endpoint?: string; allow_private_endpoint?: boolean; secret?: string }>(
+    (b) => api.post('/settings/observability/test-connection', { body: b }));
+export const useSaveObservabilityExporterSecret = () =>
+  useTowerMutation<{ reason: string; secret?: string; clear?: boolean }>(
+    (b) => api.post('/settings/observability/exporter-secret', { body: b }));
 export const useEvaluateSlo = () =>
   useTowerMutation<{ reason: string }>(
     (b) => api.post('/settings/observability/evaluate', { body: b }));

@@ -1,6 +1,6 @@
 import * as client from 'openid-client';
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JWK } from 'jose';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../common/pinned-https';
 import { isEmailLike } from '../common/zod';
 
 /**

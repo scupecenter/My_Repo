@@ -22747,7 +22747,15 @@
     "otel_exporter": "OTLP exporter",
     "otel_endpoint": "Collector endpoint",
     "otel_sample_rate": "Sample rate %",
-    "otel_exporter_note": "Empty endpoint = database store only (offline/on-prem). Exporter auth headers stay sealed in the server environment, never on this screen; metadata/link-local endpoints are refused."
+    "otel_allow_private": "Allow private/on-prem collector",
+    "otel_auth_header": "Secret header name",
+    "otel_max_attempts": "Retry attempts",
+    "otel_secret": "Exporter secret (sealed, never shown)",
+    "otel_secret_configured": "Configured — enter to replace",
+    "otel_secret_save": "Seal secret",
+    "otel_secret_clear": "Clear secret",
+    "otel_test_connection": "Test connection",
+    "otel_exporter_note": "Empty endpoint = database store only (offline/on-prem). The exporter secret is sealed from this screen and never shown; connections are pinned to validated addresses, private collectors need the explicit opt-in, metadata/link-local endpoints are always refused, and failed batches retry durably then dead-letter."
   },
   "documentEngine": {
     "title": "Document & template engine",

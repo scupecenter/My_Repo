@@ -11,7 +11,7 @@ import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { signPayload } from "./outbound.service";
-import { requestPinnedHttps, resolveWebhookUrl } from "./pinned-https";
+import { requestPinnedHttps, resolveWebhookUrl } from "../common/pinned-https";
 import {
   integrationArchiveSchema,
   integrationEdiTemplateSchema,

@@ -21,8 +21,8 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('observability.otel_slo',
-  '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
-  'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts (999698, item 79). Feature flag OFF by default. Changed only through the settings-engine write door (admin_save_setting). Exporter auth headers come from the server environment, never from this setting.', now())
+  '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15, "allow_private_endpoint": false, "auth_header_name": "authorization", "max_attempts": 5}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
+  'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts (999698, item 79). Feature flag OFF by default. Changed only through the settings-engine write door (admin_save_setting). The exporter secret is sealed from the Automation screen behind otel_exporter_secret doors, never in this setting and never returned.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Central settings registry (9639/9640): declare the key once with its
@@ -31,7 +31,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('observability.otel_slo', 'observability', 'object',
-   '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
+   '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15, "allow_private_endpoint": false, "auth_header_name": "authorization", "max_attempts": 5}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
    'admin_save_setting', '/settings/alerts/automation',
    'OpenTelemetry tracing (W3C traceparent request to DB to queue to connector), RED metrics, OTLP/HTTP JSON export and SLO burn-rate alerts for availability, p95 latency, job success and connector freshness (migration 999698, item 79). Feature flag OFF by default until readiness; rollback clears the layer to this default.',
    'otel slo (999698): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
@@ -105,10 +105,20 @@ CREATE TABLE IF NOT EXISTS public.slo_evaluations (
 );
 CREATE INDEX IF NOT EXISTS slo_evaluations_key_at ON public.slo_evaluations (key, at DESC);
 
+-- The sealed exporter secret (item 39): one row, vault envelope only
+-- (common/secret-vault), entered from the Automation screen, never
+-- returned by any read model. Definer doors below are the only access.
+CREATE TABLE IF NOT EXISTS public.otel_exporter_secret (
+  id integer PRIMARY KEY CHECK (id = 1),
+  envelope text NOT NULL CHECK (char_length(envelope) BETWEEN 20 AND 8000),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by uuid
+);
+
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['otel_spans', 'slo_state', 'slo_evaluations'] LOOP
+  FOREACH t IN ARRAY ARRAY['otel_spans', 'slo_state', 'slo_evaluations', 'otel_exporter_secret'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -135,7 +145,7 @@ INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) V
 ON CONFLICT (code) DO NOTHING;
 
 -- The no-session settings reader the API process uses (no secret in here:
--- exporter auth headers live in the server environment only). Clamps every
+-- the sealed exporter secret lives behind its own definer doors). Clamps every
 -- knob on read, exactly like perf_cfg() / automation_tower_cfg().
 CREATE OR REPLACE FUNCTION otel_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -163,7 +173,11 @@ BEGIN
       'protocol', 'http/json',
       'timeout_ms', least(greatest(coalesce((ex ->> 'timeout_ms')::int, 5000), 100), 60000),
       'batch_size', least(greatest(coalesce((ex ->> 'batch_size')::int, 512), 1), 10000),
-      'flush_interval_seconds', least(greatest(coalesce((ex ->> 'flush_interval_seconds')::int, 15), 1), 3600)),
+      'flush_interval_seconds', least(greatest(coalesce((ex ->> 'flush_interval_seconds')::int, 15), 1), 3600),
+      'allow_private_endpoint', coalesce((ex ->> 'allow_private_endpoint')::boolean, false),
+      'auth_header_name', CASE WHEN coalesce(ex ->> 'auth_header_name', '') ~ '^[a-z][a-z0-9-]{0,63}$'
+        THEN ex ->> 'auth_header_name' ELSE 'authorization' END,
+      'max_attempts', least(greatest(coalesce((ex ->> 'max_attempts')::int, 5), 1), 10)),
     'retention_days', least(greatest(coalesce((v ->> 'retention_days')::int, 14), 1), 365),
     'max_buffer_spans', least(greatest(coalesce((v ->> 'max_buffer_spans')::int, 5000), 10), 100000),
     'config_refresh_seconds', least(greatest(coalesce((v ->> 'config_refresh_seconds')::int, 30), 5), 3600),
@@ -475,6 +489,59 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Sealed exporter secret doors (item 39): set/clear are admin.settings
+-- edit + reason + audit (the envelope itself is never audited or returned);
+-- the envelope reader serves only an admin edit context (test-connection)
+-- or the signed otel_flush / durable_jobs jobs (export + durable retry).
+CREATE OR REPLACE FUNCTION otel_exporter_secret_set(p_envelope text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF coalesce(p_envelope, '') !~ '^v2:[A-Za-z0-9_-]{1,40}:v1:[A-Za-z0-9_-]+$'
+     OR char_length(coalesce(p_reason, '')) < 3 THEN
+    RAISE EXCEPTION 'validation_failed' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO public.otel_exporter_secret (id, envelope, updated_at, updated_by)
+  VALUES (1, p_envelope, now(), NULL)
+  ON CONFLICT (id) DO UPDATE SET envelope = EXCLUDED.envelope,
+    updated_at = now(), updated_by = EXCLUDED.updated_by;
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('otel_exporter_secret_set', 'slo_state', NULL,
+    jsonb_build_object('secret_configured', true), p_reason);
+  RETURN jsonb_build_object('secret_configured', true);
+END $$;
+
+CREATE OR REPLACE FUNCTION otel_exporter_secret_clear(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF char_length(coalesce(p_reason, '')) < 3 THEN
+    RAISE EXCEPTION 'validation_failed' USING ERRCODE = 'check_violation';
+  END IF;
+  DELETE FROM public.otel_exporter_secret WHERE id = 1;
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('otel_exporter_secret_clear', 'slo_state', NULL,
+    jsonb_build_object('secret_configured', false), p_reason);
+  RETURN jsonb_build_object('secret_configured', false);
+END $$;
+
+CREATE OR REPLACE FUNCTION otel_exporter_secret_envelope() RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE e text;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit')
+     AND NOT (public.app_ctx() ->> 'via' = 'job'
+       AND public.app_ctx_get('job_name') IN ('otel_flush', 'durable_jobs')) THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT envelope INTO e FROM public.otel_exporter_secret WHERE id = 1;
+  RETURN e;
+END $$;
+
 -- Admin read model: settings, SLO state, recent evaluations, recent root
 -- traces and dead-letter counts, for Settings > Observability and the
 -- Automation Tower burn-rate section.
@@ -487,6 +554,9 @@ BEGIN
   RETURN jsonb_build_object(
     'settings', public.otel_cfg(),
     'can_edit', public.app_actor_is_admin('settings', 'edit'),
+    'exporter_secret', jsonb_build_object(
+      'configured', EXISTS (SELECT 1 FROM public.otel_exporter_secret WHERE id = 1),
+      'updated_at', (SELECT updated_at FROM public.otel_exporter_secret WHERE id = 1)),
     'slo', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.key) FROM (
         SELECT key, state, target_percent, value, burn_rate_fast, burn_rate_slow,
                samples_fast, samples_slow, detail, state_since, last_evaluated_at,
@@ -569,7 +639,9 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['otel_cfg()', 'otel_record_batch(jsonb)',
     'slo_observations_json()', 'slo_record_evaluation(jsonb)',
-    'otel_dashboard_json()', 'otel_trace_json(text)', 'otel_purge()', 'slo_health_word()'] LOOP
+    'otel_dashboard_json()', 'otel_trace_json(text)', 'otel_purge()', 'slo_health_word()',
+    'otel_exporter_secret_set(text, text)', 'otel_exporter_secret_clear(text)',
+    'otel_exporter_secret_envelope()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -578,11 +650,15 @@ BEGIN
      AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION otel_cfg(), otel_record_batch(jsonb), '
       || 'slo_observations_json(), slo_record_evaluation(jsonb), otel_dashboard_json(), '
-      || 'otel_trace_json(text), otel_purge(), slo_health_word() TO sham_app, pmis_app';
+      || 'otel_trace_json(text), otel_purge(), slo_health_word(), '
+      || 'otel_exporter_secret_set(text, text), otel_exporter_secret_clear(text), '
+      || 'otel_exporter_secret_envelope() TO sham_app, pmis_app';
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION otel_cfg(), otel_record_batch(jsonb), '
       || 'slo_observations_json(), slo_record_evaluation(jsonb), otel_dashboard_json(), '
-      || 'otel_trace_json(text), otel_purge(), slo_health_word() TO sham_app';
+      || 'otel_trace_json(text), otel_purge(), slo_health_word(), '
+      || 'otel_exporter_secret_set(text, text), otel_exporter_secret_clear(text), '
+      || 'otel_exporter_secret_envelope() TO sham_app';
   END IF;
 END $$;
 
@@ -597,11 +673,11 @@ BEGIN
       RAISE EXCEPTION 'data_reset_plan: automation_silent_alerts anchor was not found';
     END IF;
     def := replace(def, '''automation_silent_alerts''',
-      '''automation_silent_alerts'', ''otel_spans'', ''slo_state'', ''slo_evaluations''');
+      '''automation_silent_alerts'', ''otel_spans'', ''slo_state'', ''slo_evaluations'', ''otel_exporter_secret''');
     EXECUTE def;
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.otel_spans, public.slo_state, public.slo_evaluations TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.otel_spans, public.slo_state, public.slo_evaluations, public.otel_exporter_secret TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('otel_slo_applied', 'workflow', NULL,
