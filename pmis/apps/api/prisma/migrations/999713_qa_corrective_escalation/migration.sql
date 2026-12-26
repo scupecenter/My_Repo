@@ -126,15 +126,22 @@ INSERT INTO register_fields (register_key, code, label_en, label_ar, field_type,
 ON CONFLICT (register_key, code) DO NOTHING;
 
 -- Stored governance settings merged over the safe defaults;
--- can_execute never widens.
+-- can_execute never widens. Fail-closed parse (item 19): only the JSON
+-- boolean true enables -- a string such as "yes" never enables and a
+-- malformed value never throws inside the approval transaction.
 CREATE OR REPLACE FUNCTION public.qa_escalation_settings() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object(
-    'enabled', coalesce((v ->> 'enabled')::boolean, false),
-    'critical_severities', coalesce(v -> 'critical_severities', '["critical"]'::jsonb),
-    'create_corrective_work_order', coalesce((v ->> 'create_corrective_work_order')::boolean, true),
+    'enabled', coalesce((v -> 'enabled') = 'true'::jsonb, false),
+    'critical_severities', CASE WHEN jsonb_typeof(v -> 'critical_severities') = 'array'
+                                 THEN v -> 'critical_severities' ELSE '["critical"]'::jsonb END,
+    'create_corrective_work_order', CASE WHEN v ? 'create_corrective_work_order'
+                                 THEN coalesce((v -> 'create_corrective_work_order') = 'true'::jsonb, false)
+                                 ELSE true END,
     'escalate_role', coalesce(nullif(btrim(v ->> 'escalate_role'), ''), 'QA_ASSURANCE'),
-    'fallback_roles', coalesce(v -> 'fallback_roles', '["PROJECT_ASSURANCE", "QUALITY_MANAGER"]'::jsonb),
+    'fallback_roles', CASE WHEN jsonb_typeof(v -> 'fallback_roles') = 'array'
+                                 THEN v -> 'fallback_roles'
+                                 ELSE '["PROJECT_ASSURANCE", "QUALITY_MANAGER"]'::jsonb END,
     'can_execute', false)
   FROM (SELECT (SELECT value FROM public.settings WHERE key = 'governance.qa_escalation') AS v) s
 $$;
@@ -205,6 +212,7 @@ DECLARE
   proj_id uuid;
   proj_code text;
   notified int := 0;
+  notify_error text;
   matrix jsonb;
   matrix_forces boolean := false;
   dedupe text := 'qa-corrective:' || src.entity_id::text;
@@ -238,6 +246,11 @@ BEGIN
      OR lower(coalesce(src.data ->> 'result', '')) IN ('pass', 'passed', 'accepted', 'closed', 'verified') THEN
     RETURN;
   END IF;
+  -- Serialize concurrent approvals/door calls for this entity so the
+  -- marker check-then-write chain below cannot duplicate the WO,
+  -- submission or notification (the Outbox row is deduped by its
+  -- UNIQUE dedupe_key; this lock covers the rest).
+  PERFORM pg_advisory_xact_lock(hashtextextended(dedupe, 0));
   -- Idempotency marker: one escalation per quality entity, ever.
   IF EXISTS (SELECT 1 FROM public.audit_log a
               WHERE a.action = 'qa_corrective_escalated' AND a.entity_id = src.entity_id::text) THEN
@@ -310,6 +323,7 @@ BEGIN
         '/registers/quality', NULL, src.region_id, 'quality', 'none', NULL);
     EXCEPTION WHEN OTHERS THEN
       notified := 0;
+      notify_error := SQLERRM;
     END;
   END IF;
 
@@ -372,6 +386,7 @@ BEGIN
     'notified_role', role_used,
     'can_execute', false,
     'qa_holder_ids', to_jsonb(qa_ids), 'qa_notified', notified,
+    'qa_notify_error', notify_error,
     'target_committee_id', committee.id::text,
     'target_scope_kind', committee.scope_kind,
     'committee_missing', committee.id IS NULL,
@@ -411,6 +426,11 @@ BEGIN
               subj || jsonb_build_object('error', SQLERRM),
               'Outbox emit failed for the QA corrective escalation (migration 999713); re-raise via qa_assurance_escalate_critical with the same occurrence_key.');
     END;
+  ELSE
+    INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+    VALUES ('qa_corrective_outbox_failed', 'register_record', src.entity_id::text,
+            subj || jsonb_build_object('error', 'automation_emit_event missing'),
+            'Outbox emit failed for the QA corrective escalation (migration 999713); re-raise via qa_assurance_escalate_critical with the same occurrence_key.');
   END IF;
 END $$;
 

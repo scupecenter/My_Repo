@@ -35098,7 +35098,8 @@ export interface paths {
          * @description Creates the Quality `ncr` record of a failed approved QC/ITP inspection when its severity opens an NCR under `ui.features.quality_capa`:
          *     code `<code>-NCR`, `linked_record` and `failure_event_key` name the failure event, severity, description, stage, activity, contractor and the SLA due date are carried.
          *     Idempotent: a repeat call answers the existing NCR of the same failure event instead of duplicating it. 422 when the record is not a failed approved
-         *     inspection or its severity does not open an NCR.
+         *     inspection or its severity does not open an NCR. The response carries `qa_escalation` (0.15.999713): a critical NCR escalates to QA_ASSURANCE only
+         *     while `governance.qa_escalation` is enabled (shipped OFF, fail-closed).
          */
         post: operations["raiseQualityNcr"];
         delete?: never;
@@ -69802,6 +69803,10 @@ export interface components {
             return_count?: number;
             last_return_note?: string | null;
             allowed_actions?: ("edit" | "submit" | "review" | "approve" | "reject" | "void" | "claim" | "release" | "new_version" | "transfer" | "cancel_snag" | "triage" | "reinspect" | "raise_ncr" | "close_capa")[];
+            /** @description 0.15.999713. Present on the raise-NCR response only: the QA_ASSURANCE escalation verdict for the raised record (escalated, already, reason, severity, corrective_work_order_id, escalate_role, can_execute hard false). governance.qa_escalation ships OFF, so escalated is false with reason disabled until an admin enables it; the one deduped Outbox event goes through automation_event_outbox only. */
+            qa_escalation?: {
+                [key: string]: unknown;
+            };
             /** @description 0.15.240. The intake triage of a record of a triage-enabled register (absent while the record was never queued). */
             triage?: {
                 state: components["schemas"]["TriageState"];

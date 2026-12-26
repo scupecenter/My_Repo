@@ -70,9 +70,27 @@ describe("QA_ASSURANCE escalation rules (999713)", () => {
     expect(mig).toContain("'occurrence_key', dedupe");
     expect(mig).toContain("automation_emit_event('quality', 'qa_critical_violation', subj, dedupe)");
     expect(mig).toContain("qa_corrective_outbox_failed");
+    // fail-closed settings parse (item 19): only the JSON boolean true
+    // enables; a string like "yes" never enables and a malformed value
+    // never throws inside the approval transaction.
+    expect(mig).toContain("(v -> 'enabled') = 'true'::jsonb");
+    expect(mig).not.toContain("(v ->> 'enabled')::boolean");
+    expect(mig).not.toContain("(v ->> 'create_corrective_work_order')::boolean");
+    // concurrency idempotency: one advisory lock per quality entity
+    // serializes the marker check-then-write chain.
+    expect(mig).toContain("pg_advisory_xact_lock(hashtextextended(dedupe, 0))");
+    // a missing Outbox door and a failed notify are audited, never silent
+    expect(mig).toContain("automation_emit_event missing");
+    expect(mig).toContain("'qa_notify_error', notify_error");
     // no parallel register/table/committee and no baseline write
     expect(mig).not.toMatch(/CREATE TABLE/i);
     expect(mig).not.toMatch(/UPDATE public\.baseline|INSERT INTO public\.baseline/);
+  });
+
+  it("OpenAPI documents the qa_escalation response member", () => {
+    const api = read("contracts/openapi.yaml");
+    expect(api).toContain("qa_escalation:");
+    expect(api).toContain("0.15.999713");
   });
 
   it("raise-NCR API path calls the escalation door", () => {

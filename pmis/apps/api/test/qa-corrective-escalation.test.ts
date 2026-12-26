@@ -132,6 +132,18 @@ describe('QA corrective escalation (999713)', () => {
         `SELECT count(*)::int AS n FROM notifications WHERE kind = 'alert_rule' AND user_id = $1`,
         [qa.user.id]);
       expect(notes2.rows[0].n).toBe(1);
+
+      // Repeat door calls answer the existing chain and write nothing new:
+      // one WO, one submission, one Outbox row, one notification.
+      for (let i = 0; i < 2; i++) {
+        const door = await db.query(`SELECT qa_escalate_record($1::uuid) AS r`, [ncr.id]);
+        expect(door.rows[0].r).toMatchObject({ escalated: true, already: true, can_execute: false });
+      }
+      expect((await workOrders(ncr.entity_id)).length).toBe(1);
+      const outbox2 = await db.query(
+        `SELECT count(*)::int AS n FROM automation_event_outbox WHERE dedupe_key = $1`,
+        [`qa-corrective:${ncr.entity_id}`]);
+      expect(outbox2.rows[0].n).toBe(1);
     }, true);
   });
 
@@ -175,6 +187,34 @@ describe('QA corrective escalation (999713)', () => {
         `SELECT count(*)::int AS n FROM automation_event_outbox WHERE dedupe_key = $1`,
         [`qa-corrective:${ncr.entity_id}`]);
       expect(outbox.rows[0].n).toBe(0);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('negative: malformed enabled values stay OFF and never break approval', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id);
+      const site = await makeSite(db, REGION, { prefix: `${PREFIX}BAD`.toUpperCase() });
+      // Only the JSON boolean true enables (item 19, fail-closed): the
+      // string "yes" must not enable, and "banana" must not throw.
+      for (const bad of ['yes', 'banana']) {
+        await db.query(
+          `UPDATE settings SET value = value || jsonb_build_object('enabled', $1::text)
+            WHERE key = 'governance.qa_escalation'`, [bad]);
+        const ncr = await insertQuality(site.id, 'ncr', {
+          record_code: `${PREFIX}-BAD-${bad}`, severity: 'CRITICAL', ncr_status: 'Open',
+        });
+        await approve(ncr.id);
+        expect((await workOrders(ncr.entity_id)).length).toBe(0);
+        const audits = await db.query(
+          `SELECT count(*)::int AS n FROM audit_log
+            WHERE action = 'qa_corrective_escalated' AND entity_id = $1`, [ncr.entity_id]);
+        expect(audits.rows[0].n).toBe(0);
+        const door = await db.query(`SELECT qa_escalate_record($1::uuid) AS r`, [ncr.id]);
+        expect(door.rows[0].r).toMatchObject({ escalated: false, reason: 'disabled' });
+      }
     } finally {
       await db.query('ROLLBACK');
     }
