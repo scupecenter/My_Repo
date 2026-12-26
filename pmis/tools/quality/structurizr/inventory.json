@@ -1,5 +1,5 @@
 {
-  "totalFiles": 9638,
+  "totalFiles": 9642,
   "apiModules": [
     "acceptance",
     "access",
@@ -148,9 +148,9 @@
   "webPageFiles": 955,
   "webApiClientFiles": 234,
   "connectMobileFiles": 32,
-  "docsFiles": 2191,
-  "prismaMigrations": 1130,
-  "dbSqlFiles": 1131,
+  "docsFiles": 2192,
+  "prismaMigrations": 1131,
+  "dbSqlFiles": 1132,
   "duplicateMigrationNumberGroups": 3,
   "openapiPaths": 2542,
   "openapiOperations": 3147,

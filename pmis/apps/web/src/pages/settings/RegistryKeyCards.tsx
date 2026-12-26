@@ -9,6 +9,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { OmFacPanel } from '@/components/OmFacPanel';
 
 /**
  * The three keys that were declared 'no screen' in the registry (9639) get their proper admin cards here
@@ -547,6 +548,7 @@ export function OmFacSettingsCard() {
       </label>
       {bad && <p role="alert" className="text-xs text-lateInk" data-testid="om-fac-settings-invalid">{t('registryCards.omfac_invalid')}</p>}
       <button type="button" className="btn btn-accent" data-testid="om-fac-settings-save" disabled={bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {cur.enabled && <OmFacPanel />}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="om-fac-dialog" title={t('registryCards.omfac_title')}
           busy={save.isPending} error={save.isError ? errText(save.error, t) : null}

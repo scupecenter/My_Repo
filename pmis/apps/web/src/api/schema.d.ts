@@ -40349,6 +40349,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.
+         * @description 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.
+         */
+        get: operations["resolveDashboardShare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/share-links/settings": {
         parameters: {
             query?: never;
@@ -40411,26 +40431,6 @@ export interface paths {
          * @description 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
          */
         post: operations["openPublicShareLinkWithPasscode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/shared/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.
-         * @description 0.15.402 (0561). Open a share link: the envelope (label + dashboard query) for the shared read-only view. Counts and audits the open (dashboard_share_opened); a refused open (expired or revoked) is audited as dashboard_share_refused and answers 410 gone.
-         */
-        get: operations["resolveDashboardShare"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -55774,6 +55774,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
+            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -55808,6 +55809,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
+            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -55828,6 +55830,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
+            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -55851,6 +55854,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             code: string;
+            contract_ref?: string | null;
             project_ref?: string | null;
             title_en: string;
             title_ar?: string | null;
@@ -56006,6 +56010,7 @@ export interface components {
             reason?: string | null;
         };
         ContractCreateInput: {
+            contract_ref: string;
             title_en: string;
             title_ar?: string;
             project_label?: string;
@@ -56059,6 +56064,7 @@ export interface components {
         ContractDetail: {
             /** Format: uuid */
             id: string;
+            contract_ref: string;
             title_en: string;
             title_ar?: string | null;
             project_label?: string | null;
@@ -56178,6 +56184,7 @@ export interface components {
         ContractListItem: {
             /** Format: uuid */
             id: string;
+            contract_ref: string;
             title_en: string;
             title_ar?: string | null;
             project_label?: string | null;
@@ -66831,6 +66838,11 @@ export interface components {
             site_code?: string | null;
             site_name?: string | null;
             /**
+             * Format: uuid
+             * @description 0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.
+             */
+            contract_ref?: string | null;
+            /**
              * @description How contract_ref resolved when it was recorded.
              * @enum {string|null}
              */
@@ -66866,6 +66878,11 @@ export interface components {
             funder_party_id?: string;
             /** Format: uuid */
             site_id?: string;
+            /**
+             * Format: uuid
+             * @description A PMO contract id; refused when it does not resolve once the contract carrier is merged.
+             */
+            contract_ref?: string;
             currency: string;
             committed_amount: number;
             notes?: string;
@@ -80769,6 +80786,23 @@ export interface components {
             created_by_name?: string;
             /** @description The caller created it (they may revoke it; a System Admin revokes any). */
             mine?: boolean;
+            /** @enum {string} */
+            target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
+            target_id?: string | null;
+            /** Format: uuid */
+            project_id?: string | null;
+            is_public?: boolean;
+            view_count?: number;
+            max_views?: number | null;
+            rate_limit_per_min?: number;
+            allow_contacts?: boolean;
+            allow_prices?: boolean;
+            sensitive?: boolean;
+            has_passcode?: boolean;
+            /** Format: date-time */
+            snapshot_as_of?: string | null;
+            /** @enum {string} */
+            state?: "active" | "expired" | "revoked" | "exhausted";
         };
         /** @description 0.15.402. The envelope of an opened share link; the web renders the dashboard with these params. */
         DashboardShareResolve: {
@@ -86211,6 +86245,7 @@ export interface components {
         };
         SalesVendorSupportContract: {
             id: string;
+            contract_ref: string;
             vendor_name: string;
             /** @enum {string} */
             plan: "standard" | "premium";
@@ -86290,6 +86325,7 @@ export interface components {
             expires_at?: string | null;
         };
         SalesEntitlementsSupportContractRecordInput: {
+            contract_ref: string;
             vendor_name: string;
             /** @enum {string} */
             plan?: "standard" | "premium";
@@ -156534,9 +156570,34 @@ export interface operations {
                     label?: string;
                     /** @description Only the GET /dashboard query parameters. */
                     params: Record<string, never>;
-                    /** @description Days until the link expires (default 30). */
+                    /** @description Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30). */
                     days?: number;
                     reason: string;
+                    /** @description 999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind. */
+                    is_public?: boolean;
+                    /**
+                     * @description 999686 target kind (default dashboard).
+                     * @enum {string}
+                     */
+                    target_kind?: "dashboard" | "report" | "report_pack" | "board_pack";
+                    /** @description 999686 report key or report-pack id. */
+                    target_id?: string;
+                    /**
+                     * Format: uuid
+                     * @description 999686 project the link is bound to; closing the project revokes it.
+                     */
+                    project_id?: string;
+                    /** @description 999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets). */
+                    passcode?: string;
+                    sensitive?: boolean;
+                    max_views?: number;
+                    rate_limit_per_min?: number;
+                    /** @description Only effective when the admin setting also allows contacts (off by default). */
+                    allow_contacts?: boolean;
+                    /** @description Only effective when the admin setting also allows prices (off by default). */
+                    allow_prices?: boolean;
+                    /** @description Report run parameters for the snapshot (region_id, from, to, company_id, group_by). */
+                    report_params?: Record<string, never>;
                 };
             };
         };
@@ -156592,6 +156653,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /** @description Already revoked (conflict). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveDashboardShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardShareResolve"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            /** @description gone: the link expired or was revoked. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -156779,36 +156870,6 @@ export interface operations {
             };
             /** @description Rate limit per IP and token. */
             429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    resolveDashboardShare: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The envelope. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DashboardShareResolve"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-            /** @description gone: the link expired or was revoked. */
-            410: {
                 headers: {
                     [name: string]: unknown;
                 };

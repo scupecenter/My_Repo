@@ -893,7 +893,7 @@ COMMENT ON TABLE public.om_retention_releases IS '999737: retention (holdback) r
 CREATE TABLE IF NOT EXISTS public.om_cost_lines (
   id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id           uuid NOT NULL REFERENCES public.projects (id) ON DELETE RESTRICT,
-  fault_id             uuid REFERENCES public.om_faults (id) ON DELETE SET NULL,
+  fault_id             uuid, -- om_faults id (sibling carrier); existence validated in om_cost_line_create
   contractor_record_id uuid,
   custody_holder_id    uuid NOT NULL REFERENCES public.users (id) ON DELETE RESTRICT,
   cost_class           text NOT NULL CHECK (cost_class IN ('CAPEX','OPEX')),
@@ -948,6 +948,29 @@ BEGIN
       EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
     END IF;
   END LOOP;
+END $$;
+
+-- Shared O&M doors (also defined by the O&M core carriers; CREATE OR REPLACE
+-- keeps this carrier replayable on its own and identical when they merge).
+CREATE OR REPLACE FUNCTION public.om_require_actor() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om: signed-in actor required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_scope_check(
+  p_surface text, p_project uuid, p_contractor uuid, p_custody uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.om_require_actor();
+  IF p_surface NOT IN ('documents','exports','rules','audit','reports') THEN RETURN false; END IF;
+  IF p_project IS NULL OR NOT public.app_project_visible(p_project) THEN RETURN false; END IF;
+  IF p_custody IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_custody) THEN
+    RETURN false;
+  END IF;
+  RETURN true;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.om_fac_cfg() RETURNS jsonb
@@ -1072,7 +1095,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.om_fac_issue(p_fac uuid, p_waiver_reason text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.om_fac_require_enabled(); f public.om_fac_certificates%ROWTYPE;
+DECLARE cfg jsonb := public.om_fac_require_enabled(); f public.om_fac_certificates%ROWTYPE; crit_open boolean := false;
 BEGIN
   SELECT * INTO f FROM public.om_fac_certificates WHERE id = p_fac FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
@@ -1087,11 +1110,15 @@ BEGIN
       'The FAC creator cannot issue their own FAC.'));
   END IF;
   IF coalesce((cfg ->> 'require_zero_critical_snags')::boolean, true)
-     AND EXISTS (SELECT 1 FROM public.om_faults x WHERE x.project_id = f.project_id
-               AND (f.site_id IS NULL OR x.site_id = f.site_id)
-               AND x.severity = 'critical'
-               AND x.status IN ('reported','assigned','dispatched','in_progress')) THEN
-    PERFORM public.wf_err('open_snags', jsonb_build_object('detail', 'Open critical faults block FAC.'));
+     AND to_regclass('public.om_faults') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.om_faults x WHERE x.project_id = $1
+               AND ($2::uuid IS NULL OR x.site_id = $2)
+               AND x.severity = ''critical''
+               AND x.status IN (''reported'',''assigned'',''dispatched'',''in_progress''))'
+      INTO crit_open USING f.project_id, f.site_id;
+    IF crit_open THEN
+      PERFORM public.wf_err('open_snags', jsonb_build_object('detail', 'Open critical faults block FAC.'));
+    END IF;
   END IF;
   IF coalesce((cfg ->> 'require_dlp_end')::boolean, true)
      AND f.dlp_end IS NOT NULL AND f.dlp_end > current_date THEN
@@ -1105,20 +1132,21 @@ BEGIN
      SET status = 'issued', issued_by = public.app_actor(), issued_at = now(),
          waiver_reason = nullif(btrim(p_waiver_reason), ''), version = version + 1, updated_at = now()
    WHERE id = f.id RETURNING * INTO f;
-  IF f.site_id IS NOT NULL THEN
-    INSERT INTO public.custody_transfers
+  IF f.site_id IS NOT NULL AND to_regclass('public.custody_transfers') IS NOT NULL THEN
+    EXECUTE 'INSERT INTO public.custody_transfers
       (site_id, project_id, discipline, contract_owner, operational_custody,
        custody_kind, custody_phase, verification, entity_type, entity_id,
        entity_ref, from_holder, to_holder, from_kind, to_kind, trigger_type,
        decision, idempotency_key, reason, recorded_by)
-    VALUES (f.site_id, f.project_id, 'FULL_SITE', 'OM', 'OM',
-            'CONTRACT', 'OM', 'VERIFIED', 'om_fac_certificate', f.id::text,
-            f.contractor_record_id::text, 'contractor', 'operational_custody:OM',
-            'DELIVERY', 'OM', 'FAC', 'ACCEPT',
-            'om:fac:' || f.id::text,
-            'FAC issued: contract custody ends, operational custody (OM) begins.',
+    VALUES ($1, $2, ''FULL_SITE'', ''OM'', ''OM'',
+            ''CONTRACT'', ''OM'', ''VERIFIED'', ''om_fac_certificate'', $3,
+            $4, ''contractor'', ''operational_custody:OM'',
+            ''DELIVERY'', ''OM'', ''FAC'', ''ACCEPT'',
+            ''om:fac:'' || $3,
+            ''FAC issued: contract custody ends, operational custody (OM) begins.'',
             public.app_actor())
-    ON CONFLICT (idempotency_key) DO NOTHING;
+    ON CONFLICT (idempotency_key) DO NOTHING'
+    USING f.site_id, f.project_id, f.id::text, f.contractor_record_id::text;
   END IF;
   PERFORM public.log_audit_write('om_fac_issued', 'om_fac', f.id::text, NULL,
     jsonb_build_object('project_id', f.project_id, 'retention_total', f.retention_total), p_waiver_reason);
@@ -1212,11 +1240,14 @@ END $$;
 -- corrective_work_orders entry draft; everything else stays an O&M fault.
 CREATE OR REPLACE FUNCTION public.om_fault_warranty_route(p_fault uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE f public.om_faults%ROWTYPE; warranty boolean; cwo_id uuid;
+DECLARE f record; warranty boolean; cwo_id uuid;
 BEGIN
   PERFORM public.om_fac_require_enabled();
-  SELECT * INTO f FROM public.om_faults WHERE id = p_fault FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF to_regclass('public.om_faults') IS NULL THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'O&M faults are not installed in this deployment.'));
+  END IF;
+  EXECUTE 'SELECT * FROM public.om_faults WHERE id = $1 FOR UPDATE' INTO f USING p_fault;
+  IF f IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT public.om_scope_check('rules', f.project_id, f.contractor_record_id, f.custody_holder_id) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
   END IF;
@@ -1256,7 +1287,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.om_cost_line_create(p_input jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE c public.om_cost_lines%ROWTYPE;
+DECLARE c public.om_cost_lines%ROWTYPE; fault_ok boolean := false;
   proj uuid := nullif(p_input ->> 'project_id', '')::uuid;
   contractor uuid := nullif(p_input ->> 'contractor_record_id', '')::uuid;
   custody uuid := nullif(p_input ->> 'custody_holder_id', '')::uuid;
@@ -1267,6 +1298,16 @@ BEGIN
   END IF;
   IF NOT public.om_scope_check('audit', proj, contractor, custody) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
+  END IF;
+  IF nullif(p_input ->> 'fault_id', '') IS NOT NULL THEN
+    IF to_regclass('public.om_faults') IS NULL THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'O&M faults are not installed in this deployment.'));
+    END IF;
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.om_faults WHERE id = $1 AND project_id = $2)'
+      INTO fault_ok USING (p_input ->> 'fault_id')::uuid, proj;
+    IF NOT fault_ok THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'fault_id does not belong to project_id.'));
+    END IF;
   END IF;
   INSERT INTO public.om_cost_lines
     (project_id, fault_id, contractor_record_id, custody_holder_id, cost_class, description,
@@ -1344,7 +1385,7 @@ DO $$
 DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'om_fac_cfg()','om_fac_require_enabled()','om_fac_emit(text,jsonb,text)'] LOOP
+    'om_require_actor()','om_scope_check(text,uuid,uuid,uuid)','om_fac_cfg()','om_fac_require_enabled()','om_fac_emit(text,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
