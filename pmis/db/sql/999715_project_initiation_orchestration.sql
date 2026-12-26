@@ -516,7 +516,7 @@ BEGIN
          coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
            'dedupe_key', v_dedupe, 'can_execute', false,
            'readiness', public.project_orchestration_readiness(p_project)),
-         'Project orchestration event ' || p_event || ' (migration 999715).'
+         'Project orchestration event ' || p_event || ' (migration 999715/999997).'
    WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
                       WHERE action = 'project_orchestration_' || p_event
                         AND entity_id = p_project::text
@@ -665,9 +665,17 @@ CREATE TRIGGER stage_gate_decisions_orchestration_event
   AFTER INSERT ON public.pmo_stage_gate_decisions
   FOR EACH ROW EXECUTE FUNCTION public.project_orchestration_gate_event();
 
--- Guard: WBS dictionary on publish (folded #4451; the payment
--- pay/close guard half lives in survivor #4452, whose identical guard
--- definition in 999997 carries both).
+-- Guard: WBS dictionary on publish (folded #4451). Both migration
+-- orders converge on the wider guard: on a fresh database 999715 runs
+-- first (dictionary only, the payment columns/validator do not exist
+-- yet) and 999997 then replaces it with dictionary + pay/close; on an
+-- existing database where 999997 already applied, re-running 999715
+-- must never regress that wider guard, so the dictionary-only
+-- definition below is installed only while payment_milestone_validate
+-- is absent. The trigger is (re)bound either way.
+DO $guard_install$ BEGIN
+  IF to_regprocedure('public.payment_milestone_validate(uuid)') IS NULL THEN
+    EXECUTE $guard_def$
 CREATE OR REPLACE FUNCTION public.pmo_wbs_node_orchestration_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE st jsonb := public.project_orchestration_settings(); v jsonb;
@@ -685,6 +693,9 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+$guard_def$;
+  END IF;
+END $guard_install$;
 DROP TRIGGER IF EXISTS pmo_wbs_nodes_orchestration_guard ON public.pmo_wbs_nodes;
 CREATE TRIGGER pmo_wbs_nodes_orchestration_guard
   BEFORE INSERT OR UPDATE ON public.pmo_wbs_nodes

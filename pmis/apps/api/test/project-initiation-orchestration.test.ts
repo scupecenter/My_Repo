@@ -257,5 +257,43 @@ describe('project initiation orchestration (999715)', () => {
     const mig = readFileSync(join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8');
     expect(mig).not.toContain('integration_outbox_enqueue');
     expect(mig).toContain("'project-initiation:' || p_project::text");
+    // 999997 sorts after 999715 and redefines the same doors: its text
+    // must carry the identical automation-outbox definitions, never
+    // reintroduce the integration outbox on a fresh database.
+    const mig997 = readFileSync(join(root, 'db/sql/999997_payment_milestone_po_ipc.sql'), 'utf8');
+    expect(mig997).not.toContain('integration_outbox_enqueue');
+    expect(mig997).toContain("'project-initiation:' || p_project::text");
+  });
+
+  it('item 19: live final definitions use one automation outbox; re-running 999715 after 999997 never regresses the guard', async () => {
+    const defs = async () => {
+      const rows = (await db.query(
+        `SELECT p.proname, pg_get_functiondef(p.oid) AS def FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname IN
+           ('project_orchestration_emit', 'project_orchestration_readiness',
+            'pmo_wbs_node_orchestration_guard')`)).rows as { proname: string; def: string }[];
+      return Object.fromEntries(rows.map((r) => [r.proname, r.def]));
+    };
+    const check = (d: Record<string, string>) => {
+      expect(d.project_orchestration_emit).not.toContain('integration_outbox');
+      expect(d.project_orchestration_emit).toContain('automation_emit_event');
+      expect(d.project_orchestration_emit).toContain('project-initiation:');
+      expect(d.project_orchestration_readiness).toContain("'settings'");
+      // Wider guard: dictionary on publish AND pay/close prevention.
+      expect(d.pmo_wbs_node_orchestration_guard).toContain('wbs dictionary');
+      expect(d.pmo_wbs_node_orchestration_guard).toContain('payment_milestone_validate');
+    };
+    check(await defs());
+    // Existing-database order: 999997 already applied, 999715 re-runs.
+    await db.query('BEGIN');
+    try {
+      const root = join(__dirname, '..', '..', '..');
+      await db.query(readFileSync(
+        join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8'));
+      check(await defs());
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 });

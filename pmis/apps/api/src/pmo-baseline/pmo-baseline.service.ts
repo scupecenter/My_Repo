@@ -81,7 +81,7 @@ import {
   AI_PROCUREMENT_DEFAULTS, duplicateInvoices, threeWayMatch,
 } from "./ai-procurement-match.rules";
 import {
-  CAN_EXECUTE, ORCHESTRATION_DEFAULTS, orchestrationMissing,
+  CAN_EXECUTE, orchestrationMissing,
   type OrchestrationSettings,
 } from "./project-orchestration.rules";
 
@@ -148,7 +148,7 @@ export class PmoBaselineService extends DoorService {
       wbsDictionaryMissing: Number(checks.wbs_dictionary_missing ?? 0),
       stageGates: checks.stage_gates ?? {},
       steering: checks.steering === true,
-    }, settings.enabled ? settings : ORCHESTRATION_DEFAULTS);
+    }, settings);
     return {
       ...r,
       enabled: settings.enabled,
