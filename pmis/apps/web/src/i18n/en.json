@@ -19011,6 +19011,7 @@
     "slack_title_column": "Title column",
     "slack_body_column": "Body column",
     "api_token": "Jira API token",
+    "refresh_token": "Refresh token",
     "delete_connection": "Delete connection",
     "deleted": "Connection deleted.",
     "empty_runs": "No sync runs yet.",

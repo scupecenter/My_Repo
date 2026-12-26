@@ -19011,6 +19011,7 @@
     "slack_title_column": "عمود العنوان",
     "slack_body_column": "عمود النص",
     "api_token": "رمز API في Jira",
+    "refresh_token": "رمز التحديث",
     "delete_connection": "حذف الاتصال",
     "deleted": "حُذف الاتصال.",
     "empty_runs": "لا تشغيلات مزامنة بعد.",
