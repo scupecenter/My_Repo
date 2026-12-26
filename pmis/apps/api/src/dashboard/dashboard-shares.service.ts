@@ -34,6 +34,8 @@ const createBody = z
     rate_limit_per_min: z.number().int().min(1).max(600).optional(),
     allow_contacts: z.boolean().optional(),
     allow_prices: z.boolean().optional(),
+    audience: z.enum(['internal', 'customer', 'regulator']).optional(),
+    external_party_id: z.string().uuid().optional(),
     report_params: z
       .object({
         region_id: z.number().int().min(1).max(99).optional(),
@@ -58,6 +60,8 @@ const settingsBody = z
     passcode_required_sensitive: z.boolean(),
     rate_limit_per_min: z.number().int().min(1).max(600),
     expiry_warning_days: z.number().int().min(0).max(30),
+    customer_portal_enabled: z.boolean().optional(),
+    regulator_portal_enabled: z.boolean().optional(),
     reason: z.string().trim().min(3).max(1000),
   })
   .strict();
@@ -152,7 +156,9 @@ export class DashboardSharesService {
   async create(auth: AuthContext, raw: unknown): Promise<Json> {
     const b = parse(createBody, raw);
     const kind = b.target_kind ?? 'dashboard';
-    const isPublic = b.is_public === true;
+    const audience = b.audience ?? 'internal';
+    const isPortal = audience !== 'internal';
+    const isPublic = b.is_public === true || isPortal;
     // a share link is a link that is handed on: the admin lock "block public sharing" stops it
     await this.locks.assertSharingAllowed();
     const params: Record<string, string> = {};
@@ -165,8 +171,8 @@ export class DashboardSharesService {
       throw problems.validation([{ path: '/params', code: 'required', message: 'The dashboard query parameters are required.' }]);
 
     const cfg = isPublic ? await this.settings() : null;
-    const allowContacts = b.allow_contacts === true && cfg?.allow_contacts === true;
-    const allowPrices = b.allow_prices === true && cfg?.allow_prices === true;
+    const allowContacts = !isPortal && b.allow_contacts === true && cfg?.allow_contacts === true;
+    const allowPrices = !isPortal && b.allow_prices === true && cfg?.allow_prices === true;
     const sensitive =
       b.sensitive === true || allowPrices || (kind === 'board_pack') || (kind === 'report' && SENSITIVE_REPORTS.has(b.target_id ?? ''));
 
@@ -179,6 +185,14 @@ export class DashboardSharesService {
       const allowed = Array.isArray(cfg?.allowed_targets) ? (cfg.allowed_targets as unknown[]) : [];
       if (!allowed.includes(kind))
         throw problems.forbidden('action_forbidden', 'This target kind is not allowed for public share links by an admin.');
+      if (isPortal) {
+        if (cfg?.[`${audience}_portal_enabled`] !== true)
+          throw problems.forbidden('action_forbidden', `The ${audience} portal is switched off (Settings > Dashboard > Share links).`);
+        if (!b.project_id || !b.external_party_id)
+          throw problems.validation([{ path: '/project_id', code: 'required', message: 'A portal link binds one project and one external party.' }]);
+        if (!b.passcode)
+          throw problems.validation([{ path: '/passcode', code: 'required', message: 'A portal link requires a passcode.' }]);
+      }
       if (sensitive && cfg?.passcode_required_sensitive !== false && !b.passcode)
         throw problems.validation([{ path: '/passcode', code: 'required', message: 'A sensitive public target requires a passcode.' }]);
     }
@@ -221,6 +235,8 @@ export class DashboardSharesService {
       rate_limit_per_min: b.rate_limit_per_min ?? null,
       allow_contacts: allowContacts,
       allow_prices: allowPrices,
+      audience,
+      external_party_id: b.external_party_id ?? null,
     };
     const r = await this.door(
       Prisma.sql`SELECT dashboard_share_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`,
