@@ -71,6 +71,9 @@ describe("programs core and security (999770)", () => {
     expect((await admin.api.call("post", `/pmo-features/programmes/${progB.id}/projects`,
       { reason: REASON, project_id: projectB })).status).toBe(200);
     // projectDirect stays standalone under the Portfolio: no link row.
+    const directLinks = await db.query(
+      "SELECT count(*)::int AS n FROM pmo_programme_projects WHERE project_id = $1", [projectDirect]);
+    expect(directLinks.rows[0].n).toBe(0);
 
     // Positions exist once in the roles engine, least privilege.
     const roles = await db.query(
@@ -175,7 +178,7 @@ describe("programs core and security (999770)", () => {
 
     // Benefits: one benefit, one program; the second attach is refused.
     await db.query("SELECT pg_advisory_lock(770101)");
-    let benefitId = "";
+    let benefitId: string;
     try {
       const bt = await team(app, db, "benefits_realization", "benefits_realization", 2);
       const code = `BEN-PRG-${suffix}`;

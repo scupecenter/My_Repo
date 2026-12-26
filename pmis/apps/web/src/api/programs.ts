@@ -11,7 +11,7 @@ export interface Program {
   planned_start: string | null; planned_end: string | null;
   project_count: number; my_role: string | null; row_version: number;
 }
-export interface ProgramCreate {
+interface ProgramCreate {
   reason: string; portfolio_id: string; code: string; name_ar?: string; name_en: string;
   status?: Program['status'];
 }

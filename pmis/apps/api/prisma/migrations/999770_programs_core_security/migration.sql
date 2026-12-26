@@ -881,10 +881,10 @@ BEGIN
     hit := hit + 1;
     IF position('''pmo_programme_assignments''' IN def) > 0 THEN
       found := true;
-    ELSIF position('''baseline_entries''' IN def) > 0 THEN
+    ELSIF position('''pmo_scenarios'', ''pmo_programme_projects'', ''pmo_dependency_impacts''' IN def) > 0 THEN
       found := true;
-      EXECUTE replace(def, '''baseline_entries''',
-        '''pmo_programme_assignments'', ''pmo_programme_benefits'', ''baseline_entries''');
+      EXECUTE replace(def, '''pmo_scenarios'', ''pmo_programme_projects'', ''pmo_dependency_impacts''',
+        '''pmo_scenarios'', ''pmo_programme_assignments'', ''pmo_programme_benefits'', ''pmo_programme_projects'', ''pmo_dependency_impacts''');
     END IF;
   END LOOP;
   IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
