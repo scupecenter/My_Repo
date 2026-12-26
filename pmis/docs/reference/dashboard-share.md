@@ -46,14 +46,17 @@ stops every public link immediately with `403`.
 - Targets: `target_kind` is `dashboard`, `report`, `report_pack` or `board_pack`, bound by `target_id` and
   optional `project_id`. Only kinds an admin allowed can be created public; report targets are off until enabled.
 - A public link serves only the snapshot stored at creation, taken under the creator's own grants and scrubbed
-  by a strict allowlist: prices, costs, custody, margins, staff and contact details are dropped unless the
-  admin setting **and** the link both allow that category. No internal numbers, files or addresses ride a
-  snapshot without that explicit allowance. Read-only: no edit, search, internal navigation or AI/Ask. An
-  interactive contractor uses the External Portal, never a public link.
+  by a strict allowlist (999688): only enumerated dashboard/report keys and declared report columns survive —
+  an unknown key is dropped however harmless it looks. Prices, costs, custody, margins, staff and contact
+  details are dropped unless the admin setting **and** the link both allow that category. No internal numbers,
+  files or addresses ride a snapshot without that explicit allowance. Read-only: no edit, search, internal
+  navigation or AI/Ask. An interactive contractor uses the External Portal, never a public link.
 - Token: 256-bit random, shown once; only its SHA-256 hash is stored or audited, and share paths are masked
   in logs. `expires_at` is mandatory (no link without expiry; public life is capped by `max_ttl_days`).
-  `revoked_at`, optional `passcode_hash` (scrypt; required for sensitive targets), `max_views`/`view_count`
-  and a per-IP+token rate limit apply. FORCE RLS is on; the app role reads a row only by exact token hash.
+  `revoked_at`, optional `passcode_hash` (scrypt; required for sensitive targets; a new passcode is at least
+  12 characters mixing two kinds, 999688 — passcodes set earlier still open their link), `max_views`/`view_count`
+  and a rate limit apply: a composite link+IP window plus a whole-link window (10x the per-IP limit), so
+  rotating IP cannot reset it (999688). FORCE RLS is on; the app role reads a row only by exact token hash.
 - Revocation is automatic when the bound project closes or is deleted, the report pack is removed, or the
   creator is deactivated / loses dashboard view (triggers plus the hourly notification-policy tick, which
   also warns the creator before expiry and stamps expired links; no parallel cron).
