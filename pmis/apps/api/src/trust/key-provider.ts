@@ -35,6 +35,8 @@ export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings 
 export interface ExternalSigner {
   /** Sign inside the provider; implementations must never return or accept private key material. */
   sign(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; message: Buffer }): Promise<Buffer>;
+  /** Verify inside the provider (old artefacts after rotation); absent means verification fails closed. */
+  verify?(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; message: Buffer; signature: Buffer }): Promise<boolean>;
 }
 export class KeyProviderUnavailable extends Error {}
 export async function signWithProvider(
@@ -58,9 +60,37 @@ export async function signWithProvider(
 }
 
 /**
+ * Verify a signature for one purpose. An externally configured purpose always
+ * verifies inside the provider (even after the imposed switch is turned off,
+ * so artefacts issued while it was imposed keep verifying through the
+ * rotation overlap); a missing provider, key id, endpoint or verify door is
+ * fail-closed and never falls back to a local check that cannot match.
+ */
+export async function verifyWithProvider(
+  cfg: KeyProviderSettings, purpose: string, message: Buffer, signature: Buffer,
+  deps: { localVerify: (message: Buffer, signature: Buffer) => boolean; external?: ExternalSigner; keyVersion?: number },
+): Promise<{ valid: boolean; provider: KeyProviderKind; key_version: number | null }> {
+  const choice = cfg.by_purpose[purpose];
+  const provider = choice?.provider ?? 'local';
+  if (provider === 'local') {
+    if (cfg.imposed) throw new KeyProviderUnavailable(`A key provider is imposed but purpose ${purpose} is set to local.`);
+    return { valid: deps.localVerify(message, signature), provider: 'local', key_version: choice?.key_version ?? null };
+  }
+  if (!choice?.key_id || !choice?.endpoint) throw new KeyProviderUnavailable(`Key provider for ${purpose} needs key_id and endpoint.`);
+  if (!deps.external?.verify) throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} is not connected; verification stops.`);
+  const keyVersion = deps.keyVersion ?? choice.key_version;
+  try {
+    const valid = await deps.external.verify({ provider, keyId: choice.key_id, endpoint: choice.endpoint, keyVersion, message, signature });
+    return { valid: valid === true, provider, key_version: keyVersion ?? null };
+  } catch {
+    throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; verification stops without local fallback.`);
+  }
+}
+
+/**
  * The production external signer: the admin-entered endpoint is resolved once through the
  * platform SSRF guard and the request connects only to those validated public addresses
- * (resolveWebhookUrl + requestPinnedHttpsBody from integrations/pinned-https, injected
+ * (resolveWebhookUrl + requestPinnedHttpsBody from integrations/outbound.service, injected
  * here so this module stays pure). Redirects are never followed, a private/metadata address
  * is refused before any secret is sent, and a provider that cannot answer fails closed.
  */
@@ -69,19 +99,44 @@ export interface PinnedTransport {
   request(target: unknown, opts: { method: string; headers: Record<string, string>; body: string; timeoutMs: number; maxResponseBytes: number }): Promise<{ status: number; body: Buffer }>;
 }
 export function pinnedExternalSigner(transport: PinnedTransport, secret?: string | null): ExternalSigner {
+  // One bounded retry on a transient transport failure or 502/503/504 only:
+  // signing the same message again is idempotent (no provider state is
+  // created by the contract), while an SSRF refusal, a 4xx answer or a
+  // malformed signature is never retried and stays fail-closed.
+  async function call(endpoint: string, payload: Record<string, unknown>): Promise<{ status: number; body: Buffer }> {
+    const resolved = await transport.resolve(endpoint);
+    if ('error' in resolved) throw new KeyProviderUnavailable('Key provider endpoint refused by the outbound guard.');
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const res = await transport.request(resolved.target, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
+          body: JSON.stringify(payload),
+          timeoutMs: 15000,
+          maxResponseBytes: 65536,
+        });
+        if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt === 0) continue;
+        return res;
+      } catch (e) {
+        lastError = e;
+        if (attempt === 1) throw e;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new KeyProviderUnavailable('Key provider is unreachable.');
+  }
+  const parse = (res: { body: Buffer }): Record<string, unknown> | null => {
+    try {
+      const v = JSON.parse(res.body.toString('utf8')) as unknown;
+      return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null;
+    } catch { return null; }
+  };
   return {
     async sign({ provider, keyId, endpoint, keyVersion, message }) {
-      const resolved = await transport.resolve(endpoint);
-      if ('error' in resolved) throw new KeyProviderUnavailable('Key provider endpoint refused by the outbound guard.');
-      const res = await transport.request(resolved.target, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
-        body: JSON.stringify({ provider, key_id: keyId, ...(keyVersion ? { key_version: keyVersion } : {}), message_b64: message.toString('base64') }),
-        timeoutMs: 15000,
-        maxResponseBytes: 65536,
-      });
+      const res = await call(endpoint, { action: 'sign', provider, key_id: keyId,
+        ...(keyVersion ? { key_version: keyVersion } : {}), message_b64: message.toString('base64') });
       if (res.status < 200 || res.status >= 300) throw new KeyProviderUnavailable(`Key provider answered ${res.status}.`);
-      const body = (() => { try { return JSON.parse(res.body.toString('utf8')) as { signature_b64?: unknown }; } catch { return null; } })();
+      const body = parse(res);
       if (!body || typeof body.signature_b64 !== 'string'
           || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.signature_b64) || body.signature_b64.length % 4 !== 0) {
         throw new KeyProviderUnavailable('Key provider answered without a valid signature.');
@@ -89,6 +144,17 @@ export function pinnedExternalSigner(transport: PinnedTransport, secret?: string
       const signature = Buffer.from(body.signature_b64, 'base64');
       if (signature.length === 0) throw new KeyProviderUnavailable('Key provider answered without a valid signature.');
       return signature;
+    },
+    async verify({ provider, keyId, endpoint, keyVersion, message, signature }) {
+      const res = await call(endpoint, { action: 'verify', provider, key_id: keyId,
+        ...(keyVersion ? { key_version: keyVersion } : {}),
+        message_b64: message.toString('base64'), signature_b64: signature.toString('base64') });
+      if (res.status < 200 || res.status >= 300) throw new KeyProviderUnavailable(`Key provider answered ${res.status}.`);
+      const body = parse(res);
+      if (!body || typeof body.valid !== 'boolean') {
+        throw new KeyProviderUnavailable('Key provider answered without a valid verdict.');
+      }
+      return body.valid;
     },
   };
 }

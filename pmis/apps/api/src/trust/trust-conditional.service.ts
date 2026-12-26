@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -6,10 +6,11 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
-import { keyAlerts, normalizeRotationSettings, type KeyRecord } from './key-rotation';
-import { normalizeKeyProviderSettings, pinnedExternalSigner, type KeyProviderSettings } from './key-provider';
+import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, type KeyPurpose, type KeyRecord } from './key-rotation';
+import { KeyProviderUnavailable, normalizeKeyProviderSettings, pinnedExternalSigner, signWithProvider, verifyWithProvider, type KeyProviderSettings } from './key-provider';
+import { configurePurposeSigningDoor, type RoutedSignature } from './signing-consumer';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
-import { issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
+import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
@@ -20,9 +21,84 @@ import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret,
  * never private material.
  */
 @Injectable()
-export class TrustConditionalService {
+export class TrustConditionalService implements OnModuleInit {
   private readonly svcQuota = new QuotaWindow();
   constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  /** Register the routed signing door so consumers outside this slice reach the imposed provider. */
+  onModuleInit() {
+    configurePurposeSigningDoor({
+      sign: (purpose, message, localSign) => this.signForPurpose(purpose, message, localSign),
+      verify: (purpose, message, signature, keyVersion, localVerify) =>
+        this.verifyForPurpose(purpose, message, signature, keyVersion, localVerify),
+    });
+  }
+
+  private externalSigner(secret: string | null) {
+    return pinnedExternalSigner(
+      { resolve: resolveWebhookUrl, request: (target, opts) => requestPinnedHttpsBody(target as never, opts) }, secret);
+  }
+
+  /**
+   * Registry guard: when the purpose has registered keys, signing needs an
+   * active key that may sign new artefacts and verification needs a key of
+   * that key_version still inside its verify overlap (never compromised).
+   * With no registered key the settings alone govern, so imposing a provider
+   * before registering a key still signs through the provider, fail-closed.
+   */
+  private async registryGuard(purpose: KeyPurpose, mode: 'sign' | 'verify', keyVersion: number | null) {
+    const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
+      SELECT purpose, kid, key_version, status, created_at, expires_at, verify_until
+      FROM trust_keys WHERE purpose = ${purpose}`).catch(() => [] as KeyRecord[]);
+    if (keys.length === 0) return null;
+    const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
+    if (mode === 'sign') {
+      const active = keys.find((k) => k.status === 'active' && maySignNew(k, rotation));
+      if (!active) throw new KeyProviderUnavailable(`No active key may sign new artefacts for ${purpose}; signing stops.`);
+      return active;
+    }
+    const match = keys.find((k) => (keyVersion === null || (k.key_version ?? 1) === keyVersion) && mayVerifyOld(k));
+    if (!match) throw new KeyProviderUnavailable(`No key inside its verify overlap for ${purpose}; verification stops.`);
+    return match;
+  }
+
+  /** Routed consumer signing (item 11): imposed provider or fail-closed, local only when not imposed. */
+  async signForPurpose(purpose: KeyPurpose, message: Buffer,
+    localSign: () => { signature: Buffer; kid: string }): Promise<RoutedSignature> {
+    const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const choice = cfg.by_purpose[purpose];
+    if (!cfg.imposed || !choice || choice.provider === 'local') {
+      if (cfg.imposed) {
+        // signWithProvider throws the fail-closed verdict for a local purpose.
+        await signWithProvider(cfg, purpose, message, { localSign: () => localSign().signature });
+      }
+      const local = localSign();
+      return { signature: local.signature, provider: 'local', key_version: null, kid: local.kid };
+    }
+    const active = await this.registryGuard(purpose, 'sign', choice.key_version ?? null);
+    const secret = await this.readSecret('key_provider');
+    const r = await signWithProvider(cfg, purpose, message, {
+      localSign: () => { throw new KeyProviderUnavailable('Local fallback is refused while a key provider is imposed.'); },
+      external: this.externalSigner(secret),
+    });
+    return { signature: r.signature, provider: r.provider,
+      key_version: r.key_version ?? active?.key_version ?? null, kid: active?.kid ?? choice.key_id ?? null };
+  }
+
+  /** Routed consumer verification of a provider-issued artefact, inside the rotation overlap. */
+  async verifyForPurpose(purpose: KeyPurpose, message: Buffer, signature: Buffer, keyVersion: number | null,
+    localVerify: (message: Buffer, signature: Buffer) => boolean) {
+    const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const choice = cfg.by_purpose[purpose];
+    if (!choice || choice.provider === 'local') {
+      throw new KeyProviderUnavailable(`Purpose ${purpose} has no external key provider configured; verification stops.`);
+    }
+    await this.registryGuard(purpose, 'verify', keyVersion);
+    const secret = await this.readSecret('key_provider');
+    return verifyWithProvider(cfg, purpose, message, signature, {
+      localVerify, external: this.externalSigner(secret), keyVersion: keyVersion ?? undefined,
+    });
+  }
 
   /** Every trust write is a System Admin act (activation audit): a signed-in user alone never registers, revokes or reconfigures trust. */
   private requireAdmin(auth: AuthContext) {
@@ -115,6 +191,24 @@ export class TrustConditionalService {
     const cfg = normalizeVcSettings(await this.setting('trust.verifiable_credential'));
     if (!cfg.external_consumer_enabled) throw problems.badRequest('Verifiable credentials are off; test first, then activate in Settings.');
     if (!cfg.issuer_did) throw problems.badRequest('Verifiable credentials need an issuer DID in Settings first.');
+    // Routed consumer (item 11, purpose qr_label): an imposed provider signs
+    // inside the HSM/KMS and the sealed local key is not even read; a
+    // provider failure refuses the issue instead of falling back to local.
+    const providerCfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const choice = providerCfg.by_purpose.qr_label;
+    if (providerCfg.imposed && choice && choice.provider !== 'local') {
+      const { body, message } = credentialBody(cfg, { ...b, jti: randomUUID() });
+      const r = await this.signForPurpose('qr_label', message, () => {
+        throw new KeyProviderUnavailable('Local fallback is refused while a key provider is imposed.');
+      }).catch(() => { throw problems.badRequest('The imposed key provider could not sign; the credential was not issued (fail-closed).'); });
+      const credential: Credential = { ...body, signature: r.signature.toString('base64url'),
+        provider: choice.provider, ...(r.key_version ? { key_version: r.key_version } : {}),
+        ...(r.kid ? { kid: r.kid } : {}) };
+      return { credential, qr_payload: JSON.stringify(credential) };
+    }
+    if (providerCfg.imposed) {
+      throw problems.badRequest('A key provider is imposed but purpose qr_label is set to local; the credential was not issued (fail-closed).');
+    }
     const keyPem = await this.readSecret('verifiable_credential');
     if (!keyPem) throw problems.badRequest('No VC signing key is stored; enter or generate one in Settings first.');
     const credential = issueCredential(cfg, keyPem, { ...b, jti: randomUUID() });
@@ -123,6 +217,22 @@ export class TrustConditionalService {
   /** Verify a presented VC against the stored key's public half (server proof). */
   async verifyVc(raw: unknown) {
     const b = parse(z.object({ credential: z.record(z.string(), z.unknown()) }).strict(), raw);
+    const presented = b.credential as unknown as Credential;
+    if (presented.provider) {
+      // Provider-issued credential: verify inside the provider at the
+      // signing key_version, through the rotation overlap, fail-closed.
+      let signature: Buffer;
+      try { signature = Buffer.from(String(presented.signature ?? ''), 'base64url'); }
+      catch { return { integrity: 'invalid' as const, revocation_fresh: false as const, status_path: presented.status_path }; }
+      if (signature.length === 0) {
+        return { integrity: 'invalid' as const, revocation_fresh: false as const, status_path: presented.status_path };
+      }
+      const verdict = await this.verifyForPurpose('qr_label', credentialMessage(presented), signature,
+        typeof presented.key_version === 'number' ? presented.key_version : null, () => false)
+        .catch(() => { throw problems.badRequest('The key provider could not verify; verification stops (fail-closed).'); });
+      return { integrity: verdict.valid ? 'valid' as const : 'invalid' as const,
+        revocation_fresh: false as const, status_path: presented.status_path };
+    }
     const keyPem = await this.readSecret('verifiable_credential');
     if (!keyPem) throw problems.badRequest('No VC signing key is stored.');
     const publicPem = createPublicKey(createPrivateKey(keyPem)).export({ type: 'spki', format: 'pem' }) as string;
@@ -156,8 +266,7 @@ export class TrustConditionalService {
     const choice = cfg.by_purpose[purpose];
     if (!choice || choice.provider === 'local') throw problems.badRequest(`Purpose ${purpose} has no external key provider configured to test.`);
     if (!choice.key_id || !choice.endpoint) throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be tested.`);
-    const signer = pinnedExternalSigner(
-      { resolve: resolveWebhookUrl, request: (target, opts) => requestPinnedHttpsBody(target as never, opts) }, secret);
+    const signer = this.externalSigner(secret);
     try {
       const signature = await signer.sign({ provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
         keyVersion: choice.key_version,

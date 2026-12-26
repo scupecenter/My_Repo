@@ -23,18 +23,34 @@ const canonical = (v: unknown): string => {
   const o = v as Record<string, unknown>;
   return `{${Object.keys(o).sort().filter((k) => o[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`;
 };
-export interface Credential { v: 1; issuer: string; subject: { family: string; ref: string; code: string }; jti: string; iat: number; status_path: string; signature: string }
+export interface Credential { v: 1; issuer: string; subject: { family: string; ref: string; code: string }; jti: string; iat: number; status_path: string; signature: string;
+  /** Set only when an imposed HSM/KMS/PKCS#11 provider signed (purpose qr_label): the key version
+   *  that signed, so verification routes back inside the provider through the rotation overlap. */
+  provider?: 'hsm' | 'kms' | 'pkcs11'; key_version?: number; kid?: string }
+/** The exact canonical bytes a credential signature covers, for local and provider signing alike. */
+export function credentialBody(cfg: VcSettings, input: { family: string; ref: string; code: string; jti: string }): { body: Omit<Credential, 'signature'>; message: Buffer } {
+  const body = { v: 1 as const, issuer: cfg.issuer_did, subject: { family: input.family, ref: input.ref, code: input.code },
+    jti: input.jti, iat: Math.floor(Date.now() / 1000), status_path: cfg.status_path };
+  return { body, message: Buffer.from(canonical(body), 'utf8') };
+}
+/** Provider metadata selects the verify key only; tampering with it can only
+ *  turn a verdict invalid (the provider checks the signature under the
+ *  selected key version), never forge a valid one. */
+export function credentialMessage(cred: Credential): Buffer {
+  const { signature: _signature, provider: _provider, key_version: _keyVersion, kid: _kid, ...body } = cred;
+  return Buffer.from(canonical(body), 'utf8');
+}
 export function issueCredential(cfg: VcSettings, privateKeyPem: string, input: { family: string; ref: string; code: string; jti: string }): Credential {
   if (!cfg.external_consumer_enabled) throw new Error('Verifiable credentials are off: no external consumer is configured.');
   if (!cfg.issuer_did) throw new Error('Verifiable credentials need an issuer DID in settings.');
-  const body = { v: 1 as const, issuer: cfg.issuer_did, subject: { family: input.family, ref: input.ref, code: input.code }, jti: input.jti, iat: Math.floor(Date.now() / 1000), status_path: cfg.status_path };
-  const signature = sign(null, Buffer.from(canonical(body), 'utf8'), createPrivateKey(privateKeyPem)).toString('base64url');
+  const { body, message } = credentialBody(cfg, input);
+  const signature = sign(null, message, createPrivateKey(privateKeyPem)).toString('base64url');
   return { ...body, signature };
 }
 export function verifyCredential(cred: Credential, publicKeyPem: string): { integrity: 'valid' | 'invalid'; revocation_fresh: false; status_path: string } {
-  const { signature, ...body } = cred;
+  const { signature } = cred;
   const ok = ((): boolean => {
-    try { return verify(null, Buffer.from(canonical(body), 'utf8'), createPublicKey(publicKeyPem), Buffer.from(signature, 'base64url')); }
+    try { return verify(null, credentialMessage(cred), createPublicKey(publicKeyPem), Buffer.from(signature, 'base64url')); }
     catch { return false; }
   })();
   return { integrity: ok ? 'valid' : 'invalid', revocation_fresh: false, status_path: cred.status_path };

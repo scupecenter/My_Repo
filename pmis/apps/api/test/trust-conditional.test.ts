@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
-import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
+import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, verifyWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
+import { configurePurposeSigningDoor, signForPurpose, verifyForPurpose } from '../src/trust/signing-consumer';
+import { signTemplateIdentityRouted, verifyTemplateIdentity, verifyTemplateIdentityRouted, type TemplateIdentity } from '../src/imports/excel-identity';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
 import { checkSvcClient, checkVerifiedSvcClient, IdempotencyStore, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, secretMatches, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
@@ -341,5 +343,110 @@ describe('KMS/HSM completion (item 11): key_version rotation, fail-closed, zero 
     expect(screen).toContain('trust-key-rotate');
     expect(screen).toContain('trust-provider-key-version-');
     expect(screen).toContain('type="password"');
+  });
+});
+
+describe('KMS/HSM consumer wiring (item 11): routed signing outside the trust slice', () => {
+  it('verifyWithProvider verifies inside the provider at the signing key_version and fails closed without one', async () => {
+    const cfg = normalizeKeyProviderSettings({ imposed: false, by_purpose: {
+      excel_template: { provider: 'kms', key_id: 'k1', endpoint: 'https://kms.example', key_version: 3 } } });
+    let localCalls = 0;
+    const localVerify = () => { localCalls += 1; return true; };
+    await expect(verifyWithProvider(cfg, 'excel_template', Buffer.from('m'), Buffer.from('sig'),
+      { localVerify })).rejects.toBeInstanceOf(KeyProviderUnavailable);
+    const seen: number[] = [];
+    await expect(verifyWithProvider(cfg, 'excel_template', Buffer.from('m'), Buffer.from('sig'), {
+      localVerify, keyVersion: 2,
+      external: { sign: async () => Buffer.from('x'),
+        verify: async (input) => { seen.push(input.keyVersion ?? 0); return true; } },
+    })).resolves.toMatchObject({ valid: true, provider: 'kms', key_version: 2 });
+    expect(seen).toEqual([2]);
+    expect(localCalls).toBe(0);
+  });
+
+  it('pinned signer verifies through the guarded transport and retries one transient failure only', async () => {
+    let calls = 0;
+    const signer = pinnedExternalSigner({
+      resolve: async () => ({ target: {} }),
+      request: async (_t, opts) => {
+        calls += 1;
+        if (calls === 1) return { status: 503, body: Buffer.from('{}') };
+        const body = JSON.parse(opts.body) as Record<string, unknown>;
+        expect(body).toMatchObject({ action: 'verify', provider: 'hsm', key_id: 'h1', key_version: 5 });
+        return { status: 200, body: Buffer.from(JSON.stringify({ valid: true })) };
+      },
+    }, 'provider-secret-value');
+    await expect(signer.verify!({ provider: 'hsm', keyId: 'h1', endpoint: 'https://hsm.example',
+      keyVersion: 5, message: Buffer.from('m'), signature: Buffer.from('sig') })).resolves.toBe(true);
+    expect(calls).toBe(2);
+    let refused = 0;
+    const guarded = pinnedExternalSigner({
+      resolve: async () => ({ error: 'address not allowed' }),
+      request: async () => { refused += 1; return { status: 200, body: Buffer.from('{}') }; },
+    }, 'provider-secret-value');
+    await expect(guarded.verify!({ provider: 'hsm', keyId: 'h1', endpoint: 'https://169.254.169.254',
+      message: Buffer.from('m'), signature: Buffer.from('sig') })).rejects.toBeInstanceOf(KeyProviderUnavailable);
+    expect(refused).toBe(0);
+  });
+
+  it('excel template identity signs v2 through the routed door and verifies only through it', async () => {
+    const id: TemplateIdentity = { template_id: 'TPL-X', version: 1, kind: 'register', project_scope: 'sites',
+      source: 'template_engine', header_checksum: 'abc', field_set_hash: '', sheets: ['Data', '_tpl'],
+      issued_by: 'u1', issued_at: '2026-01-01T00:00:00Z', prefilled: false };
+    const base: [string, string][] = [['template_id', 'TPL-X'], ['version', '1'], ['kind', 'register'],
+      ['header_checksum', 'abc'], ['field_set_hash', ''], ['issued_by', 'u1'],
+      ['issued_at', '2026-01-01T00:00:00Z'], ['prefilled', 'no']];
+    try {
+      configurePurposeSigningDoor({
+        sign: async (purpose, message, localSign) => {
+          expect(purpose).toBe('excel_template');
+          void localSign;
+          return { signature: Buffer.from(`kms:${message.toString('utf8')}`), provider: 'kms', key_version: 4, kid: 'kms-key-4' };
+        },
+        verify: async (purpose, message, signature, keyVersion) => {
+          expect(purpose).toBe('excel_template');
+          expect(keyVersion).toBe(4);
+          return { valid: signature.equals(Buffer.from(`kms:${message.toString('utf8')}`)), provider: 'kms', key_version: 4 };
+        },
+      });
+      const rows = await signTemplateIdentityRouted(id);
+      const kv = new Map([...base, ...rows]);
+      expect(kv.get('identity_signature')).toMatch(/^v2\.kms-key-4\.4\./);
+      expect(kv.get('identity_provider')).toBe('kms');
+      // The sync door never accepts a provider signature on local evidence.
+      expect(verifyTemplateIdentity(kv, id.sheets).status).toBe('invalid');
+      await expect(verifyTemplateIdentityRouted(kv, id.sheets)).resolves.toMatchObject({ status: 'valid' });
+      const tampered = new Map(kv); tampered.set('header_checksum', 'evil');
+      await expect(verifyTemplateIdentityRouted(tampered, id.sheets)).resolves.toMatchObject({ status: 'invalid' });
+      const extraSheet = await verifyTemplateIdentityRouted(kv, [...id.sheets, 'Extra']);
+      expect(extraSheet.status).toBe('invalid');
+    } finally {
+      configurePurposeSigningDoor(null);
+    }
+    // No door registered: a provider artefact fails closed, local signing is unchanged.
+    await expect(verifyForPurpose('excel_template', Buffer.from('m'), Buffer.from('sig'), 4, () => true))
+      .rejects.toBeInstanceOf(KeyProviderUnavailable);
+    await expect(signForPurpose('excel_template', Buffer.from('m'),
+      () => ({ signature: Buffer.from('local'), kid: 'k' }))).resolves.toMatchObject({ provider: 'local' });
+  });
+
+  it('the production consumers and the trust service are wired to the routed door', () => {
+    const svc = readFileSync(join(__dirname, '../src/trust/trust-conditional.service.ts'), 'utf8');
+    expect(svc).toContain('onModuleInit()');
+    expect(svc).toContain('configurePurposeSigningDoor');
+    expect(svc).toContain("from '../integrations/pinned-https'");
+    expect(svc).toContain("this.signForPurpose('qr_label'");
+    expect(svc).toContain("this.verifyForPurpose('qr_label'");
+    expect(svc).toContain('key_version: z.number().int().min(1).max(1000000).optional()');
+    for (const [file, needle] of [
+      ['../src/templates/templates.service.ts', 'signTemplateIdentityRouted'],
+      ['../src/staff-registry/staff-registry.service.ts', 'signTemplateIdentityRouted'],
+      ['../src/staff-registry/staff-registry.service.ts', 'verifyTemplateIdentityRouted'],
+      ['../src/imports/import-runner.ts', 'verifyTemplateIdentityRouted'],
+      ['../src/registers/structure-proposals.service.ts', 'verifyTemplateIdentityRouted'],
+      ['../src/templates/import.service.ts', 'verifyTemplateIdentityRouted'],
+    ] as const) {
+      expect(readFileSync(join(__dirname, file), 'utf8'), file).toContain(needle);
+    }
   });
 });

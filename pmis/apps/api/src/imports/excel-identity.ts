@@ -1,6 +1,7 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { readEnvWithFallback } from '../common/env-fallback';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
+import { signForPurpose, verifyForPurpose } from '../trust/signing-consumer';
 
 /**
  * Cryptographic template identity (item 4, Ahmed 2026-12-16). The hidden `_tpl` sheet used to carry a
@@ -132,6 +133,34 @@ export function signTemplateIdentity(id: TemplateIdentity): [string, string][] {
   ];
 }
 
+/**
+ * Routed issuance (item 11, purpose excel_template): when an HSM/KMS/PKCS#11
+ * provider is imposed the identity is signed inside the provider and carries
+ * a v2 signature naming the signing key_version; otherwise the local v1
+ * HMAC above is issued exactly as before. A provider failure refuses the
+ * template download instead of silently signing locally (fail-closed).
+ */
+export async function signTemplateIdentityRouted(id: TemplateIdentity): Promise<[string, string][]> {
+  const canonical = canonicalIdentity(id);
+  const r = await signForPurpose('excel_template', Buffer.from(canonical, 'utf8'), () => {
+    const { id: kid, key } = signingKey();
+    return { signature: createHmac('sha256', key).update(canonical, 'utf8').digest(), kid };
+  });
+  if (r.provider === 'local') return signTemplateIdentity(id);
+  const kid = (r.kid ?? 'provider').replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 128);
+  const version = r.key_version ?? 1;
+  return [
+    ['identity_source', id.source],
+    ['identity_project_scope', id.project_scope],
+    ['identity_sheets', id.sheets.join('|')],
+    ['identity_parts', (id.parts ?? []).join('|')],
+    ['identity_key_id', kid],
+    ['identity_key_version', String(version)],
+    ['identity_provider', r.provider],
+    ['identity_signature', `v2.${kid}.${version}.${r.signature.toString('base64url')}`],
+  ];
+}
+
 /** Rebuilds the claimed identity from the hidden sheet rows an upload carries. */
 function identityFromKv(kv: Map<string, string>): TemplateIdentity | null {
   const templateId = kv.get('template_id') ?? '';
@@ -176,6 +205,11 @@ export function verifyTemplateIdentity(
   }
   const claimed = identityFromKv(kv);
   const parts = signature.split('.');
+  if (parts[0] === 'v2') {
+    // Provider-issued identity: only the routed async verifier can check it
+    // inside the provider; the sync door never accepts it on local evidence.
+    return { status: 'invalid', detail: 'This template was signed by an external key provider and must be verified through the provider door.', key_id: parts[1] };
+  }
   if (!claimed || parts.length !== 3 || parts[0] !== 'v1' || !parts[1] || !parts[2]
     || !claimed.kind || !claimed.source || !claimed.header_checksum || !claimed.sheets.includes('_tpl')) {
     return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
@@ -211,5 +245,54 @@ export function verifyTemplateIdentity(
       return { status: 'valid', detail: 'Signed template identity verified.', key_id: entry.id };
     }
   }
+  return { status: 'invalid', detail: 'The signed identity of this template does not verify: the file was changed after it was issued, or it was not issued by this system. Download the template again from the system.', key_id: parts[1] };
+}
+
+/**
+ * Routed verification: v1 identities verify locally exactly as before; a v2
+ * (provider-issued) identity first passes every structural check the sync
+ * door applies, then verifies inside the provider at its signing
+ * key_version through the rotation overlap. Any provider failure is
+ * `invalid` here — the upload is refused, never waved through (fail-closed).
+ */
+export async function verifyTemplateIdentityRouted(
+  kv: Map<string, string>,
+  actualSheets: string[],
+  settings: ExcelSecuritySettings = excelSecuritySettings(),
+): Promise<IdentityVerdict> {
+  const signature = kv.get('identity_signature') ?? '';
+  const parts = signature.split('.');
+  if (parts[0] !== 'v2') return verifyTemplateIdentity(kv, actualSheets, settings);
+  const claimed = identityFromKv(kv);
+  const version = Number(parts[2] ?? '');
+  if (!claimed || parts.length !== 4 || !parts[1] || !Number.isInteger(version) || version < 1 || !parts[3]
+    || !claimed.kind || !claimed.source || !claimed.header_checksum || !claimed.sheets.includes('_tpl')) {
+    return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
+  }
+  const aliasScope = [kv.get('register_key') ?? '', kv.get('stream') ?? ''].filter((x) => x !== '');
+  const dataSheet = kv.get('data_sheet') ?? '';
+  if (aliasScope.some((x) => x !== claimed.project_scope)
+    || (dataSheet !== '' && !claimed.sheets.includes(dataSheet))) {
+    return { status: 'invalid', detail: 'The identity rows of this template do not match its signed identity. Download the template again from the system.', key_id: parts[1] };
+  }
+  const actual = new Set(actualSheets);
+  if (actual.size !== claimed.sheets.length || claimed.sheets.some((x) => !actual.has(x))) {
+    return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
+  }
+  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort((a, b) => a.localeCompare(b));
+  const signedParts = [...(claimed.parts ?? [])].sort((a, b) => a.localeCompare(b));
+  if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
+    return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: parts[1] };
+  }
+  let given: Buffer;
+  try { given = Buffer.from(parts[3], 'base64url'); } catch { given = Buffer.alloc(0); }
+  if (given.length === 0) {
+    return { status: 'invalid', detail: 'The signed identity of this template does not verify: the file was changed after it was issued, or it was not issued by this system. Download the template again from the system.', key_id: parts[1] };
+  }
+  try {
+    const verdict = await verifyForPurpose('excel_template',
+      Buffer.from(canonicalIdentity(claimed), 'utf8'), given, version, () => false);
+    if (verdict.valid) return { status: 'valid', detail: 'Signed template identity verified by the key provider.', key_id: parts[1] };
+  } catch { /* fail-closed below */ }
   return { status: 'invalid', detail: 'The signed identity of this template does not verify: the file was changed after it was issued, or it was not issued by this system. Download the template again from the system.', key_id: parts[1] };
 }

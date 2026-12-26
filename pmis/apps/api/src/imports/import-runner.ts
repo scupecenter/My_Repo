@@ -6,7 +6,7 @@ import { problems, ProblemException } from '../common/problem';
 import type { Tx } from '../db/tx';
 import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { importMaxRows, type UploadedFile } from './upload.interceptor';
-import { verifyTemplateIdentity } from './excel-identity';
+import { verifyTemplateIdentityRouted } from './excel-identity';
 import { excelAuditContext, excelSecuritySettings } from './excel-security';
 import { ExcelWorkerError, extractWorkbookInWorker, type ExtractedWorkbook, type WorkbookExtractOptions } from './excel-worker';
 import { gateExcelUploadOrReject, type ExcelGateVerdict } from './excel-upload-gate';
@@ -154,7 +154,7 @@ export async function runTemplateImport<Row, Out, Ctx = undefined>(deps: ImportR
     if (k) kv.set(k, text(row.getCell(2)));
   });
   // Item 4: the signed identity is verified before the template id is trusted or any row is read.
-  const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+  const identity = await verifyTemplateIdentityRouted(kv, wb.worksheets.map((w) => w.name));
   if (identity.status === 'invalid' || identity.status === 'missing') {
     return reject('identity_signature_invalid', identity.detail, { identity_status: identity.status, identity_key_id: identity.key_id ?? null });
   }
