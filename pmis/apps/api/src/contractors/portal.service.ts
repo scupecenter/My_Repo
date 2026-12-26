@@ -8,7 +8,8 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { readExifDate } from '../documents/exif';
 import { GeoService } from '../documents/geo.service';
-import { formatAllowed, sniff } from '../documents/sniff';
+import { formatAllowed, sniff, sniffFile } from '../documents/sniff';
+import { storeUploaded, uploadedHead, uploadedSha256, uploadedSize, type UploadedStreamFile } from '../file-limits/streaming-upload';
 import { newObjectKey, StorageService } from '../documents/storage.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { NotificationCenterService } from '../notifications/notification-center.service';
@@ -196,14 +197,14 @@ export class PortalService {
 
   /**
    * Upload into a slot of my company's task through the existing documents
-   * engine: sniff/format/size as the internal upload, StorageService.put
+   * engine: sniff/format/size as the internal upload, the streamed store
    * scans with clamd before storing (pending_rescan stays quarantined and
    * undownloadable), EXIF capture date and media_geo GPS are recorded, and
    * portal_doc_attach writes the versioned document_files row with sha256.
    */
   async uploadDocument(
     taskId: string, slotId: string,
-    file: { buffer: Buffer; originalname: string } | undefined,
+    file: UploadedStreamFile | undefined,
     body: Record<string, unknown> | undefined,
   ): Promise<Json> {
     const s = await this.requireFeature('documents_enabled', 'Portal documents');
@@ -213,10 +214,11 @@ export class PortalService {
     const slot = slots.find((x) => x.id === slotId);
     if (!slot) throw problems.notFound();
     const limit = Number(slot.max_size_mb ?? 20) * 1024 * 1024;
-    if (file.buffer.length > limit) {
+    const fileSize = uploadedSize(file);
+    if (fileSize > limit) {
       throw new ProblemException(413, 'file_too_large', { detail: `The file is larger than the ${String(slot.max_size_mb)} MB this document allows.` });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const sn = file.path ? await sniffFile(file.path, fileSize, file.originalname) : sniff(file.buffer!, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const formats = Array.isArray(slot.formats) ? (slot.formats as string[]) : [];
     if (!formatAllowed(sn, formats)) {
@@ -227,16 +229,16 @@ export class PortalService {
     if (replaces !== null && !uuidSchema.safeParse(replaces).success) {
       throw problems.validation([{ path: '/replaces_file_group_id', code: 'invalid', message: 'Not a uuid.' }]);
     }
-    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(await uploadedHead(file, 1024 * 1024)) : null;
+    const sha256 = await uploadedSha256(file);
     const key = newObjectKey('docs');
-    await this.storage.store.put(key, file.buffer);
+    await storeUploaded(this.storage.store, key, file);
     let attached: Json;
     try {
       const meta = {
         storage_key: key, original_name: file.originalname.slice(0, 255) || 'file',
         stored_name: file.originalname.slice(0, 255) || 'file', mime_type: sn.mime, ext: sn.ext,
-        size_bytes: file.buffer.length, sha256, replaces_file_group_id: replaces,
+        size_bytes: fileSize, sha256, replaces_file_group_id: replaces,
         capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
       };
@@ -246,7 +248,7 @@ export class PortalService {
       await this.storage.store.remove(key).catch(() => undefined);
       throw e;
     }
-    if (sn.image) await this.geo.record('document_file', String(attached.file_id), file.buffer, sn.mime);
+    if (sn.image) await this.geo.record('document_file', String(attached.file_id), await uploadedHead(file, 1024 * 1024), sn.mime);
     if (s.require_gps_for_photos && slot.kind === 'photo' && sn.image) {
       const after = await this.door<Json[]>(Prisma.sql`SELECT portal_task_documents(${taskId}::uuid) AS r`, []);
       const mine = (after.find((x) => x.id === slotId)?.files as Json[] | undefined)

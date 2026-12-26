@@ -190,3 +190,21 @@ describe('streamed type sniffing (ARCH46-24)', () => {
     }
   });
 });
+
+describe('every upload door streams (ARCH46-24)', () => {
+  it('no controller buffers an upload in memory: the portal door included', async () => {
+    const srcRoot = join(process.cwd(), 'src');
+    const entries = await fs.readdir(srcRoot, { recursive: true });
+    const controllers = entries.filter((e) => e.endsWith('.controller.ts'));
+    expect(controllers.length).toBeGreaterThan(0);
+    const buffering: string[] = [];
+    for (const rel of controllers) {
+      const text = await fs.readFile(join(srcRoot, rel), 'utf8');
+      if (/memoryStorage|FileInterceptor|FilesInterceptor|FileFieldsInterceptor/.test(text)) buffering.push(rel);
+    }
+    expect(buffering).toEqual([]);
+    const portal = await fs.readFile(join(srcRoot, 'contractors/portal.controller.ts'), 'utf8');
+    expect(portal).toContain('@StreamingUpload({ routeCapBytes: null, fields: 10, parts: 12 })');
+    expect(portal).toContain('StreamingUploadInterceptor');
+  });
+});
