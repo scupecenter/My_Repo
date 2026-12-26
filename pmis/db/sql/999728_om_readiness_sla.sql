@@ -471,8 +471,10 @@ DO $$ DECLARE t text; r text; BEGIN
     FOREACH r IN ARRAY ARRAY['sham_reset_owner','pmis_reset_owner'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO %I', t, r);
-        EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_reset', t);
-        EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO %I USING (true) WITH CHECK (true)', t || '_reset', t, r);
+        IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                         AND tablename = t AND policyname = t || '_reset') THEN
+          EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO %I USING (true) WITH CHECK (true)', t || '_reset', t, r);
+        END IF;
       END IF;
     END LOOP;
   END LOOP;
