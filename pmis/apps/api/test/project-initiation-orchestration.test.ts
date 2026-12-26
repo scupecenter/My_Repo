@@ -254,6 +254,8 @@ describe('project initiation orchestration (999715)', () => {
     expect(svc).toContain('project_orchestration_readiness_json');
     const web = readFileSync(join(root, 'apps/web/src/api/pmoBaseline.ts'), 'utf8');
     expect(web).toContain('useProjectOrchestrationReadiness');
+    const page = readFileSync(join(root, 'apps/web/src/pages/PmoInitiation.tsx'), 'utf8');
+    expect(page).toContain('useProjectOrchestrationReadiness(');
     const mig = readFileSync(join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8');
     expect(mig).not.toContain('integration_outbox_enqueue');
     expect(mig).toContain("'project-initiation:' || p_project::text");
@@ -292,6 +294,71 @@ describe('project initiation orchestration (999715)', () => {
       await db.query(readFileSync(
         join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8'));
       check(await defs());
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('item 19: OFF emits nothing; ON founding + project_created is one automation row, never integration', async () => {
+    await db.query('BEGIN');
+    try {
+      const counts = async (projectId: string) => ({
+        automation: (await db.query(
+          'SELECT event FROM automation_event_outbox WHERE dedupe_key = $1',
+          [`project-initiation:${projectId}`])).rows as { event: string }[],
+        integration: Number((await db.query(
+          `SELECT count(*) AS n FROM integration_outbox
+            WHERE register_key = 'project_orchestration' AND record_id = $1`,
+          [projectId])).rows[0].n),
+      });
+      const create = async (label: string) => {
+        const code = `ORCH-${randomBytes(3).toString('hex').toUpperCase()}`;
+        await beginAs(db, adminId);
+        return (await db.query(
+          `SELECT pmo_project_save(NULL, $1, $2, NULL, 'draft', NULL,
+             'item 19 dedupe proof', NULL) AS j`, [code, label])).rows[0].j;
+      };
+
+      // Shipped OFF: founding still happens, no event leaves either queue
+      // and the emit door answers disabled without an audit marker.
+      await db.query(`UPDATE settings
+         SET value = jsonb_set(value, '{enabled}', 'false'::jsonb)
+       WHERE key = 'pmo.project_orchestration'`);
+      const offProject = await create('Orchestration OFF project');
+      expect(await counts(offProject.id)).toEqual({ automation: [], integration: 0 });
+      const disabled = (await db.query(
+        `SELECT project_orchestration_emit($1, 'project_created', 'x', '{}'::jsonb) AS j`,
+        [offProject.id])).rows[0].j;
+      expect(disabled).toMatchObject({ status: 'disabled', can_execute: false });
+
+      // ON (orchestration + the one automation intake): the founding emit
+      // and the project_created trigger share the canonical dedupe, so
+      // the founding is exactly one automation_event_outbox row.
+      await db.query(`UPDATE settings
+         SET value = jsonb_set(value, '{enabled}', 'true'::jsonb)
+       WHERE key = 'pmo.project_orchestration'`);
+      await db.query(`UPDATE settings
+         SET value = value || '{"enabled": true, "event_intake": true, "outbox": true}'::jsonb
+       WHERE key = 'automation.orchestration'`);
+      const onProject = await create('Orchestration ON project');
+      const on = await counts(onProject.id);
+      expect(on.automation).toHaveLength(1);
+      expect(['project_initiation_orchestrated',
+        'project_orchestration_project_created']).toContain(on.automation[0].event);
+      expect(on.integration).toBe(0);
+
+      // Re-emitting project_created is a proven duplicate, still one row.
+      await beginAs(db, adminId);
+      const again = (await db.query(
+        `SELECT project_orchestration_emit($1, 'project_created', $2, '{}'::jsonb) AS j`,
+        [onProject.id, `orchestration:project_created:${onProject.id}`])).rows[0].j;
+      expect(again).toMatchObject({
+        status: 'duplicate', dedupe_key: `project-initiation:${onProject.id}`,
+        can_execute: false,
+      });
+      const after = await counts(onProject.id);
+      expect(after.automation).toHaveLength(1);
+      expect(after.integration).toBe(0);
     } finally {
       await db.query('ROLLBACK');
     }
