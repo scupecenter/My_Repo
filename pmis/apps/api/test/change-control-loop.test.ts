@@ -86,6 +86,19 @@ async function asAdmin<T>(adminId: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+async function asActor<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  await db.query('BEGIN');
+  try {
+    await beginAs(db, userId);
+    const out = await fn();
+    await db.query('COMMIT');
+    return out;
+  } catch (e) {
+    await db.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  }
+}
+
 beforeAll(async () => {
   db = await superDb();
   await db.query('SELECT pg_advisory_lock(9996951)');
@@ -135,13 +148,13 @@ describe('change_control loop (999695)', () => {
 
   it('inside tolerance: approval opens a draft baseline, cost/EVM link, risk entry, projection and one Outbox row', async () => {
     const s = await setup(100);
-    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]);
+    await asActor(s.chair, () => db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]));
     const sub = await db.query(
       `SELECT count(*)::int AS n FROM steering_submissions WHERE register_record_id = $1`, [s.record]);
     expect(sub.rows[0].n).toBe(0);
-    await db.query(
+    await asActor(s.chair, () => db.query(
       `UPDATE register_records SET state = 'approved', approved_by = $2, approved_at = now() WHERE id = $1`,
-      [s.record, s.chair]);
+      [s.record, s.chair]));
     const st = (await db.query(`SELECT cc_loop_status($1) AS j`, [s.record])).rows[0].j;
     expect(st.authority.route).toBe('pmo');
     expect(st.pmo_change_request_id).toBeTruthy();
@@ -168,7 +181,7 @@ describe('change_control loop (999695)', () => {
 
   it('outside tolerance: submit escalates to steering and approval is refused until decision + baseline effect', async () => {
     const s = await setup(5000);
-    await db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]);
+    await asActor(s.chair, () => db.query(`UPDATE register_records SET state = 'in_review' WHERE id = $1`, [s.record]));
     const sub = (await db.query(
       `SELECT id, stage, board_id, portfolio_id, baseline_version_id
          FROM steering_submissions WHERE register_record_id = $1`, [s.record])).rows[0];
@@ -176,9 +189,9 @@ describe('change_control loop (999695)', () => {
     expect(sub.board_id).toBe(s.board);
     expect(sub.portfolio_id).toBe(s.pf);
     expect(sub.baseline_version_id).toBe(s.baseline);
-    await expect(db.query(
+    await expect(asActor(s.chair, () => db.query(
       `UPDATE register_records SET state = 'approved', approved_by = $2 WHERE id = $1`,
-      [s.record, s.chair])).rejects.toThrow(/change_control_steering_decision_required/);
+      [s.record, s.chair]))).rejects.toThrow(/change_control_steering_decision_required/);
     // The signed steering decision lands and its existing baseline effect
     // delivers (simulated here by the frozen baseline the effect writes).
     const frozen = (await db.query(
@@ -192,9 +205,9 @@ describe('change_control loop (999695)', () => {
     await db.query(
       `UPDATE steering_submissions SET stage = 'decided', new_baseline_version_id = $2, effect_status = 'effect_delivered'
         WHERE id = $1`, [sub.id, frozen]);
-    await db.query(
+    await asActor(s.chair, () => db.query(
       `UPDATE register_records SET state = 'approved', approved_by = $2, approved_at = now() WHERE id = $1`,
-      [s.record, s.chair]);
+      [s.record, s.chair]));
     const st = (await db.query(`SELECT cc_loop_status($1) AS j`, [s.record])).rows[0].j;
     expect(st.authority.route).toBe('steering_committee');
     expect(st.steering_decision).toBe('approved');
@@ -216,7 +229,7 @@ describe('change_control loop (999695)', () => {
     // (b) a new change cannot be minted approved through the save door
     await expect(asAdmin(admin, () => db.query(
       `SELECT pmo_change_request_save(NULL, $1, $2, NULL, $3, NULL, NULL, 'Minted', 'cost', 'Minted approved.', '[]'::jsonb, 'approved', 'test reason', NULL)`,
-      [s.board, s.pf, s.proj]))).rejects.toThrow(/CCB decision/);
+      [s.board, s.pf, s.proj]))).rejects.toThrow(/CCB\/steering decision/);
 
     const change = (await asAdmin(admin, () => db.query(
       `SELECT pmo_change_request_save(NULL, $1, $2, NULL, $3, 'G1', NULL, 'Real change', 'cost', 'A real change.', '[]'::jsonb, 'submitted', 'test reason', NULL) AS j`,

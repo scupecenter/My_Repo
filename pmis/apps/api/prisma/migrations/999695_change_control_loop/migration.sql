@@ -173,19 +173,19 @@ BEGIN
   max_days := public.cc_num(rowj, 'max_schedule_days');
   tol := 1 + coalesce(public.cc_num(rowj, 'tolerance_pct'), 0) / 100.0;
   row_cur := upper(btrim(coalesce(rowj ->> 'currency', '')));
-  IF coalesce((rowj ->> 'always_committee')::boolean, false) THEN reasons := reasons || 'kind_always_committee'; END IF;
+  IF coalesce((rowj ->> 'always_committee')::boolean, false) THEN reasons := reasons || ARRAY['kind_always_committee']; END IF;
   IF amount IS NOT NULL THEN
-    IF max_amount IS NULL AND l2 IS NULL THEN reasons := reasons || 'no_pmo_financial_tolerance';
-    ELSIF row_cur <> '' AND cur <> row_cur THEN reasons := reasons || 'currency_mismatch';
+    IF max_amount IS NULL AND l2 IS NULL THEN reasons := reasons || ARRAY['no_pmo_financial_tolerance'];
+    ELSIF row_cur <> '' AND cur <> row_cur THEN reasons := reasons || ARRAY['currency_mismatch'];
     ELSIF l2 IS NOT NULL AND amount > l2
           AND (max_amount IS NULL OR l2 <= max_amount * tol) THEN
-      reasons := reasons || 'amount_over_l2_limit';
+      reasons := reasons || ARRAY['amount_over_l2_limit'];
     ELSIF max_amount IS NOT NULL AND amount > max_amount * tol THEN
-      reasons := reasons || 'amount_over_tolerance'; END IF;
+      reasons := reasons || ARRAY['amount_over_tolerance']; END IF;
   END IF;
   IF days IS NOT NULL THEN
-    IF max_days IS NULL THEN reasons := reasons || 'no_pmo_time_tolerance';
-    ELSIF days > max_days * tol THEN reasons := reasons || 'schedule_over_tolerance'; END IF;
+    IF max_days IS NULL THEN reasons := reasons || ARRAY['no_pmo_time_tolerance'];
+    ELSIF days > max_days * tol THEN reasons := reasons || ARRAY['schedule_over_tolerance']; END IF;
   END IF;
   RETURN jsonb_build_object('enabled', true,
     'route', CASE WHEN cardinality(reasons) = 0 THEN 'pmo' ELSE 'steering_committee' END,
@@ -267,10 +267,10 @@ BEGIN
       'created', false, 'authority', ev);
   END IF;
   ctx := public.cc_record_context(p_record, p_data);
-  IF ctx ->> 'committee_id' IS NULL THEN missing := missing || 'steering_committee'; END IF;
-  IF ctx ->> 'portfolio_id' IS NULL THEN missing := missing || 'portfolio'; END IF;
-  IF ctx ->> 'board_id' IS NULL THEN missing := missing || 'ccb_board'; END IF;
-  IF ctx ->> 'approved_baseline_version_id' IS NULL THEN missing := missing || 'approved_baseline'; END IF;
+  IF ctx ->> 'committee_id' IS NULL THEN missing := missing || ARRAY['steering_committee']; END IF;
+  IF ctx ->> 'portfolio_id' IS NULL THEN missing := missing || ARRAY['portfolio']; END IF;
+  IF ctx ->> 'board_id' IS NULL THEN missing := missing || ARRAY['ccb_board']; END IF;
+  IF ctx ->> 'approved_baseline_version_id' IS NULL THEN missing := missing || ARRAY['approved_baseline']; END IF;
   IF cardinality(missing) > 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object(
       'detail', 'change_control_steering_not_configured',
