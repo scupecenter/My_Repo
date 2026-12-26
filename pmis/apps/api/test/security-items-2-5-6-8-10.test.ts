@@ -30,13 +30,41 @@ describe("items 2/5/6/8/10 security carrier", () => {
     expect(read("../../../../.github/workflows/ci.yml")).toContain("check-portfolio-writes.mjs");
   });
 
-  it("item 8: migration replaces app-readable USING(true) with actor-or-job predicate, mirror identical", () => {
+  it("item 8: app-readable USING(true) replaced by signed actor/job + scope, mirror identical", () => {
     expect(mirror).toBe(mig);
-    expect(mig).toContain("qual = 'true'");
-    expect(mig).toContain("policyname NOT LIKE '%definer%'");
-    expect(mig).toContain("app.user_id");
-    expect(mig).toContain("app.job_name");
-    expect(read("../../../tools/check-rls.mjs")).toContain("USING (true) read polic");
+    // App-readable is judged by policy roles, so owner-only doors are preserved
+    // with their exact roles instead of being widened to the app role by name.
+    expect(mig).toContain("pg_policy");
+    expect(mig).toContain("polroles");
+    expect(mig).toContain("pg_get_expr(pol.polqual, pol.polrelid) = 'true'");
+    // Signed context only: app_begin (0069) never sets app.user_id/app.job_name
+    // and the app role can set those unsigned settings itself.
+    expect(mig).toContain("public.app_actor()");
+    expect(mig).toContain("public.app_project_job_context()");
+    expect(mig).toContain("public.app_is_seeding()");
+    expect(mig).not.toContain("current_setting('app.user_id'");
+    expect(mig).not.toContain("current_setting('app.job_name'");
+    expect(mig).not.toContain("app.automation_emit");
+    // Project/site scope follows the isolation setting; region is always on.
+    expect(mig).toContain("public.app_project_visible(project_id)");
+    expect(mig).toContain("public.app_site_project_visible(site_id)");
+    expect(mig).toContain("public.app_project_isolation_on()");
+    expect(mig).toContain("public.app_region_check(region_id)");
+    expect(mig).toContain("public.app_contract_scope_visible(contract_id)");
+    expect(mig).toContain("public.identity_assignment_visible(assignment_id)");
+    // Exactly the 39 sensitive tables carry a named scope; the rest are
+    // actor-or-signed-job-or-seeding (reference/settings).
+    const sensitive = [...mig.matchAll(/\('([a-z_][a-z0-9_]*)',\s*'(?:project|site|project_site|region|project_ref|site_ref|project_ref_site_ref|construction|construction_hse|contract|contract_site_label|assignment|attachment_region|admin|actor)'\)/g)].map((m) => m[1]);
+    expect(sensitive).toHaveLength(39);
+    expect(new Set(sensitive).size).toBe(39);
+    for (const t of ["baseline_versions", "pmo_contracts", "pmo_contract_amendments",
+      "attachments", "search_index_entries", "user_role_assignment_projects", "durable_jobs"]) {
+      expect(sensitive, t).toContain(t);
+    }
+    const guard = read("../../../tools/check-rls.mjs");
+    expect(guard).toContain("USING (true) read polic");
+    expect(guard).toContain("dir >= '999987'");
+    expect(guard).toContain("unsigned");
   });
 
   it("item 6: cursor door keeps the same visibility and bounds the page", () => {
