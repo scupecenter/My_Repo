@@ -130,8 +130,8 @@ DO $$ BEGIN
   END IF;
   ALTER TABLE public.om_telemetry_readings OWNER TO pmis_definer;
   REVOKE ALL ON public.om_telemetry_readings FROM PUBLIC;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.om_telemetry_readings FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.om_telemetry_readings FROM sham_app, pmis_app;
   END IF;
   GRANT SELECT, INSERT, UPDATE ON public.om_telemetry_readings TO pmis_definer;
 END $$;
@@ -143,9 +143,13 @@ BEGIN
   RAISE EXCEPTION 'om oss/energy: % rows are operational evidence and cannot be deleted', TG_TABLE_NAME
     USING ERRCODE = 'restrict_violation';
 END $$;
-DROP TRIGGER IF EXISTS om_telemetry_no_delete ON public.om_telemetry_readings;
-CREATE TRIGGER om_telemetry_no_delete BEFORE DELETE ON public.om_telemetry_readings
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_telemetry_no_delete'
+                   AND tgrelid = 'public.om_telemetry_readings'::regclass) THEN
+    CREATE TRIGGER om_telemetry_no_delete BEFORE DELETE ON public.om_telemetry_readings
   FOR EACH ROW EXECUTE FUNCTION public.om_oss_energy_no_delete();
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.om_oss_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

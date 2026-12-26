@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS public.om_maintenance_windows (
   project_id uuid REFERENCES public.projects(id) ON DELETE RESTRICT,
   asset_class text,
   starts_at timestamptz(6) NOT NULL, ends_at timestamptz(6) NOT NULL,
-  freeze boolean NOT NULL DEFAULT false,
+  freeze_enabled boolean NOT NULL DEFAULT false,
   status text NOT NULL DEFAULT 'approved'
     CHECK (status IN ('approved','active','done','cancelled')),
   created_at timestamptz(6) NOT NULL DEFAULT now(),
@@ -95,12 +95,14 @@ DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['om_lease_permit_obligations','om_ptw_loto','om_maintenance_windows'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_door', t);
-    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_door', t);
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                     AND tablename = t AND policyname = t || '_door') THEN
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_door', t);
+    END IF;
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
     EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO pmis_definer', t);
   END LOOP;
@@ -127,9 +129,13 @@ BEGIN
   NEW.updated_at := now();
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS om_ptw_loto_guard ON public.om_ptw_loto;
-CREATE TRIGGER om_ptw_loto_guard BEFORE INSERT OR UPDATE ON public.om_ptw_loto
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_ptw_loto_guard'
+                   AND tgrelid = 'public.om_ptw_loto'::regclass) THEN
+    CREATE TRIGGER om_ptw_loto_guard BEFORE INSERT OR UPDATE ON public.om_ptw_loto
   FOR EACH ROW EXECUTE FUNCTION public.om_ptw_loto_guard();
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.om_permits_no_delete() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -137,15 +143,27 @@ BEGIN
   RAISE EXCEPTION 'om permits/ptw/windows: % rows are evidence; terminate or cancel, do not delete', TG_TABLE_NAME
     USING ERRCODE = 'restrict_violation';
 END $$;
-DROP TRIGGER IF EXISTS om_lease_permit_no_delete ON public.om_lease_permit_obligations;
-CREATE TRIGGER om_lease_permit_no_delete BEFORE DELETE ON public.om_lease_permit_obligations
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_lease_permit_no_delete'
+                   AND tgrelid = 'public.om_lease_permit_obligations'::regclass) THEN
+    CREATE TRIGGER om_lease_permit_no_delete BEFORE DELETE ON public.om_lease_permit_obligations
   FOR EACH ROW EXECUTE FUNCTION public.om_permits_no_delete();
-DROP TRIGGER IF EXISTS om_ptw_no_delete ON public.om_ptw_loto;
-CREATE TRIGGER om_ptw_no_delete BEFORE DELETE ON public.om_ptw_loto
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_ptw_no_delete'
+                   AND tgrelid = 'public.om_ptw_loto'::regclass) THEN
+    CREATE TRIGGER om_ptw_no_delete BEFORE DELETE ON public.om_ptw_loto
   FOR EACH ROW EXECUTE FUNCTION public.om_permits_no_delete();
-DROP TRIGGER IF EXISTS om_windows_no_delete ON public.om_maintenance_windows;
-CREATE TRIGGER om_windows_no_delete BEFORE DELETE ON public.om_maintenance_windows
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_windows_no_delete'
+                   AND tgrelid = 'public.om_maintenance_windows'::regclass) THEN
+    CREATE TRIGGER om_windows_no_delete BEFORE DELETE ON public.om_maintenance_windows
   FOR EACH ROW EXECUTE FUNCTION public.om_permits_no_delete();
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.om_permits_settings(p_key text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -182,7 +200,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
   SELECT count(*) INTO n FROM public.om_maintenance_windows
-   WHERE freeze AND status IN ('approved','active')
+   WHERE freeze_enabled AND status IN ('approved','active')
      AND starts_at <= coalesce(p_at, now()) AND ends_at > coalesce(p_at, now())
      AND (scope_kind IN ('system','region')
           OR (scope_kind = 'site' AND site_id = p_site)
@@ -300,7 +318,7 @@ BEGIN
   END IF;
   INSERT INTO public.om_maintenance_windows
     (region_id, scope_kind, scope_ref, site_id, project_id, asset_class,
-     starts_at, ends_at, freeze, status)
+     starts_at, ends_at, freeze_enabled, status)
   VALUES ((p ->> 'region_id')::int, p ->> 'scope_kind', nullif(p ->> 'scope_ref', ''),
     nullif(p ->> 'site_id', '')::uuid, nullif(p ->> 'project_id', '')::uuid,
     nullif(p ->> 'asset_class', ''), (p ->> 'starts_at')::timestamptz,
@@ -308,7 +326,7 @@ BEGIN
     coalesce(nullif(p ->> 'status', ''), 'approved'))
   RETURNING * INTO r;
   subj := jsonb_build_object('window_id', r.id, 'scope_kind', r.scope_kind,
-    'freeze', r.freeze, 'starts_at', r.starts_at, 'region_id', r.region_id,
+    'freeze', r.freeze_enabled, 'starts_at', r.starts_at, 'region_id', r.region_id,
     'occurrence_key', 'om-windows:' || r.id, 'can_execute', false);
   INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
   VALUES ('om-windows:' || r.id, 'om_windows', 'window_saved', subj,
