@@ -520,7 +520,7 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 
--- 999931 (ARCH46-28): PUBLIC EXECUTE stays closed on every SECURITY DEFINER function. This file runs after
+-- 9999991 (ARCH46-28): PUBLIC EXECUTE stays closed on every SECURITY DEFINER function. This file runs after
 -- every migrate deploy, so a later migration that redefines a door (restoring the PostgreSQL PUBLIC default)
 -- or re-grants PUBLIC is re-tightened here on the same deployment. Grants first, revoke second: the
 -- application and owner roles keep the access PUBLIC gave them, PUBLIC loses it.

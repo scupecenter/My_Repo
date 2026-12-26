@@ -1,5 +1,5 @@
 # Known findings of tools/checks/check-db-grants.mjs on main (security review v3, 2026-12-08).
-# ARCH46-28 / migration 999931 closed every function: line (the door rule on the last baseline writing
+# ARCH46-28 / migration 9999991 closed every function: line (the door rule on the last baseline writing
 # definers); only the historical single-role REVOKE statements below remain, and rule 2 now blocks.
 # Only findings not listed here fail CI. Remove a line when you fix it; never add one to make a new finding pass.
 # Historical single-role REVOKE statements in migrations already on main at #3490 (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.

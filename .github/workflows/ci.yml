@@ -795,7 +795,7 @@ jobs:
           python3 -m unittest discover -s tools/master-import/tests -v
 
   # DB security suite, BLOCKING (ARCH46-28): the report-only expiry condition is met by this change
-  # (999931 closes the definer-door and PUBLIC EXECUTE debt), so the continue-on-error line is deleted and a
+  # (9999991 closes the definer-door and PUBLIC EXECUTE debt), so the continue-on-error line is deleted and a
   # suite failure now fails the workflow. Same pinned pgvector image and CI-only role values as the api job;
   # the runner creates its own scratch database and applies every migration plus db/sql/app_grants.sql.
   db-security:

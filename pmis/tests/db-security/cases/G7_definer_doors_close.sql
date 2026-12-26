@@ -1,4 +1,4 @@
--- Definer doors close (ARCH46-28, migration 999931): no SECURITY DEFINER function is EXECUTE-able by PUBLIC,
+-- Definer doors close (ARCH46-28, migration 9999991): no SECURITY DEFINER function is EXECUTE-able by PUBLIC,
 -- and a bare application session (no signed context) is refused by the doors this migration patched.
 -- Every case is rolled back.
 
@@ -36,4 +36,25 @@ SELECT rl_hit('def-close', 0, 60000, 1);
 -- @category definer-doors-close
 -- @expect error 42501 sign in or job context required
 SELECT comment_react(gen_random_uuid(), 'like');
+-- @end
+
+-- @case DEF-CLOSE-06
+-- @title comment_thread_action with no session is refused (user tier, merged after the baseline)
+-- @category definer-doors-close
+-- @expect error 42501 sign in or job context required
+SELECT comment_thread_action('react', gen_random_uuid(), 'like', NULL);
+-- @end
+
+-- @case DEF-CLOSE-07
+-- @title support_emit with no signed context is refused (signed tier, merged after the baseline)
+-- @category definer-doors-close
+-- @expect error 42501 signed context required
+SELECT support_emit('def_close_probe', NULL, '{}'::jsonb);
+-- @end
+
+-- @case DEF-CLOSE-08
+-- @title integration_outbox_enqueue with no signed context is refused (signed tier, merged after the baseline)
+-- @category definer-doors-close
+-- @expect error 42501 signed context required
+SELECT integration_outbox_enqueue('def_close_probe', gen_random_uuid(), 'upsert', '{}'::jsonb, 'def-close-probe');
 -- @end
