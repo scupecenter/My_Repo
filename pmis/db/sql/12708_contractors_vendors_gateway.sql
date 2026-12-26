@@ -595,9 +595,13 @@ BEGIN
   INSERT INTO public.external_identities (user_id, party_id, kind, role_code, invitation_id, created_by)
   VALUES (NEW.accepted_user_id, x.party_id, x.kind, x.role_code, NEW.id, x.created_by)
   ON CONFLICT (user_id) DO NOTHING;
-  PERFORM public.log_audit_write('external_identity_created', 'user', NEW.accepted_user_id::text, NULL,
+  -- Public accept has no signed-in actor, so log_audit_write (which requires
+  -- app_actor) cannot be used here; write the audit row directly with the
+  -- accepted user as actor, as inv_accept itself does.
+  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, actor_id)
+  VALUES ('external_identity_created', 'user', NEW.accepted_user_id::text,
     jsonb_build_object('party_id', x.party_id, 'kind', x.kind, 'role_code', x.role_code, 'invitation_id', NEW.id),
-    'external gateway invitation accepted (12708)');
+    'external gateway invitation accepted (12708)', NEW.accepted_user_id);
   RETURN NULL;
 END $$;
 DROP TRIGGER IF EXISTS z_external_invitation_accepted ON user_invitations;
