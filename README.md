@@ -19,16 +19,22 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 ## Domain
 
-The system models the standard telecom site-delivery pipeline:
+The system covers the full telecom asset lifecycle:
 
-- **Design** — RF design and detailed design deliverables.
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
-- **Civil works (CW)** — foundations, towers, shelters, and site construction.
-- **Telecom equipment (TE)** — installation, integration, and on-air readiness.
-- **Power and utilities** — utility coordination and power-on evidence.
-- **Quality, snags, and rectification** — quality checks with photo evidence rules.
-- **Acceptance and handover** — readiness, handover/takeover, and as-built records.
-- **Dismantle** — controlled decommissioning and site restoration.
+- **Portfolio & governance** — Steering Committee, PMO oversight, optional
+  Programs, demand, funding, prioritization, benefits, and risks.
+- **Planning, design, and acquisition** — RF and detailed design, candidate
+  evaluation, surveys, permits, and HSE.
+- **Delivery & construction** — civil works, telecom equipment, power and
+  utilities, integration, and on-air readiness.
+- **Commercial & supply** — procurement, contracts and contractors,
+  warehouse, invoices, and finance.
+- **Quality, acceptance, and handover** — quality checks, snags and
+  rectification, readiness, and as-built records.
+- **Operations & maintenance** — ongoing operation of delivered sites and
+  assets, faults, preventive and corrective maintenance, and performance.
+- **Dismantle & restoration** — controlled decommissioning and site
+  restoration.
 
 ## Key Features
 
