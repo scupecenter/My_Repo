@@ -13,7 +13,7 @@ import type { MailConfig } from '../config/config';
  * - Header values are checked for line breaks before anything is sent; the body is UTF-8 in base64, so a line never starts with a dot.
  */
 
-export interface MailAttachment {
+interface MailAttachment {
   name: string;
   contentType: string;
   /** The exact file bytes, base64. */

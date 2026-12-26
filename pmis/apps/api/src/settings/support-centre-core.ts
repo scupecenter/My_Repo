@@ -48,10 +48,9 @@ export function redactDiagnostics(value: unknown, extraPatterns: string[] = [], 
 
 export const TICKET_CATEGORIES = ['incident', 'question', 'access', 'data', 'performance', 'integration', 'other'] as const;
 export const TICKET_PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const;
-export const TICKET_STATES = ['draft', 'sent', 'acknowledged', 'in_progress', 'resolved', 'closed'] as const;
 export const DELIVERY_MODES = ['email', 'webhook', 'airgapped_file', 'multi'] as const;
 
-export const ATTACHMENT_TYPES: Record<string, string[]> = {
+const ATTACHMENT_TYPES: Record<string, string[]> = {
   'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/gif': ['.gif'], 'image/webp': ['.webp'],
   'application/pdf': ['.pdf'], 'text/plain': ['.txt', '.log'], 'text/csv': ['.csv'],
   'application/json': ['.json'], 'application/zip': ['.zip'],
@@ -152,7 +151,7 @@ export interface DeliveryAttachment {
  * with their bytes, and a non-clean attachment refuses the whole delivery
  * instead of being silently dropped or sent unscanned.
  */
-export function assertDeliverableAttachments(attachments: DeliveryAttachment[]): void {
+function assertDeliverableAttachments(attachments: DeliveryAttachment[]): void {
   for (const a of attachments) {
     if (a.scan_state !== 'clean') throw new Error(`attachment ${a.name} is not virus-scan clean (${a.scan_state}); delivery refused`);
     if (!a.content_base64) throw new Error(`attachment ${a.name} has no content to deliver; delivery refused`);
