@@ -9,15 +9,15 @@ import {
 import { PASSWORD, loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
 /**
- * O&M core (migration 999745): dual custody + Batch Handover over the
+ * O&M core (migration 999721): dual custody + Batch Handover over the
  * existing Site Hub. Off by default; sites.project_id never changes;
  * a rejected item stays in DELIVERY while accepted items move atomically.
  */
-const sql = readFileSync(resolve(__dirname, '../../../db/sql/999745_om_core_custody_handover.sql'), 'utf8');
+const sql = readFileSync(resolve(__dirname, '../../../db/sql/999721_om_site_hierarchy_custody.sql'), 'utf8');
 const mirror = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999745_om_core_custody_handover/migration.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/999721_om_site_hierarchy_custody/migration.sql'), 'utf8');
 
-describe('om core migration text (999745)', () => {
+describe('om core migration text (999721)', () => {
   it('the Prisma copy is byte-identical to the db/sql mirror', () => {
     expect(mirror).toBe(sql);
   });
@@ -82,7 +82,7 @@ afterAll(async () => {
   await db.end();
 });
 
-describe('om core doors (999745)', () => {
+describe('om core doors (999721)', () => {
   it('is off by default and refuses a batch', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const view = await api.call('get', '/om/core');

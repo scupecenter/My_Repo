@@ -1593,7 +1593,7 @@ model CustodyTransfer {
   verification                     String    @default("LEGACY_UNVERIFIED") // LEGACY_UNVERIFIED | VERIFIED | DISPUTED
   supersedes_id                    String?   @db.Uuid
   evidence_ref                     String?
-  // Union axes/keys (999722 + 999742 folded into survivor #4481): same ledger.
+  // Union axes/keys (999722 + 999721 folded into survivor #4481): same ledger.
   project_id                       String?   @db.Uuid
   item_type                        String    @default("SITE") // SITE | SPARE_PART
   spare_ref                        String?

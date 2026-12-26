@@ -1,5 +1,5 @@
 /**
- * O&M core rules (migration 999745): dual custody + Batch Handover.
+ * O&M core rules (migration 999721): dual custody + Batch Handover.
  * Pure decisions shared by the service validation and the tests; the
  * database doors re-check every rule under FORCE RLS, so nothing here is
  * the only guard. The site row and sites.project_id never change.

@@ -64,7 +64,7 @@ interface SettingJson {
 }
 
 /**
- * O&M core (migration 999745): dual custody + Batch Handover over the
+ * O&M core (migration 999721): dual custody + Batch Handover over the
  * existing Site Hub, contracts, external parties and Warehouse. Off by
  * default. The database doors decide everything: the setting guard, site
  * rights in region, project membership, independent per-item decisions,

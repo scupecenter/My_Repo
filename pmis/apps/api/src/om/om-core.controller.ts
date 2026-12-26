@@ -8,7 +8,7 @@ import { uuidSchema } from '../common/zod';
 import { OmCoreService } from './om-core.service';
 
 /**
- * O&M core (migration 999745): dual custody + Batch Handover
+ * O&M core (migration 999721): dual custody + Batch Handover
  * (Send -> Review -> Confirm). Off by default; noun routes only.
  */
 @Controller()

@@ -1,4 +1,4 @@
-# O&M core: dual custody and Batch Handover (999745)
+# O&M core: dual custody and Batch Handover (999721)
 
 Off by default. A System Admin enables it in Settings (`om.core`, reason,
 step-up, If-Match, audited) and sets the default transfer trigger, DLP

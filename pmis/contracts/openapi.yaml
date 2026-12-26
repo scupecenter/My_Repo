@@ -73130,7 +73130,7 @@ paths:
     get:
       tags: [sites]
       operationId: getOmCore
-      summary: O&M core switch and defaults (999745)
+      summary: O&M core switch and defaults (999721)
       responses:
         '200': {description: The O&M core view., content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -73139,7 +73139,7 @@ paths:
     get:
       tags: [sites]
       operationId: getOmCoreSettings
-      summary: O&M core settings (System Admin; 999745)
+      summary: O&M core settings (System Admin; 999721)
       responses:
         '200': {description: The setting., content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
