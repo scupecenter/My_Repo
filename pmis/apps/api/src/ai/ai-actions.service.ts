@@ -4,7 +4,6 @@ import type { AuthContext } from "../auth/auth.types";
 import { ProblemException, problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbCallService } from "../db/db-call.service";
-import { DbService } from "../db/db.service";
 import { IdempotencyService } from "../db/idempotency.service";
 import { DurableJobsService } from "../jobs/durable-jobs.service";
 import { capabilityRegistryRefusal } from "./ai-governance";
@@ -40,7 +39,6 @@ type Json = Record<string, unknown>;
 @Injectable()
 export class AiActionsService {
   constructor(
-    private readonly db: DbService,
     private readonly door: DbCallService,
     private readonly jobs: DurableJobsService,
     private readonly idempotency: IdempotencyService,
@@ -185,7 +183,7 @@ export class AiActionsService {
         project_id: row.project_id,
       },
       idempotencyKey: `ai-action:${String(row.id)}`,
-    }, this.db.tx);
+    }, this.door.tx);
   }
 
   /** Proposals of the caller, plus the two flags the screen gates on:
@@ -319,7 +317,7 @@ export class AiActionsService {
         payload: { proposal_id: row.id, acting_user_id: row.acting_user_id,
           project_id: row.project_id, undo: true },
         idempotencyKey: `ai-action-undo:${String(row.id)}:${String(row.version)}`,
-      }, this.db.tx);
+      }, this.door.tx);
       return { ...row, can_execute: false, queued: true };
     };
     return typeof key === "string" && key

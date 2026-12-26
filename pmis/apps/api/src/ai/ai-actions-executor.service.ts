@@ -4,7 +4,6 @@ import type { AuthContext } from "../auth/auth.types";
 import { applyContext } from "../common/context";
 import { ProblemException } from "../common/problem";
 import { DbCallService } from "../db/db-call.service";
-import { DbService } from "../db/db.service";
 import { DurableJobsService, NonRetryableJobError, type ClaimedJob } from "../jobs/durable-jobs.service";
 import { MeetingsService } from "../meetings/meetings.service";
 import { RegistersService } from "../registers/registers.service";
@@ -36,7 +35,6 @@ type Json = Record<string, unknown>;
 @Injectable()
 export class AiActionsExecutorService implements OnApplicationBootstrap {
   constructor(
-    private readonly db: DbService,
     private readonly door: DbCallService,
     private readonly jobs: DurableJobsService,
     private readonly registers: RegistersService,
@@ -70,7 +68,7 @@ export class AiActionsExecutorService implements OnApplicationBootstrap {
     return this.door.clientTransaction(async (tx) => {
       await applyContext(tx, { ip: null, userAgent: null, requestId: null,
         via: "job", jobName: "ai_action_executor", userId: actingUserId });
-      return this.db.runIn(tx, () => this.runInContext(proposalId, actingUserId, job.payload.undo === true));
+      return this.door.runIn(tx, () => this.runInContext(proposalId, actingUserId, job.payload.undo === true));
     }, { maxWait: 10_000, timeout: 60_000 });
   }
 

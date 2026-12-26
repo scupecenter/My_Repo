@@ -59,12 +59,12 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 138 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 139 tracked module folders.
 
 | Group | Modules |
 |---|---|
 | Identity and access | `auth`, `sso`, `users`, `roles`, `permissions`, `matrix`, `access`, `delegations`, `groups`, `departments`, `assignments`, `invitations`, `regions`, `security`, `security-completion`, `presence` |
-| Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `master-import` |
+| Sites and the workflow | `sites`, `site-master`, `workflow`, `sla`, `calendar`, `scenario`, `reassignment`, `qc`, `qr`, `master-import` |
 | Registers and data | `registers`, `custom-registers`, `custom-fields`, `contractors`, `staff-registry`, `warehouse`, `issues`, `finance-hub`, `data-hub`, `data-quality`, `templates`, `search`, `views`, `kanban` |
 | Documents and media | `document-lifecycle`, `documents`, `library`, `media`, `exports` |
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1117, "mirrors": 1117, "models": 241, "enums": 35, "paths": 2464, "operations": 3055, "apiDirs": 138, "webPages": 470, "apiTests": 909, "webTests": 740} -->
-| Fact | Value on 2026-12-25 | Recount |
+<!-- architecture-snapshot: {"migrations": 1120, "mirrors": 1120, "models": 241, "enums": 35, "paths": 2483, "operations": 3079, "apiDirs": 139, "webPages": 472, "apiTests": 911, "webTests": 742} -->
+| Fact | Value on 2026-12-26 | Recount |
 |---|---|---|
-| Prisma migrations | 1117 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1117 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1120 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1120 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 241 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2464 and 3055 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 138 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 470 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 909 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 740 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API paths and operations | 2483 and 3079 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 139 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 472 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 911 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 742 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);

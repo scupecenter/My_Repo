@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1117 migration folders under `pmis/apps/api/prisma/migrations` on main
-(789 tables, 1196 foreign keys) by
+Generated from the 1120 migration folders under `pmis/apps/api/prisma/migrations` on main
+(791 tables, 1198 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -334,7 +334,8 @@ referencing column(s). Do not hand-edit between the markers.
 - **pmo_wbs_nodes**: `pmo_control_accounts` (wbs_node_id), `pmo_wbs_dependencies` (from_node_id), `pmo_wbs_dependencies` (to_node_id), `pmo_wbs_nodes` (parent_id), `pmo_wbs_raci` (node_id), `rollout_plan_lines` (generated_wbs_node_id)
 - **portfolios**: `portfolio_sites` (portfolio_id), `portfolio_status_updates` (portfolio_id)
 - **project_portfolios**: `project_portfolio_projects` (portfolio_id)
-- **projects**: `pmo_metric_values` (project_id), `pmo_portfolio_projects` (project_id), `pmo_rebalance_items` (project_id), `pmo_terminations` (project_id), `project_members` (project_id), `project_portfolio_projects` (project_id), `project_register_links` (project_id), `rollout_plans` (project_id), `sites` (project_id), `what_if_adjustments` (project_id), `what_if_scenario_events` (project_id), `what_if_scenarios` (project_id)
+- **projects**: `pmo_metric_values` (project_id), `pmo_portfolio_projects` (project_id), `pmo_rebalance_items` (project_id), `pmo_terminations` (project_id), `project_members` (project_id), `project_portfolio_projects` (project_id), `project_register_links` (project_id), `qr_labels` (project_id), `rollout_plans` (project_id), `sites` (project_id), `what_if_adjustments` (project_id), `what_if_scenario_events` (project_id), `what_if_scenarios` (project_id)
+- **qr_labels**: `qr_scan_log` (label_id)
 - **regions**: `daily_plan_row_needs` (region_id), `daily_plan_rows` (region_id), `daily_plans` (region_id), `delegation_regions` (region_id), `doc_sequences` (region_id), `gis_networks` (region_id), `github_repos` (region_id), `incident_investigations` (region_id), `notifications` (region_id), `pmo_metric_values` (region_id), `pmo_requests` (region_id), `progress_snapshots` (region_id), `projects` (region_id), `region_aliases` (region_id), `role_default_regions` (region_id), `saved_view_region_targets` (region_id), `site_drafts` (region_id), `site_snapshots` (region_id), `sites` (region_id), `sla_rules` (region_id), `status_updates` (region_id), `task_cover_decisions` (region_id), `task_delay_periods` (region_id), `user_role_assignment_regions` (region_id), `warehouse_region_vendors` (region_id), `watches` (region_id)
 - **register_definitions**: `import_batches` (register_key), `inbound_sources` (register_key), `intake_forms` (register_key), `matrix_cells` (register_key), `register_fields` (register_key), `register_links` (register_key), `register_links` (target_register), `register_records` (register_key), `register_sections` (register_key), `register_table_links` (register_key), `register_task_sources` (register_key), `structure_proposals` (register_key), `task_field_sources` (register_key), `template_definitions` (register_key), `template_parts` (register_key)
 - **register_fields**: `register_column_locks` (register_key,field_code)

@@ -18,6 +18,16 @@ import { assertAskInternalCaller, assertAskProjectMember, type AskProjectScopedR
 export class DbCallService {
   constructor(private readonly db: DbService) {}
 
+  /**
+   * The ambient transaction through the door: the request transaction inside
+   * a request, the plain client outside one. A caller that must hand its
+   * transaction to a shared service (the durable-job transactional outbox)
+   * reads it here, so it adds no DbService file to the C4 ratchet.
+   */
+  get tx(): Tx {
+    return this.db.tx;
+  }
+
   /** Row-returning read through the same door, for definer functions that return a set of rows instead of one result value. */
   async rows<T>(sql: Prisma.Sql): Promise<T[]> {
     return this.db.tx.$queryRaw<T[]>(sql);
