@@ -5,7 +5,7 @@ import { AccessService } from "../access/access.service";
 import { Auth } from "../auth/decorators";
 import type { AuthContext } from "../auth/auth.types";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 
 const querySchema = z.object({ weeks: z.coerce.number().int().min(4).max(52).default(12) }).strict();
 
@@ -13,7 +13,7 @@ const querySchema = z.object({ weeks: z.coerce.number().int().min(4).max(52).def
 @Controller("dashboard")
 export class IssuesTrendController {
   constructor(
-    private readonly db: DbService,
+    private readonly db: DbCallService,
     private readonly access: AccessService,
   ) {}
 
@@ -23,7 +23,7 @@ export class IssuesTrendController {
     const q = parse(querySchema, raw);
     const scope = await this.access.regions("issues", "view");
     if (Array.isArray(scope) && scope.length === 0) return { weeks: q.weeks, as_of: null, available: false, items: [] };
-    const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT issues_weekly_trend(${scope}::int[], ${q.weeks}::int) AS r`);
-    return { available: true, ...r[0]!.r };
+    const r = await this.db.result<Record<string, unknown>>(Prisma.sql`SELECT issues_weekly_trend(${scope}::int[], ${q.weeks}::int) AS r`);
+    return { available: true, ...r };
   }
 }

@@ -1081,6 +1081,8 @@ tags:
 
   - name: gis
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
+  - name: qr-labels
+    description: QR labels for sites, warehouse lots/serials, tools and equipment, vehicles and as-built/deliverables registers (999685, off by default; the token grants nothing by itself).
 paths:
   /integrations/erp/status:
     get:
@@ -36728,6 +36730,7 @@ paths:
       tags: [qr-labels]
       operationId: getQrLabels
       summary: The QR labels switch and display choices (any signed-in user)
+      description: The QR labels switch and display choices (any signed-in user)
       responses:
         '200':
           description: The setting view.
@@ -36740,6 +36743,7 @@ paths:
       tags: [qr-labels]
       operationId: getQrLabelsSettings
       summary: QR labels settings (System Admin)
+      description: QR labels settings (System Admin)
       responses:
         '200':
           description: The setting with version and updater.
@@ -36752,6 +36756,7 @@ paths:
       tags: [qr-labels]
       operationId: putQrLabelsSettings
       summary: Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+      description: Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
       parameters:
       - {name: If-Match, in: header, required: true, schema: {type: string}}
       requestBody:
@@ -36774,6 +36779,7 @@ paths:
       tags: [qr-labels]
       operationId: ensureQrLabel
       summary: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+      description: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
       requestBody:
         required: true
         content:
@@ -36794,6 +36800,7 @@ paths:
       tags: [qr-labels]
       operationId: printQrLabels
       summary: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+      description: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
       requestBody:
         required: true
         content:
@@ -36813,6 +36820,7 @@ paths:
       tags: [qr-labels]
       operationId: resolveQrLabel
       summary: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+      description: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
       requestBody:
         required: true
         content:
@@ -36832,6 +36840,7 @@ paths:
       tags: [qr-labels]
       operationId: rotateQrLabel
       summary: Rotate the token immediately (the old code opens nothing from that moment)
+      description: Rotate the token immediately (the old code opens nothing from that moment)
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -36854,6 +36863,7 @@ paths:
       tags: [qr-labels]
       operationId: revokeQrLabel
       summary: Revoke the label immediately
+      description: Revoke the label immediately
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       requestBody:
@@ -36876,6 +36886,7 @@ paths:
       tags: [qr-labels]
       operationId: listQrLabelScans
       summary: The scan history of one label (entity edit right)
+      description: The scan history of one label (entity edit right)
       parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -52988,6 +52999,7 @@ paths:
       tags: [dashboard]
       operationId: getShareLinkSettings
       summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      description: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
       responses:
         '200':
           description: The settings.
@@ -52999,6 +53011,7 @@ paths:
       tags: [dashboard]
       operationId: saveShareLinkSettings
       summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      description: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
       requestBody:
         required: true
         content:
@@ -53017,6 +53030,7 @@ paths:
       tags: [dashboard]
       operationId: shareLinkKillSwitch
       summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      description: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
       requestBody:
         required: true
         content:
@@ -53039,6 +53053,7 @@ paths:
       tags: [dashboard]
       operationId: openPublicShareLink
       summary: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
+      description: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
       parameters:
         - { name: token, in: path, required: true, schema: { type: string } }
         - { name: target_kind, in: query, required: false, schema: { type: string } }
@@ -53055,6 +53070,7 @@ paths:
       tags: [dashboard]
       operationId: openPublicShareLinkWithPasscode
       summary: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
+      description: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
       parameters:
         - { name: token, in: path, required: true, schema: { type: string } }
       requestBody:

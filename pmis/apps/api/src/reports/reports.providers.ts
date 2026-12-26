@@ -11,13 +11,29 @@ import { ReportAdvancedService } from './report-advanced.service';
 import { ReportCustomService } from './report-custom.service';
 import { Design48Report22Controller } from '../ai-design48/report22.controller';
 import { Design48Report22Service } from '../ai-design48/report22.service';
+import { ReportVisibilityController } from './report-visibility.controller';
+import { ReportVisibilityService } from './report-visibility.service';
+import { ReportSnapshotPort } from '../common/report-snapshot.port';
 
 /** Report Center area wiring (architecture gate: app.module imports only shrink). */
 export const REPORTS_CONTROLLERS = [
   ReportLibraryController, ReportTemplatesController, ReportSourceGovernanceController,
-  ReportsController, Design48Report22Controller,
+  ReportsController, Design48Report22Controller, ReportVisibilityController,
 ];
 export const REPORTS_PROVIDERS = [
   ReportLibraryService, ReportTemplatesService, ReportSourceGovernanceService,
   ReportsService, ReportDesignsService, ReportAdvancedService, ReportCustomService, Design48Report22Service,
+  ReportVisibilityService,
+  // The share-link snapshot door (common port): dashboard share links take a
+  // report/report-pack snapshot through this contract, never by importing
+  // the reports module (module cycle ratchet, item 12).
+  {
+    provide: ReportSnapshotPort,
+    useFactory: (reports: ReportsService, packs: ReportAdvancedService): ReportSnapshotPort => ({
+      resolveReportDef: (key) => reports.resolveReportDef(key),
+      run: (auth, key, raw) => reports.run(auth, key, raw),
+      runPack: (auth, id) => packs.runPack(auth, id),
+    }),
+    inject: [ReportsService, ReportAdvancedService],
+  },
 ];

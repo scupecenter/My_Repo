@@ -1,6 +1,6 @@
 /** WBS on the one graph engine (#4028, P0-4): cycle, order, critical chain, impact. Pure. */
 import { describe, expect, it } from 'vitest';
-import { analyseWbs, wbsDependencyCycle, wbsImpact } from '../src/pmo-wbs/pmo-wbs-graph';
+import { analyseWbs, wbsDependencyCycle, wbsImpact } from '../src/engines/wbs-graph';
 
 const nodes = [
   { id: '1', code: 'A', duration_days: 3 },

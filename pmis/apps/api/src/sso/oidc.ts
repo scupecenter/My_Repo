@@ -1,7 +1,7 @@
 import * as client from 'openid-client';
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JWK } from 'jose';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
-const isEmailLike = (s: string): boolean => { const at = s.indexOf('@'); const dot = s.lastIndexOf('.'); return at > 0 && at === s.lastIndexOf('@') && dot > at + 1 && dot < s.length - 1 && !/\s/.test(s); };
+import { isEmailLike } from '../common/zod';
 
 /**
  * OIDC (9632, architecture item 23): ONE stack on the certified library.

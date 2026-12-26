@@ -9,7 +9,7 @@ import { SessionService, sha256Hex } from '../auth/session.service';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
-import { parse } from '../common/zod';
+import { isEmailLike, parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
@@ -22,7 +22,6 @@ import { X509Certificate } from 'node:crypto';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { makeVault } from '../integrations/framework/secret-vault';
 import { loginLimits } from '../common/ops-limits';
-const isEmailLike = (s: string): boolean => { const at = s.indexOf('@'); const dot = s.lastIndexOf('.'); return at > 0 && at === s.lastIndexOf('@') && dot > at + 1 && dot < s.length - 1 && !/\s/.test(s); };
 
 type Json = Record<string, unknown>;
 
