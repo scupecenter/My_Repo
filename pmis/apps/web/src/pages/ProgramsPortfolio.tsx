@@ -13,7 +13,7 @@ const money = (v: number) => v.toLocaleString();
 
 /**
  * Programs part 2: leadership portfolio screen. Programs sit beside
- * standalone projects (program_id IS NULL) and O&M readiness; opening a
+ * standalone projects (no pmo_programme_projects link) and O&M readiness; opening a
  * program shows only its projects. Totals count every project once.
  * Arabic/English through the programs i18n namespace.
  */

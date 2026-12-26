@@ -1,18 +1,19 @@
 /**
  * Programs part 2 (dashboard / portfolio / steering scope): pure rollup,
  * visibility and escalation rules. Programs are OPTIONAL above projects: a
- * project runs under a Portfolio with program_id NULL, project_id and the
- * 43 registers / Site Hub are untouched, and there is no parallel system,
- * committee or dashboard engine. The program dashboard is a ROLLUP ONLY
- * over the figures the one dashboard engine already computes per project
- * (PortfolioService.rollup); portfolio totals count every project exactly
- * once, from `projects`, never once per program plus once standalone.
+ * project with no pmo_programme_projects link row runs standalone under
+ * its Portfolio, project_id and the registers / Site Hub are untouched,
+ * and there is no parallel system, committee or dashboard engine. The
+ * program dashboard is a ROLLUP ONLY over the figures the one dashboard
+ * engine already computes per project (PortfolioService.rollup); portfolio
+ * totals count every project exactly once, from `projects`, never once
+ * per program plus once standalone.
  *
- * Core contract consumed from Programs part 1 (feat/programs-core): table
- * `programs`, `projects.program_id` nullable, pmo-benefits figures, and the
- * positions PROGRAM_MANAGER / PROGRAM_DIRECTOR / PROGRAM_COORDINATOR under
- * FORCE RLS. This module defines interface types only; it creates no table
- * and no position.
+ * Core contract consumed from Programs part 1 (#4487, migration 999770):
+ * `pmo_programmes` only, the one link `pmo_programme_projects`, scoped
+ * roles in `pmo_programme_assignments` (PROGRAM_MANAGER / PROGRAM_DIRECTOR
+ * / PROGRAM_SPONSOR / PROGRAM_COORDINATOR) under FORCE RLS. This module
+ * defines interface types only; it creates no table and no position.
  */
 import {
   mergeAuthorityMatrix, resolveAuthority,
@@ -20,7 +21,7 @@ import {
 } from "../pmo-governance/authority-matrix.rules";
 
 export const PROGRAM_POSITIONS = [
-  "PROGRAM_MANAGER", "PROGRAM_DIRECTOR", "PROGRAM_COORDINATOR",
+  "PROGRAM_MANAGER", "PROGRAM_DIRECTOR", "PROGRAM_SPONSOR", "PROGRAM_COORDINATOR",
 ] as const;
 export type ProgramPosition = (typeof PROGRAM_POSITIONS)[number];
 
@@ -197,7 +198,8 @@ export function visibleProgramIds(
 ): string[] {
   const ids = new Set<string>();
   for (const a of assignments) {
-    if (a.position === "PROGRAM_MANAGER" || a.position === "PROGRAM_COORDINATOR") {
+    if (a.position === "PROGRAM_MANAGER" || a.position === "PROGRAM_COORDINATOR"
+      || a.position === "PROGRAM_SPONSOR") {
       ids.add(a.program_id);
     } else if (a.position === "PROGRAM_DIRECTOR"
       && (authority === null || authority.route === "pmo" || authority.within_tolerance)) {
@@ -214,10 +216,11 @@ export function canSeeProgram(
   return visibleProgramIds(assignments, authority).includes(programId);
 }
 
-/** Coordinator is follow-up/reporting only; manager/director may escalate. */
+/** Coordinator is follow-up/reporting only; manager/director/sponsor may escalate. */
 export function canEscalateProgram(assignments: ProgramAssignment[], programId: string): boolean {
   return assignments.some((a) => a.program_id === programId
-    && (a.position === "PROGRAM_MANAGER" || a.position === "PROGRAM_DIRECTOR"));
+    && (a.position === "PROGRAM_MANAGER" || a.position === "PROGRAM_DIRECTOR"
+      || a.position === "PROGRAM_SPONSOR"));
 }
 
 export const PROGRAM_ESCALATION_KINDS = [

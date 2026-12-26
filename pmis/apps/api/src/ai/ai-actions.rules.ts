@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { externalPartyRefusal } from "../ask/ask-contract";
+import { externalPartyRefusal } from "../common/ask-contract";
 
 /**
  * Ahmed governed AI actions (backend, 2026-12-25): the pure policy layer.
@@ -21,7 +21,7 @@ import { externalPartyRefusal } from "../ask/ask-contract";
  * clamped to confirm_to_run, never widened.
  */
 
-export const AI_ACTION_EXECUTION_MODES = [
+const AI_ACTION_EXECUTION_MODES = [
   "off",
   "suggest_only",
   "confirm_to_run",
@@ -29,7 +29,7 @@ export const AI_ACTION_EXECUTION_MODES = [
 ] as const;
 export type AiActionExecutionMode = (typeof AI_ACTION_EXECUTION_MODES)[number];
 
-export type AiActionRisk = "low" | "medium";
+type AiActionRisk = "low" | "medium";
 
 const uuid = z.string().uuid();
 const shortText = z.string().trim().min(1).max(500);
@@ -37,7 +37,7 @@ const longText = z.string().trim().min(1).max(10000);
 const registerKey = z.string().min(1).max(80).regex(/^[a-z0-9_.-]+$/);
 
 /** Typed payload schema per capability. Strict: unknown fields refuse. */
-export const AI_ACTION_PAYLOAD_SCHEMAS = {
+const AI_ACTION_PAYLOAD_SCHEMAS = {
   // Low risk, reversible: classification fields on an existing ticket record.
   "ticket.classify": z.object({
     register_key: registerKey.default("issues"),
@@ -204,7 +204,7 @@ export const AI_ACTION_PROPOSAL_ONLY: readonly AiActionCapability[] =
  * whatever the settings say. This is code, not configuration: no setting,
  * env var or role can widen it.
  */
-export const AI_ACTION_HARD_DENY = {
+const AI_ACTION_HARD_DENY = {
   /** Register keys that are finance/procurement/contracts surfaces. */
   registers: [
     "procurement", "financial_advances", "invoices", "contracts",
@@ -284,7 +284,7 @@ export interface AiActionsSettings {
   undo_window_minutes: number;
 }
 
-export const AI_ACTIONS_SETTINGS_DEFAULTS: AiActionsSettings = {
+const AI_ACTIONS_SETTINGS_DEFAULTS: AiActionsSettings = {
   enabled: false,
   modes: {},
   auto_allowlist: [],
@@ -439,7 +439,6 @@ export const aiActionProposalBody = z.object({
     excerpt: z.string().trim().max(1000).optional(),
   }).strict()).max(50).optional(),
 }).strict();
-export type AiActionProposalBody = z.infer<typeof aiActionProposalBody>;
 
 /**
  * Web contract translation (integrated 2026-12-25): the governance screen
@@ -448,8 +447,7 @@ export type AiActionProposalBody = z.infer<typeof aiActionProposalBody>;
  * off|suggest_only|confirm_to_run|auto_low_risk and ai.actions.*. The
  * service translates at the door; nothing stored changes name.
  */
-export const AI_ACTION_UI_MODES = ["off", "propose", "confirm", "auto"] as const;
-export type AiActionUiMode = (typeof AI_ACTION_UI_MODES)[number];
+export type AiActionUiMode = "off" | "propose" | "confirm" | "auto";
 
 const UI_MODE_OF: Record<AiActionExecutionMode, AiActionUiMode> = {
   off: "off", suggest_only: "propose", confirm_to_run: "confirm", auto_low_risk: "auto",
@@ -489,7 +487,6 @@ export const aiActionsSettingsPutBody = z.object({
   capabilities: z.array(z.unknown()).max(100).optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
-export type AiActionsSettingsPutBody = z.infer<typeof aiActionsSettingsPutBody>;
 
 /** The web settings shape of the stored settings, catalogue included. */
 export function aiActionsSettingsView(settings: AiActionsSettings): Record<string, unknown> {

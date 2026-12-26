@@ -100,7 +100,7 @@ describe("Programs part 2 dashboard rollup", () => {
     expect(programEscalation("g1", "cross_project_conflict", matrix, {}).steering_kind).toBe("change");
   });
 
-  it("unlinking a project clears program_id and deletes no data", () => {
+  it("unlinking a project deletes the link only and deletes no data", () => {
     const project = { project_id: "p1", program_id: "g1", sites: 10, registers: 43 };
     const unlinked = unlinkProject(project);
     expect(unlinked).toEqual({
@@ -130,5 +130,11 @@ describe("Programs part 2 dashboard rollup", () => {
     expect(mig).not.toContain("CREATE TABLE");
     expect(mig).not.toContain("DROP TRIGGER");
     expect(mig).not.toContain("CREATE TABLE IF NOT EXISTS public.programs");
+    expect(mig).toContain("REFERENCES public.pmo_programmes (id)");
+    expect(mig).toContain("program_dashboard_scope_json");
+    expect(mig).toContain("REVOKE ALL ON FUNCTION public.%s FROM PUBLIC");
+    expect(mig).toContain("DELETE FROM public.pmo_programme_projects");
+    expect(mig).not.toContain("REFERENCES public.programs");
+    expect(mig).not.toContain("UPDATE public.projects SET program_id");
   });
 });

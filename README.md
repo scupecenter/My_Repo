@@ -1,36 +1,43 @@
-# Telecom Site Delivery Workspace
+# Asset Lifecycle Management (ALM) Platform
 
-An Asset Lifecycle Management (ALM) platform for telecom delivery, combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle in one product: a Steering Committee above the PMO decides only above its delegation, the portfolio (PMO) layer governs strategy, investment, capacity, benefits and portfolio decisions, and the execution (PMIS) layer delivers projects and sites from acquisition and design through construction, integration, acceptance, and handover. The product is projects only, with no mandatory programme layer; a portfolio may contain projects. The PMO governs and reads the same execution data; it is not a separate product and does not replace project execution.
+An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
 
 ## Overview
 
-Delivering a telecom site involves dozens of coordinated tasks across acquisition, civil works, telecom installation, power, and commissioning, each requiring evidence, approvals, and deadline tracking. The workspace is the single system of record for that work: it replaces spreadsheet-based tracking with a governed workflow, versioned documents, and real-time visibility across many regions and sites.
+The platform covers the full telecom asset lifecycle, from portfolio governance and planning through project delivery, acceptance and handover, and ongoing operations and maintenance. Projects, sites, assets, contracts, documents, and work records are managed in one governed system, with approvals, evidence, deadlines, and performance visible across regions according to permission.
 
-Every task in the system moves through a multi-level review-and-approval workflow. Documents are versioned and immutable. Every change is audited. Access is scoped by region and role down to the database row level.
-
-## Current build state
-
-**Current state (2026-12-25 15:13 EET):** `main` is `79504871c8c3` (descriptive-files refresh `b2f253419f38` on top of `69ec9ff328cd`, followed by neutral issue-tracker wording in `pmis/HANDOVER.md`) after merge #4303 (Jira single carrier, merged 2026-12-25 14:12:53 EET), preceded the same day by #4405 (governance roles seed, merged 12:47:49 EET) and #4441 (main quality-gates repair). Since the 2026-12-24 17:32 EET snapshot, merged pull requests also include #4380, #4427, #4058, #4330, #1812, #4406, #4426, #4423, #4431, #4268 (AI/Ask governance: hard `can_execute=false`, single Ask engine, `portfolio_id`) and #4272 (ERP union). The agreed ledger total is 173 with 0 dropped (Master decisions 588-591): items 150-156 are the governed AI actions system carried by open #4442; items 157-161 are the five review gap fixes in their own carriers (#4413, #4440, #4408, #4417 and merge preparation), audit PASS is confirmed for 0 of the 5; items 162-169 are executed and uploaded in open carriers #4444-#4452 (gap items 164-169 implemented and uploaded, unmerged) (change-control loop #4444/#4447, project founding/orchestration chain #4450/#4451, payment milestone linked to contract/PO/IPC #4451/#4452, meeting actions to tasks and the handover chain #4449/#4446, and critical NCR/Snag to Corrective Work Order to QA_ASSURANCE escalation #4445/#4448), with duplicate carriers resolved by folding unique diffs into the survivor and closing only on 100% no-loss proof; items 170-173 are recorded in the canonical Master record under decisions 588-591 and are not claimed merged, green or operationally accepted here. Decisions recorded 2026-12-25 14:47 EET: migration numbers 999993 and 999994 stay with #2836 (grid_power/optical_fiber forward fixes), so #4449 renumbered its migration, SQL mirror and reservation to 999996 (head `4cf1adb1cdc7`, open and unmerged) and #4452 renumbered its migration, SQL mirror and reservation to 999997 (head `92585241fb3f`, open and unmerged); items explicitly declared DEFERRED in the Master remain deferred to their stage, neither dropped nor reserved; merging continues one carrier at a time in the recorded sequence, on exact-head 8/8 required checks and audit PASS; #4428 (`enforce_admins` activation, items 15/28) runs only after `main` is proven green (0 failure, 0 pending), followed by protection read-back and direct-push refusal proof; and #3497 (the `pmis/` to `sham/` rename) merges absolutely last. `main` head checks measured live on 2026-12-25: 19 runs reported so far = 2 success, 2 failure, 2 skipped, 13 pending; the failures so far are Knip + jscpd + Spectral (shrink-only ratchet gate) and Structurizr/C4 model and drift check, so `main` is red and is not declared green; the open repair carrier is #4453, with no baseline raised and no gate weakened. Branch protection measured live on 2026-12-25: exactly the 8 required contexts, `strict=false`, conversation resolution required, force-push and branch deletion forbidden, and `enforce_admins=false`. Other open carriers include #4440 (capability registry, head `196de9f50fe1`), #4439 (register fold 45/45 and Settings doors, head `ad396c6c5394`), #4412 -> #4413 -> #4415 (contractor/vendor portal stack), #4408 (mobile role companion), #4417 (support centre and updater, head `0f7e6038d0f7`), #4404 (Project Board), #4425 (automation engine priority and Cross-Control), #4429 (six-digit migration numbers), #4443 (CI sharding) and #2836 (generic grid_power/optical_fiber registers). #3103 is closed and not merged. Checking, merging and operational acceptance continue separately in parallel; uploaded is not merged, green-main or operationally accepted. The last complete Drive code copy is `My_Repo-2026-12-25-14-14.tar.gz`, uploaded on 2026-12-25 at 14:14 EET, 368408507 bytes, 9534 refs, `main` snapshot `65ffa1652afa`, https://drive.google.com/file/d/1faDyATU02TWaocWS5kjk7PagwqRzRfvI/view?usp=drivesdk. The canonical Master record remains the source of truth for item ownership and status. The dated snapshot is in [`pmis/docs/STATUS.md`](pmis/docs/STATUS.md) and the reading order in [`pmis/HANDOVER.md`](pmis/HANDOVER.md).
+Work moves through configured review and approval workflows. Documents are versioned, changes are audited, and access is scoped by role and organizational responsibility down to the database row level.
 
 ## Product model
 
-- **Steering Committee** — separate, above the PMO; decides only above its delegation.
-- **Portfolio layer (PMO)** — portfolio governance, demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
-- **Execution layer (PMIS)** — projects, Plan and Tasks, Site Hub (with Dismantle as a submenu perspective on the same source, never a second register), sites, workflow approvals, documents, quality, acceptance, and handover.
+The hierarchy is: Steering Committee, then Portfolio, then optional Programs, then PMO, then Delivery (PMIS) and Operations & Maintenance (O&M).
+
+- **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
+- **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
+- **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
+- **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control.
+- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
+- **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
 - **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
 
 ## Domain
 
-The system models the standard telecom site-delivery pipeline:
+The system covers the full telecom asset lifecycle:
 
-- **Design** — RF design and detailed design deliverables.
-- **Site acquisition** — candidate evaluation, surveys, and site acceptance.
-- **Civil works (CW)** — foundations, towers, shelters, and site construction.
-- **Telecom equipment (TE)** — installation, integration, and on-air readiness.
-- **Power and utilities** — utility coordination and power-on evidence.
-- **Quality, snags, and rectification** — quality checks with photo evidence rules.
-- **Acceptance and handover** — readiness, handover/takeover, and as-built records.
-- **Dismantle** — controlled decommissioning and site restoration.
+- **Portfolio & governance** — Steering Committee, PMO oversight, optional
+  Programs, demand, funding, prioritization, benefits, and risks.
+- **Planning, design, and acquisition** — RF and detailed design, candidate
+  evaluation, surveys, permits, and HSE.
+- **Delivery & implementation** — civil works, telecom equipment, power and
+  utilities, Optical Fiber, integration, and on-air readiness.
+- **Commercial & supply** — procurement, contracts and contractors,
+  warehouse, invoices, and finance.
+- **Quality, acceptance, and handover** — quality checks, snags and
+  rectification, readiness, and as-built records.
+- **Operations & maintenance** — ongoing operation of delivered sites and
+  assets, faults, preventive and corrective maintenance, and performance.
+- **Dismantle & restoration** — controlled decommissioning and site
+  restoration.
 
 ## Key Features
 
@@ -58,10 +65,10 @@ The system models the standard telecom site-delivery pipeline:
 - **Registers that link to each other**: an editable catalogue of register links (Settings > Register links), custom registers defined in Settings, and a Tools and Equipment register.
 - **Project insight**: Project Status with a detail card per activity (A1 to A8), phase quick filter and group-by Phase, progress forecast, a data quality report, a daily delay log and a site pack (one zip per site).
 - **Notifications by policy**: a notification policy decides who is told what, and each user has personal settings (do not disturb, snooze).
-- **What-If scenarios**: save, compare, approve and apply a scenario (merged #4423, migration 9700).
-- **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle (items 52-68, merged #4406), and the unified interface surfaces (items 140-149, merged #4426).
-- **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout (merged #4058); Slack unification (merged #1812); Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun (merged #4330).
-- **Governance and coverage views**: Authority & Tolerance Matrix (merged #4401), PMO Command Center with proposal-only Copilot templates (merged #4402), Event Coverage Registry (merged #4397) and Relationship & Trigger Impact View (merged #4396).
+- **What-If scenarios**: save, compare, approve and apply a scenario.
+- **Register centralization and UI/UX unification**: central field assignments, project isolation and register lifecycle, and the unified interface surfaces.
+- **Identity and channels**: SSO/SCIM completion with Entra OIDC, SAML, SCIM test/verify and single logout; Slack unification; Push activation with VAPID generation, test send and subscription administration, plus mail API providers Resend, SendGrid and Mailgun.
+- **Governance and coverage views**: Authority & Tolerance Matrix, PMO Command Center with proposal-only Copilot templates, Event Coverage Registry and Relationship & Trigger Impact View.
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
 - **Report Center and Companies**: the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
@@ -73,7 +80,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
-- **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
+- **Spreadsheet editing on the sites grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
@@ -86,6 +93,8 @@ Derived from the running system:
 
 | Area | What it covers |
 |---|---|
+| Portfolio, Programs & PMO | Portfolio governance, optional Programs, and PMO oversight |
+| Delivery & O&M | Project delivery (PMIS) and operations & maintenance (O&M) |
 | Sites | The site register: one record per site with its full task pipeline, streams, and status |
 | Registers | Acquisition, RF design, procurement, utility coordination, permits & HSE, quality & snags, incidents, issues, risks, meetings, lessons learned, dismantle, as-built, readiness & handover, change control, invoices, financial advances, contractors, warehouse, fleet & assignments |
 | Documents & Library | Typed document slots on tasks, sites, regions, and records; blank forms; generated documents; archive |
@@ -152,10 +161,10 @@ A scripted installer (`pmis/tools/install/`) provisions a production server, inc
 
 ## Documentation
 
-- `ARCHITECTURE.md` — the system map with diagrams, layers, data model and current counts.
+- `ARCHITECTURE.md` — the system map with diagrams, layers and data model.
 - `pmis/docs/README.md` — index of every document folder, the API contract and the runbooks.
 - `pmis/README.md` — what each folder of the application holds.
-- `pmis/HANDOVER.md` — current build state and reading order for implementers.
+- `pmis/HANDOVER.md` — implementation guidance and reading order for implementers.
 - `pmis/CHANGELOG.md` — every rule and feature change, newest first.
 - `pmis/docs/adr/` — architecture decision records.
 - `pmis/docs/spec/` — task catalogue, business rules, and user stories.

@@ -1,22 +1,19 @@
--- 999760_programs_steering_scope: Programs part 2 steering scope.
--- Mirror: db/sql/999760_programs_steering_scope.sql (kept byte-identical to
+-- 999760_programs_steering_scope: Programs part 2 steering scope, rebuilt
+-- on the part 1 core (#4487, migration 999770). Mirror:
+-- db/sql/999760_programs_steering_scope.sql (kept byte-identical to
 -- prisma/migrations/999760_programs_steering_scope/migration.sql).
 -- Additive, SAFE TO REPEAT. No DROP TRIGGER, no guard/baseline weakening.
 --
--- WHAT THIS ADDS. Program conflicts (cross-project, resource, budget,
--- benefits risk) escalate into the ONE existing steering committee
--- (12340 steering_*): steering_submissions gains scope_type + program_id
--- so a submission can be scoped to a program. No second committee and no
--- new committee table. The authority matrix (12705) routing is computed
--- by the API and recorded on the submission body; the steering door keeps
--- computing delegation itself.
---
--- Programs core (part 1, feat/programs-core) owns `programs`,
--- projects.program_id, pmo-benefits and the PROGRAM_MANAGER /
--- PROGRAM_DIRECTOR / PROGRAM_COORDINATOR positions under FORCE RLS. This
--- migration creates none of those; the foreign key to programs is added
--- only when that table already exists, so this file replays safely before
--- or after the core union.
+-- MODEL. Programs are pmo_programmes only (9690): there is no programs
+-- table, no projects.program_id and no program_assignments. The one link
+-- is pmo_programme_projects (UNIQUE project_id); no link row means the
+-- project is standalone directly under its Portfolio. Scoped roles live in
+-- pmo_programme_assignments (999770). This file sorts before 999770 in
+-- lexicographic order, which is safe: the FK target pmo_programmes exists
+-- since 9690, and every door below checks for the 999770 tables at call
+-- time and refuses with object_not_in_prerequisite_state until part 1 is
+-- merged. No second committee and no new committee table: program
+-- conflicts escalate into the ONE existing steering committee (12340).
 SELECT set_config('app.region_ids', '*', true);
 DO $$
 BEGIN
@@ -43,19 +40,88 @@ BEGIN
     CREATE INDEX IF NOT EXISTS steering_submissions_program
       ON public.steering_submissions (program_id, stage, due_at)
       WHERE program_id IS NOT NULL;
-    IF to_regclass('public.programs') IS NOT NULL
+    -- Real FK to the one program model. pmo_programmes exists since 9690,
+    -- so the key is unconditional here, never conditional on a parallel
+    -- programs table. Deleting a program clears the scope, never the
+    -- steering record.
+    IF to_regclass('public.pmo_programmes') IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM pg_constraint
         WHERE conname = 'steering_submissions_program_fk'
           AND conrelid = 'public.steering_submissions'::regclass) THEN
       ALTER TABLE public.steering_submissions
         ADD CONSTRAINT steering_submissions_program_fk
-        FOREIGN KEY (program_id) REFERENCES public.programs (id)
+        FOREIGN KEY (program_id) REFERENCES public.pmo_programmes (id)
         ON DELETE SET NULL;
     END IF;
     -- FORCE RLS stays exactly as 12340 set it; re-assert, never weaken.
     ALTER TABLE public.steering_submissions ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.steering_submissions FORCE ROW LEVEL SECURITY;
   END IF;
+END $$;
+
+-- The caller's scoped program role, both halves required (assignment row
+-- AND active engine assignment of the same code), or NULL. Defined here so
+-- the steering doors do not depend on 999770's pmo_programme_role_of
+-- existing at replay time; the rule is identical.
+CREATE OR REPLACE FUNCTION public.program_scoped_role(p_user uuid, p_program uuid)
+RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+DECLARE role text;
+BEGIN
+  IF to_regclass('public.pmo_programme_assignments') IS NULL THEN
+    RETURN NULL;
+  END IF;
+  SELECT pa.role_code INTO role
+    FROM public.pmo_programme_assignments pa
+    JOIN public.user_role_assignments a ON a.user_id = pa.user_id
+    JOIN public.roles r ON r.id = a.role_id AND r.code = pa.role_code
+   WHERE pa.programme_id = p_program AND pa.user_id = p_user
+     AND pa.valid_from <= now() AND (pa.valid_to IS NULL OR pa.valid_to >= now())
+     AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to >= now())
+   ORDER BY CASE pa.role_code
+              WHEN 'PROGRAM_DIRECTOR' THEN 0 WHEN 'PROGRAM_SPONSOR' THEN 1
+              WHEN 'PROGRAM_MANAGER' THEN 2 ELSE 3 END
+   LIMIT 1;
+  RETURN role;
+END $$;
+
+-- Scope door for the dashboard: the programmes the caller can view (with
+-- my_role), the project links of those programmes, and the ids of projects
+-- that sit in a programme the caller cannot view (ids only, so the
+-- dashboard excludes them instead of relabelling them standalone). Reads
+-- the closed pmo_programme* tables through this definer door only.
+CREATE OR REPLACE FUNCTION public.program_dashboard_scope_json(p_user uuid)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+DECLARE programmes jsonb; links jsonb; hidden jsonb;
+BEGIN
+  IF to_regclass('public.pmo_programme_assignments') IS NULL
+     OR to_regprocedure('public.pmo_programme_can_view(uuid,uuid)') IS NULL THEN
+    RAISE EXCEPTION 'programs core (part 1, migration 999770) is not merged yet'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id', p.id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar,
+      'status', p.status, 'my_role', public.program_scoped_role(p_user, p.id))
+    ORDER BY p.code), '[]'::jsonb)
+    INTO programmes
+    FROM public.pmo_programmes p
+   WHERE public.pmo_programme_can_view(p_user, p.id);
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'programme_id', pp.programme_id, 'project_id', pp.project_id)), '[]'::jsonb)
+    INTO links
+    FROM public.pmo_programme_projects pp
+   WHERE public.pmo_programme_can_view(p_user, pp.programme_id);
+  SELECT coalesce(jsonb_agg(pp.project_id), '[]'::jsonb)
+    INTO hidden
+    FROM public.pmo_programme_projects pp
+   WHERE NOT public.pmo_programme_can_view(p_user, pp.programme_id);
+  RETURN jsonb_build_object(
+    'programmes', programmes, 'links', links,
+    'hidden_project_ids', hidden,
+    'model', 'pmo_programmes + pmo_programme_projects');
 END $$;
 
 -- Escalate a program conflict through the existing steering_submit door,
@@ -74,14 +140,16 @@ BEGIN
   IF a IS NULL THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF to_regclass('public.programs') IS NULL
-     OR to_regclass('public.program_assignments') IS NULL THEN
-    RAISE EXCEPTION 'programs core (part 1) is not merged yet'
+  IF to_regclass('public.pmo_programmes') IS NULL
+     OR to_regclass('public.pmo_programme_assignments') IS NULL THEN
+    RAISE EXCEPTION 'programs core (part 1, migration 999770) is not merged yet'
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.program_assignments
-      WHERE program_id = p_program AND user_id = a
-        AND position IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR')) THEN
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_programmes WHERE id = p_program) THEN
+    RAISE EXCEPTION 'not found' USING ERRCODE = 'no_data_found';
+  END IF;
+  IF public.program_scoped_role(a, p_program)
+       NOT IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR', 'PROGRAM_SPONSOR') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtext('program_steering_escalate:' || a::text));
@@ -110,8 +178,9 @@ BEGIN
     'steering', result);
 END $$;
 
--- Unlink a project from its program: clears projects.program_id only.
--- Project data, the 43 registers, Site Hub rows and history are untouched.
+-- Unlink a project from its program: deletes the pmo_programme_projects
+-- link row only. Project data, the registers, Site Hub rows and history
+-- are untouched; project_id never changes.
 CREATE OR REPLACE FUNCTION public.program_project_unlink(
   p_program uuid, p_project uuid, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -126,21 +195,17 @@ BEGIN
   IF btrim(coalesce(p_reason, '')) = '' THEN
     RAISE EXCEPTION 'reason is required' USING ERRCODE = 'check_violation';
   END IF;
-  IF to_regclass('public.program_assignments') IS NULL
-     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'projects'
-          AND column_name = 'program_id') THEN
-    RAISE EXCEPTION 'programs core (part 1) is not merged yet'
+  IF to_regclass('public.pmo_programme_assignments') IS NULL
+     OR to_regclass('public.pmo_programme_projects') IS NULL THEN
+    RAISE EXCEPTION 'programs core (part 1, migration 999770) is not merged yet'
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.program_assignments
-      WHERE program_id = p_program AND user_id = a
-        AND position IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR')) THEN
+  IF public.program_scoped_role(a, p_program)
+       NOT IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR', 'PROGRAM_SPONSOR') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  EXECUTE 'UPDATE public.projects SET program_id = NULL, updated_at = now() '
-       || 'WHERE id = $1 AND program_id = $2'
-    USING p_project, p_program;
+  DELETE FROM public.pmo_programme_projects
+   WHERE programme_id = p_program AND project_id = p_project;
   GET DIAGNOSTICS changed = ROW_COUNT;
   IF changed = 0 THEN
     RAISE EXCEPTION 'project is not in this program'
@@ -157,18 +222,29 @@ BEGIN
     'previous_program_id', p_program, 'data_preserved', true);
 END $$;
 
+-- Doors are closed: PUBLIC execute revoked, definer owner, app role only.
 DO $$
+DECLARE f text;
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT EXECUTE ON FUNCTION public.program_steering_escalate(uuid, jsonb, text)
-      TO pmis_definer;
-    GRANT EXECUTE ON FUNCTION public.program_project_unlink(uuid, uuid, text)
-      TO pmis_definer;
-  END IF;
+  FOREACH f IN ARRAY ARRAY[
+      'program_scoped_role(uuid,uuid)',
+      'program_dashboard_scope_json(uuid)',
+      'program_steering_escalate(uuid,jsonb,text)',
+      'program_project_unlink(uuid,uuid,text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
   IF to_regclass('public.audit_log') IS NOT NULL THEN
     INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-    VALUES ('programs_steering_scope_applied', 'workflow', NULL,
-      jsonb_build_object('migration', 999760, 'scope_type', 'program'),
-      'Programs part 2 steering scope (migration 999760).');
+    SELECT 'programs_steering_scope_applied', 'workflow', NULL,
+      jsonb_build_object('migration', 999760, 'scope_type', 'program',
+        'model', 'pmo_programmes', 'fk', 'steering_submissions_program_fk'),
+      'Programs part 2 steering scope on pmo_programmes (migration 999760).'
+    WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
+                       WHERE action = 'programs_steering_scope_applied');
   END IF;
 END $$;

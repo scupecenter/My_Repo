@@ -6,7 +6,7 @@ import { ProgramsDashboardService } from "./programs-dashboard.service";
 /**
  * Programs part 2: program dashboard rollup, leadership portfolio view,
  * steering escalation with scope_type='program', and project unlink.
- * Consumes the part 1 core (feat/programs-core); no parallel dashboard,
+ * Consumes the part 1 core (#4487, pmo_programmes); no parallel dashboard,
  * committee or system.
  */
 @Controller("programs")

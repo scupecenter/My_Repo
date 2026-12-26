@@ -10,7 +10,7 @@ import { parseDocumentRef } from "../engines/document-esign";
 import type { AuthorityMatrix } from "../pmo-governance/authority-matrix.rules";
 import { programEscalationSchema, programUnlinkSchema } from "./programs-dashboard.schema";
 import {
-  canEscalateProgram, canSeeProgram, portfolioProgramsView, programEscalation,
+  canEscalateProgram, portfolioProgramsView, programEscalation,
   programPlatformScope, rollupProgram,
   type ProgramAssignment, type ProgramPosition, type ProgramProjectFigure, type ProgramRef,
 } from "./programs-dashboard.rules";
@@ -18,13 +18,14 @@ import {
 type Json = Record<string, unknown>;
 
 /**
- * Programs part 2 service. Consumes the part 1 core contract
- * (feat/programs-core): `programs` (id, code, name_en, name_ar, status),
- * `projects.program_id` nullable, `program_assignments`
- * (program_id, user_id, position) with PROGRAM_MANAGER / PROGRAM_DIRECTOR /
- * PROGRAM_COORDINATOR, FORCE RLS on every program-scoped row. Until that
- * core is unioned in, every endpoint answers 404 `not_found` naming the
- * missing core instead of inventing a parallel table or position.
+ * Programs part 2 service, rebuilt on the part 1 core (#4487, migration
+ * 999770): `pmo_programmes` only, the one link `pmo_programme_projects`
+ * (UNIQUE project_id; no link row = standalone under its Portfolio), and
+ * scoped roles in `pmo_programme_assignments`. There is no programs table,
+ * no projects.program_id and no program_assignments. The closed
+ * pmo_programme* tables are read only through the definer scope door
+ * program_dashboard_scope_json (999760); until part 1 is merged, every
+ * endpoint answers 404 `not_found` naming the missing core.
  *
  * Figures come from the one dashboard engine (PortfolioService.rollup);
  * this service only groups them by program and rolls them up. Portfolio
@@ -40,38 +41,53 @@ export class ProgramsDashboardService {
 
   private async requireCore(): Promise<void> {
     const rows = await this.db.tx.$queryRaw<{ core: boolean }[]>`
-      SELECT (to_regclass('public.programs') IS NOT NULL
-        AND to_regclass('public.program_assignments') IS NOT NULL
-        AND EXISTS (SELECT 1 FROM information_schema.columns
-          WHERE table_schema = 'public' AND table_name = 'projects'
-            AND column_name = 'program_id')) AS core`;
+      SELECT (to_regclass('public.pmo_programmes') IS NOT NULL
+        AND to_regclass('public.pmo_programme_projects') IS NOT NULL
+        AND to_regclass('public.pmo_programme_assignments') IS NOT NULL
+        AND to_regprocedure('public.program_dashboard_scope_json(uuid)') IS NOT NULL) AS core`;
     if (!rows[0]?.core) {
       throw problems.notFound(
-        "Programs core (part 1, feat/programs-core) is not merged yet; "
-        + "this dashboard needs its programs table, projects.program_id and positions.");
+        "Programs core (part 1, #4487 migration 999770) is not merged yet; "
+        + "this dashboard needs pmo_programmes, pmo_programme_projects and "
+        + "pmo_programme_assignments.");
     }
   }
 
-  private async assignments(auth: AuthContext): Promise<ProgramAssignment[]> {
-    const rows = await this.db.tx.$queryRaw<{ program_id: string; position: string }[]>(
-      Prisma.sql`SELECT program_id::text AS program_id, position
-        FROM program_assignments WHERE user_id = ${auth.user.id}::uuid`,
+  /**
+   * One scope-door read: visible programmes with my_role, their project
+   * links, and ids of projects in programmes the caller cannot view.
+   */
+  private async scope(auth: AuthContext): Promise<{
+    programmes: (ProgramRef & { my_role: string | null })[];
+    links: { programme_id: string; project_id: string }[];
+    hidden_project_ids: string[];
+  }> {
+    const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT program_dashboard_scope_json(${auth.user.id}::uuid) AS j`,
     );
-    return rows.map((r) => ({
-      program_id: r.program_id, position: r.position as ProgramPosition,
-    }));
+    const j = (rows[0]?.j ?? {}) as Json;
+    return {
+      programmes: (j.programmes ?? []) as (ProgramRef & { my_role: string | null })[],
+      links: (j.links ?? []) as { programme_id: string; project_id: string }[],
+      hidden_project_ids: (j.hidden_project_ids ?? []) as string[],
+    };
   }
 
-  private async programs(): Promise<ProgramRef[]> {
-    // FORCE RLS on programs scopes the rows to the caller; the assignment
-    // filter in the caller of this method mirrors it, never widens it.
-    return this.db.tx.$queryRaw<ProgramRef[]>`
-      SELECT id::text AS id, code, name_en, name_ar, status
-      FROM programs ORDER BY code`;
+  private assignmentsOf(
+    programmes: { id: string; my_role: string | null }[],
+  ): ProgramAssignment[] {
+    return programmes
+      .filter((p) => p.my_role !== null)
+      .map((p) => ({
+        program_id: p.id, position: p.my_role as ProgramPosition,
+      }));
   }
 
-  /** Project figures from the dashboard engine, joined to program_id. */
-  private async figures(): Promise<ProgramProjectFigure[]> {
+  /** Project figures from the dashboard engine, grouped by the one link. */
+  private async figures(
+    links: { programme_id: string; project_id: string }[],
+  ): Promise<ProgramProjectFigure[]> {
+    const programOf = new Map(links.map((l) => [l.project_id, l.programme_id]));
     const rollup = await this.portfolio.rollup() as Json;
     const byId = new Map<string, Json>();
     for (const p of (rollup.projects ?? []) as Json[]) {
@@ -80,8 +96,7 @@ export class ProgramsDashboardService {
     }
     const rows = await this.db.tx.$queryRaw<{
       id: string; code: string; name_en: string; name_ar: string | null;
-      program_id: string | null;
-    }[]>`SELECT id::text AS id, code, name_en, name_ar, program_id::text AS program_id
+    }[]>`SELECT id::text AS id, code, name_en, name_ar
         FROM projects ORDER BY code`;
     const extra = await this.extraFigures();
     return rows.map((r) => {
@@ -90,7 +105,7 @@ export class ProgramsDashboardService {
       const figure = (k: string): number | null =>
         typeof p?.[k] === "number" ? (p[k] as number) : null;
       return {
-        project_id: r.id, program_id: r.program_id,
+        project_id: r.id, program_id: programOf.get(r.id) ?? null,
         code: r.code, name_en: r.name_en, name_ar: r.name_ar,
         sites: typeof p?.sites === "number" ? p.sites : 0,
         progress_pct: figure("progress_pct"),
@@ -191,18 +206,18 @@ export class ProgramsDashboardService {
   async portfolioView(auth: AuthContext) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
-    const [assignments, programs, figures] = await Promise.all([
-      this.assignments(auth), this.programs(), this.figures(),
-    ]);
-    const visible = programs.filter((p) => canSeeProgram(assignments, p.id));
-    const visibleIds = new Set(visible.map((p) => p.id));
+    const scope = await this.scope(auth);
+    const figures = await this.figures(scope.links);
+    const hidden = new Set(scope.hidden_project_ids);
     // A project of a program the caller cannot see never leaks its figures:
     // it is excluded entirely, not relabelled standalone.
-    const scoped = figures.filter(
-      (f) => f.program_id === null || visibleIds.has(f.program_id));
+    const scoped = figures.filter((f) => !hidden.has(f.project_id));
     return {
-      ...portfolioProgramsView(visible, scoped),
-      scope: { standalone: "program_id IS NULL", om_included_when_present: true },
+      ...portfolioProgramsView(scope.programmes, scoped),
+      scope: {
+        standalone: "no pmo_programme_projects link row",
+        om_included_when_present: true,
+      },
     };
   }
 
@@ -210,11 +225,11 @@ export class ProgramsDashboardService {
   async dashboard(auth: AuthContext, programId: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
-    const assignments = await this.assignments(auth);
-    if (!canSeeProgram(assignments, programId)) throw problems.notFound();
-    const program = (await this.programs()).find((p) => p.id === programId);
+    const scope = await this.scope(auth);
+    const program = scope.programmes.find((p) => p.id === programId);
     if (!program) throw problems.notFound();
-    const projects = (await this.figures()).filter((f) => f.program_id === programId);
+    const projects = (await this.figures(scope.links))
+      .filter((f) => f.program_id === programId);
     return {
       program, projects, rollup: rollupProgram(projects),
       platform: programPlatformScope(programId),
@@ -225,7 +240,8 @@ export class ProgramsDashboardService {
   async platformScope(auth: AuthContext, programId: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
-    if (!canSeeProgram(await this.assignments(auth), programId)) throw problems.notFound();
+    const scope = await this.scope(auth);
+    if (!scope.programmes.some((p) => p.id === programId)) throw problems.notFound();
     return programPlatformScope(programId);
   }
 
@@ -238,8 +254,9 @@ export class ProgramsDashboardService {
   async escalate(auth: AuthContext, programId: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
-    const assignments = await this.assignments(auth);
-    if (!canSeeProgram(assignments, programId)) throw problems.notFound();
+    const scope = await this.scope(auth);
+    if (!scope.programmes.some((p) => p.id === programId)) throw problems.notFound();
+    const assignments = this.assignmentsOf(scope.programmes);
     if (!canEscalateProgram(assignments, programId)) {
       throw problems.forbidden("action_forbidden",
         "PROGRAM_COORDINATOR follows up and reports; escalation is manager/director.");
@@ -263,11 +280,12 @@ export class ProgramsDashboardService {
     return { ...routing, submission: rows[0]?.j ?? null };
   }
 
-  /** POST /programs/:id/projects/:projectId/unlink: clears program_id only. */
+  /** POST /programs/:id/projects/:projectId/unlink: deletes the link row only. */
   async unlink(auth: AuthContext, programId: string, projectId: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
-    if (!canEscalateProgram(await this.assignments(auth), programId)) {
+    const scope = await this.scope(auth);
+    if (!canEscalateProgram(this.assignmentsOf(scope.programmes), programId)) {
       throw problems.forbidden("action_forbidden",
         "Unlinking a project is a program manager/director action.");
     }
