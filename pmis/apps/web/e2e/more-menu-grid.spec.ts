@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // Item 10: the More menu as an icon grid with search, chosen in Profile > Appearance. EN and AR. The list stays the default.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`more menu: grid with search after choosing it in Profile (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.setViewportSize({ width: 560, height: 900 });
     await page.goto('/sites');
@@ -13,7 +14,7 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
     await page.keyboard.press('Escape');
 
     await page.goto('/profile');
-    await page.getByTestId('pf-ap-more_menu').selectOption('grid');
+    await pickSelect(page, page.getByTestId('pf-ap-more_menu'), 'grid');
     await page.getByTestId('pf-ap-apply').click();
     await expect(page.getByTestId('pf-ap-apply')).toBeDisabled();
 
@@ -32,7 +33,7 @@ for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
     // back to the list so the shared test user is left as found
     await page.keyboard.press('Escape');
     await page.goto('/profile');
-    await page.getByTestId('pf-ap-more_menu').selectOption('list');
+    await pickSelect(page, page.getByTestId('pf-ap-more_menu'), 'list');
     await page.getByTestId('pf-ap-apply').click();
     await expect(page.getByTestId('pf-ap-apply')).toBeDisabled();
   });

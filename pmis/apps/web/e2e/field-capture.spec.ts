@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { answerAnnouncements, login } from './helpers';
+import { pickSelect } from './select';
 
 // Visual check for item 14 (field quick capture): dictation on the raise form, annotate + video buttons on the snag card.
 for (const locale of ['en', 'ar'] as const) {
   test(`field quick capture (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.site.layout', '"list"'); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.site.layout', '"list"'); }, locale);
     await login(page, 'engineer');
     await answerAnnouncements(page, 'agree');
     await page.getByTestId('nav-sites').click();
@@ -13,8 +14,8 @@ for (const locale of ['en', 'ar'] as const) {
     await page.getByTestId('snag-raise').click();
     await page.screenshot({ path: `test-results/fc-1-raise-${locale}.png` });
     await page.getByTestId('snag-raise-title').fill(locale === 'ar' ? 'شرخ في العمود' : 'Crack on column');
-    await page.getByTestId('snag-raise-type').selectOption({ label: locale === 'ar' ? 'شرخ خرساني' : 'Concrete crack' });
-    await page.getByTestId('snag-raise-severity').selectOption({ label: locale === 'ar' ? 'ثانوية' : 'Minor' });
+    await pickSelect(page, page.getByTestId('snag-raise-type'), { label: locale === 'ar' ? 'شرخ خرساني' : 'Concrete crack' });
+    await pickSelect(page, page.getByTestId('snag-raise-severity'), { label: locale === 'ar' ? 'ثانوية' : 'Minor' });
     await page.getByTestId('snag-raise-send').click();
     const card = page.getByTestId('snag-list').locator('li[data-state]').first();
     await expect(card).toBeVisible();
@@ -25,7 +26,7 @@ for (const locale of ['en', 'ar'] as const) {
 
   // Item 14 widened: the same capture buttons on a task's document slot. SB128 has B9 (MOS proof: PNG + WEBM) in entry; TR101's A1 shows annotate only (no video format).
   test(`field capture on a task document slot (${locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.site.layout', '"list"'); }, locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.site.layout', '"list"'); }, locale);
     await login(page, 'pm');
     await answerAnnouncements(page, 'agree');
     await page.goto('/sites/50000000-0000-4000-8000-000000000028');

@@ -8,7 +8,7 @@ Design sources and the offline prototype. Nothing here ships in the app build.
 | `screens.md` | Purpose, states and shortcuts of each screen. |
 | `screens/` | Screenshots of the app screens (`SHOTS=1 npx playwright test e2e/screenshots.spec.ts` in `apps/web` regenerates them). |
 | `previews/` | Preview images from UI review rounds. |
-| `GSDN_Workspace_Prototype_v2.html` | The offline prototype (hash routes, EN and AR). Generated; do not edit by hand. |
+| `PMIS_Workspace_Prototype_v2.html` | The offline prototype (hash routes, EN and AR). Generated; do not edit by hand. |
 | `src/` | Sources of the prototype: `build.py` joins `i18n.js`, `core.js`, `people.js`, `flow.js`, `shell.js`, `views*.js`, `main.js` and `app.css` with the fonts in `prototype-v2/` and the sample data, and writes the HTML file above. `ar.py` and `ar_v6.py` hold the Arabic strings. `tests/` has two prototype checks. |
 | `prototype-v2/` | Sample data (`data.js`) and the base64 fonts used by `src/build.py`. |
 | `forms/` | The CW forms (delivery note, return note and others): see `forms/README.md`. |

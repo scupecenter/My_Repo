@@ -10,22 +10,19 @@ import { TaskPicker } from '../wf/Dialogs';
 import { DuplicateDialog, PredecessorDialog } from '../wf/Forms';
 import { findCycle, parallelGroups, successorsOf, type P } from '../wf/model';
 import { SlaWeightSection } from '../wf/SlaWeightSection';
+import { MilestoneWeightSection } from '../wf/MilestoneWeightSection';
 import { Chev, Code, ltr, Name, useArrow } from '../wf/rtl';
 import { useErr } from '../wf/useErr';
 import { masterCol, nextMilestone } from './studioModel';
 import { ClosingToggle } from './StudioClosing';
 import type { Ctx } from './studioCtx';
 import { TaskColumnsCard } from './StudioColumns';
+import { StudioCard } from './StudioCard';
+import { Select } from '@/components/ui/Select';
+
+export { StudioCard } from './StudioCard';
 
 /** A calm card: white, 12px radius, 1px border, 16 to 18px padding. */
-export function StudioCard({ title, children, testid, aside }: { title: string; children: ReactNode; testid: string; aside?: ReactNode }) {
-  return (
-    <section className="card space-y-3 rounded-xl p-4 sm:p-[18px]" data-testid={testid} aria-label={title}>
-      <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{title}</h3>{aside}</div>
-      {children}
-    </section>
-  );
-}
 const lbl = 'block text-sm font-semibold';
 const field = 'input mt-1 min-h-11 font-normal';
 
@@ -47,7 +44,7 @@ function SuccessorDialog({ task, all, onClose, onSubmit, busy, error }: { task: 
   );
 }
 
-export function slaProps(it: SlaWeightItem | undefined) {
+function slaProps(it: SlaWeightItem | undefined) {
   return {
     sla: it?.sla ? { min: it.sla.min_working_days, max: it.sla.max_working_days, rule_id: it.sla.id, unit: it.sla.unit, start_event: it.sla.start_event, calendar_code: it.sla.calendar_code, warning_pct: it.sla.warning_pct,
       breach_owner_role: it.sla.breach_owner_role, escalation_role: it.sla.escalation_role, pause_on_client_wait: it.sla.pause_on_client_wait } : undefined,
@@ -55,7 +52,7 @@ export function slaProps(it: SlaWeightItem | undefined) {
     estimate: { man_days: it?.est_man_days != null ? Number(it.est_man_days) : null, duration: it?.planned_duration_days ?? null, suggested: it?.suggested_weight != null ? Number(it.suggested_weight) : null },
   };
 }
-export function baseOf(it: SlaWeightItem | undefined) {
+function baseOf(it: SlaWeightItem | undefined) {
   return it ? { min: it.sla?.min_working_days, max: it.sla?.max_working_days, start_event: it.sla?.start_event, weight: it.counts_in_weight ? Number(it.weight_value) : undefined } : null;
 }
 
@@ -78,10 +75,11 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
   const [en, setEn] = useState(task?.name_en ?? '');
   const [ar, setAr] = useState(task?.name_ar ?? '');
   const [counts, setCounts] = useState(task?.counts_toward_milestone ?? true);
+  const [pool, setPool] = useState(task?.claim_pool ?? false);
   const [stage, setStage] = useState(task?.stage_code ?? '');
   const [dlg, setDlg] = useState<null | 'dup' | 'preds' | 'succs'>(null);
   const [other, setOther] = useState('');
-  const stageRef = useRef<HTMLSelectElement>(null);
+  const stageRef = useRef<HTMLButtonElement>(null);
   if (!task) return null;
   const ms = c.milestones.find((m) => m.code === task.stage_code);
   const dis = !c.can.edit;
@@ -91,7 +89,7 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
   const beside = (groups[index[rows.findIndex((r) => r.task_code === code)] ?? -1] ?? []).filter((x) => x !== code);
   const target = c.placements.find((x) => x.task_code === other);
   const loop = target ? findCycle(c.placements.map((x) => (x.task_code === code ? { ...x, predecessors: target.predecessors ?? [] } : x))) : null;
-  const dirty = en.trim() !== (task.name_en ?? '') || ar.trim() !== (task.name_ar ?? '') || counts !== (task.counts_toward_milestone ?? true) || stage !== task.stage_code;
+  const dirty = en.trim() !== (task.name_en ?? '') || ar.trim() !== (task.name_ar ?? '') || counts !== (task.counts_toward_milestone ?? true) || pool !== (task.claim_pool ?? false) || stage !== task.stage_code;
   const done = { onSuccess: () => { toast(t('wfe.saved')); setDlg(null); }, onError: (e: unknown) => toast(err(e)) };
   const it = c.sw.get(code);
   const act = task.is_active === false;
@@ -109,14 +107,15 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <label className={lbl}>{t('wfe.name_en')}<input className={field} dir="ltr" data-testid="studio-name-en" disabled={dis} value={en} onChange={(e) => setEn(e.target.value)} /></label>
           <label className={lbl}>{t('wfe.name_ar')}<input className={field} dir="rtl" data-testid="studio-name-ar" disabled={dis} value={ar} onChange={(e) => setAr(e.target.value)} /></label>
           <label className={lbl}>{t('studio.milestone')}
-            <select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
-              {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+            <Select ref={stageRef} className={field} data-testid="studio-stage" disabled={!c.can.struct} title={!c.can.struct ? why ?? undefined : undefined} value={stage} onChange={(e) => setStage(e.target.value)}>
+              {c.milestones.filter((m) => m.is_active !== false || m.code === task.stage_code).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
           <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-counts" disabled={dis} checked={counts} onChange={(e) => setCounts(e.target.checked)} />{t('studio.counts_toward')}</label>
+          <label className="flex min-h-11 items-center gap-2 self-end text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-claim-pool" disabled={dis} checked={pool} onChange={(e) => setPool(e.target.checked)} />{t('studio.claim_pool')}</label>
           <ClosingToggle c={c} task={task} />
         </div>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-general-save" disabled={dis || !dirty || !en.trim()} title={dis ? why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('studio.save_general')}: ${code}`, hint: stage !== task.stage_code ? t('wfe.move_task_hint') : undefined,
-            run: (reason, cb) => c.W.updateTask.mutate({ code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, ...(stage !== task.stage_code ? { stage_code: stage } : {}), reason }, cb) })}>{t('studio.save_general')}</button></div>
+            run: (reason, cb) => c.W.updateTask.mutate({ code, name_en: en.trim(), name_ar: ar.trim() || null, counts_toward_milestone: counts, claim_pool: pool, ...(stage !== task.stage_code ? { stage_code: stage } : {}), reason }, cb) })}>{t('studio.save_general')}</button></div>
       </StudioCard>
 
       <StudioCard title={t('studio.order_deps')} testid="studio-card-order">
@@ -140,12 +139,12 @@ export function TaskForm({ c, code }: { c: Ctx; code: string }) {
           <p className="text-sm font-semibold">{t('wfe.parallel_with')}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span data-testid="studio-parallel" className="text-sm">{beside.length ? beside.map((x) => <Chip key={x} code={x} testid={`studio-parallel-${x}`} onClick={() => c.select({ kind: 'task', code: x })} />) : <span className="text-mute">{t('wfe.none')}</span>}</span>
-            <select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
-              <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</select>
+            <Select className="input min-h-11 w-auto" aria-label={t('wfe.parallel_pick')} data-testid="studio-parallel-pick" aria-invalid={!!loop || undefined} aria-describedby={loop ? 'studio-parallel-loop-error' : undefined} disabled={dis} value={other} onChange={(e) => setOther(e.target.value)}>
+              <option value="">{t('wfe.parallel_pick')}</option>{rows.filter((r) => r.task_code !== code && r.is_active !== false).map((r) => <option key={r.task_code} value={r.task_code}>{r.task_code}</option>)}</Select>
             <button type="button" className="btn min-h-11" data-testid="studio-parallel-go" disabled={dis || !target || !!loop}
               onClick={() => target && c.askReason({ title: t('wfe.parallel_title', { code, other: target.task_code }), hint: t('wfe.parallel_hint'), run: (reason, cb) => c.W.setPreds.mutate({ code, predecessors: target.predecessors ?? [], reason }, cb) })}>{t('wfe.parallel_go')}</button>
           </div>
-          {loop && <p role="alert" className="text-xs text-lateInk">{t('wfe.cycle_found', { path: loop.join(arrow) })}</p>}
+          {loop && <p role="alert" id="studio-parallel-loop-error" className="text-xs text-lateInk">{t('wfe.cycle_found', { path: loop.join(arrow) })}</p>}
         </div>
       </StudioCard>
 
@@ -225,8 +224,8 @@ export function GateForm({ c, code }: { c: Ctx; code: string }) {
       </StudioCard>
       <StudioCard title={t('studio.gate_opens')} testid="studio-card-opens">
         <div className="grid gap-3 sm:grid-cols-2" data-testid="studio-gate-move">
-          <label className={lbl}>{t('studio.gate_after')}<select className={field} data-testid="studio-gate-from" disabled={!c.can.struct} value={mvFrom} onChange={(e) => setMvFrom(e.target.value)}>{active.filter((m) => freeFrom(m.code)).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
-          <label className={lbl}>{t('studio.gate_to')}<select className={field} data-testid="studio-gate-to" disabled={!c.can.struct} value={mvTo} onChange={(e) => setMvTo(e.target.value)}>{active.filter((m) => m.code !== mvFrom).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</select></label>
+          <label className={lbl}>{t('studio.gate_after')}<Select className={field} data-testid="studio-gate-from" disabled={!c.can.struct} value={mvFrom} onChange={(e) => setMvFrom(e.target.value)}>{active.filter((m) => freeFrom(m.code)).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
+          <label className={lbl}>{t('studio.gate_to')}<Select className={field} data-testid="studio-gate-to" disabled={!c.can.struct} value={mvTo} onChange={(e) => setMvTo(e.target.value)}>{active.filter((m) => m.code !== mvFrom).map((m) => <option key={m.code} value={m.code}>{m.code} {c.nm(m)}</option>)}</Select></label>
           <button type="button" className="btn min-h-11 sm:col-span-2" data-testid="studio-gate-move-save" disabled={!c.can.struct || !moved} title={!c.can.struct ? c.can.why ?? undefined : undefined} onClick={move}>{t('studio.gate_move')}</button>
         </div>
         <p className="text-sm text-mute">{from && next ? t('studio.gate_between', { from: c.nm(from), to: c.nm(next) }) : ''}</p>
@@ -261,6 +260,11 @@ export function MilestoneForm({ c, code }: { c: Ctx; code: string }) {
         <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid="studio-ms-cps" disabled={dis} checked={cps} onChange={(e) => setCps(e.target.checked)} />{t('studio.counts_in_status')}</label>
         <div className="flex justify-end"><button type="button" className="btn btn-accent min-h-11" data-testid="studio-ms-save" disabled={dis || !en.trim()} title={dis ? c.can.why ?? undefined : undefined}
           onClick={() => c.askReason({ title: `${t('wfe.rename')}: ${code}`, run: (reason, cb) => c.W.msLight.mutate({ code, name_en: en.trim(), name_ar: ar.trim(), counts_in_project_status: cps, reason }, cb) })}>{t('common.save')}</button></div>
+      </StudioCard>
+      <StudioCard title={t('wfe.ms_weight.title')} testid="studio-card-ms-weight">
+        <MilestoneWeightSection version={c.v.version} etag={c.etag} code={code} canEdit={c.can.edit} why={c.can.why}
+          weight={{ counts: m.counts_in_weight ?? false, value: Number(m.weight_value ?? 0), group: m.weight_group ?? null }}
+          taskWeightSum={Number(m.task_weight_sum ?? 0)} taskWeightTasks={Number(m.task_weight_tasks ?? 0)} />
       </StudioCard>
       <StudioCard title={t('studio.ms_tasks')} testid="studio-card-ms-tasks">
         <ol className="space-y-1" data-testid="studio-ms-tasks">

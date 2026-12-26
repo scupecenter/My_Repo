@@ -1,26 +1,77 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import en from './en.json';
-import ar from './ar.json';
+import { coreAr, coreEn } from 'virtual:i18n-core';
 import { withArabicPlurals } from './arPlurals';
 
-export type Locale = 'en' | 'ar';
-const saved = (): Locale => (localStorage.getItem('pmis.locale') === 'ar' ? 'ar' : 'en');
+type Locale = 'en' | 'ar';
+const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar' : 'en');
 
+// SKILLS-FIX-20261218-18 (LCP): first paint never waits for a ~1MB catalogue. The signed-out core
+// (login/auth/common and the session-gate namespaces, extracted from en.json/ar.json at build time
+// by the i18nCore plugin in vite.config.ts — single source, no copied strings) rides in the entry
+// chunk for BOTH languages, so /login and every signed-out screen paint immediately in the saved
+// language and a language switch on those screens is instant. The full catalogue is still its own
+// lazy chunk per language: it loads after first paint (scheduleFullLocale, called by main.tsx),
+// on entering the signed-in area (App Gate), or on a signed-in language switch — and the moment it
+// lands it overwrites the core and re-renders, so no screen keeps a raw key. Arabic is a superset
+// of the English keys (checked in index.test.ts), so no English fallback bundle is needed either.
+// Tests register both full bundles synchronously in test/setup.ts instead.
 void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, ar: { translation: withArabicPlurals(ar) } },
+  resources: { en: { translation: coreEn }, ar: { translation: coreAr } },
   lng: saved(), fallbackLng: 'en', interpolation: { escapeValue: false },
 });
 
-/** Sets lang + dir on <html>; logical CSS does the rest. */
-export function applyLocale(l: Locale) {
-  localStorage.setItem('pmis.locale', l);
+const loads = new Map<Locale, Promise<void>>();
+const fullLoaded = new Set<Locale>();
+function loadFull(l: Locale): Promise<void> {
+  if (fullLoaded.has(l)) return Promise.resolve();
+  let load = loads.get(l);
+  if (!load) {
+    load = (l === 'ar'
+      ? import('./ar.json').then((m) => { i18n.addResourceBundle('ar', 'translation', withArabicPlurals(m.default), true, true); })
+      : import('./en.json').then((m) => { i18n.addResourceBundle('en', 'translation', m.default, true, true); })
+    ).then(() => {
+      fullLoaded.add(l);
+      // The core painted already; announce the fuller bundle so mounted screens re-render with it.
+      if ((i18n.language === 'ar' ? 'ar' : 'en') === l) i18n.emit('languageChanged', l);
+    }).catch((err: unknown) => { loads.delete(l); throw err; });
+    loads.set(l, load);
+  }
+  return load;
+}
+
+/**
+ * Switches to `l` now (the core is always registered, and tests register the full bundles), and —
+ * unless `full` is false — loads the full catalogue chunk in the background, resolving when it has
+ * landed. Signed-out callers pass full=false so /login never downloads the catalogue it does not
+ * paint with; main.tsx schedules it after first paint instead.
+ */
+export function ensureLocale(l: Locale, full = true): Promise<void> {
+  void i18n.changeLanguage(l);
+  return full ? loadFull(l) : Promise.resolve();
+}
+
+/** Loads the full catalogue for the current language once the page is idle after first paint. */
+export function scheduleFullLocale(): void {
+  const start = () => { void loadFull(saved()).catch(() => undefined); };
+  // A few seconds of quiet first: the catalogue parse must not compete with the login paint, its
+  // fonts or its public-settings calls. Entering the signed-in area loads it immediately anyway.
+  setTimeout(() => {
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      window.requestIdleCallback(start, { timeout: 5000 });
+    } else start();
+  }, 4000);
+}
+
+/** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
+export function applyLocale(l: Locale, full = true): Promise<void> {
+  localStorage.setItem('sham.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
-  void i18n.changeLanguage(l);
+  return ensureLocale(l, full);
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
-const FOLLOW_KEY = 'pmis.theme.system';
+const FOLLOW_KEY = 'sham.theme.system';
 const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 export const themeFollowsDevice = (): boolean => localStorage.getItem(FOLLOW_KEY) === '1';
 const paint = (t: 'light' | 'dark') => {
@@ -29,12 +80,12 @@ const paint = (t: 'light' | 'dark') => {
 };
 export function setThemeFollowsDevice(on: boolean) {
   if (on) localStorage.setItem(FOLLOW_KEY, '1'); else localStorage.removeItem(FOLLOW_KEY);
-  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('pmis.theme', t); paint(t); }
+  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('sham.theme', t); paint(t); }
 }
 /** An explicit light or dark choice (top-bar button, profile) ends the following. */
 export function applyTheme(t: 'light' | 'dark') {
   localStorage.removeItem(FOLLOW_KEY);
-  localStorage.setItem('pmis.theme', t);
+  localStorage.setItem('sham.theme', t);
   paint(t);
 }
 if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -42,5 +93,5 @@ if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
   if (themeFollowsDevice()) setThemeFollowsDevice(true);
 }
 export const currentLocale = (): Locale => (i18n.language === 'ar' ? 'ar' : 'en');
-export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('pmis.theme') === 'dark' ? 'dark' : 'light');
+export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('sham.theme') === 'dark' ? 'dark' : 'light');
 export default i18n;

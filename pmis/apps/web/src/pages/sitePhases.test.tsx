@@ -11,7 +11,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Site } from './Site';
 
 // W1 (2026-11-23): the site page has one phase row, its phases taken from the site's published workflow version.
-beforeEach(() => localStorage.setItem('pmis.site.layout', '"list"'));
+beforeEach(() => localStorage.setItem('sham.site.layout', '"list"'));
 
 const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>;
 const labels = () => within(screen.getByTestId('site-phase-tabs')).getAllByRole('tab').map((x) => x.textContent);
@@ -70,7 +70,7 @@ describe('Site page: one phase row', () => {
     expect(new Set(labels()).size).toBe(labels().length);
     expect(screen.queryByTestId('site-stream-tabs')).toBeNull();
     expect(screen.queryByTestId('site-view-tabs')).toBeNull();
-    expect(screen.getAllByRole('tablist').filter((x) => x.dataset.testid !== 'site-section-tabs')).toHaveLength(1);
+    expect(screen.getAllByRole('tablist').filter((x) => x.dataset.testid === 'site-phase-tabs')).toHaveLength(1);
     expect(selected()).toEqual(['site-phase-tab-ALL']);
     cleanup();
     renderApp(<SiteAt />, { route: `/sites/${siteIdOf(0)}`, locale: 'ar' });

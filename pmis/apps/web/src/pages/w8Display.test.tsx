@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Route, Routes } from 'react-router-dom';
 import { SettingsRoutes } from './settings/Settings';
 import { Sites } from './Sites';
@@ -35,7 +35,7 @@ describe('W8 Display menu', () => {
     // an admin sees the link to the defaults
     expect(within(panel).getByTestId('display-settings-link')).toHaveAttribute('href', '/admin/settings/screens/tables');
     // remembered: a new render of the same screen keeps them (the browser store is per user and per screen)
-    const saved = Object.keys(localStorage).find((k) => k.startsWith('pmis.table.sites.'));
+    const saved = Object.keys(localStorage).find((k) => k.startsWith('sham.table.sites.'));
     expect(JSON.parse(localStorage.getItem(saved!)!)).toMatchObject({ density: 'normal', display: { size: 'lg', align: 'center', wrap: true, zebra: false } });
     cleanup();
     renderApp(<Sites />, { route: '/sites?layout=list' });
@@ -80,12 +80,12 @@ describe('W8 Display menu', () => {
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Small text');
     await u.click(screen.getByTestId('views-name-ok'));
-    await waitFor(() => expect(within(screen.getByTestId('views-select')).getAllByRole('option').map((o) => o.textContent)).toContain('Small text'));
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('views-select'))).map((o) => o.label)).toContain('Small text'));
     await u.click(screen.getByTestId('sites-view'));
     await u.click(await screen.findByTestId('display-reset'));
     await u.keyboard('{Escape}');
     expect(card()).toHaveAttribute('data-tsize', 'md');
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'Small text' }));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'Small text' });
     await waitFor(() => expect(card()).toHaveAttribute('data-tsize', 'sm'));
   });
 });
@@ -98,7 +98,7 @@ describe('W8 Settings > Display', () => {
     server.events.on('request:start', async ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/settings/table-display')) puts.push({ body: await request.clone().json(), ifMatch: request.headers.get('If-Match') }); });
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/display' });
     expect(await screen.findByTestId('page-display-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('settings-section-screens-tables')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-screens-tables')).toHaveClass('sui-tab-link active');
     await u.click(screen.getByTestId('display-default-size-lg'));
     await u.click(screen.getByTestId('display-default-zebra'));
     expect(screen.getByTestId('display-preview')).toHaveAttribute('data-tsize', 'lg');

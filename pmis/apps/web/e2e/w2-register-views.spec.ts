@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // W2 of plan 2026-11-23-next-ui-cleanup: the view switcher of Site Master on a register (Procurement): list, wide table, board and map, in en
 // (light) and ar (dark, RTL: the wide table and its scroller stay LTR). A saved view keeps the layout. Synthetic data of the mocks only.
@@ -10,14 +11,23 @@ const CASES = [
 
 for (const c of CASES) {
   test(`W2 register views: Procurement list, wide, board, map (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await expect(page.locator('html')).toHaveAttribute('dir', c.locale === 'ar' ? 'rtl' : 'ltr');
     await page.getByTestId('nav-procurement').click();
     await expect(page.getByTestId('register-list-card')).toBeVisible();
     // the View menu: one button, a menu of layouts
     const item = (id: string) => page.getByTestId(`register-layout-${id}`);
-    const pick = async (id: string) => { await page.getByTestId('register-view').click(); await item(id).click(); };
+    // the Layout panel is a toggle popover: a click that lands while it is
+    // still open (or closing) shuts it instead of opening it, and the item
+    // then never appears. Open it until the item is actually visible.
+    const pick = async (id: string) => {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        if (!(await item(id).isVisible())) await page.getByTestId('register-view').click();
+        try { await expect(item(id)).toBeVisible({ timeout: 3_000 }); break; } catch { if (attempt === 2) throw new Error(`layout panel did not open for ${id}`); }
+      }
+      await item(id).click();
+    };
     await page.getByTestId('register-view').click();
     await expect(item('map')).toContainText(c.map);
     await expect(item('board')).toContainText(c.board);
@@ -39,7 +49,7 @@ for (const c of CASES) {
     await expect(page.getByTestId('register-board')).toHaveAttribute('data-by', 'order_status');
     await expect(page.getByTestId('board-col-Open')).toBeVisible();
     await page.getByTestId('register-view').click(); // the board's grouping lives in the Layout panel (V1)
-    await page.getByTestId('register-board-by').selectOption('state');
+    await pickSelect(page, page.getByTestId('register-board-by'), 'state');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('board-col-approved')).toBeVisible();
     // a card opens the record drawer

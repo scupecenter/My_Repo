@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { siteIdOf, taskIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { MatrixPage } from './Matrix';
 import { Site } from './Site';
 import { Sites } from './Sites';
@@ -13,7 +13,7 @@ import { Route, Routes } from 'react-router-dom';
 import type { TaskDetail } from '@/api/types';
 
 // These tests drive the list grid; the site page now opens on the Excel-like row by default (2026-11-08).
-beforeEach(() => localStorage.setItem('pmis.site.layout', '"list"'));
+beforeEach(() => localStorage.setItem('sham.site.layout', '"list"'));
 
 const SITE = siteIdOf(0), A1 = taskIdOf(0, 0), A2 = taskIdOf(0, 1);
 const siteRoute = (q = '') => ({ route: `/sites/${SITE}${q}` });
@@ -106,7 +106,7 @@ describe('Task grid', () => {
 
 describe('Site page: list by default, Timeline as the second option (W8 item 3)', () => {
   it('opens on the list, switches to the Timeline (the 2026-11-08 row), remembers it, and opens the drawer from a task column', async () => {
-    localStorage.removeItem('pmis.site.layout');
+    localStorage.removeItem('sham.site.layout');
     await signIn('reviewer');
     renderApp(<SiteAt />, siteRoute());
     expect(await screen.findByTestId(`grid-open-${A1}`)).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe('Site page: list by default, Timeline as the second option (W8 item 3)'
     await userEvent.click(screen.getByTestId('site-layout-timeline'));
     const row = await screen.findByTestId('task-row');
     expect(row.querySelectorAll('[data-testid^="row-stage-"]').length).toBeGreaterThan(0);
-    expect(localStorage.getItem('pmis.site.layout')).toBe('"timeline"');
+    expect(localStorage.getItem('sham.site.layout')).toBe('"timeline"');
     await userEvent.click(within(row).getByTestId(`row-open-${A1}`));
     expect(await screen.findByTestId('task-drawer')).toBeInTheDocument();
   });
@@ -204,8 +204,8 @@ describe('Responsibility Matrix', () => {
     renderApp(<MatrixPage />, { route: '/admin/matrix' });
     const u = userEvent.setup();
     expect(await screen.findByTestId('matrix-overrides-empty')).toBeInTheDocument(); // no task overrides; region overrides show once a region is chosen
-    await waitFor(() => expect(within(screen.getByTestId('matrix-overrides-region')).getAllByRole('option').length).toBeGreaterThan(1));
-    await u.selectOptions(screen.getByTestId('matrix-overrides-region'), '4');
+    await waitFor(async () => expect((await readSelectOptions(u, screen.getByTestId('matrix-overrides-region'))).length).toBeGreaterThan(1));
+    await pickSelect(u, screen.getByTestId('matrix-overrides-region'), '4');
     const item = await screen.findByTestId(/^matrix-override-(?!delete|reason|confirm|dialog)/);
     expect(item).toHaveTextContent('L1');
     const cellId = item.getAttribute('data-testid')!.replace('matrix-override-', '');

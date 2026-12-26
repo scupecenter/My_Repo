@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { api, API_BASE, ApiError } from '@/api/client';
 import { isBuiltInRoleCode } from '@/lib/roleCodes';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Assignments } from './Assignments';
 import { Profiles } from './Profiles';
 import { Roles } from './Roles';
@@ -16,8 +16,8 @@ const problem = (status: number, code: string, extra = {}) => HttpResponse.json(
 async function openAssign(u: ReturnType<typeof userEvent.setup>) {
   renderApp(<Assignments />);
   const sel = await screen.findByTestId('assignments-role');
-  await waitFor(() => expect(sel.querySelectorAll('option').length).toBeGreaterThan(3));
-  await u.selectOptions(sel, (sel.querySelectorAll('option')[3] as HTMLOptionElement).value);
+  await waitFor(async () => expect((await readSelectOptions(u, sel)).length).toBeGreaterThan(3));
+  await pickSelect(u, sel, 3);
   await u.click(screen.getByTestId('assignments-assign'));
   return screen.findByTestId('assign-dialog');
 }
@@ -37,7 +37,7 @@ describe('bulk assign by role', () => {
     expect(within(dlg).getByTestId('assign-preview-skipped')).toBeInTheDocument();
     expect(Number(/\d+/.exec(done.textContent ?? '')?.[0])).toBeGreaterThan(0);
     // changing the selection makes the preview stale
-    await u.selectOptions(within(dlg).getByTestId('assign-level'), 'approve');
+    await pickSelect(u, within(dlg).getByTestId('assign-level'), 'approve');
     expect(within(dlg).queryByTestId('assign-preview-panel')).toBeNull();
     expect(within(dlg).getByTestId('assign-dialog-submit')).toBeDisabled();
     await u.click(within(dlg).getByTestId('assign-preview'));
@@ -80,15 +80,18 @@ describe('real response shapes', () => {
     expect(first.page.total).toBeGreaterThan(3);
   });
 
-  it('a delegation cannot be limited to modules: 422 not_supported, and module_codes reads back []', async () => {
+  it('a full delegation can be limited to modules and reads them back; a partial one cannot', async () => {
     await signIn('pm'); await stepUpDone();
     const body = { scope: 'full', target_kind: 'group', target_id: (await api.get<{ items: { id: string }[] }>('/groups')).items[0].id, valid_from: '2026-10-25T00:00:00Z', reason: 'cover', region_codes: [], allow_redelegate: false };
-    const err = await api.post('/delegations', { body: { ...body, module_codes: ['sites'] } }).catch((e: unknown) => e);
+    const made = await api.post<{ module_codes: string[]; scope: string }>('/delegations', { body: { ...body, module_codes: ['sites'] } });
+    expect(made.module_codes).toEqual(['sites']);
+    expect(made.scope).toBe('full');
+    const err = await api.post('/delegations', { body: { ...body, scope: 'partial', rights: ['unlock'], module_codes: ['sites'] } }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).problem.errors?.[0]).toMatchObject({ path: '/module_codes', code: 'not_supported' });
+    expect((err as ApiError).problem.errors?.[0]).toMatchObject({ path: '/module_codes', code: 'invalid' });
     await api.post('/delegations', { body: { ...body, module_codes: [] } });
     const list = await api.get<{ items: { module_codes: string[] }[] }>('/delegations');
-    expect(list.items.every((d) => d.module_codes.length === 0)).toBe(true);
+    expect(list.items.some((d) => d.module_codes.length === 0)).toBe(true);
   });
 
   it('PATCH /roles and PUT /permission-profiles need If-Match (428) and refuse a stale one (412)', async () => {

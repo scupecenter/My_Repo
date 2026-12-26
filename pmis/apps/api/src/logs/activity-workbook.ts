@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import { createExcelWorkbook, writeExcelWorkbookBuffer } from '../excel/excel-gateway';
 
 type Cell = string | number | null;
 type UserRef = { id: string; display_name: string; employee_id: string | null };
@@ -29,8 +29,8 @@ export interface WorkbookInput {
  * part of it (it is exported separately by whoever holds its rights).
  */
 export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'GSDN Workspace';
+  const wb = createExcelWorkbook('activity-workbook');
+  wb.creator = 'Sham EPM';
   wb.created = d.generatedAt;
   const name = (id: string | null): string => (id ? d.people.get(id)?.display_name ?? id : '');
   const emp = (id: string | null): string => (id ? d.people.get(id)?.employee_id ?? '' : '');
@@ -40,7 +40,7 @@ export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
     const ws = wb.addWorksheet(title, {
       views: [{ state: 'frozen', ySplit: 1 }],
       pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 },
-      headerFooter: { oddFooter: `GSDN Workspace · ${title} · ${d.month} · &P / &N` },
+      headerFooter: { oddFooter: `Sham EPM · ${title} · ${d.month} · &P / &N` },
     });
     ws.columns = widths.map((w) => ({ width: w }));
     for (const r of [header, ...rows]) {
@@ -80,7 +80,7 @@ export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
     [28, 14, 12, 28, 24, 30, 18, 38, 18, 14, 48],
     d.exceptions.map((x) => [x.at, x.kind, emp(x.actor_id), name(x.actor_id), name(x.on_behalf_of), x.action, x.entity_type, x.entity_id ?? '', x.module_key ?? '', region(x.region_id), x.reason ?? '']));
   sheet('About', ['Item', 'Value'], [30, 90], [
-    ['Report', 'GSDN Workspace monthly activity report'],
+    ['Report', 'Sham EPM monthly activity report'],
     ['Month', d.month],
     ['Period (UTC)', `${d.from} to ${d.to}`],
     ['Calendar month in', d.timeZone],
@@ -93,5 +93,5 @@ export async function activityWorkbook(d: WorkbookInput): Promise<Buffer> {
     ['Security log', 'Not included. Whoever holds its rights exports it separately from the security log screen.'],
     ['Limits', `Exports and Exceptions list at most 5000 rows each${d.exportsTruncated || d.exceptionsTruncated ? ' (this month reached the limit: narrow the period in the Audit Log screen for the rest)' : ''}.`],
   ]);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('activity-workbook', wb);
 }

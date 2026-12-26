@@ -1,3 +1,3 @@
-## 2026-12-05: مصدر كميات PAC الافتراضي هو الصافي
-**تغيير**
-- كميات نموذج PAC لأعمال الإنشاء تُطبع الآن من صافي إشعارات التسليم مطروحًا منها إشعارات الإرجاع (قرار Q33). كميات As-Built لا تغيّر الصف المطبوع، بل تظهر كتنبيه غير مانع لكل صنف يختلف في شاشة التحضير. خيار «As-Built» يبقى متاحًا في الإعدادات.
+## 2026-12-05: the default PAC quantities source is net
+**Change**
+- PAC form quantities for construction works are now printed from net delivery notices minus return notices (decision Q33). As-Built quantities do not change the printed row, but appear as a non-blocking alert for each differing item on the preparation screen. The "As-Built" option stays available in Settings.

@@ -1,0 +1,5 @@
+## Tightening pmis_app permissions on inbound integrations and the wiki (N-IB)
+
+- The inbound-integration tables `inbound_sources`, `inbound_keys` and `inbound_requests` have no RLS, and the general `GRANT ALL TABLES` grant in `app_grants.sql` was re-granting all of them to pmis_app; `REVOKE ALL` was added on them, so the absence of a grant is the protection, and access is only through the `inbound_*` and `admin_inbound_*` functions (SECURITY DEFINER).
+- The wiki tables `wiki_pages`, `wiki_page_versions` and `wiki_page_sites`: INSERT, UPDATE, DELETE and TRUNCATE revoked from pmis_app (writing only through the `wiki_*` functions); SELECT remains because the pages list reads the table directly.
+- Expanding the database security suite: cases RL-INV-01 and RL-INV-02 list the inbound-integration tables as closed tables with no RLS and no grant, and two new cases RL-INV-08 (no grant at all for pmis_app on the inbound-integration tables) and RL-INV-09 (no writing for pmis_app on the wiki tables).
