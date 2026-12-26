@@ -135,3 +135,28 @@ test('exactHeadGate: only all-success on the exact head passes; cancelled/pendin
   assert.equal(missing.pass, false);
   assert.deepEqual(missing.blockers, ['API: missing']);
 });
+
+test('six-digit guard numbers are read everywhere (999945, 999672)', () => {
+  const files = [
+    'pmis/apps/api/prisma/migrations/999945_outbound_suppression_self_healing_guard/migration.sql',
+    'pmis/db/sql/999945_outbound_suppression_self_healing_guard.sql',
+    'pmis/apps/api/prisma/migrations/999672_calendar_sync_google_outlook/migration.sql',
+    'pmis/db/sql/999672_calendar_sync_google_outlook.sql',
+  ];
+  assert.deepEqual(migrationNumbersIn(files), [999672, 999945]);
+  assert.deepEqual(migrationClaimsIn(files).map((c) => `${c.number}_${c.name}`),
+    ['999672_calendar_sync_google_outlook', '999945_outbound_suppression_self_healing_guard']);
+  const registry = parseRegistry('| 999945 | outbound_suppression_self_healing_guard | #4378 |');
+  assert.equal(registry.get(999945), 'outbound_suppression_self_healing_guard');
+  // Same six-digit claim as main passes; a different name on it blocks.
+  const mainClaims = migrationClaimsIn(files);
+  assert.deepEqual(claimConflicts(
+    [{ number: 999945, name: 'outbound_suppression_self_healing_guard' }], { mainClaims, registry }), []);
+  assert.equal(claimConflicts(
+    [{ number: 999945, name: 'other_guard' }], { mainClaims, registry }).length, 2);
+  // Two carriers claiming one six-digit number collide.
+  assert.deepEqual(migrationCollisions([
+    { number: 1, files: ['pmis/apps/api/prisma/migrations/999672_a/migration.sql'] },
+    { number: 2, files: ['pmis/db/sql/999672_b.sql'] },
+  ]), [{ number: 999672, carriers: [1, 2] }]);
+});

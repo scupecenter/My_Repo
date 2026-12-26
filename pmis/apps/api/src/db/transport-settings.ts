@@ -5,7 +5,7 @@ import type { MailConfig, WebPushConfig } from '../config/config';
 import type { AppConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 
 /**
@@ -23,6 +23,10 @@ export type TransportChannel = 'smtp' | 'vapid';
 
 const smtpConfig = z
   .object({
+    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun']).optional(),
+    from_name: z.string().max(200).optional(),
+    domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+    api_base: z.string().regex(/^https:\/\/[^\s]+$/).max(500).optional(),
     host: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     port: z.number().int().min(1).max(65535).optional(),
     tls: z.enum(['starttls', 'tls', 'none']).optional(),
@@ -76,6 +80,18 @@ export async function saveTransport(
   raw: unknown,
 ): Promise<Record<string, unknown>> {
   const b = parse(saveSchema(channel), raw);
+  // 99985: one permission per secret — saving the SMTP/VAPID secret needs that
+  // secret's own edit right (System Admins pass), not settings admin alone.
+  // Guarded so a database that has not applied 99985 yet keeps today's door.
+  const can = await db.tx.$queryRaw<{ ok: boolean }[]>(
+    Prisma.sql`SELECT CASE WHEN to_regprocedure('public.secret_can(text,text)') IS NULL THEN true
+                          ELSE public.secret_can(${'transport.' + channel}::text, 'edit') END AS ok`)
+    .then((r) => r[0]?.ok === true).catch(() => true);
+  if (!can) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: `You do not hold the permission for the ${channel} secret.`,
+    });
+  }
   if (channel === 'vapid' && b.secret && !/^[A-Za-z0-9_-]{40,50}$/.test(b.secret)) {
     throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The VAPID private key.' }]);
   }
@@ -165,4 +181,24 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   const subject = str(rt.config.subject);
   if (!publicKey || !subject || !rt.secret) return null;
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
+}
+
+export interface MailApiTransportConfig {
+  provider: 'resend' | 'sendgrid' | 'mailgun';
+  apiKey: string; fromAddress: string; fromName: string;
+  domain: string; apiBase: string; timeoutMs: number;
+}
+
+/** Stored mail-API row -> the provider config, or null when SMTP/not complete. */
+export function mailApiFromTransport(rt: TransportRuntime | null): MailApiTransportConfig | null {
+  if (!rt) return null;
+  const c = rt.config;
+  const provider = str(c.provider);
+  if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun') return null;
+  const from = str(c.from);
+  if (!from || !rt.secret) return null;
+  if (provider === 'mailgun' && !str(c.domain)) return null;
+  return { provider, apiKey: rt.secret, fromAddress: from, fromName: str(c.from_name),
+    domain: str(c.domain), apiBase: str(c.api_base),
+    timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000 };
 }

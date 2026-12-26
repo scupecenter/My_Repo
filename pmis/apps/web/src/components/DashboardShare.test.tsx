@@ -10,6 +10,9 @@ vi.mock('@/api/dashboardShares', () => ({
   useResolveShareLink: (token: string) => resolveMock(token),
   useRevokeShareLink: () => ({ mutate: vi.fn(), isPending: false }),
   useShareLinks: () => ({ data: [], isLoading: false }),
+  useShareLinkSettings: () => ({ data: { public_enabled: false, allowed_targets: ['dashboard'], max_ttl_days: 30, kill_switch: false, allow_contacts: false, allow_prices: false, passcode_required_sensitive: true, rate_limit_per_min: 60, expiry_warning_days: 3, version: 1, can_edit: false }, isLoading: false }),
+  useSaveShareLinkSettings: () => ({ mutate: vi.fn(), isPending: false }),
+  useShareLinkKillSwitch: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/components/Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/pages/Dashboard', () => ({ Dashboard: () => <div data-testid="dashboard-stub" /> }));

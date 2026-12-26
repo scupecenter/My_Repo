@@ -57,7 +57,7 @@ beforeAll(async () => {
   const seedRegion = await db.query(`SELECT region_id FROM (SELECT region_id FROM register_records WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM task_instances WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM document_slots WHERE region_id IS NOT NULL) s GROUP BY region_id ORDER BY count(*) DESC LIMIT 1`);
   if (seedRegion.rows[0]?.region_id) regionId = Number(seedRegion.rows[0].region_id);
   await seedAiFixtures('');
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view')], regions: [regionId], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view'), ...G('contractors', 'view'), ...G('library', 'view'), ...G('warehouse', 'view'), ...G('issues', 'view')], regions: [regionId], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [regionId], modules: null });
   server = createServer((req, res) => {
     req.resume();
@@ -92,7 +92,7 @@ const ask = (who: Actor, body: unknown) => who.api.call('post', '/ai/ask', body)
 
 async function fixtures() {
   const company = await q<{ id: string; name: string }>(db, `SELECT id::text, name FROM external_parties ORDER BY name LIMIT 1`);
-  const regIn = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id = ${regionId} ORDER BY created_at LIMIT 1`);
+  const regIn = await q<Row>(db, `SELECT r.id::text FROM register_records r JOIN register_definitions d ON d.register_key = r.register_key WHERE r.region_id = ${regionId} AND d.module_key = 'issues' ORDER BY r.created_at LIMIT 1`);
   const regOut = await q<Row>(db, `SELECT id::text FROM register_records WHERE region_id IS NOT NULL AND region_id <> ${regionId} ORDER BY created_at LIMIT 1`);
   return { company: company[0]!, regIn: regIn[0]?.id, regOut: regOut[0]?.id ?? MISSING };
 }
@@ -239,7 +239,7 @@ describe('the one Ask answer path (union with the memory/semantic carrier)', () 
       context: { surface: 'records', screen: `/companies/${company[0]!.id}`, entity: { kind: 'company', id: company[0]!.id } },
       history: [{ role: 'question', text: 'Earlier question' }, { role: 'answer', text: 'Earlier answer' }],
     });
-    expect(r.status).toBe(200);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
     const body = r.body as { context?: { entity?: { id: string } }; sources?: unknown[] };
     expect(body.context?.entity?.id).toBe(company[0]!.id);
     expect(Array.isArray(body.sources)).toBe(true);
@@ -298,7 +298,7 @@ describe('PMO39 explicit project scope in Ask (two projects, no crossing)', () =
       ],
       context: { surface: 'global', project_id: projectA, selection: [], filters: {} },
     });
-    expect(scoped.status).toBe(200);
+    expect(scoped.status, JSON.stringify(scoped.body)).toBe(200);
     const scopedIds = (scoped.body as { sources: { id: string }[] }).sources.map((x) => x.id);
     expect(scopedIds).toEqual([recA]);
 

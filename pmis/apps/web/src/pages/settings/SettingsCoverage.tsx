@@ -9,6 +9,7 @@ import { Tip } from '@/components/Tip';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { useToast } from '@/components/Toast';
 import { StandardTable } from '@/components/StandardTable';
+import { Select } from '@/components/ui/Select';
 
 const EMPTY: BackendDoorInput = { door: '', kind: 'sql', ui_route: '', label_en: '', label_ar: '', reason: '' };
 
@@ -120,9 +121,9 @@ export function SettingsCoverage() {
           <label className="block text-sm"><span className="font-semibold">{t('coverage.door')}</span>
             <input className="input mt-1 w-56" dir="ltr" data-testid="coverage-form-door" value={form.door} onChange={(e) => set({ door: e.target.value })} /></label>
           <label className="block text-sm"><span className="font-semibold">{t('coverage.kind')}</span>
-            <select className="input mt-1 w-32" data-testid="coverage-form-kind" value={form.kind} onChange={(e) => set({ kind: e.target.value as BackendDoorInput['kind'] })}>
+            <Select className="input mt-1 w-32" data-testid="coverage-form-kind" value={form.kind} onChange={(e) => set({ kind: e.target.value as BackendDoorInput['kind'] })}>
               <option value="api">{t('coverage.kind_api')}</option><option value="sql">{t('coverage.kind_sql')}</option><option value="job">{t('coverage.kind_job')}</option>
-            </select></label>
+            </Select></label>
           <label className="block text-sm"><span className="font-semibold">{t('coverage.ui_route')}</span>
             <input className="input mt-1 w-64" dir="ltr" placeholder="/admin/settings/data/coverage" data-testid="coverage-form-ui" value={form.ui_route} onChange={(e) => set({ ui_route: e.target.value })} /></label>
           <label className="block text-sm"><span className="font-semibold">{t('coverage.label_en')}</span>

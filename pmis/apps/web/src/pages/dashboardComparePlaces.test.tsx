@@ -7,7 +7,7 @@ import { api, API_BASE } from '@/api/client';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import { buildDashboard } from '@/mocks/dashboardData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Dashboard } from './Dashboard';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
@@ -46,7 +46,7 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     const e = earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
     await waitFor(() => expect(screen.getByTestId('dash-compare')).toHaveValue('week'));
     expect(screen.queryByTestId(`dash-region-${e.first.region_id}-sites-change`)).toBeNull();
     expect(screen.queryByTestId('dash-sla-late-change')).toBeNull();
@@ -59,7 +59,7 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     const e = earlier();
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
     expect(await screen.findByTestId(`dash-region-${e.first.region_id}-sites-change`)).toHaveTextContent('+4 vs last week');
     expect(screen.getByTestId(`dash-region-${e.first.region_id}-late-change`)).toHaveTextContent('-2 vs last week');
     expect(screen.getByTestId(`dash-stream-${e.stream.code}-done-change`)).toHaveTextContent('+5 vs last week');
@@ -81,7 +81,7 @@ describe('Compare with on tables and lists (DB-P10b)', () => {
     await setOpt(true);
     page();
     await screen.findByTestId('dash-kpi-progress');
-    await userEvent.selectOptions(screen.getByTestId('dash-compare'), 'week');
+    await pickSelect(userEvent, screen.getByTestId('dash-compare'), 'week');
     expect(await screen.findByTestId('dash-map-hold-change')).toHaveTextContent('+3 vs last week');
     await setOpt(false);
   }, 30_000);

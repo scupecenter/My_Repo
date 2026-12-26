@@ -7,6 +7,7 @@ import {
   useReportTemplates, useReportTemplateUses, useReportTemplateVersions, useSaveTemplate, useSetTemplateDefault,
 } from '@/api/reportTemplates';
 import { validateTemplateDefinition, type TemplateDefinition, type TemplateDto } from '@/reports/report-template';
+import { Select } from '@/components/ui/Select';
 
 /**
  * C1-2 (migration 10261): report definition templates — use a template (preview, then create a report
@@ -110,11 +111,11 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
           </label>
           <div className="flex gap-2">
             <label className="block flex-1">{t('reports.templates.scope_type')}
-              <select className="input mt-1 w-full" value={scopeType} onChange={(e) => setScopeType(e.target.value as typeof scopeType)} data-testid="reports-templates-scope-type">
+              <Select className="input mt-1 w-full" value={scopeType} onChange={(e) => setScopeType(e.target.value as typeof scopeType)} data-testid="reports-templates-scope-type">
                 <option value="organisation">{t('reports.templates.scope_organisation')}</option>
                 <option value="team">{t('reports.templates.scope_team')}</option>
                 <option value="project">{t('reports.templates.scope_project')}</option>
-              </select>
+              </Select>
             </label>
             <label className="block flex-1">{t('reports.templates.scope_key')}
               <input className="input mt-1 w-full" value={scopeKey} onChange={(e) => setScopeKey(e.target.value)} maxLength={120} data-testid="reports-templates-scope-key" />

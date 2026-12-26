@@ -5,7 +5,7 @@ import { q } from './calc-helpers';
 import { startApp, superDbFor } from './helpers';
 import { G } from './reg-helpers';
 import { actor, plainAdmin, type Actor } from './wf-helpers';
-import { SYSTEM_IDENTIFIER } from '../src/settings/system-identifier';
+import { SYSTEM_IDENTIFIER } from '../src/common/system-identifier';
 
 /**
  * Settings, Client Setup (migration 10860, contract 0.15.10860; footer migration 12230, contract 0.15.12230):

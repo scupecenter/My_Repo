@@ -1,3 +1,13 @@
+import { AiSettingsController } from './ai-settings.controller';
+import { AiReaderSettingsController } from './ai-reader-settings.controller';
+import { BiSettingsController } from './bi-settings.controller';
+import { PmoSettingsController } from './pmo-settings.controller';
+import { PmoPathSettingsController } from './pmo-path-settings.controller';
+import { PmoGovernanceSettingsController } from './pmo-governance-settings.controller';
+import { RolloutPlanSettingsController } from './rollout-plan-settings.controller';
+import { PmoFeaturesSettingsController } from './pmo-features-settings.controller';
+import { PmoPredictiveSettingsController } from './pmo-predictive-settings.controller';
+import { PmoExportsSettingsController } from './pmo-exports-settings.controller';
 import { MaskedFieldsController } from './masked-fields.controller';
 import { ConnectMobileSettingsController } from './connect-mobile-settings.controller';
 import { ConnectMobileSettingsRoutesController } from './connect-mobile-settings-routes.controller';
@@ -48,6 +58,7 @@ import { JobRegistryController } from './job-registry.controller';
 import { LinkFillsController } from './link-fills.controller';
 import { LinkDeriveController } from './link-derive.controller';
 import { GuestAccessSettingsController } from './guest-access-settings.controller';
+import { ExternalGatewaySettingsController } from './external-gateway-settings.controller';
 import { PmoAllocationSettingsController } from './pmo-allocation-settings.controller';
 import { PmoWorkforceSettingsController } from './pmo-workforce-settings.controller';
 import { PmoReprioritizationSettingsController } from './pmo-reprioritization-settings.controller';
@@ -67,11 +78,15 @@ import { GithubAdminController } from './github-admin.controller';
 import { InboundAdminController } from './inbound-admin.controller';
 import { ErpAdminController } from './erp-admin.controller';
 import { ExternalSettingsController } from './external-settings.controller';
+import { M365FilesController } from './m365-files-settings.controller'; // 99966 sharepoint/onedrive (own line)
 import { SlackSettingsController } from './slack-settings.controller';
+import { SlackAdminController } from './slack-admin.controller';
 import { TeamsSettingsController } from './teams-settings.controller';
+import { JiraSettingsController } from './jira-settings.controller';
 import { ZoomSettingsController } from './zoom-settings.controller';
 import { GoogleMeetSettingsController } from './google-meet-settings.controller';
 import { IntegrationFrameworkController } from './integration-framework.controller';
+import { SelfHealingController } from './self-healing.controller'; // 12702 (own line)
 import { ForecastMethodController } from './forecast-method.controller';
 import { CurveSourceController } from './curve-source.controller';
 import { DashboardFlowSettingsController } from './dashboard-flow-settings.controller';
@@ -101,15 +116,23 @@ import { EntityKindsSettingsController } from './entity-kinds-settings.controlle
 import { LinkTypesSettingsController } from './link-types-settings.controller';
 import { FileSourcesSettingsController } from './file-sources-settings.controller';
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
+import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
+import { UpdaterController } from './updater.controller';
+import { SupportCentreController } from './support-centre.controller';
+import { UpdaterService } from './updater.service';
+import { SupportCentreService } from './support-centre.service';
 
+import { ContractorsPortalSettingsController } from './contractors-portal.controller';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
  * 'settings' first segment and no other controller route can shadow them,
- * so grouping them here preserves matching. Area provider lists keep
- * their own settings controllers (ai, gis, bi, pmo).
+ * so grouping them here preserves matching. The ai, bi and pmo settings
+ * controllers register here too, so no area module imports settings/
+ * (that import closed the 94-module cycle through the settings hub).
  */
 export const SETTINGS_CONTROLLERS = [
+  AiSettingsController, AiReaderSettingsController, BiSettingsController, PmoSettingsController, PmoPathSettingsController, PmoGovernanceSettingsController, RolloutPlanSettingsController, PmoFeaturesSettingsController, PmoPredictiveSettingsController, PmoExportsSettingsController,
   MaskedFieldsController, ConnectMobileSettingsController, ConnectMobileSettingsRoutesController, CustomWidgetsSettingsController,
   WarehouseLotsSettingsController, FileLimitsController, MeetingCarrySettingsController, MessagingSettingsController,
   ConnectAdvancedSettingsController, ChannelsSettingsController, MeetingsSettingsController, KnowledgeBaseSettingsController,
@@ -122,13 +145,13 @@ export const SETTINGS_CONTROLLERS = [
   SecurityLocksController, WeightsController, KanbanSettingsController, LogsAdminSettingsController,
   NewDeviceController, ApiTokensSettingsController, AccessTransparencyController, AiWriteSettingsController,
   CapacitySettingsController, OpsLimitsController, JobRegistryController, LinkFillsController,
-  LinkDeriveController, GuestAccessSettingsController, PmoAllocationSettingsController, PmoWorkforceSettingsController,
+  LinkDeriveController, GuestAccessSettingsController, ExternalGatewaySettingsController, PmoAllocationSettingsController, PmoWorkforceSettingsController,
   PmoReprioritizationSettingsController, EmailInSettingsController, DashboardFinanceController, DataQualitySettingsController,
   HubController, SnapshotWeekdayController, DashboardTabActivitiesController, DashboardSiteComplexityController,
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
   OutboundController, GithubAdminController, InboundAdminController, ErpAdminController,
-  ExternalSettingsController, SlackSettingsController, TeamsSettingsController, ZoomSettingsController,
-  GoogleMeetSettingsController, IntegrationFrameworkController, ForecastMethodController, CurveSourceController,
+  ExternalSettingsController, SlackSettingsController, TeamsSettingsController, JiraSettingsController, ZoomSettingsController,
+  GoogleMeetSettingsController, SlackAdminController, M365FilesController, IntegrationFrameworkController, SelfHealingController, ForecastMethodController, CurveSourceController,
   DashboardFlowSettingsController, ForecastWindowController, WarrantyDefaultMonthsSettingsController, FieldFormsSettingsController,
   PasskeySettingController, SecurityPagesController, ClientErrorsSettingsController, ApiPerfController,
   ScenarioSettingsController, PmoDemandSettingsController, PmoBusinessCaseSettingsController, ContractorsSettingsController,
@@ -136,4 +159,14 @@ export const SETTINGS_CONTROLLERS = [
   WikiSettingsController, SiteMergeController, BoardPackSettingsController, ReportSettingsInsightsController,
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
+  SsoSettingsController, M365SsoController, SamlAdminController, ContractorsPortalSettingsController,
 ];
+
+/**
+ * Support centre, tickets, break-glass and the on-prem pull updater
+ * (#4417, items 118-129) as two lists spread into app.module.ts at the
+ * exact positions their direct registrations held, so the app.module
+ * import ceiling holds without changing route or provider order.
+ */
+export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController];
+export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];
