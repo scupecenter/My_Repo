@@ -55,6 +55,28 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
    'Custody scope (999723): when enabled and enforced, a row owned by a unit is visible only to actors of that unit (department code plus user_units grants), System Admins, job contexts and the seed path, on every platform surface.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Settings unification: both keys are guarded like every other om.* key
+-- (4481 pattern), so only the owner door may write them.
+DO $$
+DECLARE k text; suffix text;
+BEGIN
+  FOREACH k IN ARRAY ARRAY['om.register_dimensions', 'om.custody_scope'] LOOP
+    suffix := replace(split_part(k, '.', 2), '-', '_');
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_om_' || suffix AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON public.settings FOR EACH ROW WHEN (NEW.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
+                     'b_settings_om_' || suffix, k);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_om_' || suffix || '_update' AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON public.settings FOR EACH ROW WHEN (OLD.key = %L OR NEW.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
+                     'b_settings_om_' || suffix || '_update', k, k);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_om_' || suffix || '_delete' AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE DELETE ON public.settings FOR EACH ROW WHEN (OLD.key = %L) EXECUTE FUNCTION public.settings_guarded_keys()',
+                     'b_settings_om_' || suffix || '_delete', k);
+    END IF;
+  END LOOP;
+END $$;
+
 DO $$ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry
