@@ -26,6 +26,8 @@ const createBatch = z.object({
   region_id: z.number().int().nullish(),
   hypercare_days: z.number().int().min(0).max(365).nullish(),
   dlp_months: z.number().int().min(1).max(120).nullish(),
+  // Item 33: link to the one readiness_handover register record.
+  readiness_record_id: uuidSchema.nullish(),
 }).strict();
 
 const addItems = z.object({
@@ -33,6 +35,7 @@ const addItems = z.object({
     item_kind: z.enum(HANDOVER_ITEM_KINDS).default('site'),
     discipline: z.enum(['CW', 'TE', 'ALL']).default('ALL'),
     site_id: uuidSchema.nullish(),
+    asset_lifecycle_id: uuidSchema.nullish(),
     spare_item_id: uuidSchema.nullish(),
     spare_ref: z.string().trim().min(1).max(200).nullish(),
     quantity: z.number().positive().nullish(),
@@ -52,6 +55,7 @@ const freezeDossier = z.object({
     version: z.string().trim().min(1).max(80).optional(),
     header_hex: z.string().regex(/^[0-9a-fA-F]{24,128}$/).optional(),
     sha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    signed_by: z.string().trim().min(1).max(200).optional(),
   }).strict()).max(500).default([]),
   hashes: z.array(z.object({
     ref: z.string().trim().min(1).max(500),

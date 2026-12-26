@@ -7,3 +7,6 @@
   for accepted items only into the append-only `custody_transfers` ledger.
 - Operational Readiness score, Go/No-Go gate, Hypercare window; DLP alerts 60/30/7
   in the daily job; Outbox pac/fac/handover events; AI proposal-only can_execute=false.
+- The four handover/custody tables are created once by 999721 (PR2, merges
+  first); 999722 only expands them. Readiness link (item 33), signed BIM/IFC
+  dossier entries and the asset lifecycle state machine are wired in the doors.

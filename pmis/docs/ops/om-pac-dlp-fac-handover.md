@@ -39,3 +39,27 @@ emitted as `dlp_expiring` through the one Outbox with an in-app notification.
 
 AI review (`om_handover_review`) is proposal-only with `can_execute=false`; a human
 decides every item. All six tables are FORCE RLS, definer doors only.
+
+## Dependency, readiness link, BIM/IFC, asset state machine
+
+`handover_batches`, `handover_batch_items`, `handover_dossiers` and
+`custody_transfers` are created once by migration 999721 (O&M PR2), which merges
+before this carrier; 999722 never re-creates them, only expands them, and
+refuses to run before 999721. This carrier creates only `handover_readiness`
+and `handover_dlp_alerts`.
+
+A batch may link the one `readiness_handover` register record
+(`readiness_record_id`, item 33); any other register record is refused, and the
+link is frozen into each dossier version. Handover items may link the real
+asset row (`asset_lifecycle_id`).
+
+BIM/IFC is a signed engineering document inside the frozen dossier manifest
+(`kind: BIM_IFC` with `version`, SHA-256, `signed_by` and the sniffed
+ISO-10303-21 `header_hex`); there is no parallel BIM table, and freezing the
+dossier freezes the BIM entry with it.
+
+The asset lifecycle state machine is enforced in the database
+(planned -> in_service -> under_maintenance/warranty_claim -> retired ->
+disposed; disposed is terminal, illegal jumps are refused), and
+retirement/disposal is refused while a handover item for the asset is pending
+or accepted with custody not yet transferred.

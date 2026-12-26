@@ -37775,7 +37775,7 @@ paths:
       tags: [batch-handover]
       operationId: createHandoverBatch
       summary: Create a handover batch (trigger PAC, HOTO, FAC or LEGACY)
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [code, title, trigger_kind], properties: {code: {type: string}, title: {type: string}, trigger_kind: {type: string, enum: [PAC, HOTO, FAC, LEGACY]}, project_id: {type: [string, 'null'], format: uuid}, region_id: {type: [integer, 'null']}, hypercare_days: {type: [integer, 'null']}, dlp_months: {type: [integer, 'null']}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [code, title, trigger_kind], properties: {code: {type: string}, title: {type: string}, trigger_kind: {type: string, enum: [PAC, HOTO, FAC, LEGACY]}, project_id: {type: [string, 'null'], format: uuid}, region_id: {type: [integer, 'null']}, hypercare_days: {type: [integer, 'null']}, dlp_months: {type: [integer, 'null']}, readiness_record_id: {type: [string, 'null'], format: uuid, description: 'Item 33: the readiness_handover register record this batch was assessed by.'}}}}}}
       responses:
         '201': {description: The batch with its items and counts., content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -37818,7 +37818,7 @@ paths:
       operationId: addHandoverBatchItems
       summary: Add site and/or spare lines to a batch (duplicates return the existing line)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, minItems: 1, maxItems: 500, items: {type: object, properties: {item_kind: {type: string, enum: [site, spare]}, discipline: {type: string, enum: [CW, TE, ALL]}, site_id: {type: [string, 'null'], format: uuid}, spare_item_id: {type: [string, 'null'], format: uuid}, spare_ref: {type: [string, 'null']}, quantity: {type: [number, 'null']}, contract_id: {type: [string, 'null'], format: uuid}, retention_hold_amount: {type: [number, 'null']}, retention_currency: {type: [string, 'null']}}}}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [items], properties: {items: {type: array, minItems: 1, maxItems: 500, items: {type: object, properties: {item_kind: {type: string, enum: [site, spare]}, discipline: {type: string, enum: [CW, TE, ALL]}, site_id: {type: [string, 'null'], format: uuid}, asset_lifecycle_id: {type: [string, 'null'], format: uuid}, spare_item_id: {type: [string, 'null'], format: uuid}, spare_ref: {type: [string, 'null']}, quantity: {type: [number, 'null']}, contract_id: {type: [string, 'null'], format: uuid}, retention_hold_amount: {type: [number, 'null']}, retention_currency: {type: [string, 'null']}}}}}}}}}
       responses:
         '200': {description: The added items., content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -37831,7 +37831,7 @@ paths:
       operationId: freezeHandoverDossier
       summary: Freeze the item dossier (links + sha256 hashes, immutable)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
-      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {links: {type: array, items: {type: object, required: [kind, ref], properties: {kind: {type: string}, ref: {type: string}, url: {type: [string, 'null']}}}}, hashes: {type: array, items: {type: object, required: [ref, sha256], properties: {ref: {type: string}, sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}}}}}}}}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, properties: {links: {type: array, items: {type: object, required: [kind, ref], properties: {kind: {type: string, description: 'BIM_IFC for a signed BIM/IFC engineering document (needs version, sha256, signed_by and the ISO-10303-21 header_hex sniff).'}, ref: {type: string}, url: {type: [string, 'null']}, version: {type: string}, header_hex: {type: string}, sha256: {type: string, pattern: '^[0-9a-f]{64}$'}, signed_by: {type: string}}}}, hashes: {type: array, items: {type: object, required: [ref, sha256], properties: {ref: {type: string}, sha256: {type: string, pattern: '^[0-9a-fA-F]{64}$'}}}}}}}}}
       responses:
         '200': {description: The item with its frozen dossier., content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

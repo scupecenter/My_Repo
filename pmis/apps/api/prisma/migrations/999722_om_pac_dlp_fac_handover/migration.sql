@@ -28,7 +28,12 @@
 --     dossier hash is computed in the database over the canonical manifest. Append-only
 --     (the definer holds SELECT/INSERT only), so a frozen version can never be edited;
 --     a correction is a new version.
---   * custody_transfers: the append-only dual-custody ledger (site + discipline,
+-- DEPENDENCY: handover_batches / handover_batch_items / handover_dossiers /
+-- custody_transfers are created once by #4466 migration 999721, which merges
+-- before this carrier. This migration never re-creates them; it only adds
+-- the PAC/DLP/FAC/Batch expansion columns, constraints, indexes and doors
+-- over those tables, and refuses to run before 999721.
+-- custody_transfers: the append-only dual-custody ledger (site + discipline,
 --     custody_kind OPERATIONAL or CONTRACT). The asset-custody core (PR2) is not on main
 --     yet, so this is the compatible integration point, not a copy of PR2: finalize
 --     writes one transfer per ACCEPTED item in the same transaction as the batch
@@ -66,369 +71,27 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
--- =====================================================================
--- O&M handover/custody UNION block (fold of #4468/999722 into #4466
--- 999721+999721 and #4470/999722 into #4481 999722+999722, 2026-12-26).
--- The same idempotent block runs at the top and tail of 999721, 999722,
--- 999722 and 999721: whichever carrier creates a shared table first,
--- the union columns/checks land before any index, view or door uses
--- them, and no carrier's rows, doors or vocabulary are lost. Tables:
--- custody_transfers (999721 ledger + 999722 finalize rows + 999721
--- dual axes), handover_batches / handover_dossiers (999722 + 999722 +
--- 999721), handover_batch_items (999722 + 999721). sites.project_id
--- never changes; no parallel table or engine is introduced.
--- =====================================================================
-ALTER TABLE public.sites
-  ADD COLUMN IF NOT EXISTS acceptance_state text NOT NULL DEFAULT 'LEGACY_UNVERIFIED';
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_acceptance_state_check'
-                   AND conrelid = 'public.sites'::regclass) THEN
-    ALTER TABLE public.sites ADD CONSTRAINT sites_acceptance_state_check
-      CHECK (acceptance_state IN ('LEGACY_UNVERIFIED', 'IN_EXECUTION', 'IN_DLP',
-                                  'FAC_READY', 'FAC_APPROVED', 'PARTIAL_HANDOVER'));
-  END IF;
-END $$;
-ALTER TABLE public.pmo_contracts ADD COLUMN IF NOT EXISTS contract_role text;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_contracts_contract_role_check'
-                   AND conrelid = 'public.pmo_contracts'::regclass) THEN
-    ALTER TABLE public.pmo_contracts ADD CONSTRAINT pmo_contracts_contract_role_check
-      CHECK (contract_role IS NULL OR contract_role IN ('DELIVERY_EPC', 'OM_SLA', 'WARRANTY_DLP'));
-  END IF;
-END $$;
-ALTER TABLE public.warehouse_serials
-  ADD COLUMN IF NOT EXISTS lifecycle_status text NOT NULL DEFAULT 'active',
-  ADD COLUMN IF NOT EXISTS replaced_by_serial_id uuid REFERENCES public.warehouse_serials (id) ON DELETE SET NULL;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'warehouse_serials_lifecycle_check'
-                   AND conrelid = 'public.warehouse_serials'::regclass) THEN
-    ALTER TABLE public.warehouse_serials ADD CONSTRAINT warehouse_serials_lifecycle_check
-      CHECK (lifecycle_status IN ('active', 'replaced', 'retired'));
+  IF to_regclass('public.handover_batches') IS NULL
+     OR to_regclass('public.handover_batch_items') IS NULL
+     OR to_regclass('public.handover_dossiers') IS NULL
+     OR to_regclass('public.custody_transfers') IS NULL THEN
+    RAISE EXCEPTION '999722 requires the 999721 (#4466) handover/custody tables; merge/absorb #4466 first'
+      USING ERRCODE = 'undefined_table';
   END IF;
 END $$;
 
-DO $$ BEGIN
-  IF to_regclass('public.custody_transfers') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.custody_transfers
-      ADD COLUMN IF NOT EXISTS seq bigint GENERATED ALWAYS AS IDENTITY,
-      ADD COLUMN IF NOT EXISTS contract_owner_party_id uuid,
-      ADD COLUMN IF NOT EXISTS operational_custody_party_id uuid,
-      ADD COLUMN IF NOT EXISTS prev_contract_owner_party_id uuid,
-      ADD COLUMN IF NOT EXISTS prev_operational_custody_party_id uuid,
-      ADD COLUMN IF NOT EXISTS custody_phase text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS verification text NOT NULL DEFAULT ''LEGACY_UNVERIFIED'',
-      ADD COLUMN IF NOT EXISTS supersedes_id uuid,
-      ADD COLUMN IF NOT EXISTS evidence_ref text,
-      ADD COLUMN IF NOT EXISTS reason text,
-      ADD COLUMN IF NOT EXISTS effective_at timestamptz NOT NULL DEFAULT now(),
-      ADD COLUMN IF NOT EXISTS recorded_by uuid,
-      ADD COLUMN IF NOT EXISTS project_id uuid,
-      ADD COLUMN IF NOT EXISTS item_type text NOT NULL DEFAULT ''SITE'',
-      ADD COLUMN IF NOT EXISTS spare_ref text,
-      ADD COLUMN IF NOT EXISTS contract_owner text,
-      ADD COLUMN IF NOT EXISTS operational_custody text,
-      ADD COLUMN IF NOT EXISTS trigger_type text,
-      ADD COLUMN IF NOT EXISTS batch_id uuid,
-      ADD COLUMN IF NOT EXISTS batch_item_id uuid,
-      ADD COLUMN IF NOT EXISTS item_id uuid,
-      ADD COLUMN IF NOT EXISTS contract_id uuid,
-      ADD COLUMN IF NOT EXISTS dlp_start_date date,
-      ADD COLUMN IF NOT EXISTS dlp_end_date date,
-      ADD COLUMN IF NOT EXISTS dlp_status text,
-      ADD COLUMN IF NOT EXISTS decided_by uuid,
-      ADD COLUMN IF NOT EXISTS decided_at timestamptz,
-      ADD COLUMN IF NOT EXISTS idempotency_key text,
-      ADD COLUMN IF NOT EXISTS custody_kind text,
-      ADD COLUMN IF NOT EXISTS entity_type text,
-      ADD COLUMN IF NOT EXISTS entity_id text,
-      ADD COLUMN IF NOT EXISTS entity_ref text,
-      ADD COLUMN IF NOT EXISTS from_holder text,
-      ADD COLUMN IF NOT EXISTS to_holder text,
-      ADD COLUMN IF NOT EXISTS from_kind text,
-      ADD COLUMN IF NOT EXISTS to_kind text,
-      ADD COLUMN IF NOT EXISTS decision text,
-      ADD COLUMN IF NOT EXISTS transferred_by uuid,
-      ADD COLUMN IF NOT EXISTS transferred_at timestamptz NOT NULL DEFAULT now()';
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_idempotency_key_key
-               ON public.custody_transfers (idempotency_key)';
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_item_kind_key
-               ON public.custody_transfers (item_id, custody_kind)';
-    EXECUTE 'CREATE INDEX IF NOT EXISTS custody_transfers_batch_idx
-               ON public.custody_transfers (batch_id) WHERE batch_id IS NOT NULL';
-    -- Cross-carrier inserts do not all carry every column; the doors
-    -- validate what they write, so union columns stay nullable.
-    EXECUTE 'ALTER TABLE public.custody_transfers
-      ALTER COLUMN batch_id DROP NOT NULL,
-      ALTER COLUMN item_id DROP NOT NULL,
-      ALTER COLUMN project_id DROP NOT NULL,
-      ALTER COLUMN custody_kind DROP NOT NULL,
-      ALTER COLUMN entity_type DROP NOT NULL,
-      ALTER COLUMN entity_id DROP NOT NULL,
-      ALTER COLUMN entity_ref DROP NOT NULL,
-      ALTER COLUMN from_holder DROP NOT NULL,
-      ALTER COLUMN to_holder DROP NOT NULL,
-      ALTER COLUMN from_kind DROP NOT NULL,
-      ALTER COLUMN to_kind DROP NOT NULL,
-      ALTER COLUMN decision DROP NOT NULL,
-      ALTER COLUMN transferred_by DROP NOT NULL,
-      ALTER COLUMN contract_owner DROP NOT NULL,
-      ALTER COLUMN operational_custody DROP NOT NULL,
-      ALTER COLUMN trigger_type DROP NOT NULL,
-      ALTER COLUMN idempotency_key DROP NOT NULL';
-  END IF;
-END $$;
-DO $$
-DECLARE c text;
-BEGIN
-  IF to_regclass('public.custody_transfers') IS NOT NULL THEN
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.custody_transfers'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%discipline%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.custody_transfers'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%FULL_SITE%'
-            AND pg_get_constraintdef(oid) LIKE '%a-z%') THEN
-      EXECUTE format('ALTER TABLE public.custody_transfers DROP CONSTRAINT %I', c);
-      ALTER TABLE public.custody_transfers ADD CONSTRAINT custody_transfers_discipline_check
-        CHECK (discipline IN ('CW', 'TE', 'POWER', 'FIBER', 'FULL_SITE')
-               OR discipline ~ '^[a-z][a-z0-9_]{1,40}$');
-    END IF;
-  END IF;
-END $$;
+-- The handover/custody union columns are owned and added by 999721
+-- (#4466); they are not redefined here. Only the expansion columns
+-- below (carrier/code and entity-item fields) are added by 999722.
 
-DO $$ BEGIN
-  IF to_regclass('public.handover_batches') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_batches
-      ADD COLUMN IF NOT EXISTS site_id uuid,
-      ADD COLUMN IF NOT EXISTS scope text,
-      ADD COLUMN IF NOT EXISTS outcome text,
-      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''VERIFIED'',
-      ADD COLUMN IF NOT EXISTS parent_batch_id uuid,
-      ADD COLUMN IF NOT EXISTS contract_owner text,
-      ADD COLUMN IF NOT EXISTS operational_custodian text,
-      ADD COLUMN IF NOT EXISTS pac_date date,
-      ADD COLUMN IF NOT EXISTS dlp_start date,
-      ADD COLUMN IF NOT EXISTS dlp_end date,
-      ADD COLUMN IF NOT EXISTS dlp_months integer NOT NULL DEFAULT 12,
-      ADD COLUMN IF NOT EXISTS fac_date date,
-      ADD COLUMN IF NOT EXISTS hoto_date date,
-      ADD COLUMN IF NOT EXISTS decision_reason text,
-      ADD COLUMN IF NOT EXISTS trigger_type text,
-      ADD COLUMN IF NOT EXISTS trigger_kind text,
-      ADD COLUMN IF NOT EXISTS region_id integer,
-      ADD COLUMN IF NOT EXISTS hypercare_days integer,
-      ADD COLUMN IF NOT EXISTS contract_id uuid,
-      ADD COLUMN IF NOT EXISTS om_signed_by uuid,
-      ADD COLUMN IF NOT EXISTS om_signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS submitted_by uuid,
-      ADD COLUMN IF NOT EXISTS submitted_at timestamptz,
-      ADD COLUMN IF NOT EXISTS confirmed_by uuid,
-      ADD COLUMN IF NOT EXISTS confirmed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS decided_by uuid,
-      ADD COLUMN IF NOT EXISTS decided_at timestamptz,
-      ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1';
-    EXECUTE 'ALTER TABLE public.handover_batches
-      ALTER COLUMN project_id DROP NOT NULL,
-      ALTER COLUMN site_id DROP NOT NULL,
-      ALTER COLUMN scope DROP NOT NULL,
-      ALTER COLUMN contract_owner DROP NOT NULL,
-      ALTER COLUMN operational_custodian DROP NOT NULL,
-      ALTER COLUMN trigger_type DROP NOT NULL,
-      ALTER COLUMN dlp_months DROP NOT NULL';
-  END IF;
-END $$;
-DO $$
-DECLARE c text;
-BEGIN
-  IF to_regclass('public.handover_batches') IS NOT NULL THEN
-    -- status vocabulary union (999722 OPEN.., 999722 draft.., 999721 SUBMITTED_TO_OM..)
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%status%OPEN%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batches'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%SUBMITTED_TO_OM%'
-            AND pg_get_constraintdef(oid) LIKE '%draft%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_status_check
-        CHECK (status IN ('OPEN', 'DECIDED', 'CLOSED', 'CANCELLED',
-                           'draft', 'open', 'decided', 'closed', 'cancelled',
-                           'SUBMITTED_TO_OM', 'CONFIRMED'));
-    END IF;
-    -- 999722 decided/closed reason gate would refuse 999722/999721 status moves
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%decision_reason%'
-       AND pg_get_constraintdef(oid) LIKE '%DECIDED%';
-    IF c IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-    END IF;
-    -- scope vocabulary union
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%scope%CW%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batches'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%FULL_SITE%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_scope_check
-        CHECK (scope IS NULL OR scope IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE'));
-    END IF;
-    -- code length union (999722 60, 999722 80)
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%code%'
-       AND pg_get_constraintdef(oid) LIKE '%60%';
-    IF c IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_code_check
-        CHECK (char_length(btrim(code)) BETWEEN 1 AND 80);
-    END IF;
-    -- trigger_kind vocabulary (LEGACY beside LEGACY_HOTO_BACKFILL)
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'handover_batches_trigger_kind_check'
-                     AND conrelid = 'public.handover_batches'::regclass) THEN
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_trigger_kind_check
-        CHECK (trigger_kind IS NULL OR trigger_kind IN ('PAC', 'HOTO', 'FAC', 'LEGACY', 'LEGACY_HOTO_BACKFILL'));
-    END IF;
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.handover_dossiers') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_dossiers
-      ADD COLUMN IF NOT EXISTS batch_id uuid,
-      ADD COLUMN IF NOT EXISTS version integer,
-      ADD COLUMN IF NOT EXISTS manifest jsonb,
-      ADD COLUMN IF NOT EXISTS batch_item_id uuid,
-      ADD COLUMN IF NOT EXISTS links jsonb NOT NULL DEFAULT ''[]''::jsonb,
-      ADD COLUMN IF NOT EXISTS hashes jsonb NOT NULL DEFAULT ''[]''::jsonb,
-      ADD COLUMN IF NOT EXISTS site_id uuid,
-      ADD COLUMN IF NOT EXISTS project_id uuid,
-      ADD COLUMN IF NOT EXISTS discipline text,
-      ADD COLUMN IF NOT EXISTS trigger_type text,
-      ADD COLUMN IF NOT EXISTS snapshot jsonb NOT NULL DEFAULT ''{}''::jsonb,
-      ADD COLUMN IF NOT EXISTS snapshot_hash text,
-      ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT ''FROZEN'',
-      ADD COLUMN IF NOT EXISTS signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()';
-    EXECUTE 'ALTER TABLE public.handover_dossiers
-      ALTER COLUMN batch_id DROP NOT NULL,
-      ALTER COLUMN manifest DROP NOT NULL,
-      ALTER COLUMN frozen_by DROP NOT NULL,
-      ALTER COLUMN version DROP NOT NULL';
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS handover_dossiers_batch_item_key
-               ON public.handover_dossiers (batch_item_id)';
-    -- signed_by is text (999722 sign-off name) beside uuid (999721 actor)
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-                WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                  AND column_name = 'signed_by' AND data_type = 'uuid') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers
-                 ALTER COLUMN signed_by TYPE text USING signed_by::text';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'signed_by') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers ADD COLUMN signed_by text';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'frozen_by') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers ADD COLUMN frozen_by uuid';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'frozen_at') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers
-                 ADD COLUMN frozen_at timestamptz NOT NULL DEFAULT now()';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'dossier_hash') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers ADD COLUMN dossier_hash text';
-    END IF;
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.handover_batch_items') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_batch_items
-      ADD COLUMN IF NOT EXISTS project_id uuid,
-      ADD COLUMN IF NOT EXISTS open_critical_snags integer NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS snapshot jsonb NOT NULL DEFAULT ''{}''::jsonb,
-      ADD COLUMN IF NOT EXISTS item_kind text NOT NULL DEFAULT ''site'',
-      ADD COLUMN IF NOT EXISTS item_type text NOT NULL DEFAULT ''SITE'',
-      ADD COLUMN IF NOT EXISTS operational_custody text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS contract_custody text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''VERIFIED'',
-      ADD COLUMN IF NOT EXISTS spare_item_id uuid,
-      ADD COLUMN IF NOT EXISTS quantity numeric(19, 3),
-      ADD COLUMN IF NOT EXISTS contract_id uuid,
-      ADD COLUMN IF NOT EXISTS decision_reason text,
-      ADD COLUMN IF NOT EXISTS reject_reason text,
-      ADD COLUMN IF NOT EXISTS om_signoff_name text,
-      ADD COLUMN IF NOT EXISTS om_signoff_date date,
-      ADD COLUMN IF NOT EXISTS readiness_score integer,
-      ADD COLUMN IF NOT EXISTS go_no_go text,
-      ADD COLUMN IF NOT EXISTS operational_transferred_at timestamptz,
-      ADD COLUMN IF NOT EXISTS spare_transferred_at timestamptz,
-      ADD COLUMN IF NOT EXISTS dlp_entity_id uuid,
-      ADD COLUMN IF NOT EXISTS contract_transferred_at timestamptz,
-      ADD COLUMN IF NOT EXISTS retention_hold_amount numeric(19, 2) NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS retention_currency text NOT NULL DEFAULT ''LYD'',
-      ADD COLUMN IF NOT EXISTS retention_status text NOT NULL DEFAULT ''held'',
-      ADD COLUMN IF NOT EXISTS retention_released_at timestamptz,
-      ADD COLUMN IF NOT EXISTS hypercare_start date,
-      ADD COLUMN IF NOT EXISTS hypercare_end date,
-      ADD COLUMN IF NOT EXISTS created_by uuid,
-      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()';
-    EXECUTE 'ALTER TABLE public.handover_batch_items ALTER COLUMN site_id DROP NOT NULL';
-    EXECUTE 'ALTER TABLE public.handover_batch_items ALTER COLUMN decision DROP NOT NULL';
-  END IF;
-END $$;
-DO $$
-DECLARE c text;
-BEGIN
-  IF to_regclass('public.handover_batch_items') IS NOT NULL THEN
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batch_items'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%decision%ACCEPT%'
-       AND pg_get_constraintdef(oid) NOT LIKE '%decision_reason%'
-       AND pg_get_constraintdef(oid) NOT LIKE '%reject_reason%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batch_items'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%PENDING%'
-            AND pg_get_constraintdef(oid) LIKE '%decision%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batch_items DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batch_items ADD CONSTRAINT handover_batch_items_decision_check
-        CHECK (decision IS NULL OR decision IN ('PENDING', 'ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT'));
-    END IF;
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batch_items'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%discipline%CW%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batch_items'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%FULL_SITE%'
-            AND pg_get_constraintdef(oid) LIKE '%ALL%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batch_items DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batch_items ADD CONSTRAINT handover_batch_items_discipline_check
-        CHECK (discipline IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE'));
-    END IF;
-  END IF;
-END $$;
--- =====================================================================
-
-
--- Supplemental union columns (survivor #4481 fold): carrier/code/title and
--- entity-item fields whichever carrier created the shared table first.
+-- Expansion columns over the 999721 tables: carrier/code/title and
+-- entity-item fields for the PAC/DLP/FAC/Batch doors. Pre-existing
+-- 999721 rows are carrier 'om_core'.
 DO $$ BEGIN
   IF to_regclass('public.handover_batches') IS NOT NULL THEN
     ALTER TABLE public.handover_batches
-      ADD COLUMN IF NOT EXISTS carrier text NOT NULL DEFAULT 'om_handover',
+      ADD COLUMN IF NOT EXISTS carrier text NOT NULL DEFAULT 'om_core',
       ADD COLUMN IF NOT EXISTS code text,
       ADD COLUMN IF NOT EXISTS title text;
   END IF;
@@ -487,60 +150,119 @@ ON CONFLICT (key) DO NOTHING;
 
 
 
--- Union carrier table (fold of 999722 + 999722 + 999722 into survivor #4470):
--- ONE handover_batches table; carrier names the door family that created the
--- row, trigger_kind/trigger_type are kept in sync by trigger below.
-CREATE TABLE IF NOT EXISTS public.handover_batches (
-  id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  carrier               text NOT NULL DEFAULT 'om_handover'
-                        CHECK (carrier IN ('om_handover', 'batch_handover', 'om_core')),
-  code                  text UNIQUE CHECK (code IS NULL OR char_length(btrim(code)) BETWEEN 1 AND 80),
-  title                 text CHECK (title IS NULL OR char_length(btrim(title)) BETWEEN 1 AND 300),
-  trigger_kind          text CHECK (trigger_kind IS NULL OR trigger_kind IN ('PAC', 'HOTO', 'FAC', 'LEGACY')),
-  trigger_type          text CHECK (trigger_type IS NULL OR trigger_type IN ('PAC', 'HOTO', 'FAC', 'LEGACY_HOTO_BACKFILL')),
-  project_id            uuid REFERENCES public.projects (id) ON DELETE SET NULL,
-  site_id               uuid REFERENCES public.sites (id) ON DELETE RESTRICT,
-  region_id             integer,
-  scope                 text CHECK (scope IS NULL OR scope IN ('CW', 'TE', 'POWER', 'FIBER', 'FULL_SITE', 'ALL')),
-  contract_id           uuid REFERENCES public.pmo_contracts (id) ON DELETE SET NULL,
-  status                text NOT NULL DEFAULT 'OPEN'
-                        CHECK (status IN ('OPEN', 'DECIDED', 'CLOSED', 'CANCELLED',
-                                          'draft', 'open', 'decided', 'closed', 'cancelled',
-                                          'SUBMITTED_TO_OM', 'CONFIRMED')),
-  outcome               text CHECK (outcome IS NULL OR outcome IN ('FULL_HANDOVER', 'PARTIAL_HANDOVER', 'NO_HANDOVER')),
-  verification_status   text NOT NULL DEFAULT 'VERIFIED'
-                        CHECK (verification_status IN ('VERIFIED', 'LEGACY_UNVERIFIED')),
-  parent_batch_id       uuid REFERENCES public.handover_batches (id) ON DELETE RESTRICT,
-  contract_owner        text CHECK (contract_owner IS NULL OR char_length(btrim(contract_owner)) BETWEEN 1 AND 200),
-  operational_custodian text CHECK (operational_custodian IS NULL OR char_length(btrim(operational_custodian)) BETWEEN 1 AND 200),
-  pac_date              date,
-  dlp_start             date,
-  dlp_end               date,
-  dlp_months            integer CHECK (dlp_months IS NULL OR dlp_months BETWEEN 0 AND 120),
-  fac_date              date,
-  hoto_date             date,
-  hypercare_days        integer CHECK (hypercare_days IS NULL OR hypercare_days BETWEEN 0 AND 365),
-  decided_at            timestamptz,
-  decided_by            uuid,
-  decision_reason       text,
-  om_signed_by          uuid,
-  om_signed_at          timestamptz,
-  submitted_by          uuid,
-  submitted_at          timestamptz NOT NULL DEFAULT now(),
-  confirmed_by          uuid,
-  confirmed_at          timestamptz,
-  version               integer NOT NULL DEFAULT 1 CHECK (version >= 1),
-  created_by            uuid,
-  created_at            timestamptz NOT NULL DEFAULT now(),
-  updated_at            timestamptz NOT NULL DEFAULT now(),
-  CHECK (dlp_end IS NULL OR dlp_start IS NULL OR dlp_end >= dlp_start)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS handover_batches_code_key ON public.handover_batches (project_id, lower(code)) WHERE code IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_batches_site_idx ON public.handover_batches (site_id, scope, status);
-CREATE INDEX IF NOT EXISTS handover_batches_dlp_idx ON public.handover_batches (dlp_end) WHERE status = 'DECIDED' AND dlp_end IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_batches_project_idx ON public.handover_batches (project_id, status);
-CREATE INDEX IF NOT EXISTS handover_batches_status_idx ON public.handover_batches (status, trigger_kind);
-COMMENT ON TABLE public.handover_batches IS 'Union (999722+999722+999722, survivor #4470): one Batch Handover table for PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL; carrier names the creating door family; same site row and project_id, never changed.';
+-- Expansion over the ONE 999721 table set (no re-creation here): the
+-- columns the PAC/DLP/FAC/Batch doors need that 999721 did not create,
+-- plus this carrier's constraints, foreign keys and indexes.
+ALTER TABLE public.handover_batches
+  ADD COLUMN IF NOT EXISTS created_by uuid,
+  ADD COLUMN IF NOT EXISTS readiness_record_id uuid
+    REFERENCES public.register_records (id) ON DELETE SET NULL;
+ALTER TABLE public.handover_dossiers
+  ADD COLUMN IF NOT EXISTS readiness_record_id uuid
+    REFERENCES public.register_records (id) ON DELETE SET NULL;
+DO $$ BEGIN
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.handover_batch_items
+               ADD COLUMN IF NOT EXISTS asset_lifecycle_id uuid
+                 REFERENCES public.asset_lifecycle (id) ON DELETE SET NULL';
+    EXECUTE 'CREATE INDEX IF NOT EXISTS handover_batch_items_asset_idx
+               ON public.handover_batch_items (asset_lifecycle_id)
+               WHERE asset_lifecycle_id IS NOT NULL';
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS handover_batches_readiness_record_idx
+  ON public.handover_batches (readiness_record_id) WHERE readiness_record_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS handover_dossiers_readiness_record_idx
+  ON public.handover_dossiers (readiness_record_id) WHERE readiness_record_id IS NOT NULL;
+COMMENT ON COLUMN public.handover_batches.readiness_record_id IS
+  'Item 33: the readiness_handover register record (register_records) this batch was assessed by; NULL until linked.';
+COMMENT ON COLUMN public.handover_dossiers.readiness_record_id IS
+  'Item 33: readiness_handover register record frozen with this dossier version.';
+DO $$
+DECLARE c record;
+BEGIN
+  FOR c IN SELECT * FROM (VALUES
+    ('handover_batches', 'handover_batches_carrier_check',
+     'CHECK (carrier IN (''om_handover'', ''batch_handover'', ''om_core''))'),
+    ('handover_batches', 'handover_batches_outcome_check',
+     'CHECK (outcome IS NULL OR outcome IN (''FULL_HANDOVER'', ''PARTIAL_HANDOVER'', ''NO_HANDOVER''))'),
+    ('handover_batches', 'handover_batches_verification_check',
+     'CHECK (verification_status IN (''VERIFIED'', ''LEGACY_UNVERIFIED''))'),
+    ('handover_batches', 'handover_batches_dlp_dates_check',
+     'CHECK (dlp_end IS NULL OR dlp_start IS NULL OR dlp_end >= dlp_start)'),
+    ('handover_batches', 'handover_batches_site_fkey',
+     'FOREIGN KEY (site_id) REFERENCES public.sites (id) ON DELETE RESTRICT'),
+    ('handover_batches', 'handover_batches_parent_fkey',
+     'FOREIGN KEY (parent_batch_id) REFERENCES public.handover_batches (id) ON DELETE RESTRICT'),
+    ('handover_batch_items', 'handover_batch_items_kind_check',
+     'CHECK (item_kind IN (''site'', ''spare''))'),
+    ('handover_batch_items', 'handover_batch_items_entity_type_check',
+     'CHECK (entity_type IS NULL OR entity_type IN (''SITE'', ''ASSET'', ''SYSTEM'', ''DOCUMENT'', ''SERIAL'', ''OTHER'', ''SPARE_PART''))'),
+    ('handover_batch_items', 'handover_batch_items_custody_status_check',
+     'CHECK (custody_status IN (''RETAINED'', ''TRANSFERRED''))'),
+    ('handover_batch_items', 'handover_batch_items_spare_fkey',
+     'FOREIGN KEY (spare_item_id) REFERENCES public.warehouse_items (id) ON DELETE SET NULL'),
+    ('handover_batch_items', 'handover_batch_items_contract_fkey',
+     'FOREIGN KEY (contract_id) REFERENCES public.pmo_contracts (id) ON DELETE SET NULL'),
+    ('handover_batch_items', 'handover_batch_items_decided_check',
+     'CHECK (decision IS NULL OR decision = ''PENDING'' OR decided_at IS NOT NULL)'),
+    ('handover_batch_items', 'handover_batch_items_reason_check',
+     'CHECK (decision NOT IN (''ACCEPT_WITH_SNAGS'', ''REJECT'') OR decision_reason IS NOT NULL OR reject_reason IS NOT NULL)'),
+    ('handover_batch_items', 'handover_batch_items_snags_check',
+     'CHECK (decision <> ''ACCEPT_WITH_SNAGS'' OR entity_type IS NULL OR jsonb_array_length(snag_refs) >= 1)'),
+    ('handover_batch_items', 'handover_batch_items_transferred_check',
+     'CHECK (custody_status <> ''TRANSFERRED'' OR decision IN (''ACCEPT'', ''ACCEPT_WITH_SNAGS''))'),
+    ('handover_dossiers', 'handover_dossiers_batch_fkey',
+     'FOREIGN KEY (batch_id) REFERENCES public.handover_batches (id) ON DELETE RESTRICT'),
+    ('handover_dossiers', 'handover_dossiers_hash_check',
+     'CHECK (dossier_hash IS NULL OR dossier_hash ~ ''^[0-9a-f]{64}$'')'),
+    ('custody_transfers', 'custody_transfers_batch_fkey',
+     'FOREIGN KEY (batch_id) REFERENCES public.handover_batches (id) ON DELETE SET NULL'),
+    ('custody_transfers', 'custody_transfers_item_fkey',
+     'FOREIGN KEY (item_id) REFERENCES public.handover_batch_items (id) ON DELETE SET NULL'),
+    ('custody_transfers', 'custody_transfers_batch_item_fkey',
+     'FOREIGN KEY (batch_item_id) REFERENCES public.handover_batch_items (id) ON DELETE SET NULL')
+  ) AS v(tbl, con, def) LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conname = c.con AND conrelid = ('public.' || c.tbl)::regclass) THEN
+      EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I %s NOT VALID', c.tbl, c.con, c.def);
+    END IF;
+  END LOOP;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS handover_batches_code_unique
+  ON public.handover_batches (code);
+CREATE UNIQUE INDEX IF NOT EXISTS handover_batches_code_key
+  ON public.handover_batches (project_id, lower(code)) WHERE code IS NOT NULL;
+CREATE INDEX IF NOT EXISTS handover_batches_site_idx
+  ON public.handover_batches (site_id, scope, status);
+CREATE INDEX IF NOT EXISTS handover_batches_dlp_idx
+  ON public.handover_batches (dlp_end) WHERE status = 'DECIDED' AND dlp_end IS NOT NULL;
+CREATE INDEX IF NOT EXISTS handover_batches_status_trigger_idx
+  ON public.handover_batches (status, trigger_kind);
+CREATE UNIQUE INDEX IF NOT EXISTS handover_batch_items_site_key
+  ON public.handover_batch_items (batch_id, site_id, discipline)
+  WHERE item_kind = 'site' AND item_type = 'SITE' AND site_id IS NOT NULL AND entity_type IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS handover_batch_items_spare_key
+  ON public.handover_batch_items (batch_id, coalesce(spare_item_id::text, ''), coalesce(spare_ref, ''))
+  WHERE item_kind = 'spare' AND entity_type IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS handover_items_entity_key
+  ON public.handover_batch_items (batch_id, entity_type, entity_id) WHERE entity_type IS NOT NULL;
+CREATE INDEX IF NOT EXISTS handover_batch_items_batch_idx
+  ON public.handover_batch_items (batch_id, decision);
+CREATE INDEX IF NOT EXISTS handover_batch_items_contract_idx
+  ON public.handover_batch_items (contract_id) WHERE contract_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS handover_batch_items_spare_idx
+  ON public.handover_batch_items (spare_item_id) WHERE spare_item_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS handover_dossiers_version_key
+  ON public.handover_dossiers (batch_id, version) WHERE batch_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS handover_dossiers_item_idx
+  ON public.handover_dossiers (batch_item_id);
+CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_idempotency_key
+  ON public.custody_transfers (idempotency_key) WHERE idempotency_key IS NOT NULL;
+COMMENT ON TABLE public.handover_batches IS '999721 table, 999722 expansion: one Batch Handover table for PAC/HOTO/FAC/LEGACY_HOTO_BACKFILL; carrier names the creating door family; same site row and project_id, never changed.';
+COMMENT ON TABLE public.handover_batch_items IS '999721 table, 999722 expansion: one independently decided line per site/discipline, spare line or entity; ACCEPT/ACCEPT_WITH_SNAGS/REJECT with mandatory reason for the last two; rejected lines keep custody.';
+COMMENT ON TABLE public.handover_dossiers IS '999721 table, 999722 expansion: frozen versioned dossier (links + SHA-256 hashes + version + snapshot); append-only, a correction is a new version.';
+COMMENT ON TABLE public.custody_transfers IS '999721 append-only dual-custody ledger, 999722 expansion: accepted items only, keyed by (item_id, custody_kind).';
 CREATE OR REPLACE FUNCTION public.handover_batches_trigger_sync() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -557,197 +279,6 @@ DO $$ BEGIN
       FOR EACH ROW EXECUTE FUNCTION public.handover_batches_trigger_sync();
   END IF;
 END $$;
-
-CREATE TABLE IF NOT EXISTS public.handover_batch_items (
-  id                        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  batch_id                  uuid NOT NULL REFERENCES public.handover_batches (id) ON DELETE CASCADE,
-  item_kind                 text NOT NULL DEFAULT 'site' CHECK (item_kind IN ('site', 'spare')),
-  item_type                 text NOT NULL DEFAULT 'SITE' CHECK (item_type IN ('SITE', 'SPARE_PART')),
-  entity_type               text CHECK (entity_type IS NULL OR entity_type IN ('SITE', 'ASSET', 'SYSTEM', 'DOCUMENT', 'SERIAL', 'OTHER', 'SPARE_PART')),
-  entity_id                 text CHECK (entity_id IS NULL OR char_length(btrim(entity_id)) BETWEEN 1 AND 200),
-  entity_ref                text CHECK (entity_ref IS NULL OR char_length(btrim(entity_ref)) BETWEEN 1 AND 200),
-  name                      text CHECK (name IS NULL OR char_length(btrim(name)) BETWEEN 1 AND 300),
-  scope                     text CHECK (scope IS NULL OR scope IN ('CW', 'TE', 'POWER', 'FIBER', 'FULL_SITE', 'ALL')),
-  discipline                text NOT NULL DEFAULT 'ALL'
-                            CHECK (discipline IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE')),
-  operational_custody       text NOT NULL DEFAULT 'DELIVERY' CHECK (operational_custody IN ('DELIVERY', 'OM')),
-  contract_custody          text NOT NULL DEFAULT 'DELIVERY' CHECK (contract_custody IN ('DELIVERY', 'OM')),
-  verification_status       text NOT NULL DEFAULT 'VERIFIED' CHECK (verification_status IN ('VERIFIED', 'LEGACY_UNVERIFIED')),
-  site_id                   uuid REFERENCES public.sites (id) ON DELETE SET NULL,
-  project_id                uuid,
-  spare_item_id             uuid REFERENCES public.warehouse_items (id) ON DELETE SET NULL,
-  spare_ref                 text CHECK (spare_ref IS NULL OR char_length(btrim(spare_ref)) BETWEEN 1 AND 200),
-  quantity                  numeric(19, 3) CHECK (quantity IS NULL OR quantity > 0),
-  contract_id               uuid REFERENCES public.pmo_contracts (id) ON DELETE SET NULL,
-  open_critical_snags       integer NOT NULL DEFAULT 0 CHECK (open_critical_snags >= 0),
-  snapshot                  jsonb NOT NULL DEFAULT '{}'::jsonb,
-  decision                  text CHECK (decision IS NULL OR decision IN ('PENDING', 'ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT')),
-  decision_reason           text CHECK (decision_reason IS NULL OR char_length(btrim(decision_reason)) BETWEEN 3 AND 2000),
-  reject_reason             text,
-  snag_refs                 jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(snag_refs) = 'array'),
-  decided_by                uuid,
-  decided_at                timestamptz,
-  custody_status            text NOT NULL DEFAULT 'RETAINED' CHECK (custody_status IN ('RETAINED', 'TRANSFERRED')),
-  om_signoff_name           text,
-  om_signoff_date           date,
-  readiness_score           integer CHECK (readiness_score IS NULL OR readiness_score BETWEEN 0 AND 100),
-  go_no_go                  text CHECK (go_no_go IS NULL OR go_no_go IN ('GO', 'NO_GO', 'CONDITIONAL_GO')),
-  operational_transferred_at timestamptz,
-  spare_transferred_at      timestamptz,
-  dlp_entity_id             uuid,
-  contract_transferred_at   timestamptz,
-  retention_hold_amount     numeric(19, 2) NOT NULL DEFAULT 0 CHECK (retention_hold_amount >= 0),
-  retention_currency        text NOT NULL DEFAULT 'LYD' CHECK (retention_currency ~ '^[A-Z]{3}$'),
-  retention_status          text NOT NULL DEFAULT 'held' CHECK (retention_status IN ('held', 'released', 'none')),
-  retention_released_at     timestamptz,
-  hypercare_start           date,
-  hypercare_end             date,
-  created_by                uuid,
-  created_at                timestamptz NOT NULL DEFAULT now(),
-  updated_at                timestamptz NOT NULL DEFAULT now(),
-  CHECK (item_kind <> 'site' OR entity_type IS NOT NULL OR site_id IS NOT NULL),
-  CHECK (item_kind <> 'spare' OR spare_item_id IS NOT NULL OR spare_ref IS NOT NULL OR entity_type IS NOT NULL),
-  CHECK (decision IS NULL OR decision = 'PENDING' OR decided_at IS NOT NULL),
-  CHECK (decision NOT IN ('ACCEPT_WITH_SNAGS', 'REJECT') OR decision_reason IS NOT NULL OR reject_reason IS NOT NULL),
-  CHECK (decision <> 'ACCEPT_WITH_SNAGS' OR entity_type IS NULL OR jsonb_array_length(snag_refs) >= 1),
-  CHECK (custody_status <> 'TRANSFERRED' OR decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS')),
-  CHECK (hypercare_end IS NULL OR hypercare_start IS NULL OR hypercare_end >= hypercare_start)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS handover_batch_items_site_key
-  ON public.handover_batch_items (batch_id, site_id, discipline)
-  WHERE item_kind = 'site' AND site_id IS NOT NULL AND entity_type IS NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS handover_batch_items_spare_key
-  ON public.handover_batch_items (batch_id, coalesce(spare_item_id::text, ''), coalesce(spare_ref, ''))
-  WHERE item_kind = 'spare' AND entity_type IS NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS handover_items_entity_key
-  ON public.handover_batch_items (batch_id, entity_type, entity_id) WHERE entity_type IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS handover_batch_items_one
-  ON public.handover_batch_items (batch_id, site_id, discipline, item_type, coalesce(spare_ref, ''))
-  WHERE entity_type IS NULL AND item_kind = 'site' AND site_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_batch_items_batch_idx ON public.handover_batch_items (batch_id, decision);
-CREATE INDEX IF NOT EXISTS handover_batch_items_site_idx ON public.handover_batch_items (site_id) WHERE site_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_batch_items_contract_idx ON public.handover_batch_items (contract_id) WHERE contract_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_batch_items_spare_idx ON public.handover_batch_items (spare_item_id) WHERE spare_item_id IS NOT NULL;
-COMMENT ON TABLE public.handover_batch_items IS 'Union (999722 handover_batch_items + 999722 + 999722, survivor #4470): one independently decided line per site/discipline, spare line or entity; ACCEPT/ACCEPT_WITH_SNAGS/REJECT with mandatory reason for the last two; rejected lines keep custody.';
-
-CREATE TABLE IF NOT EXISTS public.handover_dossiers (
-  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  batch_id      uuid REFERENCES public.handover_batches (id) ON DELETE RESTRICT,
-  batch_item_id uuid UNIQUE REFERENCES public.handover_batch_items (id) ON DELETE CASCADE,
-  site_id       uuid REFERENCES public.sites (id) ON DELETE CASCADE,
-  project_id    uuid,
-  discipline    text CHECK (discipline IS NULL OR discipline IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE')),
-  trigger_type  text CHECK (trigger_type IS NULL OR trigger_type IN ('PAC', 'HOTO', 'FAC', 'LEGACY_HOTO_BACKFILL')),
-  version       integer NOT NULL DEFAULT 1 CHECK (version >= 1),
-  manifest      jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(manifest) = 'array'),
-  links         jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(links) = 'array'),
-  hashes        jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(hashes) = 'array'),
-  snapshot      jsonb NOT NULL DEFAULT '{}'::jsonb,
-  snapshot_hash text,
-  dossier_hash  text CHECK (dossier_hash IS NULL OR dossier_hash ~ '^[0-9a-f]{64}$'),
-  status        text NOT NULL DEFAULT 'FROZEN' CHECK (status IN ('FROZEN')),
-  signed_by     text CHECK (signed_by IS NULL OR char_length(btrim(signed_by)) BETWEEN 1 AND 200),
-  signed_at     timestamptz NOT NULL DEFAULT now(),
-  frozen_by     uuid,
-  frozen_at     timestamptz NOT NULL DEFAULT now(),
-  created_at    timestamptz NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS handover_dossiers_version_key ON public.handover_dossiers (batch_id, version) WHERE batch_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_dossiers_item_idx ON public.handover_dossiers (batch_item_id);
-CREATE INDEX IF NOT EXISTS handover_dossiers_site_idx ON public.handover_dossiers (site_id, discipline, signed_at DESC);
-COMMENT ON TABLE public.handover_dossiers IS 'Union (999722+999722+999722, survivor #4470): frozen versioned dossier (links + SHA-256 hashes + version + snapshot); append-only, a correction is a new version.';
-
-CREATE TABLE IF NOT EXISTS public.custody_transfers (
-  id                            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  seq                           bigint GENERATED ALWAYS AS IDENTITY,
-  site_id                       uuid NOT NULL REFERENCES public.sites (id) ON DELETE RESTRICT,
-  project_id                    uuid,
-  discipline                    text NOT NULL CHECK (discipline IN ('CW', 'TE', 'POWER', 'FIBER', 'FULL_SITE', 'ALL')
-                                  OR discipline ~ '^[a-z][a-z0-9_]{1,40}$'),
-  item_type                     text NOT NULL DEFAULT 'SITE' CHECK (item_type IN ('SITE', 'SPARE_PART')),
-  spare_ref                     text,
-  contract_owner_party_id       uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
-  operational_custody_party_id  uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
-  prev_contract_owner_party_id  uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
-  prev_operational_custody_party_id uuid REFERENCES public.external_parties (id) ON DELETE RESTRICT,
-  contract_owner                text CHECK (contract_owner IS NULL OR contract_owner IN ('DELIVERY', 'OM')),
-  operational_custody           text CHECK (operational_custody IS NULL OR operational_custody IN ('DELIVERY', 'OM')),
-  custody_kind                  text CHECK (custody_kind IS NULL OR custody_kind IN ('OPERATIONAL', 'CONTRACT')),
-  custody_phase                 text NOT NULL DEFAULT 'DELIVERY'
-                                CHECK (custody_phase IN ('DELIVERY', 'OM', 'HANDED_BACK')),
-  verification                  text NOT NULL DEFAULT 'LEGACY_UNVERIFIED'
-                                CHECK (verification IN ('LEGACY_UNVERIFIED', 'VERIFIED', 'DISPUTED')),
-  supersedes_id                 uuid REFERENCES public.custody_transfers (id) ON DELETE RESTRICT,
-  evidence_ref                  text CHECK (evidence_ref IS NULL OR char_length(btrim(evidence_ref)) BETWEEN 1 AND 500),
-  batch_id                      uuid REFERENCES public.handover_batches (id) ON DELETE SET NULL,
-  item_id                       uuid REFERENCES public.handover_batch_items (id) ON DELETE SET NULL,
-  batch_item_id                 uuid REFERENCES public.handover_batch_items (id) ON DELETE SET NULL,
-  contract_id                   uuid REFERENCES public.pmo_contracts (id) ON DELETE SET NULL,
-  entity_type                   text,
-  entity_id                     text,
-  entity_ref                    text,
-  from_holder                   text,
-  to_holder                     text,
-  from_kind                     text CHECK (from_kind IS NULL OR from_kind IN ('DELIVERY', 'OM', 'CUSTOMER')),
-  to_kind                       text CHECK (to_kind IS NULL OR to_kind IN ('DELIVERY', 'OM', 'CUSTOMER')),
-  trigger_type                  text CHECK (trigger_type IS NULL OR trigger_type IN ('PAC', 'HOTO', 'FAC', 'LEGACY_HOTO_BACKFILL')),
-  decision                      text CHECK (decision IS NULL OR decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT')),
-  dlp_start_date                date,
-  dlp_end_date                  date,
-  dlp_status                    text CHECK (dlp_status IS NULL OR dlp_status IN ('UNKNOWN', 'ACTIVE', 'EXPIRED')),
-  decided_by                    uuid,
-  decided_at                    timestamptz NOT NULL DEFAULT now(),
-  transferred_by                uuid,
-  transferred_at                timestamptz NOT NULL DEFAULT now(),
-  idempotency_key               text UNIQUE,
-  reason                        text NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 3 AND 2000),
-  effective_at                  timestamptz NOT NULL DEFAULT now(),
-  recorded_by                   uuid REFERENCES public.users (id) ON DELETE RESTRICT,
-  created_at                    timestamptz NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_item_kind_key ON public.custody_transfers (item_id, custody_kind);
-CREATE INDEX IF NOT EXISTS custody_transfers_key_idx
-  ON public.custody_transfers (site_id, discipline, effective_at DESC, seq DESC);
-CREATE INDEX IF NOT EXISTS custody_transfers_site_idx
-  ON public.custody_transfers (site_id, discipline, custody_kind, transferred_at DESC);
-CREATE INDEX IF NOT EXISTS custody_transfers_project_idx ON public.custody_transfers (project_id) WHERE project_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS custody_transfers_contract_owner_idx
-  ON public.custody_transfers (contract_owner_party_id) WHERE contract_owner_party_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS custody_transfers_operational_idx
-  ON public.custody_transfers (operational_custody_party_id) WHERE operational_custody_party_id IS NOT NULL;
-COMMENT ON TABLE public.custody_transfers IS 'Union append-only dual-custody ledger (999721+999722+999722): keyed by (site_id, discipline CW/TE/POWER/FIBER/FULL_SITE); both axes contract_owner/operational_custody (party ids and DELIVERY/OM) per row; latest row per key is current state; accepted items only.';
-
--- Union columns when the 999721 custody core landed first (additive only).
-ALTER TABLE public.custody_transfers
-  ADD COLUMN IF NOT EXISTS project_id uuid,
-  ADD COLUMN IF NOT EXISTS item_type text NOT NULL DEFAULT 'SITE',
-  ADD COLUMN IF NOT EXISTS spare_ref text,
-  ADD COLUMN IF NOT EXISTS contract_owner text,
-  ADD COLUMN IF NOT EXISTS operational_custody text,
-  ADD COLUMN IF NOT EXISTS custody_kind text,
-  ADD COLUMN IF NOT EXISTS batch_id uuid,
-  ADD COLUMN IF NOT EXISTS item_id uuid,
-  ADD COLUMN IF NOT EXISTS batch_item_id uuid,
-  ADD COLUMN IF NOT EXISTS contract_id uuid,
-  ADD COLUMN IF NOT EXISTS entity_type text,
-  ADD COLUMN IF NOT EXISTS entity_id text,
-  ADD COLUMN IF NOT EXISTS entity_ref text,
-  ADD COLUMN IF NOT EXISTS from_holder text,
-  ADD COLUMN IF NOT EXISTS to_holder text,
-  ADD COLUMN IF NOT EXISTS from_kind text,
-  ADD COLUMN IF NOT EXISTS to_kind text,
-  ADD COLUMN IF NOT EXISTS trigger_type text,
-  ADD COLUMN IF NOT EXISTS decision text,
-  ADD COLUMN IF NOT EXISTS dlp_start_date date,
-  ADD COLUMN IF NOT EXISTS dlp_end_date date,
-  ADD COLUMN IF NOT EXISTS dlp_status text,
-  ADD COLUMN IF NOT EXISTS decided_by uuid,
-  ADD COLUMN IF NOT EXISTS decided_at timestamptz NOT NULL DEFAULT now(),
-  ADD COLUMN IF NOT EXISTS transferred_by uuid,
-  ADD COLUMN IF NOT EXISTS transferred_at timestamptz NOT NULL DEFAULT now(),
-  ADD COLUMN IF NOT EXISTS idempotency_key text;
-CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_idempotency_key ON public.custody_transfers (idempotency_key) WHERE idempotency_key IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_item_kind_key ON public.custody_transfers (item_id, custody_kind);
 
 CREATE TABLE IF NOT EXISTS public.handover_readiness (
   id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -787,8 +318,7 @@ COMMENT ON TABLE public.handover_dlp_alerts IS '999722: one DLP expiry alert per
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['handover_batches', 'handover_batch_items', 'handover_dossiers',
-                           'custody_transfers', 'handover_readiness', 'handover_dlp_alerts'] LOOP
+  FOREACH t IN ARRAY ARRAY['handover_readiness', 'handover_dlp_alerts'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_definer') THEN
@@ -800,12 +330,12 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
-GRANT SELECT, INSERT, UPDATE ON public.handover_batches, public.handover_batch_items, public.handover_readiness TO pmis_definer;
-GRANT SELECT, INSERT ON public.handover_dossiers, public.custody_transfers, public.handover_dlp_alerts TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE ON public.handover_readiness TO pmis_definer;
+GRANT SELECT, INSERT ON public.handover_dlp_alerts TO pmis_definer;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'GRANT SELECT, DELETE ON public.handover_batches, public.handover_batch_items, public.handover_dossiers, public.custody_transfers, public.handover_readiness, public.handover_dlp_alerts TO pmis_reset_owner';
+    EXECUTE 'GRANT SELECT, DELETE ON public.handover_readiness, public.handover_dlp_alerts TO pmis_reset_owner';
   END IF;
 END $$;
 
@@ -887,7 +417,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'region_id', p_batch.region_id, 'code', p_batch.code, 'title', p_batch.title,
     'trigger_type', p_batch.trigger_type, 'scope', p_batch.scope, 'status', p_batch.status,
     'outcome', p_batch.outcome, 'verification_status', p_batch.verification_status,
-    'parent_batch_id', p_batch.parent_batch_id, 'contract_owner', p_batch.contract_owner,
+    'parent_batch_id', p_batch.parent_batch_id, 'readiness_record_id', p_batch.readiness_record_id,
+    'contract_owner', p_batch.contract_owner,
     'operational_custodian', p_batch.operational_custodian,
     'pac_date', p_batch.pac_date, 'dlp_start', p_batch.dlp_start, 'dlp_end', p_batch.dlp_end,
     'dlp_months', p_batch.dlp_months, 'fac_date', p_batch.fac_date, 'hoto_date', p_batch.hoto_date,
@@ -997,11 +528,12 @@ BEGIN
   END IF;
   INSERT INTO public.handover_batches
     (carrier, project_id, site_id, region_id, code, title, trigger_type, scope, verification_status,
-     parent_batch_id, contract_owner, operational_custodian, dlp_months, created_by)
+     parent_batch_id, readiness_record_id, contract_owner, operational_custodian, dlp_months, created_by)
   VALUES ('om_handover', site.project_id, site.id, site.region_id,
           btrim(p_payload ->> 'code'), btrim(p_payload ->> 'title'), trig, scp,
           CASE WHEN trig = 'LEGACY_HOTO_BACKFILL' THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END,
-          parent.id, btrim(p_payload ->> 'contract_owner'), btrim(p_payload ->> 'operational_custodian'),
+          parent.id, nullif(p_payload ->> 'readiness_record_id', '')::uuid,
+          btrim(p_payload ->> 'contract_owner'), btrim(p_payload ->> 'operational_custodian'),
           coalesce((p_payload ->> 'dlp_months')::int, 12), public.app_actor())
   RETURNING * INTO b;
   IF NOT public.om_handover_actor_can(b, 'create') THEN
@@ -1063,9 +595,10 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
         public.reg_err_item('/items/scope', 'invalid', 'Item scope ' || coalesce(item ->> 'scope', '?') || ' does not match batch discipline ' || b.scope || '.')));
     END IF;
-    INSERT INTO public.handover_batch_items (batch_id, item_kind, item_type, entity_type, entity_id, entity_ref, name, scope, discipline, site_id, project_id, decision, created_by)
+    INSERT INTO public.handover_batch_items (batch_id, item_kind, item_type, entity_type, entity_id, entity_ref, name, scope, discipline, site_id, project_id, asset_lifecycle_id, decision, created_by)
     VALUES (b.id, 'site', 'SITE', item ->> 'entity_type', btrim(item ->> 'entity_id'), btrim(item ->> 'entity_ref'),
-            btrim(item ->> 'name'), b.scope, b.scope, b.site_id, b.project_id, 'PENDING', public.app_actor())
+            btrim(item ->> 'name'), b.scope, b.scope, b.site_id, b.project_id,
+            nullif(item ->> 'asset_lifecycle_id', '')::uuid, 'PENDING', public.app_actor())
     ON CONFLICT (batch_id, entity_type, entity_id) DO NOTHING;
     n := n + 1;
   END LOOP;
@@ -1133,12 +666,23 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
         public.reg_err_item('/manifest', 'invalid', 'Every frozen link needs a label, a url and a lowercase SHA-256 hash.')));
     END IF;
+    IF upper(coalesce(entry ->> 'kind', '')) = 'BIM_IFC'
+       AND nullif(btrim(coalesce(p_signed_by, entry ->> 'signed_by', '')), '') IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/signed_by', 'required', 'A BIM/IFC dossier entry is a signed engineering document: signed_by is required.')));
+    END IF;
   END LOOP;
-  SELECT jsonb_agg(jsonb_build_object('label', btrim(e ->> 'label'), 'url', btrim(e ->> 'url'),
-                                      'sha256', e ->> 'sha256') ORDER BY btrim(e ->> 'url'), btrim(e ->> 'label'))
+  SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+           'label', btrim(e ->> 'label'), 'url', btrim(e ->> 'url'),
+           'sha256', e ->> 'sha256',
+           'kind', nullif(btrim(coalesce(e ->> 'kind', '')), ''),
+           'version', nullif(btrim(coalesce(e ->> 'version', '')), ''),
+           'header_hex', nullif(lower(btrim(coalesce(e ->> 'header_hex', ''))), ''),
+           'signed_by', nullif(btrim(coalesce(e ->> 'signed_by', p_signed_by, '')), '')))
+         ORDER BY btrim(e ->> 'url'), btrim(e ->> 'label'))
     INTO canon FROM jsonb_array_elements(p_manifest) e;
-  INSERT INTO public.handover_dossiers (batch_id, version, manifest, links, hashes, dossier_hash, signed_by, frozen_by)
-  VALUES (b.id,
+  INSERT INTO public.handover_dossiers (batch_id, readiness_record_id, version, manifest, links, hashes, dossier_hash, signed_by, frozen_by)
+  VALUES (b.id, b.readiness_record_id,
           coalesce((SELECT max(version) FROM public.handover_dossiers WHERE batch_id = b.id), 0) + 1,
           canon,
           (SELECT coalesce(jsonb_agg(jsonb_build_object('label', e ->> 'label', 'url', e ->> 'url')), '[]'::jsonb) FROM jsonb_array_elements(canon) e),
@@ -1425,8 +969,7 @@ END $$;
 DO $$
 DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['handover_batches','handover_batch_items','handover_dossiers',
-                           'custody_transfers','handover_readiness','handover_dlp_alerts'] LOOP
+  FOREACH t IN ARRAY ARRAY['handover_readiness','handover_dlp_alerts'] LOOP
     def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
     IF position('''' || t || '''' IN def) = 0 THEN
       IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
@@ -1459,7 +1002,7 @@ WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_handover_app
 -- handover_item_* / handover_dossier_freeze doors, frozen-dossier
 -- guard and grants are preserved below. handover_batches /
 -- handover_batch_items / handover_dossiers / custody_transfers are
--- created once above; nothing is created again here.
+-- created once by 999721 (#4466); nothing is re-created here.
 -- =====================================================================
 -- 999722_om_pac_dlp_fac_handover (O&M 3/8): Batch Handover over the existing engines only.
 -- Mirror: apps/api/prisma/migrations/999722_om_pac_dlp_fac_handover/migration.sql (byte-identical).
@@ -1512,384 +1055,8 @@ WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_handover_app
 
 SELECT set_config('app.region_ids', '*', true);
 
--- =====================================================================
--- O&M handover/custody UNION block (fold of #4468/999722 into #4466
--- 999721+999721 and #4470/999722 into #4481 999722+999722, 2026-12-26).
--- The same idempotent block runs at the top and tail of 999721, 999722,
--- 999722 and 999721: whichever carrier creates a shared table first,
--- the union columns/checks land before any index, view or door uses
--- them, and no carrier's rows, doors or vocabulary are lost. Tables:
--- custody_transfers (999721 ledger + 999722 finalize rows + 999721
--- dual axes), handover_batches / handover_dossiers (999722 + 999722 +
--- 999721), handover_batch_items (999722 + 999721). sites.project_id
--- never changes; no parallel table or engine is introduced.
--- =====================================================================
-ALTER TABLE public.sites
-  ADD COLUMN IF NOT EXISTS acceptance_state text NOT NULL DEFAULT 'LEGACY_UNVERIFIED';
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sites_acceptance_state_check'
-                   AND conrelid = 'public.sites'::regclass) THEN
-    ALTER TABLE public.sites ADD CONSTRAINT sites_acceptance_state_check
-      CHECK (acceptance_state IN ('LEGACY_UNVERIFIED', 'IN_EXECUTION', 'IN_DLP',
-                                  'FAC_READY', 'FAC_APPROVED', 'PARTIAL_HANDOVER'));
-  END IF;
-END $$;
-ALTER TABLE public.pmo_contracts ADD COLUMN IF NOT EXISTS contract_role text;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_contracts_contract_role_check'
-                   AND conrelid = 'public.pmo_contracts'::regclass) THEN
-    ALTER TABLE public.pmo_contracts ADD CONSTRAINT pmo_contracts_contract_role_check
-      CHECK (contract_role IS NULL OR contract_role IN ('DELIVERY_EPC', 'OM_SLA', 'WARRANTY_DLP'));
-  END IF;
-END $$;
-ALTER TABLE public.warehouse_serials
-  ADD COLUMN IF NOT EXISTS lifecycle_status text NOT NULL DEFAULT 'active',
-  ADD COLUMN IF NOT EXISTS replaced_by_serial_id uuid REFERENCES public.warehouse_serials (id) ON DELETE SET NULL;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'warehouse_serials_lifecycle_check'
-                   AND conrelid = 'public.warehouse_serials'::regclass) THEN
-    ALTER TABLE public.warehouse_serials ADD CONSTRAINT warehouse_serials_lifecycle_check
-      CHECK (lifecycle_status IN ('active', 'replaced', 'retired'));
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.custody_transfers') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.custody_transfers
-      ADD COLUMN IF NOT EXISTS seq bigint GENERATED ALWAYS AS IDENTITY,
-      ADD COLUMN IF NOT EXISTS contract_owner_party_id uuid,
-      ADD COLUMN IF NOT EXISTS operational_custody_party_id uuid,
-      ADD COLUMN IF NOT EXISTS prev_contract_owner_party_id uuid,
-      ADD COLUMN IF NOT EXISTS prev_operational_custody_party_id uuid,
-      ADD COLUMN IF NOT EXISTS custody_phase text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS verification text NOT NULL DEFAULT ''LEGACY_UNVERIFIED'',
-      ADD COLUMN IF NOT EXISTS supersedes_id uuid,
-      ADD COLUMN IF NOT EXISTS evidence_ref text,
-      ADD COLUMN IF NOT EXISTS reason text,
-      ADD COLUMN IF NOT EXISTS effective_at timestamptz NOT NULL DEFAULT now(),
-      ADD COLUMN IF NOT EXISTS recorded_by uuid,
-      ADD COLUMN IF NOT EXISTS project_id uuid,
-      ADD COLUMN IF NOT EXISTS item_type text NOT NULL DEFAULT ''SITE'',
-      ADD COLUMN IF NOT EXISTS spare_ref text,
-      ADD COLUMN IF NOT EXISTS contract_owner text,
-      ADD COLUMN IF NOT EXISTS operational_custody text,
-      ADD COLUMN IF NOT EXISTS trigger_type text,
-      ADD COLUMN IF NOT EXISTS batch_id uuid,
-      ADD COLUMN IF NOT EXISTS batch_item_id uuid,
-      ADD COLUMN IF NOT EXISTS item_id uuid,
-      ADD COLUMN IF NOT EXISTS contract_id uuid,
-      ADD COLUMN IF NOT EXISTS dlp_start_date date,
-      ADD COLUMN IF NOT EXISTS dlp_end_date date,
-      ADD COLUMN IF NOT EXISTS dlp_status text,
-      ADD COLUMN IF NOT EXISTS decided_by uuid,
-      ADD COLUMN IF NOT EXISTS decided_at timestamptz,
-      ADD COLUMN IF NOT EXISTS idempotency_key text,
-      ADD COLUMN IF NOT EXISTS custody_kind text,
-      ADD COLUMN IF NOT EXISTS entity_type text,
-      ADD COLUMN IF NOT EXISTS entity_id text,
-      ADD COLUMN IF NOT EXISTS entity_ref text,
-      ADD COLUMN IF NOT EXISTS from_holder text,
-      ADD COLUMN IF NOT EXISTS to_holder text,
-      ADD COLUMN IF NOT EXISTS from_kind text,
-      ADD COLUMN IF NOT EXISTS to_kind text,
-      ADD COLUMN IF NOT EXISTS decision text,
-      ADD COLUMN IF NOT EXISTS transferred_by uuid,
-      ADD COLUMN IF NOT EXISTS transferred_at timestamptz NOT NULL DEFAULT now()';
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_idempotency_key_key
-               ON public.custody_transfers (idempotency_key)';
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS custody_transfers_item_kind_key
-               ON public.custody_transfers (item_id, custody_kind)';
-    EXECUTE 'CREATE INDEX IF NOT EXISTS custody_transfers_batch_idx
-               ON public.custody_transfers (batch_id) WHERE batch_id IS NOT NULL';
-    -- Cross-carrier inserts do not all carry every column; the doors
-    -- validate what they write, so union columns stay nullable.
-    EXECUTE 'ALTER TABLE public.custody_transfers
-      ALTER COLUMN batch_id DROP NOT NULL,
-      ALTER COLUMN item_id DROP NOT NULL,
-      ALTER COLUMN project_id DROP NOT NULL,
-      ALTER COLUMN custody_kind DROP NOT NULL,
-      ALTER COLUMN entity_type DROP NOT NULL,
-      ALTER COLUMN entity_id DROP NOT NULL,
-      ALTER COLUMN entity_ref DROP NOT NULL,
-      ALTER COLUMN from_holder DROP NOT NULL,
-      ALTER COLUMN to_holder DROP NOT NULL,
-      ALTER COLUMN from_kind DROP NOT NULL,
-      ALTER COLUMN to_kind DROP NOT NULL,
-      ALTER COLUMN decision DROP NOT NULL,
-      ALTER COLUMN transferred_by DROP NOT NULL,
-      ALTER COLUMN contract_owner DROP NOT NULL,
-      ALTER COLUMN operational_custody DROP NOT NULL,
-      ALTER COLUMN trigger_type DROP NOT NULL,
-      ALTER COLUMN idempotency_key DROP NOT NULL';
-  END IF;
-END $$;
-DO $$
-DECLARE c text;
-BEGIN
-  IF to_regclass('public.custody_transfers') IS NOT NULL THEN
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.custody_transfers'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%discipline%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.custody_transfers'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%FULL_SITE%'
-            AND pg_get_constraintdef(oid) LIKE '%a-z%') THEN
-      EXECUTE format('ALTER TABLE public.custody_transfers DROP CONSTRAINT %I', c);
-      ALTER TABLE public.custody_transfers ADD CONSTRAINT custody_transfers_discipline_check
-        CHECK (discipline IN ('CW', 'TE', 'POWER', 'FIBER', 'FULL_SITE')
-               OR discipline ~ '^[a-z][a-z0-9_]{1,40}$');
-    END IF;
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.handover_batches') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_batches
-      ADD COLUMN IF NOT EXISTS site_id uuid,
-      ADD COLUMN IF NOT EXISTS scope text,
-      ADD COLUMN IF NOT EXISTS outcome text,
-      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''VERIFIED'',
-      ADD COLUMN IF NOT EXISTS parent_batch_id uuid,
-      ADD COLUMN IF NOT EXISTS contract_owner text,
-      ADD COLUMN IF NOT EXISTS operational_custodian text,
-      ADD COLUMN IF NOT EXISTS pac_date date,
-      ADD COLUMN IF NOT EXISTS dlp_start date,
-      ADD COLUMN IF NOT EXISTS dlp_end date,
-      ADD COLUMN IF NOT EXISTS dlp_months integer NOT NULL DEFAULT 12,
-      ADD COLUMN IF NOT EXISTS fac_date date,
-      ADD COLUMN IF NOT EXISTS hoto_date date,
-      ADD COLUMN IF NOT EXISTS decision_reason text,
-      ADD COLUMN IF NOT EXISTS trigger_type text,
-      ADD COLUMN IF NOT EXISTS trigger_kind text,
-      ADD COLUMN IF NOT EXISTS region_id integer,
-      ADD COLUMN IF NOT EXISTS hypercare_days integer,
-      ADD COLUMN IF NOT EXISTS contract_id uuid,
-      ADD COLUMN IF NOT EXISTS om_signed_by uuid,
-      ADD COLUMN IF NOT EXISTS om_signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS submitted_by uuid,
-      ADD COLUMN IF NOT EXISTS submitted_at timestamptz,
-      ADD COLUMN IF NOT EXISTS confirmed_by uuid,
-      ADD COLUMN IF NOT EXISTS confirmed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS decided_by uuid,
-      ADD COLUMN IF NOT EXISTS decided_at timestamptz,
-      ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1';
-    EXECUTE 'ALTER TABLE public.handover_batches
-      ALTER COLUMN project_id DROP NOT NULL,
-      ALTER COLUMN site_id DROP NOT NULL,
-      ALTER COLUMN scope DROP NOT NULL,
-      ALTER COLUMN contract_owner DROP NOT NULL,
-      ALTER COLUMN operational_custodian DROP NOT NULL,
-      ALTER COLUMN trigger_type DROP NOT NULL,
-      ALTER COLUMN dlp_months DROP NOT NULL';
-  END IF;
-END $$;
-DO $$
-DECLARE c text;
-BEGIN
-  IF to_regclass('public.handover_batches') IS NOT NULL THEN
-    -- status vocabulary union (999722 OPEN.., 999722 draft.., 999721 SUBMITTED_TO_OM..)
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%status%OPEN%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batches'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%SUBMITTED_TO_OM%'
-            AND pg_get_constraintdef(oid) LIKE '%draft%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_status_check
-        CHECK (status IN ('OPEN', 'DECIDED', 'CLOSED', 'CANCELLED',
-                           'draft', 'open', 'decided', 'closed', 'cancelled',
-                           'SUBMITTED_TO_OM', 'CONFIRMED'));
-    END IF;
-    -- 999722 decided/closed reason gate would refuse 999722/999721 status moves
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%decision_reason%'
-       AND pg_get_constraintdef(oid) LIKE '%DECIDED%';
-    IF c IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-    END IF;
-    -- scope vocabulary union
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%scope%CW%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batches'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%FULL_SITE%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_scope_check
-        CHECK (scope IS NULL OR scope IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE'));
-    END IF;
-    -- code length union (999722 60, 999722 80)
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%code%'
-       AND pg_get_constraintdef(oid) LIKE '%60%';
-    IF c IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_code_check
-        CHECK (char_length(btrim(code)) BETWEEN 1 AND 80);
-    END IF;
-    -- trigger_kind vocabulary (LEGACY beside LEGACY_HOTO_BACKFILL)
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'handover_batches_trigger_kind_check'
-                     AND conrelid = 'public.handover_batches'::regclass) THEN
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_trigger_kind_check
-        CHECK (trigger_kind IS NULL OR trigger_kind IN ('PAC', 'HOTO', 'FAC', 'LEGACY', 'LEGACY_HOTO_BACKFILL'));
-    END IF;
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.handover_dossiers') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_dossiers
-      ADD COLUMN IF NOT EXISTS batch_id uuid,
-      ADD COLUMN IF NOT EXISTS version integer,
-      ADD COLUMN IF NOT EXISTS manifest jsonb,
-      ADD COLUMN IF NOT EXISTS batch_item_id uuid,
-      ADD COLUMN IF NOT EXISTS links jsonb NOT NULL DEFAULT ''[]''::jsonb,
-      ADD COLUMN IF NOT EXISTS hashes jsonb NOT NULL DEFAULT ''[]''::jsonb,
-      ADD COLUMN IF NOT EXISTS site_id uuid,
-      ADD COLUMN IF NOT EXISTS project_id uuid,
-      ADD COLUMN IF NOT EXISTS discipline text,
-      ADD COLUMN IF NOT EXISTS trigger_type text,
-      ADD COLUMN IF NOT EXISTS snapshot jsonb NOT NULL DEFAULT ''{}''::jsonb,
-      ADD COLUMN IF NOT EXISTS snapshot_hash text,
-      ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT ''FROZEN'',
-      ADD COLUMN IF NOT EXISTS signed_at timestamptz,
-      ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now()';
-    EXECUTE 'ALTER TABLE public.handover_dossiers
-      ALTER COLUMN batch_id DROP NOT NULL,
-      ALTER COLUMN manifest DROP NOT NULL,
-      ALTER COLUMN frozen_by DROP NOT NULL,
-      ALTER COLUMN version DROP NOT NULL';
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS handover_dossiers_batch_item_key
-               ON public.handover_dossiers (batch_item_id)';
-    -- signed_by is text (999722 sign-off name) beside uuid (999721 actor)
-    IF EXISTS (SELECT 1 FROM information_schema.columns
-                WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                  AND column_name = 'signed_by' AND data_type = 'uuid') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers
-                 ALTER COLUMN signed_by TYPE text USING signed_by::text';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'signed_by') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers ADD COLUMN signed_by text';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'frozen_by') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers ADD COLUMN frozen_by uuid';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'frozen_at') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers
-                 ADD COLUMN frozen_at timestamptz NOT NULL DEFAULT now()';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'public' AND table_name = 'handover_dossiers'
-                      AND column_name = 'dossier_hash') THEN
-      EXECUTE 'ALTER TABLE public.handover_dossiers ADD COLUMN dossier_hash text';
-    END IF;
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF to_regclass('public.handover_batch_items') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_batch_items
-      ADD COLUMN IF NOT EXISTS project_id uuid,
-      ADD COLUMN IF NOT EXISTS open_critical_snags integer NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS snapshot jsonb NOT NULL DEFAULT ''{}''::jsonb,
-      ADD COLUMN IF NOT EXISTS item_kind text NOT NULL DEFAULT ''site'',
-      ADD COLUMN IF NOT EXISTS item_type text NOT NULL DEFAULT ''SITE'',
-      ADD COLUMN IF NOT EXISTS operational_custody text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS contract_custody text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''VERIFIED'',
-      ADD COLUMN IF NOT EXISTS spare_item_id uuid,
-      ADD COLUMN IF NOT EXISTS quantity numeric(19, 3),
-      ADD COLUMN IF NOT EXISTS contract_id uuid,
-      ADD COLUMN IF NOT EXISTS decision_reason text,
-      ADD COLUMN IF NOT EXISTS reject_reason text,
-      ADD COLUMN IF NOT EXISTS om_signoff_name text,
-      ADD COLUMN IF NOT EXISTS om_signoff_date date,
-      ADD COLUMN IF NOT EXISTS readiness_score integer,
-      ADD COLUMN IF NOT EXISTS go_no_go text,
-      ADD COLUMN IF NOT EXISTS operational_transferred_at timestamptz,
-      ADD COLUMN IF NOT EXISTS spare_transferred_at timestamptz,
-      ADD COLUMN IF NOT EXISTS dlp_entity_id uuid,
-      ADD COLUMN IF NOT EXISTS contract_transferred_at timestamptz,
-      ADD COLUMN IF NOT EXISTS retention_hold_amount numeric(19, 2) NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS retention_currency text NOT NULL DEFAULT ''LYD'',
-      ADD COLUMN IF NOT EXISTS retention_status text NOT NULL DEFAULT ''held'',
-      ADD COLUMN IF NOT EXISTS retention_released_at timestamptz,
-      ADD COLUMN IF NOT EXISTS hypercare_start date,
-      ADD COLUMN IF NOT EXISTS hypercare_end date,
-      ADD COLUMN IF NOT EXISTS created_by uuid,
-      ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()';
-    EXECUTE 'ALTER TABLE public.handover_batch_items ALTER COLUMN site_id DROP NOT NULL';
-    EXECUTE 'ALTER TABLE public.handover_batch_items ALTER COLUMN decision DROP NOT NULL';
-  END IF;
-END $$;
-DO $$
-DECLARE c text;
-BEGIN
-  IF to_regclass('public.handover_batch_items') IS NOT NULL THEN
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batch_items'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%decision%ACCEPT%'
-       AND pg_get_constraintdef(oid) NOT LIKE '%decision_reason%'
-       AND pg_get_constraintdef(oid) NOT LIKE '%reject_reason%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batch_items'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%PENDING%'
-            AND pg_get_constraintdef(oid) LIKE '%decision%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batch_items DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batch_items ADD CONSTRAINT handover_batch_items_decision_check
-        CHECK (decision IS NULL OR decision IN ('PENDING', 'ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT'));
-    END IF;
-    SELECT conname INTO c FROM pg_constraint
-     WHERE conrelid = 'public.handover_batch_items'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%discipline%CW%';
-    IF c IS NOT NULL AND NOT EXISTS (
-         SELECT 1 FROM pg_constraint
-          WHERE conrelid = 'public.handover_batch_items'::regclass
-            AND pg_get_constraintdef(oid) LIKE '%FULL_SITE%'
-            AND pg_get_constraintdef(oid) LIKE '%ALL%') THEN
-      EXECUTE format('ALTER TABLE public.handover_batch_items DROP CONSTRAINT %I', c);
-      ALTER TABLE public.handover_batch_items ADD CONSTRAINT handover_batch_items_discipline_check
-        CHECK (discipline IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE'));
-    END IF;
-  END IF;
-END $$;
--- =====================================================================
-
-
--- Supplemental union columns (survivor #4481 fold): carrier/code/title and
--- entity-item fields whichever carrier created the shared table first.
-DO $$ BEGIN
-  IF to_regclass('public.handover_batches') IS NOT NULL THEN
-    ALTER TABLE public.handover_batches
-      ADD COLUMN IF NOT EXISTS carrier text NOT NULL DEFAULT 'om_handover',
-      ADD COLUMN IF NOT EXISTS code text,
-      ADD COLUMN IF NOT EXISTS title text;
-  END IF;
-  IF to_regclass('public.handover_batch_items') IS NOT NULL THEN
-    ALTER TABLE public.handover_batch_items
-      ADD COLUMN IF NOT EXISTS entity_type text,
-      ADD COLUMN IF NOT EXISTS entity_id text,
-      ADD COLUMN IF NOT EXISTS entity_ref text,
-      ADD COLUMN IF NOT EXISTS name text,
-      ADD COLUMN IF NOT EXISTS scope text,
-      ADD COLUMN IF NOT EXISTS snag_refs jsonb NOT NULL DEFAULT '[]'::jsonb,
-      ADD COLUMN IF NOT EXISTS custody_status text NOT NULL DEFAULT 'RETAINED';
-  END IF;
-END $$;
-
+-- (The union column block above already ran once in this migration;
+-- it is not repeated here.)
 
 -- ---------------------------------------------------------------- setting
 INSERT INTO public.settings (key, value, description, updated_at)
@@ -1975,25 +1142,6 @@ BEGIN
   END IF;
 END $$;
 
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['handover_batches', 'handover_batch_items', 'handover_dossiers'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_definer') THEN
-      EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer USING (true) WITH CHECK (true)', t);
-    END IF;
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
-    END IF;
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO pmis_definer', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_reset_owner', t);
-    END IF;
-  END LOOP;
-END $$;
 -- Site-bound items carry the restrictive project_isolation policy (9432 pattern).
 DO $$
 DECLARE roles text;
@@ -2090,7 +1238,8 @@ BEGIN
     'id', p_item.id, 'batch_id', p_item.batch_id, 'item_kind', p_item.item_kind,
     'discipline', p_item.discipline, 'operational_custody', p_item.operational_custody,
     'contract_custody', p_item.contract_custody, 'verification_status', p_item.verification_status,
-    'site_id', p_item.site_id, 'spare_item_id', p_item.spare_item_id,
+    'site_id', p_item.site_id, 'asset_lifecycle_id', p_item.asset_lifecycle_id,
+    'spare_item_id', p_item.spare_item_id,
     'spare_ref', p_item.spare_ref, 'quantity', p_item.quantity,
     'contract_id', p_item.contract_id,
     'decision', p_item.decision, 'decision_reason', p_item.decision_reason,
@@ -2128,6 +1277,7 @@ BEGIN
   RETURN jsonb_build_object(
     'id', p_batch.id, 'code', p_batch.code, 'title', p_batch.title,
     'trigger_kind', p_batch.trigger_kind, 'project_id', p_batch.project_id,
+    'readiness_record_id', p_batch.readiness_record_id,
     'region_id', p_batch.region_id, 'status', p_batch.status,
     'hypercare_days', p_batch.hypercare_days, 'dlp_months', p_batch.dlp_months,
     'created_by', p_batch.created_by, 'created_at', p_batch.created_at,
@@ -2262,9 +1412,10 @@ BEGIN
       jsonb_build_object('detail', 'You may not create a handover batch here.'));
   END IF;
   INSERT INTO public.handover_batches
-    (carrier, code, title, trigger_kind, project_id, region_id, status, hypercare_days, dlp_months, created_by)
+    (carrier, code, title, trigger_kind, project_id, region_id, readiness_record_id, status, hypercare_days, dlp_months, created_by)
   VALUES ('batch_handover', btrim(p_body ->> 'code'), btrim(p_body ->> 'title'), p_body ->> 'trigger_kind',
-          nullif(p_body ->> 'project_id', '')::uuid, region, 'open',
+          nullif(p_body ->> 'project_id', '')::uuid, region,
+          nullif(p_body ->> 'readiness_record_id', '')::uuid, 'open',
           nullif(p_body ->> 'hypercare_days', '')::int,
           nullif(p_body ->> 'dlp_months', '')::int, public.app_actor())
   ON CONFLICT (code) DO NOTHING
@@ -2312,12 +1463,13 @@ BEGIN
         jsonb_build_object('detail', 'You may not add handover items here.'));
     END IF;
     INSERT INTO public.handover_batch_items
-      (batch_id, item_kind, discipline, verification_status, site_id, spare_item_id, spare_ref, quantity, contract_id,
+      (batch_id, item_kind, discipline, verification_status, site_id, asset_lifecycle_id, spare_item_id, spare_ref, quantity, contract_id,
        retention_hold_amount, retention_currency, retention_status, created_by)
     VALUES (b.id, coalesce(e ->> 'item_kind', 'site'),
             coalesce(nullif(e ->> 'discipline', ''), 'ALL'),
             CASE WHEN b.trigger_kind = 'LEGACY' THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END,
             nullif(e ->> 'site_id', '')::uuid,
+            nullif(e ->> 'asset_lifecycle_id', '')::uuid,
             nullif(e ->> 'spare_item_id', '')::uuid,
             nullif(btrim(coalesce(e ->> 'spare_ref', '')), ''),
             nullif(e ->> 'quantity', '')::numeric,
@@ -2380,8 +1532,9 @@ BEGIN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object(
       'detail', 'The dossier is already frozen with different content.'));
   END IF;
-  INSERT INTO public.handover_dossiers (batch_id, batch_item_id, site_id, discipline, version, links, hashes, manifest, dossier_hash, frozen_by)
-  VALUES (it.batch_id, it.id, it.site_id, it.discipline, coalesce((SELECT max(version) FROM public.handover_dossiers WHERE batch_id = it.batch_id), 0) + 1, coalesce(p_links, '[]'::jsonb), coalesce(p_hashes, '[]'::jsonb), coalesce(p_links, '[]'::jsonb) || coalesce(p_hashes, '[]'::jsonb),
+  INSERT INTO public.handover_dossiers (batch_id, batch_item_id, site_id, discipline, readiness_record_id, version, links, hashes, manifest, dossier_hash, frozen_by)
+  VALUES (it.batch_id, it.id, it.site_id, it.discipline,
+          (SELECT bb.readiness_record_id FROM public.handover_batches bb WHERE bb.id = it.batch_id), coalesce((SELECT max(version) FROM public.handover_dossiers WHERE batch_id = it.batch_id), 0) + 1, coalesce(p_links, '[]'::jsonb), coalesce(p_hashes, '[]'::jsonb), coalesce(p_links, '[]'::jsonb) || coalesce(p_hashes, '[]'::jsonb),
           pack_hash, public.app_actor())
   RETURNING * INTO d;
   PERFORM public.log_audit_write('handover_dossier_frozen', 'handover_batch_item', it.id::text,
@@ -2700,32 +1853,6 @@ BEGIN
   END LOOP;
 END $$;
 
--- Data-reset decisions: project data, deleted with the sites part, patched into
--- the accumulating plan/core functions in place and idempotently (999685 pattern).
-DO $$
-DECLARE def text; t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['handover_dossiers', 'handover_batch_items', 'handover_batches'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
-        RAISE EXCEPTION 'data_reset_plan: the site_weather row was not found';
-      END IF;
-      def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
-        '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''' || t || ''', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-      EXECUTE def;
-    END IF;
-    def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''site_weather''' IN def) = 0 THEN
-        RAISE EXCEPTION 'data_reset_core: the site_weather anchor was not found';
-      END IF;
-      def := replace(def, '''site_weather'', ', '''site_weather'', ''' || t || ''', ');
-      EXECUTE def;
-    END IF;
-  END LOOP;
-END $$;
-
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'batch_handover_applied', 'setting', 'om.batch_handover',
         jsonb_build_object('migration', 999722, 'enabled', false),
@@ -2826,24 +1953,9 @@ END $$;
 -- deleted om.core doors (they live in #4466).
 -- =====================================================================
 
--- Item 33: link handover batches and frozen dossiers to the one
--- readiness_handover register record (register_records, register_key
--- 'readiness_handover'); no parallel readiness table is created.
-ALTER TABLE public.handover_batches
-  ADD COLUMN IF NOT EXISTS readiness_record_id uuid
-    REFERENCES public.register_records (id) ON DELETE SET NULL;
-ALTER TABLE public.handover_dossiers
-  ADD COLUMN IF NOT EXISTS readiness_record_id uuid
-    REFERENCES public.register_records (id) ON DELETE SET NULL;
-CREATE INDEX IF NOT EXISTS handover_batches_readiness_record_idx
-  ON public.handover_batches (readiness_record_id) WHERE readiness_record_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS handover_dossiers_readiness_record_idx
-  ON public.handover_dossiers (readiness_record_id) WHERE readiness_record_id IS NOT NULL;
-COMMENT ON COLUMN public.handover_batches.readiness_record_id IS
-  'Item 33: the readiness_handover register record (register_records) this batch was assessed by; NULL until linked.';
-COMMENT ON COLUMN public.handover_dossiers.readiness_record_id IS
-  'Item 33: readiness_handover register record frozen with this dossier version.';
-
+-- Item 33: readiness_record_id columns/indexes were added in the
+-- expansion block above; the guard below refuses any link that is not a
+-- readiness_handover register record. No parallel readiness table.
 CREATE OR REPLACE FUNCTION public.handover_readiness_link_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -2869,18 +1981,9 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- Item 17: handover items link to the real asset row, not only to a
--- free-text entity reference.
-DO $$ BEGIN
-  IF to_regclass('public.asset_lifecycle') IS NOT NULL THEN
-    EXECUTE 'ALTER TABLE public.handover_batch_items
-               ADD COLUMN IF NOT EXISTS asset_lifecycle_id uuid
-                 REFERENCES public.asset_lifecycle (id) ON DELETE SET NULL';
-    EXECUTE 'CREATE INDEX IF NOT EXISTS handover_batch_items_asset_idx
-               ON public.handover_batch_items (asset_lifecycle_id)
-               WHERE asset_lifecycle_id IS NOT NULL';
-  END IF;
-END $$;
+-- Item 17: asset_lifecycle_id was added in the expansion block above
+-- and is written by both item doors; handover items link to the real
+-- asset row, not only to a free-text entity reference.
 
 -- Item 15: BIM/IFC is a signed engineering document inside the frozen
 -- handover dossier manifest/links, never a parallel BIM table. A
@@ -2899,8 +2002,9 @@ BEGIN
     IF upper(coalesce(entry ->> 'kind', '')) = 'BIM_IFC' THEN
       IF coalesce(entry ->> 'sha256', '') !~ '^[0-9a-f]{64}$'
          OR nullif(btrim(coalesce(entry ->> 'version', '')), '') IS NULL
+         OR nullif(btrim(coalesce(entry ->> 'signed_by', NEW.signed_by, '')), '') IS NULL
          OR lower(coalesce(entry ->> 'header_hex', '')) NOT LIKE '49534f2d31303330332d3231%' THEN
-        RAISE EXCEPTION 'BIM_IFC dossier entry needs sha256, version and the ISO-10303-21 header sniff'
+        RAISE EXCEPTION 'BIM_IFC dossier entry needs sha256, version, signed_by and the ISO-10303-21 header sniff'
           USING ERRCODE = 'check_violation';
       END IF;
     END IF;
@@ -2911,7 +2015,7 @@ REVOKE ALL ON FUNCTION public.handover_dossier_bim_guard() FROM PUBLIC;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_handover_dossiers_bim' AND NOT tgisinternal) THEN
     CREATE TRIGGER b_handover_dossiers_bim
-      BEFORE INSERT ON public.handover_dossiers
+      BEFORE INSERT OR UPDATE ON public.handover_dossiers
       FOR EACH ROW EXECUTE FUNCTION public.handover_dossier_bim_guard();
   END IF;
 END $$;
@@ -2920,7 +2024,8 @@ END $$;
 -- vocabulary (planned / in_service / under_maintenance /
 -- warranty_claim / retired / disposed). Illegal jumps are refused in
 -- the database, disposed is terminal, and retirement/disposal is
--- refused while a handover item for the asset is still PENDING.
+-- refused while a handover item for the asset is still PENDING or
+-- accepted with custody not yet transferred (open custody).
 CREATE OR REPLACE FUNCTION public.asset_lifecycle_state_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE allowed boolean;
@@ -2939,10 +2044,12 @@ BEGIN
   END IF;
   IF NEW.status IN ('retired', 'disposed') AND to_regclass('public.handover_batch_items') IS NOT NULL
      AND EXISTS (SELECT 1 FROM public.handover_batch_items i
-                  WHERE i.decision = 'PENDING'
+                  WHERE (i.decision = 'PENDING'
+                         OR (i.decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS')
+                             AND coalesce(i.custody_status, 'RETAINED') <> 'TRANSFERRED'))
                     AND ((i.entity_type = 'ASSET' AND i.entity_id IN (OLD.asset_ref, OLD.code))
                          OR i.asset_lifecycle_id = OLD.id)) THEN
-    RAISE EXCEPTION 'asset cannot retire or be disposed with a pending handover item'
+    RAISE EXCEPTION 'asset cannot retire or be disposed with a pending handover item or open custody'
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;

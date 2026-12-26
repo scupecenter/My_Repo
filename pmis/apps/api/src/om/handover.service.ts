@@ -26,6 +26,8 @@ const createBatch = z.object({
   contract_owner: z.string().trim().min(1).max(200),
   operational_custodian: z.string().trim().min(1).max(200),
   dlp_months: z.number().int().min(0).max(120).default(12),
+  // Item 33: link to the one readiness_handover register record.
+  readiness_record_id: uuidSchema.nullish(),
 }).strict();
 const addItems = z.object({
   items: z.array(z.object({
@@ -34,6 +36,7 @@ const addItems = z.object({
     entity_ref: z.string().trim().min(1).max(200),
     name: z.string().trim().min(1).max(300),
     scope: z.enum(HANDOVER_SCOPES).optional(),
+    asset_lifecycle_id: uuidSchema.nullish(),
   }).strict()).min(1).max(500),
 }).strict();
 const decideItem = z.object({
@@ -51,6 +54,7 @@ const freezeDossier = z.object({
     kind: z.string().trim().min(1).max(80).optional(),
     version: z.string().trim().min(1).max(80).optional(),
     header_hex: z.string().regex(/^[0-9a-fA-F]{24,128}$/).optional(),
+    signed_by: z.string().trim().min(1).max(200).optional(),
   }).strict()).min(1).max(500),
   signed_by: z.string().trim().min(1).max(200).nullish(),
 }).strict();

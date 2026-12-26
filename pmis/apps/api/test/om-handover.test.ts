@@ -35,7 +35,14 @@ describe('om handover migration text (999722)', () => {
       'pac_issued', 'fac_issued']) {
       expect(sql).toContain(v);
     }
-    expect(sql).toMatch(/GRANT SELECT, INSERT ON public\.handover_dossiers, public\.custody_transfers/);
+    // The four handover/custody tables are created once by 999721 (#4466);
+    // 999722 only expands them and refuses to run before 999721.
+    for (const t of ['handover_batches', 'handover_batch_items', 'handover_dossiers', 'custody_transfers']) {
+      expect(sql).not.toMatch(new RegExp(`CREATE TABLE[^;]*public\\.${t}\\b`));
+    }
+    expect(sql).toContain('999722 requires the 999721 (#4466) handover/custody tables');
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.handover_readiness/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.handover_dlp_alerts/);
   });
 });
 
@@ -62,7 +69,13 @@ describe('om handover dedup + items 15/16/17/33 text (999722)', () => {
   it('links readiness, asset and BIM inside the dossier, with the asset state machine', () => {
     for (const v of ['readiness_record_id', "register_key = 'readiness_handover'",
       'asset_lifecycle_id', 'BIM_IFC', '49534f2d31303330332d3231',
-      'asset_lifecycle_state_guard', 'handover_dossier_bim_guard']) {
+      'asset_lifecycle_state_guard', 'handover_dossier_bim_guard',
+      // Wired through the doors, not only declared as columns:
+      "nullif(p_payload ->> 'readiness_record_id', '')::uuid",
+      "nullif(p_body ->> 'readiness_record_id', '')::uuid",
+      "nullif(item ->> 'asset_lifecycle_id', '')::uuid",
+      "nullif(e ->> 'asset_lifecycle_id', '')::uuid",
+      'b.readiness_record_id', 'open custody']) {
       expect(sql).toContain(v);
     }
   });
@@ -265,6 +278,86 @@ describe('om handover doors (999722)', () => {
     expect(fin.status).toBe(200);
     expect(fin.body.verification_status).toBe('VERIFIED');
     expect(fin.body.status).toBe('CLOSED');
+  });
+
+  it('item 33 readiness link, BIM/IFC dossier and asset state machine', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const siteRow = (await db.query(
+      `SELECT region_id FROM sites WHERE id = $1`, [site.id])).rows[0];
+    const readiness = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, version_no, data, approved_at)
+       VALUES (gen_random_uuid(), 'readiness_handover', $1, $2, 'approved', true, 1, '{}'::jsonb, now())
+       RETURNING id`, [site.id, siteRow.region_id])).rows[0];
+    // A non-readiness register record is refused as the link.
+    const wrong = (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, version_no, data)
+       VALUES (gen_random_uuid(), 'as_built', $1, $2, 'entry', true, 1, '{}'::jsonb) RETURNING id`,
+      [site.id, siteRow.region_id])).rows[0];
+    const badLink = await api.call('post', '/om/handover/batches', {
+      site_id: site.id, code: `BAD-${stamp}`, title: 'Wrong readiness link',
+      trigger_type: 'HOTO', scope: 'CW', contract_owner: 'Delivery Co',
+      operational_custodian: 'OM Team', readiness_record_id: wrong.id,
+    });
+    expect(badLink.status).toBeGreaterThanOrEqual(400);
+
+    const created = await api.call('post', '/om/handover/batches', {
+      site_id: site.id, code: `BIM-${stamp}`, title: 'BIM handover',
+      trigger_type: 'HOTO', scope: 'CW', contract_owner: 'Delivery Co',
+      operational_custodian: 'OM Team', readiness_record_id: readiness.id,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.readiness_record_id).toBe(readiness.id);
+    const batch = created.body;
+
+    const user = (await db.query(`SELECT id FROM users ORDER BY created_at LIMIT 1`)).rows[0];
+    const asset = (await db.query(
+      `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status, created_by, updated_by)
+       VALUES ($1, $2, 'BIM asset', 'planned', $3, $3) RETURNING id`,
+      [`BIM-${stamp}`, `bim-${stamp}`, user.id])).rows[0];
+    // Illegal jump planned -> disposed is refused by the state machine.
+    await expect(db.query(
+      `UPDATE asset_lifecycle SET status = 'disposed' WHERE id = $1`, [asset.id]))
+      .rejects.toThrow(/illegal asset lifecycle transition/);
+    await db.query(`UPDATE asset_lifecycle SET status = 'in_service' WHERE id = $1`, [asset.id]);
+
+    const added = await api.call('post', `/om/handover/batches/${batch.id}/items`, {
+      items: [{ entity_type: 'ASSET', entity_id: `bim-${stamp}`, entity_ref: 'BIM-1',
+        name: 'BIM asset', scope: 'CW', asset_lifecycle_id: asset.id }],
+    });
+    expect(added.status).toBe(200);
+    expect(added.body.items[0].asset_lifecycle_id).toBe(asset.id);
+    // Retirement is refused while the handover item is still pending.
+    await expect(db.query(
+      `UPDATE asset_lifecycle SET status = 'retired' WHERE id = $1`, [asset.id]))
+      .rejects.toThrow(/pending handover item or open custody/);
+
+    const bim = {
+      label: 'Tower BIM model', url: '/docs/tower.ifc', sha256: 'e'.repeat(64),
+      kind: 'BIM_IFC', version: 'v3', header_hex: '49534f2d31303330332d3231',
+    };
+    // Unsigned BIM entry is refused; a bad IFC header is refused.
+    const unsignedBim = await api.call('post', `/om/handover/batches/${batch.id}/dossier`,
+      { manifest: [bim] });
+    expect(unsignedBim.status).toBeGreaterThanOrEqual(400);
+    const badHeader = await api.call('post', `/om/handover/batches/${batch.id}/dossier`,
+      { manifest: [{ ...bim, header_hex: '255044462d312e37' }], signed_by: 'Customer Rep' });
+    expect(badHeader.status).toBeGreaterThanOrEqual(400);
+    const dossier = await api.call('post', `/om/handover/batches/${batch.id}/dossier`,
+      { manifest: [bim], signed_by: 'Customer Rep' });
+    expect(dossier.status).toBe(200);
+    expect(dossier.body.readiness_record_id).toBe(readiness.id);
+    expect(dossier.body.manifest[0]).toMatchObject(
+      { kind: 'BIM_IFC', version: 'v3', signed_by: 'Customer Rep' });
+
+    // After rejection the custody is settled and retirement is legal.
+    const item = added.body.items[0];
+    await api.call('post', `/om/handover/items/${item.id}/decide`,
+      { decision: 'REJECT', reason: 'asset stays with delivery' });
+    await db.query(`UPDATE asset_lifecycle SET status = 'retired' WHERE id = $1`, [asset.id]);
+    await db.query(`UPDATE asset_lifecycle SET status = 'disposed' WHERE id = $1`, [asset.id]);
+    await expect(db.query(
+      `UPDATE asset_lifecycle SET status = 'in_service' WHERE id = $1`, [asset.id]))
+      .rejects.toThrow(/illegal asset lifecycle transition/);
   });
 
   it('refuses a direct write by the app role', async () => {
