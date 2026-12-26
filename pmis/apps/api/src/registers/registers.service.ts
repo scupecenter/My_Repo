@@ -38,6 +38,7 @@ import { WorkflowService } from '../workflow/workflow.service';
 import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCode } from '../documents/task-view.service';
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
 import { DbDoorService } from '../platform/db-door';
+import { custodyRecordSql, dimensionCode } from '../common/custody-scope';
 
 
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
@@ -125,6 +126,11 @@ interface RecordRow {
   self_approval: boolean;
   /** 0093: approved directly by the historical Master import (the Admin override badge) */
   historical_direct_approved: boolean;
+  /** 999723: the shared dimensions of the record (custody unit, work type, cost class, parent work order) */
+  owning_unit: string | null;
+  work_type: string | null;
+  cost_class: string | null;
+  parent_work_order_id: string | null;
   task_id: string | null;
   task_code: string | null;
   created_by: string | null;
@@ -572,7 +578,7 @@ export class RegistersService {
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.version_no, r.supersedes_id::text AS supersedes_id, r.is_current, r.register_key, r.record_type,
         r.site_id::text AS site_id, s.site_code, r.region_id, r.state, r.current_level, r.levels_required, reg_levels(r.id) AS n_levels,
         r.ball_in_court_user_id::text AS pinned, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data, r.custom, r.external_party_id::text AS external_party_id, r.return_count, r.last_return_note,
-        r.self_approval, r.historical_direct_approved, r.task_id::text AS task_id, td.code AS task_code, r.created_by::text AS created_by, r.created_at, r.updated_at, r.approved_at,
+        r.self_approval, r.historical_direct_approved, r.owning_unit, r.work_type, r.cost_class, r.parent_work_order_id::text AS parent_work_order_id, r.task_id::text AS task_id, td.code AS task_code, r.created_by::text AS created_by, r.created_at, r.updated_at, r.approved_at,
         r.approved_by::text AS approved_by, r.source, r.version,
         k.kind, k.cell_id::text AS cell_id, k.rule::text AS rule, k.has_holder, k.is_holder, k.votes_needed, k.votes_done,
         reg_is_eligible(r.id, 'entry', ${actor}::uuid) AS entry_holder,
@@ -622,8 +628,11 @@ export class RegistersService {
 
   private visibility(regs: number[] | null, projs: string[] | null = null): Prisma.Sql {
     const region = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
-    if (projs === null) return region;
-    return Prisma.sql`(${region} AND ${this.projectReach('r', projs)})`;
+    // Custody scope (999723): the one owning-unit rule, shared with every platform surface; the database
+    // restrictive policy applies the same rule beneath this clause, so counts and rows can never disagree.
+    const custody = custodyRecordSql('r');
+    if (projs === null) return Prisma.sql`(${region} AND ${custody})`;
+    return Prisma.sql`(${region} AND ${this.projectReach('r', projs)} AND ${custody})`;
   }
 
   /**
@@ -682,6 +691,20 @@ export class RegistersService {
     if (triage !== undefined) {
       if (!TRIAGE_STATES.includes(triage)) throw problems.validation([{ path: '/triage', code: 'invalid', message: `triage is one of ${TRIAGE_STATES.join(', ')}.` }]);
       conds.push(Prisma.sql`r.triage_state = ${triage}`);
+    }
+    // Shared dimensions (999723): filter by custody unit, work type, cost class or parent work order.
+    for (const dim of ['owning_unit', 'work_type', 'cost_class'] as const) {
+      const v = oneParam(q, dim);
+      if (v !== undefined) {
+        const code = dimensionCode(v);
+        if (!code) throw problems.validation([{ path: `/${dim}`, code: 'invalid', message: `${dim} is a dimension code.` }]);
+        conds.push(Prisma.sql`r.${Prisma.raw(dim)} = ${code}`);
+      }
+    }
+    const parentWo = oneParam(q, 'parent_work_order_id');
+    if (parentWo !== undefined) {
+      if (!uuidSchema.safeParse(parentWo).success) throw problems.validation([{ path: '/parent_work_order_id', code: 'invalid', message: 'parent_work_order_id is a uuid.' }]);
+      conds.push(Prisma.sql`r.parent_work_order_id = ${parentWo}::uuid`);
     }
     const entity = oneParam(q, 'entity_id');
     if (entity !== undefined) {
@@ -956,6 +979,10 @@ export class RegistersService {
         last_return_note: r.last_return_note,
         self_approval: r.self_approval,
         historical_direct_approved: r.historical_direct_approved,
+        owning_unit: r.owning_unit,
+        work_type: r.work_type,
+        cost_class: r.cost_class,
+        parent_work_order_id: r.parent_work_order_id,
         source: r.source,
         created_at: r.created_at,
         updated_at: r.updated_at,

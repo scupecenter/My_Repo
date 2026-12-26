@@ -4,6 +4,7 @@ import { z } from "zod";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
 import { parse } from "../common/zod";
+import { custodyRecordSql } from "../common/custody-scope";
 import {
   buildCitation, buildQueryPlan, driftReport, incidentResponse, normalizePlatform, planOrchestration,
   platformGate, platformStatus, semanticRefusal, validatePlatform,
@@ -364,7 +365,7 @@ export class AiReaderService {
       FROM register_records r
       LEFT JOIN sites s ON s.id = r.site_id
       LEFT JOIN regions rg ON rg.id = r.region_id
-      WHERE r.id = ${id}::uuid`);
+      WHERE r.id = ${id}::uuid AND ${custodyRecordSql('r')}`);
     const r = rows[0];
     if (!r) return null;
     const fields = [
@@ -497,7 +498,7 @@ export class AiReaderService {
     const items = await this.db.tx.$queryRaw<{ id: string; display: string }[]>(Prisma.sql`
       SELECT r.id::text AS id, (r.register_key || ' v' || r.version_no) AS display
       FROM register_records r
-      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
+      WHERE app_region_read(r.is_global, r.region_id) AND ${custodyRecordSql('r')} AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})
       ORDER BY r.register_key, r.id
       LIMIT ${take} OFFSET ${skip}`);
     return { items, total: await this.countRegisterRecords(pat) };
@@ -506,7 +507,7 @@ export class AiReaderService {
   private async countRegisterRecords(pat: string | null): Promise<number> {
     const rows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM register_records r
-      WHERE app_region_read(r.is_global, r.region_id) AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
+      WHERE app_region_read(r.is_global, r.region_id) AND ${custodyRecordSql('r')} AND (${pat}::text IS NULL OR r.register_key ILIKE ${pat} OR coalesce(r.record_type, '') ILIKE ${pat})`);
     return Number(rows[0]?.n ?? 0);
   }
 

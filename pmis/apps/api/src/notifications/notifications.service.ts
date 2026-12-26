@@ -10,6 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { parseIfMatch } from '../common/etag';
 import { StepUpService } from '../auth/step-up.service';
+import { custodyUnitSql } from '../common/custody-scope';
 import {
   fatigueState, planConflictResolution, scoreAndCollapse, withIntelligenceDefaults,
   type IntelligenceItem, type NotificationIntelligenceSettings,
@@ -161,7 +162,9 @@ export class NotificationsService {
       const project = projs === null ? Prisma.sql`true` : Prisma.sql`(n.project_id IS NULL OR n.project_id = ANY(${projs}::uuid[]))`;
       parts.push(Prisma.sql`(n.module_key = ${m} AND ${region} AND ${project})`);
     }
-    return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
+    // Custody scope (999723): a notice owned by another unit leaks neither title nor link, in the list,
+    // the unread count and every change door alike (they all read through this one rule).
+    return Prisma.sql`((${Prisma.join(parts, ' OR ')}) AND ${custodyUnitSql('n')})`;
   }
 
   async list(auth: AuthContext, q: Record<string, unknown>) {
