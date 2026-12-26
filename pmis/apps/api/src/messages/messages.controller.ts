@@ -7,7 +7,6 @@ import { Auth, Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
 import { IdempotencyService } from '../db/idempotency.service';
 import { problems } from '../common/problem';
-import { UploadConcurrencyInterceptor } from '../common/upload-concurrency';
 import { ExportAction } from '../security/export-lock';
 import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
@@ -98,7 +97,7 @@ export class MessagesController {
 
   @Post('uploads')
   @HttpCode(201)
-  @UseInterceptors(UploadConcurrencyInterceptor, attachmentUpload())
+  @UseInterceptors(attachmentUpload())
   upload(@Auth() auth: AuthContext, @UploadedFile() file: Uploaded): Promise<MessageAttachmentDto> {
     return this.messages.upload(auth, file);
   }

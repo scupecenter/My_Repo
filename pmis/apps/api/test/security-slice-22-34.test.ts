@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AI_PLATFORM_DEFAULTS, AiCostMeter, costBudget, estimateCallCost, normalizePlatform, platformGate } from '../src/ai/ai-platform';
-import { UploadSlots, uploadMaxConcurrent } from '../src/common/upload-concurrency';
+import { AI_PLATFORM_DEFAULTS, costBudget, estimateCallCost, normalizePlatform, platformGate } from '../src/ai/ai-platform';
 import { EXCEL_SECURITY_DEFAULTS, normalizeExcelSecurity } from '../src/imports/excel-security';
 
 /**
  * Security slice items 22-34, the defaults this carrier flips. Every bound stays a
  * setting an admin can raise or remove; these tests pin the safe starting point and
- * the removal path, positive and negative. Items 25 (durable meter), 29 (gitleaks
- * named-file allowlist, checked by the workflow scan) and 34 (idempotency on the
- * announcement/invitation/message/meeting creation routes, opt-in by header).
+ * the removal path, positive and negative. Item 29 (gitleaks named-file allowlist) is
+ * checked by the workflow scan and item 34 (idempotency on the announcement/invitation/
+ * message/meeting creation routes, opt-in by header) by the route suites. Upload
+ * concurrency/streaming is owned by the ARCH46-24 carrier (#4080 upload gate) and the
+ * durable AI cost day total by main's ai_cost_today() ledger: neither is duplicated here.
  */
 describe('security slice 22-34 defaults', () => {
   it('item 26: signed Excel templates are required and legacy unsigned refused by default', () => {
@@ -40,49 +41,9 @@ describe('security slice 22-34 defaults', () => {
     expect(platformGate(raised, { capability: 'ask', text: 'hello', spent_today: 999 }).allowed).toBe(true);
   });
 
-  it('item 24: large in-memory uploads are concurrency-bounded, refusal is immediate', () => {
-    const slots = new UploadSlots(() => 2);
-    const a = slots.acquire();
-    const b = slots.acquire();
-    expect(a).not.toBeNull();
-    expect(b).not.toBeNull();
-    expect(slots.inUse).toBe(2);
-    expect(slots.acquire()).toBeNull();
-    a!();
-    a!(); // release is idempotent, never frees another slot
-    expect(slots.inUse).toBe(1);
-    const c = slots.acquire();
-    expect(c).not.toBeNull();
-    b!();
-    c!();
-    expect(slots.inUse).toBe(0);
-    // Removal path: a bound of 0 means unlimited.
-    const open = new UploadSlots(() => 0);
-    for (let i = 0; i < 50; i += 1) expect(open.acquire()).not.toBeNull();
-    expect(uploadMaxConcurrent()).toBeGreaterThan(0);
-  });
-
-  it('item 25: the daily AI cost meter survives a restart (durable merge, never re-zeroes)', () => {
-    const today = new Date().toISOString().slice(0, 10);
-    // A fresh process starts at zero, then merges the database sum of the day.
-    const restarted = new AiCostMeter();
-    expect(restarted.spentToday()).toBe(0);
-    expect(restarted.mergeDurable(today, 42.5, 17)).toBe(42.5);
-    expect(restarted.spentToday()).toBe(42.5);
-    // The merge only ever moves upward: a smaller or stale reading never lowers it.
-    expect(restarted.mergeDurable(today, 1, 1)).toBe(42.5);
-    expect(restarted.mergeDurable('2000-01-01', 9999, 9999)).toBe(42.5);
-    // New calls in this process add on top of the durable figure.
-    restarted.record(estimateCallCost(4000, 4000, 0.01));
-    expect(restarted.spentToday()).toBeCloseTo(42.52, 6);
-    // Negative: merged spend at the cap soft-stops the gate after the restart.
-    const p = normalizePlatform(undefined);
-    const atCap = new AiCostMeter();
-    atCap.mergeDurable(today, p.limits.max_cost_per_day, 3);
-    expect(platformGate(p, { capability: 'ask', text: 'hello', spent_today: atCap.spentToday() }).allowed).toBe(false);
-    // Removal path: cap 0 stays unlimited however large the durable sum is.
-    const removed = normalizePlatform({ limits: { max_cost_per_day: 0 } });
-    expect(platformGate(removed, { capability: 'ask', text: 'hello', spent_today: atCap.spentToday() }).allowed).toBe(true);
+  it('item 25: the cost estimate feeding the durable ledger is exact and removable', () => {
+    expect(estimateCallCost(4000, 4000, 0.01)).toBeCloseTo(0.02, 6);
     expect(estimateCallCost(4000, 0, 0)).toBe(0);
+    expect(estimateCallCost(0, 0, 5)).toBe(0);
   });
 });

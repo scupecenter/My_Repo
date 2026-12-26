@@ -6,7 +6,6 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { UploadConcurrencyInterceptor } from '../common/upload-concurrency';
 import { IdempotencyService } from '../db/idempotency.service';
 import { SnagsService } from './snags.service';
 
@@ -74,7 +73,7 @@ export class SnagsController {
 
   @Post('snags/:id/photos')
   @HttpCode(201)
-  @UseInterceptors(UploadConcurrencyInterceptor, photoUpload())
+  @UseInterceptors(photoUpload())
   photo(@Auth() auth: AuthContext, @Param('id') id: string, @UploadedFile() file: Uploaded, @Body() body: Record<string, unknown> | undefined, @Headers('idempotency-key') key: string | undefined) {
     // 0.15.340 (field PWA): a queued photo that is replayed after a lost response returns the first answer instead of a second photo
     const sha = file ? createHash('sha256').update(file.buffer).digest('hex') : null;

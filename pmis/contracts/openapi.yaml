@@ -11442,6 +11442,8 @@ paths:
     post:
       tags: [messages]
       operationId: startMessageThread
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
       summary: Start a thread with my manager, one of my reports, or (System Admin) anyone
       description: 403 `action_forbidden` when the recipient is not one of my contacts.
       x-db-path: msg_start
@@ -11517,6 +11519,8 @@ paths:
     post:
       tags: [messages]
       operationId: replyToMessageThread
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
       summary: Reply in a thread (participants only)
       description: Reply in a thread (participants only)
       x-db-path: msg_reply
@@ -14261,6 +14265,8 @@ paths:
     post:
       tags: [meetings]
       operationId: createMeeting
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
       summary: Create a meeting and invite the participants
       description: '0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.'
       x-db-path: meeting_create
@@ -14515,6 +14521,8 @@ paths:
     post:
       tags: [meetings]
       operationId: addMeetingDecision
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
       summary: Record a decision of the meeting
       description: '0.15.2120. A participant records a decision; it can then be linked to an existing task.'
       x-db-path: meeting_decision_add
@@ -14707,6 +14715,8 @@ paths:
     post:
       tags: [announcements]
       operationId: sendAnnouncement
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
       summary: Send an announcement (System Admin, or a delegation of announcements.create)
       description: |
         The recipients are fixed when it is sent: active users matching `all` or any of the chosen users, groups, roles
@@ -15614,6 +15624,8 @@ paths:
     post:
       tags: [users]
       operationId: createUserInvitation
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
       summary: Invite a new person by email, with the role and properties chosen now
       description: |
         Needs `create` on `users` (all regions). The person gets a mail with a link (`{{app_url}}/invite/<token>`) that works once, for `invitations.expiry_hours`
@@ -15731,6 +15743,7 @@ paths:
       x-db-path: inv_resend
       x-step-up: when elevated
       parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}, description: 'Opt-in replay protection (security slice item 34): the same key with the same body returns the first response instead of creating a duplicate; no key = unchanged.'}
         - { name: invitation_id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
