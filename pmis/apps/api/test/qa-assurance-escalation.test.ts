@@ -40,6 +40,7 @@ describe("QA_ASSURANCE escalation rules (999713)", () => {
     expect(DEFAULT_QA_ESCALATION.enabled).toBe(false);
     expect(qaEscalationSettings(undefined)).toEqual(DEFAULT_QA_ESCALATION);
     expect(qaEscalationSettings({}).enabled).toBe(false);
+    expect(qaEscalationSettings({ enabled: "true" }).enabled).toBe(false);
     expect(qaEscalationSettings({ can_execute: true, escalate_role: "QA_ASSURANCE" }).can_execute)
       .toBe(false);
     expect(qaEscalationSettings({ critical_severities: ["critical", "major"] }).critical_severities)
@@ -60,6 +61,15 @@ describe("QA_ASSURANCE escalation rules (999713)", () => {
     // non-critical / closed refusals are in the door itself
     expect(mig).toContain("'not_critical'");
     expect(mig).toContain("'closed'");
+    // shipped OFF (item 19) in seed, registry default and code defaults
+    expect(mig).not.toContain('"enabled": true');
+    expect(mig).toContain('"enabled": false');
+    expect(mig).toContain("'enabled', false");
+    expect(mig).toContain("coalesce(cfg ->> 'enabled', 'false') <> 'true'");
+    // one canonical Outbox dedupe: occurrence_key is the key
+    expect(mig).toContain("'occurrence_key', dedupe");
+    expect(mig).toContain("automation_emit_event('quality', 'qa_critical_violation', subj, dedupe)");
+    expect(mig).toContain("qa_corrective_outbox_failed");
     // no parallel register/table/committee and no baseline write
     expect(mig).not.toMatch(/CREATE TABLE/i);
     expect(mig).not.toMatch(/UPDATE public\.baseline|INSERT INTO public\.baseline/);

@@ -38,7 +38,11 @@
 --      qa_critical_violation, the #4405 event) and writes one audit
 --      row, which is also the idempotency marker: a repeat approval
 --      creates no second WO, submission or notification.
--- Settings live in register_definitions.rules.corrective_escalation of
+-- Shipped OFF (item 19): governance.qa_escalation.enabled defaults
+-- false in the settings seed, the registry default, the register
+-- rules seed and every code default below, so nothing escalates
+-- until an admin explicitly enables it in Settings. Settings also
+-- live in register_definitions.rules.corrective_escalation of
 -- quality (Settings > Register rules shows the object; code defaults
 -- below fill a missing or malformed value). Merge order: after #4405
 -- so the QA_ASSURANCE role exists; before it, holder resolution simply
@@ -152,7 +156,7 @@ $$;
 UPDATE register_definitions
    SET rules = rules || jsonb_build_object('corrective_escalation', jsonb_build_object(
          'enabled', false,
-         'severities', jsonb_build_array('Critical'),
+         'severities', jsonb_build_array('CRITICAL'),
          'record_types', jsonb_build_array('ncr', 'snag'),
          'escalate_to_committee', true,
          'notify_qa', true,
@@ -169,7 +173,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS
 DECLARE gov jsonb := public.qa_escalation_settings(); base jsonb;
 BEGIN
   base := jsonb_build_object(
-           'enabled', false, 'severities', jsonb_build_array('Critical'),
+           'enabled', false, 'severities', jsonb_build_array('CRITICAL'),
            'record_types', jsonb_build_array('ncr', 'snag'),
            'escalate_to_committee', true, 'notify_qa', true,
            'qa_role', 'QA_ASSURANCE')
@@ -204,7 +208,6 @@ DECLARE
   matrix jsonb;
   matrix_forces boolean := false;
   dedupe text := 'qa-corrective:' || src.entity_id::text;
-  emit_dedupe text := 'qa-critical:' || dedupe;
   qa_key text := 'qa-escalation:quality:' || src.entity_id::text;
   role_used text;
   fb text;
@@ -379,7 +382,7 @@ BEGIN
     'label_en', 'Critical quality record escalated to QA Assurance',
     'label_ar', 'صُعّد سجل جودة حرج إلى ضمان الجودة',
     'link', '/registers/quality',
-    'occurrence_key', dedupe, 'emit_dedupe_key', emit_dedupe);
+    'occurrence_key', dedupe);
   UPDATE public.register_records
      SET data = coalesce(data, '{}'::jsonb) || jsonb_build_object(
            'corrective_work_order_id', coalesce(wo.entity_id::text, ''),
@@ -389,13 +392,25 @@ BEGIN
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
   VALUES ('qa_corrective_escalated', 'register_record', src.entity_id::text, subj,
           'Critical NCR/Snag opened a Corrective WO and escalated to QA_ASSURANCE (migration 999713).');
-  -- One emit, one dedupe: emit_dedupe is the canonical key the 12711
-  -- manual door derives from occurrence_key=dedupe, so the automatic
-  -- and manual raises of the same critical record are ONE Outbox row.
-  -- The emit goes only through automation_emit_event (its OFF/tower
-  -- gates govern) and a failure is never swallowed silently.
+  -- One emit, one dedupe: automation_emit_event keys the Outbox row
+  -- by subject.occurrence_key when present (4297/99958), so dedupe is
+  -- the canonical key and the 12711 manual door raised with the same
+  -- occurrence_key lands on the same single Outbox row (its
+  -- 'qa-critical:' prefix only derives its p_dedupe argument, which
+  -- occurrence_key overrides). The emit goes only through
+  -- automation_emit_event (its OFF/tower gates govern). A failure
+  -- never breaks the approval transaction (the 999711 trigger-fold
+  -- pattern) and is never silent: it is audited for re-raise through
+  -- the manual door with the same occurrence_key.
   IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
-    PERFORM public.automation_emit_event('quality', 'qa_critical_violation', subj, emit_dedupe);
+    BEGIN
+      PERFORM public.automation_emit_event('quality', 'qa_critical_violation', subj, dedupe);
+    EXCEPTION WHEN OTHERS THEN
+      INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+      VALUES ('qa_corrective_outbox_failed', 'register_record', src.entity_id::text,
+              subj || jsonb_build_object('error', SQLERRM),
+              'Outbox emit failed for the QA corrective escalation (migration 999713); re-raise via qa_assurance_escalate_critical with the same occurrence_key.');
+    END;
   END IF;
 END $$;
 
@@ -417,13 +432,17 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE
   q public.register_records%ROWTYPE;
   cfg jsonb := public.qa_corrective_settings();
-  sev text; st text; wo public.register_records%ROWTYPE; already boolean;
+  sev text; st text; wo public.register_records%ROWTYPE; already boolean; done boolean;
 BEGIN
   SELECT * INTO q FROM public.register_records
    WHERE id = p_record OR entity_id = p_record
    ORDER BY version_no DESC LIMIT 1;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF q.register_key <> 'quality' OR coalesce(q.record_type, '') NOT IN ('ncr', 'snag') THEN
+  IF q.register_key <> 'quality' OR NOT EXISTS (
+       SELECT 1 FROM jsonb_array_elements_text(
+                CASE WHEN jsonb_typeof(cfg -> 'record_types') = 'array'
+                     THEN cfg -> 'record_types' ELSE '["ncr","snag"]'::jsonb END) t
+        WHERE lower(t) = lower(coalesce(q.record_type, ''))) THEN
     RETURN jsonb_build_object('escalated', false, 'reason', 'not_ncr_or_snag', 'can_execute', false);
   END IF;
   IF coalesce(cfg ->> 'enabled', 'false') <> 'true' THEN
@@ -431,7 +450,8 @@ BEGIN
   END IF;
   sev := lower(btrim(coalesce(q.data ->> 'severity', '')));
   st := lower(btrim(coalesce(q.data ->> 'ncr_status', q.data ->> 'status', '')));
-  IF st IN ('closed', 'verified', 'cancelled') OR q.state = 'voided' THEN
+  IF st IN ('closed', 'verified', 'cancelled') OR q.state = 'voided'
+     OR lower(coalesce(q.data ->> 'result', '')) IN ('pass', 'passed', 'accepted', 'closed', 'verified') THEN
     RETURN jsonb_build_object('escalated', false, 'reason', 'closed', 'can_execute', false);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(
@@ -450,8 +470,12 @@ BEGIN
      AND (x.data ->> 'defect_record_id' = q.entity_id::text
           OR x.data ->> 'qa_source_key' = 'qa-escalation:quality:' || q.entity_id::text)
    ORDER BY x.created_at LIMIT 1;
+  done := EXISTS (SELECT 1 FROM public.audit_log a
+                   WHERE a.action = 'qa_corrective_escalated'
+                     AND a.entity_id = q.entity_id::text);
   RETURN jsonb_build_object(
-    'escalated', true, 'already', already, 'reason', 'critical_' || q.record_type,
+    'escalated', done, 'already', already,
+    'reason', CASE WHEN done THEN 'critical_' || q.record_type ELSE 'not_escalated' END,
     'severity', sev, 'quality_record_id', q.id,
     'corrective_work_order_id', wo.id,
     'corrective_work_order_entity_id', wo.entity_id,

@@ -86,7 +86,7 @@ describe('QA corrective escalation (999713)', () => {
          VALUES ($1, 'QA escalation test committee', 'global', true, $2) RETURNING id`,
         [`${PREFIX}-global`, admin.user.id]);
       const ncr = await insertQuality(site.id, 'ncr', {
-        record_code: `${PREFIX}-NCR1`, severity: 'Critical', ncr_status: 'Open',
+        record_code: `${PREFIX}-NCR1`, severity: 'CRITICAL', ncr_status: 'Open',
         description: 'Critical weld defect', raised_date: '2026-01-10', due_date: '2026-01-17',
       });
       await approve(ncr.id);
@@ -117,7 +117,7 @@ describe('QA corrective escalation (999713)', () => {
 
       const outbox = await db.query(
         `SELECT source, event FROM automation_event_outbox WHERE dedupe_key = $1`,
-        [``qa-critical:qa-corrective:${ncr.entity_id}`]);
+        [`qa-corrective:${ncr.entity_id}`]);
       expect(outbox.rows).toEqual([{ source: 'quality', event: 'qa_critical_violation' }]);
 
       // Repeat approval: no second WO, submission or notification.
@@ -143,7 +143,7 @@ describe('QA corrective escalation (999713)', () => {
             SET rules = jsonb_set(rules, '{corrective_escalation,escalate_to_committee}', 'false'::jsonb)
           WHERE register_key = 'quality'`);
       const snag = await insertQuality(site.id, 'snag', {
-        record_code: `${PREFIX}-SNG1`, severity: 'Critical', description: 'Critical snag',
+        record_code: `${PREFIX}-SNG1`, severity: 'CRITICAL', description: 'Critical snag',
       });
       await approve(snag.id);
       expect((await workOrders(snag.entity_id)).length).toBe(1);
@@ -163,32 +163,40 @@ describe('QA corrective escalation (999713)', () => {
       expect(cfg.rows[0].enabled).toBe('false');
       const site = await makeSite(db, REGION, { prefix: `${PREFIX}OFF`.toUpperCase() });
       const ncr = await insertQuality(site.id, 'ncr', {
-        record_code: `${PREFIX}-OFF1`, severity: 'Critical', ncr_status: 'Open',
+        record_code: `${PREFIX}-OFF1`, severity: 'CRITICAL', ncr_status: 'Open',
       });
       await approve(ncr.id);
       expect((await workOrders(ncr.entity_id)).length).toBe(0);
+      const audits = await db.query(
+        `SELECT count(*)::int AS n FROM audit_log
+          WHERE action = 'qa_corrective_escalated' AND entity_id = $1`, [ncr.entity_id]);
+      expect(audits.rows[0].n).toBe(0);
+      const outbox = await db.query(
+        `SELECT count(*)::int AS n FROM automation_event_outbox WHERE dedupe_key = $1`,
+        [`qa-corrective:${ncr.entity_id}`]);
+      expect(outbox.rows[0].n).toBe(0);
     } finally {
       await db.query('ROLLBACK');
     }
   });
 
-  it('negative: Major severity, closed critical NCR and non-quality types open nothing', async () => {
+  it('negative: MAJOR severity, closed critical NCR and non-quality types open nothing', async () => {
     await inTx(async () => {
       const site = await makeSite(db, REGION, { prefix: `${PREFIX}C`.toUpperCase() });
       const major = await insertQuality(site.id, 'ncr', {
-        record_code: `${PREFIX}-NCR2`, severity: 'Major', ncr_status: 'Open',
+        record_code: `${PREFIX}-NCR2`, severity: 'MAJOR', ncr_status: 'Open',
       });
       await approve(major.id);
       expect((await workOrders(major.entity_id)).length).toBe(0);
 
       const closed = await insertQuality(site.id, 'ncr', {
-        record_code: `${PREFIX}-NCR3`, severity: 'Critical', ncr_status: 'Verified',
+        record_code: `${PREFIX}-NCR3`, severity: 'CRITICAL', ncr_status: 'Verified',
       });
       await approve(closed.id);
       expect((await workOrders(closed.entity_id)).length).toBe(0);
 
       const qc = await insertQuality(site.id, 'qc', {
-        record_code: `${PREFIX}-QC1`, severity: 'Critical', result: 'Fail',
+        record_code: `${PREFIX}-QC1`, severity: 'CRITICAL', result: 'Fail',
       });
       await approve(qc.id);
       expect((await workOrders(qc.entity_id)).length).toBe(0);
