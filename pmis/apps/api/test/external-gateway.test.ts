@@ -294,7 +294,7 @@ describe('isolation: external_assignments is the only source', () => {
     expect((await admin.api.call('post', '/external-gateway/assignments', { user_id: u.id, task_id: taskId, reason: REASON })).status).toBe(201);
     expect((await u.api.call('get', `/external-gateway/me/tasks/${taskId}`)).status).toBe(200);
     expect((await u.api.call('post', `/external-gateway/me/tasks/${taskId}/submit`, { note: 'Supplier note' })).status).toBe(403);
-    for (const path of ['/sites', '/users', '/dashboard', '/reports', '/messages/threads', '/ai/ask', '/search?q=x', '/exports/master', '/settings/external-gateway', '/external-gateway/identities']) {
+    for (const path of ['/sites', '/users', '/dashboard', '/reports/library', '/messages/threads', '/ai/ask', '/search?q=x', '/exports/master', '/settings/external-gateway', '/external-gateway/identities']) {
       const r = await u.api.call('get', path);
       expect(r.status, path).toBe(403);
       expect(r.body.code, path).toBe('external_forbidden');

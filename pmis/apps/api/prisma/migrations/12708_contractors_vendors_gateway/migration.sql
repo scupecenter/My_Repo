@@ -512,9 +512,13 @@ BEGIN
     IF a.state <> 'locked' THEN
       UPDATE public.external_assignments SET state = 'locked', locked_at = now(),
              lock_reason = why || coalesce(' (' || p_why || ')', ''), updated_at = now() WHERE id = a.id;
-      PERFORM public.log_audit_write('external_assignment_locked', 'external_assignment', a.id::text,
+      -- Lifecycle refresh also runs from triggers with no signed-in actor
+      -- (direct task/company updates), where log_audit_write would raise
+      -- 'no signed-in actor'; audit directly, actor = caller or creator.
+      INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+      VALUES ('external_assignment_locked', 'external_assignment', a.id::text,
         jsonb_build_object('state', a.state), jsonb_build_object('state', 'locked', 'why', why),
-        'external gateway lifecycle (12708)');
+        'external gateway lifecycle (12708)', coalesce(public.app_actor(), a.created_by, a.user_id));
     END IF;
     RETURN 'locked';
   END IF;
@@ -526,17 +530,19 @@ BEGIN
   IF a.valid_from <= now() AND public.external_assignment_work_started(a.id) THEN
     IF a.state = 'pending' THEN
       UPDATE public.external_assignments SET state = 'open', opened_at = now(), updated_at = now() WHERE id = a.id;
-      PERFORM public.log_audit_write('external_assignment_opened', 'external_assignment', a.id::text,
+      INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+      VALUES ('external_assignment_opened', 'external_assignment', a.id::text,
         jsonb_build_object('state', 'pending'), jsonb_build_object('state', 'open'),
-        'external gateway lifecycle (12708): work actually started');
+        'external gateway lifecycle (12708): work actually started', coalesce(public.app_actor(), a.created_by, a.user_id));
     END IF;
     RETURN 'open';
   END IF;
   IF a.state = 'open' THEN
     UPDATE public.external_assignments SET state = 'pending', opened_at = NULL, updated_at = now() WHERE id = a.id;
-    PERFORM public.log_audit_write('external_assignment_pending', 'external_assignment', a.id::text,
+    INSERT INTO public.audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+    VALUES ('external_assignment_pending', 'external_assignment', a.id::text,
       jsonb_build_object('state', 'open'), jsonb_build_object('state', 'pending', 'why', 'work_not_actually_started'),
-      'external gateway lifecycle (12708): work not actually started');
+      'external gateway lifecycle (12708): work not actually started', coalesce(public.app_actor(), a.created_by, a.user_id));
     RETURN 'pending';
   END IF;
   RETURN a.state;
