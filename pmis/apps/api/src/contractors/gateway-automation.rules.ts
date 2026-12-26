@@ -34,10 +34,8 @@ export const GATEWAY_EVENTS = [
 export type GatewayEvent = (typeof GATEWAY_EVENTS)[number];
 
 /** Specializations a gateway assignment/submission can carry. */
-export const GATEWAY_SPECIALIZATIONS = [
-  'qc', 'acceptance', 'snag', 'cw', 'te', 'financial', 'ipc', 'general',
-] as const;
-export type GatewaySpecialization = (typeof GATEWAY_SPECIALIZATIONS)[number];
+type GatewaySpecialization =
+  | 'qc' | 'acceptance' | 'snag' | 'cw' | 'te' | 'financial' | 'ipc' | 'general';
 
 export interface GatewaySubject {
   company_id: string;
@@ -354,7 +352,7 @@ export interface GatewayActor {
 }
 
 /** Fields a company may never write through the portal (internal/financial truth). */
-export const GATEWAY_FORBIDDEN_FIELDS = [
+const GATEWAY_FORBIDDEN_FIELDS = [
   'approved_amount', 'ipc_amount', 'budget', 'internal_cost', 'margin',
   'score', 'rating', 'state', 'accepted_by', 'route_roles', 'company_id',
 ] as const;
