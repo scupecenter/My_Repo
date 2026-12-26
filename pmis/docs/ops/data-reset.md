@@ -883,11 +883,21 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | meeting_actions | Meeting actions. |
 | warehouse_serials | Serial stock (the item master stays). |
 | warehouse_site_qty | Stock per site. |
+| warehouse_spare_allocations | Contractual spare allocations (999730); project data. |
+| warehouse_spare_transfers | Append-only spare custody history (999730); project data. |
+| warehouse_material_reconciliations | Final material reconciliation snapshots (999730); project data. |
+| warehouse_material_reconciliation_lines | Reconciliation snapshot lines (999730); project data. |
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
 | qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
 | qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
+| custody_transfers | O&M dual-custody history (migration 999722); project data, deleted by a data reset. |
+| handover_dossiers | Frozen signed handover dossiers (migration 999722); deleted with custody_transfers by a data reset. |
+| handover_batch_items | Batch Handover items (migration 999722); deleted by a data reset. |
+| handover_batches | Batch Handover batches (migration 999722); deleted by a data reset. |
+| handover_readiness | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
+| handover_dlp_alerts | O&M PAC/DLP/FAC handover (migration 999722): project data, deleted by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

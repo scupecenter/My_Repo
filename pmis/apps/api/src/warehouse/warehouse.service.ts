@@ -20,6 +20,7 @@ import { DbService } from "../db/db.service";
 import { TaskViewService } from "../documents/task-view.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { perspectiveOf } from "../registers/register-perspectives.rules";
+import { spareAllocationErrors } from "./spare-parts.rules";
 
 const reason = z.string().trim().min(3).max(1000);
 // Q107 (migration 0053): a need rule is confirmed only when the owner gave its quantity; otherwise it is pending configuration and never counts.
@@ -90,6 +91,10 @@ const itemFields = {
   need_rules: z.array(needRule).max(50),
   code_source: z.enum(["master", "internal_provisional"]),
   is_active: z.boolean(),
+  // 999730: spare parts inside Warehouse; a contract allocation belongs to a spare only.
+  is_spare: z.boolean(),
+  contract_allocation_qty: z.number().min(0).nullable(),
+  contract_ref: z.string().trim().min(1).max(120).nullable(),
 };
 const itemCreate = z
   .object({
@@ -109,6 +114,9 @@ const itemCreate = z
     need_rules: true,
     code_source: true,
     is_active: true,
+    is_spare: true,
+    contract_allocation_qty: true,
+    contract_ref: true,
   })
   .strict();
 /** P6: the values of the custom columns of an item (field_definitions of warehouse_item): a code to a text, number, yes/no, or null to clear. The DB trigger checks them. */
@@ -146,6 +154,9 @@ const itemPatch = z
     need_rules: true,
     code_source: true,
     is_active: true,
+    is_spare: true,
+    contract_allocation_qty: true,
+    contract_ref: true,
     custom: true,
   })
   .strict()
@@ -249,6 +260,9 @@ interface ItemRow {
   version: number;
   as_built_item_code: string | null;
   code_source: string;
+  is_spare: boolean;
+  contract_allocation_qty: number | null;
+  contract_ref: string | null;
   need_rules: unknown;
   custom: Record<string, unknown>;
   deletable: boolean;
@@ -256,7 +270,7 @@ interface ItemRow {
 
 const ITEM_SELECT = Prisma.sql`
   SELECT i.id::text AS id, i.item_code AS code, i.name AS name_en, i.name_ar, i.unit AS uom, i.item_group AS category, i.serialised AS serial_tracked, i.manufacturer,
-    i.contract_qty::float8 AS contract_qty, i.planned_delivery_date::text AS planned_delivery_date, i.expiry_date::text AS expiry_date, i.progress_item_code, i.code_source, i.is_active, i.version,
+    i.contract_qty::float8 AS contract_qty, i.planned_delivery_date::text AS planned_delivery_date, i.expiry_date::text AS expiry_date, i.progress_item_code, i.code_source, i.is_active, i.version, i.is_spare, i.contract_allocation_qty::float8 AS contract_allocation_qty, i.contract_ref,
     (SELECT ab.code FROM as_built_items ab WHERE ab.warehouse_item_id = i.id) AS as_built_item_code,
     coalesce((SELECT jsonb_agg(jsonb_build_object('id', n.id, 'need_unit', n.need_unit, 'quantity', n.quantity::float8, 'status', n.status, 'quantity_rule', n.quantity_rule, 'applies_when', n.applies_when)
                               ORDER BY n.sort_order, n.id) FROM warehouse_item_need_rules n WHERE n.item_id = i.id), '[]'::jsonb) AS need_rules,
@@ -365,6 +379,7 @@ export class WarehouseService {
       );
     const category = oneParam(q, "category");
     if (category) conds.push(Prisma.sql`i.item_group = ${category}`);
+    if (boolParam(q, "is_spare")) conds.push(Prisma.sql`i.is_spare`);
     if (!boolParam(q, "include_inactive")) conds.push(Prisma.sql`i.is_active`);
     if (cursor)
       conds.push(Prisma.sql`i.item_code COLLATE "C" > ${cursor[0] as string}`);
@@ -424,6 +439,9 @@ export class WarehouseService {
           : []),
       ]);
     }
+    const spareErrors = spareAllocationErrors(b);
+    if (spareErrors.length)
+      throw problems.validation(spareErrors.map((e) => ({ ...e, code: "invalid" })));
     const out = await this.call<{ id: string }>(
       auth,
       Prisma.sql`SELECT admin_save_warehouse_item(NULL::uuid, ${JSON.stringify(this.toPatch(b))}::jsonb, ${b.reason}::text, NULL::int) AS r`,
@@ -441,10 +459,19 @@ export class WarehouseService {
     await this.access.requireAdmin("warehouse_items", "edit");
     const id = parse(uuidSchema, rawId);
     const b = parse(itemPatch, raw);
-    const exists = await this.db.tx.$queryRaw<{ id: string }[]>(
-      Prisma.sql`SELECT id::text FROM warehouse_items WHERE id = ${id}::uuid`,
+    const exists = await this.db.tx.$queryRaw<{ id: string; is_spare: boolean; contract_allocation_qty: number | null; contract_ref: string | null }[]>(
+      Prisma.sql`SELECT id::text, is_spare, contract_allocation_qty::float8 AS contract_allocation_qty, contract_ref FROM warehouse_items WHERE id = ${id}::uuid`,
     );
     if (!exists[0]) throw problems.notFound("The item does not exist.");
+    // 999730: judge the allocation on the merged state, so unmarking a spare
+    // that still carries an allocation is refused instead of stored.
+    const spareErrors = spareAllocationErrors({
+      is_spare: b.is_spare ?? exists[0].is_spare,
+      contract_allocation_qty: b.contract_allocation_qty !== undefined ? b.contract_allocation_qty : exists[0].contract_allocation_qty,
+      contract_ref: b.contract_ref !== undefined ? b.contract_ref : exists[0].contract_ref,
+    });
+    if (spareErrors.length)
+      throw problems.validation(spareErrors.map((e) => ({ ...e, code: "invalid" })));
     const { custom, ...core } = b;
     const hasCore = Object.keys(this.toPatch(core)).length > 0;
     let seen: number | null = version ?? null;

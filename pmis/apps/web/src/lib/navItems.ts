@@ -66,6 +66,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'ste
   { key: 'risks', to: '/registers/risks', icon: 'late', group: 'registers' },
   { key: 'change_control', to: '/registers/change_control', icon: 'change', group: 'registers' },
   { key: 'readiness', to: '/registers/readiness_handover', icon: 'handover', group: 'registers' },
+  { key: 'readiness.handover', to: '/om/handover', icon: 'handover', group: 'registers' }, // 999722 PAC/DLP/FAC
   { key: 'as_built', to: '/registers/as_built', icon: 'asbuilt', group: 'registers' },
   { key: 'meetings', to: '/registers/meetings', icon: 'meeting', group: 'registers' },
   { key: 'rf_design', to: '/registers/rf_design', icon: 'rf', group: 'registers' },
