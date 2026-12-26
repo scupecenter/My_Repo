@@ -112,11 +112,11 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app', t);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
       EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_definer', t);

@@ -57,7 +57,7 @@ export const BASELINE = {
   enrol: 4,
   ensure: 2,
   escalate: 1,
-  evaluate: 3,
+  evaluate: 4,
   export: 31,
   extend: 1,
   extract: 1,

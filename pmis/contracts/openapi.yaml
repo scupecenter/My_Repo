@@ -25547,6 +25547,57 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability:
+    get:
+      tags: [settings]
+      operationId: getObservability
+      summary: OpenTelemetry and SLO read model (999698, item 79)
+      description: Settings, readiness, SLO burn state, RED snapshot, recent traces and dead-letter counts. Feature flag OFF by default. System Admin or admin.settings view.
+      responses:
+        '200': {description: The observability read model., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/observability/settings:
+    put:
+      tags: [settings]
+      operationId: saveObservabilitySettings
+      summary: Save OpenTelemetry and SLO settings (admin.settings edit, reason, step-up, audited)
+      description: Partial settings merged over the current value and written through the one settings-engine door as observability.otel_slo. Enabling requires readiness. Rollback is the settings-engine rollback door to the registry default.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason, settings], properties: {reason: {type: string}, settings: {type: object, additionalProperties: true}}}}}
+      responses:
+        '200': {description: The saved read model., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability/evaluate:
+    post:
+      tags: [settings]
+      operationId: evaluateSlos
+      summary: Evaluate SLO burn rates now (admin.settings edit, reason, audited)
+      description: One evaluation pass over availability, p95 latency, job success and connector freshness; transitions emit slo.burn_warning, slo.breached or slo.recovered into the one automation outbox.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}}}}}
+      responses:
+        '200': {description: The evaluations., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability/traces/{traceId}:
+    get:
+      tags: [settings]
+      operationId: getObservabilityTrace
+      summary: One trace end to end with correlation links (999698)
+      description: Spans of the trace plus resolved request, job_run, connector and dead-letter item ids.
+      parameters:
+        - {name: traceId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The trace., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/automation-flows:
     get:
       tags: [settings]
