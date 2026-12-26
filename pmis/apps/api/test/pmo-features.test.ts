@@ -177,7 +177,7 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(ccb.status, JSON.stringify(ccb.body)).toBe(201);
     const boardId = ccb.body.id as string;
     expect((await admin.api.call("post", `/pmo-features/change-boards/${boardId}/members`, {
-      reason: REASON, user_id: a.entry.user.id, role: "chair",
+      reason: REASON, user_id: admin.user.id, role: "chair",
     })).status).toBe(200);
     const change = await admin.api.call("post", "/pmo-features/changes", {
       reason: REASON, board_id: boardId, portfolio_id: portfolioId, project_id: projectA,

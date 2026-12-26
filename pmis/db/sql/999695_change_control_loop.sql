@@ -467,7 +467,7 @@ BEGIN
      WHERE id = draft;
   ELSE
     SELECT id INTO draft FROM public.baseline_versions WHERE change_record_id = p_record LIMIT 1;
-    IF draft IS NULL THEN
+    IF draft IS NULL AND prev IS NOT NULL THEN
       LOCK TABLE public.baseline_versions IN EXCLUSIVE MODE;
       SELECT coalesce(max(version), 0) + 1 INTO nver FROM public.baseline_versions;
       INSERT INTO public.baseline_versions (
@@ -483,7 +483,7 @@ BEGIN
                     THEN baseline_date + days::int ELSE baseline_date END,
                CASE WHEN r.site_id IS NOT NULL AND site_id = r.site_id AND days IS NOT NULL AND planned_start IS NOT NULL
                     THEN planned_start + days::int ELSE planned_start END
-          FROM public.baseline_entries WHERE version_id = prev;
+          FROM public.baseline_entries WHERE version_id = prev AND region_id IS NOT NULL;
       END IF;
     END IF;
   END IF;
