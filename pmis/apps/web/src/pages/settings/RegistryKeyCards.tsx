@@ -333,7 +333,7 @@ export function QrLabelsSettingsCard() {
         <h2 className="flex items-center gap-2 font-bold"><QrCode size={16} aria-hidden />{t('qr.settings_title')}</h2>
         <p className="text-sm text-mute">{t('qr.settings_note')}</p>
       </div>
-      <label className="flex items-start gap-2 text-sm" title={t('qr.enabled_hint')}>
+      <label className="flex items-start gap-2 text-sm" title={t('qr.enabled_hint')} aria-label={t('qr.enabled')}>
         <input type="checkbox" className="mt-1" data-testid="qr-enabled" checked={v.enabled} title={t('qr.enabled_hint')}
           onChange={(e) => set({ enabled: e.target.checked })} />
         <span>
