@@ -3176,10 +3176,19 @@ DO $$ BEGIN
   IF to_regclass('public.asset_lifecycle') IS NOT NULL THEN
     ALTER TABLE public.asset_lifecycle ENABLE ROW LEVEL SECURITY;
     ALTER TABLE public.asset_lifecycle FORCE ROW LEVEL SECURITY;
-    DROP POLICY IF EXISTS rls_select ON public.asset_lifecycle;
-    CREATE POLICY rls_select ON public.asset_lifecycle FOR SELECT
-      USING (public.app_actor() IS NOT NULL
-             AND public.site_esg_asset_scope_visible(coalesce(site_id::text, site_ref)));
+    IF EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                 AND tablename = 'asset_lifecycle' AND policyname = 'rls_select') THEN
+      -- replace the nominal read policy in place (same name, scoped predicate)
+      EXECUTE 'ALTER POLICY rls_select ON public.asset_lifecycle '
+           || 'TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner '
+           || 'USING (public.app_actor() IS NOT NULL '
+           || 'AND public.site_esg_asset_scope_visible(coalesce(site_id::text, site_ref)))';
+    ELSE
+      CREATE POLICY rls_select ON public.asset_lifecycle FOR SELECT
+        TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
+        USING (public.app_actor() IS NOT NULL
+               AND public.site_esg_asset_scope_visible(coalesce(site_id::text, site_ref)));
+    END IF;
   END IF;
 END $$;
 
@@ -3229,3 +3238,9 @@ BEGIN
     END LOOP;
   END LOOP;
 END $$;
+
+-- Register the O&M hierarchy/custody screen in the nav catalogue so a saved
+-- layout is never refused for this real screen (999721).
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('sites.om_custody', 'site_register', (SELECT COALESCE(MAX(ord), 0) + 1 FROM nav_item_catalogue WHERE default_group = 'site_register'), '999721')
+ON CONFLICT (key) DO NOTHING;
