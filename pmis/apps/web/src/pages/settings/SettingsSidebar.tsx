@@ -124,7 +124,7 @@ export function MobileNavDrawer({ open, onClose, title, children }: { open: bool
           <h2 className="font-bold">{title}</h2>
           <button type="button" onClick={onClose} aria-label={title} data-testid="settings-mobile-drawer-close" className="btn px-2 py-1 text-xs">✕</button>
         </div>
-        <div className="flex flex-col gap-1" onClick={onClose}>{children}</div>
+        <nav aria-label={title} className="flex flex-col gap-1" onClick={onClose}>{children}</nav>
       </div>
     </div>
   );

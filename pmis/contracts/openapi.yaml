@@ -1,14 +1,21 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999711
+  version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.12730 (2026-12-24, migration 12730, mirror `db/sql/12730_contractors_vendors_portal_workspace.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
+    - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
+    - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
+    - 0.15.999685 (2026-12-25, migration 999685, mirror `db/sql/999685_qr_labels.sql`, Master item 178, decision 601): QR labels over sites, warehouse lots/serials, tools_equipment, vehicles (car_dispatcher) and the as_built/deliverables registers, off by default (`qr.labels`, enabled=false, entities, label_size, include_name, allow_offline_scan_cache; Settings > Registers > QR labels, System Admin, reason, step-up, If-Match, audited). One active label per entity with an opaque non-sequential token, auto-generated, rotate/revoke immediate, scan log + audit + Outbox (source qr_labels, identifiers only, never the token). New paths: `GET /qr-labels`, `GET`/`PUT /settings/qr-labels`, `POST /qr-labels/ensure`, `POST /qr-labels/print-batch` (sheet/PDF/thermal_58/thermal_80), `POST /qr-labels/resolve`, `POST /qr-labels/{id}/rotate`, `POST /qr-labels/{id}/revoke`, `GET /qr-labels/{id}/scans`. Resolve grants nothing by itself: signed-in actor, matching project_id, project membership and the entity module right decide in the database (FORCE RLS, definer doors only); denied/revoked/unknown answer one uniform 403 with no name. Price and sensitive fields are never printed. New permission screen `qr.labels`; info.version stays 0.15.999711. Additive.
+    - 0.15.99950 (2026-12-24, migration 99950, mirror `db/sql/99950_project_board_steering.sql`): optional Project Board over the one steering_committees table, no parallel module/table/route. scope_kind global/portfolio/project/party with project_id and parent_committee_id, indexes, scope consistency and cycle prevention; member roles widened with executive/senior_user/senior_supplier beside the seven original roles, members chosen by user_id only, at least one active executive before a board is enabled. Settings governance.project_board_enabled=false, governance.project_board_default_escalation_policy and governance.project_board_required_for_high_value=false through the one settings engine (where-used, audit, step-up, rollback to default), linked to governance.authority_matrix tolerance. Relations through entity_kinds/link_types/record_links for EntityRelatedService and Impact; six project_board_* events through the one automation_emit_event Outbox with echo guard; four escalation rules; optional Zero-Code template, PMO Command Center badge and proposal-only Copilot template; board hidden while off. PUT /steering-committee gains project_id and parent_committee_id; GET /steering-committee gains the project_board section. Additive.
     - 0.15.12711 (2026-12-24, migration 12711, mirror `db/sql/12711_governance_roles_seed.sql`): standard governance role templates. PMO_MANAGER and SPONSOR already existed (12311) and are not re-seeded; QA_ASSURANCE, BENEFIT_OWNER, RISK_MANAGER, CHANGE_MANAGER and SUPPLIER_VIEWER seeded least-privilege (no all-regions, no all-modules, narrow default modules, supplier viewer read-only isolated to named member projects). QA_ASSURANCE independent Read+Audit+Escalate only (assurance_reviewer, audit_full_reader, can_hold_matrix_levels=false, hide_messages_inbox default true admin-editable, presenter/observer without vote) with qa_assurance_escalate_critical Outbox escalation straight to Project Board or Steering Committee bypassing PM. No new roles table, no project_members change. Additive.
     - 0.15.999693 (2026-12-25, migration 999693, mirror `db/sql/999693_ai_registry_citations_eval.sql`): AI registry + citations + eval enforcement (item 81, decision 551) folded into the #4268 Single AI Gateway carrier, can_execute=false hard with no auto-execution (items 130-131), external parties refused on every Ask door, and portfolio scope on all three Ask doors (`context.portfolio_id` on POST /ask and POST /ai/ask, `portfolio_id` on POST /connect/ask/questions and POST /ai/ask/connect-thread): portfolio membership checked server-side before anything runs (403 for a non-member), only that portfolio projects records are read or cited, global kinds excluded, deterministic engines never run under the scope, and the ask_query audit row plus the ai_calls stamp carry portfolio_id. New paths: `GET /settings/ai/registry81`, `GET /settings/ai/runs/{id}/links`, `GET /settings/ai/review-flags`, `POST /settings/ai/review-flags/{id}/resolve`. Flag OFF by default, admin only, additive.
+    - 0.15.999992 (2026-12-25, migration 999992, mirror `db/sql/999992_ai_governed_actions.sql`): governed AI actions (Confirm-to-Run + Low-Risk Auto) over the existing AI governance, Capability Registry and durable-job outbox; `can_execute=false` stays hard in ai-governance and the AI only emits a structured Action Proposal, execution is exclusively by the independent ProposalExecutor as the acting user under project scope and FORCE RLS, hard-deny surfaces (baseline, approvals, steering, What-If apply, finance/procurement/contracts, roles/settings, delete/bulk export, external accounts) answer 403 with an immutable audit row, master kill switch `ai.actions.enabled` defaults false and external users have no execution path. New paths: `GET /ai/actions/state`, `GET`/`POST /ai/actions/proposals`, `POST /ai/actions/proposals/{id}/confirm`, `POST /ai/actions/proposals/{id}/edit`, `POST /ai/actions/proposals/{id}/reject`, `POST /ai/actions/proposals/{id}/undo`, `GET /ai/actions/log`, `GET`/`PUT /ai/actions/settings`. Additive, off by default.
     - 0.15.999711 (2026-12-24, migration 999711): centralization items 66-68 de-mix, Field mode server validation, acceptance isolation. New `GET /registers/field_assignments/records/{record_id}/readiness` (the 999641 register's readiness; the Procurement route stays for legacy assignments).
     - 0.15.999641 (2026-12-24, migration 999641, mirror `db/sql/999641_field_assignments_centralization.sql`): field assignments separated from Procurement into site-scoped `field_assignments` register, bookings site/project-scoped vehicles global, custody by project, unified Outbox + lifecycle.
+    - 0.15.9704 (2026-12-24, migrations 9704 + 999683, mirrors `db/sql/9704_support_centre_tickets_break_glass.sql`, `db/sql/999683_support_mail_kind_guard.sql`): Support Centre, tickets and break-glass (items 124-129) over the existing SupportAccess delegation (0291): contact details from `support.*` settings (never hard-coded), report button in the top bar and on error screens for authorized roles only (403 otherwise), tickets `TKT-YYYY-XXXX` with P1-P4 priorities, categories, type/size/ClamAV-scanned attachments, secret-redacted diagnostics previewed before sending, states draft->sent->acknowledged->in_progress->resolved->closed, delivery email (default) / HMAC webhook (secret sealed in the Secret Vault) / air-gapped file / multi with DLQ after 3 attempts and a file fallback. Break-glass off by default (`support.break_glass_enabled=false`), TTL cap 24h, ticket reference required, expiry closes it. Events `support.ticket_created/sent/send_failed`, `support.access_opened/expired/revoked` via the support_events Outbox and Automation Tower intake; no private cron. New paths under `/support-centre/*`, `/settings/support-centre`, `POST /support-access/break-glass`. Additive.
+    - 0.15.97031 (2026-12-24, migration 97031, mirror `db/sql/97031_onprem_pull_updater.sql`): On-Prem Pull Updater (items 118-123): a host service outside the API pulls a signed manifest/package from `updater.feed_url` or imports one air-gapped bundle; Ed25519 + SHA-256, anti-rollback, compatibility, full backup, expand -> /health -> contract, automatic rollback, audit log. Settings-engine keys `updater.mode` (off by default), `feed_url`, `maintenance_window`, `require_backup`, `allow_airgapped_import`, `signing_public_key`, `current_version`, `approved_version`, `report_token_hash`. New paths `GET`/`PUT /settings/updater`, `POST /settings/updater/approve`, `POST /settings/updater/import`, `POST /updater/report` (host token hash). Events `updater.available/started/succeeded/failed/rolled_back` through the updater_events Outbox and the Automation Tower intake; no private cron. Additive.
     - 0.15.12708 (2026-12-24, migration 12708 + guard 999681, mirrors `db/sql/12708_contractors_vendors_gateway.sql` and `db/sql/999681_external_gateway_registry_guard.sql`): contractors/vendors gateway carrier 1, off by default. External identity bound to the existing contractors register company (no second register); CONTRACTOR_TEAM_LEADER capped at data_entry level entry (level 1), can_hold_matrix_levels=false, never the internal team_lead capability; SUPPLIER_VIEWER read-only; external_assignments is the only isolation source, opening after work actually started and locking on PO/WO close/suspend/cancel; short HMAC-signed invitation over the existing invitation engine with MFA required and enforced; default-deny route guard (AI/Ask, Connect, search, export, download closed) with error code `external_forbidden`; RLS forced, audited definer doors, sessions revoked at once on suspend/revoke/switch-off. New paths `GET`/`PUT /settings/external-gateway`, `GET /external-gateway/identities`, `POST /external-gateway/identities/{user_id}/status`, `GET`/`POST /external-gateway/invitations`, `POST /external-gateway/invitations/{id}/revoke`, `POST /external-gateway/invitations/accept` (public), `GET`/`POST /external-gateway/assignments`, `POST /external-gateway/assignments/{id}/lock`, `GET /external-gateway/me/tasks`, `GET /external-gateway/me/tasks/{task_id}`, `POST /external-gateway/me/tasks/{task_id}/submit`.
     - 0.15.12701 (2026-12-23, migration 12701, mirror `db/sql/12701_auto02_04_automation_suite.sql`): AUTO-02 predictive SLA alerts (configurable lead hours, default 48/24, PTW/HSE/DLP/PMO-gate sources, existing Teams/Slack/in-app channels, signed single-use one-tap approval), AUTO-03 zero-touch signed compliance PDF packs on committee/stage-gate/project-closure decisions (minutes, attendance, decision, approval chain, audit), AUTO-04 nightly PMIS/ERP/Jira reconciliation reported only on difference. All off by default, settings in Settings > Alerts > Automation suite, Jira token sealed write-only. Additive.
     - 0.15.10140 (2026-12-22): Report visibility (migration 10140, mirror `db/sql/10140_report_visibility.sql`). Additive. Role visibility + PMO-type depth + single-engine reconciliation: `GET /reports/visibility` (memberships with per-portfolio depth, live type profile, role depths), `GET /reports/visibility/depth`, `GET /reports/visibility/reconciliation`, `POST /reports/visibility/reconciliation/runs`, `POST /reports/visibility/reconciliation/register`, `PUT /reports/visibility/roles/{level}`, `POST /reports/visibility/members`, `GET /reports/visibility/metrics/{key}/value` (the one PMO-09 dictionary door). New schemas ReportVisibility, PmoTypeDepth, RoleDepth, ReconciliationItem, ReconcileResult.
@@ -1078,6 +1085,8 @@ tags:
 
   - name: gis
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
+  - name: qr-labels
+    description: QR labels for sites, warehouse lots/serials, tools and equipment, vehicles and as-built/deliverables registers (999685, off by default; the token grants nothing by itself).
 paths:
   /portal/workspace:
     get:
@@ -22277,6 +22286,20 @@ paths:
               schema: {$ref: '#/components/schemas/FinanceControls'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/payment-milestones:
+    get:
+      tags: [finance]
+      operationId: getFinancePaymentMilestones
+      summary: Payment milestones linked to contract/PO/IPC, per milestone (0.15.999997)
+      description: Derived and read only over the existing Invoices register with its own visibility (rows null when the caller cannot view invoices). Tranches are invoices carrying milestone_code and payment_milestone_pct, not Cancelled, latest version only; IPC tranches are invoice_kind IPC. The milestone weight counts computationally (earned_weight_pct) only while finance_hub.payment_milestone_weight_computational is on; off, it stays display only. The link itself is optional from Settings (finance_hub.payment_milestones, default off).
+      responses:
+        '200':
+          description: The payment-milestone summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinancePaymentMilestones'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
     get:
       tags: [templates]
@@ -31206,6 +31229,145 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/actions/state:
+    get:
+      operationId: getAiActionsState
+      summary: Governed AI actions state for the caller (0.15.999992)
+      description: 'Confirm-to-Run + Low-Risk Auto over the hard can_execute=false lock: the AI only proposes a structured Action Proposal and the independent ProposalExecutor runs it via the durable-job outbox as the acting user. Answers the kill switch, per-capability execution modes, the auto allowlist and caps in force; external accounts are refused. Off by default (ai.actions.enabled false).'
+      tags: [AI]
+      parameters:
+      - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: 'The governed AI actions state in force for the caller.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/actions/proposals:
+    get:
+      operationId: listAiActionProposals
+      summary: List governed AI action proposals (0.15.999992)
+      description: 'The caller-visible Action Proposals (structured proposals only; nothing executes from the model). Project scope and FORCE RLS apply as the acting user; external accounts are refused.'
+      tags: [AI]
+      parameters:
+      - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}}
+      responses:
+        '200': {description: 'The proposals visible to the caller.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      operationId: createAiActionProposal
+      summary: Create a governed AI action proposal (0.15.999992)
+      description: 'Stores one structured Action Proposal (registered action key, fields, reason, citations). Hard-deny actions (baseline, approvals, steering, What-If apply, finance/procurement/contracts, roles/settings, delete/bulk export) and external accounts answer 403 with an immutable audit row; low-risk auto execution applies only to the admin allowlist while the kill switch is on. Idempotency-Key prevents double creation.'
+      tags: [AI]
+      parameters:
+      - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: 'The stored proposal and its execution status.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/actions/proposals/{id}/confirm:
+    post:
+      operationId: confirmAiActionProposal
+      summary: Confirm and run a governed AI action proposal (0.15.999992)
+      description: 'Explicit human confirmation on the proposal card; execution runs exclusively through the independent ProposalExecutor via the durable-job outbox as the acting user, re-checking permissions, kill switch, TTL and the optimistic lock (If-Match) at run time. Idempotency-Key prevents double execution.'
+      tags: [AI]
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'The proposal after confirmation and execution dispatch.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/actions/proposals/{id}/edit:
+    post:
+      operationId: editAiActionProposal
+      summary: Edit a governed AI action proposal before execution (0.15.999992)
+      description: 'Edits the proposal fields before any execution; nothing runs from an edit. The optimistic lock (If-Match) and TTL are re-checked.'
+      tags: [AI]
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'The edited proposal.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/actions/proposals/{id}/reject:
+    post:
+      operationId: rejectAiActionProposal
+      summary: Reject a governed AI action proposal (0.15.999992)
+      description: 'Rejects the proposal with an optional reason; the rejection is written to the immutable audit log and nothing executes.'
+      tags: [AI]
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'The rejected proposal.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/actions/proposals/{id}/undo:
+    post:
+      operationId: undoAiActionProposal
+      summary: Undo an executed reversible governed AI action (0.15.999992)
+      description: 'Rolls back a reversible executed action inside the undo window, restoring the exact prior state through the same ProposalExecutor path; audited immutably. Idempotency-Key prevents double rollback.'
+      tags: [AI]
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'The proposal after rollback.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /ai/actions/log:
+    get:
+      operationId: getAiActionsLog
+      summary: Governed AI actions audit log (0.15.999992)
+      description: 'Admin/reviewer only (403 otherwise): every proposed, executed, rejected and undone action with acting user, approver, mode, capability, project, before/after, status, undo status and error.'
+      tags: [AI]
+      parameters:
+      - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200': {description: 'The audit log rows visible to the caller.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /ai/actions/settings:
+    get:
+      operationId: getAiActionsSettings
+      summary: Governed AI actions governance settings (0.15.999992)
+      description: 'The ai.actions governance settings in force (kill switch default false, per-capability modes default suggest_only, auto allowlist empty by default, caps, proposal TTL, undo window) with an ETag version for If-Match saves.'
+      tags: [AI]
+      responses:
+        '200': {description: 'The settings state and its version.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      operationId: putAiActionsSettings
+      summary: Save governed AI actions governance settings (0.15.999992)
+      description: 'Admin save through admin_save_setting with a mandatory reason and If-Match, audited with rollback; hard-deny surfaces can never be opened from settings, and the auto allowlist stays confined to low-risk reversible actions.'
+      tags: [AI]
+      parameters:
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: 'The saved settings state and its new version.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /ai/training/modules:
     get:
       operationId: getAiTrainingModules
@@ -33134,6 +33296,411 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/updater:
+    get:
+      tags: [settings]
+      operationId: getUpdater
+      summary: On-prem pull updater settings, runs and pending events (System Admin only) (0.15.97031)
+      description: System Admin only (403 `action_forbidden` otherwise). The report token hash is never returned, only `report_token_set`.
+      x-db-path: updater_state
+      responses:
+        '200':
+          description: The updater state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setUpdater
+      summary: Save updater.* settings (System Admin, reason, step-up, audited) (0.15.97031)
+      description: Writes each updater.* key through the one settings-engine door. `feed_url` must be https. Mode `off` by default.
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/approve:
+    post:
+      tags: [settings]
+      operationId: approveUpdate
+      summary: Approve one exact version for the host updater (System Admin, reason, step-up) (0.15.97031)
+      description: Manual-approve mode. A supplied manifest is verified (Ed25519, anti-rollback) and must name the approved version.
+      x-step-up: true
+      x-db-path: updater_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterApproveInput'}
+      responses:
+        '201':
+          description: Approved run recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/import:
+    post:
+      tags: [settings]
+      operationId: importUpdateBundle
+      summary: Validate one air-gapped bundle and approve its version (System Admin, reason, step-up) (0.15.97031)
+      description: Same Ed25519 + SHA-256 + anti-rollback checks as the pull path. The host service applies the bundle.
+      x-step-up: true
+      x-db-path: updater_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterImportInput'}
+      responses:
+        '201':
+          description: Bundle validated and approved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/host-token:
+    post:
+      tags: [settings]
+      operationId: rotateUpdaterHostToken
+      summary: Rotate the host updater token, shown once (System Admin, reason, step-up) (0.15.97031)
+      description: Generates the host token in the API, stores only its SHA-256 hash (updater.report_token_hash) and returns the token once for the host config. The old token stops working immediately.
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '201':
+          description: The new host token, shown once.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostToken'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /updater/claim:
+    post:
+      tags: [settings]
+      operationId: claimUpdaterSettings
+      summary: Host updater claims screen settings + approved version (host-token proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time. Returns mode/feed/window/signing key/channel/approved version from the screen settings; the token hash itself is never returned. A wrong or rotated token is 403.
+      x-db-path: updater_state
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      responses:
+        '200':
+          description: The claimed host settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostClaim'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /updater/report:
+    post:
+      tags: [settings]
+      operationId: reportUpdaterRun
+      summary: Host updater reports a run (report-token hash proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
+      x-db-path: updater_record
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterReportInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/config:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreConfig
+      summary: Support Centre contact details and switches from support.* settings; can_open_ticket for this caller (0.15.9704)
+      description: Contact details and switches come from support.* settings only; can_open_ticket reflects this caller.
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportCentreConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/support-centre:
+    get:
+      tags: [settings]
+      operationId: getSupportCentreSettings
+      summary: Support settings for the admin screen (System Admin only; webhook secret never returned) (0.15.9704)
+      description: System Admin only. The webhook secret is never returned, only webhook_secret_set.
+      x-db-path: support_centre_config
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAdminSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: setSupportCentreSettings
+      summary: Save support.* settings (System Admin, reason, step-up, audited; webhook secret sealed in the Secret Vault) (0.15.9704)
+      description: Writes each support.* key through the one settings-engine door; the webhook secret is sealed in the Secret Vault. Reason, step-up and audit required.
+      x-db-path: admin_save_setting
+      x-step-up: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportSettingsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAdminSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/diagnostics/preview:
+    post:
+      tags: [settings]
+      operationId: previewSupportDiagnostics
+      summary: Preview the secret-redacted diagnostics bundle exactly as it would be attached (0.15.9704)
+      description: Returns the diagnostics bundle secret-redacted, exactly as it would be attached to a ticket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportDiagnosticsInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportDiagnosticsPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets:
+    get:
+      tags: [settings]
+      operationId: listSupportTickets
+      summary: Tickets visible to the caller (own, or all for a System Admin) (0.15.9704)
+      description: A caller sees own tickets; a System Admin sees all.
+      x-db-path: support_ticket_list
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicketList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createSupportTicket
+      summary: Open a draft ticket TKT-YYYY-XXXX (ticketing on + authorized role only, 403 otherwise) (0.15.9704)
+      description: Ticketing must be on and the caller role authorized, 403 otherwise. The ticket starts as a draft.
+      x-db-path: support_ticket_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTicketInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}:
+    get:
+      tags: [settings]
+      operationId: getSupportTicket
+      summary: One ticket with attachments and deliveries (0.15.9704)
+      description: Returns one ticket with its attachments and deliveries.
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/attachments:
+    post:
+      tags: [settings]
+      operationId: attachSupportTicket
+      summary: Attach a type/size/virus-scanned file to a draft ticket (0.15.9704)
+      description: The file is type/size checked and virus-scanned before it is stored on the draft ticket.
+      x-db-path: support_ticket_attach
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportAttachmentInput'}
+      responses:
+        '201':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportAttachment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/send:
+    post:
+      tags: [settings]
+      operationId: sendSupportTicket
+      summary: Send a ticket by its delivery mode; failures record DLQ state and keep the file fallback (0.15.9704)
+      description: Delivery follows the ticket mode (email, webhook, air-gapped file or multi); failures record DLQ state and keep the file fallback.
+      x-db-path: support_delivery_record
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/transition:
+    post:
+      tags: [settings]
+      operationId: transitionSupportTicket
+      summary: Move a ticket draft->sent->acknowledged->in_progress->resolved->closed (0.15.9704)
+      description: Allowed moves follow draft, sent, acknowledged, in_progress, resolved, closed.
+      x-db-path: support_ticket_transition
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SupportTransitionInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SupportTicket'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /support-centre/tickets/{ticket_id}/file:
+    get:
+      tags: [settings]
+      operationId: downloadSupportTicketFile
+      summary: Download one air-gapped ticket file (the delivery fallback) (0.15.9704)
+      description: Returns the air-gapped ticket file used as the delivery fallback.
+      x-db-path: support_ticket_json
+      parameters:
+      - {name: ticket_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The ticket file.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /support-access/break-glass:
+    post:
+      tags: [settings]
+      operationId: openBreakGlass
+      summary: Open temporary break-glass support access over the 0291 delegation (System Admin, step-up, ticket reference, TTL cap) (0.15.9704)
+      description: Refused while support.break_glass_enabled is off. Expiry closes the grant by itself; support.access_opened/expired/revoked events are emitted.
+      x-step-up: true
+      x-db-path: support_break_glass_check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BreakGlassInput'}
+      responses:
+        '201':
+          description: Break-glass grant opened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BreakGlassGrant'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/external-gateway:
     get:
       tags: [settings]
@@ -34136,6 +34703,98 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/interface:
+    get:
+      tags: [notifications]
+      operationId: getConnectMobileInterface
+      summary: Which Connect Mobile role interface applies to the caller
+      description: |
+        The narrow read every signed-in person (guest contractor included) may make to learn which
+        role interface, tabs and start route apply to them: only the switches the shell enforces
+        (`enabled`, `kill_switch`, the per-role `interfaces`, the `employee` and `connect` sections,
+        push, offline and attendance), never the release, signing or push-key metadata the full
+        settings state carries. Every interface is off until an admin enables it in
+        Settings > Connect > Mobile; a section nothing has stored yet reads as an empty object and
+        the client resolves it over the contract defaults.
+      x-db-path: mobile_features_state
+      responses:
+        '200':
+          description: The interface switches for the caller.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, kill_switch, interfaces, employee, connect, notifications, offline, attendance]
+                properties:
+                  enabled: {type: boolean}
+                  kill_switch: {type: boolean}
+                  interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
+                  employee:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      tasksEnabled: {type: boolean}
+                      taskCreateEnabled: {type: boolean}
+                      approvalsEnabled: {type: boolean}
+                      notificationsInboxEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      announcementsEnabled: {type: boolean}
+                      documentsEnabled: {type: boolean}
+                      documentUploadEnabled: {type: boolean}
+                      searchEnabled: {type: boolean}
+                      dashboardEnabled: {type: boolean}
+                      myDayEnabled: {type: boolean}
+                      delegationsEnabled: {type: boolean}
+                      absenceRequestsEnabled: {type: boolean}
+                      dailyPlanEnabled: {type: boolean}
+                      issuesEnabled: {type: boolean}
+                      fieldFormsEnabled: {type: boolean}
+                      sitesEnabled: {type: boolean}
+                      registersEnabled: {type: boolean}
+                      knowledgeEnabled: {type: boolean}
+                      weatherEnabled: {type: boolean}
+                  connect:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      chatEnabled: {type: boolean}
+                      channelsEnabled: {type: boolean}
+                      voiceNotesEnabled: {type: boolean}
+                      callsEnabled: {type: boolean}
+                      videoCallsEnabled: {type: boolean}
+                      meetingsEnabled: {type: boolean}
+                      screenShareEnabled: {type: boolean}
+                      presenceEnabled: {type: boolean}
+                      readReceiptsEnabled: {type: boolean}
+                      calendarEnabled: {type: boolean}
+                      emailInEnabled: {type: boolean}
+                      emailOutEnabled: {type: boolean}
+                      whatsappEnabled: {type: boolean}
+                      smsEnabled: {type: boolean}
+                      telegramEnabled: {type: boolean}
+                      callRecordingEnabled: {type: boolean}
+                      messageEditWindowMinutes: {type: integer, minimum: 0, maximum: 1440}
+                  notifications:
+                    type: object
+                    additionalProperties: false
+                    required: [pushEnabled]
+                    properties:
+                      pushEnabled: {type: boolean}
+                  offline:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+                  attendance:
+                    type: object
+                    additionalProperties: false
+                    required: [enabled]
+                    properties:
+                      enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /connect-mobile/push/register:
     post:
       tags: [notifications]
@@ -37073,6 +37732,179 @@ paths:
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels:
+    get:
+      tags: [qr-labels]
+      operationId: getQrLabels
+      summary: The QR labels switch and display choices (any signed-in user)
+      description: The QR labels switch and display choices (any signed-in user)
+      responses:
+        '200':
+          description: The setting view.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsView'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/qr-labels:
+    get:
+      tags: [qr-labels]
+      operationId: getQrLabelsSettings
+      summary: QR labels settings (System Admin)
+      description: QR labels settings (System Admin)
+      responses:
+        '200':
+          description: The setting with version and updater.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [qr-labels]
+      operationId: putQrLabelsSettings
+      summary: Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+      description: Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelsSettingsInput'}
+      responses:
+        '200':
+          description: The saved setting.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/ensure:
+    post:
+      tags: [qr-labels]
+      operationId: ensureQrLabel
+      summary: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+      description: Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelEnsureInput'}
+      responses:
+        '200':
+          description: The label, with its scan path for the authorised printer.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/print-batch:
+    post:
+      tags: [qr-labels]
+      operationId: printQrLabels
+      summary: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+      description: Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelPrintInput'}
+      responses:
+        '200':
+          description: The labels to print; any item the caller may not print refuses the batch.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelPrintResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/resolve:
+    post:
+      tags: [qr-labels]
+      operationId: resolveQrLabel
+      summary: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+      description: Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelResolveInput'}
+      responses:
+        '200':
+          description: The record to open, without the token.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelResolveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/{id}/rotate:
+    post:
+      tags: [qr-labels]
+      operationId: rotateQrLabel
+      summary: Rotate the token immediately (the old code opens nothing from that moment)
+      description: Rotate the token immediately (the old code opens nothing from that moment)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelReasonInput'}
+      responses:
+        '200':
+          description: The label with its new scan path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/{id}/revoke:
+    post:
+      tags: [qr-labels]
+      operationId: revokeQrLabel
+      summary: Revoke the label immediately
+      description: Revoke the label immediately
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/QrLabelReasonInput'}
+      responses:
+        '200':
+          description: The revoked label, without a scan path.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabel'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /qr-labels/{id}/scans:
+    get:
+      tags: [qr-labels]
+      operationId: listQrLabelScans
+      summary: The scan history of one label (entity edit right)
+      description: The scan history of one label (entity edit right)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The latest scan attempts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QrLabelScans'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /fleet/availability:
     get:
       tags: [registers]
@@ -53102,8 +53934,19 @@ paths:
               properties:
                 label: { type: string, maxLength: 120 }
                 params: { type: object, description: 'Only the GET /dashboard query parameters.' }
-                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30).' }
+                days: { type: integer, minimum: 1, maximum: 365, description: 'Days until the link expires (default 30; public links are capped by share_links.max_ttl_days, default 30).' }
                 reason: { type: string }
+                is_public: { type: boolean, description: '999686: a no-sign-in snapshot link. Off unless an admin enabled public sharing for this target kind.' }
+                target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack], description: '999686 target kind (default dashboard).' }
+                target_id: { type: string, description: '999686 report key or report-pack id.' }
+                project_id: { type: string, format: uuid, description: '999686 project the link is bound to; closing the project revokes it.' }
+                passcode: { type: string, description: '999686 passcode for a public link (stored only as a scrypt hash; required for sensitive targets).' }
+                sensitive: { type: boolean }
+                max_views: { type: integer, minimum: 1 }
+                rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+                allow_contacts: { type: boolean, description: 'Only effective when the admin setting also allows contacts (off by default).' }
+                allow_prices: { type: boolean, description: 'Only effective when the admin setting also allows prices (off by default).' }
+                report_params: { type: object, description: 'Report run parameters for the snapshot (region_id, from, to, company_id, group_by).' }
       responses:
         '200':
           description: The created link and its path.
@@ -53158,6 +54001,100 @@ paths:
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
+  /dashboard/share-links/settings:
+    get:
+      tags: [dashboard]
+      operationId: getShareLinkSettings
+      summary: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      description: '0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [dashboard]
+      operationId: saveShareLinkSettings
+      summary: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      description: '0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareLinkSettingsInput' }
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dashboard/share-links/kill-switch:
+    post:
+      tags: [dashboard]
+      operationId: shareLinkKillSwitch
+      summary: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      description: '0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on, reason]
+              properties:
+                on: { type: boolean }
+                reason: { type: string }
+      responses:
+        '200':
+          description: The settings after the toggle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLinkSettings' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /public/share/{token}:
+    get:
+      tags: [dashboard]
+      operationId: openPublicShareLink
+      summary: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
+      description: '0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+        - { name: target_kind, in: query, required: false, schema: { type: string } }
+        - { name: target_id, in: query, required: false, schema: { type: string } }
+        - { name: project_id, in: query, required: false, schema: { type: string } }
+      responses:
+        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
+        '401': { description: 'Passcode required (text/html form).' }
+        '403': { description: 'Kill switch on or public sharing disabled.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
+        '429': { description: 'Rate limit per IP and token.' }
+    post:
+      tags: [dashboard]
+      operationId: openPublicShareLinkWithPasscode
+      summary: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
+      description: '0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).'
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passcode: { type: string }
+      responses:
+        '200': { description: 'The snapshot page (text/html).', content: { text/html: { schema: { type: string } } } }
+        '401': { description: 'Passcode required or wrong.' }
+        '403': { description: 'Kill switch on or public sharing disabled.' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { description: 'gone: the link expired, was revoked or reached its view limit.' }
+        '429': { description: 'Rate limit per IP and token.' }
   /dashboard:
     get:
       tags: [dashboard]
@@ -71733,7 +72670,7 @@ paths:
               type: object
               additionalProperties: false
               required: [reason, code, name_en, members]
-              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string, pattern: '^[a-z][a-z0-9_-]{1,63}$'}, name_en: {type: string, minLength: 1, maxLength: 200}, name_ar: {type: [string, 'null']}, scope_kind: {type: string, enum: [global, project, party, portfolio]}, project_code: {type: [string, 'null']}, party_key: {type: [string, 'null']}, portfolio_id: {type: [string, 'null'], format: uuid}, enabled: {type: boolean}, members: {type: array, minItems: 1, maxItems: 200, items: {type: object, additionalProperties: false, required: [user_id, role], properties: {user_id: {type: string, format: uuid}, role: {type: string, enum: [chair, vice_chair, member, sponsor, pmo_secretary, presenter, observer]}, status: {type: string, enum: [active, suspended, ended]}, term_start: {type: string, format: date}, term_end: {type: [string, 'null'], format: date}, alternate_user_id: {type: [string, 'null'], format: uuid}, alternate_max_amount: {type: [number, 'null']}, delegate_user_id: {type: [string, 'null'], format: uuid}, delegate_from: {type: [string, 'null'], format: date}, delegate_to: {type: [string, 'null'], format: date}, delegate_max_amount: {type: [number, 'null']}, delegate_kinds: {type: array, items: {type: string}}, delegation_revoked_at: {type: [string, 'null'], format: date-time}, coi_declared_at: {type: [string, 'null'], format: date-time}, coi_note: {type: [string, 'null']}}}}}
+              properties: {reason: {type: string, minLength: 3, maxLength: 1000}, code: {type: string, pattern: '^[a-z][a-z0-9_-]{1,63}$'}, name_en: {type: string, minLength: 1, maxLength: 200}, name_ar: {type: [string, 'null']}, scope_kind: {type: string, enum: [global, project, party, portfolio]}, project_code: {type: [string, 'null']}, party_key: {type: [string, 'null']}, portfolio_id: {type: [string, 'null'], format: uuid}, project_id: {type: [string, 'null'], format: uuid}, parent_committee_id: {type: [string, 'null'], format: uuid}, enabled: {type: boolean}, members: {type: array, minItems: 1, maxItems: 200, items: {type: object, additionalProperties: false, required: [user_id, role], properties: {user_id: {type: string, format: uuid}, role: {type: string, enum: [chair, vice_chair, member, sponsor, pmo_secretary, presenter, observer, executive, senior_user, senior_supplier]}, status: {type: string, enum: [active, suspended, ended]}, term_start: {type: string, format: date}, term_end: {type: [string, 'null'], format: date}, alternate_user_id: {type: [string, 'null'], format: uuid}, alternate_max_amount: {type: [number, 'null']}, delegate_user_id: {type: [string, 'null'], format: uuid}, delegate_from: {type: [string, 'null'], format: date}, delegate_to: {type: [string, 'null'], format: date}, delegate_max_amount: {type: [number, 'null']}, delegate_kinds: {type: array, items: {type: string}}, delegation_revoked_at: {type: [string, 'null'], format: date-time}, coi_declared_at: {type: [string, 'null'], format: date-time}, coi_note: {type: [string, 'null']}}}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -73684,6 +74621,119 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    QrEntityType:
+      type: string
+      enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]
+    QrLabelSize:
+      type: string
+      enum: [small, medium, large, thermal_58, thermal_80]
+    QrLabelsView:
+      type: object
+      required: [enabled, entities, label_size, include_name, allow_offline_scan_cache]
+      properties:
+        enabled: {type: boolean}
+        entities: {type: array, items: {$ref: '#/components/schemas/QrEntityType'}}
+        label_size: {$ref: '#/components/schemas/QrLabelSize'}
+        include_name: {type: boolean}
+        allow_offline_scan_cache: {type: boolean}
+    QrLabelsSettings:
+      allOf:
+      - {$ref: '#/components/schemas/QrLabelsView'}
+      - type: object
+        required: [version, updated_at, updated_by]
+        properties:
+          version: {type: integer}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by:
+            type: [object, 'null']
+            required: [id, display_name]
+            properties:
+              id: {type: string, format: uuid}
+              display_name: {type: string}
+    QrLabelsSettingsInput:
+      allOf:
+      - {$ref: '#/components/schemas/QrLabelsView'}
+      - type: object
+        required: [reason]
+        properties:
+          reason: {type: string, minLength: 3, maxLength: 1000}
+    QrLabelEnsureInput:
+      type: object
+      required: [entity_type, entity_id]
+      properties:
+        entity_type: {$ref: '#/components/schemas/QrEntityType'}
+        entity_id: {type: string, format: uuid}
+    QrLabel:
+      type: object
+      required: [id, entity_type, entity_id, code, name, name_ar, project_id, status, generation, label_size, include_name, scan_path, target_path]
+      properties:
+        id: {type: string, format: uuid}
+        entity_type: {$ref: '#/components/schemas/QrEntityType'}
+        entity_id: {type: string}
+        code: {type: string}
+        name: {type: [string, 'null']}
+        name_ar: {type: [string, 'null']}
+        project_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [active, revoked]}
+        generation: {type: integer}
+        label_size: {$ref: '#/components/schemas/QrLabelSize'}
+        include_name: {type: boolean}
+        scan_path: {type: [string, 'null'], description: 'Only for the authorised ensure/print doors; never on resolve.'}
+        target_path: {type: string}
+        created: {type: boolean}
+    QrLabelPrintInput:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {$ref: '#/components/schemas/QrLabelEnsureInput'}
+        format: {type: string, enum: [sheet, pdf, thermal_58, thermal_80], default: sheet}
+    QrLabelPrintResult:
+      type: object
+      required: [format, label_size, include_name, items]
+      properties:
+        format: {type: string, enum: [sheet, pdf, thermal_58, thermal_80]}
+        label_size: {$ref: '#/components/schemas/QrLabelSize'}
+        include_name: {type: boolean}
+        items: {type: array, items: {$ref: '#/components/schemas/QrLabel'}}
+    QrLabelResolveInput:
+      type: object
+      required: [token]
+      properties:
+        token: {type: string, minLength: 1, maxLength: 200}
+        project_id: {type: [string, 'null'], format: uuid}
+        source: {type: string, enum: [web, mobile, offline], default: web}
+    QrLabelResolveResult:
+      allOf:
+      - {$ref: '#/components/schemas/QrLabel'}
+      - type: object
+        required: [allow_offline_scan_cache, scan_count]
+        properties:
+          allow_offline_scan_cache: {type: boolean}
+          scan_count: {type: integer}
+    QrLabelReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    QrLabelScans:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, result, source, actor_id, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              result: {type: string, enum: [allowed, denied, revoked, unknown]}
+              source: {type: string, enum: [web, mobile, offline]}
+              actor_id: {type: [string, 'null'], format: uuid}
+              created_at: {type: string, format: date-time}
     SsoSettings:
       type: object
       description: 'SSO settings (migration 9632): OIDC, SAML 2.0, LDAP (off by default) and SCIM status. Secrets are write-only and never returned; only *_set flags say whether one is stored.'
@@ -85723,6 +86773,32 @@ components:
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+    FinancePaymentMilestones:
+      type: object
+      description: 0.15.999997. Payment Milestone linked to contract/PO/IPC; derived, read only. Rows are null when the caller cannot view the Invoices register.
+      required: [enabled, weight_computational, currency, rows]
+      properties:
+        enabled: { type: boolean, description: 'finance_hub.payment_milestones of ui.features (default false, fields inert).' }
+        weight_computational: { type: boolean, description: 'finance_hub.payment_milestone_weight_computational (default false, milestone weight display only).' }
+        currency: { type: string }
+        rows:
+          oneOf:
+          - type: 'null'
+          - type: array
+            items:
+              type: object
+              required: [milestone_code, tranches, ipc_tranches, total_pct, approved_pct, amount, approved_amount, milestone_weight_value, computational_weight_pct, earned_weight_pct]
+              properties:
+                milestone_code: { type: string }
+                tranches: { type: integer }
+                ipc_tranches: { type: integer }
+                total_pct: { type: number }
+                approved_pct: { type: number }
+                amount: { type: number }
+                approved_amount: { type: number }
+                milestone_weight_value: { type: [number, 'null'] }
+                computational_weight_pct: { type: [number, 'null'] }
+                earned_weight_pct: { type: [number, 'null'] }
     FinanceControls:
       type: object
       description: 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register.
@@ -91152,6 +92228,228 @@ components:
               site_id: { type: [string, 'null'], format: uuid }
               region_id: { type: [integer, 'null'] }
         entity_types: { type: array, items: { type: string }, description: The types currently recorded. }
+    UpdaterRun:
+      type: object
+      description: '0.15.97031. One updater run (migration 97031).'
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [check, approve, import, apply, rollback] }
+        state: { type: string, enum: [available, awaiting_approval, approved, started, succeeded, failed, rolled_back, refused] }
+        from_version: { type: [string, 'null'] }
+        to_version: { type: string }
+        source: { type: string, enum: [pull, airgapped, host_report] }
+        detail: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    UpdaterState:
+      type: object
+      description: '0.15.97031. Updater settings (never the report token hash), last runs, pending Outbox events.'
+      required: [settings, report_token_set, runs, pending_events]
+      properties:
+        settings: { type: object, additionalProperties: true }
+        report_token_set: { type: boolean }
+        runs: { type: array, items: {$ref: '#/components/schemas/UpdaterRun'} }
+        pending_events: { type: integer }
+    UpdaterSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [mode, feed_url, maintenance_window, require_backup, allow_airgapped_import, signing_public_key]
+          properties:
+            mode: { type: string, enum: [off, check_only, manual_approve, auto_in_window] }
+            feed_url: { type: string, description: 'HTTPS manifest URL, empty by default.' }
+            maintenance_window:
+              type: object
+              required: [days, start, end]
+              properties:
+                days: { type: array, items: { type: integer, minimum: 0, maximum: 6 } }
+                start: { type: string, pattern: '^\d{2}:\d{2}$' }
+                end: { type: string, pattern: '^\d{2}:\d{2}$' }
+            require_backup: { type: boolean }
+            allow_airgapped_import: { type: boolean }
+            signing_public_key: { type: string, description: Ed25519 public key PEM; empty refuses every package. }
+            report_token_hash: { type: string, pattern: '^([0-9a-f]{64})?$', description: SHA-256 of the host report token; the token itself is never stored. }
+            channel: { type: string, description: 'Update channel the host pulls from (stable by default); a manifest for another channel is refused.' }
+            auto_rollback: { type: boolean, description: 'Restore the pre-update backup automatically when the new version is unhealthy (on by default).' }
+            health_url: { type: string, description: 'Health endpoint the host requires after switching to the new version.' }
+    UpdaterApproveInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [version]
+          properties:
+            version: { type: string }
+            manifest: { type: object, additionalProperties: true, description: 'Optional signed manifest, verified when supplied.' }
+            allow_downgrade_override: { type: boolean, description: Explicit customer-admin anti-rollback override. }
+    UpdaterImportInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [manifest, package_base64]
+          properties:
+            manifest: { type: object, additionalProperties: true }
+            package_base64: { type: string }
+            allow_downgrade_override: { type: boolean }
+    UpdaterReportInput:
+      type: object
+      required: [event, version]
+      properties:
+        event: { type: string, enum: [updater.available, updater.started, updater.succeeded, updater.failed, updater.rolled_back] }
+        version: { type: string }
+        from_version: { type: [string, 'null'] }
+        state: { type: string, enum: [available, started, succeeded, failed, rolled_back] }
+        detail: { type: [string, 'null'] }
+    UpdaterHostToken:
+      type: object
+      description: '0.15.97031. The rotated host token, shown once; only its SHA-256 hash is stored.'
+      required: [token, note]
+      properties:
+        token: { type: string }
+        note: { type: string }
+    UpdaterHostClaim:
+      type: object
+      description: '0.15.97031. Screen settings claimed by the host updater; never the token hash.'
+      required: [settings, claimed_at]
+      properties:
+        settings: { type: object, additionalProperties: true }
+        claimed_at: { type: string, format: date-time }
+    SupportCentreConfig:
+      type: object
+      description: '0.15.9704. Contact details from support.* settings only, switches, and whether this caller may open a ticket.'
+      properties:
+        company_name: {type: string}
+        company_email: {type: string}
+        company_phone: {type: string}
+        company_whatsapp: {type: string}
+        working_hours: {type: string}
+        portal_url: {type: string}
+        emergency_note: {type: string}
+        ticketing_enabled: {type: boolean}
+        delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+        include_diagnostics_default: {type: boolean}
+        max_attachment_mb: {type: integer}
+        can_open_ticket: {type: boolean}
+        is_system_admin: {type: boolean}
+    SupportAdminSettings:
+      type: object
+      properties:
+        settings: {type: object, additionalProperties: true}
+        webhook_secret_set: {type: boolean, description: The secret itself is sealed in the Secret Vault and never returned.}
+    SupportSettingsInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [company_name, company_email, company_phone, company_whatsapp, working_hours, portal_url, emergency_note, ticketing_enabled, delivery_mode, webhook_url, allowed_roles_to_open_ticket, include_diagnostics_default, max_attachment_mb, redact_extra_patterns, break_glass_enabled, break_glass_max_ttl_hours, break_glass_require_ticket_ref]
+          properties:
+            company_name: {type: string}
+            company_email: {type: string}
+            company_phone: {type: string}
+            company_whatsapp: {type: string}
+            working_hours: {type: string}
+            portal_url: {type: string}
+            emergency_note: {type: string}
+            ticketing_enabled: {type: boolean}
+            delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+            webhook_url: {type: string}
+            webhook_secret: {type: string, description: Write-only; sealed in the Secret Vault.}
+            allowed_roles_to_open_ticket: {type: array, items: {type: string}}
+            include_diagnostics_default: {type: boolean}
+            max_attachment_mb: {type: integer, minimum: 1, maximum: 100}
+            redact_extra_patterns: {type: array, items: {type: string}}
+            break_glass_enabled: {type: boolean, description: false by default.}
+            break_glass_max_ttl_hours: {type: integer, minimum: 1, maximum: 168, description: Default 24.}
+            break_glass_require_ticket_ref: {type: boolean, description: Default true.}
+            break_glass_allowed_rights: {type: array, items: {type: string}, description: 'Break-glass rights allowlist; empty refuses every grant.'}
+    SupportDiagnosticsInput:
+      type: object
+      required: [diagnostics]
+      properties:
+        diagnostics: {description: Any JSON; returned secret-redacted.}
+    SupportDiagnosticsPreview:
+      type: object
+      properties:
+        diagnostics: {description: The redacted bundle exactly as it would be attached.}
+    SupportTicketInput:
+      type: object
+      required: [title, body, category, priority]
+      properties:
+        title: {type: string}
+        body: {type: string}
+        category: {type: string, enum: [incident, question, access, data, performance, integration, other]}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        delivery_mode: {type: string, enum: [email, webhook, airgapped_file, multi]}
+        include_diagnostics: {type: boolean}
+        diagnostics: {description: Redacted server-side before storage.}
+        reason: {type: string}
+    SupportTicket:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        ref: {type: string, pattern: '^TKT-[0-9]{4}-[0-9]{4,}$'}
+        title: {type: string}
+        body: {type: string}
+        category: {type: string}
+        priority: {type: string, enum: [P1, P2, P3, P4]}
+        state: {type: string, enum: [draft, sent, acknowledged, in_progress, resolved, closed]}
+        delivery_mode: {type: string}
+        include_diagnostics: {type: boolean}
+        diagnostics: {}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        sent_at: {type: [string, 'null'], format: date-time}
+        attachments: {type: array, items: {$ref: '#/components/schemas/SupportAttachment'}}
+        deliveries: {type: array, items: {type: object, additionalProperties: true}}
+    SupportTicketList:
+      type: object
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SupportTicket'}}
+    SupportAttachmentInput:
+      type: object
+      required: [name, content_type, content_base64]
+      properties:
+        name: {type: string}
+        content_type: {type: string}
+        content_base64: {type: string}
+    SupportAttachment:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        content_type: {type: string}
+        size_bytes: {type: integer}
+        sha256: {type: string}
+        scan_state: {type: string, enum: [clean, infected, unscanned]}
+    SupportTransitionInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to]
+          properties:
+            to: {type: string, enum: [sent, acknowledged, in_progress, resolved, closed]}
+    SupportSendResult:
+      type: object
+      properties:
+        ticket: {$ref: '#/components/schemas/SupportTicket'}
+        deliveries: {type: array, items: {type: object, additionalProperties: true}}
+        file_fallback: {type: boolean}
+    BreakGlassInput:
+      allOf:
+        - $ref: '#/components/schemas/WithReason'
+        - type: object
+          required: [to_user_id, rights, hours]
+          properties:
+            to_user_id: {type: string, format: uuid}
+            rights: {type: array, items: {type: string}}
+            hours: {type: integer, minimum: 1, maximum: 168}
+            ticket_ref: {type: string, pattern: '^TKT-[0-9]{4}-[0-9]{4,}$'}
+    BreakGlassGrant:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        delegation_id: {type: string, format: uuid}
+        ticket_ref: {type: [string, 'null']}
+        expires_at: {type: string, format: date-time}
+        state: {type: string, enum: [active, expired, revoked]}
     SupportAccessSetting:
       type: object
       description: '0.15.191. The support access setting (`security.support_access`, migration 0291).'
@@ -91512,6 +92810,29 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    ConnectMobileRoleInterface:
+      type: object
+      additionalProperties: false
+      required: [enabled, tabOrder, startRoute, executivePulse, geofenceQcEnabled, offlineEnabled]
+      properties:
+        enabled: {type: boolean}
+        tabOrder:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: {type: string, enum: [field, my_work, sites, inbox, approvals, dashboard, steering_committee, portal, connect, attendance]}
+        startRoute: {type: string, enum: [/field, /my-work, /sites, /inbox, /approvals, /dashboard, /steering-committee, /portal, /connect/chat, /attendance]}
+        executivePulse: {type: boolean}
+        geofenceQcEnabled: {type: boolean}
+        offlineEnabled: {type: boolean}
+    ConnectMobileRoleInterfaces:
+      type: object
+      additionalProperties: false
+      properties:
+        field: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        contractor: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        reviewer: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
+        executive: {$ref: '#/components/schemas/ConnectMobileRoleInterface'}
     ConnectMobileSettingsContract:
       type: object
       additionalProperties: false
@@ -91520,6 +92841,7 @@ components:
         enabled: {type: boolean}
         killSwitch: {type: boolean}
         installPrompt: {type: boolean}
+        interfaces: {$ref: '#/components/schemas/ConnectMobileRoleInterfaces'}
         distribution:
           type: object
           additionalProperties: false
@@ -98370,6 +99692,19 @@ components:
         last_opened_at: { type: [string, 'null'], format: date-time }
         created_by_name: { type: string }
         mine: { type: boolean, description: 'The caller created it (they may revoke it; a System Admin revokes any).' }
+        target_kind: { type: string, enum: [dashboard, report, report_pack, board_pack] }
+        target_id: { type: [string, 'null'] }
+        project_id: { type: [string, 'null'], format: uuid }
+        is_public: { type: boolean }
+        view_count: { type: integer }
+        max_views: { type: [integer, 'null'] }
+        rate_limit_per_min: { type: integer }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        sensitive: { type: boolean }
+        has_passcode: { type: boolean }
+        snapshot_as_of: { type: [string, 'null'], format: date-time }
+        state: { type: string, enum: [active, expired, revoked, exhausted] }
     DashboardShareResolve:
       type: object
       description: '0.15.402. The envelope of an opened share link; the web renders the dashboard with these params.'
@@ -98380,6 +99715,36 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+    ShareLinkSettings:
+      type: object
+      description: '0.15.999686 (999686). Public share-link settings. Public sharing is off by default; only dashboard targets are allowed until an admin enables more.'
+      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, version, can_edit]
+      properties:
+        public_enabled: { type: boolean }
+        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
+        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        kill_switch: { type: boolean }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        passcode_required_sensitive: { type: boolean }
+        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    ShareLinkSettingsInput:
+      type: object
+      required: [public_enabled, allowed_targets, max_ttl_days, kill_switch, allow_contacts, allow_prices, passcode_required_sensitive, rate_limit_per_min, expiry_warning_days, reason]
+      properties:
+        public_enabled: { type: boolean }
+        allowed_targets: { type: array, items: { type: string, enum: [dashboard, report, report_pack, board_pack] } }
+        max_ttl_days: { type: integer, minimum: 1, maximum: 365 }
+        kill_switch: { type: boolean }
+        allow_contacts: { type: boolean }
+        allow_prices: { type: boolean }
+        passcode_required_sensitive: { type: boolean }
+        rate_limit_per_min: { type: integer, minimum: 1, maximum: 600 }
+        expiry_warning_days: { type: integer, minimum: 0, maximum: 30 }
+        reason: { type: string }
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]

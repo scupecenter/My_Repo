@@ -38,7 +38,7 @@ export const invitationHandlers = [
     const g = admin(); if (g) return g;
     const b = (await request.json()) as { domains: string[]; reason: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
-    const domains = [...new Set((b.domains ?? []).map((d) => d.trim().toLowerCase()))].sort();
+    const domains = [...new Set((b.domains ?? []).map((d) => d.trim().toLowerCase()))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     if (domains.some((d) => !/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d))) {
       return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/domains', code: 'invalid' }] });
     }

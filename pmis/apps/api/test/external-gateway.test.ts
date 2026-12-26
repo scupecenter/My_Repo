@@ -80,7 +80,7 @@ async function acceptedUser(partyId: string, kind: 'contractor' | 'supplier'): P
   expect(inv.status, JSON.stringify(inv.body)).toBe(201);
   const pub = new Api(app);
   const acc = await pub.call('post', '/external-gateway/invitations/accept', { token: signedTokenOf(to), password: PASSWORD });
-  expect(acc.status).toBe(201);
+  expect(acc.status, JSON.stringify(acc.body)).toBe(201);
   expect(acc.body.two_factor_enrolment_pending).toBe(true);
   const id = (await q<{ id: string }>(db, `SELECT id FROM users WHERE email = $1`, [to]))[0]!.id;
   const codeRes = await admin.api.call('post', `/users/${id}/two-factor/enrol-code`, { reason: REASON });
@@ -150,7 +150,8 @@ describe('identity, roles and the signed invitation', () => {
     const pub = new Api(app);
     const tampered = signed.slice(0, -2) + (signed.endsWith('AA') ? 'BB' : 'AA');
     expect((await pub.call('post', '/external-gateway/invitations/accept', { token: tampered, password: PASSWORD })).status).toBe(404);
-    expect((await pub.call('post', '/external-gateway/invitations/accept', { token: signed, password: PASSWORD })).status).toBe(201);
+    const acc2 = await pub.call('post', '/external-gateway/invitations/accept', { token: signed, password: PASSWORD });
+    expect(acc2.status, JSON.stringify(acc2.body)).toBe(201);
     expect((await pub.call('post', '/external-gateway/invitations/accept', { token: signed, password: PASSWORD })).status).toBe(404);
   });
 });
@@ -293,7 +294,7 @@ describe('isolation: external_assignments is the only source', () => {
     expect((await admin.api.call('post', '/external-gateway/assignments', { user_id: u.id, task_id: taskId, reason: REASON })).status).toBe(201);
     expect((await u.api.call('get', `/external-gateway/me/tasks/${taskId}`)).status).toBe(200);
     expect((await u.api.call('post', `/external-gateway/me/tasks/${taskId}/submit`, { note: 'Supplier note' })).status).toBe(403);
-    for (const path of ['/sites', '/users', '/dashboard', '/reports', '/messages/threads', '/ai/ask', '/search?q=x', '/exports/master', '/settings/external-gateway', '/external-gateway/identities']) {
+    for (const path of ['/sites', '/users', '/dashboard', '/reports/library', '/messages/threads', '/notifications', '/search?q=x', '/exports/master', '/settings/external-gateway', '/external-gateway/identities']) {
       const r = await u.api.call('get', path);
       expect(r.status, path).toBe(403);
       expect(r.body.code, path).toBe('external_forbidden');

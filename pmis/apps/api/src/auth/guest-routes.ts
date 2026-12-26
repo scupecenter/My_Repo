@@ -10,7 +10,7 @@
 const READ_PREFIXES = [
   '/auth/session', '/me', '/regions', '/ui', '/health',
   '/sites', '/site-master', '/site360', '/registers', '/dashboard', '/reports', '/project-status', '/warehouse', '/as-built',
-  '/notifications/unread-count', '/nav-layout', '/settings/nav-layout', '/settings/ui-features', '/settings/identity',
+  '/notifications/unread-count', '/connect-mobile/interface', '/nav-layout', '/settings/nav-layout', '/settings/ui-features', '/settings/identity',
 ];
 const WRITE_PATHS = new Set(['/auth/logout', '/auth/local/password']);
 /** Parts of a read prefix that stay closed: file downloads, exports, the people lists and anything that is a write in disguise. */

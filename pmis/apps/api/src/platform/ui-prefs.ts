@@ -77,7 +77,6 @@ export const settingsSidebarSchema = z.object({
   home: z.enum(['default', 'last_section']).optional(),
   mobile_collapsed: z.boolean().optional(),
 }).strict();
-export type SettingsSidebarPrefs = z.infer<typeof settingsSidebarSchema>;
 
 /** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar and connect preferences (never organization defaults). */
 export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), connect: connectUiPrefsSchema.optional(), settings_sidebar: settingsSidebarSchema.optional() }).strict();
