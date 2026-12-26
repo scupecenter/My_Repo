@@ -16,8 +16,6 @@ import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, 
 import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
-import { AiRegistry81Service } from "./ai-registry81.service";
-import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
 import { askCapabilityGateRefusal } from "./ai-governance";
 
 const askBody = z
@@ -80,8 +78,6 @@ export interface AskSession extends AskSessionSummary {
 }
 
 export interface AskAnswer {
-  /** Item 81: server-verified [record:id] citation verdict; present only while the flag is on. */
-  citations81?: Ai81Verdict;
   id: string | null;
   text: string;
   /** Hard server policy: AI/Ask never executes (HITL). */
@@ -126,7 +122,6 @@ const MEMORY_BUDGET = 6000;
  * ambiguous questions get a clarification with options instead of a guess (no model call, no stored turn); every
  * answer returns the unified INT-02 bundle whose table, chart counts, plan and openable citations are computed
  * deterministically from the records read; an answer converts to a proposed task / report / decision only
-    @Optional() private readonly registry81?: AiRegistry81Service,
  * (POST /ai/ask/convert - a proposal in the session state, audited, never executed here).
  */
 @Injectable()
@@ -368,10 +363,6 @@ export class AiAskService {
       // session-free question may take it, and it is answered by the one
       // Ask engine's deterministic branch alone - this door reads no
       // records, runs no semantic index and calls no model. Anything
-    // Item 81: while citation enforcement is on, the model must mark every
-    // record fact [record:<id>]; the server verifies the markers afterwards.
-    const cite81 = this.registry81 ? (await this.registry81.settings()).enabled : false;
-    if (cite81) lines.push(citationInstruction());
       // anchored, scoped or session-bound keeps the one 403.
       const anchored = !!b.records?.length || !!b.session_id || !!b.semantic
         || !!b.context?.project_id || !!b.context?.portfolio_id
@@ -394,14 +385,6 @@ export class AiAskService {
         { question: b.question, context: b.context ? { surface: b.context.surface, selection: [], filters: b.context.filters ?? {} } : null },
         askFeatures.features,
         true,
-    // Item 81: verify citations against exactly the records read for this run,
-    // persist cited_records/review flag linked to the run + audit, and block
-    // the answer in reject mode. Inert (null) while the flag is OFF.
-    const verdict81 = this.registry81
-      ? await this.registry81.verifyAnswer(null, r.id, answerText,
-          records.map((x) => ({ kind: x.kind, id: x.id, display: x.display })))
-      : null;
-    this.registry81?.assertDeliverable(verdict81);
         { door: "ai-ask" },
       );
       return {
@@ -421,7 +404,6 @@ export class AiAskService {
     let session: AskSession | null = null;
     if (b.session_id) session = await this.getSession(b.session_id);
     const priorContext = (session?.state?.context ?? undefined) as AskContext | undefined;
-      ...(verdict81 ? { citations81: verdict81 } : {}),
     // A capability named only by the session's prior context (no envelope on
     // this turn) is gated on the same roles before its selection is re-read,
     // so a stored context can never carry an unregistered register past the
