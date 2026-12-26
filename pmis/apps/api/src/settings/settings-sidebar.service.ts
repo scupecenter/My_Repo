@@ -8,6 +8,8 @@ import { DbCallService } from '../db/db-call.service';
 import { putSettingsSidebarSchema } from './settings-sidebar.schema';
 import { sanitizeSettingsSidebar, type SettingsSidebarPrefs } from '../platform/ui-pref-options';
 
+export { sanitizeSettingsSidebar } from '../platform/ui-pref-options';
+
 /**
  * C2-9: the settings sidebar state (collapse, reading position, last section) in users.ui_prefs, so it follows
  * the user across devices. No new migration. Writes go through the same database door as the profile
