@@ -251,14 +251,28 @@ export function useTableEngine<T>(opts: TableEngineOptions<T>) {
         return compareEngineValues(va, vb, lang);
       })
     : rawSortedRows;
-  const groups: { value: string; count: number; start: number }[] = [];
+  // Per-group totals of the numeric columns (same computeTotal door as the
+  // grand totals row), over the filtered rows of that group only.
+  const numericCols = cols.filter((c) => c.numeric && !c.action);
+  const groups: { value: string; count: number; start: number; totals: Record<string, number | null> }[] = [];
   if (groupCol) {
+    const runs: { value: string; rows: Row<T>[]; start: number }[] = [];
     sortedRows.forEach((r, i) => {
       const v = groupValue(r);
-      const last = groups[groups.length - 1];
-      if (last && last.value === v) last.count += 1;
-      else groups.push({ value: v, count: 1, start: i });
+      const last = runs[runs.length - 1];
+      if (last && last.value === v) last.rows.push(r);
+      else runs.push({ value: v, rows: [r], start: i });
     });
+    for (const run of runs) {
+      groups.push({
+        value: run.value, count: run.rows.length, start: run.start,
+        totals: Object.fromEntries(numericCols.map((c) => [c.id, computeTotal(
+          run.rows.map((r) => {
+            const v = c.value?.(r.original);
+            return typeof v === 'number' ? v : v === null || v === undefined || v === '' ? null : Number(v);
+          }), 'sum')])),
+      });
+    }
   }
   const pageRows = pageSize
     ? sortedRows.slice(pagination.pageIndex * pagination.pageSize, (pagination.pageIndex + 1) * pagination.pageSize)

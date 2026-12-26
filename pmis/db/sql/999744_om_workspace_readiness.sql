@@ -171,7 +171,16 @@ BEGIN
   PERFORM public.om_require_actor();
   IF p_surface NOT IN ('documents','exports','rules','audit','reports','search','connect') THEN RETURN false; END IF;
   IF p_project IS NULL OR NOT public.app_project_visible(p_project) THEN RETURN false; END IF;
-  IF p_custody IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_custody) THEN
+  -- Custody scope: the holder must belong to the project, never merely exist; a named contractor record must be a real
+  -- register record. An out-of-scope holder/record fails closed.
+  IF p_custody IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM public.project_members m
+        WHERE m.project_id = p_project AND m.user_id = p_custody) THEN
+    RETURN false;
+  END IF;
+  IF p_contractor IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM public.register_records r
+        WHERE r.id = p_contractor OR r.entity_id = p_contractor) THEN
     RETURN false;
   END IF;
   RETURN true;
@@ -483,6 +492,11 @@ BEGIN
   IF NOT public.om_scope_check('documents', proj, contractor, custody) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
   END IF;
+  IF nullif(p_input ->> 'site_id', '') IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM public.sites s WHERE s.id = (p_input ->> 'site_id')::uuid
+         AND (s.project_id IS NULL OR s.project_id = proj)) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Site is outside the project scope.'));
+  END IF;
   INSERT INTO public.om_readiness_gates
     (project_id, site_id, contractor_record_id, custody_holder_id, gate_kind, checklist, created_by)
   VALUES (proj, nullif(p_input ->> 'site_id', '')::uuid, contractor, custody,
@@ -613,3 +627,7 @@ SELECT 'om_workspace_applied', 'setting', 'om.workspace',
         jsonb_build_object('migration', 999744, 'enabled', false, 'ai_can_execute', false),
         'Migration 999744: Workspace Switcher, Site Hub, mobile delta, QR presence, internal sharing, Operational Readiness/Go-No-Go/Hypercare; off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_workspace_applied');
+
+-- Custody scope reapply for the tables above when the custody carrier's
+-- helper is present (sequence-safe, idempotent, no parallel definition).
+DO $$ BEGIN IF to_regprocedure('public.om_apply_custody_scope()') IS NOT NULL THEN PERFORM public.om_apply_custody_scope(); END IF; END $$;

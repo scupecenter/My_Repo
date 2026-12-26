@@ -45,4 +45,24 @@ describe('item 45 offline drafts', () => {
     expect(offlineConflict(2, 2)).toBe(false);
     expect(offlineConflict(null, 2)).toBe(false);
   });
+
+  it('conflict/scope/custody/OFF gates are in the real doors', () => {
+    const sql749 = readFileSync(resolve(__dirname, '../../../db/sql/999749_om_workspace_mobile_qr.sql'), 'utf8');
+    const sql744 = readFileSync(resolve(__dirname, '../../../db/sql/999744_om_workspace_readiness.sql'), 'utf8');
+    // existing draft + missing/stale base = conflict, never silent overwrite
+    expect(sql749).toContain('v_cur IS NOT NULL AND (v_base IS NULL OR v_base <> v_cur)');
+    // client-claimed site/project scope re-checked server-side
+    expect(sql749).toContain("'out_of_scope'");
+    expect(sql749).toContain("om_actor_can((p_payload ->> 'site_id')::uuid, 'edit')");
+    expect(sql749).toContain("app_project_visible((p_payload ->> 'project_id')::uuid)");
+    // custody holder must be a project member; contractor must be real
+    expect(sql744).toContain('FROM public.project_members m');
+    expect(sql744).toContain('FROM public.register_records r');
+    expect(sql744).toContain('Site is outside the project scope.');
+    // item 47 OFF gate in the saved-views service (writes only, reads stay)
+    const svc = readFileSync(resolve(__dirname, '../src/views/saved-views.service.ts'), 'utf8');
+    expect(svc).toContain('requireSavedViewsOn');
+    expect(svc).toContain("key = 'ui.saved_views'");
+    expect(svc).toContain("key = 'ui.command_palette'");
+  });
 });

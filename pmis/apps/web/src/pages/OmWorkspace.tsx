@@ -11,7 +11,8 @@ import {
   useOmCheckin, useOmEscalate, useOmLifecycleTransition, useOmMobileAck, useOmMobileDelta,
   useOmReadinessCreate, useOmReadinessDecide, useOmShareCreate, useOmShares, useOmSiteHub,
   useOmWorkspace, useOmWorkspaceSwitch, useOmWorkspaces,
-  type OmCheckinInput, type OmEscalateInput, type OmFault, type OmStage,
+  OM_STAGES,
+  type OmCheckinInput, type OmEscalateInput, type OmFault, type OmReadinessGate, type OmStage,
   type OmWorkspaceProject, type OmWorkspaceView,
 } from '@/api/omWorkspace';
 
@@ -27,6 +28,15 @@ export function OmWorkspace() {
   const switchWorkspace = useOmWorkspaceSwitch();
   const [siteId, setSiteId] = useState('');
   const [stage, setStage] = useState<OmStage>('READINESS');
+  // Readiness/Hypercare (one gate door): the checklist the person confirms,
+  // and the gate this screen created/decided (the Site Hub read shows the
+  // same gate's status, so both views agree).
+  const [gate, setGate] = useState<OmReadinessGate | null>(null);
+  const [checks, setChecks] = useState([
+    { key: 'power', label: 'Power ready', passed: false },
+    { key: 'fiber', label: 'Optical Fiber ready', passed: false },
+    { key: 'spares', label: 'Spares and custody ready', passed: false },
+  ]);
   const projectId = useMemo(
     () => workspaces.data?.items.find((w: OmWorkspaceProject) => w.is_default)?.project_id
       ?? workspaces.data?.items[0]?.project_id ?? null,
@@ -61,7 +71,7 @@ export function OmWorkspace() {
   const readinessDecide = useOmReadinessDecide();
   void facCreate; void facIssue; void retentionRequest; void retentionDecide;
   void warrantyRoute; void costLineCreate; void costLineClose;
-  void shareCreate; void readinessCreate; void readinessDecide;
+  void shareCreate;
 
   if (workspaces.isLoading) return <LoadingSkeleton testid="om-workspace-loading" />;
   if (workspaces.isError) {
@@ -106,13 +116,54 @@ export function OmWorkspace() {
         <label>
           Stage
           <select value={stage} onChange={(e) => setStage(e.target.value as OmStage)}>
-            {(['IN_EXECUTION', 'READINESS', 'PAC', 'HYPERCARE_DLP', 'FAULT', 'CUSTOMER_SITE', 'FAC', 'RETENTION'] as OmStage[])
-              .map((s) => <option key={s} value={s}>{s}</option>)}
+            {OM_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </label>
         <button type="button" disabled={!siteId} onClick={() => checkin.mutate(checkinInput)}>Check in</button>
         <button type="button" disabled={!siteId} onClick={() => escalate.mutate(escalateInput)}>Escalate</button>
         <button type="button" disabled={!siteId} onClick={() => transition.mutate(transitionInput)}>Move stage</button>
+      </section>
+      <section aria-label="Readiness and Hypercare">
+        <h2>Operational Readiness / Go-No-Go / Hypercare</h2>
+        {siteHub.data?.readiness ? (
+          <p data-testid="om-readiness-current">
+            Current gate: {siteHub.data.readiness.status}
+            {siteHub.data.readiness.hypercare_until ? ` · hypercare until ${siteHub.data.readiness.hypercare_until}` : ''}
+          </p>
+        ) : <p>No readiness gate for this site yet.</p>}
+        {checks.map((c, i) => (
+          <label key={c.key}>
+            <input type="checkbox" checked={c.passed}
+              onChange={(e) => setChecks(checks.map((x, j) => (j === i ? { ...x, passed: e.target.checked } : x)))} />
+            {c.label}
+          </label>
+        ))}
+        <button type="button" disabled={!projectId || readinessCreate.isPending}
+          onClick={() => projectId && readinessCreate.mutate(
+            { project_id: projectId, site_id: siteId || null, gate_kind: 'operational_readiness', checklist: checks },
+            { onSuccess: (g) => setGate(g) })}>
+          Create readiness gate
+        </button>
+        {gate && (
+          <div data-testid="om-readiness-gate">
+            <p>Gate {gate.gate_kind}: {gate.status}
+              {gate.hypercare_until ? ` · hypercare until ${gate.hypercare_until}` : ''}</p>
+            {gate.status === 'draft' && (<>
+              <button type="button" disabled={readinessDecide.isPending}
+                onClick={() => readinessDecide.mutate({ id: gate.id, action: 'go' }, { onSuccess: (g) => setGate(g) })}>GO</button>
+              <button type="button" disabled={readinessDecide.isPending}
+                onClick={() => readinessDecide.mutate({ id: gate.id, action: 'no_go', reason: 'Checklist blockers recorded on the gate' }, { onSuccess: (g) => setGate(g) })}>NO-GO</button>
+            </>)}
+            {gate.status === 'go' && (
+              <button type="button" disabled={readinessDecide.isPending}
+                onClick={() => readinessDecide.mutate({ id: gate.id, action: 'start_hypercare' }, { onSuccess: (g) => setGate(g) })}>Start Hypercare</button>
+            )}
+            {gate.status === 'in_hypercare' && (
+              <button type="button" disabled={readinessDecide.isPending}
+                onClick={() => readinessDecide.mutate({ id: gate.id, action: 'exit_hypercare' }, { onSuccess: (g) => setGate(g) })}>Exit Hypercare</button>
+            )}
+          </div>
+        )}
       </section>
       <section aria-label="Faults">
         {tickets.map((f) => (

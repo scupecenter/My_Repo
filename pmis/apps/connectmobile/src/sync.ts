@@ -50,7 +50,8 @@ export const OFFLINE_DRAFT_KINDS: ReadonlySet<string> = new Set([
   'photo_draft', 'ticket_draft', 'progress_draft',
 ]);
 
-export const canQueueOffline = (kind: string): boolean => !ONLINE_ONLY_KINDS.has(kind);
+export const canQueueOffline = (kind: string): boolean =>
+  OFFLINE_DRAFT_KINDS.has(kind) || kind === 'notification_read' || kind === 'device_heartbeat';
 
 export type SendOutcome =
   | { kind: 'ok' }

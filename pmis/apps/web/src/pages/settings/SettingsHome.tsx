@@ -34,7 +34,6 @@ export function SettingsHome() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const me = useMe(true);
-  const isAdmin = !!me.data?.is_system_admin;
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
   const visible = visibleSettingsTabs(mode, secVisible);

@@ -190,7 +190,9 @@ export function useOmShareCreate() {
 }
 
 export function useOmReadinessCreate() {
+  const qc = useQueryClient();
   return useMutation({
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['om-site-hub'] }),
     mutationFn: (input: {
       project_id: string; site_id?: string | null; contractor_record_id?: string | null;
       custody_holder_id?: string | null;
@@ -201,7 +203,9 @@ export function useOmReadinessCreate() {
 }
 
 export function useOmReadinessDecide() {
+  const qc = useQueryClient();
   return useMutation({
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['om-site-hub'] }),
     mutationFn: (input: {
       id: string;
       action: 'go' | 'no_go' | 'start_hypercare' | 'exit_hypercare';

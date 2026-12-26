@@ -85,7 +85,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
 
   // First use: the views this browser kept locally move to the server once (the server skips what it already imported).
   useEffect(() => {
-    if (imported.current || !q.isSuccess) return;
+    if (imported.current || !q.isSuccess || q.data?.enabled === false) return;
     imported.current = true;
     const local = loadPref<unknown>(legacyKey(screen), []);
     if (!Array.isArray(local) || !local.length) return;
@@ -118,7 +118,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   }, [wantView, q.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps -- one-shot URL view trigger; apply/sp/setSp must not retrigger it
   // 0.15.582: the person's default view of this screen opens by itself, once, when the link names no filter or view of its own.
   useEffect(() => {
-    if (defApplied.current || !q.isSuccess || !defQ.isSuccess) return;
+    if (defApplied.current || !q.isSuccess || !defQ.isSuccess || q.data?.enabled === false) return;
     defApplied.current = true;
     if (wantView || sp.toString() !== '') return;
     const v = (q.data?.items ?? []).find((x) => x.id === myDefault?.view_id);
@@ -141,6 +141,9 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   };
   const update = (v: SavedView) => ops.update.mutate({ view: v, patch: content() }, { onSuccess: () => toast(t('savedViews.updated')), onError: fail });
 
+  // Item 47: OFF in Settings hides the controls (existing views stay on the
+  // server and readable through the API; nothing is deleted or applied).
+  if (q.data?.enabled === false) return null;
   const chips = chipsOn ? items.filter((v) => chipIds.includes(v.id)) : [];
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="saved-views" data-screen={screen}>

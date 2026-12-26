@@ -92,9 +92,12 @@ describe('StandardTable on the engine', () => {
   it('draws a group header per group_by run (item 47)', () => {
     localStorage.setItem('sham.table.eng-group.anon', JSON.stringify(
       { order: ['name', 'city', 'amount'], hidden: [], width: {}, group_by: ['city'] }));
-    renderApp(<StandardTable screen="eng-group" testid="eng" cols={COLS} rows={ROWS} rowId={(r) => r.id} exportName="eng" />);
+    renderApp(<StandardTable screen="eng-group" testid="eng" cols={COLS} rows={ROWS} rowId={(r) => r.id} exportName="eng" totals />);
     expect(screen.getByTestId('eng-group-طرابلس')).toHaveTextContent('City: طرابلس (2)');
     expect(screen.getByTestId('eng-group-بنغازي')).toHaveTextContent('(1)');
+    // per-group totals (filtered scope) and the frozen identity cell of the totals row
+    expect(within(screen.getByTestId('eng-group-طرابلس')).getByTestId('eng-group-total-amount')).toHaveTextContent('30');
+    expect(screen.getByTestId('eng-total-name').className).toContain('sticky');
   });
 
   it('pages client-side when pageSize is set', () => {

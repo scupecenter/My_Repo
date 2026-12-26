@@ -452,10 +452,20 @@ BEGIN
     IF NOT coalesce(v_enabled, false) THEN
       v_state := 'attention'; v_reason := 'offline_sync_off';
     ELSIF p_kind = 'photo_draft'
-          AND (CASE WHEN p_payload ->> 'photo_bytes' ~ '^[0-9]{1,12}$' THEN (p_payload ->> 'photo_bytes')::bigint ELSE 0 END) >
+          AND (p_payload ->> 'photo_bytes' IS NOT NULL AND p_payload ->> 'photo_bytes' !~ '^[0-9]{1,12}$'
+               OR (CASE WHEN p_payload ->> 'photo_bytes' ~ '^[0-9]{1,12}$' THEN (p_payload ->> 'photo_bytes')::bigint ELSE 0 END) >
               coalesce((SELECT (value ->> 'max_photo_bytes')::bigint FROM public.settings
-                         WHERE key = 'mobile.offline_sync'), 2097152) THEN
+                         WHERE key = 'mobile.offline_sync'), 2097152)) THEN
       v_state := 'attention'; v_reason := 'photo_too_large';
+    ELSIF (p_payload ->> 'site_id' IS NOT NULL AND (
+             p_payload ->> 'site_id' !~ '^[0-9a-fA-F-]{36}$'
+             OR NOT public.om_actor_can((p_payload ->> 'site_id')::uuid, 'edit')))
+       OR (p_payload ->> 'project_id' IS NOT NULL AND (
+             p_payload ->> 'project_id' !~ '^[0-9a-fA-F-]{36}$'
+             OR NOT public.app_project_visible((p_payload ->> 'project_id')::uuid))) THEN
+      -- Scope: a draft may only name a site/project the actor may work in;
+      -- the client-claimed scope is re-checked here, never trusted.
+      v_state := 'attention'; v_reason := 'out_of_scope';
     ELSE
       v_key := 'form.offline.' || p_kind || '.' ||
                left(regexp_replace(coalesce(p_payload ->> 'record_id', p_payload ->> 'site_id', p_client_action_id),
@@ -463,9 +473,15 @@ BEGIN
       v_base := CASE WHEN p_payload ->> 'base_version' ~ '^-?[0-9]{1,9}$'
                      THEN (p_payload ->> 'base_version')::integer END;
       SELECT version INTO v_cur FROM public.user_drafts WHERE user_id = v_actor AND draft_key = v_key;
-      IF v_cur IS NOT NULL AND v_base IS NOT NULL AND v_base <> v_cur THEN
+      IF v_cur IS NOT NULL AND (v_base IS NULL OR v_base <> v_cur) THEN
+        -- Conflict: an existing draft is never silently overwritten; the
+        -- client must name the base version it saw (server-first review).
         v_state := 'attention'; v_reason := 'conflict';
       ELSE
+        DELETE FROM public.user_drafts WHERE user_id = v_actor
+          AND saved_at < now() - make_interval(days => coalesce(
+            (SELECT (value ->> 'draft_retention_days')::int FROM public.settings
+              WHERE key = 'mobile.offline_sync'), 30));
         INSERT INTO public.user_drafts (user_id, draft_key, payload)
         VALUES (v_actor, v_key, p_payload)
         ON CONFLICT (user_id, draft_key) DO UPDATE

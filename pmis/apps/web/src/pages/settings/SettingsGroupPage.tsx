@@ -41,7 +41,6 @@ export function SettingsGroupPage() {
   if (!group) return <p className="text-mute" data-testid="settings-group-missing">{t('settings.group_missing')}</p>;
   // P2-1: the PMO group has no tabs yet; its landing page lists the seven PMO settings areas.
   if (group.key === 'pmo') return <SettingsPmoPage />;
-  const isAdmin = !!me.data?.is_system_admin;
   return (
     <div className="space-y-5" data-testid={`settings-group-page-${group.key}`}>
       <h2 className="text-xl font-bold">{t(`settings.group_${group.key}`)}</h2>

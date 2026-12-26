@@ -194,8 +194,14 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
               <Fragment key={id}>
               {grp && engine.groupBy && (
                 <div role="row" data-testid={`${testid}-group-${grp.value || 'blank'}`} data-group={grp.value}
-                  className="border-b border-line bg-card2 px-2 py-1 text-sm font-semibold">
+                  style={{ minWidth: totalWidth(tbl.cols, sel) }}
+                  className="sticky start-0 z-10 border-b border-line bg-card2 px-2 py-1 text-sm font-semibold">
                   {engine.groupBy.label}: {grp.value || '—'} ({grp.count})
+                  {totals && numericVisible.map((c) => (
+                    <span key={c.id} data-testid={`${testid}-group-total-${c.id}`} className="ms-3 tabular-nums">
+                      {c.label}: {fmtTotal(grp.totals[c.id] ?? null, i18n.language)}
+                    </span>
+                  ))}
                 </div>
               )}
               <div role="row" tabIndex={onOpen ? 0 : undefined} data-testid={rowTestId ? rowTestId(r) : `${testid}-row-${id}`} aria-selected={sel ? engine.selected.has(id) : onOpen ? on : undefined} data-row-index={i} {...rowAttrs?.(r)}
@@ -220,12 +226,15 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
         </div>
         {totals && numericVisible.length > 0 && (
           <div role="row" data-testid={`${testid}-totals`} title={t('table.totals_loaded')} className="grid items-center border-t-2 border-line bg-card text-sm font-semibold" style={{ gridTemplateColumns: tracks(tbl.cols, sel), minWidth: totalWidth(tbl.cols, sel) }}>
-            {sel && <div role="cell" />}
-            {tbl.cols.map((c, i) => (
-              <div key={c.id} role="cell" data-col={c.id} className="min-w-0 truncate px-2 py-1 tabular-nums" data-testid={`${testid}-total-${c.id}`}>
+            {sel && <div role="cell" className="sticky start-0 z-10 bg-inherit" />}
+            {tbl.cols.map((c, i) => {
+              const p = pin(c, sel, tbl.cols);
+              return (
+              <div key={c.id} role="cell" data-col={c.id} style={p.style} className={`min-w-0 truncate px-2 py-1 tabular-nums ${p.className}`} data-testid={`${testid}-total-${c.id}`}>
                 {byId.get(c.id)?.numeric ? fmtTotal(totalFigures[c.id] ?? null, i18n.language) : i === 0 ? t('totals.label') : ''}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
