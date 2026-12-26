@@ -57,8 +57,7 @@
 -- activation readiness guard beside the chain guard above (stricter
 -- checks only while the settings are enabled; founding itself stays
 -- unconditional), emit-once events at project create/activate, package
--- create/approve, plan approval and gate decision (audit + integration
--- outbox dedupe), steering_committees formation on package approval
+-- create/approve, plan approval and gate decision (audit + automation_event_outbox dedupe), steering_committees formation on package approval
 -- with members carried from the plc22 committee, and the WBS
 -- dictionary-on-publish guard. The payment-milestone half of #4451 is
 -- folded into survivor #4452 (999997), which carries the identical
@@ -238,7 +237,12 @@ BEGIN
           'created', created, 'stage_gates', gate_keys),
         'Project founding chain (999715): PLC package, initiation plans, WBS, stage gates, steering.',
         'deliverables', 'api');
+      -- Item 19: founding itself is unconditional, its automation emit is
+      -- not: while pmo.project_orchestration is OFF (the default) no event
+      -- leaves through the Outbox, and the canonical dedupe below is the
+      -- same key project_created uses, so one founding is ONE Outbox row.
       IF public.app_actor() IS NOT NULL
+         AND coalesce((public.project_orchestration_settings() ->> 'enabled')::boolean, false)
          AND to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
         EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
           USING 'pmo', 'project_initiation_orchestrated',
@@ -451,6 +455,7 @@ BEGIN
   RETURN jsonb_build_object('project_id', p_project, 'project_code', proj.code,
     'enabled', (st ->> 'enabled')::boolean, 'ready', cardinality(missing) = 0,
     'missing', to_jsonb(missing),
+    'settings', st,
     'checks', jsonb_build_object('plc_package', pkg.id IS NOT NULL,
       'initiation_plans', plans, 'wbs_nodes', wbs_count,
       'wbs_dictionary_missing', dict_missing, 'stage_gates', gates,
@@ -477,29 +482,48 @@ END $$;
 CREATE OR REPLACE FUNCTION public.project_orchestration_emit(
   p_project uuid, p_event text, p_dedupe text, p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE outbox_id bigint; inserted boolean := false;
+DECLARE inserted boolean := false; emit jsonb; v_dedupe text;
 BEGIN
   IF NOT (public.project_orchestration_settings() ->> 'enabled')::boolean THEN
     RETURN jsonb_build_object('status', 'disabled', 'event', p_event, 'can_execute', false);
   END IF;
+  -- Item 19: automation_event_outbox is the ONE automation queue. The
+  -- integration outbox is for ERP linkage and never carries this event;
+  -- project_created and the founding emit share the canonical dedupe
+  -- 'project-initiation:<project>', so the same founding emitted by two
+  -- doors is one Outbox row, never two.
+  v_dedupe := CASE WHEN p_event = 'project_created'
+                   THEN 'project-initiation:' || p_project::text ELSE p_dedupe END;
+  IF EXISTS (SELECT 1 FROM public.audit_log
+              WHERE action = 'project_orchestration_' || p_event
+                AND entity_id = p_project::text
+                AND after ->> 'dedupe_key' = v_dedupe) THEN
+    RETURN jsonb_build_object('status', 'duplicate', 'event', p_event,
+      'dedupe_key', v_dedupe, 'can_execute', false);
+  END IF;
+  emit := public.automation_emit_event('pmo', 'project_orchestration_' || p_event,
+    coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
+      'occurrence_key', v_dedupe, 'event', p_event,
+      'project_id', p_project::text, 'can_execute', false), v_dedupe);
+  IF coalesce(emit ->> 'status', '') IN ('off', 'suppressed') THEN
+    -- OFF gate spoke: no audit marker, so a later re-emit after the admin
+    -- enables the intake is not lost as a false duplicate.
+    RETURN jsonb_build_object('status', emit ->> 'status', 'event', p_event,
+      'dedupe_key', v_dedupe, 'emit', emit, 'can_execute', false);
+  END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
   SELECT 'project_orchestration_' || p_event, 'project', p_project::text,
          coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
-           'dedupe_key', p_dedupe, 'can_execute', false,
+           'dedupe_key', v_dedupe, 'can_execute', false,
            'readiness', public.project_orchestration_readiness(p_project)),
-         'Project orchestration event ' || p_event || ' (migration 999695).'
+         'Project orchestration event ' || p_event || ' (migration 999715).'
    WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
                       WHERE action = 'project_orchestration_' || p_event
                         AND entity_id = p_project::text
-                        AND after ->> 'dedupe_key' = p_dedupe);
+                        AND after ->> 'dedupe_key' = v_dedupe);
   inserted := FOUND;
-  IF public.integration_outbox_enabled() THEN
-    outbox_id := public.integration_outbox_enqueue('project_orchestration', p_project, 'upsert',
-      coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
-        'event', p_event, 'project_id', p_project, 'can_execute', false), p_dedupe);
-  END IF;
   RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'emitted' ELSE 'duplicate' END,
-    'event', p_event, 'dedupe_key', p_dedupe, 'outbox_id', outbox_id, 'can_execute', false);
+    'event', p_event, 'dedupe_key', v_dedupe, 'emit', emit, 'can_execute', false);
 END $$;
 
 -- Form the steering_committees row for an approved package when absent.

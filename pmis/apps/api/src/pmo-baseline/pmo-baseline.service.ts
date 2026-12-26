@@ -80,6 +80,10 @@ import {
 import {
   AI_PROCUREMENT_DEFAULTS, duplicateInvoices, threeWayMatch,
 } from "./ai-procurement-match.rules";
+import {
+  CAN_EXECUTE, ORCHESTRATION_DEFAULTS, orchestrationMissing,
+  type OrchestrationSettings,
+} from "./project-orchestration.rules";
 
 const uuidSchema = z.string().uuid();
 
@@ -105,6 +109,54 @@ export class PmoBaselineService extends DoorService {
     super(db);
   }
 
+
+  /**
+   * GET /pmo-baseline/orchestration/readiness/:project_id (999715, item 19):
+   * the signed-in readiness door (project membership or System Admin in
+   * SQL) plus the pure rules mirror naming the same missing links, so the
+   * rules file is production-wired, not test-only. Read only;
+   * can_execute stays hard false.
+   */
+  async orchestrationReadiness(projectId: string) {
+    const id = parse(uuidSchema, projectId);
+    const r = (await this.callJ(
+      Prisma.sql`SELECT project_orchestration_readiness_json(${id}::uuid) AS j`,
+    )) as {
+      enabled?: boolean; ready?: boolean; missing?: string[];
+      settings?: Record<string, unknown>;
+      checks?: {
+        plc_package?: boolean; initiation_plans?: Record<string, boolean>;
+        wbs_nodes?: number; wbs_dictionary_missing?: number;
+        stage_gates?: Record<string, boolean>; steering?: boolean;
+      };
+    };
+    const s = r.settings ?? {};
+    const settings: OrchestrationSettings = {
+      enabled: s.enabled === true,
+      requirePlcPackage: s.require_plc_package !== false,
+      requireInitiationPlans: s.require_initiation_plans !== false,
+      requireWbs: s.require_wbs !== false,
+      requireWbsDictionary: s.require_wbs_dictionary !== false,
+      requireStageGates: s.require_stage_gates !== false,
+      requireSteering: s.require_steering !== false,
+    };
+    const checks = r.checks ?? {};
+    const missing = orchestrationMissing({
+      plcPackage: checks.plc_package === true,
+      initiationPlans: checks.initiation_plans ?? {},
+      wbsNodes: Number(checks.wbs_nodes ?? 0),
+      wbsDictionaryMissing: Number(checks.wbs_dictionary_missing ?? 0),
+      stageGates: checks.stage_gates ?? {},
+      steering: checks.steering === true,
+    }, settings.enabled ? settings : ORCHESTRATION_DEFAULTS);
+    return {
+      ...r,
+      enabled: settings.enabled,
+      ready: missing.length === 0,
+      missing,
+      can_execute: CAN_EXECUTE,
+    };
+  }
 
   private async adminRead() {
     await this.access.requireAdmin("admin.settings", "view");

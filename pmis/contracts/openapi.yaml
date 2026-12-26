@@ -1590,6 +1590,22 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/PmoErrorStates'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo-baseline/orchestration/readiness/{project_id}:
+    get:
+      tags: [pmo-baseline]
+      operationId: projectOrchestrationReadiness
+      summary: Project initiation orchestration readiness (999715)
+      description: Read-only readiness of the PLC -> initiation plans -> WBS -> stage gates -> steering chain for one project (membership or System Admin), missing links named by the one rules mirror; can_execute hard false, settings OFF by default.
+      parameters:
+        - name: project_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Readiness., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /pmo-baseline/evm/settings:
     get:
       tags: [settings]

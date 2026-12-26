@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
@@ -245,5 +247,15 @@ describe('project initiation orchestration (999715)', () => {
       stageGates: { idea: true, business_case: true, plan: true },
       steering: true,
     })).toEqual(['wbs_dictionary']);
+    // Item 19: rules production-wired (API + Web), one automation queue.
+    const root = join(__dirname, '..', '..', '..');
+    const svc = readFileSync(join(root, 'apps/api/src/pmo-baseline/pmo-baseline.service.ts'), 'utf8');
+    expect(svc).toContain('orchestrationMissing');
+    expect(svc).toContain('project_orchestration_readiness_json');
+    const web = readFileSync(join(root, 'apps/web/src/api/pmoBaseline.ts'), 'utf8');
+    expect(web).toContain('useProjectOrchestrationReadiness');
+    const mig = readFileSync(join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8');
+    expect(mig).not.toContain('integration_outbox_enqueue');
+    expect(mig).toContain("'project-initiation:' || p_project::text");
   });
 });

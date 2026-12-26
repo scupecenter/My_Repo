@@ -16,6 +16,11 @@ import { PmoBaselineService } from "./pmo-baseline.service";
 export class PmoBaselineController {
   constructor(private readonly svc: PmoBaselineService) {}
 
+  @Get("orchestration/readiness/:project_id")
+  orchestrationReadiness(@Param("project_id") projectId: string) {
+    return this.svc.orchestrationReadiness(projectId);
+  }
+
   @Get("status")
   status() {
     return this.svc.status();
