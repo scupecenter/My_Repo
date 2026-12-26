@@ -162,3 +162,42 @@ test('item 39: offline/on-prem guard refuses a mandatory external provider', () 
     { path: 'pmis/apps/api/src/observability/otel.ts', text: "enabled: true, exporter: { endpoint: 'https://collector:4318' }" },
   ]).some((f) => f.includes('OTel defaults must ship OFF')));
 });
+
+test('item 39: remaining guarded axis directions fail, same-axis passes', () => {
+  const aiToOm = emptyEdges();
+  aiToOm.get('ask').add('warehouse');
+  assert.ok(validateModuleAxes(allModules, aiToOm).failures
+    .some((f) => f.includes('cross-axis import ask (ai) -> warehouse (om)')));
+  const reportingToPmo = emptyEdges();
+  reportingToPmo.get('reports').add('portfolios');
+  assert.ok(validateModuleAxes(allModules, reportingToPmo).failures
+    .some((f) => f.includes('cross-axis import reports (reporting) -> portfolios (pmo)')));
+  const pmoToOm = emptyEdges();
+  pmoToOm.get('portfolios').add('warehouse');
+  assert.ok(validateModuleAxes(allModules, pmoToOm).failures
+    .some((f) => f.includes('cross-axis import portfolios (pmo) -> warehouse (om)')));
+  // Same-axis and axis-to-platform imports are not cross-axis violations.
+  const sameAxis = emptyEdges();
+  sameAxis.get('ask').add('ai');
+  sameAxis.get('sites').add('warehouse');
+  sameAxis.get('reports').add('bi');
+  assert.deepEqual(validateModuleAxes(allModules, sameAxis).failures, []);
+});
+
+test('item 39: offline guard catches camelCase external defaults, keeps on-prem', () => {
+  assert.ok(validateOfflineOnPremGuard([
+    { path: 'pmis/apps/api/src/ai/ai.service.ts', text: "const d = { baseUrl: 'https://api.example.com' };" },
+  ]).some((f) => f.includes('shipped external-provider default')));
+  assert.ok(validateOfflineOnPremGuard([
+    { path: 'pmis/apps/api/src/maps/maps.service.ts', text: 'const d = { providerUrl: `https://tiles.example.com` };' },
+  ]).some((f) => f.includes('shipped external-provider default')));
+  // Empty defaults and loopback/on-prem activation values stay clean.
+  assert.deepEqual(validateOfflineOnPremGuard([
+    { path: 'pmis/apps/api/src/ai/ai.service.ts', text: "const d = { baseUrl: '' };" },
+    { path: 'pmis/apps/api/src/config/config.ts', text: "const key = process.env.AI_API_KEY ?? '';" },
+  ]), []);
+  // OTel endpoint set while the flag ships OFF still fails the OFF+empty rule.
+  assert.ok(validateOfflineOnPremGuard([
+    { path: 'pmis/apps/api/src/observability/otel.ts', text: "enabled: false, exporter: { endpoint: 'https://collector:4318' }" },
+  ]).some((f) => f.includes('OTel defaults must ship OFF')));
+});

@@ -40,6 +40,9 @@ describe('item 79 settings: feature flag OFF by default, readiness gate', () => 
     expect(safeExporterEndpoint('https://collector.example.com:4318?x=1')).toBe('');
     expect(safeExporterEndpoint('http://localhost:4318/')).toBe('http://localhost:4318');
     expect(safeExporterEndpoint('http://10.0.0.5:4318')).toBe('http://10.0.0.5:4318');
+    const onPrem = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true, endpoint: 'http://10.0.0.5:4318/' } });
+    expect(onPrem.exporter.endpoint).toBe('http://10.0.0.5:4318');
+    expect(otelReadiness(onPrem)).toEqual({ ready: true, problems: [] });
     const unsafe = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true, endpoint: 'http://169.254.169.254' } });
     expect(otelReadiness(unsafe).problems).toContain('exporter_enabled_without_endpoint');
     expect(exporterMayReceiveEnvHeaders('https://collector.example.com:4318')).toBe(true);

@@ -1,4 +1,4 @@
-import { SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
+import { OBSERVABILITY_CONTROLLERS, OBSERVABILITY_PROVIDERS, OtelInterceptor, SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
 import { PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
 import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS } from './settings/client-setup.providers';
 import { Design48ConnectController } from './ai-design48/connect.controller';
@@ -120,9 +120,6 @@ import { Perf57MeasureController } from './perf/perf57/perf57.controller';
 import { Perf57MeasureService } from './perf/perf57/perf57.service';
 import { ApiPerfInterceptor } from './perf/api-perf.interceptor';
 import { ApiPerfService } from './perf/api-perf.service';
-import { ObservabilityService } from './observability/observability.service';
-import { OtelInterceptor } from './observability/otel.interceptor';
-import { ObservabilityController } from './settings/observability.controller';
 import { SettingsCoverageController } from './settings/settings-coverage.controller';
 import { RateLimiter } from './auth/rate-limiter';
 import { SessionGuard } from './auth/session.guard';
@@ -554,7 +551,7 @@ DashboardController, SiteHealthController, DashboardSharesController, PortfolioI
 CapacityController,
 StartChecklistController,
       ...APPROVAL_ENGINE_CONTROLLERS, WeeklyDraftController, 
-LinkTriggersController, AutomationTowerController, ObservabilityController,
+LinkTriggersController, AutomationTowerController, ...OBSERVABILITY_CONTROLLERS,
 GuestAccessController,
       LegalHoldController,
       ApprovalLimitsController,
@@ -704,7 +701,7 @@ StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
       JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
-LinkTriggersService, AutomationTowerService, ObservabilityService,
+LinkTriggersService, AutomationTowerService, ...OBSERVABILITY_PROVIDERS,
 GuestAccessService, PmoAllocationService, HealthChecks,
       LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards

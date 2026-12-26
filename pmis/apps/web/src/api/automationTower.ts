@@ -38,6 +38,8 @@ interface TowerData {
   silent_alerts: { open: number; items: { id: string; kind: string; subject_key: string; state: string; first_seen_at: string; last_seen_at: string }[] };
   slo: {
     enabled: boolean; slo_enabled: boolean;
+    exporter: { enabled: boolean; endpoint: string };
+    sample_rate_percent: number;
     readiness: { ready: boolean; problems: string[] };
     open_alerts: number;
     slo: { key: string; state: string; target_percent: number; value: number | null;

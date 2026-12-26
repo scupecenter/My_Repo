@@ -285,7 +285,7 @@ export function validateModuleAxes(modules, edges) {
  */
 export function validateOfflineOnPremGuard(sources) {
   const failures = [];
-  const externalDefault = /(endpoint|base_url|api_url|provider_url)\s*[:=]\s*['"]https?:\/\//i;
+  const externalDefault = /(endpoint|endpointUrl|base_url|baseUrl|api_url|apiUrl|provider_url|providerUrl)\s*[:=]\s*['"`]https?:\/\//i;
   const bootThrow = /throw new Error\([^)]*(process\.env|environment variable)[^)]*(required|must|missing)/i;
   for (const { path, text } of sources) {
     const inActivationTemplate = path.includes('/integrations/') || path.startsWith('integrations/');

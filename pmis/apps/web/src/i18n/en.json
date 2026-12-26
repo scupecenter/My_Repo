@@ -22743,7 +22743,11 @@
     "slo_burn_fast": "Burn (fast)",
     "slo_burn_slow": "Burn (slow)",
     "slo_evaluate": "Evaluate SLOs now",
-    "slo_open": "Open SLO alerts"
+    "slo_open": "Open SLO alerts",
+    "otel_exporter": "OTLP exporter",
+    "otel_endpoint": "Collector endpoint",
+    "otel_sample_rate": "Sample rate %",
+    "otel_exporter_note": "Empty endpoint = database store only (offline/on-prem). Exporter auth headers stay sealed in the server environment, never on this screen; metadata/link-local endpoints are refused."
   },
   "documentEngine": {
     "title": "Document & template engine",

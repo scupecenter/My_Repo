@@ -30,6 +30,7 @@ export function AutomationControlTower() {
   const evaluateSlo = useEvaluateSlo();
   const [reason, setReason] = useState('');
   const [draft, setDraft] = useState<Record<string, number | boolean>>({});
+  const [otelDraft, setOtelDraft] = useState<{ endpoint?: string; exporterEnabled?: boolean; sampleRate?: number }>({});
   const ar = i18n.language === 'ar';
   if (!tower.data) {
     return <section className="card p-4" data-testid="page-automation-tower"><QueryFallback queries={[tower]} testid="at-loading" /></section>;
@@ -198,6 +199,38 @@ export function AutomationControlTower() {
             </li>
           ))}
         </ul>
+        {d.can_edit && (
+          <div className="flex flex-wrap items-end gap-4">
+            <label className="text-sm">
+              <input type="checkbox" data-testid="at-otel-exporter-enabled"
+                checked={otelDraft.exporterEnabled ?? d.slo.exporter.enabled}
+                onChange={(e) => setOtelDraft({ ...otelDraft, exporterEnabled: e.target.checked })} />
+              {' '}{t('automationTower.otel_exporter')}
+            </label>
+            <label className="text-sm">{t('automationTower.otel_endpoint')}
+              <input className="input ms-2 w-80 max-w-full" data-testid="at-otel-endpoint" dir="ltr"
+                placeholder="https://collector:4318"
+                value={otelDraft.endpoint ?? d.slo.exporter.endpoint}
+                onChange={(e) => setOtelDraft({ ...otelDraft, endpoint: e.target.value })} />
+            </label>
+            <label className="text-sm">{t('automationTower.otel_sample_rate')}
+              <input className="input ms-2 w-24" type="number" min={0} max={100} data-testid="at-otel-sample-rate"
+                value={otelDraft.sampleRate ?? d.slo.sample_rate_percent}
+                onChange={(e) => setOtelDraft({ ...otelDraft, sampleRate: Number(e.target.value) })} />
+            </label>
+            <button className="btn" data-testid="at-otel-save"
+              onClick={() => act(() => saveOtel.mutateAsync({ reason, settings: {
+                sample_rate_percent: otelDraft.sampleRate ?? d.slo.sample_rate_percent,
+                exporter: {
+                  enabled: otelDraft.exporterEnabled ?? d.slo.exporter.enabled,
+                  endpoint: (otelDraft.endpoint ?? d.slo.exporter.endpoint).trim(),
+                },
+              } }).then(() => setOtelDraft({})))}>
+              {t('automationTower.save')}
+            </button>
+          </div>
+        )}
+        <p className="text-sm text-mute">{t('automationTower.otel_exporter_note')}</p>
         {d.can_edit && (
           <div className="flex flex-wrap gap-2">
             <button className="btn" data-testid="at-slo-toggle"

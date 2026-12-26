@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
-import { SettingsEngineService } from '../settings/settings-engine.service';
+import { SettingsEngineService } from '../platform/settings-engine.service';
 import {
   OTEL_DEFAULTS, evaluateSlo, exporterMayReceiveEnvHeaders, isSloEcho,
   normalizeOtelSettings, otelReadiness,
@@ -133,8 +133,8 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     }
     this.cfgLoadedAt = Date.now();
     try {
-      const rows = await this.db.client.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT otel_cfg() AS j`);
-      this.cfg = normalizeOtelSettings(rows[0]?.j);
+      const j = await this.door.clientResult<unknown>(Prisma.sql`SELECT otel_cfg() AS r`);
+      this.cfg = normalizeOtelSettings(j);
     } catch {
       /* shipped defaults (flag OFF) stand until migration 999698 is applied */
     }
@@ -174,9 +174,9 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     this.buffer = [];
     try {
       const payload = JSON.stringify({ spans });
-      const n = await this.db.client.$transaction(async (tx) => {
+      const n = await this.door.clientTransaction(async (tx) => {
         await applyContext(tx, jobContext('otel_flush'));
-        const rows = await tx.$queryRaw<{ n: number }[]>(
+        const rows = await this.door.rowsIn<{ n: number }>(tx,
           Prisma.sql`SELECT otel_record_batch(${payload}::jsonb) AS n`);
         return Number(rows[0]?.n ?? 0);
       }, { maxWait: 10_000, timeout: 60_000 });
@@ -185,9 +185,9 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       }
       if (Date.now() - this.lastPurgeAt > 24 * 3600_000) {
         this.lastPurgeAt = Date.now();
-        await this.db.client.$transaction(async (tx) => {
+        await this.door.clientTransaction(async (tx) => {
           await applyContext(tx, jobContext('otel_flush'));
-          await tx.$queryRaw(Prisma.sql`SELECT otel_purge() AS n`);
+          await this.door.rowsIn(tx, Prisma.sql`SELECT otel_purge() AS n`);
         }).catch(() => undefined);
       }
       return n;
@@ -296,6 +296,12 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       return {
         enabled: cfg.enabled,
         slo_enabled: cfg.slo.enabled,
+        // Screen activation door (item 39): the exporter link and sample
+        // rate are editable on the Automation screen through the existing
+        // PUT /settings/observability/settings; auth headers stay sealed
+        // in the server environment and are never part of this read model.
+        exporter: { enabled: cfg.exporter.enabled, endpoint: cfg.exporter.endpoint },
+        sample_rate_percent: cfg.sample_rate_percent,
         readiness: otelReadiness(cfg),
         slo: data.slo ?? [],
         open_alerts: data.counts?.slo_open_alerts ?? 0,
@@ -303,7 +309,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
         dlq_outbox_dead: data.counts?.dlq_outbox_dead ?? 0,
       };
     } catch {
-      return { enabled: false, slo_enabled: false, readiness: { ready: false, problems: ['unavailable'] }, slo: [], open_alerts: 0 };
+      return { enabled: false, slo_enabled: false, exporter: { enabled: false, endpoint: '' }, sample_rate_percent: 10, readiness: { ready: false, problems: ['unavailable'] }, slo: [], open_alerts: 0 };
     }
   }
 
