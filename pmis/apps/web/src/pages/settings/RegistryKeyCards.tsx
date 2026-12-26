@@ -1,7 +1,9 @@
-import { QrCode } from 'lucide-react';
+import { Phone, QrCode } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCallsConfig, useCallsSettings, useClearCallsConfig, useSetCallsConfig, useSetCallsSettings, useTestCallsConfig } from '@/api/calls';
 import { useQrLabelsSettings, useSaveQrLabelsSettings, type QrEntityType, type QrLabelSize, type QrLabelsView } from '@/api/qrLabels';
+import type { CallsFeatures } from '@/api/types';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { fmtDateTime } from '@/lib/time';
