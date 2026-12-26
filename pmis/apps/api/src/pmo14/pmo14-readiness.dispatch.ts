@@ -38,7 +38,10 @@ export async function runPmo14Readiness(store: Ai48Store, ctx: Ai48Ctx, op: stri
   settings: Record<string, unknown>): Promise<unknown> {
   const spec = PMO14_READINESS_OPS.find((o) => o.op === op);
   if (!spec) throw new Error(`unknown operation ${op}`);
-  if (settings.enabled === false || settings.killSwitch === true) throw new Error('pmo14 surface is disabled by stored settings');
+  // Item 5, deny by default: only an explicit stored enabled === true
+  // activates the surface; missing/false/non-boolean refuses, as does the
+  // kill switch.
+  if (settings.enabled !== true || settings.killSwitch === true) throw new Error('pmo14 surface is disabled by stored settings');
   store.require(ctx, spec.item, 'edit');
   const save = async (kind: string, title: string, payload: Record<string, unknown>, status = 'done',
     links: Array<Record<string, unknown>> = [], dueAt: string | null = null) => {
