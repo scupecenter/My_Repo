@@ -47,16 +47,16 @@ Every step writes `audit_log` and emits through the existing
 `om_warranty_fault_route(warranty_entity, fault_date)` reads the current
 `warranty_dlp` record:
 
-- Inside DLP and before FAC: route to `EXECUTING_CONTRACTOR`,
-  `owning_unit=DELIVERY`.
-- After DLP or after FAC: route to `OM`, `owning_unit=OM`.
+- Inside DLP and before FAC: route to `EXECUTING_CONTRACTOR`.
+- After DLP or after FAC: route to `OM`. The owning unit is derived from
+  the route and custody ledger, never stored as free text.
 - Capital replacement uses the configured CAPEX rule; ordinary warranty and
   post-warranty faults use the configured OPEX rules unless an admin changes
   them in Settings.
 - When enabled and auto-routing is on, one deduped Outbox event is emitted.
 
 The warranty register gains only link/classification fields:
-`contract_id`, `discipline`, `owning_unit`, and `cost_class`.
+`contract_id`, `discipline`, and `cost_class`.
 
 ## API
 

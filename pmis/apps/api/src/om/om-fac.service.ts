@@ -34,6 +34,7 @@ const facCreate = z.object({
   dlp_end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   retention_total: z.number().min(0).default(0),
   currency: z.string().regex(/^[A-Z]{3}$/).default('LYD'),
+  idempotency_key: z.string().trim().min(8).max(200).nullish(),
 }).strict();
 const facIssue = z.object({ waiver_reason: z.string().trim().min(3).max(1000).nullish() }).strict();
 const retentionRequest = z.object({
@@ -41,6 +42,7 @@ const retentionRequest = z.object({
   amount: z.number().positive(),
   po_ref: z.string().trim().min(1).max(200).nullish(),
   ipc_no: z.string().trim().min(1).max(200).nullish(),
+  idempotency_key: z.string().trim().min(8).max(200).nullish(),
 }).strict();
 const retentionDecide = z.object({ action: z.enum(OM_RETENTION_ACTIONS) }).strict();
 const costLine = z.object({
@@ -57,6 +59,7 @@ const costLine = z.object({
   qty_returned: z.number().min(0).default(0),
   qty_consumed: z.number().min(0).default(0),
   unit_cost: z.number().min(0).default(0),
+  idempotency_key: z.string().trim().min(8).max(200).nullish(),
 }).strict();
 const costClose = z.object({ variance_reason: z.string().trim().min(3).max(1000).nullish() }).strict();
 const projectOnly = z.object({ project_id: uuidSchema }).strict();

@@ -284,9 +284,9 @@ ALTER TABLE public.pmo_contracts
   ADD COLUMN IF NOT EXISTS om_recommendation_ref text,
   ADD COLUMN IF NOT EXISTS om_recommendation_date date,
   ADD COLUMN IF NOT EXISTS delivery_financial_approved_at timestamptz,
-  ADD COLUMN IF NOT EXISTS delivery_financial_approved_by uuid,
+  ADD COLUMN IF NOT EXISTS delivery_financial_approved_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS contractor_access_withdrawn_at timestamptz,
-  ADD COLUMN IF NOT EXISTS contractor_access_withdrawn_by uuid;
+  ADD COLUMN IF NOT EXISTS contractor_access_withdrawn_by uuid REFERENCES public.users (id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS pmo_contracts_origin_project_idx
   ON public.pmo_contracts (origin_project_id) WHERE origin_project_id IS NOT NULL;
 ALTER TABLE public.pmo_contracts ENABLE ROW LEVEL SECURITY;
@@ -397,7 +397,6 @@ INSERT INTO public.register_fields
   (register_key, code, label_en, label_ar, field_type, required, is_actual, derived, options, in_list, section, sort_order, list_catalogue) VALUES
   ('warranty_dlp','contract_id','Contract (id)','العقد (المعرف)','text',false,false,false,NULL,true,'Links',135,NULL),
   ('warranty_dlp','discipline','Discipline','التخصص','text',false,false,false,NULL,true,'Period',65,NULL),
-  ('warranty_dlp','owning_unit','Owning unit','الوحدة المالكة','text',false,false,false,NULL,true,'Claim',105,NULL),
   ('warranty_dlp','cost_class','Cost class','تصنيف التكلفة','text',false,false,false,NULL,true,'Claim',106,NULL)
 ON CONFLICT (register_key, code) DO NOTHING;
 
@@ -677,7 +676,7 @@ BEGIN
     'contractor_record_id', nullif(r.data ->> 'contractor_record_id',''),
     'discipline', nullif(r.data ->> 'discipline',''),
     'fault_date', p_fault_date, 'dlp_start_date', start_d, 'dlp_end_date', end_d,
-    'inside_dlp', inside, 'route_to', route, 'owning_unit', CASE WHEN inside THEN 'DELIVERY' ELSE 'OM' END,
+    'inside_dlp', inside, 'route_to', route,
     'cost_class', cost_class, 'can_execute', false);
   IF coalesce((cfg ->> 'enabled')::boolean,false)
      AND coalesce((cfg ->> 'auto_route_dlp_fault_to_contractor')::boolean,true)
@@ -807,6 +806,7 @@ CREATE TABLE IF NOT EXISTS public.om_fac_certificates (
   issued_by            uuid REFERENCES public.users (id) ON DELETE SET NULL,
   issued_at            timestamptz,
   ai_can_execute       boolean NOT NULL DEFAULT false CHECK (ai_can_execute = false),
+  idempotency_key      text CHECK (idempotency_key IS NULL OR char_length(btrim(idempotency_key)) BETWEEN 8 AND 200),
   version              integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_by           uuid REFERENCES public.users (id) ON DELETE SET NULL,
   created_at           timestamptz NOT NULL DEFAULT now(),
@@ -817,6 +817,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS om_fac_one_issued
   ON public.om_fac_certificates (project_id, coalesce(site_id, '00000000-0000-0000-0000-000000000000'::uuid), contractor_record_id)
   WHERE status = 'issued';
 CREATE INDEX IF NOT EXISTS om_fac_project_idx ON public.om_fac_certificates (project_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS om_fac_idempotency_uq ON public.om_fac_certificates (idempotency_key) WHERE idempotency_key IS NOT NULL;
 COMMENT ON TABLE public.om_fac_certificates IS '999737: Final Acceptance certificates; issuing ends contract custody and unlocks retention release.';
 
 CREATE TABLE IF NOT EXISTS public.om_retention_releases (
@@ -835,6 +836,7 @@ CREATE TABLE IF NOT EXISTS public.om_retention_releases (
   released_by          uuid REFERENCES public.users (id) ON DELETE SET NULL,
   released_at          timestamptz,
   ai_can_execute       boolean NOT NULL DEFAULT false CHECK (ai_can_execute = false),
+  idempotency_key      text CHECK (idempotency_key IS NULL OR char_length(btrim(idempotency_key)) BETWEEN 8 AND 200),
   version              integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at           timestamptz NOT NULL DEFAULT now(),
   updated_at           timestamptz NOT NULL DEFAULT now(),
@@ -843,6 +845,7 @@ CREATE TABLE IF NOT EXISTS public.om_retention_releases (
   CHECK (status <> 'released' OR (approved_by IS NOT NULL AND released_by IS NOT NULL AND released_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS om_retention_project_idx ON public.om_retention_releases (project_id, status);
+CREATE UNIQUE INDEX IF NOT EXISTS om_retention_idempotency_uq ON public.om_retention_releases (idempotency_key) WHERE idempotency_key IS NOT NULL;
 COMMENT ON TABLE public.om_retention_releases IS '999737: retention (holdback) releases against an issued FAC, carrying PO/IPC references from #4452; creator never approves.';
 
 CREATE TABLE IF NOT EXISTS public.om_cost_lines (
@@ -867,6 +870,7 @@ CREATE TABLE IF NOT EXISTS public.om_cost_lines (
   variance_reason      text CHECK (variance_reason IS NULL OR char_length(btrim(variance_reason)) BETWEEN 3 AND 1000),
   variance_approved_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
   ai_can_execute       boolean NOT NULL DEFAULT false CHECK (ai_can_execute = false),
+  idempotency_key      text CHECK (idempotency_key IS NULL OR char_length(btrim(idempotency_key)) BETWEEN 8 AND 200),
   version              integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_by           uuid REFERENCES public.users (id) ON DELETE SET NULL,
   created_at           timestamptz NOT NULL DEFAULT now(),
@@ -876,6 +880,7 @@ CREATE TABLE IF NOT EXISTS public.om_cost_lines (
 CREATE INDEX IF NOT EXISTS om_cost_lines_project_idx
   ON public.om_cost_lines (project_id, cost_class, status);
 CREATE INDEX IF NOT EXISTS om_cost_lines_fault_idx ON public.om_cost_lines (fault_id) WHERE fault_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS om_cost_lines_idempotency_uq ON public.om_cost_lines (idempotency_key) WHERE idempotency_key IS NOT NULL;
 COMMENT ON TABLE public.om_cost_lines IS '999737: CAPEX/OPEX lines with financial material reconciliation (variance qty and value generated, never hand-written).';
 
 DO $$
@@ -886,6 +891,9 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_definer') THEN
       EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer USING (true) WITH CHECK (true)', t);
+    END IF;
+    IF t = 'om_fac_certificates' AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'project_isolation') THEN
+      EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE TO sham_app, pmis_app USING (public.app_project_visible(project_id)) WITH CHECK (public.app_project_visible(project_id))', t);
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'om_project_scope') THEN
       EXECUTE format('CREATE POLICY om_project_scope ON public.%I AS RESTRICTIVE TO sham_app, pmis_app USING (public.app_project_visible(project_id)) WITH CHECK (public.app_project_visible(project_id))', t);
@@ -924,6 +932,25 @@ BEGIN
   IF p_project IS NULL OR NOT public.app_project_visible(p_project) THEN RETURN false; END IF;
   IF p_custody IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_custody) THEN
     RETURN false;
+  END IF;
+  -- Contractor scope: the identity must be a live contractors register
+  -- record (never a free-text / invented uuid), and when the contractor is
+  -- already linked to contracts it must be linked to this project (through
+  -- the contract site or origin project); an unlinked live contractor may
+  -- only enter through the FAC door that creates the first linkage.
+  IF p_contractor IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM public.register_records r
+                    WHERE r.register_key = 'contractors' AND r.entity_id = p_contractor
+                      AND r.is_current AND r.state <> 'voided') THEN
+      RETURN false;
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.pmo_contracts c WHERE c.contractor_record_id = p_contractor)
+       AND NOT EXISTS (SELECT 1 FROM public.pmo_contracts c
+                        LEFT JOIN public.sites s ON s.id = c.site_id
+                        WHERE c.contractor_record_id = p_contractor
+                          AND (s.project_id = p_project OR c.origin_project_id = p_project)) THEN
+      RETURN false;
+    END IF;
   END IF;
   RETURN true;
 END $$;
@@ -1035,14 +1062,31 @@ BEGIN
         WHERE s.id = (p_input ->> 'site_id')::uuid AND s.project_id = proj) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'site_id does not belong to project_id.'));
   END IF;
+  IF nullif(btrim(coalesce(p_input ->> 'idempotency_key', '')), '') IS NOT NULL THEN
+    SELECT * INTO f FROM public.om_fac_certificates
+     WHERE idempotency_key = btrim(p_input ->> 'idempotency_key');
+    IF FOUND THEN
+      IF f.project_id <> proj OR f.contractor_record_id <> contractor THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'idempotency_key already used for another FAC.'));
+      END IF;
+      RETURN to_jsonb(f) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
+    END IF;
+  END IF;
   INSERT INTO public.om_fac_certificates
     (project_id, site_id, contractor_record_id, custody_holder_id, dlp_end,
-     retention_total, currency, created_by)
+     retention_total, currency, created_by, idempotency_key)
   VALUES (proj, nullif(p_input ->> 'site_id', '')::uuid, contractor, custody,
      nullif(p_input ->> 'dlp_end', '')::date,
      coalesce((p_input ->> 'retention_total')::numeric, 0),
-     coalesce(nullif(p_input ->> 'currency', ''), 'LYD'), public.app_actor())
+     coalesce(nullif(p_input ->> 'currency', ''), 'LYD'), public.app_actor(),
+     nullif(btrim(coalesce(p_input ->> 'idempotency_key', '')), ''))
+  ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
   RETURNING * INTO f;
+  IF f.id IS NULL THEN
+    SELECT * INTO f FROM public.om_fac_certificates
+     WHERE idempotency_key = btrim(p_input ->> 'idempotency_key');
+    RETURN to_jsonb(f) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
+  END IF;
   PERFORM public.log_audit_write('om_fac_created', 'om_fac', f.id::text, NULL,
     jsonb_build_object('project_id', proj, 'contractor_record_id', contractor), NULL);
   RETURN to_jsonb(f) || jsonb_build_object('ai_can_execute', false);
@@ -1056,6 +1100,9 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF NOT public.om_scope_check('documents', f.project_id, f.contractor_record_id, f.custody_holder_id) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
+  END IF;
+  IF f.status = 'issued' THEN
+    RETURN to_jsonb(f) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
   END IF;
   IF f.status <> 'draft' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a draft FAC can be issued.'));
@@ -1127,6 +1174,16 @@ BEGIN
   IF f.status <> 'issued' THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Retention releases only against an issued FAC.'));
   END IF;
+  IF nullif(btrim(coalesce(p_input ->> 'idempotency_key', '')), '') IS NOT NULL THEN
+    SELECT * INTO r FROM public.om_retention_releases
+     WHERE idempotency_key = btrim(p_input ->> 'idempotency_key');
+    IF FOUND THEN
+      IF r.fac_id <> f.id OR r.amount <> amt THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'idempotency_key already used for another retention release.'));
+      END IF;
+      RETURN to_jsonb(r) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
+    END IF;
+  END IF;
   SELECT coalesce(sum(amount), 0) INTO already FROM public.om_retention_releases
    WHERE fac_id = f.id AND status IN ('requested','approved','released');
   IF amt <= 0 OR already + amt > f.retention_total * coalesce((cfg ->> 'retention_release_pct')::numeric, 100) / 100 THEN
@@ -1134,10 +1191,17 @@ BEGIN
       'Amount exceeds the releasable retention for this FAC.'));
   END IF;
   INSERT INTO public.om_retention_releases
-    (fac_id, project_id, contractor_record_id, custody_holder_id, amount, currency, po_ref, ipc_no, requested_by)
+    (fac_id, project_id, contractor_record_id, custody_holder_id, amount, currency, po_ref, ipc_no, requested_by, idempotency_key)
   VALUES (f.id, f.project_id, f.contractor_record_id, f.custody_holder_id, amt, f.currency,
-          nullif(p_input ->> 'po_ref', ''), nullif(p_input ->> 'ipc_no', ''), public.app_actor())
+          nullif(p_input ->> 'po_ref', ''), nullif(p_input ->> 'ipc_no', ''), public.app_actor(),
+          nullif(btrim(coalesce(p_input ->> 'idempotency_key', '')), ''))
+  ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
   RETURNING * INTO r;
+  IF r.id IS NULL THEN
+    SELECT * INTO r FROM public.om_retention_releases
+     WHERE idempotency_key = btrim(p_input ->> 'idempotency_key');
+    RETURN to_jsonb(r) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
+  END IF;
   PERFORM public.log_audit_write('om_retention_requested', 'om_retention', r.id::text, NULL,
     jsonb_build_object('project_id', f.project_id, 'amount', amt, 'ipc_no', r.ipc_no), NULL);
   RETURN to_jsonb(r) || jsonb_build_object('ai_can_execute', false);
@@ -1159,6 +1223,11 @@ BEGIN
   IF NOT public.app_actor_is_system_admin()
      AND NOT public.app_has_permission(public.app_actor(), 'invoices', 'approve'::"PermissionAction") THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF (p_action = 'approve' AND r.status IN ('approved','released'))
+     OR (p_action = 'release' AND r.status = 'released')
+     OR (p_action = 'reject' AND r.status = 'rejected') THEN
+    RETURN to_jsonb(r) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
   END IF;
   nxt := CASE
     WHEN p_action = 'approve' AND r.status = 'requested' THEN 'approved'
@@ -1270,9 +1339,19 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'fault_id does not belong to project_id.'));
     END IF;
   END IF;
+  IF nullif(btrim(coalesce(p_input ->> 'idempotency_key', '')), '') IS NOT NULL THEN
+    SELECT * INTO c FROM public.om_cost_lines
+     WHERE idempotency_key = btrim(p_input ->> 'idempotency_key');
+    IF FOUND THEN
+      IF c.project_id <> proj OR c.cost_class <> (p_input ->> 'cost_class') THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'idempotency_key already used for another cost line.'));
+      END IF;
+      RETURN to_jsonb(c) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
+    END IF;
+  END IF;
   INSERT INTO public.om_cost_lines
     (project_id, fault_id, contractor_record_id, custody_holder_id, cost_class, description,
-     amount, currency, material_ref, qty_issued, qty_returned, qty_consumed, unit_cost, created_by)
+     amount, currency, material_ref, qty_issued, qty_returned, qty_consumed, unit_cost, created_by, idempotency_key)
   VALUES (proj, nullif(p_input ->> 'fault_id', '')::uuid, contractor, custody,
      p_input ->> 'cost_class', btrim(p_input ->> 'description'),
      coalesce((p_input ->> 'amount')::numeric, 0), coalesce(nullif(p_input ->> 'currency', ''), 'LYD'),
@@ -1297,7 +1376,7 @@ BEGIN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Outside project or custody scope.'));
   END IF;
   IF c.status = 'closed' THEN
-    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Cost line is already closed.'));
+    RETURN to_jsonb(c) || jsonb_build_object('ai_can_execute', false, 'idempotent_replay', true);
   END IF;
   IF abs(c.variance_qty) > tol THEN
     IF coalesce(btrim(p_variance_reason), '') = '' THEN
@@ -1397,6 +1476,44 @@ SELECT 'om_fac_applied', 'setting', 'om.fac',
         'Migration 999737: FAC, retention release over PO/IPC (#4452), warranty fault routing, CAPEX/OPEX and financial material reconciliation; off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_fac_applied');
 
+
+-- Identity FKs, added NOT VALID then VALIDATE so existing rows are proven,
+-- never assumed: actor identities on pmo_contracts, and the fault identity
+-- when the operations carrier (om_faults) is present in the deployment.
+DO $$
+DECLARE spec text[];
+BEGIN
+  FOREACH spec SLICE 1 IN ARRAY ARRAY[
+    ARRAY['pmo_contracts','delivery_financial_approved_by','users','om_fac_delivery_approver_fk'],
+    ARRAY['pmo_contracts','contractor_access_withdrawn_by','users','om_fac_access_withdrawn_by_fk'],
+    ARRAY['om_fac_certificates','custody_holder_id','users','om_fac_custody_holder_fk'],
+    ARRAY['om_retention_releases','custody_holder_id','users','om_retention_custody_holder_fk'],
+    ARRAY['om_cost_lines','custody_holder_id','users','om_cost_custody_holder_fk']
+  ] LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = spec[4]) THEN
+      EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.%I (id) ON DELETE SET NULL NOT VALID',
+                     spec[1], spec[4], spec[2], spec[3]);
+    END IF;
+    EXECUTE format('ALTER TABLE public.%I VALIDATE CONSTRAINT %I', spec[1], spec[4]);
+  END LOOP;
+  IF to_regclass('public.om_faults') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_cost_lines_fault_fk') THEN
+    ALTER TABLE public.om_cost_lines
+      ADD CONSTRAINT om_cost_lines_fault_fk
+      FOREIGN KEY (fault_id) REFERENCES public.om_faults (id) ON DELETE SET NULL NOT VALID;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_cost_lines_fault_fk') THEN
+    ALTER TABLE public.om_cost_lines VALIDATE CONSTRAINT om_cost_lines_fault_fk;
+  END IF;
+END $$;
+
+-- owning_unit was a free-text duplicate of the derived route/custody; the
+-- route is derived (route_to) and custody lives in custody_transfers only.
+DELETE FROM public.register_fields
+ WHERE register_key = 'warranty_dlp' AND code = 'owning_unit';
+UPDATE public.register_records
+   SET data = data - 'owning_unit'
+ WHERE register_key = 'warranty_dlp' AND data ? 'owning_unit';
 
 -- Custody scope (999723) covers tables created after it; re-apply when present.
 DO $$ BEGIN

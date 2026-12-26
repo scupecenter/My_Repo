@@ -542,7 +542,7 @@ export class FinanceControlsService {
     const id = this.uuid(contractId, '/contractId');
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT public.om_fac_retention_status(${id}::uuid) AS j`);
-    return rows[0].j;
+    return rows[0]!.j;
   }
 
   async facRecommend(
@@ -554,21 +554,21 @@ export class FinanceControlsService {
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT public.om_fac_recommend(${id}::uuid, ${this.reason(reason)}::text,
         ${exceptionRef?.trim() || null}::text) AS j`);
-    return rows[0].j;
+    return rows[0]!.j;
   }
 
   async facApprove(contractId: string, reason: string | undefined): Promise<Record<string, unknown>> {
     const id = this.uuid(contractId, '/contractId');
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT public.om_fac_approve(${id}::uuid, ${this.reason(reason)}::text) AS j`);
-    return rows[0].j;
+    return rows[0]!.j;
   }
 
   async retentionRelease(contractId: string, reason: string | undefined): Promise<Record<string, unknown>> {
     const id = this.uuid(contractId, '/contractId');
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT public.om_retention_release(${id}::uuid, ${this.reason(reason)}::text) AS j`);
-    return rows[0].j;
+    return rows[0]!.j;
   }
 
   async warrantyFaultRoute(
@@ -584,7 +584,7 @@ export class FinanceControlsService {
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT public.om_warranty_fault_route(${id}::uuid,
         coalesce(${faultDate ?? null}::date, CURRENT_DATE)) AS j`);
-    return rows[0].j;
+    return rows[0]!.j;
   }
 }
 

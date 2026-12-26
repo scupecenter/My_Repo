@@ -935,7 +935,7 @@ describe('hybrid mode list', () => {
       'GET /invitations/:token', 'POST /invitations/:token/accept', 'GET /public/intake/:token', 'POST /public/intake/:token', 'GET /intake-forms',
       'POST /intake-forms', 'GET /intake-forms/:id/submissions', 'PATCH /intake-forms/:id', 'POST /intake-forms/:id/replace-link',
       'DELETE /intake-forms/:id', 'POST /registers/car_dispatcher/records/:id/extend', 'POST /registers/financial_advances/records/:id/top-up',
-      'GET /qr-labels', 'GET /settings/qr-labels', 'PUT /settings/qr-labels', 'POST /qr-labels/ensure',
+      'GET /qr-labels', 'GET /settings/qr-labels', 'PUT /settings/qr-labels', 'GET /settings/om-fac', 'PUT /settings/om-fac', 'POST /qr-labels/ensure',
       'POST /qr-labels/print-batch', 'POST /qr-labels/resolve', 'POST /qr-labels/:id/rotate',
       'POST /qr-labels/:id/revoke', 'GET /qr-labels/:id/scans',
       'GET /fleet/availability', 'POST /field-trips', 'GET /field-trips/open',

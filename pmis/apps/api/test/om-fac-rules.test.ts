@@ -90,10 +90,20 @@ describe('O&M FAC/costs (999737, PR7): rules', () => {
     expect(sql).not.toContain('CREATE TABLE IF NOT EXISTS public.om_custody_transfers');
     expect(sql).toContain('om_apply_custody_scope');
     expect(sql).toContain("cfg ->> 'require_zero_critical_snags'");
-    expect(sql).toContain('FROM public.om_faults WHERE id = p_fault FOR UPDATE');
+    expect(sql).toContain('SELECT * FROM public.om_faults WHERE id = $1 FOR UPDATE');
     expect(sql).toContain('site_id does not belong to project_id');
     expect(sql).toContain('lifecycle_status');
     expect(sql).not.toContain('lifecycle_state');
     expect(sql).not.toMatch(/tenant_id|DROP TRIGGER|DROP POLICY/);
+    // Identity FKs are validated, contractor scope is real, doors idempotent.
+    expect(sql).toContain('VALIDATE CONSTRAINT');
+    expect(sql).toContain('om_cost_lines_fault_fk');
+    expect(sql).toContain("r.register_key = 'contractors' AND r.entity_id = p_contractor");
+    expect(sql).toContain('idempotent_replay');
+    expect(sql).toContain('om_fac_idempotency_uq');
+    expect(sql).toContain('om_retention_idempotency_uq');
+    expect(sql).toContain('om_cost_lines_idempotency_uq');
+    expect(sql).not.toContain("'owning_unit','Owning unit'");
+    expect(sql).toContain("code = 'owning_unit'");
   });
 });

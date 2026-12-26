@@ -393,7 +393,7 @@ describe('warranty fault routing (999737)', () => {
       faultDate: '2026-12-26', dlpStartDate: '2026-01-01', dlpEndDate: '2027-01-01',
       facDate: null, capitalReplacement: false,
     }, settings)).toEqual({
-      insideDlp: true, routeTo: 'EXECUTING_CONTRACTOR', owningUnit: 'DELIVERY',
+      insideDlp: true, routeTo: 'EXECUTING_CONTRACTOR',
       costClass: 'OPEX', canExecute: false,
     });
   });

@@ -1,3 +1,4 @@
+Re-measured 2026-12-26 on carrier #4482 (O&M FAC): the grown segment (`approve` 8 -> 9, `POST /finance-hub/fac-retention/:contractId/approve`) keeps the classification of its existing row below — the same workflow-transition action on the FAC retention resource — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 # API verb segments — inventory and classification
 
 Re-measured 2026-12-25 on carrier #4413 (contractors/vendors portal workspace 12730) unioned with #4412 head 0b9439b624aa: the grown segments (`decide` 13 -> 14 on `POST /portal/admin/date-proposals/:id/decide`, `download` 18 -> 19 on `GET /portal/documents/download/:token`) keep the classification of their existing rows below — the same workflow-transition decision and file-transfer actions on the portal resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -14,7 +15,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `submit` | 8 | `POST /import-batches/:id/submit` |
-| `approve` | 8 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
+| `approve` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/approve` |
 | `reject` | 6 | `POST /connect/advanced/actions/:id/reject` |
 | `decide` | 14 | `POST /admin/attendance/entries/:id/decide` |
 | `apply` | 9 | `POST /contract-lifecycle/:id/amendments/:amendmentId/apply` |

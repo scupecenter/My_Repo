@@ -580,7 +580,6 @@ export interface WarrantyFaultInput {
 export interface WarrantyFaultRoute {
   insideDlp: boolean;
   routeTo: 'EXECUTING_CONTRACTOR' | 'OM';
-  owningUnit: 'DELIVERY' | 'OM';
   costClass: string;
   canExecute: false;
 }
@@ -595,7 +594,6 @@ export function warrantyFaultRoute(
   return {
     insideDlp,
     routeTo: insideDlp ? 'EXECUTING_CONTRACTOR' : 'OM',
-    owningUnit: insideDlp ? 'DELIVERY' : 'OM',
     costClass: input.capitalReplacement
       ? settings.costClassRules.capitalReplacement
       : insideDlp
