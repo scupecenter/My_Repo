@@ -27037,7 +27037,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The QR labels switch and display choices (any signed-in user) */
+        /**
+         * The QR labels switch and display choices (any signed-in user)
+         * @description The QR labels switch and display choices (any signed-in user)
+         */
         get: operations["getQrLabels"];
         put?: never;
         post?: never;
@@ -27054,9 +27057,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** QR labels settings (System Admin) */
+        /**
+         * QR labels settings (System Admin)
+         * @description QR labels settings (System Admin)
+         */
         get: operations["getQrLabelsSettings"];
-        /** Save QR labels settings (System Admin, reason, step-up, If-Match, audited) */
+        /**
+         * Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+         * @description Save QR labels settings (System Admin, reason, step-up, If-Match, audited)
+         */
         put: operations["putQrLabelsSettings"];
         post?: never;
         delete?: never;
@@ -27074,7 +27083,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Auto-generate the label for one entity, or return its active label (duplicate creates nothing) */
+        /**
+         * Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+         * @description Auto-generate the label for one entity, or return its active label (duplicate creates nothing)
+         */
         post: operations["ensureQrLabel"];
         delete?: never;
         options?: never;
@@ -27091,7 +27103,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Individual and batch print data (sheet, PDF sheet, thermal 58/80) */
+        /**
+         * Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+         * @description Individual and batch print data (sheet, PDF sheet, thermal 58/80)
+         */
         post: operations["printQrLabels"];
         delete?: never;
         options?: never;
@@ -27108,7 +27123,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing) */
+        /**
+         * Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+         * @description Resolve a scanned token (auth, project_id, membership and module right decide; the token grants nothing)
+         */
         post: operations["resolveQrLabel"];
         delete?: never;
         options?: never;
@@ -27125,7 +27143,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rotate the token immediately (the old code opens nothing from that moment) */
+        /**
+         * Rotate the token immediately (the old code opens nothing from that moment)
+         * @description Rotate the token immediately (the old code opens nothing from that moment)
+         */
         post: operations["rotateQrLabel"];
         delete?: never;
         options?: never;
@@ -27142,7 +27163,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke the label immediately */
+        /**
+         * Revoke the label immediately
+         * @description Revoke the label immediately
+         */
         post: operations["revokeQrLabel"];
         delete?: never;
         options?: never;
@@ -27157,7 +27181,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The scan history of one label (entity edit right) */
+        /**
+         * The scan history of one label (entity edit right)
+         * @description The scan history of one label (entity edit right)
+         */
         get: operations["listQrLabelScans"];
         put?: never;
         post?: never;
@@ -39315,9 +39342,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy. */
+        /**
+         * 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.
+         * @description 0.15.999686 (999686). Share-link settings: public_enabled (off by default), allowed_targets (dashboard only by default), max_ttl_days, kill_switch, allow_contacts/allow_prices (off by default), passcode and rate-limit policy.
+         */
         get: operations["getShareLinkSettings"];
-        /** 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update). */
+        /**
+         * 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).
+         * @description 0.15.999686 (999686). Save share-link settings (settings admin, reason, If-Match, audited as share_links_settings_update).
+         */
         put: operations["saveShareLinkSettings"];
         post?: never;
         delete?: never;
@@ -39335,7 +39368,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on. */
+        /**
+         * 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.
+         * @description 0.15.999686 (999686). Instant kill switch (settings admin, reason, audited): every public link answers 403 while it is on.
+         */
         post: operations["shareLinkKillSwitch"];
         delete?: never;
         options?: never;
@@ -39350,10 +39386,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required. */
+        /**
+         * 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.
+         * @description 0.15.999686 (999686). Public read-only snapshot page, no sign-in. noindex/nofollow, strict CSP and X-Frame-Options DENY. 410 expired/revoked/exhausted, 403 kill switch or public sharing off, 404 guessed or swapped target/project, 429 rate limit, 401 passcode required.
+         */
         get: operations["openPublicShareLink"];
         put?: never;
-        /** 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL). */
+        /**
+         * 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
+         * @description 0.15.999686 (999686). Passcode submission for a sensitive public link (passcode in the body, never the URL).
+         */
         post: operations["openPublicShareLinkWithPasscode"];
         delete?: never;
         options?: never;
