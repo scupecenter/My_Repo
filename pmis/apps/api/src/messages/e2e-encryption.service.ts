@@ -5,6 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
+import { DbDoorService } from '../platform/db-door';
 import { MessagesService, MessageThreadDto } from './messages.service';
 
 const b64url = (min: number, max: number) => z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${min},${max}}={0,2}$`));
@@ -63,7 +64,7 @@ export interface E2eChannelKeyDto { version: number; envelopes: Record<string, u
  */
 @Injectable()
 export class E2eEncryptionService {
-  constructor(private readonly db: DbCallService, private readonly messages: MessagesService) {}
+  constructor(private readonly db: DbCallService, private readonly door: DbDoorService, private readonly messages: MessagesService) {}
 
   /** GET /messages/e2e/identity — my identity key (public), its fingerprint, and whether a recovery backup exists. */
   async identityGet(auth: AuthContext): Promise<E2eIdentity> {
@@ -75,14 +76,14 @@ export class E2eEncryptionService {
   /** POST /messages/e2e/identity */
   async identityCreate(auth: AuthContext, raw: unknown): Promise<E2eIdentity> {
     const b = parse(identitySchema, raw);
-    await this.db.rows(Prisma.sql`SELECT e2e_identity_create(${b.identity_public_key}::text)`);
+    await this.door.execute(Prisma.sql`SELECT e2e_identity_create(${b.identity_public_key}::text)`);
     return this.identityGet(auth);
   }
 
   /** POST /messages/e2e/identity/backup */
   async identityBackup(auth: AuthContext, raw: unknown): Promise<{ saved: boolean }> {
     const b = parse(backupSchema, raw);
-    await this.db.rows(Prisma.sql`SELECT e2e_identity_backup(${b.recovery_backup}::text)`);
+    await this.door.execute(Prisma.sql`SELECT e2e_identity_backup(${b.recovery_backup}::text)`);
     return { saved: true };
   }
 
@@ -104,14 +105,14 @@ export class E2eEncryptionService {
   /** POST /messages/e2e/devices/:id/approve */
   async deviceApprove(auth: AuthContext, id: string): Promise<{ approved: boolean }> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.db.rows(Prisma.sql`SELECT e2e_device_approve(${id}::uuid)`);
+    await this.door.execute(Prisma.sql`SELECT e2e_device_approve(${id}::uuid)`);
     return { approved: true };
   }
 
   /** POST /messages/e2e/devices/:id/revoke */
   async deviceRevoke(auth: AuthContext, id: string): Promise<{ revoked: boolean }> {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    await this.db.rows(Prisma.sql`SELECT e2e_device_revoke(${id}::uuid)`);
+    await this.door.execute(Prisma.sql`SELECT e2e_device_revoke(${id}::uuid)`);
     return { revoked: true };
   }
 
@@ -128,7 +129,7 @@ export class E2eEncryptionService {
   /** POST /messages/threads/:id/e2e/upgrade */
   async threadUpgrade(auth: AuthContext, id: string): Promise<MessageThreadDto> {
     if (!(await this.messages.thread(auth, id))) throw problems.notFound();
-    await this.db.rows(Prisma.sql`SELECT e2e_thread_upgrade(${id}::uuid)`);
+    await this.door.execute(Prisma.sql`SELECT e2e_thread_upgrade(${id}::uuid)`);
     return this.messages.get(auth, id);
   }
 
@@ -136,7 +137,7 @@ export class E2eEncryptionService {
   async keyDistribute(auth: AuthContext, id: string, raw: unknown): Promise<{ version: number }> {
     const b = parse(distributeSchema, raw);
     if (!(await this.messages.thread(auth, id))) throw problems.notFound();
-    await this.db.rows(Prisma.sql`SELECT e2e_key_distribute(${id}::uuid, ${b.version}::int, ${JSON.stringify(b.envelopes)}::jsonb)`);
+    await this.door.execute(Prisma.sql`SELECT e2e_key_distribute(${id}::uuid, ${b.version}::int, ${JSON.stringify(b.envelopes)}::jsonb)`);
     return { version: b.version };
   }
 

@@ -66347,6 +66347,92 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
+                properties:
+                  preview_only:
+                    type: boolean
+                  writes:
+                    type: boolean
+                  gate_may_proceed:
+                    type: boolean
+                  blocking_risk_ids:
+                    type: array
+                    items:
+                      type: string
+                  excepted_risk_ids:
+                    type: array
+                    items:
+                      type: string
+                  overdue_response_risk_ids:
+                    type: array
+                    items:
+                      type: string
+                  reasons:
+                    type: array
+                    items:
+                      type: string
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      properties:
+                        risk_id:
+                          type: string
+                        title:
+                          type: string
+                        project_id:
+                          type: string
+                        plc_version_id:
+                          type: string
+                        stage_id:
+                          type: string
+                        wbs_package_id:
+                          type:
+                          - string
+                          - 'null'
+                        score:
+                          type: integer
+                        band:
+                          type: string
+                          enum:
+                          - low
+                          - medium
+                          - high
+                          - critical
+                        status:
+                          type: string
+                        owner_id:
+                          type: string
+                        origin_issue_id:
+                          type:
+                          - string
+                          - 'null'
+                        evidence_ref:
+                          type:
+                          - string
+                          - 'null'
+                        evidence_masked:
+                          type: boolean
+                        residual_band:
+                          type:
+                          - string
+                          - 'null'
+                        residual_visible:
+                          type: boolean
+                        context_visible:
+                          type: boolean
+                        surface:
+                          type: string
+                required:
+                - preview_only
+                - writes
+                - gate_may_proceed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /settings/connect-e2e:
     get:
       tags: [settings]
@@ -66670,92 +66756,6 @@ paths:
         '201': { description: The thread with the new reply }
         '422': { description: 'The thread is not encrypted, or the key version is unknown' }
 
-                properties:
-                  preview_only:
-                    type: boolean
-                  writes:
-                    type: boolean
-                  gate_may_proceed:
-                    type: boolean
-                  blocking_risk_ids:
-                    type: array
-                    items:
-                      type: string
-                  excepted_risk_ids:
-                    type: array
-                    items:
-                      type: string
-                  overdue_response_risk_ids:
-                    type: array
-                    items:
-                      type: string
-                  reasons:
-                    type: array
-                    items:
-                      type: string
-                  rows:
-                    type: array
-                    items:
-                      type: object
-                      additionalProperties: false
-                      properties:
-                        risk_id:
-                          type: string
-                        title:
-                          type: string
-                        project_id:
-                          type: string
-                        plc_version_id:
-                          type: string
-                        stage_id:
-                          type: string
-                        wbs_package_id:
-                          type:
-                          - string
-                          - 'null'
-                        score:
-                          type: integer
-                        band:
-                          type: string
-                          enum:
-                          - low
-                          - medium
-                          - high
-                          - critical
-                        status:
-                          type: string
-                        owner_id:
-                          type: string
-                        origin_issue_id:
-                          type:
-                          - string
-                          - 'null'
-                        evidence_ref:
-                          type:
-                          - string
-                          - 'null'
-                        evidence_masked:
-                          type: boolean
-                        residual_band:
-                          type:
-                          - string
-                          - 'null'
-                        residual_visible:
-                          type: boolean
-                        context_visible:
-                          type: boolean
-                        surface:
-                          type: string
-                required:
-                - preview_only
-                - writes
-                - gate_may_proceed
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
   /pmo/risks/plc/realise-preview:
     post:
       tags:
@@ -67042,30 +67042,6 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 200
-    E2eSettingsState:
-      type: object
-      properties:
-        enabled: { type: boolean }
-        default_for_new_threads: { type: boolean }
-        allow_plain_threads: { type: boolean }
-        scope_direct: { type: boolean, description: 'E2E may be used in direct threads.' }
-        scope_channels: { type: boolean, description: 'E2E may be used in channel/group threads.' }
-        recovery_policy: { type: string, enum: [required, optional, off], description: 'Key-recovery backup policy.' }
-        version: { type: integer }
-        updated_at: { type: [string, 'null'], format: date-time }
-        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
-        can_edit: { type: boolean }
-    E2eEnvelopes:
-      type: object
-      description: One envelope per active device id, at most 200
-      additionalProperties:
-        type: object
-        required: [epk, nonce, wrapped]
-        additionalProperties: false
-        properties:
-          epk: { type: string, pattern: '^[A-Za-z0-9_-]{40,128}={0,2}$' }
-          nonce: { type: string, pattern: '^[A-Za-z0-9_-]{16,32}={0,2}$' }
-          wrapped: { type: string, pattern: '^[A-Za-z0-9_-]{40,128}={0,2}$' }
                 resolved_at:
                   type: string
                   format: date
@@ -76560,6 +76536,30 @@ components:
         level: {type: integer, minimum: 1, maximum: 5}
         note: {type: string}
         evidence: {type: object, additionalProperties: true}
+    E2eSettingsState:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        default_for_new_threads: { type: boolean }
+        allow_plain_threads: { type: boolean }
+        scope_direct: { type: boolean, description: 'E2E may be used in direct threads.' }
+        scope_channels: { type: boolean, description: 'E2E may be used in channel/group threads.' }
+        recovery_policy: { type: string, enum: [required, optional, off], description: 'Key-recovery backup policy.' }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        can_edit: { type: boolean }
+    E2eEnvelopes:
+      type: object
+      description: One envelope per active device id, at most 200
+      additionalProperties:
+        type: object
+        required: [epk, nonce, wrapped]
+        additionalProperties: false
+        properties:
+          epk: { type: string, pattern: '^[A-Za-z0-9_-]{40,128}={0,2}$' }
+          nonce: { type: string, pattern: '^[A-Za-z0-9_-]{16,32}={0,2}$' }
+          wrapped: { type: string, pattern: '^[A-Za-z0-9_-]{40,128}={0,2}$' }
     EntityKind:
       type: object
       required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
