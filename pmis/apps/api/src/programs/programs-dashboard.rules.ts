@@ -43,11 +43,16 @@ export interface ProgramProjectFigure {
   budget_capex_actual: number | null;
   budget_opex_planned: number | null;
   budget_opex_actual: number | null;
-  risks_open: number;
-  issues_open: number;
-  pac_done: number; pac_total: number;
-  dlp_open: number;
-  fac_done: number; fac_total: number;
+  /** Budget lines with no CapEx/OpEx class: counted in totals, never guessed into a class. */
+  budget_unclassified_planned: number | null;
+  budget_unclassified_actual: number | null;
+  /** Null when the caller holds no view of that register in any region. */
+  risks_open: number | null;
+  issues_open: number | null;
+  /** Null until the O&M custody carriers land: never invented zeros. */
+  pac_done: number | null; pac_total: number | null;
+  dlp_open: number | null;
+  fac_done: number | null; fac_total: number | null;
   /** O&M site readiness when the O&M carriers are present; null = not present. */
   om_sites_ready: number | null;
   om_sites_total: number | null;
@@ -81,13 +86,20 @@ export interface ProgramRollup {
   budget: {
     capex_planned: number; capex_actual: number;
     opex_planned: number; opex_actual: number;
+    unclassified_planned: number; unclassified_actual: number;
     planned: number; actual: number; variance: number;
   };
-  risks_open: number;
-  issues_open: number;
-  acceptance: { pac_done: number; pac_total: number; dlp_open: number; fac_done: number; fac_total: number };
+  risks_open: number | null;
+  issues_open: number | null;
+  acceptance: {
+    pac_done: number | null; pac_total: number | null; dlp_open: number | null;
+    fac_done: number | null; fac_total: number | null;
+  };
   om_readiness: { sites_ready: number; sites_total: number; pct: number | null } | null;
-  benefits: { planned: number; realized: number; realization_pct: number | null };
+  benefits: {
+    planned: number; realized: number; realization_pct: number | null;
+    benefit_count?: number; basis?: string;
+  };
 }
 
 /** Rollup only: aggregates member-project figures, stores nothing. */
@@ -98,6 +110,13 @@ export function rollupProgram(figures: ProgramProjectFigure[]): ProgramRollup {
   const capexActual = round2(rows.reduce((s, f) => s + num(f.budget_capex_actual), 0));
   const opexPlanned = round2(rows.reduce((s, f) => s + num(f.budget_opex_planned), 0));
   const opexActual = round2(rows.reduce((s, f) => s + num(f.budget_opex_actual), 0));
+  const unclassifiedPlanned = round2(rows.reduce((s, f) => s + num(f.budget_unclassified_planned), 0));
+  const unclassifiedActual = round2(rows.reduce((s, f) => s + num(f.budget_unclassified_actual), 0));
+  const sumOrNull = (pick: (f: ProgramProjectFigure) => number | null): number | null => {
+    const measured = rows.filter((f) => pick(f) !== null);
+    return measured.length === 0 ? null
+      : measured.reduce((s, f) => s + num(pick(f)), 0);
+  };
   const omRows = rows.filter((f) => f.om_sites_total !== null);
   const omReady = omRows.reduce((s, f) => s + num(f.om_sites_ready), 0);
   const omTotal = omRows.reduce((s, f) => s + num(f.om_sites_total), 0);
@@ -112,18 +131,21 @@ export function rollupProgram(figures: ProgramProjectFigure[]): ProgramRollup {
     budget: {
       capex_planned: capexPlanned, capex_actual: capexActual,
       opex_planned: opexPlanned, opex_actual: opexActual,
-      planned: round2(capexPlanned + opexPlanned),
-      actual: round2(capexActual + opexActual),
-      variance: round2(capexPlanned + opexPlanned - capexActual - opexActual),
+      unclassified_planned: unclassifiedPlanned,
+      unclassified_actual: unclassifiedActual,
+      planned: round2(capexPlanned + opexPlanned + unclassifiedPlanned),
+      actual: round2(capexActual + opexActual + unclassifiedActual),
+      variance: round2(capexPlanned + opexPlanned + unclassifiedPlanned
+        - capexActual - opexActual - unclassifiedActual),
     },
-    risks_open: rows.reduce((s, f) => s + f.risks_open, 0),
-    issues_open: rows.reduce((s, f) => s + f.issues_open, 0),
+    risks_open: sumOrNull((f) => f.risks_open),
+    issues_open: sumOrNull((f) => f.issues_open),
     acceptance: {
-      pac_done: rows.reduce((s, f) => s + f.pac_done, 0),
-      pac_total: rows.reduce((s, f) => s + f.pac_total, 0),
-      dlp_open: rows.reduce((s, f) => s + f.dlp_open, 0),
-      fac_done: rows.reduce((s, f) => s + f.fac_done, 0),
-      fac_total: rows.reduce((s, f) => s + f.fac_total, 0),
+      pac_done: sumOrNull((f) => f.pac_done),
+      pac_total: sumOrNull((f) => f.pac_total),
+      dlp_open: sumOrNull((f) => f.dlp_open),
+      fac_done: sumOrNull((f) => f.fac_done),
+      fac_total: sumOrNull((f) => f.fac_total),
     },
     om_readiness: omRows.length === 0 ? null : {
       sites_ready: omReady, sites_total: omTotal,
@@ -169,13 +191,17 @@ export function portfolioProgramsView(
     const projects = rows.filter((f) => f.program_id === program.id);
     return { program, projects, rollup: rollupProgram(projects) };
   });
-  const standalone = rows.filter((f) => f.program_id === null || !known.has(f.program_id));
+  // A project linked to a programme outside this view is excluded
+  // entirely, never relabelled standalone (the service also filters the
+  // hidden ids the scope door names; this keeps the rule true alone).
+  const counted = rows.filter((f) => f.program_id === null || known.has(f.program_id));
+  const standalone = counted.filter((f) => f.program_id === null);
   return {
     programs: views,
     standalone_projects: standalone,
     standalone_rollup: rollupProgram(standalone),
-    totals: rollupProgram(rows),
-    counted_project_ids: rows.map((f) => f.project_id),
+    totals: rollupProgram(counted),
+    counted_project_ids: counted.map((f) => f.project_id),
   };
 }
 
@@ -283,7 +309,10 @@ export function unlinkProject<T extends { project_id: string; program_id: string
 
 /**
  * Shared platform services on program scope: the same central engines,
- * scoped by program_id under FORCE RLS, zero parallel copies. AI/Ask stays
+ * scoped by programme_id under FORCE RLS, zero parallel copies. The
+ * service answers with the part 1 core scope door
+ * (pmo_programme_scope_json: real project_ids per service); this list is
+ * only the service catalogue the descriptor names. AI/Ask stays
  * read-only: can_execute is hard false.
  */
 export const PROGRAM_PLATFORM_SERVICES = [
@@ -294,9 +323,10 @@ export const PROGRAM_PLATFORM_SERVICES = [
 export function programPlatformScope(programId: string) {
   return {
     scope_type: "program" as const,
+    programme_id: programId,
     program_id: programId,
     services: PROGRAM_PLATFORM_SERVICES.map((service) => ({
-      service, scope: "program_id" as const, parallel_copy: false as const,
+      service, scope: "programme_id" as const, parallel_copy: false as const,
     })),
     ai_ask: { can_execute: false as const, hitl_required: true as const },
   };

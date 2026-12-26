@@ -8,7 +8,7 @@ export interface ProgramProjectFigure {
   project_id: string; program_id: string | null;
   code: string; name_en: string; name_ar: string | null;
   sites: number; progress_pct: number | null; planned_pct: number | null;
-  spi: number | null; risks_open: number; issues_open: number;
+  spi: number | null; risks_open: number | null; issues_open: number | null;
 }
 export interface ProgramRollup {
   project_count: number; sites: number;
@@ -21,7 +21,7 @@ export interface ProgramRollup {
   risks_open: number; issues_open: number;
   acceptance: { pac_done: number; pac_total: number; dlp_open: number; fac_done: number; fac_total: number };
   om_readiness: { sites_ready: number; sites_total: number; pct: number | null } | null;
-  benefits: { planned: number; realized: number; realization_pct: number | null };
+  benefits: { planned: number; realized: number; realization_pct: number | null; benefit_count?: number; basis?: string };
 }
 export interface ProgramsPortfolio {
   programs: Array<{ program: ProgramRef; projects: ProgramProjectFigure[]; rollup: ProgramRollup }>;

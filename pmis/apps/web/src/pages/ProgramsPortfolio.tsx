@@ -52,6 +52,7 @@ export function ProgramsPortfolio() {
                 <button
                   type="button" className="btn ms-auto"
                   data-testid={`program-open-${program.code}`}
+                  aria-expanded={openId === program.id}
                   onClick={() => setOpenId(openId === program.id ? null : program.id)}
                 >
                   {t("programs.open")}
@@ -95,11 +96,11 @@ function RollupFigures({ rollup, testid }: { rollup: ProgramRollup; testid: stri
     [t("programs.spi"), rollup.spi == null ? "–" : rollup.spi.toFixed(3)],
     [t("programs.capex"), `${money(rollup.budget.capex_actual)} / ${money(rollup.budget.capex_planned)}`],
     [t("programs.opex"), `${money(rollup.budget.opex_actual)} / ${money(rollup.budget.opex_planned)}`],
-    [t("programs.risks"), String(rollup.risks_open)],
-    [t("programs.issues"), String(rollup.issues_open)],
-    [t("programs.pac"), `${rollup.acceptance.pac_done}/${rollup.acceptance.pac_total}`],
-    [t("programs.dlp"), String(rollup.acceptance.dlp_open)],
-    [t("programs.fac"), `${rollup.acceptance.fac_done}/${rollup.acceptance.fac_total}`],
+    [t("programs.risks"), rollup.risks_open == null ? "–" : String(rollup.risks_open)],
+    [t("programs.issues"), rollup.issues_open == null ? "–" : String(rollup.issues_open)],
+    [t("programs.pac"), `${rollup.acceptance.pac_done ?? "–"}/${rollup.acceptance.pac_total ?? "–"}`],
+    [t("programs.dlp"), rollup.acceptance.dlp_open == null ? "–" : String(rollup.acceptance.dlp_open)],
+    [t("programs.fac"), `${rollup.acceptance.fac_done ?? "–"}/${rollup.acceptance.fac_total ?? "–"}`],
     [t("programs.om_readiness"), rollup.om_readiness ? pct(rollup.om_readiness.pct) : "–"],
     [t("programs.benefits"), pct(rollup.benefits.realization_pct)],
   ];

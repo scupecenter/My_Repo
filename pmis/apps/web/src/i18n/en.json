@@ -1983,6 +1983,7 @@
     "sites": "Site Master",
     "dashboard": "Dashboard",
     "steering_committee": "Steering Committee",
+    "programs": "Programs",
     "pmo": "PMO",
     "templates": "Templates",
     "admin.users": "Users & Roles",
@@ -10768,8 +10769,8 @@
       "om_readiness": "O&M readiness",
       "benefits": "Benefits realized",
       "no_projects": "No projects in this scope.",
-      "core_pending": "Programs core is not merged yet",
-      "core_pending_hint": "The program dashboard needs part 1 (pmo_programmes core, #4487) merged first."
+      "core_pending": "Programs are not available yet",
+      "core_pending_hint": "The program dashboard needs part 1 (pmo_programmes core, #4487) merged and programmes.enabled + programmes.rollup_enabled turned on by an admin."
   },
   "portfolioSettings": {
     "title": "Portfolio rollup",

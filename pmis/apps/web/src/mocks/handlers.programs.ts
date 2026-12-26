@@ -8,6 +8,7 @@ const rollup = {
   project_count: 1, sites: 10, progress_pct: 50, planned_pct: 60, spi: 0.9,
   budget: {
     capex_planned: 100, capex_actual: 80, opex_planned: 20, opex_actual: 25,
+    unclassified_planned: 0, unclassified_actual: 0,
     planned: 120, actual: 105, variance: 15,
   },
   risks_open: 2, issues_open: 1,
@@ -50,8 +51,11 @@ export const programsHandlers = [
   http.get(`${B}/programs/:id/platform-scope`, ({ params }) => {
     const g = guard(); if (g) return g;
     return HttpResponse.json({
-      scope_type: 'program', program_id: String(params.id),
-      services: [], ai_ask: { can_execute: false, hitl_required: true },
+      scope_kind: 'programme', programme_id: String(params.id),
+      project_ids: [project.project_id], project_count: 1,
+      services: [{ service: 'notifications', engine: 'existing', scope_filter: 'project_ids' },
+        { service: 'ai_ask', engine: 'existing', scope_filter: 'project_ids', can_execute: false, hitl_mandatory: true, external_blocked: true }],
+      grants_no_bypass: ['rls', 'custody', 'fac_closure', 'contract_owner'],
     });
   }),
 ];

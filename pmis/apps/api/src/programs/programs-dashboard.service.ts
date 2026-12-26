@@ -11,11 +11,23 @@ import type { AuthorityMatrix } from "../pmo-governance/authority-matrix.rules";
 import { programEscalationSchema, programUnlinkSchema } from "./programs-dashboard.schema";
 import {
   canEscalateProgram, portfolioProgramsView, programEscalation,
-  programPlatformScope, rollupProgram,
-  type ProgramAssignment, type ProgramPosition, type ProgramProjectFigure, type ProgramRef,
+  rollupProgram,
+  type ProgramAssignment, type ProgramPosition, type ProgramProjectFigure,
+  type ProgramRef, type ProgramRollup,
 } from "./programs-dashboard.rules";
 
 type Json = Record<string, unknown>;
+
+/** Where every figure comes from; a null source is named, never faked. */
+const SOURCES = {
+  progress: "portfolio_rollup (the one dashboard engine)",
+  budget: "finance.budgets site lines + invoices register actuals + pmo_budget_cost_class (party lines are not project-attributable and stay out)",
+  risks_issues: "register_records risks/issues by site project, caller register regions",
+  benefits_program: "pmo_programme_benefits link through the part 1 core rollup door",
+  benefits_standalone: "unlinked benefits_realization records by site project",
+  acceptance: null,
+  om_readiness: null,
+} as const;
 
 /**
  * Programs part 2 service, rebuilt on the part 1 core (#4487, migration
@@ -23,13 +35,18 @@ type Json = Record<string, unknown>;
  * (UNIQUE project_id; no link row = standalone under its Portfolio), and
  * scoped roles in `pmo_programme_assignments`. There is no programs table,
  * no projects.program_id and no program_assignments. The closed
- * pmo_programme* tables are read only through the definer scope door
- * program_dashboard_scope_json (999760); until part 1 is merged, every
- * endpoint answers 404 `not_found` naming the missing core.
+ * pmo_programme* tables are read only through definer doors
+ * (program_dashboard_scope_json 999760, pmo_programme_scope_json and
+ * pmo_programme_rollup / pmo_programme_project_remove 999770); until
+ * part 1 is merged, every endpoint answers 404 `not_found` naming the
+ * missing core. Reads also stay off until an admin enables
+ * programmes.enabled + programmes.rollup_enabled (9690 settings, OFF by
+ * default); writes need programmes.enabled.
  *
- * Figures come from the one dashboard engine (PortfolioService.rollup);
- * this service only groups them by program and rolls them up. Portfolio
- * totals count each project once, from projects.
+ * Figures come from the one dashboard engine (PortfolioService.rollup)
+ * plus the real registers named in SOURCES; this service only groups
+ * them by program and rolls them up. Portfolio totals count each
+ * project once, from projects.
  */
 @Injectable()
 export class ProgramsDashboardService {
@@ -39,17 +56,31 @@ export class ProgramsDashboardService {
     private readonly portfolio: PortfolioService,
   ) {}
 
-  private async requireCore(): Promise<void> {
-    const rows = await this.db.tx.$queryRaw<{ core: boolean }[]>`
+  private async requireCore(write = false): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{
+      core: boolean; enabled: boolean; rollup: boolean;
+    }[]>`
       SELECT (to_regclass('public.pmo_programmes') IS NOT NULL
         AND to_regclass('public.pmo_programme_projects') IS NOT NULL
         AND to_regclass('public.pmo_programme_assignments') IS NOT NULL
-        AND to_regprocedure('public.program_dashboard_scope_json(uuid)') IS NOT NULL) AS core`;
+        AND to_regprocedure('public.program_dashboard_scope_json(uuid)') IS NOT NULL
+        AND to_regprocedure('public.pmo_programme_scope_json(uuid,uuid)') IS NOT NULL
+        AND to_regprocedure('public.pmo_programme_rollup(uuid,uuid)') IS NOT NULL
+        AND to_regprocedure('public.pmo_programme_project_remove(uuid,uuid,text)') IS NOT NULL
+        AND to_regprocedure('public.pmo_feature_setting(text)') IS NOT NULL) AS core,
+        coalesce((public.pmo_feature_setting('programmes.enabled'))::boolean, false) AS enabled,
+        coalesce((public.pmo_feature_setting('programmes.rollup_enabled'))::boolean, false) AS rollup`;
     if (!rows[0]?.core) {
       throw problems.notFound(
         "Programs core (part 1, #4487 migration 999770) is not merged yet; "
         + "this dashboard needs pmo_programmes, pmo_programme_projects and "
         + "pmo_programme_assignments.");
+    }
+    if (!rows[0].enabled || (!write && !rows[0].rollup)) {
+      throw problems.notFound(
+        "Programs are off: an admin enables programmes.enabled"
+        + (write ? "" : " and programmes.rollup_enabled")
+        + " in the PMO features settings first.");
     }
   }
 
@@ -59,7 +90,10 @@ export class ProgramsDashboardService {
    */
   private async scope(auth: AuthContext): Promise<{
     programmes: (ProgramRef & { my_role: string | null })[];
-    links: { programme_id: string; project_id: string }[];
+    links: {
+      programme_id: string; project_id: string;
+      code: string | null; name_en: string | null; name_ar: string | null;
+    }[];
     hidden_project_ids: string[];
   }> {
     const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
@@ -68,7 +102,10 @@ export class ProgramsDashboardService {
     const j = (rows[0]?.j ?? {}) as Json;
     return {
       programmes: (j.programmes ?? []) as (ProgramRef & { my_role: string | null })[],
-      links: (j.links ?? []) as { programme_id: string; project_id: string }[],
+      links: (j.links ?? []) as {
+        programme_id: string; project_id: string;
+        code: string | null; name_en: string | null; name_ar: string | null;
+      }[],
       hidden_project_ids: (j.hidden_project_ids ?? []) as string[],
     };
   }
@@ -83,9 +120,38 @@ export class ProgramsDashboardService {
       }));
   }
 
+  /** Programme benefits from the core rollup door (linked benefits only). */
+  private async programmeBenefits(
+    auth: AuthContext, programmeIds: string[],
+  ): Promise<Map<string, ProgramRollup["benefits"]>> {
+    const out = new Map<string, ProgramRollup["benefits"]>();
+    if (programmeIds.length === 0) return out;
+    const rows = await this.db.tx.$queryRaw<{ id: string; j: Json }[]>(
+      Prisma.sql`SELECT p.id::text AS id,
+          public.pmo_programme_rollup(p.id, ${auth.user.id}::uuid) AS j
+        FROM public.pmo_programmes p WHERE p.id = ANY(${programmeIds}::uuid[])`,
+    );
+    for (const r of rows) {
+      const ben = (r.j?.benefits ?? {}) as Json;
+      const planned = typeof ben.target_total === "number" ? ben.target_total : 0;
+      const realized = typeof ben.realized_total === "number" ? ben.realized_total : 0;
+      out.set(r.id, {
+        planned, realized,
+        realization_pct: planned === 0 ? null
+          : Math.round((realized / planned) * 10000) / 100,
+        benefit_count: typeof ben.benefit_count === "number" ? ben.benefit_count : 0,
+        basis: typeof ben.basis === "string" ? ben.basis : "pmo_programme_benefits",
+      });
+    }
+    return out;
+  }
+
   /** Project figures from the dashboard engine, grouped by the one link. */
   private async figures(
-    links: { programme_id: string; project_id: string }[],
+    links: {
+      programme_id: string; project_id: string;
+      code: string | null; name_en: string | null; name_ar: string | null;
+    }[],
   ): Promise<ProgramProjectFigure[]> {
     const programOf = new Map(links.map((l) => [l.project_id, l.programme_id]));
     const rollup = await this.portfolio.rollup() as Json;
@@ -94,11 +160,24 @@ export class ProgramsDashboardService {
       const project = p.project as Json | null;
       if (project && typeof project.id === "string") byId.set(project.id, p);
     }
-    const rows = await this.db.tx.$queryRaw<{
+    const visible = await this.db.tx.$queryRaw<{
       id: string; code: string; name_en: string; name_ar: string | null;
     }[]>`SELECT id::text AS id, code, name_en, name_ar
         FROM projects ORDER BY code`;
-    const extra = await this.extraFigures();
+    // Union with the visible programmes' linked projects (identity from
+    // the scope door): a programme manager who is not a project member
+    // still sees the programme's projects listed; their progress figures
+    // stay null until the dashboard engine scopes them in.
+    const rowById = new Map(visible.map((r) => [r.id, r]));
+    for (const l of links) {
+      if (!rowById.has(l.project_id) && l.code && l.name_en) {
+        rowById.set(l.project_id, {
+          id: l.project_id, code: l.code, name_en: l.name_en, name_ar: l.name_ar,
+        });
+      }
+    }
+    const rows = [...rowById.values()].sort((a, b) => a.code.localeCompare(b.code));
+    const extra = await this.extraFigures(rows.map((r) => r.id), programOf);
     return rows.map((r) => {
       const p = byId.get(r.id);
       const e = extra.get(r.id);
@@ -115,13 +194,15 @@ export class ProgramsDashboardService {
         budget_capex_actual: e?.budget_capex_actual ?? null,
         budget_opex_planned: e?.budget_opex_planned ?? null,
         budget_opex_actual: e?.budget_opex_actual ?? null,
-        risks_open: e?.risks_open ?? 0,
-        issues_open: e?.issues_open ?? 0,
-        pac_done: e?.pac_done ?? 0, pac_total: e?.pac_total ?? 0,
-        dlp_open: e?.dlp_open ?? 0,
-        fac_done: e?.fac_done ?? 0, fac_total: e?.fac_total ?? 0,
-        om_sites_ready: e?.om_sites_ready ?? null,
-        om_sites_total: e?.om_sites_total ?? null,
+        budget_unclassified_planned: e?.budget_unclassified_planned ?? null,
+        budget_unclassified_actual: e?.budget_unclassified_actual ?? null,
+        risks_open: e?.risks_open ?? null,
+        issues_open: e?.issues_open ?? null,
+        // PAC/DLP/FAC and O&M readiness arrive with the O&M custody
+        // carriers; until then they are null (named in SOURCES), never 0.
+        pac_done: null, pac_total: null, dlp_open: null,
+        fac_done: null, fac_total: null,
+        om_sites_ready: null, om_sites_total: null,
         benefits_planned: e?.benefits_planned ?? null,
         benefits_realized: e?.benefits_realized ?? null,
       };
@@ -129,75 +210,138 @@ export class ProgramsDashboardService {
   }
 
   /**
-   * Optional per-project aggregates (budget CAPEX/OPEX, open risks/issues,
-   * PAC/DLP/FAC, O&M readiness, pmo-benefits) read only when the owning
-   * carrier's table and columns are present; absent carriers report
-   * null/0 and are named in `sources`, never invented.
+   * Real per-project aggregates, each restricted to the projects in
+   * scope and to the caller's regions of the owning register (no view
+   * in any region = null, never a leaked count):
+   * - budget: finance.budgets site lines (planned) + invoices register
+   *   actuals by site, split by pmo_budget_cost_class; unclassified
+   *   lines stay unclassified.
+   * - risks/issues: current register_records by site project, open
+   *   status only.
+   * - benefits: unlinked benefits_realization records by site project
+   *   (programme-linked benefits are counted once, through the core
+   *   rollup door, so they are excluded here).
    */
-  private async extraFigures(): Promise<Map<string, Partial<ProgramProjectFigure>>> {
+  private async extraFigures(
+    projectIds: string[], programOf: Map<string, string>,
+  ): Promise<Map<string, Partial<ProgramProjectFigure>>> {
     const out = new Map<string, Partial<ProgramProjectFigure>>();
+    if (projectIds.length === 0) return out;
     const merge = (id: string, patch: Partial<ProgramProjectFigure>) =>
       out.set(id, { ...(out.get(id) ?? {}), ...patch });
-    const has = async (table: string, columns: string[]): Promise<boolean> => {
-      const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
-        Prisma.sql`SELECT (to_regclass(${`public.${table}`}) IS NOT NULL AND (
-          SELECT count(*) FROM information_schema.columns
-          WHERE table_schema = 'public' AND table_name = ${table}
-            AND column_name = ANY(${columns}::text[])) = ${columns.length}) AS ok`,
+    const regionFilter = (regs: number[] | null) => regs === null
+      ? Prisma.sql`true`
+      : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
+
+    for (const [key, field, statusField] of [
+      ["risks", "risks_open", "status"],
+      ["issues", "issues_open", "issue_status"],
+    ] as const) {
+      const regs = await this.access.regions(key, "view");
+      if (regs !== null && regs.length === 0) continue;
+      const rows = await this.db.tx.$queryRaw<{ id: string; n: number }[]>(
+        Prisma.sql`SELECT s.project_id::text AS id, count(*)::int AS n
+          FROM public.register_records r
+          JOIN public.sites s ON s.id = r.site_id
+          WHERE r.register_key = ${key} AND r.is_current AND r.state <> 'voided'
+            AND s.project_id = ANY(${projectIds}::uuid[])
+            AND lower(coalesce(r.data ->> ${statusField}, ''))
+              NOT IN ('closed', 'resolved', 'cancelled', 'complete', 'completed')
+            AND ${regionFilter(regs)}
+          GROUP BY s.project_id`,
       );
-      return rows[0]?.ok === true;
-    };
-    if (await has("pmo_benefits", ["project_id", "planned_amount", "realized_amount"])) {
-      const rows = await this.db.tx.$queryRaw<{ id: string; planned: number; realized: number }[]>`
-        SELECT project_id::text AS id,
-          coalesce(sum(planned_amount), 0)::float8 AS planned,
-          coalesce(sum(realized_amount), 0)::float8 AS realized
-        FROM pmo_benefits WHERE project_id IS NOT NULL GROUP BY project_id`;
-      for (const r of rows) merge(r.id, { benefits_planned: r.planned, benefits_realized: r.realized });
+      for (const id of projectIds) merge(id, { [field]: 0 } as Partial<ProgramProjectFigure>);
+      for (const r of rows) merge(r.id, { [field]: r.n } as Partial<ProgramProjectFigure>);
     }
-    if (await has("project_budgets", ["project_id", "capex_planned", "capex_actual", "opex_planned", "opex_actual"])) {
-      const rows = await this.db.tx.$queryRaw<Record<string, number | string>[]>`
-        SELECT project_id::text AS id,
-          coalesce(sum(capex_planned), 0)::float8 AS capex_planned,
-          coalesce(sum(capex_actual), 0)::float8 AS capex_actual,
-          coalesce(sum(opex_planned), 0)::float8 AS opex_planned,
-          coalesce(sum(opex_actual), 0)::float8 AS opex_actual
-        FROM project_budgets GROUP BY project_id`;
-      for (const r of rows) merge(String(r.id), {
-        budget_capex_planned: Number(r.capex_planned), budget_capex_actual: Number(r.capex_actual),
-        budget_opex_planned: Number(r.opex_planned), budget_opex_actual: Number(r.opex_actual),
-      });
-    }
-    for (const [table, key] of [["risks", "risks_open"], ["issues", "issues_open"]] as const) {
-      if (await has(table, ["project_id", "status"])) {
-        const rows = await this.db.tx.$queryRaw<{ id: string; n: number }[]>(
-          Prisma.sql`SELECT project_id::text AS id, count(*)::int AS n FROM ${Prisma.raw(table)}
-            WHERE project_id IS NOT NULL
-              AND status NOT IN ('closed', 'resolved', 'cancelled', 'complete')
-            GROUP BY project_id`,
-        );
-        for (const r of rows) merge(r.id, { [key]: r.n } as Partial<ProgramProjectFigure>);
+
+    const benRegs = await this.access.regions("benefits_realization", "view");
+    if (benRegs === null || benRegs.length > 0) {
+      const rows = await this.db.tx.$queryRaw<
+        { id: string; planned: number; realized: number }[]>(
+        Prisma.sql`SELECT s.project_id::text AS id,
+            coalesce(sum(CASE WHEN (r.data ->> 'target_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
+              THEN (r.data ->> 'target_value')::numeric ELSE 0 END), 0)::float8 AS planned,
+            coalesce(sum(CASE WHEN (r.data ->> 'realized_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
+              THEN (r.data ->> 'realized_value')::numeric ELSE 0 END), 0)::float8 AS realized
+          FROM public.register_records r
+          JOIN public.sites s ON s.id = r.site_id
+          WHERE r.register_key = 'benefits_realization'
+            AND r.is_current AND r.state <> 'voided'
+            AND s.project_id = ANY(${projectIds}::uuid[])
+            AND NOT EXISTS (SELECT 1 FROM public.pmo_programme_benefits pb
+                             WHERE pb.benefit_id = r.entity_id)
+            AND ${regionFilter(benRegs)}
+          GROUP BY s.project_id`,
+      );
+      for (const r of rows) {
+        if (programOf.has(r.id)) continue;
+        merge(r.id, { benefits_planned: r.planned, benefits_realized: r.realized });
       }
     }
-    if (await has("site_acceptance", ["project_id", "pac_done", "pac_total", "dlp_open", "fac_done", "fac_total"])) {
-      const rows = await this.db.tx.$queryRaw<Record<string, number | string>[]>`
-        SELECT project_id::text AS id,
-          coalesce(sum(pac_done), 0)::int AS pac_done, coalesce(sum(pac_total), 0)::int AS pac_total,
-          coalesce(sum(dlp_open), 0)::int AS dlp_open,
-          coalesce(sum(fac_done), 0)::int AS fac_done, coalesce(sum(fac_total), 0)::int AS fac_total
-        FROM site_acceptance GROUP BY project_id`;
-      for (const r of rows) merge(String(r.id), {
-        pac_done: Number(r.pac_done), pac_total: Number(r.pac_total), dlp_open: Number(r.dlp_open),
-        fac_done: Number(r.fac_done), fac_total: Number(r.fac_total),
-      });
-    }
-    if (await has("om_site_readiness", ["project_id", "sites_ready", "sites_total"])) {
-      const rows = await this.db.tx.$queryRaw<{ id: string; ready: number; total: number }[]>`
-        SELECT project_id::text AS id,
-          coalesce(sum(sites_ready), 0)::int AS ready,
-          coalesce(sum(sites_total), 0)::int AS total
-        FROM om_site_readiness GROUP BY project_id`;
-      for (const r of rows) merge(r.id, { om_sites_ready: r.ready, om_sites_total: r.total });
+
+    const invRegs = await this.access.regions("invoices", "view");
+    if (invRegs === null || invRegs.length > 0) {
+      const cfg = await this.db.tx.$queryRaw<{ j: Json }[]>(
+        Prisma.sql`SELECT finance_budgets_json() AS j`);
+      const budgets = (cfg[0]?.j?.budgets ?? {}) as Json;
+      const lines = ((budgets.lines ?? []) as Json[])
+        .filter((l) => l.scope === "site" && typeof l.ref === "string");
+      const cls = await this.db.tx.$queryRaw<{ j: Json }[]>(
+        Prisma.sql`SELECT pmo07_cost_classes_json() AS j`);
+      const classOf = new Map<string, string>();
+      for (const c of ((cls[0]?.j?.classes ?? []) as Json[])) {
+        if (c.scope === "site" && typeof c.ref === "string") {
+          classOf.set(c.ref.toLowerCase(), String(c.cost_class));
+        }
+      }
+      const siteRows = lines.length === 0 ? [] : await this.db.tx.$queryRaw<
+        { id: string; project_id: string | null }[]>(
+        Prisma.sql`SELECT id::text AS id, project_id::text AS project_id
+          FROM public.sites
+          WHERE id = ANY(${lines.map((l) => String(l.ref))}::uuid[])
+            AND project_id = ANY(${projectIds}::uuid[])`);
+      const projectOfSite = new Map(siteRows.map((r) => [r.id, r.project_id]));
+      const actualRows = siteRows.length === 0 ? [] : await this.db.tx.$queryRaw<
+        { site_id: string; actual: number }[]>(
+        Prisma.sql`SELECT r.site_id::text AS site_id,
+            coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$'
+              THEN (r.data ->> 'amount')::numeric ELSE 0 END), 0)::float8 AS actual
+          FROM public.register_records r
+          WHERE r.register_key = 'invoices'
+            AND r.site_id = ANY(${siteRows.map((r) => r.id)}::uuid[])
+            AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
+            AND NOT EXISTS (SELECT 1 FROM public.register_records n
+                             WHERE n.entity_id = r.entity_id
+                               AND n.version_no > r.version_no)
+            AND ${regionFilter(invRegs)}
+          GROUP BY r.site_id`);
+      const actualOfSite = new Map(actualRows.map((r) => [r.site_id, r.actual]));
+      for (const id of projectIds) {
+        merge(id, {
+          budget_capex_planned: 0, budget_capex_actual: 0,
+          budget_opex_planned: 0, budget_opex_actual: 0,
+          budget_unclassified_planned: 0, budget_unclassified_actual: 0,
+        });
+      }
+      for (const l of lines) {
+        const siteId = String(l.ref).toLowerCase();
+        const projectId = projectOfSite.get(siteId);
+        if (!projectId) continue;
+        const planned = typeof l.planned === "number" ? l.planned : 0;
+        const actual = actualOfSite.get(siteId) ?? 0;
+        const costClass = classOf.get(siteId);
+        const cur = out.get(projectId) ?? {};
+        const add = (k: keyof ProgramProjectFigure, v: number) =>
+          merge(projectId, { [k]: (Number(cur[k]) || 0) + v } as Partial<ProgramProjectFigure>);
+        if (costClass === "capex") {
+          add("budget_capex_planned", planned); add("budget_capex_actual", actual);
+        } else if (costClass === "opex") {
+          add("budget_opex_planned", planned); add("budget_opex_actual", actual);
+        } else {
+          add("budget_unclassified_planned", planned);
+          add("budget_unclassified_actual", actual);
+        }
+      }
     }
     return out;
   }
@@ -212,8 +356,31 @@ export class ProgramsDashboardService {
     // A project of a program the caller cannot see never leaks its figures:
     // it is excluded entirely, not relabelled standalone.
     const scoped = figures.filter((f) => !hidden.has(f.project_id));
+    const view = portfolioProgramsView(scope.programmes, scoped);
+    const benefits = await this.programmeBenefits(
+      auth, scope.programmes.map((p) => p.id));
+    let planned = view.standalone_rollup.benefits.planned;
+    let realized = view.standalone_rollup.benefits.realized;
+    let benefitCount = 0;
+    for (const v of view.programs) {
+      const ben = benefits.get(v.program.id);
+      if (ben) {
+        v.rollup.benefits = ben;
+        planned += ben.planned; realized += ben.realized;
+        benefitCount += ben.benefit_count ?? 0;
+      }
+    }
+    view.totals.benefits = {
+      planned: Math.round(planned * 100) / 100,
+      realized: Math.round(realized * 100) / 100,
+      realization_pct: planned === 0 ? null
+        : Math.round((realized / planned) * 10000) / 100,
+      benefit_count: benefitCount,
+      basis: "programme-linked benefits once + unlinked standalone benefits",
+    };
     return {
-      ...portfolioProgramsView(scope.programmes, scoped),
+      ...view,
+      sources: SOURCES,
       scope: {
         standalone: "no pmo_programme_projects link row",
         om_included_when_present: true,
@@ -230,10 +397,22 @@ export class ProgramsDashboardService {
     if (!program) throw problems.notFound();
     const projects = (await this.figures(scope.links))
       .filter((f) => f.program_id === programId);
+    const rollup = rollupProgram(projects);
+    const ben = (await this.programmeBenefits(auth, [programId])).get(programId);
+    if (ben) rollup.benefits = ben;
     return {
-      program, projects, rollup: rollupProgram(projects),
-      platform: programPlatformScope(programId),
+      program, projects, rollup, sources: SOURCES,
+      platform: await this.platformScopeDoor(auth, programId),
     };
+  }
+
+  /** The real part 1 scope door: project_ids per central service. */
+  private async platformScopeDoor(auth: AuthContext, programId: string) {
+    const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT public.pmo_programme_scope_json(
+        ${programId}::uuid, ${auth.user.id}::uuid) AS j`,
+    );
+    return rows[0]?.j ?? null;
   }
 
   /** GET /programs/:id/platform-scope: shared services on program scope. */
@@ -242,18 +421,18 @@ export class ProgramsDashboardService {
     await this.requireCore();
     const scope = await this.scope(auth);
     if (!scope.programmes.some((p) => p.id === programId)) throw problems.notFound();
-    return programPlatformScope(programId);
+    return this.platformScopeDoor(auth, programId);
   }
 
   /**
    * POST /programs/:id/escalations: cross-project / resource / budget /
    * benefits-risk conflicts into the existing steering committee (12340)
-   * with scope_type='program' + program_id; the authority matrix (12705)
+   * with scope_type='program' + programme_id; the authority matrix (12705)
    * decides PMO-inside-tolerance versus committee. No second committee.
    */
   async escalate(auth: AuthContext, programId: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
-    await this.requireCore();
+    await this.requireCore(true);
     const scope = await this.scope(auth);
     if (!scope.programmes.some((p) => p.id === programId)) throw problems.notFound();
     const assignments = this.assignmentsOf(scope.programmes);
@@ -273,25 +452,25 @@ export class ProgramsDashboardService {
       Prisma.sql`SELECT program_steering_escalate(${programId}::uuid,
         ${JSON.stringify({
           ...body, evidence, kind: routing.steering_kind,
-          scope_type: routing.scope_type, program_id: routing.program_id,
+          scope_type: routing.scope_type, programme_id: routing.program_id,
           authority: routing.authority,
         })}::jsonb, ${reason}) AS j`,
     );
-    return { ...routing, submission: rows[0]?.j ?? null };
+    return { ...routing, programme_id: programId, submission: rows[0]?.j ?? null };
   }
 
-  /** POST /programs/:id/projects/:projectId/unlink: deletes the link row only. */
+  /**
+   * POST /programs/:id/projects/:projectId/unlink: deletes the link row
+   * only, through the one part 1 core door (scoped write gate + audit;
+   * an invisible programme answers 404, a coordinator 403).
+   */
   async unlink(auth: AuthContext, programId: string, projectId: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
-    await this.requireCore();
-    const scope = await this.scope(auth);
-    if (!canEscalateProgram(this.assignmentsOf(scope.programmes), programId)) {
-      throw problems.forbidden("action_forbidden",
-        "Unlinking a project is a program manager/director action.");
-    }
+    await this.requireCore(true);
     const { reason } = parse(programUnlinkSchema, raw);
     const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
-      Prisma.sql`SELECT program_project_unlink(${programId}::uuid, ${projectId}::uuid, ${reason}) AS j`,
+      Prisma.sql`SELECT public.pmo_programme_project_remove(
+        ${programId}::uuid, ${projectId}::uuid, ${reason}) AS j`,
     );
     return rows[0]?.j ?? { project_id: projectId, program_id: null, data_preserved: true };
   }

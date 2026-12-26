@@ -1983,6 +1983,7 @@
     "sites": "ماستر المواقع",
     "dashboard": "لوحة المؤشرات",
     "steering_committee": "لجنة التوجيه",
+    "programs": "البرامج",
     "pmo": "مكتب إدارة المشاريع",
     "templates": "القوالب",
     "admin.users": "المستخدمين والأدوار",
@@ -10768,8 +10769,8 @@
       "om_readiness": "جاهزية التشغيل والصيانة",
       "benefits": "تحقيق المنافع",
       "no_projects": "لا مشاريع في هذا النطاق.",
-      "core_pending": "نواة البرامج غير مدمجة بعد",
-      "core_pending_hint": "داشبورد البرنامج يحتاج دمج الشق 1 أولًا (نواة pmo_programmes، #4487)."
+      "core_pending": "البرامج غير متاحة بعد",
+      "core_pending_hint": "داشبورد البرنامج يحتاج دمج الشق 1 أولًا (نواة pmo_programmes، #4487) وتفعيل programmes.enabled وprogrammes.rollup_enabled من الإدارة."
   },
   "portfolioSettings": {
     "title": "تجميع المحفظة",

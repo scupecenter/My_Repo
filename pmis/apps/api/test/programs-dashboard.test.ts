@@ -13,6 +13,7 @@ const figure = (over: Partial<ProgramProjectFigure>): ProgramProjectFigure => ({
   sites: 10, progress_pct: 50, planned_pct: 60, spi: 0.9,
   budget_capex_planned: 100, budget_capex_actual: 80,
   budget_opex_planned: 20, budget_opex_actual: 25,
+  budget_unclassified_planned: 0, budget_unclassified_actual: 0,
   risks_open: 2, issues_open: 1,
   pac_done: 3, pac_total: 4, dlp_open: 1, fac_done: 1, fac_total: 4,
   om_sites_ready: 6, om_sites_total: 10,
@@ -61,6 +62,14 @@ describe("Programs part 2 dashboard rollup", () => {
     expect(view.totals.project_count).toBe(3);
     expect(view.totals.budget.planned).toBe(360);
     expect(view.standalone_projects.map((p) => p.project_id)).toEqual(["p3"]);
+    // A project of a programme outside the view is excluded, never standalone.
+    const hidden = portfolioProgramsView([program("g1")], [
+      figure({}), figure({ project_id: "p9", program_id: "g-hidden" }),
+      figure({ project_id: "p3", program_id: null }),
+    ]);
+    expect(hidden.counted_project_ids).toEqual(["p1", "p3"]);
+    expect(hidden.standalone_projects.map((p) => p.project_id)).toEqual(["p3"]);
+    expect(hidden.totals.project_count).toBe(2);
     expect(view.programs[0]!.projects.map((p) => p.project_id)).toEqual(["p1"]);
     const parts = view.programs.reduce((s, v) => s + v.rollup.budget.planned, 0)
       + view.standalone_rollup.budget.planned;
@@ -113,18 +122,19 @@ describe("Programs part 2 dashboard rollup", () => {
     const scope = programPlatformScope("g1");
     expect(scope.services.map((s) => s.service)).toContain("notifications");
     expect(scope.services.map((s) => s.service)).toContain("report_center");
-    expect(scope.services.every((s) => s.scope === "program_id" && !s.parallel_copy)).toBe(true);
+    expect(scope.services.every((s) => s.scope === "programme_id" && !s.parallel_copy)).toBe(true);
+    expect(scope.programme_id).toBe("g1");
     expect(scope.ai_ask).toEqual({ can_execute: false, hitl_required: true });
   });
 
-  it("migration adds scope_type/program_id only, mirror identical, no new committee table", () => {
+  it("migration adds scope_type/programme_id only, mirror identical, no new committee table", () => {
     const mig = readFileSync(join(__dirname, "..", "prisma", "migrations",
       "999760_programs_steering_scope", "migration.sql"), "utf8");
     const mirror = readFileSync(join(__dirname, "..", "..", "..", "db", "sql",
       "999760_programs_steering_scope.sql"), "utf8");
     expect(mirror).toBe(mig);
     expect(mig).toContain("ADD COLUMN IF NOT EXISTS scope_type");
-    expect(mig).toContain("ADD COLUMN IF NOT EXISTS program_id");
+    expect(mig).toContain("ADD COLUMN IF NOT EXISTS programme_id");
     expect(mig).toContain("scope_type = 'program'");
     expect(mig).toContain("FORCE ROW LEVEL SECURITY");
     expect(mig).not.toContain("CREATE TABLE");
@@ -133,8 +143,32 @@ describe("Programs part 2 dashboard rollup", () => {
     expect(mig).toContain("REFERENCES public.pmo_programmes (id)");
     expect(mig).toContain("program_dashboard_scope_json");
     expect(mig).toContain("REVOKE ALL ON FUNCTION public.%s FROM PUBLIC");
-    expect(mig).toContain("DELETE FROM public.pmo_programme_projects");
     expect(mig).not.toContain("REFERENCES public.programs");
     expect(mig).not.toContain("UPDATE public.projects SET program_id");
+    // Item 32 FK: programme_id, RESTRICT (SET NULL would break the scope check).
+    expect(mig).toContain("FOREIGN KEY (programme_id) REFERENCES public.pmo_programmes (id)");
+    expect(mig).toContain("ON DELETE RESTRICT");
+    expect(mig).not.toContain("ON DELETE SET NULL");
+    // Escalation stamps by audited nonce and only into a global or
+    // own-Portfolio committee; unlink is the one core door, not a copy.
+    expect(mig).toContain("program_escalation_nonce");
+    expect(mig).toContain("c.scope_kind = 'portfolio' AND c.portfolio_id = pf");
+    expect(mig).not.toContain("CREATE OR REPLACE FUNCTION public.program_project_unlink");
+    expect(mig).not.toContain("INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)\n    VALUES ('program_steering_escalate'");
   });
+  it("service reads real sources only and gates on programmes settings", () => {
+    const svc = readFileSync(join(__dirname, "..", "src", "programs",
+      "programs-dashboard.service.ts"), "utf8");
+    expect(svc).toContain("pmo_programme_project_remove");
+    expect(svc).toContain("pmo_programme_scope_json");
+    expect(svc).toContain("pmo_programme_rollup");
+    expect(svc).toContain("programmes.rollup_enabled");
+    expect(svc).toContain("register_records");
+    expect(svc).toContain("finance_budgets_json");
+    for (const fake of ["project_budgets", "site_acceptance",
+      "om_site_readiness", "program_project_unlink"]) {
+      expect(svc).not.toContain(fake);
+    }
+  });
+
 });

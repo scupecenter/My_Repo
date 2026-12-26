@@ -107,7 +107,7 @@ export function defaultLayout(nav: readonly NavItem[] = NAV_SIDE): Layout {
   const registerRest = group('registers').filter((k) => !categorised.has(k) && !MATRIX_ONLY_REGISTER_KEYS.includes(k) && !['inbox', 'approvals', 'pmo_command_center'].includes(k));
   const head = (id: string, children: (string | NavSub)[]): NavHead => ({ id, name_en: groupName(id, en), name_ar: groupName(id, ar), icon: null, children });
   const headings: NavHead[] = [
-    head('home', pick(['dashboard', 'pmo_dashboards', 'steering_committee', 'pmo_command_center'])),
+    head('home', pick(['dashboard', 'steering_committee', 'programs', 'pmo_dashboards', 'pmo_command_center'])),
     head('site_register', group('site_register').filter((k) => k !== 'daily_plan')),
     head('registers', [...registerRest, ...REGISTER_CATEGORIES.map((c) => sub(c.id, c.name_en, c.name_ar, pick(c.keys))).filter((c) => c.children.length)]),
     head('work', pick(['my_work', 'daily_plan', 'inbox', 'approvals', 'field', 'status_updates', 'absence', 'timesheet'])),
@@ -179,6 +179,8 @@ export function resolveLayout(saved: unknown, nav: readonly NavItem[] = NAV_SIDE
     // 12340: a layout saved before the steering committee entry existed holds PMO without it; the committee sits
     // immediately above PMO there too, not appended below it. A layout that already places the committee is left alone.
     if (n.key === 'steering_committee' && insertBeforeKey(out, 'pmo', n.key)) continue;
+    // Programs likewise: a layout saved before the entry existed holds PMO without it; Programs sits above PMO there too.
+    if (n.key === 'programs' && insertBeforeKey(out, 'pmo', n.key)) continue;
     const target = findHeading({ headings: out }, n.group) ?? findHeading({ headings: out }, OTHER_ID) ?? (out.push(otherHeading()), out[out.length - 1]!);
     target.children.push(n.key);
   }
@@ -225,7 +227,7 @@ function addLibrary(out: NavHead[], nav: readonly NavItem[], used: Set<string>) 
  * A layout that already carries the new headings is left as its owner arranged it, pinned screens excepted.
  */
 const HIERARCHY_MOVES: Record<string, string[]> = {
-  steering: ['steering_committee'],
+  steering: ['steering_committee', 'programs'],
   registers: ['pmo', 'inbox', 'approvals', 'workload', 'capacity', 'pmo_allocation', 'assignment_hub'],
   site_register: ['portfolios', 'daily_plan', 'dismantle'],
   connect: ['messages', 'mail'],

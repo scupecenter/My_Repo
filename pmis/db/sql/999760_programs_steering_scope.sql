@@ -13,15 +13,31 @@
 -- since 9690, and every door below checks for the 999770 tables at call
 -- time and refuses with object_not_in_prerequisite_state until part 1 is
 -- merged. No second committee and no new committee table: program
--- conflicts escalate into the ONE existing steering committee (12340).
+-- conflicts escalate into the ONE existing steering committee (12340),
+-- on a global committee or the committee of the programme's own
+-- Portfolio, never a committee scoped to another portfolio/project/party.
+-- The steering column is programme_id (item 32), the same internal name
+-- as pmo_programme_projects.programme_id; Programs/البرامج is display only.
 SELECT set_config('app.region_ids', '*', true);
 DO $$
 BEGIN
   IF to_regclass('public.steering_submissions') IS NOT NULL THEN
     ALTER TABLE public.steering_submissions
       ADD COLUMN IF NOT EXISTS scope_type text;
+    -- An earlier unmerged draft of this carrier named the column
+    -- program_id; rename it in place so a database that applied that
+    -- draft converges on programme_id without losing stamped rows.
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'steering_submissions'
+          AND column_name = 'program_id')
+       AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'steering_submissions'
+          AND column_name = 'programme_id') THEN
+      ALTER TABLE public.steering_submissions
+        RENAME COLUMN program_id TO programme_id;
+    END IF;
     ALTER TABLE public.steering_submissions
-      ADD COLUMN IF NOT EXISTS program_id uuid;
+      ADD COLUMN IF NOT EXISTS programme_id uuid;
     IF NOT EXISTS (SELECT 1 FROM pg_constraint
         WHERE conname = 'steering_submissions_scope_type_check'
           AND conrelid = 'public.steering_submissions'::regclass) THEN
@@ -35,23 +51,32 @@ BEGIN
           AND conrelid = 'public.steering_submissions'::regclass) THEN
       ALTER TABLE public.steering_submissions
         ADD CONSTRAINT steering_submissions_program_scope_check
-        CHECK ((scope_type = 'program') = (program_id IS NOT NULL));
+        CHECK ((scope_type = 'program') = (programme_id IS NOT NULL));
     END IF;
-    CREATE INDEX IF NOT EXISTS steering_submissions_program
-      ON public.steering_submissions (program_id, stage, due_at)
-      WHERE program_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS steering_submissions_programme
+      ON public.steering_submissions (programme_id, stage, due_at)
+      WHERE programme_id IS NOT NULL;
     -- Real FK to the one program model. pmo_programmes exists since 9690,
     -- so the key is unconditional here, never conditional on a parallel
-    -- programs table. Deleting a program clears the scope, never the
-    -- steering record.
+    -- programs table. ON DELETE RESTRICT: a programme with steering
+    -- history cannot be deleted out from under its submissions (SET NULL
+    -- would also violate the scope check above); closing a programme is
+    -- the governed path, and the steering record is never orphaned.
+    IF EXISTS (SELECT 1 FROM pg_constraint
+        WHERE conname = 'steering_submissions_program_fk'
+          AND conrelid = 'public.steering_submissions'::regclass
+          AND confdeltype <> 'r') THEN
+      ALTER TABLE public.steering_submissions
+        DROP CONSTRAINT steering_submissions_program_fk;
+    END IF;
     IF to_regclass('public.pmo_programmes') IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM pg_constraint
         WHERE conname = 'steering_submissions_program_fk'
           AND conrelid = 'public.steering_submissions'::regclass) THEN
       ALTER TABLE public.steering_submissions
         ADD CONSTRAINT steering_submissions_program_fk
-        FOREIGN KEY (program_id) REFERENCES public.pmo_programmes (id)
-        ON DELETE SET NULL;
+        FOREIGN KEY (programme_id) REFERENCES public.pmo_programmes (id)
+        ON DELETE RESTRICT;
     END IF;
     -- FORCE RLS stays exactly as 12340 set it; re-assert, never weaken.
     ALTER TABLE public.steering_submissions ENABLE ROW LEVEL SECURITY;
@@ -109,10 +134,15 @@ BEGIN
     INTO programmes
     FROM public.pmo_programmes p
    WHERE public.pmo_programme_can_view(p_user, p.id);
+  -- Linked project identity rides along: a programme manager who is not
+  -- a project member still sees their programme's projects listed (the
+  -- figures stay caller-scoped through the dashboard engine).
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'programme_id', pp.programme_id, 'project_id', pp.project_id)), '[]'::jsonb)
+      'programme_id', pp.programme_id, 'project_id', pp.project_id,
+      'code', pr.code, 'name_en', pr.name_en, 'name_ar', pr.name_ar)), '[]'::jsonb)
     INTO links
     FROM public.pmo_programme_projects pp
+    LEFT JOIN public.projects pr ON pr.id = pp.project_id
    WHERE public.pmo_programme_can_view(p_user, pp.programme_id);
   SELECT coalesce(jsonb_agg(pp.project_id), '[]'::jsonb)
     INTO hidden
@@ -125,69 +155,24 @@ BEGIN
 END $$;
 
 -- Escalate a program conflict through the existing steering_submit door,
--- then stamp scope_type='program' + program_id on the submission it made.
--- The advisory lock serializes same-actor escalations so the stamp can
--- never land on another submission.
+-- then stamp scope_type='program' + programme_id on the submission it made.
+-- The submission is identified by a one-time nonce carried in the body
+-- steering_submit audits, never by title/presenter guessing, so a direct
+-- submission by the same actor can never be stamped by mistake. The
+-- committee must be global or scoped to the programme's own Portfolio;
+-- portfolio_id is taken from the programme, never from the caller, and
+-- project/site/party steering fields are stripped: this is program scope.
 CREATE OR REPLACE FUNCTION public.program_steering_escalate(
   p_program uuid, p_body jsonb, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
 DECLARE
   a uuid := public.app_actor();
+  pf uuid;
+  cid uuid;
+  nonce text := gen_random_uuid()::text;
   result jsonb;
   sid uuid;
-BEGIN
-  IF a IS NULL THEN
-    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  IF to_regclass('public.pmo_programmes') IS NULL
-     OR to_regclass('public.pmo_programme_assignments') IS NULL THEN
-    RAISE EXCEPTION 'programs core (part 1, migration 999770) is not merged yet'
-      USING ERRCODE = 'object_not_in_prerequisite_state';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.pmo_programmes WHERE id = p_program) THEN
-    RAISE EXCEPTION 'not found' USING ERRCODE = 'no_data_found';
-  END IF;
-  IF public.program_scoped_role(a, p_program)
-       NOT IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR', 'PROGRAM_SPONSOR') THEN
-    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM pg_advisory_xact_lock(hashtext('program_steering_escalate:' || a::text));
-  result := public.steering_submit(
-    (p_body - 'scope_type' - 'program_id' - 'authority'), p_reason);
-  SELECT id INTO sid FROM public.steering_submissions
-   WHERE presenter_id = a AND scope_type IS NULL AND program_id IS NULL
-     AND title = p_body ->> 'title'
-   ORDER BY created_at DESC, id DESC LIMIT 1;
-  IF sid IS NULL THEN
-    RAISE EXCEPTION 'steering submission was not created'
-      USING ERRCODE = 'object_not_in_prerequisite_state';
-  END IF;
-  UPDATE public.steering_submissions
-     SET scope_type = 'program', program_id = p_program, updated_at = now()
-   WHERE id = sid;
-  IF to_regclass('public.audit_log') IS NOT NULL THEN
-    INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-    VALUES ('program_steering_escalate', 'steering_submission', sid::text,
-      jsonb_build_object('scope_type', 'program', 'program_id', p_program,
-        'authority', p_body -> 'authority'),
-      btrim(p_reason));
-  END IF;
-  RETURN jsonb_build_object(
-    'submission_id', sid, 'scope_type', 'program', 'program_id', p_program,
-    'steering', result);
-END $$;
-
--- Unlink a project from its program: deletes the pmo_programme_projects
--- link row only. Project data, the registers, Site Hub rows and history
--- are untouched; project_id never changes.
-CREATE OR REPLACE FUNCTION public.program_project_unlink(
-  p_program uuid, p_project uuid, p_reason text) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
-DECLARE
-  a uuid := public.app_actor();
-  changed integer;
 BEGIN
   IF a IS NULL THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
@@ -195,32 +180,64 @@ BEGIN
   IF btrim(coalesce(p_reason, '')) = '' THEN
     RAISE EXCEPTION 'reason is required' USING ERRCODE = 'check_violation';
   END IF;
-  IF to_regclass('public.pmo_programme_assignments') IS NULL
-     OR to_regclass('public.pmo_programme_projects') IS NULL THEN
+  IF to_regclass('public.pmo_programmes') IS NULL
+     OR to_regclass('public.pmo_programme_assignments') IS NULL THEN
     RAISE EXCEPTION 'programs core (part 1, migration 999770) is not merged yet'
       USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT portfolio_id INTO pf FROM public.pmo_programmes WHERE id = p_program;
+  IF pf IS NULL THEN
+    RAISE EXCEPTION 'not found' USING ERRCODE = 'no_data_found';
   END IF;
   IF public.program_scoped_role(a, p_program)
        NOT IN ('PROGRAM_MANAGER', 'PROGRAM_DIRECTOR', 'PROGRAM_SPONSOR') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  DELETE FROM public.pmo_programme_projects
-   WHERE programme_id = p_program AND project_id = p_project;
-  GET DIAGNOSTICS changed = ROW_COUNT;
-  IF changed = 0 THEN
-    RAISE EXCEPTION 'project is not in this program'
-      USING ERRCODE = 'no_data_found';
+  cid := nullif(p_body ->> 'committee_id', '')::uuid;
+  IF cid IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.steering_committees c
+       WHERE c.id = cid AND c.enabled
+         AND (c.scope_kind = 'global'
+              OR (c.scope_kind = 'portfolio' AND c.portfolio_id = pf))) THEN
+    RAISE EXCEPTION 'committee is not global or scoped to this programme portfolio'
+      USING ERRCODE = 'check_violation';
   END IF;
-  IF to_regclass('public.audit_log') IS NOT NULL THEN
-    INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-    VALUES ('program_project_unlink', 'project', p_project::text,
-      jsonb_build_object('program_id', NULL, 'previous_program_id', p_program,
-        'data_preserved', true),
-      btrim(p_reason));
+  result := public.steering_submit(
+    (p_body - 'scope_type' - 'program_id' - 'programme_id' - 'authority'
+            - 'portfolio_id' - 'project_id' - 'project_code'
+            - 'site_id' - 'party_key' - 'program_escalation_nonce')
+      || jsonb_build_object('portfolio_id', pf,
+                            'program_escalation_nonce', nonce),
+    p_reason);
+  SELECT entity_id::uuid INTO sid FROM public.audit_log
+   WHERE action = 'steering_submit'
+     AND after ->> 'program_escalation_nonce' = nonce
+   ORDER BY created_at DESC LIMIT 1;
+  IF sid IS NULL THEN
+    RAISE EXCEPTION 'steering submission was not created'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  RETURN jsonb_build_object('project_id', p_project, 'program_id', NULL,
-    'previous_program_id', p_program, 'data_preserved', true);
+  UPDATE public.steering_submissions
+     SET scope_type = 'program', programme_id = p_program, updated_at = now()
+   WHERE id = sid AND scope_type IS NULL AND programme_id IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'steering submission was not stamped'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  PERFORM public.log_audit_write('program_steering_escalate',
+    'steering_submission', sid::text, '{}'::jsonb,
+    jsonb_build_object('scope_type', 'program', 'programme_id', p_program,
+      'portfolio_id', pf, 'authority', p_body -> 'authority'),
+    btrim(p_reason));
+  RETURN jsonb_build_object(
+    'submission_id', sid, 'scope_type', 'program', 'programme_id', p_program,
+    'program_id', p_program, 'portfolio_id', pf, 'steering', result);
 END $$;
+
+-- Unlinking is NOT re-implemented here: the part 1 core door
+-- pmo_programme_project_remove (999770) deletes the
+-- pmo_programme_projects link row only, with the scoped write gate and
+-- audit. This carrier's API calls that one door; no parallel unlink.
 
 -- Doors are closed: PUBLIC execute revoked, definer owner, app role only.
 DO $$
@@ -229,8 +246,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
       'program_scoped_role(uuid,uuid)',
       'program_dashboard_scope_json(uuid)',
-      'program_steering_escalate(uuid,jsonb,text)',
-      'program_project_unlink(uuid,uuid,text)'] LOOP
+      'program_steering_escalate(uuid,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -242,7 +258,8 @@ BEGIN
     INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
     SELECT 'programs_steering_scope_applied', 'workflow', NULL,
       jsonb_build_object('migration', 999760, 'scope_type', 'program',
-        'model', 'pmo_programmes', 'fk', 'steering_submissions_program_fk'),
+        'model', 'pmo_programmes', 'fk', 'steering_submissions_program_fk',
+        'column', 'programme_id'),
       'Programs part 2 steering scope on pmo_programmes (migration 999760).'
     WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
                        WHERE action = 'programs_steering_scope_applied');

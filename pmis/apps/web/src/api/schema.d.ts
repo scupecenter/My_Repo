@@ -76791,18 +76791,20 @@ export interface components {
                 capex_actual: number;
                 opex_planned: number;
                 opex_actual: number;
+                unclassified_planned: number;
+                unclassified_actual: number;
                 planned: number;
                 actual: number;
                 variance: number;
             };
-            risks_open: number;
-            issues_open: number;
+            risks_open: number | null;
+            issues_open: number | null;
             acceptance: {
-                pac_done: number;
-                pac_total: number;
-                dlp_open: number;
-                fac_done: number;
-                fac_total: number;
+                pac_done: number | null;
+                pac_total: number | null;
+                dlp_open: number | null;
+                fac_done: number | null;
+                fac_total: number | null;
             };
             om_readiness: {
                 sites_ready: number;
@@ -76813,6 +76815,8 @@ export interface components {
                 planned: number;
                 realized: number;
                 realization_pct: number | null;
+                benefit_count?: number;
+                basis?: string;
             };
         };
         /** @description Programs part 2 leadership portfolio; totals count each project once. */
@@ -76832,6 +76836,9 @@ export interface components {
             standalone_rollup: components["schemas"]["ProgramRollup"];
             totals: components["schemas"]["ProgramRollup"];
             counted_project_ids: string[];
+            sources?: {
+                [key: string]: unknown;
+            };
         };
         /** @description Programs part 2 one-program dashboard rollup. */
         ProgramDashboard: {
@@ -76842,6 +76849,12 @@ export interface components {
                 [key: string]: unknown;
             }[];
             rollup: components["schemas"]["ProgramRollup"];
+            sources?: {
+                [key: string]: unknown;
+            };
+            platform?: {
+                [key: string]: unknown;
+            };
         };
         /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
         PortfolioRollup: {

@@ -43301,7 +43301,10 @@ paths:
         figures rolled up per program; portfolio totals are rolled from the
         deduplicated project list, so no project is counted twice. A project of
         a program the caller cannot see is excluded entirely. 404 not_found
-        until the Programs core (part 1, #4487 pmo_programmes) is merged.
+        until the Programs core (part 1, #4487 pmo_programmes) is merged and an
+        admin enables programmes.enabled + programmes.rollup_enabled. Figures
+        are caller-scoped; sources are named in the answer, acceptance/O&M
+        readiness are null until the O&M custody carriers land.
       responses:
         '200':
           description: Programs, standalone projects and single-count totals.
@@ -43344,7 +43347,7 @@ paths:
       description: |
         Notifications, Report Center, export, rules, automation, search, audit,
         documents, integrations, Connect and AI/Ask run on the same central
-        engines scoped by program_id under FORCE RLS; zero parallel copies.
+        engines scoped by programme_id (real project_ids from the part 1 core scope door) under FORCE RLS; zero parallel copies.
         AI/Ask can_execute is hard false with mandatory HITL.
       responses:
         '200':
@@ -43365,8 +43368,10 @@ paths:
       description: |
         Cross-project, resource, budget and benefits-risk conflicts enter the
         existing steering_* tables (12340) with scope_type program and
-        program_id; the authority matrix (12705) decides PMO inside tolerance
-        versus steering committee. No second committee, no new committee table.
+        programme_id (item 32 FK to pmo_programmes); the committee must be global
+        or scoped to the programme's own Portfolio, and the authority matrix
+        (12705) decides PMO inside tolerance versus steering committee. No
+        second committee, no new committee table.
         PROGRAM_COORDINATOR cannot escalate.
       requestBody:
         required: true
@@ -43386,7 +43391,7 @@ paths:
     post:
       tags: [dashboard]
       operationId: unlinkProgramProject
-      summary: Unlink a project from a program - clears program_id only (Programs part 2)
+      summary: Unlink a project from a program - deletes the link row only (Programs part 2)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: projectId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -96427,26 +96432,28 @@ components:
         spi: { type: [number, 'null'] }
         budget:
           type: object
-          required: [capex_planned, capex_actual, opex_planned, opex_actual, planned, actual, variance]
+          required: [capex_planned, capex_actual, opex_planned, opex_actual, unclassified_planned, unclassified_actual, planned, actual, variance]
           properties:
             capex_planned: { type: number }
             capex_actual: { type: number }
             opex_planned: { type: number }
             opex_actual: { type: number }
+            unclassified_planned: { type: number }
+            unclassified_actual: { type: number }
             planned: { type: number }
             actual: { type: number }
             variance: { type: number }
-        risks_open: { type: integer }
-        issues_open: { type: integer }
+        risks_open: { type: [integer, 'null'] }
+        issues_open: { type: [integer, 'null'] }
         acceptance:
           type: object
           required: [pac_done, pac_total, dlp_open, fac_done, fac_total]
           properties:
-            pac_done: { type: integer }
-            pac_total: { type: integer }
-            dlp_open: { type: integer }
-            fac_done: { type: integer }
-            fac_total: { type: integer }
+            pac_done: { type: [integer, 'null'] }
+            pac_total: { type: [integer, 'null'] }
+            dlp_open: { type: [integer, 'null'] }
+            fac_done: { type: [integer, 'null'] }
+            fac_total: { type: [integer, 'null'] }
         om_readiness:
           type: [object, 'null']
           required: [sites_ready, sites_total, pct]
@@ -96461,6 +96468,8 @@ components:
             planned: { type: number }
             realized: { type: number }
             realization_pct: { type: [number, 'null'] }
+            benefit_count: { type: integer }
+            basis: { type: string }
     ProgramsPortfolio:
       description: 'Programs part 2 leadership portfolio; totals count each project once.'
       type: object
@@ -96479,6 +96488,7 @@ components:
         standalone_rollup: { $ref: '#/components/schemas/ProgramRollup' }
         totals: { $ref: '#/components/schemas/ProgramRollup' }
         counted_project_ids: { type: array, items: { type: string, format: uuid } }
+        sources: { type: object, additionalProperties: true }
     ProgramDashboard:
       description: 'Programs part 2 one-program dashboard rollup.'
       type: object
@@ -96487,6 +96497,8 @@ components:
         program: { type: object, additionalProperties: true }
         projects: { type: array, items: { type: object, additionalProperties: true } }
         rollup: { $ref: '#/components/schemas/ProgramRollup' }
+        sources: { type: object, additionalProperties: true }
+        platform: { type: object, additionalProperties: true }
     PortfolioRollup:
       description: '0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller''s dashboard regions.'
       type: object
