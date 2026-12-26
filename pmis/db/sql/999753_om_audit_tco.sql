@@ -71,12 +71,20 @@ BEGIN
   RAISE EXCEPTION 'om audit pack: % rows are evidence; revoke, do not delete', TG_TABLE_NAME
     USING ERRCODE = 'restrict_violation';
 END $$;
-DROP TRIGGER IF EXISTS om_audit_packs_no_delete ON public.om_audit_packs;
-CREATE TRIGGER om_audit_packs_no_delete BEFORE DELETE ON public.om_audit_packs
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_audit_packs_no_delete'
+                   AND tgrelid = 'public.om_audit_packs'::regclass) THEN
+    CREATE TRIGGER om_audit_packs_no_delete BEFORE DELETE ON public.om_audit_packs
   FOR EACH ROW EXECUTE FUNCTION public.om_audit_no_delete();
-DROP TRIGGER IF EXISTS om_audit_downloads_no_delete ON public.om_audit_pack_downloads;
-CREATE TRIGGER om_audit_downloads_no_delete BEFORE DELETE ON public.om_audit_pack_downloads
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_audit_downloads_no_delete'
+                   AND tgrelid = 'public.om_audit_pack_downloads'::regclass) THEN
+    CREATE TRIGGER om_audit_downloads_no_delete BEFORE DELETE ON public.om_audit_pack_downloads
   FOR EACH ROW EXECUTE FUNCTION public.om_audit_no_delete();
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.om_audit_settings(p_key text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
