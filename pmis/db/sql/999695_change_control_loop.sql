@@ -84,6 +84,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS pmo_change_requests_register_record_idx
   ON public.pmo_change_requests (register_record_id) WHERE register_record_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS pmo_change_requests_steering_idx
   ON public.pmo_change_requests (steering_submission_id) WHERE steering_submission_id IS NOT NULL;
+-- Folded from #4447: if the column pre-existed without its foreign key
+-- (ADD COLUMN IF NOT EXISTS then adds no constraint), add it by name.
+DO $$ BEGIN
+  IF to_regclass('public.steering_submissions') IS NOT NULL
+     AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint c
+        WHERE c.conrelid = 'public.pmo_change_requests'::regclass AND c.contype = 'f'
+          AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute
+                                 WHERE attrelid = c.conrelid AND attname = 'steering_submission_id')]) THEN
+    ALTER TABLE public.pmo_change_requests ADD CONSTRAINT pmo_change_requests_steering_fk
+      FOREIGN KEY (steering_submission_id) REFERENCES public.steering_submissions (id) ON DELETE SET NULL;
+  END IF;
+END $$;
 ALTER TABLE public.pmo_change_requests
   ADD COLUMN IF NOT EXISTS amount numeric CHECK (amount IS NULL OR amount >= 0),
   ADD COLUMN IF NOT EXISTS currency text CHECK (currency IS NULL OR currency ~ '^[A-Z]{3}$'),
@@ -1078,8 +1091,8 @@ BEGIN
     END IF;
   END IF;
   IF p_id IS NULL THEN
-    IF p_status NOT IN ('draft', 'submitted', 'under_review') THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'A new change starts draft, submitted or under_review; approved, rejected and implemented are reached only through a CCB decision.'))));
+    IF p_status NOT IN ('draft', 'submitted') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'A new change starts draft or submitted; approval is a CCB/steering decision, never a save.'))));
     END IF;
     code := 'PCC-' || lpad(nextval('public.pmo_change_request_seq')::text, 4, '0');
     INSERT INTO public.pmo_change_requests (code, board_id, portfolio_id, project_id, programme_id, gate_code, baseline_version_id, title, kind, description, impact_jsonb, status, requested_by, amount, currency, schedule_delta_days)
@@ -1090,17 +1103,16 @@ BEGIN
     SELECT * INTO t FROM public.pmo_change_requests WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     IF p_version IS NOT NULL AND p_version <> t.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
-    IF p_status IS DISTINCT FROM t.status THEN
-      IF t.status IN ('approved', 'rejected', 'implemented') AND p_status <> 'implemented' THEN
-        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'A decided change cannot be moved back by saving it.'))));
-      END IF;
-      IF p_status IN ('approved', 'rejected') THEN
-        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'Approved and rejected are reached only through a CCB decision.'))));
-      END IF;
-      IF p_status = 'implemented' AND (t.status <> 'approved' OR NOT EXISTS (
-          SELECT 1 FROM public.pmo_change_decisions d WHERE d.change_id = p_id AND d.decision = 'approve')) THEN
-        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'Only an approved change with an approve decision can be implemented.'))));
-      END IF;
+    IF NOT ((t.status = 'draft' AND p_status IN ('draft', 'submitted', 'withdrawn'))
+         OR (t.status = 'submitted' AND p_status IN ('submitted', 'under_review', 'withdrawn'))
+         OR (t.status = 'under_review' AND p_status IN ('under_review', 'withdrawn'))
+         OR (t.status = 'approved' AND p_status IN ('approved', 'implemented'))
+         OR (t.status IN ('rejected', 'withdrawn', 'implemented') AND p_status = t.status)) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'This status move is not allowed here; approval/rejection is a CCB/steering decision.'))));
+    END IF;
+    IF p_status = 'implemented' AND t.status = 'approved' AND NOT EXISTS (
+        SELECT 1 FROM public.pmo_change_decisions d WHERE d.change_id = p_id AND d.decision = 'approve') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'Only an approved change with an approve decision can be implemented.'))));
     END IF;
     IF t.status <> 'draft' AND (p_board_id IS DISTINCT FROM t.board_id
         OR p_portfolio_id IS DISTINCT FROM t.portfolio_id
@@ -1140,14 +1152,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.pmo_ccb_members m
                   WHERE m.board_id = c.board_id AND m.user_id = public.app_actor()
                     AND m.role IN ('chair', 'member')) THEN
-    RAISE EXCEPTION 'only a chair or member of this change control board decides its changes'
-      USING ERRCODE = 'insufficient_privilege';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'Only a chair/member of this change control board may decide; admin.settings alone is not a CCB seat.'));
   END IF;
   IF p_decision IS NULL OR p_decision NOT IN ('approve', 'reject', 'hold', 'kill') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/decision', 'invalid', 'approve, reject, hold or kill.'))));
   END IF;
-  IF c.status NOT IN ('draft', 'submitted', 'under_review') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'Only an open change can be decided.'))));
+  IF c.status NOT IN ('submitted', 'under_review') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'Only a submitted change can be decided.'))));
   END IF;
   calc := public.pmo_change_authority_eval(p_change);
   UPDATE public.pmo_change_requests SET authority_route = calc ->> 'route', authority_calc = calc WHERE id = p_change;
@@ -1204,8 +1216,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.pmo_ccb_members m
                   WHERE m.board_id = c.board_id AND m.user_id = public.app_actor()
                     AND m.role IN ('chair', 'member')) THEN
-    RAISE EXCEPTION 'only a chair or member of this change control board enforces its decisions'
-      USING ERRCODE = 'insufficient_privilege';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'Only a chair/member of this change control board may enforce its decision.'));
   END IF;
   IF c.project_id IS DISTINCT FROM p_project
      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(c.impact_jsonb, '[]'::jsonb)) x
@@ -1261,8 +1273,8 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.pmo_ccb_members m
                   WHERE m.board_id = c.board_id AND m.user_id = public.app_actor()
                     AND m.role IN ('chair', 'member')) THEN
-    RAISE EXCEPTION 'only a chair or member of this change control board re-freezes its baseline'
-      USING ERRCODE = 'insufficient_privilege';
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'Only a chair/member of this change control board may re-freeze its baseline.'));
   END IF;
   IF c.status <> 'approved' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/status', 'invalid', 'Only an approved change re-freezes the baseline.'))));
@@ -1317,10 +1329,14 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   sc public.what_if_scenarios%ROWTYPE; c public.pmo_change_requests%ROWTYPE;
-  v_outcome text; sub_proj uuid; sub_site uuid; sub_linked boolean := false;
+  v_outcome text; v_status text; sub_proj uuid; sub_site uuid; sub_linked boolean := false;
+  scen_project uuid;
 BEGIN
   IF p_scenario IS NOT NULL THEN
     SELECT * INTO sc FROM public.what_if_scenarios WHERE id = p_scenario;
+    -- Folded from #4447: a site-only scenario belongs to the site's project.
+    scen_project := coalesce(sc.project_id,
+      (SELECT project_id FROM public.sites WHERE id = sc.site_id));
   END IF;
   IF p_change IS NOT NULL THEN
     IF to_regclass('public.pmo_change_requests') IS NULL THEN
@@ -1333,9 +1349,9 @@ BEGIN
         'detail', 'The linked change_control request is not approved.'));
     END IF;
     IF p_scenario IS NOT NULL AND NOT (
-         (sc.project_id IS NOT NULL AND c.project_id = sc.project_id)
+         (scen_project IS NOT NULL AND c.project_id = scen_project)
          OR EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(c.impact_jsonb, '[]'::jsonb)) x
-                     WHERE (sc.project_id IS NOT NULL AND x ->> 'project_id' = sc.project_id::text)
+                     WHERE (scen_project IS NOT NULL AND x ->> 'project_id' = scen_project::text)
                         OR x ->> 'site_id' = sc.site_id::text)
          OR EXISTS (SELECT 1 FROM public.register_records r
                      WHERE r.id = c.register_record_id AND r.site_id = sc.site_id)) THEN
@@ -1348,19 +1364,20 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object(
         'detail', 'steering_decisions is not installed.'));
     END IF;
-    SELECT d.outcome, s.project_id, s.site_id,
+    SELECT d.outcome, d.status, s.project_id, s.site_id,
            (p_change IS NOT NULL AND (s.change_id = p_change
              OR s.register_record_id = c.register_record_id))
-      INTO v_outcome, sub_proj, sub_site, sub_linked
+      INTO v_outcome, v_status, sub_proj, sub_site, sub_linked
       FROM public.steering_decisions d
       JOIN public.steering_submissions s ON s.id = d.submission_id
      WHERE d.id = p_steering;
-    IF v_outcome IS NULL OR v_outcome NOT IN ('approved', 'approved_with_conditions') THEN
+    IF v_outcome IS NULL OR v_status IS DISTINCT FROM 'active'
+       OR v_outcome NOT IN ('approved', 'approved_with_conditions') THEN
       PERFORM public.wf_err('conflict', jsonb_build_object(
         'detail', 'The linked steering_decisions record is not an approval.'));
     END IF;
     IF p_scenario IS NOT NULL AND NOT (
-         (sc.project_id IS NOT NULL AND sub_proj = sc.project_id)
+         (scen_project IS NOT NULL AND sub_proj = scen_project)
          OR sub_site = sc.site_id OR coalesce(sub_linked, false)) THEN
       PERFORM public.wf_err('conflict', jsonb_build_object(
         'detail', 'The linked steering decision does not belong to this scenario project or site.'));

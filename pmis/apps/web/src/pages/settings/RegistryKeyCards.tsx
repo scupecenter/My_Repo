@@ -1,7 +1,10 @@
+import { QrCode } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQrLabelsSettings, useSaveQrLabelsSettings, type QrEntityType, type QrLabelSize, type QrLabelsView } from '@/api/qrLabels';
 import { useSaveSettingValue, useSettingsRegistry, type SettingsRegistryItem } from '@/api/settingsRegistry';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -206,6 +209,26 @@ export function MasterOrderStatusCard() {
   );
 }
 
+/** Shared draft controls of the bool/int registry cards (document_engine, contractors_portal). */
+function boolIntControls(args: {
+  v: Record<string, boolean | number>;
+  ints: { key: string; min: number; max: number }[];
+  setDraft: (next: Record<string, boolean | number> | null) => void;
+  save: ReturnType<typeof useSaveSettingValue>;
+  item: SettingsRegistryItem;
+  onSaved: () => void;
+}) {
+  const bad = args.ints.some((i) => {
+    const n = args.v[i.key] as number;
+    return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
+  });
+  const set = (k: string, val: boolean | number) => args.setDraft({ ...args.v, [k]: val });
+  const submit = (reason: string, done: (ok: boolean) => void) =>
+    args.save.mutate({ key: args.item.key, scope: 'global', value: args.v, reason, version: args.item.value_version },
+      { onSuccess: () => { args.onSaved(); args.setDraft(null); done(true); }, onError: () => done(false) });
+  return { bad, set, submit };
+}
+
 const DE_BOOLS = [
   'enabled', 'template_generation', 'import_enabled', 'master_import_enabled', 'export_enabled',
   'scheduled_exports_enabled', 'unattended_schedules', 'require_preview_before_apply', 'require_approval',
@@ -241,14 +264,7 @@ export function DocumentEngineSettingsCard() {
       {(it) => {
         const cur = { ...(it.default as DocumentEngineValue), ...((it.current_value ?? {}) as DocumentEngineValue) };
         const v: DocumentEngineValue = draft ?? cur;
-        const bad = DE_INTS.some((i) => {
-          const n = v[i.key] as number;
-          return typeof n !== 'number' || !Number.isInteger(n) || n < i.min || n > i.max;
-        });
-        const set = (k: string, val: boolean | number) => setDraft({ ...v, [k]: val });
-        const submit = (reason: string, done: (ok: boolean) => void) =>
-          save.mutate({ key: it.key, scope: 'global', value: v, reason, version: it.value_version },
-            { onSuccess: () => { toast(t('settings.audited')); setDraft(null); done(true); }, onError: () => done(false) });
+        const { bad, set, submit } = boolIntControls({ v, ints: DE_INTS, setDraft, save, item: it, onSaved: () => toast(t('settings.audited')) });
         return (
           <>
             <div className="flex flex-wrap gap-4">
@@ -290,5 +306,173 @@ export function DocumentEngineSettingsCard() {
         );
       }}
     </CardShell>
+  );
+}
+
+const CP_BOOLS = [
+  'enabled', 'tasks_enabled', 'date_proposals_enabled', 'documents_enabled', 'related_enabled',
+  'offline_enabled', 'signed_links_enabled', 'notify_enabled', 'require_gps_for_photos',
+  'ipc_enabled', 'rfi_enabled', 'submittal_enabled',
+] as const;
+const CP_INTS: { key: string; min: number; max: number }[] = [
+  { key: 'signed_link_ttl_minutes', min: 1, max: 1440 },
+  { key: 'max_tasks', min: 1, max: 2000 },
+];
+const CP_DEFAULTS: Record<string, boolean | number> = {
+  enabled: false, tasks_enabled: false, date_proposals_enabled: false, documents_enabled: false,
+  related_enabled: false, offline_enabled: false, signed_links_enabled: false, notify_enabled: false,
+  require_gps_for_photos: false, ipc_enabled: false, rfi_enabled: false, submittal_enabled: false,
+  signed_link_ttl_minutes: 15, max_tasks: 500,
+};
+
+/**
+ * contractors_portal (12730): the complete switches of the contractors/vendors
+ * portal workspace. Everything is OFF until a System Admin activates the
+ * portal and each feature here; IPC/RFI/submittal stay off until their
+ * registers exist (IPC is a separate later carrier).
+ */
+export function ContractorsPortalSettingsCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('contractors_portal');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<Record<string, boolean | number> | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="page-contractors-portal-settings" title={t('contractor_portal.settings_title')} note={t('contractor_portal.settings_note')} q={q} item={item}>
+      {(it) => {
+        const cur = { ...CP_DEFAULTS, ...((it.current_value ?? {}) as Record<string, boolean | number>) };
+        const v: Record<string, boolean | number> = draft ?? cur;
+        const { bad, set, submit } = boolIntControls({ v, ints: CP_INTS, setDraft, save, item: it, onSaved: () => toast(t('settings.audited')) });
+        return (
+          <>
+            <div className="flex flex-wrap gap-4">
+              {CP_BOOLS.map((k) => (
+                <label key={k} className="block text-sm">
+                  <span className="font-semibold">{t(`contractor_portal.set_${k}`)}</span>
+                  <input type="checkbox" className="mt-1 block" data-testid={`contractors-portal-set-${k}`}
+                    checked={v[k] === true} onChange={(e) => set(k, e.target.checked)} />
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-4">
+              {CP_INTS.map((i) => (
+                <label key={i.key} className="block text-sm">
+                  <span className="font-semibold">{t(`contractor_portal.set_${i.key}`)}</span>
+                  <input type="number" dir="ltr" className="input mt-1 block w-32" min={i.min} max={i.max} step={1}
+                    data-testid={`contractors-portal-set-${i.key}`}
+                    value={Number.isFinite(v[i.key] as number) ? (v[i.key] as number) : ''}
+                    onChange={(e) => set(i.key, e.target.value === '' ? Number.NaN : Number(e.target.value))} />
+                </label>
+              ))}
+            </div>
+            {bad && <p role="alert" className="text-xs text-lateInk" data-testid="contractors-portal-settings-invalid">{t('contractor_portal.settings_invalid')}</p>}
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-accent" data-testid="contractors-portal-settings-save"
+                disabled={!draft || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
+              <button type="button" className="btn" data-testid="contractors-portal-settings-discard"
+                disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
+            </div>
+            <UnsavedGuard scope="settings" dirty={!!draft && !bad} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid="contractors-portal-settings" title={t('contractor_portal.settings_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => submit(reason, (ok) => { if (ok) setOpen(false); })}>
+              <p className="text-sm text-mute">{t('contractor_portal.settings_note')}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}
+
+const QR_ENTITIES: QrEntityType[] = ['site', 'warehouse_lot', 'warehouse_serial', 'tools_equipment', 'vehicle', 'as_built', 'deliverables'];
+const QR_SIZES: QrLabelSize[] = ['small', 'medium', 'large', 'thermal_58', 'thermal_80'];
+
+/**
+ * Settings, Registers, QR labels (999685): the switch (off by default), the entity kinds,
+ * the label size, the name on the label and the offline scan cache. Only a System Admin
+ * changes it, with a reason and a step-up, and the change is audited. Price and sensitive
+ * fields are never printed, whatever is chosen here.
+ */
+export function QrLabelsSettingsCard() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useQrLabelsSettings();
+  const save = useSaveQrLabelsSettings();
+  const [draft, setDraft] = useState<QrLabelsView | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="qr-settings-loading" />;
+  const cur = q.data;
+  const v: QrLabelsView = draft ?? {
+    enabled: cur.enabled, entities: cur.entities, label_size: cur.label_size,
+    include_name: cur.include_name, allow_offline_scan_cache: cur.allow_offline_scan_cache,
+  };
+  const dirty = JSON.stringify(v) !== JSON.stringify({
+    enabled: cur.enabled, entities: cur.entities, label_size: cur.label_size,
+    include_name: cur.include_name, allow_offline_scan_cache: cur.allow_offline_scan_cache,
+  });
+  const set = (patch: Partial<QrLabelsView>) => setDraft({ ...v, ...patch });
+  const toggleEntity = (e: QrEntityType, on: boolean) =>
+    set({ entities: on ? [...v.entities, e] : v.entities.filter((x) => x !== e) });
+
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-qr-labels-settings">
+      <UnsavedGuard scope="settings" dirty={dirty} label={t('ui.guard_settings')} />
+      <div>
+        <h2 className="flex items-center gap-2 font-bold"><QrCode size={16} aria-hidden />{t('qr.settings_title')}</h2>
+        <p className="text-sm text-mute">{t('qr.settings_note')}</p>
+      </div>
+      <label className="flex items-start gap-2 text-sm" title={t('qr.enabled_hint')} aria-label={t('qr.enabled')}>
+        <input type="checkbox" className="mt-1" data-testid="qr-enabled" checked={v.enabled} title={t('qr.enabled_hint')}
+          onChange={(e) => set({ enabled: e.target.checked })} />
+        <span>
+          <span className="font-semibold">{t('qr.enabled')}</span>
+          <span className="block text-xs text-mute">{t('qr.enabled_note')}</span>
+        </span>
+      </label>
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-semibold">{t('qr.entities')}</legend>
+        {QR_ENTITIES.map((e) => (
+          <label key={e} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`qr-entity-${e}`} checked={v.entities.includes(e)}
+              onChange={(ev) => toggleEntity(e, ev.target.checked)} />
+            {t(`qr.entity.${e}`)}
+          </label>
+        ))}
+      </fieldset>
+      <label className="block text-sm">
+        <span className="font-semibold">{t('qr.label_size')}</span>
+        <select className="input ms-2" data-testid="qr-label-size" value={v.label_size}
+          onChange={(e) => set({ label_size: e.target.value as QrLabelSize })}>
+          {QR_SIZES.map((s) => <option key={s} value={s}>{t(`qr.size.${s}`)}</option>)}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="qr-include-name" checked={v.include_name}
+          onChange={(e) => set({ include_name: e.target.checked })} />
+        {t('qr.include_name')}
+      </label>
+      <label className="flex items-center gap-2 text-sm" title={t('qr.offline_hint')}>
+        <input type="checkbox" data-testid="qr-offline-cache" checked={v.allow_offline_scan_cache} title={t('qr.offline_hint')}
+          onChange={(e) => set({ allow_offline_scan_cache: e.target.checked })} />
+        {t('qr.allow_offline_scan_cache')}
+      </label>
+      <p className="text-xs text-mute" data-testid="qr-updated">
+        {cur.updated_by && cur.updated_at
+          ? t('seclocks.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') })
+          : t('qr.never')}
+      </p>
+      <button className="btn btn-accent" data-testid="qr-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="qr-dialog" title={t('qr.settings_title')}
+          busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ ...v, version: cur.version, reason }, {
+            onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); },
+          })}>
+          <p className="text-sm text-mute" data-testid="qr-confirm">{t('qr.confirm')}</p>
+        </FormDialog>
+      )}
+    </section>
   );
 }

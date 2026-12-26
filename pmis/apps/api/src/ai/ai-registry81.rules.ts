@@ -12,8 +12,6 @@
  * (the shipped default), so nothing changes until an admin activates it.
  */
 
-export const AI81_SETTINGS_KEY = "ai.registry_citations_eval";
-
 /** Decision 551 posture: read, review and draft only; execution is a human's. */
 export const AI_CAPABILITY_POSTURE = {
   can_read: true,
@@ -22,7 +20,6 @@ export const AI_CAPABILITY_POSTURE = {
   can_execute: false,
   hitl_required: true,
 } as const;
-export type AiCapabilityPosture = typeof AI_CAPABILITY_POSTURE;
 
 type Ai81CitationMode = "reject" | "flag";
 

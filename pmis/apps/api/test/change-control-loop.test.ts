@@ -120,8 +120,12 @@ describe('change_control loop (999695)', () => {
       .toBe(readFileSync(join(root, 'db/sql/999695_change_control_loop.sql'), 'utf8'));
     const ai = readFileSync(join(root, 'apps/api/src/ai/ai-reader.service.ts'), 'utf8');
     // every read/list/count path carries the record module permission
-    expect(ai.match(/app_has_permission/g)?.length).toBe(15);
+    expect(ai.match(/app_has_permission/g)?.length).toBe(16); // 15 record fences + canRead unit gate
     expect(ai).toContain('d.module_key');
+    // folded #4447: canRead also needs the kind's unit view right
+    for (const u of ['task: "sites"', 'document: "library"', 'company: "contractors"', '"warehouse-item": "warehouse"', 'unit_ok']) {
+      expect(ai).toContain(u);
+    }
   });
 
   it('inside tolerance: approval opens a draft baseline, cost/EVM link, risk entry, projection and one Outbox row', async () => {
@@ -236,6 +240,31 @@ describe('change_control loop (999695)', () => {
     const untouched = await db.query(`SELECT status FROM projects WHERE id = $1`, [otherProj]);
     expect(untouched.rows[0].status).toBe('active');
 
+    // folded #4447: save transitions are an allow-list; withdrawn never revives,
+    // a draft is not decided, and enforcement follows the latest decision only
+    const draft = (await asAdmin(admin, () => db.query(
+      `SELECT pmo_change_request_save(NULL, $1, $2, NULL, $3, 'G1', NULL, 'Draft change', 'cost', 'A draft change.', '[]'::jsonb, 'draft', 'test reason', NULL) AS j`,
+      [s.board, s.pf, s.proj]))).rows[0].j;
+    await expect(asAdmin(admin, () => db.query(
+      `SELECT pmo_change_decide($1, 'approve', 'test reason')`, [draft.id])))
+      .rejects.toThrow(/Only a submitted change can be decided/);
+    await expect(asAdmin(admin, () => db.query(
+      `SELECT pmo_change_request_save($1, $2, $3, NULL, $4, 'G1', NULL, 'Draft change', 'cost', 'A draft change.', '[]'::jsonb, 'under_review', 'test reason', NULL)`,
+      [draft.id, s.board, s.pf, s.proj]))).rejects.toThrow(/status move is not allowed/);
+    await asAdmin(admin, () => db.query(
+      `SELECT pmo_change_request_save($1, $2, $3, NULL, $4, 'G1', NULL, 'Draft change', 'cost', 'A draft change.', '[]'::jsonb, 'withdrawn', 'test reason', NULL)`,
+      [draft.id, s.board, s.pf, s.proj]));
+    await expect(asAdmin(admin, () => db.query(
+      `SELECT pmo_change_request_save($1, $2, $3, NULL, $4, 'G1', NULL, 'Draft change', 'cost', 'A draft change.', '[]'::jsonb, 'submitted', 'test reason', NULL)`,
+      [draft.id, s.board, s.pf, s.proj]))).rejects.toThrow(/status move is not allowed/);
+    const held = (await asAdmin(admin, () => db.query(
+      `SELECT pmo_change_request_save(NULL, $1, $2, NULL, $3, 'G1', NULL, 'Held change', 'cost', 'A held change.', '[]'::jsonb, 'submitted', 'test reason', NULL) AS j`,
+      [s.board, s.pf, s.proj]))).rows[0].j;
+    await asAdmin(admin, () => db.query(`SELECT pmo_change_decide($1, 'hold', 'test reason')`, [held.id]));
+    await expect(asAdmin(admin, () => db.query(
+      `SELECT pmo_gate_enforce($1, 'G1', 'kill', $2, 'test reason')`, [s.proj, held.id])))
+      .rejects.toThrow(/latest CCB decision/);
+
     // (c) What-If: an approved change of another project/site cannot open a scenario
     const approvedForeign = (await db.query(
       `INSERT INTO pmo_change_requests (code, board_id, portfolio_id, project_id, title, kind, description, status)
@@ -254,6 +283,28 @@ describe('change_control loop (999695)', () => {
        VALUES ($1, $2, $3, $4, 'Own', 'cost', 'Own approved change.', 'approved') RETURNING id`,
       [`PCC-O${s.t}`, s.board, s.pf, s.proj])).rows[0].id as string;
     await db.query(`SELECT what_if_governance_ok($1, NULL, $2)`, [approvedOwn, scenario]);
+
+    // folded #4447: a site-only scenario belongs to the site's project
+    const siteOnly = (await db.query(
+      `INSERT INTO what_if_scenarios (site_id, project_id, region_id, name, status)
+       VALUES ($1, NULL, 5, 'Site-only scenario', 'draft') RETURNING id`, [site.id])).rows[0].id as string;
+    await db.query(`SELECT what_if_governance_ok($1, NULL, $2)`, [approvedOwn, siteOnly]);
+    await expect(db.query(
+      `SELECT what_if_governance_ok($1, NULL, $2)`, [approvedForeign, siteOnly]))
+      .rejects.toThrow(/does not belong/);
+
+    // folded #4447: an inactive steering decision is not an approval
+    const subId = (await db.query(
+      `INSERT INTO steering_submissions (committee_id, portfolio_id, project_id, kind, title, presenter_id)
+       VALUES ($1, $2, $3, 'change', 'Inactive decision', $4) RETURNING id`,
+      [s.committee, s.pf, s.proj, s.chair])).rows[0].id as string;
+    const decId = (await db.query(
+      `INSERT INTO steering_decisions (submission_id, outcome, status, rationale, evidence_pack_sha256, decision_sha256, signed_by, signed_at)
+       VALUES ($1, 'approved', 'superseded', 'Superseded approval.', repeat('c', 64), repeat('d', 64), $2, now()) RETURNING id`,
+      [subId, s.chair])).rows[0].id as string;
+    await expect(db.query(
+      `SELECT what_if_governance_ok(NULL, $1, $2)`, [decId, scenario]))
+      .rejects.toThrow(/not an approval/);
   });
 
   it('folded #4447: L2 cap binds beside the matrix; resolveChangeAuthority mirrors it', async () => {
@@ -268,6 +319,13 @@ describe('change_control loop (999695)', () => {
     const over = resolveChangeAuthority(matrix, { amount: 900, currency: 'LYD', l2_limit: 500 });
     expect(over.change_route).toBe('steering');
     expect(over.reasons).toContain('amount_over_l2_limit');
+    // folded #4447 assertions: matrix limit, schedule and currency escalate
+    const overMatrix = resolveChangeAuthority(matrix, { amount: 1001, currency: 'LYD', l2_limit: 5000 });
+    expect(overMatrix.change_route).toBe('steering');
+    expect(overMatrix.reasons).toContain('amount_over_tolerance');
+    expect(resolveChangeAuthority(matrix, { schedule_delta_days: 15 }).change_route).toBe('steering');
+    expect(resolveChangeAuthority(matrix, { amount: 1, currency: 'USD' }).reasons)
+      .toContain('currency_mismatch');
 
     // In the database: amount 100 is inside the matrix (1000) but over an
     // L2 cap of 50, so submit escalates to steering.
@@ -311,6 +369,15 @@ describe('change_control loop (999695)', () => {
       'Board, portfolio and project are fixed once the change is submitted',
       'what_if_governance_ok(sc.change_request_id, sc.steering_decision_id, sc.id)',
       "target_register IN ('ncr_capa', 'stakeholder_directory')",
+      // folded #4447 assertions
+      "'cost_delta'", "'evm'", "'schedule_delta_days'", "'risk_items'",
+      "'baseline_draft_id'", 'pmo_evm_status', "automation_emit_event('change_control'",
+      'change_id uuid REFERENCES public.pmo_change_requests',
+      'DROP FUNCTION IF EXISTS public.what_if_governance_ok(uuid, uuid)',
+      'pmo_change_requests_steering_fk', "wf_err('action_forbidden'",
+      'A new change starts draft or submitted',
+      'This status move is not allowed here',
+      'Only a submitted change can be decided',
       "'site_leases', 'om_tickets', 'material_reconciliation'",
     ]) expect(mig).toContain(name);
     // draft-only: no loop supersedes or auto-approves a baseline

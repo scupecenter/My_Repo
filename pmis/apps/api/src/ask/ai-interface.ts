@@ -113,6 +113,37 @@ export async function loadAiInterface(
   }
 }
 
+/**
+ * The one Ask capability gate (band 2) reached through this interface, so no
+ * Ask file imports the AI system directly: the AI governance registry decides
+ * whether this door's layer/capability pair is registered for the
+ * server-resolved internal roles and whether the Ask capability family is
+ * switched on in Settings > AI > governance. governance=null is the
+ * registry-only pre-check (refuse external/unregistered before a settings
+ * read); { raw } is the stored governance object from ai_cfg(). Fail-closed:
+ * without the registry the capability cannot be proven registered or
+ * enabled, so the door refuses. The gate grants no execution:
+ * can_execute=false everywhere (HITL).
+ */
+export async function askCapabilityGateRefusal(
+  door: 'ask' | 'ai-ask' | 'connect-ask',
+  context: { surface?: string | null; filters?: { register_key?: unknown } | null } | null | undefined,
+  roles: readonly string[],
+  governance: { raw: unknown } | null,
+): Promise<string | null> {
+  const spec = '../ai/ai-governance';
+  const mod = (await import(spec).catch(() => null)) as {
+    askCapabilityGateRefusal?: (
+      gov: unknown, door: string, context: unknown, roles: readonly string[],
+    ) => string | null;
+    normalizeGovernance?: (raw: unknown) => unknown;
+  } | null;
+  if (!mod?.askCapabilityGateRefusal || !mod.normalizeGovernance)
+    return 'AI capability registry is unavailable (fail-closed)';
+  return mod.askCapabilityGateRefusal(
+    governance ? mod.normalizeGovernance(governance.raw) : null, door, context, roles);
+}
+
 export interface AskSource {
   entity: string;
   id: string;

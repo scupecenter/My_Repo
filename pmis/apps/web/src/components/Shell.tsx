@@ -13,6 +13,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useKbSettings } from '@/api/knowledgeBase';
 import { ScreenHelp } from './ScreenHelp';
+import { SupportReportButton } from './SupportReportButton';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useMyPresence, usePresenceFeatures, usePresenceHeartbeat, useUnreadTotal } from '@/api/msg';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -57,6 +58,10 @@ import { PEOPLE_TABS } from '@/lib/peopleTabs';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
 import { isDataHubPath, NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';
+import { filterNavForMobile, isHeavyNativeRoute, mobileNavGateOpen } from '@/lib/mobileRole';
+import { useMobileRole } from '@/lib/useMobileRole';
+import { installMobileListeners, registerPush } from '@/lib/mobile';
+import { mobileRoleTabs, MobileHeavyRouteBlocked, MobileKilledNotice } from '@/components/mobile/MobileRoleInterfaces';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useProductNameText } from '@/lib/useProductName';
@@ -214,15 +219,46 @@ function ShellFrame() {
   // the gate fails closed while any read is pending or in error.
   const askOn = useAskGate().visible;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
+  const sideItemsAll = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'knowledge_base' || kbOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
-  const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
+  // Role-aware companion (decision 557): the interface, tabs and start route
+  // resolve automatically from role + permissions + settings; on native the
+  // employee/connect switches and the heavy-route block are enforced here.
+  const mobile = useMobileRole(!!ff?.tab_bar);
+  const sideItems = filterNavForMobile(sideItemsAll, mobile.settings, mobile.native);
+  const barOn = (!!ff?.tab_bar || !!mobile.resolved) && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
+  const mobileLoc = useRef({ pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' });
+  useEffect(() => {
+    mobileLoc.current = { pathname: loc.pathname, startRoute: mobile.resolved?.startRoute ?? '/my-work' };
+  }, [loc.pathname, mobile.resolved?.startRoute]);
+  useEffect(() => {
+    if (!mobile.native) return;
+    let remove: (() => Promise<void>) | undefined;
+    let live = true;
+    void installMobileListeners({
+      onNavigate: (route) => nav(route),
+      location: () => ({
+        pathname: mobileLoc.current.pathname,
+        startRoute: mobileLoc.current.startRoute,
+        canGoBack: window.history.length > 1 && mobileLoc.current.pathname !== mobileLoc.current.startRoute,
+      }),
+      onResume: () => { void qc.invalidateQueries({ queryKey: ['connect-mobile-interface'] }); },
+    }).then((r) => { if (live) remove = r.remove; else void r.remove(); });
+    return () => { live = false; void remove?.(); };
+    // nav and qc are stable, so the listeners still install once per native
+    // surface; the current location is read through the ref at press time.
+  }, [mobile.native, nav, qc]);
+  useEffect(() => {
+    if (mobile.native && mobile.settings?.enabled && !mobile.settings.killSwitch && mobile.pushEnabled) {
+      void registerPush();
+    }
+  }, [mobile.native, mobile.settings?.enabled, mobile.settings?.killSwitch, mobile.pushEnabled]);
   // toasts sit above the bar (Toast.tsx reads this flag)
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn));
+  const paletteItems = filterNavForMobile((paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn) && (n.key !== 'ask' || askOn)), mobile.settings, mobile.native);
   const pending = notes.data?.unread_count ?? 0;
   const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : isDataHubPath(loc.pathname) ? NAV.find((n) => n.key === 'data_hub') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
@@ -279,6 +315,7 @@ function ShellFrame() {
   const switchTheme = () => { const n = theme === 'light' ? 'dark' : 'light'; applyTheme(n); savePref({ theme: n }); };
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
+  // Declared before every early return below so the hook order never changes.
   const tv = loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tv') === '1';
   useEffect(() => {
     if (!tv) return;
@@ -287,6 +324,11 @@ function ShellFrame() {
     window.addEventListener('keydown', esc);
     return () => { window.clearInterval(id); window.removeEventListener('keydown', esc); };
   }, [tv, qc, nav]);
+  // Native kill switch / module off: the app stops here (web is unaffected);
+  // pending offline work is kept, only sign-in, push and sync stop.
+  if (mobile.native && mobile.loaded && mobile.settings && (!mobile.settings.enabled || mobile.settings.killSwitch)) {
+    return <MobileKilledNotice onSignOut={() => logout.mutate(undefined, { onSuccess: () => nav('/login') })} />;
+  }
   if (tv) {
     return (
       <div className="min-h-dvh bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>
@@ -355,8 +397,9 @@ function ShellFrame() {
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
           <ProjectSwitcher />
           <ScreenHelp />
+          <SupportReportButton />
           <QuickCreate me={me.data} allowed={allowed} />
-          {allowed.has('messages') && (
+          {allowed.has('messages') && (!mobile.native || !mobile.settings || mobileNavGateOpen('messages', mobile.settings)) && (
             <Link to="/connect/chat" className="btn relative" data-testid="topbar-connect" aria-label={t('connect.title')} title={t('connect.title')}>
               <MessagesSquare size={16} />
               {unread > 0 && <span data-testid="topbar-connect-badge" aria-label={t('messages.unread_count', { count: unread })} className="absolute -end-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-0.5 text-[10px] text-accentInk">{unread}</span>}
@@ -396,11 +439,11 @@ function ShellFrame() {
         <RouteAnnouncer />
         <AutoHints />
         <PageTitle />
-        <main id="main-content" tabIndex={-1} data-testid="main-content" data-surface={surfaceForPath(loc.pathname)} className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}><AskContextBar /><Outlet context={{ items: sideItems }} /></main>
+        <main id="main-content" tabIndex={-1} data-testid="main-content" data-surface={surfaceForPath(loc.pathname)} className={`p-6 outline-hidden ${barOn ? 'pb-24 md:pb-6' : ''}`}>{mobile.native && isHeavyNativeRoute(loc.pathname) ? <MobileHeavyRouteBlocked startRoute={mobile.resolved?.startRoute ?? '/my-work'} /> : <><AskContextBar /><Outlet context={{ items: sideItems }} /></>}</main>
       </div>
       <NavGadgets />
       {ff?.pull_refresh && <PullToRefresh />}
-      {barOn && <BottomTabBar items={sideItems} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
+      {barOn && <BottomTabBar items={sideItems} tabs={mobile.resolved ? mobileRoleTabs(mobile.resolved.tabs) : undefined} onMore={() => setDrawer(true)} middle={ff.one_hand ? <QuickCreate me={me.data} allowed={allowed} /> : undefined} ask={<AskNavEntry variant="tabbar" />} />}
       <ExportDialog open={exp} onClose={() => setExp(false)} />
       <ShortcutsHelp />
       <RowActions />

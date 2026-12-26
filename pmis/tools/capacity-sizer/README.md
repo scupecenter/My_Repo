@@ -1,6 +1,6 @@
-# Telecom Site Delivery Workspace EPM — Infrastructure Sizing Tool v1.0 (2026-10-26)
+# Telecom Site Delivery Workspace ALM — Infrastructure Sizing Tool v1.0 (2026-10-26)
 
-A standalone, offline calculator that estimates servers (vCPU, RAM, disk), storage growth, backups and restore time for the EPM platform components (PMO governance and PMIS project execution) (nginx, web, API, workers, PostgreSQL 16, Redis, MinIO) on an on-prem Docker Compose server.
+A standalone, offline calculator that estimates servers (vCPU, RAM, disk), storage growth, backups and restore time for the ALM platform components (PMO governance, PMIS delivery, and operations and maintenance) (nginx, web, API, workers, PostgreSQL 16, Redis, MinIO) on an on-prem Docker Compose server.
 
 - **Open:** double-click `index.html` (any modern browser; no installation, no network needed; Cairo font is used when online, system fonts otherwise).
 - Fill the report details, pick a preset or edit the inputs; results update live. The inputs are kept in the page link (`#...`), so copying the link reproduces the sizing.

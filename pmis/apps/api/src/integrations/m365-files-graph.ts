@@ -1,3 +1,4 @@
+const stripTrailingDots = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '.') e -= 1; return s.slice(0, e); };
 /**
  * Microsoft 365 files (migration 99966): SharePoint and OneDrive through Microsoft Graph.
  * Pure helpers only (no Nest, no database): cloud endpoints, OAuth token request bodies,
@@ -414,8 +415,8 @@ export function mapM365Library(raw: Record<string, unknown>, selectedDriveId: st
 
 /** One path segment made safe for SharePoint: no reserved characters, no traversal, bounded. */
 function m365SafeSegment(value: string): string {
-  const clean = value.replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim()
-    .replace(/^\.+/, '').replace(/\.+$/, '').slice(0, 120).trim();
+  const clean = stripTrailingDots(value.replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim()
+    .replace(/^\.+/, '').slice(0, 120).trim());
   return clean || 'unnamed';
 }
 

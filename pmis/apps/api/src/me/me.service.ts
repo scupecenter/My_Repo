@@ -46,6 +46,8 @@ export interface MeDto {
   groups: GroupRef[];
   is_system_admin: boolean;
   effective: EffectiveDto;
+  /** 12730: the contractors/vendors portal binding of this account, or null for staff. Shells route on it automatically (one sign-in, no selector). */
+  external_portal: Record<string, unknown> | null;
 }
 
 class RegionAcc {
@@ -72,12 +74,16 @@ export class MeService {
     const user = await this.repo.find(auth.user.id);
     if (!user) throw new ProblemException(401, 'unauthenticated', {});
     const [assignments, groups] = await Promise.all([this.repo.assignmentsOf(auth.user.id), this.repo.groupsOf(auth.user.id)]);
+    const portal = auth.state.portalMember
+      ? (await this.db.tx.$queryRaw<{ r: Record<string, unknown> | null }[]>(Prisma.sql`SELECT portal_me() AS r`))[0]?.r ?? null
+      : null;
     return {
       user,
       assignments,
       groups,
       is_system_admin: auth.state.isAdmin,
       effective: await this.effective(auth, assignments),
+      external_portal: portal,
     };
   }
 

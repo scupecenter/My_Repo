@@ -24,6 +24,8 @@ export function redact<T>(value: T): T {
 }
 
 const CALENDAR_FEED_SECRET = /(\/calendar-feed\/)[^/\s'"]+/g;
+/** 999686: share-link tokens travel in the path too (/dashboard/shared/<token>, /public/share/<token>). */
+const SHARE_LINK_SECRET = /(\/(?:dashboard\/shared|public\/share)\/)[^/?#\s"']+/g;
 
 /**
  * A request path as it may appear in a log line or a problem body: the query string is dropped (reset
@@ -33,7 +35,7 @@ const CALENDAR_FEED_SECRET = /(\/calendar-feed\/)[^/\s'"]+/g;
  */
 export function redactPathForLog(originalUrl: string | undefined): string {
   const path = (originalUrl ?? '').split('?')[0] ?? '';
-  return path.replace(CALENDAR_FEED_SECRET, `$1${REDACTED}`);
+  return path.replace(CALENDAR_FEED_SECRET, `$1${REDACTED}`).replace(SHARE_LINK_SECRET, `$1${REDACTED}`);
 }
 
 const KEY = "[A-Za-z_]*(?:password|secret|token|api_?key|apikey|authorization|cookie|otp|totp|code|private_?key)[A-Za-z_]*";
@@ -44,11 +46,12 @@ const KV_BARE = new RegExp(`(\\b${KEY}"?\\s*[:=]\\s*)([^\\s,;&"]+)`, 'gi');
 export function redactString(line: string): string {
   return line
     .replace(CALENDAR_FEED_SECRET, `$1${REDACTED}`)
+    .replace(SHARE_LINK_SECRET, `$1${REDACTED}`)
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, REDACTED)
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, `Bearer ${REDACTED}`)
     .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, REDACTED)
     .replace(/\bAKIA[0-9A-Z]{16}\b/g, REDACTED)
-    .replace(/([a-z][a-z0-9+.-]*:\/\/[^:\s/@]+:)([^@\s/]+)(@)/gi, `$1${REDACTED}$3`)
+    .replace(/\b([a-z][a-z0-9+.-]{0,31}:\/\/[^\s/:@]+:)[^\s/@]+(@)/gi, `$1${REDACTED}$2`)
     .replace(KV_QUOTED, (_m, pre, _v, post) => `${pre}${REDACTED}${post}`)
     .replace(KV_BARE, (_m, pre) => `${pre}${REDACTED}`);
 }

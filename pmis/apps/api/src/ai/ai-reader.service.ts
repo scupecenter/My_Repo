@@ -42,6 +42,21 @@ const AI_RECORD_SCOPES: Record<AiRecordKind, string> = {
   "warehouse-item": "warehouse",
 };
 
+/**
+ * The owning unit/module whose view right the caller must also hold
+ * (folded from #4447): an ai_read scope alone never widens past the unit
+ * permission. Register records are dynamic: the unit is the record's own
+ * register_definitions.module_key, checked per record and in list/count
+ * filters below, so canRead has no fixed unit for them.
+ */
+const AI_RECORD_UNITS: Record<AiRecordKind, string | null> = {
+  "register-record": null,
+  task: "sites",
+  document: "library",
+  company: "contractors",
+  "warehouse-item": "warehouse",
+};
+
 export interface AiRecordField {
   code: string;
   value: string | number | boolean | null;
@@ -93,12 +108,14 @@ interface GateRow {
 export class AiReaderService {
   constructor(private readonly db: DbService) {}
 
-  /** Whether the caller holds the kind's ai_read scope (9592), without refusing: the unanchored ask search skips unscoped kinds. */
+  /** Whether the caller holds the kind's ai_read scope (9592) and its unit view right, without refusing: the unanchored ask search skips kinds the caller cannot use. */
   private async canRead(kind: AiRecordKind): Promise<boolean> {
-    const rows = await this.db.tx.$queryRaw<{ scoped: boolean }[]>(
-      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped`,
+    const unit = AI_RECORD_UNITS[kind];
+    const rows = await this.db.tx.$queryRaw<{ scoped: boolean; unit_ok: boolean }[]>(
+      Prisma.sql`SELECT public.ai_can_read(${AI_RECORD_SCOPES[kind]}) AS scoped,
+        (${unit}::text IS NULL OR public.app_has_permission(public.app_actor(), ${unit}, 'view'::"PermissionAction")) AS unit_ok`,
     );
-    return rows[0]?.scoped === true;
+    return rows[0]?.scoped === true && rows[0]?.unit_ok === true;
   }
 
   /** The door: a signed-in caller with the `ai` view right, a mode that is not off and the kind's `ai_read.<scope>` scope (`ai_can_read`, 9592). */

@@ -104,6 +104,32 @@ export function AutomationControlTower() {
             </li>
           ))}
         </ul>
+        {(d.engine_conflict_policy || d.engine_dispatch_plan) && (
+          <div className="space-y-1 text-sm" data-testid="at-engine-conflict-policy">
+            <p>
+              <strong>{t('automationTower.conflict_policy', { defaultValue: 'Engine priority and conflict policy' })}</strong>
+              {d.engine_conflict_policy && (
+                <>: {d.engine_conflict_policy.order.map((e) => `${e.engine} (${e.priority}${e.enabled ? '' : `, ${t('automationTower.off')}`})`).join(' → ')}</>
+              )}
+            </p>
+            {d.engine_dispatch_plan && (
+              <p data-testid="at-engine-dispatch-plan">
+                {t('automationTower.dispatch_order', { defaultValue: 'Dispatch order' })}: {d.engine_dispatch_plan.order.join(' → ') || '—'}
+                {d.engine_dispatch_plan.suppressed.length > 0 && (
+                  <> · {t('automationTower.suppressed', { defaultValue: 'Suppressed by settings' })}: {d.engine_dispatch_plan.suppressed.join(', ')}</>
+                )}
+              </p>
+            )}
+            {d.engine_conflict_policy && d.engine_conflict_policy.suppressed.length > 0 && (
+              <p data-testid="at-engine-conflict-suppressed">
+                {t('automationTower.conflict_losers', { defaultValue: 'On one conflicting target the first engine wins; suppressed' })}: {d.engine_conflict_policy.audit
+                  .filter((a) => a.decision === 'suppressed')
+                  .map((a) => `${a.engine} (${a.reason}${a.winnerRefId ? `, winner ${a.winnerRefId}` : ''})`)
+                  .join(', ')}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="card space-y-2 p-4" data-testid="at-jobs">

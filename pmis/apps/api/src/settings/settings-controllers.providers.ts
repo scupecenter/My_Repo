@@ -58,6 +58,7 @@ import { JobRegistryController } from './job-registry.controller';
 import { LinkFillsController } from './link-fills.controller';
 import { LinkDeriveController } from './link-derive.controller';
 import { GuestAccessSettingsController } from './guest-access-settings.controller';
+import { ExternalGatewaySettingsController } from './external-gateway-settings.controller';
 import { PmoAllocationSettingsController } from './pmo-allocation-settings.controller';
 import { PmoWorkforceSettingsController } from './pmo-workforce-settings.controller';
 import { PmoReprioritizationSettingsController } from './pmo-reprioritization-settings.controller';
@@ -116,7 +117,12 @@ import { LinkTypesSettingsController } from './link-types-settings.controller';
 import { FileSourcesSettingsController } from './file-sources-settings.controller';
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
 import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
+import { UpdaterController } from './updater.controller';
+import { SupportCentreController } from './support-centre.controller';
+import { UpdaterService } from './updater.service';
+import { SupportCentreService } from './support-centre.service';
 
+import { ContractorsPortalSettingsController } from './contractors-portal.controller';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal
@@ -139,7 +145,7 @@ export const SETTINGS_CONTROLLERS = [
   SecurityLocksController, WeightsController, KanbanSettingsController, LogsAdminSettingsController,
   NewDeviceController, ApiTokensSettingsController, AccessTransparencyController, AiWriteSettingsController,
   CapacitySettingsController, OpsLimitsController, JobRegistryController, LinkFillsController,
-  LinkDeriveController, GuestAccessSettingsController, PmoAllocationSettingsController, PmoWorkforceSettingsController,
+  LinkDeriveController, GuestAccessSettingsController, ExternalGatewaySettingsController, PmoAllocationSettingsController, PmoWorkforceSettingsController,
   PmoReprioritizationSettingsController, EmailInSettingsController, DashboardFinanceController, DataQualitySettingsController,
   HubController, SnapshotWeekdayController, DashboardTabActivitiesController, DashboardSiteComplexityController,
   ProgressRagController, PortfolioSettingsController, ProjectsSettingsController, ChangeLogController,
@@ -153,5 +159,14 @@ export const SETTINGS_CONTROLLERS = [
   WikiSettingsController, SiteMergeController, BoardPackSettingsController, ReportSettingsInsightsController,
   DailyPlanSettingsController, LibraryMenuSettingsController, FinanceBudgetSettingsController, EntityKindsSettingsController,
   LinkTypesSettingsController, FileSourcesSettingsController, PmoFinanceSettingsController,
-  SsoSettingsController, M365SsoController, SamlAdminController,
+  SsoSettingsController, M365SsoController, SamlAdminController, ContractorsPortalSettingsController,
 ];
+
+/**
+ * Support centre, tickets, break-glass and the on-prem pull updater
+ * (#4417, items 118-129) as two lists spread into app.module.ts at the
+ * exact positions their direct registrations held, so the app.module
+ * import ceiling holds without changing route or provider order.
+ */
+export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController];
+export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];

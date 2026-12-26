@@ -1,6 +1,7 @@
 import * as client from 'openid-client';
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JWK } from 'jose';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { isEmailLike } from '../common/zod';
 
 /**
  * OIDC (9632, architecture item 23): ONE stack on the certified library.
@@ -379,7 +380,7 @@ function verifiedFromClaims(claims: Record<string, unknown>, opts: { tenantId: s
   if (opts.tenantId && claims.tid !== opts.tenantId) throw new Error('The id token tenant does not match.');
   if (typeof claims.sub !== 'string' || !claims.sub) throw new Error('The id token has no subject.');
   const email = claims.email ?? claims.preferred_username;
-  if (typeof email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('The id token has no email.');
+  if (typeof email !== 'string' || !isEmailLike(email)) throw new Error('The id token has no email.');
   if (claims.email_verified === false) throw new Error('The email in the id token is not verified.');
   return {
     sub: claims.sub,
