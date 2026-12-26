@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { WBS21_OPS, criticalPath, wbs21Decide } from '../src/pmo-wbs21/wbs21.dispatch';
 
@@ -118,5 +120,55 @@ describe('wbs21 operations', () => {
     const published = wbs21Decide('ai-creation-draft', wf, cfg,
       ['workflow_versions.approve', 'workflow_versions.edit'], { userId: 'sponsor-1' });
     expect(published.state).toBe('published');
+  });
+});
+
+describe('pmo-wbs ownership boundary (item 31)', () => {
+  const read = (rel: string): string => readFileSync(join(__dirname, rel), 'utf8');
+  it('pmo-wbs21 is ai-draft-session/dispatch only and never writes core WBS directly', () => {
+    for (const rel of ['../src/pmo-wbs21/wbs21.service.ts', '../src/pmo-wbs21/wbs21.dispatch.ts', '../src/pmo-wbs21/ai-draft-session.ts', '../src/pmo-wbs21/wbs21.controller.ts']) {
+      const src = read(rel);
+      expect(src, rel).not.toMatch(/INSERT INTO\s+(public\.)?pmo_wbs/);
+      expect(src, rel).not.toMatch(/UPDATE\s+(public\.)?pmo_wbs/);
+      expect(src, rel).not.toMatch(/DELETE FROM\s+(public\.)?pmo_wbs/);
+      // Nor through the owner's write doors: wbs21 never calls them.
+      expect(src, rel).not.toMatch(/pmo_wbs_(node|dependency|node_structure)_(save|hide)/);
+      expect(src, rel).not.toMatch(/pmo_(structure_node|control_account)_save/);
+    }
+    expect(read('../src/pmo-wbs21/wbs21.service.ts')).toContain('pmo-wbs is the sole owner of core WBS logic');
+  });
+  it('core WBS write doors live in pmo-wbs, not in pmo-wbs21', () => {
+    const owner = read('../src/pmo-wbs/pmo-wbs.service.ts');
+    expect(owner).toContain('pmo_wbs_node_save(');
+    expect(owner).toContain('pmo_wbs_dependency_save(');
+    expect(read('../src/pmo-wbs21/wbs21.dispatch.ts')).toContain('never reviews, approves, rejects or publishes their own AI draft');
+  });
+  it('acceptance 3/6: approval powers are real grid grants, never fabricated in wbs21', () => {
+    const svc = read('../src/pmo-wbs21/wbs21.service.ts');
+    for (const grant of ["['approvals', 'approve']", "['change_control', 'approve']",
+      "['deliverables', 'approve']", "['workflow_versions', 'approve']", "['workflow_versions', 'edit']"]) {
+      expect(svc).toContain(grant);
+    }
+    expect(svc).not.toMatch(/can_execute\s*[:=]\s*true/);
+    expect(svc).toContain('never the author');
+  });
+  it('acceptance 4/6: an AI draft enters the project only on human approval', () => {
+    const svc = read('../src/pmo-wbs21/wbs21.service.ts');
+    expect(svc).toContain('entersProjectOnlyOnApproval: true');
+    expect(svc).toContain('parallelWorkflowEngine: false');
+    expect(svc).toContain('the AI never approves, sends or activates');
+  });
+  it('acceptance 5/6: wbs21 imports no core WBS write service', () => {
+    for (const rel of ['../src/pmo-wbs21/wbs21.service.ts', '../src/pmo-wbs21/wbs21.dispatch.ts', '../src/pmo-wbs21/ai-draft-session.ts']) {
+      const src = read(rel);
+      expect(src, rel).not.toMatch(/from '\.\.\/pmo-wbs\/pmo-wbs\.service'/);
+      expect(src, rel).not.toMatch(/PmoWbsService/);
+    }
+  });
+  it('acceptance 6/6: the boundary is declared once, in the wbs21 service header', () => {
+    const svc = read('../src/pmo-wbs21/wbs21.service.ts');
+    expect(svc).toContain('Ownership boundary (item 31)');
+    expect(svc).toContain('ai-draft-session/dispatch');
+    expect(svc).toContain('never writes WBS');
   });
 });

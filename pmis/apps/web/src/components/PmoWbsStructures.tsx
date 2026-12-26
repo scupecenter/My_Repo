@@ -10,6 +10,7 @@ import { errText } from './FormDialog';
 import { StandardTable } from './StandardTable';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { useNestedRowIds, useRowIds } from '@/lib/rowIds';
+import { Select } from '@/components/ui/Select';
 
 const LISTS = ['sequence', 'phases', 'gates', 'milestones', 'tasks'] as const;
 const KINDS = ['obs', 'cbs', 'rbs', 'wps'] as const;
@@ -78,11 +79,11 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
   const assignField = (key: string, label: string, options?: { value: string; label: string }[]) => (
     <label className="text-sm">{label}
       {options ? (
-        <select className="input mt-1 w-full" data-testid={`pmo-wbs-assign-${key}`} value={assign[key] ?? ''}
+        <Select className="input mt-1 w-full" data-testid={`pmo-wbs-assign-${key}`} value={assign[key] ?? ''}
           onChange={(e) => setAssign({ ...assign, [key]: e.target.value })}>
           <option value="">{t('pmo_wbs.pick')}</option>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        </Select>
       ) : (
         <input className="input mt-1 w-full" data-testid={`pmo-wbs-assign-${key}`} value={assign[key] ?? ''}
           onChange={(e) => setAssign({ ...assign, [key]: e.target.value })} />
@@ -175,17 +176,17 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
           {canWrite && (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <label className="text-sm">{t('pmo_wbs.kind')}
-                <select className="input mt-1 w-full" data-testid="pmo-wbs-structure-kind" value={sKind} onChange={(e) => setSKind(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="pmo-wbs-structure-kind" value={sKind} onChange={(e) => setSKind(e.target.value)}>
                   {draft.structure_kinds.map((k) => <option key={k} value={k}>{k.toUpperCase()}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">{t('pmo_wbs.code')}<input className="input mt-1 w-full" data-testid="pmo-wbs-structure-code" value={sCode} onChange={(e) => setSCode(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.name_en')}<input className="input mt-1 w-full" data-testid="pmo-wbs-structure-name-en" value={sNameEn} onChange={(e) => setSNameEn(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.name_ar')}<input className="input mt-1 w-full" data-testid="pmo-wbs-structure-name-ar" value={sNameAr} onChange={(e) => setSNameAr(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.parent')}
-                <select className="input mt-1 w-full" data-testid="pmo-wbs-structure-parent" value={sParent} onChange={(e) => setSParent(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="pmo-wbs-structure-parent" value={sParent} onChange={(e) => setSParent(e.target.value)}>
                   <option value="">{t('pmo_wbs.no_parent')}</option>
                   {structureOptions(sKind).map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name_en}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">{t('pmo_wbs.owner_id')}<input className="input mt-1 w-full" data-testid="pmo-wbs-structure-owner" value={sOwner} onChange={(e) => setSOwner(e.target.value)} /></label>
               <button type="button" className="btn btn-primary self-end" data-testid="pmo-wbs-structure-save"
                 disabled={!reasonOk || !sCode.trim() || !sNameEn.trim() || saveStructure.isPending}
@@ -208,27 +209,27 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
               <label className="text-sm">{t('pmo_wbs.code')}<input className="input mt-1 w-full" data-testid="pmo-wbs-ca-code" value={caCode} onChange={(e) => setCaCode(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.name_en')}<input className="input mt-1 w-full" data-testid="pmo-wbs-ca-name" value={caName} onChange={(e) => setCaName(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.node')}
-                <select className="input mt-1 w-full" data-testid="pmo-wbs-ca-node" value={caNode} onChange={(e) => setCaNode(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="pmo-wbs-ca-node" value={caNode} onChange={(e) => setCaNode(e.target.value)}>
                   <option value="">{t('pmo_wbs.pick')}</option>
                   {nodes.map((n) => <option key={n.id} value={n.id}>{n.code} · {n.name}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">OBS
-                <select className="input mt-1 w-full" data-testid="pmo-wbs-ca-obs" value={caObs} onChange={(e) => setCaObs(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="pmo-wbs-ca-obs" value={caObs} onChange={(e) => setCaObs(e.target.value)}>
                   <option value="">{t('pmo_wbs.pick')}</option>
                   {structureOptions('obs').map((x) => <option key={x.id} value={x.code}>{x.code}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">CBS
-                <select className="input mt-1 w-full" data-testid="pmo-wbs-ca-cbs" value={caCbs} onChange={(e) => setCaCbs(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="pmo-wbs-ca-cbs" value={caCbs} onChange={(e) => setCaCbs(e.target.value)}>
                   <option value="">{t('pmo_wbs.pick')}</option>
                   {structureOptions('cbs').map((x) => <option key={x.id} value={x.code}>{x.code}</option>)}
-                </select></label>
+                </Select></label>
               <label className="text-sm">{t('pmo_wbs.cam_id')}<input className="input mt-1 w-full" data-testid="pmo-wbs-ca-cam" value={caCam} onChange={(e) => setCaCam(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.budget')}<input className="input mt-1 w-full" data-testid="pmo-wbs-ca-budget" inputMode="decimal" value={caBudget} onChange={(e) => setCaBudget(e.target.value)} /></label>
               <label className="text-sm">{t('pmo_wbs.currency')}<input className="input mt-1 w-full" data-testid="pmo-wbs-ca-currency" maxLength={3} value={caCurrency} onChange={(e) => setCaCurrency(e.target.value.toUpperCase())} /></label>
               <label className="text-sm">{t('pmo_wbs.ev_method')}
-                <select className="input mt-1 w-full" data-testid="pmo-wbs-ca-method" value={caMethod} onChange={(e) => setCaMethod(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="pmo-wbs-ca-method" value={caMethod} onChange={(e) => setCaMethod(e.target.value)}>
                   {EV_METHODS.map((m) => <option key={m} value={m}>{t(`pmo_wbs.ev_${m}`)}</option>)}
-                </select></label>
+                </Select></label>
               <button type="button" className="btn btn-primary self-end" data-testid="pmo-wbs-ca-save"
                 disabled={!reasonOk || !caCode.trim() || !caName.trim() || saveAccount.isPending}
                 onClick={() => saveAccount.mutate({ reason: reason.trim(), account: {
@@ -262,10 +263,10 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
             <div className="space-y-2">
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-sm">{t('pmo_wbs.node')}
-                  <select className="input mt-1 w-full" data-testid="pmo-wbs-assign-node" value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
+                  <Select className="input mt-1 w-full" data-testid="pmo-wbs-assign-node" value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
                     <option value="">{t('pmo_wbs.pick')}</option>
                     {nodes.map((n) => <option key={n.id} value={n.id}>{n.code} · {n.name}</option>)}
-                  </select></label>
+                  </Select></label>
                 {assignField('node_kind', t('pmo_wbs.node_kind'), NODE_KINDS.map((k) => ({ value: k, label: t(`pmo_wbs.node_kind_${k}`) })))}
                 {assignField('dictionary_description', t('pmo_wbs.dictionary_description'))}
                 {assignField('dictionary_includes', t('pmo_wbs.dictionary_includes'))}
@@ -292,10 +293,10 @@ export function PmoWbsStructures({ siteId, nodes, canWrite }: {
                   <div key={raciIds.ids[i]} className="grid gap-2 sm:grid-cols-3">
                     <input className="input" aria-label={t('pmo_wbs.owner_id')} data-testid={`pmo-wbs-raci-${i}-user`} value={r.user_id}
                       onChange={(e) => setRaci(raci.map((x, j) => j === i ? { ...x, user_id: e.target.value } : x))} />
-                    <select className="input" aria-label="RACI" data-testid={`pmo-wbs-raci-${i}-role`} value={r.role}
+                    <Select className="input" aria-label="RACI" data-testid={`pmo-wbs-raci-${i}-role`} value={r.role}
                       onChange={(e) => setRaci(raci.map((x, j) => j === i ? { ...x, role: e.target.value } : x))}>
                       {['R', 'A', 'C', 'I'].map((role) => <option key={role} value={role}>{role}</option>)}
-                    </select>
+                    </Select>
                     <button type="button" className="btn btn-ghost" aria-label={t('pmo_wbs.hide')}
                       onClick={() => { raciIds.removeAt(i); setRaci(raci.filter((_, j) => j !== i)); }}><Trash2 size={14} /></button>
                   </div>

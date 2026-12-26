@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { login } from './helpers';
+import { pickSelect } from './select';
 
 // Company document expiry rule (automation item 1), against the mock layer: EN/light and AR/dark. The kind is offered in the alert rules
 // form with a document type and days (empty: the lead days of the type), and a create goes through the reason dialog.
@@ -11,7 +12,7 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     await page.getByTestId('ar-new').click();
     await expect(page.getByTestId('ar-form')).toBeVisible();
     await page.getByTestId('ar-code').fill('company-doc-expiry');
-    await page.getByTestId('ar-kind').selectOption('company_doc_expiry');
+    await pickSelect(page, page.getByTestId('ar-kind'), 'company_doc_expiry');
     await expect(page.getByTestId('ar-type-code')).toHaveValue('');
     await expect(page.getByTestId('ar-days')).toHaveValue('');
     await page.getByTestId('ar-type-code').fill('insurance');

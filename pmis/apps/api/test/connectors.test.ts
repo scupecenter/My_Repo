@@ -31,9 +31,9 @@ describe('sms_connectors and calendar_connectors registers', () => {
     expect(tpls.rowCount).toBe(2);
   });
 
-  it('seeds no matrix holder and both are parts of the data reset', async () => {
+  it('seeds L1/L2 matrix holders (999671 item 65) and both are parts of the data reset', async () => {
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key IN ('sms_connectors', 'calendar_connectors') AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    expect(holders.rows[0].n).toBe(4);
     const parts = await db.query(`SELECT p.code FROM data_reset_parts() p WHERE p.code IN ('sms_connectors', 'calendar_connectors')`);
     expect(parts.rowCount).toBe(2);
   });

@@ -10,6 +10,7 @@ import {
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const SCOPES = ['system', 'global', 'project', 'user', 'device'] as const;
 
@@ -163,10 +164,10 @@ export function SettingsRegistryScreen() {
               placeholder={t('settingsRegistry.search_hint')} onChange={(e) => setSearch(e.target.value)} />
           </label>
           <label className="block text-sm font-semibold">{t('settingsRegistry.scope')}
-            <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
+            <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-scope" value={scope} onChange={(e) => setScope(e.target.value)}>
               <option value="">{t('settingsRegistry.scope_all')}</option>
               {SCOPES.map((s) => <option key={s} value={s}>{t(`settingsRegistry.scope_${s}`)}</option>)}
-            </select>
+            </Select>
           </label>
         </div>
         <p className="text-xs text-mute" data-testid="settings-registry-count">{t('settingsRegistry.showing', { n: rows.length, total: q.data.total })}</p>
@@ -221,10 +222,10 @@ export function SettingsRegistryScreen() {
           )}>
           <div className="space-y-3">
             <label className="block text-sm font-semibold">{t('settingsRegistry.scope')}
-              <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-scope" value={edit.scope}
+              <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-scope" value={edit.scope}
                 onChange={(e) => setEdit({ ...edit, scope: e.target.value, text: initialText(edit.item, e.target.value) })}>
                 {edit.item.scopes.map((s) => <option key={s} value={s}>{t(`settingsRegistry.scope_${s}`)}</option>)}
-              </select>
+              </Select>
             </label>
             {edit.scope === 'project' && (
               <label className="block text-sm font-semibold">{t('settingsRegistry.project')}
@@ -246,16 +247,16 @@ export function SettingsRegistryScreen() {
             )}
             <label className="block text-sm font-semibold">{t('settingsRegistry.value')}
               {edit.item.validation.enum ? (
-                <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
+                <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
                   onChange={(e) => setEdit({ ...edit, text: e.target.value })}>
                   {edit.item.validation.enum.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
-                </select>
+                </Select>
               ) : edit.item.kind === 'bool' ? (
-                <select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
+                <Select className="input mt-1 w-auto font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
                   onChange={(e) => setEdit({ ...edit, text: e.target.value })}>
                   <option value="false">{t('settingsRegistry.off')}</option>
                   <option value="true">{t('settingsRegistry.on')}</option>
-                </select>
+                </Select>
               ) : edit.item.kind === 'int' || edit.item.kind === 'text' ? (
                 <input className="input mt-1 font-normal" data-testid="settings-registry-dialog-value" value={edit.text}
                   type={edit.item.kind === 'int' ? 'number' : 'text'}

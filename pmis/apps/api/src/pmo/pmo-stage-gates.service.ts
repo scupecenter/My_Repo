@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { GATE_ASSURANCE_SETTINGS, assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from './gate-assurance.rules';
+import { GATE_ASSURANCE_SETTINGS, assuranceCoverage, assuranceErrors, decisionErrors, evidencePackCheck, gateAnalytics } from '../pmo-governance/gate-assurance.rules';
 
 const uuid = z.string().uuid();
 const subjectKind = z.enum(['project', 'site']);

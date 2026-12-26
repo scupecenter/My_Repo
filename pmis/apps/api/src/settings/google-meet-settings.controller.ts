@@ -30,6 +30,24 @@ export class GoogleMeetSettingsController {
     return this.svc.googleMeetMeetingCancel(id, body);
   }
 
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Body() body: unknown) {
+    return this.svc.googleMeetOauthStart(body);
+  }
+
+  @Post('sync')
+  @HttpCode(200)
+  sync(@Body() body: unknown) {
+    return this.svc.googleMeetSync(body);
+  }
+
+  @Get('imported')
+  @Header('Cache-Control', 'no-store')
+  imported() {
+    return this.svc.googleMeetImported();
+  }
+
   @Get('meetings/:id')
   @Header('Cache-Control', 'no-store')
   get(@Param('id') id: string) {

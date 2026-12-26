@@ -16,6 +16,7 @@ import { isGoogleApiKeyShape } from '@/lib/googleMaps';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
 import { FieldErr } from './Calendar';
+import { Select } from '@/components/ui/Select';
 
 const ZOOMS: { key: 'min_zoom' | 'max_zoom' | 'default_zoom'; min: number; max: number }[] = [
   { key: 'min_zoom', min: 0, max: 19 }, { key: 'max_zoom', min: 0, max: 19 }, { key: 'default_zoom', min: 0, max: 19 },
@@ -68,10 +69,10 @@ export function MapSettings() {
         <SwitchRow label={t('maps.enabled')} checked={v.enabled} disabled={!can} testid="maps-enabled" def={MAP_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.tile_source')}</span>
-          <select className="input mt-1" disabled={!can} data-testid="maps-tile-source" value={v.tile_source} onChange={(e) => setF({ ...v, tile_source: e.target.value as UiMap['tile_source'] })} {...fieldAria(errs, '/sections/map/tile_source')}>
+          <Select className="input mt-1" disabled={!can} data-testid="maps-tile-source" value={v.tile_source} onChange={(e) => setF({ ...v, tile_source: e.target.value as UiMap['tile_source'] })} {...fieldAria(errs, '/sections/map/tile_source')}>
             <option value="self_hosted">{t('maps.tile_source_self')}</option>
             <option value="google">{t('maps.tile_source_google')}</option>
-          </select>
+          </Select>
           <span className="block text-xs text-mute">{t('maps.tile_source_note')}</span>
           <FieldErr errs={errs} path="/sections/map/tile_source" />
         </label>
@@ -139,10 +140,10 @@ export function MapSettings() {
             <>
               <label className="block text-sm">
                 <span className="font-semibold">{t('maps.google_layer')}</span>
-                <select className="input mt-1" disabled={!can} data-testid="maps-google-layer" value={v.google_layer} onChange={(e) => setF({ ...v, google_layer: e.target.value as UiMap['google_layer'] })} {...fieldAria(errs, '/sections/map/google_layer')}>
+                <Select className="input mt-1" disabled={!can} data-testid="maps-google-layer" value={v.google_layer} onChange={(e) => setF({ ...v, google_layer: e.target.value as UiMap['google_layer'] })} {...fieldAria(errs, '/sections/map/google_layer')}>
                   <option value="roadmap">{t('maps.google_layer_roadmap')}</option>
                   <option value="satellite">{t('maps.google_layer_satellite')}</option>
-                </select>
+                </Select>
                 <FieldErr errs={errs} path="/sections/map/google_layer" />
               </label>
               <label className="block text-sm">
@@ -154,10 +155,10 @@ export function MapSettings() {
               </label>
               <label className="block text-sm">
                 <span className="font-semibold">{t('maps.geocoding_provider')}</span>
-                <select className="input mt-1" disabled={!can} data-testid="maps-geocoding-provider" value={v.geocoding_provider} onChange={(e) => setF({ ...v, geocoding_provider: e.target.value as UiMap['geocoding_provider'] })} {...fieldAria(errs, '/sections/map/geocoding_provider')}>
+                <Select className="input mt-1" disabled={!can} data-testid="maps-geocoding-provider" value={v.geocoding_provider} onChange={(e) => setF({ ...v, geocoding_provider: e.target.value as UiMap['geocoding_provider'] })} {...fieldAria(errs, '/sections/map/geocoding_provider')}>
                   <option value="none">{t('maps.geocoding_provider_none')}</option>
                   <option value="google">{t('maps.geocoding_provider_google')}</option>
-                </select>
+                </Select>
                 <FieldErr errs={errs} path="/sections/map/geocoding_provider" />
               </label>
               {v.geocoding_provider === 'google' && keyConfigured && (
@@ -186,10 +187,10 @@ export function MapSettings() {
           </label>
           <label className="block text-sm">
             <span className="font-semibold">{t('gis.provider')}</span>
-            <select className="input mt-1" disabled={!can} data-testid="gis-provider" value={v.gis_provider} onChange={(e) => setF({ ...v, gis_provider: e.target.value as UiMap['gis_provider'] })} {...fieldAria(errs, '/sections/map/gis_provider')}>
+            <Select className="input mt-1" disabled={!can} data-testid="gis-provider" value={v.gis_provider} onChange={(e) => setF({ ...v, gis_provider: e.target.value as UiMap['gis_provider'] })} {...fieldAria(errs, '/sections/map/gis_provider')}>
               <option value="osm">{t('gis.provider_osm')}</option>
               <option value="google" disabled={!v.google_enabled}>{t('gis.provider_google')}</option>
-            </select>
+            </Select>
             <span className="block text-xs text-mute">{t('gis.provider_note')}</span>
             <FieldErr errs={errs} path="/sections/map/gis_provider" />
           </label>
@@ -222,11 +223,11 @@ export function MapSettings() {
           <div><h3 className="font-bold">{t('maps.weather_title')}</h3><p className="text-sm text-mute">{t('maps.weather_note')}</p></div>
           <label className="block text-sm">
             <span className="font-semibold">{t('maps.weather_mode')}</span>
-            <select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })} {...fieldAria(errs, '/sections/map/weather_mode')}>
+            <Select className="input mt-1" disabled={!can} data-testid="maps-weather-mode" value={v.weather_mode} onChange={(e) => setF({ ...v, weather_mode: e.target.value as UiMap['weather_mode'] })} {...fieldAria(errs, '/sections/map/weather_mode')}>
               <option value="off">{t('maps.weather_mode_off')}</option>
               <option value="manual">{t('maps.weather_mode_manual')}</option>
               <option value="forecast">{t('maps.weather_mode_forecast')}</option>
-            </select>
+            </Select>
             <FieldErr errs={errs} path="/sections/map/weather_mode" />
           </label>
           {v.weather_mode === 'manual' && (

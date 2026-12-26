@@ -113,17 +113,25 @@ test('named chunks: entry and ar/en locale chunks measured by name (SKILLS-FIX-2
   assert.match(report, /Named chunks/);
   assert.match(report, /ar-def456\.js/);
 });
-test('CI can measure one branch quietly: workflow_dispatch perf_only gates every non-perf job', () => {
-  // SKILLS-FIX-20261218-18: a dirty carrier gets no pull-request CI and a
-  // loaded local machine inflates LCP, so the quiet exact-head measurement
-  // is a manual dispatch that runs only the Performance budgets job. This
-  // guard fails if that dispatch or any job gate is removed.
+test('perf budgets run from their own workflow: dispatch, main push and nightly guard the measurement', () => {
+  // Performance budgets moved off pull requests into
+  // .github/workflows/perf-budgets.yml (owner decision 2026-12-22: 8
+  // required checks only on a pull request). The quiet exact-head
+  // measurement of one branch is a manual workflow_dispatch of that
+  // workflow, which contains only the Performance budgets job, so no
+  // perf_only gate in ci.yml is needed or allowed to return. This guard
+  // fails if the dispatch, the main-push or nightly trigger, the job, or
+  // the measurement steps are removed.
+  const wf = readFileSync(new URL('../../../.github/workflows/perf-budgets.yml', import.meta.url), 'utf8');
+  assert.match(wf, /^name: Performance budgets$/m);
+  assert.match(wf, /workflow_dispatch:/);
+  assert.match(wf, /push:\s*\n\s+branches: \[main\]/);
+  assert.match(wf, /schedule:\s*\n\s+- cron: /);
+  const perfJob = wf.slice(wf.indexOf('\n  perf-budgets:'));
+  assert.match(perfJob, /name: Performance budgets \(warn-first\)/);
+  // The job runs this guard itself, then measures and evaluates budgets.
+  assert.match(perfJob, /node --test tools\/perf\/check-perf-budgets\.test\.mjs/);
+  assert.ok(perfJob.split('node tools/perf/check-perf-budgets.mjs').length - 1 >= 2);
   const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
-  assert.match(ci, /workflow_dispatch:\s*\n\s+inputs:\s*\n(?:\s+#[^\n]*\n)*\s+perf_only:/);
-  const gate = "github.event_name != 'workflow_dispatch' || !inputs.perf_only";
-  // changes, api, web, contract, rls-coverage, installer: six gated jobs.
-  assert.equal(ci.split(gate).length - 1, 6);
-  // The perf job itself is never gated away.
-  const perfJob = ci.slice(ci.indexOf('\n  perf-budgets:'));
-  assert.doesNotMatch(perfJob.slice(0, perfJob.indexOf('steps:')), /perf_only/);
+  assert.doesNotMatch(ci, /perf_only/);
 });
