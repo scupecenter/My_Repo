@@ -428,7 +428,7 @@ export class AiWriteService {
     // Item 37 hard ban: PAC/FAC issuance, custody transfer and retention
     // release are never AI proposals. Refused before anything is stored;
     // no approval or setting lifts it (the DB door refuses it too).
-    const verdict = classifyProposal(b.scope, proposal);
+    const verdict = classifyProposal(b.scope, proposal, b.target as Record<string, unknown>);
     if (verdict.hardBanned) {
       throw problems.validation([{ path: "/instruction", code: "invalid",
         message: "AI may not propose PAC/FAC issuance, custody transfer or retention release. A person does that through its own door." }]);
@@ -472,7 +472,7 @@ export class AiWriteService {
       // and a sensitive one needs the independent second approver first
       // (ai_write_decide enforces both in the database as well).
       if (row?.payload) {
-        const verdict = classifyProposal(row.scope, row.payload);
+        const verdict = classifyProposal(row.scope, row.payload, row.target);
         if (verdict.hardBanned) {
           throw problems.validation([{ path: "/id", code: "invalid",
             message: "AI may not propose PAC/FAC issuance, custody transfer or retention release. Reject this proposal." }]);

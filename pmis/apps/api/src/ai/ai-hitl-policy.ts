@@ -59,17 +59,49 @@ const SOVEREIGN_REGISTER =
 const SOVEREIGN_FIELD =
   /(^|[._-])(pac|fac)([._-]|$)|pac_(issue|issued|date|status)|fac_(issue|issued|date|status)|custody_(transfer|owner|handover)|retention_(release|released|amount)|contract_owner|operational_custody/i;
 
-/** Classify one closed proposal. Pure: no I/O, no values echoed back. */
-export function classifyProposal(scope: string, proposal: Record<string, unknown>): HitlVerdict {
+/**
+ * Every field name in the proposed body, at any depth (nested objects and
+ * arrays of objects included), bounded so a hostile payload cannot make
+ * classification unbounded. Names only; values are never read or echoed.
+ */
+function bodyFieldNames(body: unknown): string[] {
+  const out: string[] = [];
+  const walk = (v: unknown, depth: number): void => {
+    if (depth > 8 || out.length >= 500 || !v || typeof v !== 'object') return;
+    if (Array.isArray(v)) {
+      for (const item of v.slice(0, 100)) walk(item, depth + 1);
+      return;
+    }
+    for (const [k, child] of Object.entries(v as Record<string, unknown>)) {
+      out.push(k);
+      walk(child, depth + 1);
+    }
+  };
+  walk(body, 0);
+  return out;
+}
+
+/**
+ * Classify one closed proposal. Pure: no I/O, no values echoed back.
+ * The target names the register for status moves whose payload carries no
+ * register_key; it is classified exactly like a payload register_key, so
+ * the API verdict and the database door (999696/999697) cannot disagree.
+ */
+export function classifyProposal(
+  scope: string,
+  proposal: Record<string, unknown>,
+  target?: Record<string, unknown> | null,
+): HitlVerdict {
   const reasons: string[] = [];
   const banReasons: string[] = [];
   const kind = typeof proposal.kind === 'string' ? proposal.kind : '';
-  const registerKey = typeof proposal.register_key === 'string' ? proposal.register_key : '';
-  const body = proposal.body;
-  const bodyFields =
-    body && typeof body === 'object' && !Array.isArray(body)
-      ? Object.keys(body as Record<string, unknown>)
-      : [];
+  const registerKey =
+    typeof proposal.register_key === 'string' && proposal.register_key
+      ? proposal.register_key
+      : typeof target?.register_key === 'string'
+        ? target.register_key
+        : '';
+  const bodyFields = bodyFieldNames(proposal.body);
 
   // Hard ban first: sovereign register write (comments only mention, they
   // do not issue/transfer/release) or a sovereign action field.
@@ -94,15 +126,16 @@ export function classifyProposal(scope: string, proposal: Record<string, unknown
   }
   const text = typeof proposal.text === 'string' ? proposal.text : '';
   if (text && SENSITIVE_TEXT.test(text)) reasons.push('sensitive_text');
-  const sensitive = reasons.length > 0;
+  const uniqueReasons = [...new Set(reasons)];
+  const sensitive = uniqueReasons.length > 0;
   return {
     sensitive,
-    reasons,
+    reasons: uniqueReasons,
     approvalRequired: true,
     // Every sensitive write gets the independent checker; low-risk
     // drafts (no reason fired) keep normal single human review.
     makerCheckerRequired: sensitive,
     hardBanned: banReasons.length > 0,
-    banReasons,
+    banReasons: [...new Set(banReasons)],
   };
 }

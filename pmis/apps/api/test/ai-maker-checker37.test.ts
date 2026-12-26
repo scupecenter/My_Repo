@@ -76,3 +76,21 @@ describe('item 37 hard AI ban: PAC/FAC, custody transfer, retention release', ()
     expect(JSON.stringify(v)).not.toContain('99999');
   });
 });
+
+describe('item 37 hardening (999697): nested fields and the target register', () => {
+  it('a sovereign or sensitive field cannot hide one level down', () => {
+    expect(classifyProposal('draft_records', { kind: 'record_create', register_key: 'sites', body: { values: { retention_release: true } } })
+      .hardBanned).toBe(true);
+    expect(classifyProposal('draft_records', { kind: 'record_create', register_key: 'sites', body: { lines: [{ pac_issue: true }] } })
+      .hardBanned).toBe(true);
+    expect(classifyProposal('draft_records', { kind: 'record_create', register_key: 'sites', body: { data: { amount: 5 } } })
+      .makerCheckerRequired).toBe(true);
+  });
+
+  it('the target register is classified like a payload register_key', () => {
+    expect(classifyProposal('status_moves', { kind: 'record_transition', action: 'submit' }, { register_key: 'custody_transfers' })
+      .hardBanned).toBe(true);
+    expect(classifyProposal('draft_records', { kind: 'record_create', body: { name: 'x' } }, { register_key: 'invoices' })
+      .makerCheckerRequired).toBe(true);
+  });
+});
