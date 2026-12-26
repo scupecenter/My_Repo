@@ -12,12 +12,22 @@ export type SavedViewAudience = S['SavedViewAudience'];
 export type SavedViewInput = S['SavedViewInput'];
 export type SavedViewPatch = S['SavedViewPatch'];
 export type Draft = S['Draft'];
-export type SavedViewList = { items: SavedView[]; can_share: 'none' | 'limited' | 'all'; can_manage: boolean };
+export type SavedViewList = { items: SavedView[]; can_share: 'none' | 'limited' | 'all'; can_manage: boolean; enabled?: boolean; palette_enabled?: boolean };
 
 const KEY = (screen: string) => ['saved-views', screen] as const;
 
 export const useSavedViews = (screen: string) =>
   useQuery({ queryKey: KEY(screen), queryFn: () => api.get<SavedViewList>('/saved-views', { query: { screen_key: screen } }) });
+
+/** Item 47 switches (ui.saved_views / ui.command_palette, OFF by default),
+ * read on the saved-views list door; undefined while loading or on an old
+ * answer, and only an explicit false hides a surface (safe scope). */
+export const useUiSwitches = () =>
+  useQuery({
+    queryKey: ['ui-switches'], staleTime: 300_000, retry: false,
+    queryFn: () => api.get<SavedViewList>('/saved-views', { query: {} }),
+    select: (d) => ({ savedViews: d.enabled, palette: d.palette_enabled }),
+  });
 
 export function useSavedViewOps(screen: string) {
   const qc = useQueryClient();

@@ -4,7 +4,7 @@ import { useMe } from '@/api/hooks';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { SettingsPmoPage } from './SettingsPmoPage';
-import { SETTINGS_TABS } from './settingsTabs';
+import { SETTINGS_TABS, settingsSectionVisible } from './settingsTabs';
 import { changedSections } from './settingsDefaults';
 import { WHERE_USED } from './settingsWhereUsed';
 import { buildSettingDeepLink, deepLinkForSectionId } from './settingsDeepLink';
@@ -41,14 +41,13 @@ export function SettingsGroupPage() {
   if (!group) return <p className="text-mute" data-testid="settings-group-missing">{t('settings.group_missing')}</p>;
   // P2-1: the PMO group has no tabs yet; its landing page lists the seven PMO settings areas.
   if (group.key === 'pmo') return <SettingsPmoPage />;
-  const isAdmin = !!me.data?.is_system_admin;
   return (
     <div className="space-y-5" data-testid={`settings-group-page-${group.key}`}>
       <h2 className="text-xl font-bold">{t(`settings.group_${group.key}`)}</h2>
       {group.tabs.map((k) => {
         const tab = SETTINGS_TABS.find((x) => x.key === k);
         if (!tab) return null;
-        const items = tab.sections.length ? tab.sections.filter((s) => !s.adminOnly || isAdmin).map((s) => ({ id: `${k}/${s.key}`, to: deepLinkForSectionId(`${k}/${s.key}`), label: t(`settings.section_${k}_${s.key}`) })) : [{ id: k, to: buildSettingDeepLink(k, null), label: t(`settings.tab_${k}`) }];
+        const items = tab.sections.length ? tab.sections.filter((s) => settingsSectionVisible(s, me.data)).map((s) => ({ id: `${k}/${s.key}`, to: deepLinkForSectionId(`${k}/${s.key}`), label: t(`settings.section_${k}_${s.key}`) })) : [{ id: k, to: buildSettingDeepLink(k, null), label: t(`settings.tab_${k}`) }];
         return (
           <section key={k} className="space-y-2" aria-labelledby={`sg-${k}`}>
             <h3 id={`sg-${k}`} className="font-bold"><Link className="hover:underline" to={buildSettingDeepLink(k, null)}>{t(`settings.tab_${k}`)}</Link></h3>

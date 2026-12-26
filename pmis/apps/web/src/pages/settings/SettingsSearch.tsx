@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useMe } from "@/api/hooks";
 import { useSettingsPrefs } from "@/lib/settingsPrefs";
 import { WHERE_USED } from "./settingsWhereUsed";
-import { SETTINGS_TABS } from "./settingsTabs";
+import { SETTINGS_TABS, settingsSectionVisible, type SettingsViewer } from "./settingsTabs";
 import { buildSettingDeepLink } from "./settingsDeepLink";
 
 export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
@@ -20,14 +20,14 @@ export const matches = (query: string, haystack: string): boolean => {
 };
 
 /** The search index of Settings, built from the real tabs and sections (admin-only ones only for system administrators). */
-function settingsIndex(t: (k: string) => string, lang: string, isAdmin: boolean): SettingsHit[] {
+function settingsIndex(t: (k: string) => string, lang: string, viewer: SettingsViewer | null | undefined): SettingsHit[] {
   const whereUsed = (k: string) => (lang === "ar" ? WHERE_USED[k]?.ar : WHERE_USED[k]?.en) ?? "";
   const out: SettingsHit[] = [];
   for (const tab of SETTINGS_TABS) {
     const tabName = t(`settings.tab_${tab.key}`);
     out.push({ tab: tab.key, section: null, to: buildSettingDeepLink(tab.key, null), haystack: `${tabName} ${t(`settings.index_${tab.key}`)} ${tab.sections.length ? "" : whereUsed(tab.key)}` });
     for (const s of tab.sections) {
-      if (s.adminOnly && !isAdmin) continue;
+      if (!settingsSectionVisible(s, viewer)) continue;
       out.push({ tab: tab.key, section: s.key, to: buildSettingDeepLink(tab.key, s.key), haystack: `${tabName} ${t(`settings.section_${tab.key}_${s.key}`)} ${whereUsed(`${tab.key}/${s.key}`)}` });
     }
   }
@@ -54,7 +54,7 @@ export function SettingsSearch() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [prefs.searchShortcut]);
-  const hits = q.trim() ? settingsIndex(t, i18n.language, !!me.data?.is_system_admin).filter((h) => matches(q, h.haystack)).slice(0, 12) : [];
+  const hits = q.trim() ? settingsIndex(t, i18n.language, me.data).filter((h) => matches(q, h.haystack)).slice(0, 12) : [];
   const nameOf = (h: SettingsHit) => (h.section ? `${t(`settings.tab_${h.tab}`)} > ${t(`settings.section_${h.tab}_${h.section}`)}` : t(`settings.tab_${h.tab}`));
   return (
     <div className="relative my-2 max-w-xl" data-testid="settings-search">

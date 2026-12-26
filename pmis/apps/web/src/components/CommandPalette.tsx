@@ -3,12 +3,11 @@ import { useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNod
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useMe, useSession } from '@/api/hooks';
-import { useRecordClaim, useRegisterRecord } from '@/api/registers';
+import { useMe } from '@/api/hooks';
 import { useToast } from '@/components/Toast';
 import { NAV } from '@/components/navItems';
 import { ICONS, ICON_PROPS, type Concept } from '@/lib/icons';
-import { quickCreateItems, recordClaimOps, siteContext } from '@/lib/quickCreate';
+import { quickCreateItems, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit, type SearchType } from '@/api/search';
 import { loadShortcutPrefs, saveShortcutPrefs, validShortcutKey, type ShortcutPrefs } from '@/lib/shortcuts';
@@ -90,12 +89,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const toast = useToast();
   const me = useMe(true);
   const memory = useRecordMemory();
-  // UX-1: on a register record page the bar can take or give back the claim of the level, with the exact rule the record drawer uses (server allowed_actions, a group level, not claimed yet).
-  const onRecord = /^\/registers\/([^/]+)\/records\/([^/]+)\/?$/.exec(loc.pathname);
-  const recKey = onRecord?.[1] ?? '';
-  const record = useRegisterRecord(recKey, open && onRecord ? onRecord[2] : null).data;
-  const claim = useRecordClaim(recKey);
-  const meId = useSession().data?.user?.id;
+  // Item 47: search, navigation and opening forms only; no write commands here.
   const listId = useId();
   const [q, setQ] = useState('');
   const [shortcutPrefs, setShortcutPrefs] = useState<ShortcutPrefs>(() => loadShortcutPrefs());
@@ -160,7 +154,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
     if (navOptions.length > 0) sections.push({ key: 'nav', heading: t('palette.nav'), options: navOptions });
     const qc = quickCreateItems(me.data, new Set(me.data?.effective.nav ?? []), t, siteContext(loc.pathname, [...memory.pins, ...memory.recent])).filter((i) => i.label.toLowerCase().includes(term.toLowerCase()));
     if (qc.length > 0) sections.push({ key: 'create', heading: t('palette.create'), options: qc.map((i): Option => ({ testid: `palette-create-${i.key}`, run: () => go(i.to), content: i.label, icon: CREATE_ICON[i.key] ?? 'site', badge: t('palette.type_create') })) });
-    // context commands: copy the address of the page (no right needed), and take or give back the claim of a record level (only when the record says the person may)
+    // Item 47: copy-link only; write commands stay on their own screens with approvals.
     const actions: Option[] = [];
     const finish = () => { onOpenChange(false); setQ(''); setActive(0); };
     const copyLabel = t('palette.copy_link');
@@ -175,14 +169,6 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
       icon: 'link',
       badge: t('palette.type_action'),
     });
-    const doClaim = (op: 'claim' | 'release') => {
-      if (!record) return;
-      claim.mutate({ record, op }, { onSuccess: () => toast(t(op === 'claim' ? 'palette.claimed' : 'palette.released')), onError: () => toast(t('palette.claim_failed')) });
-      finish();
-    };
-    const claimOps = recordClaimOps(record, meId);
-    if (claimOps.includes('claim')) actions.push({ testid: 'palette-claim', run: () => doClaim('claim'), content: t('drawer.claim'), icon: 'holder', badge: t('palette.type_action') });
-    if (claimOps.includes('release')) actions.push({ testid: 'palette-release', run: () => doClaim('release'), content: t('drawer.release'), icon: 'holder', badge: t('palette.type_action') });
     if (term.length >= 2) actions.push({
       testid: 'palette-ask-about',
       run: () => { window.dispatchEvent(new CustomEvent('sham:ask-open', { detail: { question: term } })); finish(); },

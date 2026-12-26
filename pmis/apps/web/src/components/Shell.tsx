@@ -38,6 +38,7 @@ import { useUpdateMyProfile } from '@/api/profile';
 import { applyBrand } from '@/lib/brands';
 import { ExportDialog } from './ExportDialog';
 import { CommandPalette } from './CommandPalette';
+import { useUiSwitches } from '@/api/views';
 import { CardSwipe } from './CardSwipe';
 import { RowActions } from './RowActions';
 import { RowQuick } from './RowHoverBar';
@@ -46,6 +47,7 @@ import { AskButton, AskContextBar, AskNavEntry, useAskGate } from './AskPanel';
 import { QalAccessLayer } from './QalAccessLayer';
 import { loadShortcutPrefs, matchesModShortcut } from '@/lib/shortcuts';
 import { ProjectSwitcher } from './ProjectSwitcher';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { useProjectPickerRedirect } from '@/api/projects';
 import { ShortcutsHelp } from './ShortcutsHelp';
 import { Avatar } from './Avatar';
@@ -126,12 +128,16 @@ function ShellFrame() {
   const asideRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [palette, setPalette] = useState(false);
+  // Item 47: the command palette is OFF until ui.command_palette is enabled;
+  // only an explicit false hides the entry, shortcut and dialog (safe scope:
+  // page search and navigation elsewhere are untouched).
+  const paletteOn = useUiSwitches().data?.palette !== false;
   const [exp, setExp] = useState(false);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const prefs = loadShortcutPrefs();
-      if (!prefs.enabled || !matchesModShortcut(e, prefs.paletteKey, false)) return;
+      if (!paletteOn || !prefs.enabled || !matchesModShortcut(e, prefs.paletteKey, false)) return;
       e.preventDefault();
       // Ctrl/Cmd+<paletteKey>: command palette/search (personal shortcut
       // prefs). The one Ask shortcut (admin-configured in
@@ -141,7 +147,7 @@ function ShellFrame() {
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, []);
+  }, [paletteOn]);
 
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
@@ -389,12 +395,15 @@ function ShellFrame() {
           </nav>
           <AskButton slot="header_start" />
           <div className="flex-1" />
+          {paletteOn && (
           <button className="btn carbon-topbar-search min-w-60 justify-start font-normal" data-testid="topbar-search" onClick={() => setPalette(true)}>
             <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono px-1 text-xs">Ctrl K</kbd>
           </button>
+          )}
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
           <button className="btn" data-testid="topbar-theme" aria-label={t('top.theme')} onClick={switchTheme}>{theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}</button>
+          <WorkspaceSwitcher />
           <ProjectSwitcher />
           <ScreenHelp />
           <SupportReportButton />
@@ -450,7 +459,7 @@ function ShellFrame() {
       <RowQuick />
       <CardSwipe />
       {me.data?.user.id && <QuickTour userId={me.data.user.id} />}
-      <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />
+      {paletteOn && <CommandPalette open={palette} onOpenChange={setPalette} items={paletteItems.map((i) => ({ key: i.key, to: i.to }))} />}
     </div>
   );
 }

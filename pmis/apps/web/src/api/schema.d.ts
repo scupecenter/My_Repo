@@ -40185,6 +40185,219 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/om-workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 0.15.999746. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission.
+         * @description 0.15.999746. The O&M workspace inside the Dashboard engine: Portfolio/Delivery/O&M options by role and permission, live lifecycle stage and register counts in the caller dashboard regions, sites with lifecycle state, customer links, Ask can_execute=false external-blocked, settings visibility by permission. No parallel surface: Site Hub scope=om, the existing registers, dashboard share links and the customer portal carry the rest.
+         */
+        get: operations["getDashboardOmWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/om-workspace/sites/{site_id}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 0.15.999746. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing.
+         * @description 0.15.999746. One O&M lifecycle step for a site: IN_EXECUTION, READINESS, PAC (+spare), HYPERCARE_DLP, FAULT, CUSTOMER_SITE (+SubWO), FAC, RETENTION. Sequential only; the owning register module in the site region decides; external accounts are refused; FAULT opens one entry draft in corrective_work_orders and approves nothing. Reason required; audited as om_lifecycle_transition.
+         */
+        post: operations["createDashboardOmLifecycleTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/om-workspace/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Steering/authority escalation out and the authority answer back in (bidirectional, one Outbox) */
+        post: operations["postOmWorkspaceEscalate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/om-workspace/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** QR/mobile field check-in against the existing site identity (token reference never returned) */
+        post: operations["postOmWorkspaceCheckin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/om-workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O&M workspace settings (signed-in user) */
+        get: operations["getOmWorkspaceSettings"];
+        /** Save O&M workspace settings (System Admin, reason, step-up, If-Match, audited) */
+        put: operations["putOmWorkspaceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The member's project workspaces with open fault counts */
+        get: operations["listOmWorkspaces"];
+        put?: never;
+        /** Switch the default workspace (members only; never widens scope) */
+        post: operations["switchOmWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/site-hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Site Hub aggregate with faults, FAC, custody, readiness, QR presence and metrics */
+        get: operations["getOmSiteHub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/mobile-delta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mobile fault-event delta since the device acknowledgement */
+        get: operations["getOmMobileDelta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/mobile-acks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge mobile delta sync for one device */
+        post: operations["ackOmMobileDelta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active internal shares of one project visible to the caller */
+        get: operations["listOmShares"];
+        put?: never;
+        /** Share a resource view-only with a named member of the same project */
+        post: operations["createOmShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/readiness-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an Operational Readiness gate with its checklist */
+        post: operations["createOmReadinessGate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/om/readiness-gates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** GO, NO-GO, start or exit Hypercare (a person decides) */
+        patch: operations["decideOmReadinessGate"];
+        trace?: never;
+    };
     "/dashboard/share-links": {
         parameters: {
             query?: never;
@@ -76507,6 +76720,316 @@ export interface components {
                 months: number;
             }[];
         };
+        /** @description 0.15.999746. The O&M workspace read model inside the Dashboard engine. */
+        OmWorkspace: {
+            enabled: boolean;
+            /** @description om.workspace, normalised; ask_can_execute is always false. */
+            settings: Record<string, never>;
+            /** @description om.* settings visible by permission (999749): admin all with values, sites viewer keys and enabled flag, external none. */
+            settings_list: Record<string, never>[];
+            /** @description The normalised om.workspace config (999744/999746/999749); ask_can_execute is always false. */
+            cfg: Record<string, never>;
+            /**
+             * @description Role routing default (999749): external/customer om, steering/PMO portfolio, else delivery.
+             * @enum {string}
+             */
+            role_default_workspace: "portfolio" | "delivery" | "om";
+            /** @description True for guest/external accounts; Ask is blocked and lifecycle writes are refused. */
+            external: boolean;
+            workspaces: {
+                /** @enum {string} */
+                key: "portfolio" | "delivery" | "om";
+                allowed: boolean;
+                path: string;
+            }[];
+            /** @enum {string} */
+            default_workspace: "portfolio" | "delivery" | "om";
+            dashboard: {
+                /** @description Live counts by lifecycle stage in the caller regions. */
+                stages: {
+                    [key: string]: number;
+                };
+                /** @description Live approved counts of the existing O&M registers. */
+                registers: {
+                    [key: string]: number;
+                };
+                sites: components["schemas"]["OmLifecycleSite"][];
+                hypercare_days: number;
+                dlp_months: number;
+                /** @description Live counts by lifecycle stage (999749 door). */
+                stage_counts: {
+                    [key: string]: number;
+                };
+                site_hub_route: string;
+                mobile_route: string;
+                qr_route: string;
+                share_via_existing_share_links: boolean;
+                customer_links_enabled: boolean;
+            };
+            customer_links: {
+                /** @enum {string} */
+                kind: "portal" | "dashboard_share" | "site_hub";
+                path: string;
+            }[];
+            ask: {
+                /**
+                 * @description Hard false; Ask never executes.
+                 * @enum {boolean}
+                 */
+                can_execute: false;
+                /** @enum {boolean} */
+                external_blocked: true;
+                visible: boolean;
+            };
+            settings_visibility: {
+                /** @description Visible by admin.settings view permission or System Admin. */
+                visible: boolean;
+                path: string;
+            };
+        };
+        /** @description 0.15.999746. One site with its O&M lifecycle state. */
+        OmLifecycleSite: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            name?: string | null;
+            name_ar?: string | null;
+            region_id: number;
+            /** Format: uuid */
+            project_id?: string | null;
+            /** @enum {string} */
+            stage: "IN_EXECUTION" | "READINESS" | "PAC" | "HYPERCARE_DLP" | "FAULT" | "CUSTOMER_SITE" | "FAC" | "RETENTION";
+            /** @enum {string|null} */
+            spare_status?: "available" | "reserved" | "missing" | null;
+            spare_ref?: string | null;
+            fault_ref?: string | null;
+            customer_site_ref?: string | null;
+            sub_wo_ref?: string | null;
+            evidence_ref?: string | null;
+            retention_percent?: number | null;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            site_path: string;
+            hub_path: string;
+        };
+        /** @description 0.15.999746. One lifecycle step; the database checks the same gates again. */
+        OmLifecycleTransitionInput: {
+            /** @enum {string} */
+            to_stage: "IN_EXECUTION" | "READINESS" | "PAC" | "HYPERCARE_DLP" | "FAULT" | "CUSTOMER_SITE" | "FAC" | "RETENTION";
+            reason: string;
+            /** @enum {string} */
+            spare_status?: "available" | "reserved" | "missing";
+            spare_ref?: string;
+            fault_ref?: string;
+            customer_site_ref?: string;
+            sub_wo_ref?: string;
+            evidence_ref?: string;
+            retention_percent?: number;
+        };
+        /** @description 0.15.999746. The lifecycle state after one step. */
+        OmLifecycleTransition: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            from_stage?: string | null;
+            /** @enum {string} */
+            stage: "IN_EXECUTION" | "READINESS" | "PAC" | "HYPERCARE_DLP" | "FAULT" | "CUSTOMER_SITE" | "FAC" | "RETENTION";
+            version: number;
+            spare_status?: string | null;
+            spare_ref?: string | null;
+            fault_ref?: string | null;
+            customer_site_ref?: string | null;
+            sub_wo_ref?: string | null;
+            evidence_ref?: string | null;
+            retention_percent?: number | null;
+            /**
+             * Format: uuid
+             * @description The corrective_work_orders entry draft a FAULT opened, when newly created.
+             */
+            work_order_record_id?: string | null;
+            ask: {
+                /** @enum {boolean} */
+                can_execute: false;
+                /** @enum {boolean} */
+                external_blocked: true;
+            };
+        };
+        OmWorkspaceSettings: {
+            version: number;
+            enabled: boolean;
+            hypercare_days: number;
+            share_max_days: number;
+            mobile_delta_max: number;
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+            /** Format: date-time */
+            updated_at?: string | null;
+            /** Format: uuid */
+            updated_by?: string | null;
+        };
+        OmWorkspaceSettingsInput: {
+            reason: string;
+            enabled: boolean;
+            hypercare_days: number;
+            share_max_days: number;
+            mobile_delta_max: number;
+            ai: {
+                /** @enum {boolean} */
+                can_execute: false;
+            };
+        };
+        OmWorkspaceSwitchInput: {
+            /** Format: uuid */
+            project_id: string;
+        };
+        OmWorkspaceList: {
+            items: {
+                /** Format: uuid */
+                project_id: string;
+                code: string;
+                name_en: string;
+                name_ar?: string | null;
+                is_default: boolean;
+                open_faults: number;
+            }[];
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmSiteHub: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            open_faults: Record<string, never>[];
+            fac?: Record<string, never> | null;
+            custody: Record<string, never>[];
+            readiness?: Record<string, never> | null;
+            qr_label?: Record<string, never> | null;
+            latest_metrics?: Record<string, never> | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmMobileDelta: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: date-time */
+            since?: string | null;
+            events: Record<string, never>[];
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmMobileAckInput: {
+            /** Format: uuid */
+            project_id: string;
+            device_ref: string;
+            /** Format: date-time */
+            acked_until: string;
+        };
+        OmMobileAck: {
+            /** Format: uuid */
+            project_id: string;
+            device_ref: string;
+            /** Format: date-time */
+            acked_until: string;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmShareInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** @enum {string} */
+            resource_kind: "fault" | "metrics_snapshot" | "fac" | "readiness_gate" | "site_hub";
+            /** Format: uuid */
+            resource_id: string;
+            /** Format: uuid */
+            shared_with: string;
+            days?: number;
+        };
+        OmShare: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            resource_kind: string;
+            /** Format: uuid */
+            resource_id: string;
+            /** Format: uuid */
+            shared_with: string;
+            /** @enum {string} */
+            permission: "view";
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+        };
+        OmShareList: {
+            items: components["schemas"]["OmShare"][];
+        };
+        OmReadinessInput: {
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** @enum {string} */
+            gate_kind?: "operational_readiness" | "go_no_go" | "hypercare";
+            checklist?: {
+                key: string;
+                label: string;
+                passed: boolean;
+            }[];
+        };
+        OmReadinessDecisionInput: {
+            /** @enum {string} */
+            action: "go" | "no_go" | "start_hypercare" | "exit_hypercare";
+            reason?: string | null;
+        };
+        OmReadinessGate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            site_id?: string | null;
+            /** Format: uuid */
+            contractor_record_id?: string | null;
+            /** Format: uuid */
+            custody_holder_id?: string | null;
+            /** @enum {string} */
+            gate_kind: "operational_readiness" | "go_no_go" | "hypercare";
+            /** @enum {string} */
+            status: "draft" | "go" | "no_go" | "in_hypercare" | "exited";
+            checklist: Record<string, never>[];
+            /** Format: uuid */
+            decision_by?: string | null;
+            /** Format: date-time */
+            decision_at?: string | null;
+            decision_reason?: string | null;
+            /** Format: date-time */
+            hypercare_until?: string | null;
+            /** @enum {boolean} */
+            ai_can_execute: false;
+            version: number;
+            /** Format: uuid */
+            created_by?: string | null;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
         /** @description 0.15.1366. The setting warranty.default_months (empty by default). */
         WarrantyDefaultMonths: components["schemas"]["WarrantyDefaultMonthsInput"] & {
             version: number;
@@ -79091,6 +79614,8 @@ export interface components {
              * @enum {string}
              */
             density?: "comfortable" | "normal" | "compact";
+            /** @description Item 47: grouping columns of the view (filters/columns/sort/groupBy). A grouping column the reader may not see is stripped like the other columns. */
+            group_by?: string[];
             /** @description 0.15.68 (W8 item 4): the Display options of the view (any subset; the missing ones follow the user and the defaults). */
             display?: {
                 /** @enum {string} */
@@ -155463,6 +155988,434 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getDashboardOmWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The O&M workspace. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWorkspace"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDashboardOmLifecycleTransition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmLifecycleTransitionInput"];
+            };
+        };
+        responses: {
+            /** @description The updated lifecycle state. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmLifecycleTransition"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The step is not the next lifecycle stage (invalid_transition). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postOmWorkspaceEscalate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The recorded escalation/control event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postOmWorkspaceCheckin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The recorded check-in. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmWorkspaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWorkspaceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putOmWorkspaceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmWorkspaceSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWorkspaceSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listOmWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workspaces. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWorkspaceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    switchOmWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmWorkspaceSwitchInput"];
+            };
+        };
+        responses: {
+            /** @description The workspaces after switching. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmWorkspaceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmSiteHub: {
+        parameters: {
+            query: {
+                project_id: string;
+                site_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Site Hub aggregate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmSiteHub"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOmMobileDelta: {
+        parameters: {
+            query: {
+                project_id: string;
+                device_ref: string;
+                since?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delta events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmMobileDelta"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    ackOmMobileDelta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmMobileAckInput"];
+            };
+        };
+        responses: {
+            /** @description The acknowledgement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmMobileAck"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listOmShares: {
+        parameters: {
+            query: {
+                project_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shares. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmShareList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmShareInput"];
+            };
+        };
+        responses: {
+            /** @description The share. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmShare"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createOmReadinessGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmReadinessInput"];
+            };
+        };
+        responses: {
+            /** @description The draft gate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmReadinessGate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideOmReadinessGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OmReadinessDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description The gate after the decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OmReadinessGate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listDashboardShareLinks: {

@@ -32,9 +32,26 @@ export const ONLINE_ONLY_KINDS: ReadonlySet<string> = new Set([
   'role_change',
   'security_setting_change',
   'project_membership_change',
+  // Item 45 sovereign operations: never queued, never executed from the queue
+  // (the server door mobile_sync_action answers attention/online_only too).
+  'pac_accept',
+  'fac_accept',
+  'custody_transfer',
+  'retention_release',
+  'financial_approve',
+  'ptw_lift',
+  'loto_remove',
+  'handover_accept',
 ]);
 
-export const canQueueOffline = (kind: string): boolean => !ONLINE_ONLY_KINDS.has(kind);
+/** Item 45 draft kinds: field capture that lands as a draft, never a write. */
+export const OFFLINE_DRAFT_KINDS: ReadonlySet<string> = new Set([
+  'qr_scan_draft', 'inspection_draft', 'readiness_draft', 'note_draft',
+  'photo_draft', 'ticket_draft', 'progress_draft',
+]);
+
+export const canQueueOffline = (kind: string): boolean =>
+  OFFLINE_DRAFT_KINDS.has(kind) || kind === 'notification_read' || kind === 'device_heartbeat';
 
 export type SendOutcome =
   | { kind: 'ok' }

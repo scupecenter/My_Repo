@@ -97,6 +97,8 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { OmWorkspacePanel } from "@/components/OmWorkspacePanel";
+import { PERSPECTIVE_SURFACES, isWorkspaceKey, perspectiveTab, perspectiveView } from "@/lib/workspace";
 import { LoadingSkeleton } from '@/components/States';
 import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
 import { Select } from '@/components/ui/Select';
@@ -122,9 +124,11 @@ export function Dashboard() {
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
   // 0163: the role limits the tabs (Settings > Roles); a tab outside them is not shown and cannot be reached by the URL either
   const tabsAllowed = allowedTabs(me.data?.effective.dashboard_tabs);
+  const workspaceParam = sp.get("workspace");
+  const perspective = isWorkspaceKey(workspaceParam) ? workspaceParam : null;
   const tab: DashTab = clampTab(
     resolveTab(
-      sp.get("tab"),
+      sp.get("tab") ?? (perspective ? perspectiveTab(perspective) : null),
       readRemembered(userId),
       teamTabs((me.data?.assignments ?? []).map((a) => a.team)),
     ),
@@ -156,7 +160,9 @@ export function Dashboard() {
     scenario: sp.get("scenario") ?? "",
     project_phase: sp.get("project_phase") ?? "",
     stream: sp.get("stream") ?? "",
-    view: tab === "pmo" ? (sp.get("view") ?? "") : tabView(tab),
+    // a workspace perspective scopes the figures by its workflow view
+    // (delivery=CW, om=OM) unless the person picked a view explicitly
+    view: sp.get("view") ?? (perspective ? perspectiveView(perspective) : tabView(tab)),
     // 0.15.45: the unified filter tree (screen `dashboard`) goes to every dashboard endpoint as `filter`
     filter: encodeFilter(decodeFilter(sp.get("adv"))),
   };
@@ -257,7 +263,9 @@ export function Dashboard() {
   useApplyDefaultFilter({ on: defFilter.enabled, user: userId, sp, apply: (f) => setParam({ ...f }) });
   const selectTab = (next: DashTab) => {
     writeRemembered(userId, next);
-    setParam({ tab: next });
+    // choosing a tab by hand leaves the workspace perspective: its chip,
+    // panel and view filter must not keep claiming the old scope
+    setParam({ tab: next, workspace: "", view: "" });
   };
   const activeFilters =
     ["region_id", "cluster_code", "scenario", "project_phase", "stream", "view"].filter((k) =>
@@ -723,6 +731,13 @@ export function Dashboard() {
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
       <DashboardAlertsStrip />
+      {perspective && (
+        <p className="flex flex-wrap items-center gap-2" data-testid="dashboard-perspective" data-workspace={perspective}>
+          <span className="chip bg-accentSoft text-accentText">{t(`omWorkspace.${perspective}`)}</span>
+          <Link className="chip" data-testid="dashboard-perspective-surface" to={PERSPECTIVE_SURFACES[perspective]}>{t("omWorkspace.open_surface")}</Link>
+        </p>
+      )}
+      {sp.get("workspace") === "om" && <OmWorkspacePanel />}
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div

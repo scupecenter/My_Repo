@@ -26,6 +26,8 @@ const columnsSchema = z.object({
   hidden: z.array(colId).max(200).optional(),
   width: z.record(colId, z.number().int().min(40).max(1000)).optional(),
   density: z.enum(['comfortable', 'normal', 'compact']).optional(),
+  // Item 47: grouping is part of the saved view (filters/columns/sort/groupBy).
+  group_by: z.array(colId.min(1)).max(3).optional(),
   // W8 item 4 (0.15.68): the Display options of the view
   display: z.object({
     size: z.enum(['sm', 'md', 'lg']).optional(),
@@ -149,15 +151,33 @@ export class SavedViewsService extends DoorService {
     return { ...dto, filters: { ...dto.filters, advanced: out.tree }, stripped_columns: stripped + out.n };
   }
 
+  /** Item 47 OFF gate, safe scope: ui.saved_views / ui.command_palette are
+   * OFF until an admin enables them. Reads of existing views stay (no data
+   * loss, filter builder untouched); creating/changing/sharing/pinning a
+   * view is refused while OFF. The flags ride the list read so the web
+   * hides the palette and the saved-views controls on the same answer. */
+  private async uiSwitches(): Promise<{ enabled: boolean; palette_enabled: boolean }> {
+    const r = await this.run<{ saved: boolean; palette: boolean }>(Prisma.sql`
+      SELECT jsonb_build_object(
+        'saved', coalesce((SELECT (value ->> 'enabled')::boolean FROM settings WHERE key = 'ui.saved_views'), false),
+        'palette', coalesce((SELECT (value ->> 'enabled')::boolean FROM settings WHERE key = 'ui.command_palette'), false)) AS r`);
+    return { enabled: r.saved === true, palette_enabled: r.palette === true };
+  }
+  private async requireSavedViewsOn(): Promise<void> {
+    if (!(await this.uiSwitches()).enabled) {
+      throw problems.forbidden('action_forbidden', 'Saved views are switched off in Settings (ui.saved_views).');
+    }
+  }
+
   // ------------------------------------------------------------------ views
-  async list(_auth: AuthContext, q: Record<string, unknown>): Promise<{ items: SavedViewDto[]; can_share: string; can_manage: boolean }> {
+  async list(_auth: AuthContext, q: Record<string, unknown>): Promise<{ items: SavedViewDto[]; can_share: string; can_manage: boolean; enabled: boolean; palette_enabled: boolean }> {
     const screen = typeof q.screen_key === 'string' && q.screen_key !== '' ? normScreen(q.screen_key) : null;
     if (screen !== null && !SCREEN.safeParse(screen).success) throw problems.validation([{ path: '/screen_key', code: 'invalid' }]);
     const scope = typeof q.scope === 'string' && q.scope !== '' ? q.scope : 'all';
     const inactive = boolParam(q, 'include_inactive') === true;
     const items = await Promise.all((await this.run<SavedViewDto[]>(Prisma.sql`SELECT sv_list(${screen}::text, ${scope}::text, ${inactive}::boolean) AS r`)).map((v) => this.scrub(v)));
     const flags = await this.run<{ share: string; manage: boolean }>(Prisma.sql`SELECT jsonb_build_object('share', sv_share_scope(app_actor()), 'manage', sv_is_manager()) AS r`);
-    return { items, can_share: flags.share, can_manage: flags.manage };
+    return { items, can_share: flags.share, can_manage: flags.manage, ...(await this.uiSwitches()) };
   }
 
   async get(_auth: AuthContext, id: string): Promise<SavedViewDto> {
@@ -168,6 +188,7 @@ export class SavedViewsService extends DoorService {
   // ------------------------------------------------------------------ default view per screen (0.15.582, migration 0655)
   /** Make a view the caller's default for its screen, or clear it. Personal; the database re-checks that the caller may read the view. */
   async setDefault(_auth: AuthContext, id: string, on: boolean): Promise<{ view_id: string; screen_key: string | null; is_default: boolean }> {
+    if (on) await this.requireSavedViewsOn();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run(Prisma.sql`SELECT ${on ? Prisma.sql`default_view_set` : Prisma.sql`default_view_clear`}(${id}::uuid) AS r`);
   }
@@ -180,6 +201,7 @@ export class SavedViewsService extends DoorService {
   // ------------------------------------------------------------------ home pins (0.15.245, item 16)
   /** Pin or unpin a view as a card on the caller's home dashboard. Personal; the database re-checks that the caller may read the view. */
   async pin(_auth: AuthContext, id: string, on: boolean): Promise<{ view_id: string; pinned_home: boolean }> {
+    if (on) await this.requireSavedViewsOn();
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.run(Prisma.sql`SELECT ${on ? Prisma.sql`home_pin_view` : Prisma.sql`home_unpin_view`}(${id}::uuid) AS r`);
   }
@@ -209,6 +231,7 @@ export class SavedViewsService extends DoorService {
   }
 
   async create(auth: AuthContext, raw: unknown): Promise<SavedViewDto> {
+    await this.requireSavedViewsOn();
     const b = parse(createSchema, raw);
     await this.catalog.validate(b.screen_key, b.filters?.advanced);
     if (nonEmpty(b.audience)) await this.checkRegionScope(b.screen_key, b.filters);
@@ -217,6 +240,7 @@ export class SavedViewsService extends DoorService {
   }
 
   async update(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<SavedViewDto> {
+    await this.requireSavedViewsOn();
     const version = parseIfMatch(ifMatch);
     const b = parse(patchSchema, raw);
     const cur = await this.get(auth, id);
@@ -228,6 +252,7 @@ export class SavedViewsService extends DoorService {
   }
 
   async setActive(_auth: AuthContext, id: string, active: boolean, ifMatch: string | undefined, raw: unknown): Promise<SavedViewDto> {
+    if (active) await this.requireSavedViewsOn();
     const version = parseIfMatch(ifMatch);
     const b = parse(reasonSchema, raw ?? {});
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
@@ -235,6 +260,7 @@ export class SavedViewsService extends DoorService {
   }
 
   async transfer(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<SavedViewDto> {
+    await this.requireSavedViewsOn();
     const version = parseIfMatch(ifMatch);
     const b = parse(transferSchema, raw);
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
@@ -247,6 +273,7 @@ export class SavedViewsService extends DoorService {
   }
 
   async import(_auth: AuthContext, raw: unknown): Promise<unknown> {
+    await this.requireSavedViewsOn();
     const b = parse(importSchema, raw);
     // the browser's old local views never held a filter tree (F3); one that claims to is refused rather than stored unchecked
     const adv = b.items.findIndex((it) => it.filters?.advanced !== undefined);

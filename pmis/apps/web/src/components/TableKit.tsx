@@ -119,7 +119,10 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
         ...(isDensity(c.density) ? { density: c.density } : {}),
         ...(cleanDisplay(c.display) ? { display: cleanDisplay(c.display) } : {}),
         ...(cleanRules(c.rules) ? { rules: cleanRules(c.rules) } : {}),
+        ...((c.group_by ?? []).length ? { group_by: (c.group_by ?? []).slice(0, 3) } : {}),
       })),
+    /** Item 47: grouping column of the view (empty clears it). */
+    setGroupBy: (id: string) => set((p) => { const rest: Prefs = { ...p }; delete rest.group_by; return id ? { ...rest, group_by: [id] } : rest; }),
   };
 }
 export type TableApi = ReturnType<typeof useTablePrefs>;

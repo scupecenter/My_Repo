@@ -26,7 +26,7 @@ import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -522,7 +522,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   });
   const sortedItems = useMemo(() => engine.sortedRows.map((r) => r.original), [engine.sortedRows]);
   const listScrollRef = useRef<HTMLDivElement>(null);
-  const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density });
+  const listVirt = useEngineVirtualizer({ count: sortedItems.length, scrollRef: listScrollRef, density: tbl.density, enabled: !engine.groupBy });
   const numericVisible = tbl.cols.filter((c) => engineCols.find((x) => x.id === c.id)?.numeric);
   const engineTotals = engine.totals;
   const listTotals = useMemo(() => (numericVisible.length ? engineTotals("sum") : {}), [numericVisible.length, engineTotals]);
@@ -991,7 +991,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 ...(advTree ? { advanced: advTree } : {}),
               }}
               empty={VIEW_EMPTY}
-              table={tbl}
+              table={{ ...tbl, labels: Object.fromEntries(engineCols.map((c) => [c.id, c.label])) }}
               onApply={(v) =>
                 setParams({
                   ...Object.fromEntries(
@@ -1481,13 +1481,20 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                 {listVirt.padTop > 0 && <div role="presentation" data-testid="register-pad-top" style={{ height: listVirt.padTop }} />}
                 {sortedItems.slice(listVirt.start, listVirt.end).map((r, vi) => {
                   const i = listVirt.start + vi;
+                  const grp = engine.groupBy ? engine.groups.find((g) => g.start === i) : undefined;
                   const tmp = r.id.startsWith("tmp-"),
                     on = picked.has(r.id),
                     cur = recordId === r.id;
                   const g = gxRow(i, { picked: on, current: cur, muted: tmp });
                   return (
+                    <Fragment key={r.id}>
+                    {grp && engine.groupBy && (
+                      <div data-testid={`reg-group-${grp.value || 'blank'}`} data-group={grp.value}
+                        className="border-b border-line bg-card2 px-2 py-1 text-sm font-semibold">
+                        {engine.groupBy.label}: {grp.value || '—'} ({grp.count})
+                      </div>
+                    )}
                     <div
-                      key={r.id}
                       role="listitem"
                       aria-current={on || cur ? 'true' : undefined}
                       data-row-duplicate={tmp ? undefined : r.id}
@@ -1554,6 +1561,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                         );
                       })}
                     </div>
+                    </Fragment>
                   );
                 })}
                 {listVirt.padBottom > 0 && <div role="presentation" data-testid="register-pad-bottom" style={{ height: listVirt.padBottom }} />}

@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { SETTINGS_GROUPS } from './settingsGroups';
 import { changedSections, tabHasChanged } from './settingsDefaults';
-import type { SettingsTab } from './settingsTabs';
+import type { SettingsSection, SettingsTab } from './settingsTabs';
 
 /**
  * The Settings sidebar (replaces the two rows of tabs): three labelled groups, each tab with the number of sections it holds. Text labels, not icons only,
  * so Arabic readers and new administrators find things. In right-to-left it sits on the right. Tabs the person may not see (Basic mode, rights) are not listed.
  */
-export function SettingsSidebar({ tabs, countOf, changedTabs }: { tabs: readonly SettingsTab[]; countOf: (tab: SettingsTab) => number; changedTabs?: ReadonlySet<string> }) {
+export function SettingsSidebar({ tabs, countOf, changedTabs }: { tabs: readonly SettingsTab[]; countOf: (tab: SettingsTab & { sections: SettingsSection[] }) => number; changedTabs?: ReadonlySet<string> }) {
   const { t } = useTranslation();
   const changed = changedSections(useUiFeatures());
   return (

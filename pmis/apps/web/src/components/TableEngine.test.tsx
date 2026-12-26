@@ -45,6 +45,19 @@ describe('useTableEngine', () => {
     expect(result.current.exportCsv()).toContain('أحمد');
     expect(result.current.exportCsv()).not.toContain('سارة');
   });
+
+  it('groups rows by the saved view group_by column with counts (item 47)', () => {
+    const tbl = { prefs: { order: ['name', 'city', 'amount'], hidden: [], width: {}, group_by: ['city'] }, menuCols: COLS, cols: COLS.map((c) => ({ id: c.id, px: c.w })) } as never;
+    const { result } = renderHook(() => useTableEngine<Row>({
+      rows: ROWS, cols: COLS, rowId: (r) => r.id, lang: 'ar', tbl,
+    }));
+    expect(result.current.groupBy).toEqual({ id: 'city', label: 'City' });
+    expect(result.current.groups.map((g) => [g.value, g.count])).toEqual(
+      expect.arrayContaining([['طرابلس', 2], ['بنغازي', 1], ['مصراتة', 1]]));
+    // rows of one group are contiguous
+    const cities = result.current.sortedRows.map((r) => r.original.city);
+    expect(cities.indexOf('طرابلس')).toBe(cities.lastIndexOf('طرابلس') - 1);
+  });
 });
 
 describe('StandardTable on the engine', () => {
@@ -74,6 +87,17 @@ describe('StandardTable on the engine', () => {
     expect(screen.getByTestId('eng-total-amount')).toHaveTextContent('30');
     fireEvent.click(screen.getByTestId('eng-select-1'));
     expect(onSelected).toHaveBeenCalledWith(new Set(['1']));
+  });
+
+  it('draws a group header per group_by run (item 47)', () => {
+    localStorage.setItem('sham.table.eng-group.anon', JSON.stringify(
+      { order: ['name', 'city', 'amount'], hidden: [], width: {}, group_by: ['city'] }));
+    renderApp(<StandardTable screen="eng-group" testid="eng" cols={COLS} rows={ROWS} rowId={(r) => r.id} exportName="eng" totals />);
+    expect(screen.getByTestId('eng-group-طرابلس')).toHaveTextContent('City: طرابلس (2)');
+    expect(screen.getByTestId('eng-group-بنغازي')).toHaveTextContent('(1)');
+    // per-group totals (filtered scope) and the frozen identity cell of the totals row
+    expect(within(screen.getByTestId('eng-group-طرابلس')).getByTestId('eng-group-total-amount')).toHaveTextContent('30');
+    expect(screen.getByTestId('eng-total-name').className).toContain('sticky');
   });
 
   it('pages client-side when pageSize is set', () => {
