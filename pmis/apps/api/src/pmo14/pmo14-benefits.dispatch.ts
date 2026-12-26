@@ -281,6 +281,10 @@ export function pmo14BenefitsDecide(kind: string, body: Body, settings: Record<s
 export async function runPmo14Benefits(store: Ai48Store, ctx: Ai48Ctx, op: string, body: Body, settings: Record<string, unknown>): Promise<Record<string, unknown>> {
   const def = PMO14_BENEFITS_OPS.find((o) => o.op === op);
   if (!def) throw new Error(`unknown operation ${op}`);
+  // Item 5, deny by default: the surface ships OFF (pmo14-defaults) and only
+  // an explicit stored enabled === true activates it; a missing, false or
+  // non-boolean value refuses before any permission check or record write.
+  if (settings.enabled !== true) throw new Error('pmo14 surface is disabled by stored settings');
   store.require(ctx, def.item, 'edit');
   const result = pmo14BenefitsDecide(op, body, settings, ctx.grants);
   const record = await store.saveRecord({

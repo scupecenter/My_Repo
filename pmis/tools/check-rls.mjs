@@ -182,6 +182,40 @@ if (publicPolicyOffenders.length) {
   console.error('Name the roles (TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner), as migration 9997 does for the historical policies.');
 }
 
+// Item 8: no new app-readable USING (true) read policy, and no unsigned
+// session-setting actor proof. Migration 999987 replaced the historical 102
+// with a signed-actor-or-signed-job predicate scoped per table (39 sensitive
+// tables carry a project/site/region/party predicate); a definer/reset/
+// identity-owner-only policy (TO clause naming only owner roles) is the one
+// exemption. New means sorting at or after 999987 in lexicographic migration
+// order (the order migrations run in), so 99998_/99999_/9999_ carriers that
+// sort after it are covered too. current_setting('app.user_id'/'app.job_name')
+// is unsigned: the app role can set it itself and app_begin (0069) never does,
+// so a policy using it as actor proof is both forgeable and broken.
+const trueReadOffenders = [];
+for (const dir of dirs) {
+  if (!(dir >= '999987')) continue;
+  let sql;
+  try { sql = stripComments(readFileSync(join(migDir, dir, 'migration.sql'), 'utf8')); } catch { continue; }
+  for (const stmt of sql.split(';')) {
+    const m = /CREATE POLICY\s+(\S+)\s+ON\s+(\S+)/i.exec(stmt);
+    if (!m) continue;
+    if (/current_setting\(\s*'app\.(user_id|job_name)'/i.test(stmt))
+      trueReadOffenders.push(`${dir}: CREATE POLICY ${m[1]} ON ${m[2]} uses an unsigned app.user_id/app.job_name setting as actor proof`);
+    if (!/USING\s*\(\s*true\s*\)/i.test(stmt)) continue;
+    if (/FOR\s+(INSERT|UPDATE|DELETE)\b/i.test(stmt)) continue;
+    if (/definer/i.test(m[1])) continue;
+    const toClause = /\bTO\s+([^;]*?)(?:\bUSING\b|\bWITH\b|$)/i.exec(stmt.slice(m.index));
+    if (toClause && !/(sham_app|pmis_app|\bPUBLIC\b|%s)/i.test(toClause[1])) continue; // definer/reset/identity-owner-only door
+    if (toClause && /%s/.test(toClause[1]) && /(definer|reset|door)/i.test(m[1])) continue; // named owner door, roles built dynamically
+    trueReadOffenders.push(`${dir}: CREATE POLICY ${m[1]} ON ${m[2]} is USING (true) for reads`);
+  }
+}
+if (trueReadOffenders.length) {
+  console.error(`RLS classification: ${trueReadOffenders.length} new USING (true) read polic(ies) or unsigned actor proof:`);
+  for (const o of trueReadOffenders) console.error(`  - ${o}`);
+  console.error('Scope the predicate to the signed actor/job (public.app_actor() / public.app_project_job_context()) as migration 999987 does; definer-only policies name definer in the policy name and name their roles explicitly.');
+}
 const strict = process.argv.includes('--strict');
 const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
 if (noReason.length) {
@@ -213,5 +247,5 @@ if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
 }
 const withRls = [...tables.values()].filter((t) => t.rls).length;
-if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
+if (offenders.length || stale.length || publicPolicyOffenders.length || trueReadOffenders.length) process.exit(1);
 console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables exempt, 0 unclassified.`);

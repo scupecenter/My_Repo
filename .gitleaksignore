@@ -130,3 +130,10 @@ d2928bde0b7230a00d835bdadbc6eefc75d9555c:pmis/db/sql/9990_test2_transport_activa
 # Historical fingerprint only: the flagged value in pmo14.service.ts is a
 # settings key name (a configuration key identifier), not a secret value.
 005ab53436b8efd0dbff44b9ec1fd7fa6bc52965:pmis/apps/api/src/pmo14/pmo14.service.ts:generic-api-key:8
+
+# Items 2/5/6/8/10 (#4497): the pmo14 benefits settings key name above moved
+# from line 8 to line 9 when the unified pmo14-defaults import was added.
+# Same settings-key identifier, not a credential. Working tree, then the
+# carrier commit that moved it:
+pmis/apps/api/src/pmo14/pmo14-benefits.service.ts:generic-api-key:9
+5c52210489890ab5ef5ea5409d267726768cf18f:pmis/apps/api/src/pmo14/pmo14-benefits.service.ts:generic-api-key:9

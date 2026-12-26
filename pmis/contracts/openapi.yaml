@@ -73328,6 +73328,21 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /projects/{projectId}/register-links/page:
+    get:
+      tags: [projects]
+      operationId: getProjectRegisterLinksPage
+      summary: Cursor page of register records linked to one project (item 6)
+      description: 'Same visibility as getProjectRegisterLinks (register module view plus project membership or System Admin), ordered by (register_key, record_entity_id); pass next_cursor back as cursor, limit 1-200 (default 50).'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /projects/{projectId}/register-links/{linkId}:
     delete:
       tags: [projects]

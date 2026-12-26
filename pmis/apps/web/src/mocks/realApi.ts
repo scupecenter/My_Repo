@@ -42,6 +42,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/committee-policy'],
   ['patch', '/reports/committee-policy/:key'],
   ['get', '/projects/:projectId/register-links'],
+  ['get', '/projects/:projectId/register-links/page'],
   ['post', '/projects/:projectId/register-links'],
   ['delete', '/projects/:projectId/register-links/:linkId'],
   ['get', '/registers/:key/records/:id/projects'],
