@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "6.17.1",
-    "jscpd": "5.4.3",
-    "knip": "6.56.2"
+    "jscpd": "5.4.4",
+    "knip": "6.57.0"
   }
 }
