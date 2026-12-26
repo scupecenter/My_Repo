@@ -13,6 +13,12 @@ import { ConnectMobileService } from './connect-mobile.service';
 export class ConnectMobileController {
   constructor(private readonly mobile: ConnectMobileService) {}
 
+  /** Which role interface applies to the caller (narrow projection; guests may read it too). */
+  @Get('connect-mobile/interface')
+  interfaceState(@Auth() auth: AuthContext) {
+    return this.mobile.interfaceState(auth);
+  }
+
   @Post('connect-mobile/push/register')
   @HttpCode(200)
   register(@Auth() auth: AuthContext, @Body() body: unknown) {

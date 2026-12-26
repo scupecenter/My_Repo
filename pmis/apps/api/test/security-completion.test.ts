@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { classifyProposal, mayAutoExecute } from '../src/ai/ai-hitl-policy';
+import { classifyProposal } from '../src/ai/ai-hitl-policy';
+import * as hitl from '../src/ai/ai-hitl-policy';
 import { isSensitiveKey, redact, redactString } from '../src/common/redact';
 import {
   BUILD_LIMITS_DEFAULT, SlidingWindowLimiter, buildDoorOf, limitFor,
@@ -18,7 +19,7 @@ describe('AI HITL: no silent sensitive execution', () => {
   it('status moves always need a human, even relaxed with QC pass', () => {
     const v = classifyProposal('status_moves', { kind: 'record_transition', register_key: 'sites', action: 'submit' });
     expect(v.sensitive).toBe(true);
-    expect(mayAutoExecute({ scopeApprovalRequired: false, qcDecision: 'pass', verdict: v })).toBe(false);
+    expect(v.approvalRequired).toBe(true);
   });
   it('money/identity/credential fields and sensitive registers need a human', () => {
     for (const p of [
@@ -30,15 +31,12 @@ describe('AI HITL: no silent sensitive execution', () => {
     ]) {
       const v = classifyProposal('draft_records', p);
       expect(v.approvalRequired).toBe(true);
-      expect(mayAutoExecute({ scopeApprovalRequired: false, qcDecision: 'pass', verdict: v })).toBe(false);
     }
   });
-  it('routine proposals still auto-execute only when relaxed and QC passes', () => {
+  it('items 130-139: no proposal auto-executes; mayAutoExecute is gone', () => {
     const v = classifyProposal('comments', { kind: 'comment_task', text: 'looks good' });
     expect(v.sensitive).toBe(false);
-    expect(mayAutoExecute({ scopeApprovalRequired: false, qcDecision: 'pass', verdict: v })).toBe(true);
-    expect(mayAutoExecute({ scopeApprovalRequired: true, qcDecision: 'pass', verdict: v })).toBe(false);
-    expect(mayAutoExecute({ scopeApprovalRequired: false, qcDecision: 'blocked', verdict: v })).toBe(false);
+    expect('mayAutoExecute' in hitl).toBe(false);
   });
   it('reasons never echo field values', () => {
     const v = classifyProposal('draft_records', { kind: 'record_create', body: { salary: 99999 } });

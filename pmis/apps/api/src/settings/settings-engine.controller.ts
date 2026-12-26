@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Post, Put, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { SettingsEngineService } from "./settings-engine.service";
+import { SettingsEngineService } from "../platform/settings-engine.service";
 
 /** The settings engine (contract 0.15.9640): generated where-used/defaults/search and the one write door. */
 @Controller()

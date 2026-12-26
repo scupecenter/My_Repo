@@ -22,6 +22,17 @@ interface TowerData {
   };
   can_edit: boolean; health: string;
   engines: TowerEngine[]; jobs: TowerJob[];
+  /** Item 29: the one engine priority/conflict policy under the live tower
+   * settings, and the exact dispatch decision the runtime takes. */
+  engine_conflict_policy?: {
+    order: { engine: string; writes: string; priority: number; enabled: boolean }[];
+    accepted: string[]; suppressed: string[];
+    audit: { refId: string; engine: string; decision: string; reason: string; winnerRefId: string | null }[];
+  };
+  engine_dispatch_plan?: {
+    order: string[]; suppressed: string[];
+    audit: { refId: string; engine: string; decision: string; reason: string; winnerRefId: string | null }[];
+  };
   connectors: { key: string; display_name_en: string; display_name_ar: string; state: string; health: string; last_seen_at: string | null; freshness: string }[];
   escalation: unknown;
   silent_alerts: { open: number; items: { id: string; kind: string; subject_key: string; state: string; first_seen_at: string; last_seen_at: string }[] };

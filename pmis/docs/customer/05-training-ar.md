@@ -1,6 +1,6 @@
 # 05 — User training material
 
-Training material for every role in the "Sham EPM" system. The core session lasts two hours, and the role session one hour. Use a training copy with sample data, not real data. Full details are in [01-system-overview.md](01-system-overview.md), and the acceptance plan is in `docs/test-plans/uat-plan.md`.
+Training material for every role in the "ALM" system. The core session lasts two hours, and the role session one hour. Use a training copy with sample data, not real data. Full details are in [01-system-overview.md](01-system-overview.md), and the acceptance plan is in `docs/test-plans/uat-plan.md`.
 
 ## 1. Core session for all users (two hours)
 
