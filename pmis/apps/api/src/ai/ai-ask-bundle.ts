@@ -165,12 +165,25 @@ export function buildBundle(args: {
   limit: number;
   semantic: boolean;
   clarification: AskClarification | null;
+  /** Deterministic-engine sources (fallback door): cited even with no model-read records. */
+  sources?: { entity: string; id: string; display: string; href?: string }[];
   proposalsEnabled: boolean;
   hasSession: boolean;
   asOf?: string;
 }): AskBundle {
   const asOf = args.asOf ?? new Date().toISOString();
   const citations = args.records.map((r) => citationFor(r, asOf));
+  // Item 20 fallback: sources the deterministic engine already sourced stay
+  // cited in the bundle; an empty records list never empties citations.
+  for (const src of args.sources ?? []) {
+    if (citations.some((c) => c.entity === src.entity && c.id === src.id)) continue;
+    citations.push({
+      citation_id: `${src.entity}:${src.id}`, entity: src.entity, id: src.id, display: src.display,
+      ...(src.href ? { href: src.href } : {}),
+      open: { api: src.href ?? `/ai/records/${src.entity}/${src.id}`, web: src.href ?? null },
+      as_of: asOf,
+    });
+  }
   const rows: AskBundle["table"]["rows"] = [];
   for (const r of args.records) {
     for (const f of r.fields) {
@@ -178,10 +191,16 @@ export function buildBundle(args: {
       rows.push({ kind: r.kind, display: r.display, field: f.code, value: f.value, citation_id: `${r.kind}:${r.id}` });
     }
   }
+  if (args.records.length === 0) {
+    for (const c of citations) {
+      if (rows.length >= 500) break;
+      rows.push({ kind: c.entity, display: c.display, field: "source", value: c.href ?? c.id, citation_id: c.citation_id });
+    }
+  }
   const byKind = new Map<string, string[]>();
   for (const c of citations) byKind.set(c.entity, [...(byKind.get(c.entity) ?? []), c.citation_id]);
   const warnings: AskBundle["qc_warnings"] = [];
-  if (args.records.length === 0 && !args.clarification) {
+  if (args.records.length === 0 && citations.length === 0 && !args.clarification) {
     warnings.push({ code: "no_evidence", detail_en: "No permitted records support an answer; nothing was invented.", detail_ar: "لا سجلات مصرح بها تدعم إجابة؛ لم يُختلق شيء." });
   }
   if (args.records.length >= args.limit) {
@@ -190,8 +209,8 @@ export function buildBundle(args: {
   const core = {
     version: 1 as const,
     request_id: args.requestId,
-    execution_status: args.clarification ? "needs_clarification" : args.records.length === 0 ? "no_evidence" : "answered",
-    can_execute: false,
+    execution_status: (args.clarification ? "needs_clarification" : args.records.length === 0 && citations.length === 0 ? "no_evidence" : "answered") as AskBundle["execution_status"],
+    can_execute: false as const,
     answer: args.answer,
     table: { columns: ["kind", "display", "field", "value", "citation_id"], rows, truncated: rows.length >= 500 },
     chart: {
@@ -220,14 +239,25 @@ export function buildBundle(args: {
         : [],
     state: args.state,
   };
-  return {
+  // Item 20: every bundle passes through the one unifyAskBundle contract;
+  // the typed core fields ride on top, can_execute stays hard false there.
+  const unified = unifyAskBundle({
     ...core,
     narrative: core.answer || null,
     query_plan: core.plan,
-    quick_actions: [],
-    followups: [],
-    preview: { kind: "answer", requires_confirmation: false },
     context: args.context ?? null,
+  });
+  return {
+    ...core,
+    version: unified.version,
+    execution_status: unified.execution_status,
+    can_execute: unified.can_execute,
+    narrative: unified.narrative,
+    query_plan: unified.query_plan,
+    quick_actions: unified.quick_actions,
+    followups: unified.followups,
+    preview: unified.preview,
+    context: unified.context,
   } as AskBundle;
 }
 export { unifyAskBundle };

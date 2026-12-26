@@ -152,7 +152,8 @@ export type AskQuickAction = QuickAction;
 interface AskBundle {
   version?: 1;
   execution_status?: 'answered' | 'needs_clarification' | 'no_evidence';
-  can_execute?: false;
+  /** Item 20: hard false, always present on the one bundle; never optional. */
+  can_execute: false;
   answer?: string;
   citations?: unknown[];
   plan?: unknown;

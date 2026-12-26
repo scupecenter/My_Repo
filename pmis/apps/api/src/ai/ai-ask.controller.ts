@@ -70,11 +70,12 @@ export class AiAskController {
     return this.svc.gradeTraining(auth, body);
   }
 
-  /** GET /ai/ask/availability: whether the independent Ask module is present in this installation,
-   * so no Ask entry is ever shown for a door that would only answer 503. Never fails for absence. */
+  /** GET /ai/ask/availability: the Ask module is statically injected
+   * (item 20), so its presence is proven by this service constructing at
+   * all; the door keeps its contract and always answers available. */
   @Get("ai/ask/availability")
-  async availability(): Promise<{ available: boolean }> {
-    return { available: await this.svc.available() };
+  async availability(): Promise<{ available: true }> {
+    return { available: true };
   }
 
   /** POST /ai/ask/connect-thread: delegated to the Ask module's answerConnectThread. */

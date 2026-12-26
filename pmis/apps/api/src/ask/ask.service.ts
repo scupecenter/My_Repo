@@ -674,7 +674,6 @@ export class AskService extends DoorService {
     } else {
       // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
       const ai = this.ai(auth);
-      if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
       // ARCH46-25: the one daily+monthly AI cost cap, before anything is read or run --
       // the same refusal /ai/ask gives, never masked as an unavailable engine below.
       await ai.assertCostHeadroom();
@@ -877,13 +876,6 @@ export class AskService extends DoorService {
       return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle(intent.engine, question, out, f, input.context ?? null, text, false, { citations: citationsOf(sources) }) };
     }
     const ai = this.ai(auth, projectId);
-    if (!ai) {
-      const text = lang === 'ar'
-        ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
-        : 'No sourced answer: the AI engine is not available, and no records were read for this question.';
-      await audit('none', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
-    }
     // ARCH46-25: over either AI cost cap (daily/monthly) nothing is read and nothing runs
     // on this door either -- Ask, Connect (through answerConnectThread) and /ai/ask share
     // the one cap and authority. The deterministic branch above already answered without
@@ -1110,8 +1102,7 @@ export class AskService extends DoorService {
     } else if (b.action === 'writing') {
       // Writing (AI-13): always a draft for human review, through the one
       // AiInterface (draft_text/summarize); never sent, published or saved
-      // over an original by Ask. Unavailable AI is said plainly, with the
-      // original text returned unchanged as the draft.
+      // over an original by Ask. Direct DI (item 20): no unavailable branch.
       const mode = b.mode ?? 'draft';
       if (!ext.writing.modes.includes(mode)) {
         throw new ProblemException(422, 'validation_failed', { detail: `Writing mode ${mode} is not enabled.` });
@@ -1121,20 +1112,16 @@ export class AskService extends DoorService {
       if (mode !== 'draft' && !source) throw new ProblemException(422, 'validation_failed', { detail: 'Text is required for this writing mode.' });
       if (mode === 'draft' && !instruction) throw new ProblemException(422, 'validation_failed', { detail: 'An instruction is required to draft.' });
       const ai = this.ai(auth);
-      if (!ai) {
-        out = { action: b.action, mode, status: 'ai_unavailable', draft: source, is_draft: true };
-      } else {
-        await ai.assertCostHeadroom();
-        const prompt = [
-          mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
-          mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
-          mode === 'summarize' ? 'Summarize the text, keeping decisions, tasks, dates and numbers; invent nothing.' : '',
-          mode === 'translate' ? `Translate the text to ${b.target_language === 'ar' ? 'Arabic' : 'English'}, keeping numbers, identifiers, dates and names unchanged.` : '',
-          source ? `Text:\n${redactSensitive(source)}` : '',
-        ].filter(Boolean).join('\n');
-        const r = await ai.runFeature(mode === 'summarize' ? 'summarize' : 'writing', prompt);
-        out = { action: b.action, mode, status: 'draft', draft: r.text, is_draft: true, id: r.id };
-      }
+      await ai.assertCostHeadroom();
+      const prompt = [
+        mode === 'draft' ? `Draft the following as a reviewable draft. Instruction: ${instruction}` : '',
+        mode === 'rewrite' ? `Rewrite the text${b.tone ? ` in a ${b.tone} tone` : ''}, keeping every fact, number, identifier and date unchanged.` : '',
+        mode === 'summarize' ? 'Summarize the text, keeping decisions, tasks, dates and numbers; invent nothing.' : '',
+        mode === 'translate' ? `Translate the text to ${b.target_language === 'ar' ? 'Arabic' : 'English'}, keeping numbers, identifiers, dates and names unchanged.` : '',
+        source ? `Text:\n${redactSensitive(source)}` : '',
+      ].filter(Boolean).join('\n');
+      const r = await ai.runFeature(mode === 'summarize' ? 'summarize' : 'writing', prompt);
+      out = { action: b.action, mode, status: 'draft', draft: r.text, is_draft: true, id: r.id };
     } else if (b.action === 'glossary') {
       if (b.op === 'export') out = { action: b.action, op: 'export', glossary: glossaryExport(ext) as unknown as Json };
       else if (b.op === 'import') out = { action: b.action, op: 'import', terms: parseGlossaryImport(b.import_text ?? '') as unknown as Json[], note: 'Save these as glossary.custom_terms in Settings > Ask (versioned); import alone changes nothing.' };

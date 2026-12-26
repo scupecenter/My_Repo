@@ -27,6 +27,17 @@ claims those jobs and performs the write under the approver's authority,
 with audit. No other service may perform a proposal-originated write:
 rule surfaces propose, `ProposalExecutor` executes, humans approve.
 
+### Ask convert is proposal storage, not execution
+
+`POST /ai/ask/convert` calls `ai_ask_proposal_add`, which only stores a
+proposed task / report / decision in the ask session state and returns
+`execution_status: "proposed"` with `can_execute: false`. It creates no
+task, report or decision, enqueues no job and executes nothing, so it is
+not a second write path beside `ProposalExecutor`. The real creation
+stays with its own domain door, permission and approval; where the
+proposal is a governed AI action, it becomes a real write solely through
+`ProposalExecutor` after human approval, exactly as above.
+
 ## The three queue paths and their boundaries
 
 | Path | Owner | Carries | Never carries |
