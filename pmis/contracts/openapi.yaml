@@ -14768,7 +14768,7 @@ paths:
       tags: [calls]
       operationId: getCallToken
       summary: Mint the room token for the caller
-      description: '0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured.'
+      description: '0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured. Minting is idempotent for the caller, so clients retry transient failures (network, 408, 429, 5xx) with backoff, at most 3 attempts; refusals are never retried. The mobile calls/video switches (connect.callsEnabled, connect.videoCallsEnabled) are off by default.'
       x-db-path: call_join + calls_config_for_token
       parameters:
         - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -14919,7 +14919,7 @@ paths:
       tags: [settings]
       operationId: testCallsConfig
       summary: Test the call server connection live (LiveKit RoomService)
-      description: '99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test.'
+      description: '99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.'
       x-db-path: admin_record_calls_test
       requestBody:
         required: true
@@ -35033,8 +35033,8 @@ paths:
                       chatEnabled: {type: boolean}
                       channelsEnabled: {type: boolean}
                       voiceNotesEnabled: {type: boolean}
-                      callsEnabled: {type: boolean}
-                      videoCallsEnabled: {type: boolean}
+                      callsEnabled: {type: boolean, default: false, description: 'Mobile voice/group calls switch; off by default, on top of the server calls.features switch.'}
+                      videoCallsEnabled: {type: boolean, default: false, description: 'Mobile video calls switch; off by default.'}
                       meetingsEnabled: {type: boolean}
                       screenShareEnabled: {type: boolean}
                       presenceEnabled: {type: boolean}

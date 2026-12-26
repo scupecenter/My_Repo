@@ -37,6 +37,26 @@ const configBody = z.object({
 }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 
+/**
+ * Retry policy for the LiveKit connection test (RoomService/ListRooms): a
+ * transient failure (network error, 408, 429, 5xx) is retried with backoff,
+ * at most CALL_TEST_MAX_ATTEMPTS tries in total. A refusal that will not
+ * change by asking again (401/403 wrong key pair, any other 4xx) is never
+ * retried, so a wrong secret is reported at once, not after three tries.
+ */
+export const CALL_TEST_MAX_ATTEMPTS = 3;
+
+export function shouldRetryCallTest(attempt: number, status: number | null): boolean {
+  if (attempt >= CALL_TEST_MAX_ATTEMPTS) return false;
+  if (status === null) return true;
+  return status === 408 || status === 429 || status >= 500;
+}
+
+/** Backoff before the next connection-test try: 400 ms, then 800 ms, capped at 2 s. */
+export function callTestRetryDelayMs(attempt: number): number {
+  return Math.min(400 * 2 ** Math.max(0, attempt - 1), 2000);
+}
+
 /** Seconds a room token stays good. */
 const TOKEN_TTL = 900;
 
@@ -195,26 +215,41 @@ export class CallsService {
       Prisma.sql`SELECT calls_config_for_token() AS r`);
     const started = Date.now();
     let ok = false;
-    let detail: string;
+    let detail = '';
+    let attempts = 0;
     try {
       const target = this.resolveServer(cfg);
-      const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` },
-        body: '{}',
-        signal: AbortSignal.timeout(8000),
-      });
-      const text = await res.text();
-      if (res.ok) {
-        let rooms = 0;
-        try { rooms = ((JSON.parse(text) as { rooms?: unknown[] }).rooms ?? []).length; } catch { rooms = 0; }
-        ok = true;
-        detail = `LiveKit answered ListRooms in ${Date.now() - started} ms (${rooms} live room${rooms === 1 ? '' : 's'}).`;
-      } else if (res.status === 401 || res.status === 403) {
-        detail = `LiveKit refused the API key/secret (HTTP ${res.status}): check the key pair in Settings > Connect > Calls.`;
-      } else {
-        detail = `LiveKit answered HTTP ${res.status} to ListRooms.`;
+      // Transient failures retry with backoff (shouldRetryCallTest); a refused
+      // key pair (401/403) is reported at once. The recorded health/audit row
+      // below is written once, for the final outcome, however many tries it took.
+      for (attempts = 1; attempts <= CALL_TEST_MAX_ATTEMPTS; attempts++) {
+        let status: number | null = null;
+        try {
+          const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` },
+            body: '{}',
+            signal: AbortSignal.timeout(8000),
+          });
+          status = res.status;
+          const text = await res.text();
+          if (res.ok) {
+            let rooms = 0;
+            try { rooms = ((JSON.parse(text) as { rooms?: unknown[] }).rooms ?? []).length; } catch { rooms = 0; }
+            ok = true;
+            detail = `LiveKit answered ListRooms in ${Date.now() - started} ms (${rooms} live room${rooms === 1 ? '' : 's'}).`;
+          } else if (res.status === 401 || res.status === 403) {
+            detail = `LiveKit refused the API key/secret (HTTP ${res.status}): check the key pair in Settings > Connect > Calls.`;
+          } else {
+            detail = `LiveKit answered HTTP ${res.status} to ListRooms.`;
+          }
+        } catch (e) {
+          detail = `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
+        }
+        if (ok || !shouldRetryCallTest(attempts, status)) break;
+        await new Promise((resolve) => setTimeout(resolve, callTestRetryDelayMs(attempts)));
       }
+      if (attempts > 1) detail += ` (${attempts} attempts)`;
     } catch (e) {
       detail = e instanceof ProblemException ? String((e as { detail?: string }).detail ?? e.message)
         : `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;

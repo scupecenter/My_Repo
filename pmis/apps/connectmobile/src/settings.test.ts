@@ -75,7 +75,8 @@ test('distribution: marketplace cards with APK/AAB and IPA package types', () =>
 
 test('mobile feature areas: communication and employee services governed, externals off', () => {
   const s = resolveConnectMobileSettings(null);
-  assert.equal(s.connect.videoCallsEnabled, true);
+  assert.equal(s.connect.callsEnabled, false);
+  assert.equal(s.connect.videoCallsEnabled, false);
   assert.equal(s.connect.meetingsEnabled, true);
   assert.equal(s.employee.tasksEnabled, true);
   assert.equal(s.employee.approvalsEnabled, true);

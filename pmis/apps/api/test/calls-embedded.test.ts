@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { livekitHttpBase, mintCallAdminToken, mintCallToken, turnCredential } from '../src/calls/calls.service';
+import { CALL_TEST_MAX_ATTEMPTS, callTestRetryDelayMs, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential } from '../src/calls/calls.service';
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
 
@@ -31,5 +31,23 @@ describe('embedded LiveKit calls (99953)', () => {
   it('maps the signaling address to the server-API base', () => {
     expect(livekitHttpBase('wss://example.org/livekit')).toBe('https://example.org/livekit');
     expect(livekitHttpBase('ws://livekit:7880/')).toBe('http://livekit:7880');
+  });
+
+  it('retries the connection test on transient failures only, with backoff', () => {
+    expect(CALL_TEST_MAX_ATTEMPTS).toBe(3);
+    expect(shouldRetryCallTest(1, null)).toBe(true);
+    expect(shouldRetryCallTest(1, 408)).toBe(true);
+    expect(shouldRetryCallTest(2, 429)).toBe(true);
+    expect(shouldRetryCallTest(1, 502)).toBe(true);
+    expect(shouldRetryCallTest(2, 503)).toBe(true);
+    // a refused key pair is reported at once, never retried
+    expect(shouldRetryCallTest(1, 401)).toBe(false);
+    expect(shouldRetryCallTest(1, 403)).toBe(false);
+    expect(shouldRetryCallTest(1, 404)).toBe(false);
+    expect(shouldRetryCallTest(3, null)).toBe(false);
+    expect(shouldRetryCallTest(3, 503)).toBe(false);
+    expect(callTestRetryDelayMs(1)).toBe(400);
+    expect(callTestRetryDelayMs(2)).toBe(800);
+    expect(callTestRetryDelayMs(9)).toBe(2000);
   });
 });

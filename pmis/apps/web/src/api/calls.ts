@@ -31,7 +31,26 @@ export function useEndCall() {
 }
 
 /** Mint the room token (membership proof and audit happen server-side). */
-export const getCallToken = (id: string) => api.post<CallToken>(`/calls/${id}/token`);
+export const CALL_TOKEN_MAX_ATTEMPTS = 3;
+
+/** Transient token-fetch failures retry (network, 408, 429, 5xx); refusals (401/403/404/409) never do. Same policy as the Connect Mobile calls contract. */
+export function shouldRetryTokenFetch(attempt: number, status: number | null): boolean {
+  if (attempt >= CALL_TOKEN_MAX_ATTEMPTS) return false;
+  if (status === null) return true;
+  return status === 408 || status === 429 || status >= 500;
+}
+
+export async function getCallToken(id: string): Promise<CallToken> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await api.post<CallToken>(`/calls/${id}/token`);
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : null;
+      if (!shouldRetryTokenFetch(attempt, status)) throw e;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(400 * 2 ** (attempt - 1), 2000)));
+    }
+  }
+}
 
 export const useCallsSettings = (enabled = true) => useQuery({ queryKey: ['calls-settings'], enabled, queryFn: () => api.get<CallsFeaturesState>('/settings/calls-features'), staleTime: 30_000 });
 
