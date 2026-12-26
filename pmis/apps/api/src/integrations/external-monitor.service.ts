@@ -38,6 +38,8 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
   private readonly log = new Logger('ExternalMonitor');
   private timer: NodeJS.Timeout | undefined;
   private inflight = false;
+  private testInflight = false;
+  private lastTestAt = 0;
 
   constructor(
     private readonly db: DbCallService,
@@ -132,7 +134,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
       if ('error' in resolved) return { ok: false, status: null, error: 'url_refused', latency: Date.now() - started };
       const { status, headers } = await requestPinnedHttpsMeta(resolved.target, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'User-Agent': 'ShamEPM-ExternalMonitor/1' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'ExternalMonitor/1' },
         body: JSON.stringify(payload),
         timeoutMs,
       });
@@ -180,6 +182,13 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
 
   /** Connection test from the screen: one test message to each configured URL, recorded like a cycle. */
   async test(): Promise<Json> {
+    // One test per minute per process; the DB door enforces the same window
+    // across processes from the recorded test deliveries.
+    if (this.testInflight || Date.now() - this.lastTestAt < 60000)
+      throw new ProblemException(429, 'rate_limited', { detail: 'Wait a minute between external monitoring test sends.' });
+    this.testInflight = true;
+    this.lastTestAt = Date.now();
+    try {
     const rows = await this.db.rows<{ j: Json }>(Prisma.sql`SELECT external_monitor_cfg_for_job() AS j`);
     const cfg = rows[0]?.j ?? {};
     const timeout = typeof cfg.timeout_ms === 'number' ? cfg.timeout_ms : EXTERNAL_MONITOR_DEFAULTS.timeout_ms;
@@ -195,6 +204,9 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
         latency_ms: r.latency, attempts: r.attempts, delivery_state: r.delivery_state };
     }
     return { results };
+    } finally {
+      this.testInflight = false;
+    }
   }
 
   /** One heartbeat cycle. Public for tests; the timer is the normal caller. */

@@ -227,6 +227,10 @@ BEGIN
   IF NOT public.app_actor_is_admin('settings', 'edit') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
   cfg := public.external_monitor_cfg();
+  IF EXISTS (SELECT 1 FROM public.external_monitor_pings
+              WHERE kind = 'test' AND at > now() - interval '60 seconds') THEN
+    RAISE EXCEPTION 'wait a minute between external monitoring test sends'
+      USING ERRCODE = 'check_violation'; END IF;
   PERFORM public.log_audit_write('external_monitor_test', 'setting',
     'observability.external_monitoring',
     jsonb_build_object('has_heartbeat_url', cfg -> 'has_heartbeat_url', 'has_alert_url', cfg -> 'has_alert_url'),
@@ -262,6 +266,10 @@ BEGIN
      OR coalesce(p_delivery_state, '') NOT IN ('delivered', 'retry_pending', 'dead_letter', 'not_configured')
      OR (p_delivery_state = 'delivered' AND NOT (p_ok AND coalesce(p_status, 0) BETWEEN 200 AND 299))
      OR (p_delivery_state IN ('retry_pending', 'dead_letter') AND p_ok)
+     OR (p_delivery_state = 'retry_pending' AND p_attempt >= 3)
+     OR coalesce(p_latency, -1) NOT BETWEEN 0 AND 120000
+     OR coalesce(p_failures, -1) NOT BETWEEN 0 AND 100000
+     OR coalesce(p_error, '') NOT IN ('', 'http_status', 'unreachable', 'url_refused', 'no_target', 'no_heartbeat')
      OR (p_dedupe_key IS NOT NULL AND p_dedupe_key !~ '^[A-Za-z0-9:_-]{1,200}$') THEN
     RAISE EXCEPTION 'invalid external monitoring record' USING ERRCODE = 'check_violation'; END IF;
   cfg := public.external_monitor_cfg();
@@ -275,26 +283,30 @@ BEGIN
   IF p_kind = 'heartbeat' AND coalesce(inserted, false) AND p_delivery_state <> 'retry_pending' THEN
     UPDATE public.external_monitor_state SET
       consecutive_failures = greatest(coalesce(p_failures, 0), 0),
-      down_since = CASE WHEN cycle_ok THEN NULL
+      -- A recovery message is still owed while down_since stands: keep it (and
+      -- the escalation ladder) until the recovery delivery itself is delivered,
+      -- so a dead-lettered recovery is retried next cycle, never silent.
+      down_since = CASE WHEN cycle_ok AND NOT ((cfg ->> 'alert_on_recovery')::boolean AND down_since IS NOT NULL) THEN NULL
+                        WHEN cycle_ok THEN down_since
                         WHEN coalesce(p_failures, 0) >= (cfg ->> 'failure_threshold')::int
                           THEN coalesce(down_since, now()) ELSE down_since END,
       last_ok_at = CASE WHEN cycle_ok THEN now() ELSE last_ok_at END,
       last_fail_at = CASE WHEN cycle_ok THEN last_fail_at ELSE now() END,
-      escalation_count = CASE WHEN cycle_ok THEN 0 ELSE escalation_count END,
-      next_escalation_at = CASE WHEN cycle_ok THEN NULL ELSE next_escalation_at END,
+      escalation_count = CASE WHEN cycle_ok AND NOT ((cfg ->> 'alert_on_recovery')::boolean AND down_since IS NOT NULL) THEN 0 ELSE escalation_count END,
+      next_escalation_at = CASE WHEN cycle_ok AND NOT ((cfg ->> 'alert_on_recovery')::boolean AND down_since IS NOT NULL) THEN NULL ELSE next_escalation_at END,
       updated_at = now()
      WHERE id = 1;
   END IF;
-  IF p_action = 'alert' AND coalesce(inserted, false) THEN
+  IF p_action = 'alert' AND coalesce(inserted, false) AND p_delivery_state = 'delivered' THEN
     UPDATE public.external_monitor_state SET last_alert_at = now(), escalation_count = 0,
       next_escalation_at = now() + make_interval(mins => (cfg ->> 'escalation_after_minutes')::int),
       updated_at = now() WHERE id = 1;
-  ELSIF p_action = 'escalate' AND coalesce(inserted, false) THEN
+  ELSIF p_action = 'escalate' AND coalesce(inserted, false) AND p_delivery_state = 'delivered' THEN
     UPDATE public.external_monitor_state SET last_alert_at = now(),
       escalation_count = escalation_count + 1,
       next_escalation_at = now() + make_interval(mins => (cfg ->> 'escalation_repeat_minutes')::int),
       updated_at = now() WHERE id = 1;
-  ELSIF p_action = 'recovery' AND coalesce(inserted, false) THEN
+  ELSIF p_action = 'recovery' AND coalesce(inserted, false) AND p_delivery_state = 'delivered' THEN
     UPDATE public.external_monitor_state SET down_since = NULL, escalation_count = 0,
       next_escalation_at = NULL, updated_at = now() WHERE id = 1;
   END IF;

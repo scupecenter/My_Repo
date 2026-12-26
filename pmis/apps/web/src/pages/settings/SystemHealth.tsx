@@ -158,6 +158,7 @@ function ExternalMonitorSlice() {
   const test = useTestExternalMonitor();
   const [draft, setDraft] = useState<ExternalMonitorSettings | null>(null);
   const [urls, setUrls] = useState({ heartbeat_url: '', alert_url: '' });
+  const [clearUrls, setClearUrls] = useState({ heartbeat_url: false, alert_url: false });
   const [open, setOpen] = useState(false);
   useUnsavedGuard({ scope: 'inline', dirty: draft !== null || urls.heartbeat_url !== '' || urls.alert_url !== '', label: t('health.ext_title') });
   if (!q.data) return <div data-testid="ext-monitor"><QueryFallback queries={[q]} testid="ext-monitor-loading" /></div>;
@@ -170,8 +171,8 @@ function ExternalMonitorSlice() {
     escalation_max_repeats: row.escalation_max_repeats, retention_days: row.retention_days,
     timeout_ms: row.timeout_ms, alert_on_recovery: row.alert_on_recovery,
     include_health_words: row.include_health_words,
-    ...(urls.heartbeat_url ? { heartbeat_url: urls.heartbeat_url } : {}),
-    ...(urls.alert_url ? { alert_url: urls.alert_url } : {}),
+    ...(clearUrls.heartbeat_url ? { heartbeat_url: null } : urls.heartbeat_url ? { heartbeat_url: urls.heartbeat_url } : {}),
+    ...(clearUrls.alert_url ? { alert_url: null } : urls.alert_url ? { alert_url: urls.alert_url } : {}),
   });
   return (
     <div className="space-y-2 border-t border-line pt-3" data-testid="ext-monitor">
@@ -195,6 +196,12 @@ function ExternalMonitorSlice() {
             placeholder={t('health.ext_url_keep')} value={urls[k]} disabled={!row.can_edit}
             onChange={(e) => setUrls({ ...urls, [k]: e.target.value })} />
           <p className="text-xs text-mute">{t(k === 'heartbeat_url' ? (row.has_heartbeat_url ? 'health.ext_url_set' : 'health.ext_url_unset') : (row.has_alert_url ? 'health.ext_url_set' : 'health.ext_url_unset'))}</p>
+          {(k === 'heartbeat_url' ? row.has_heartbeat_url : row.has_alert_url) && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid={`ext-clear-${k}`} checked={clearUrls[k]} disabled={!row.can_edit}
+                onChange={(e) => setClearUrls({ ...clearUrls, [k]: e.target.checked })} />{t('health.ext_url_clear')}
+            </label>
+          )}
         </div>
       ))}
       {EXT_NUMS.map(([k, lo, hi]) => (
@@ -218,12 +225,20 @@ function ExternalMonitorSlice() {
         <div className="flex gap-2">
           <button type="button" className="btn btn-accent" data-testid="ext-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn" data-testid="ext-test" disabled={test.isPending}
-            onClick={() => test.mutate(undefined, { onSuccess: () => toast(t('health.ext_test_done')) })}>{t('health.ext_test')}</button>
+            onClick={() => test.mutate(undefined, {
+              onSuccess: (r) => {
+                const vals = Object.values(r.results);
+                if (vals.every((v) => !v.configured)) toast(t('health.ext_test_unconfigured'));
+                else if (vals.some((v) => v.configured && !v.ok)) toast(t('health.ext_test_failed'));
+                else toast(t('health.ext_test_done'));
+              },
+              onError: (e) => toast(errText(e, t)),
+            })}>{t('health.ext_test')}</button>
         </div>
       )}
       <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.ext_title')} testid="ext-save-dialog"
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
-        onSubmit={(reason) => save.mutate({ ...body(), reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); setUrls({ heartbeat_url: '', alert_url: '' }); } })}>
+        onSubmit={(reason) => save.mutate({ ...body(), reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); setUrls({ heartbeat_url: '', alert_url: '' }); setClearUrls({ heartbeat_url: false, alert_url: false }); } })}>
         <p className="text-sm">{t('health.settings_confirm')}</p>
       </FormDialog>
     </div>

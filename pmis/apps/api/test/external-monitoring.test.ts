@@ -54,6 +54,8 @@ describe('external monitoring (ARCH46-21)', () => {
     expect(externalMonitorDecision(cfg, down, true, t0).action).toBe('recovery');
     expect(externalMonitorDecision(cfg, base, true, t0).action).toBe('none');
     expect(externalMonitorDecision({ ...cfg, enabled: false }, down, false, t0).action).toBe('none');
+    // a dead-lettered alert never folded last_alert_at: the next cycle re-alerts
+    expect(externalMonitorDecision(cfg, { ...down, consecutive_failures: 4, last_alert_at: null, next_escalation_at: null }, false, t0).action).toBe('alert');
   });
 
   it('payload carries status words only, never a URL, secret or error text', () => {
@@ -88,6 +90,7 @@ describe('external monitoring doors (12621)', () => {
       await db.query('ROLLBACK TO SAVEPOINT ext_direct');
       await db.query('SAVEPOINT ext_cfg');
       await expect(db.query(`SELECT external_monitor_cfg_for_job()`)).rejects.toMatchObject({ code: '42501' });
+      await db.query('ROLLBACK TO SAVEPOINT ext_cfg');
       await db.query('SAVEPOINT ext_audit');
       await expect(db.query(`SELECT external_monitor_test_audit()`)).rejects.toMatchObject({ code: '42501' });
       await db.query('ROLLBACK TO SAVEPOINT ext_audit');
@@ -124,6 +127,13 @@ describe('external monitoring doors (12621)', () => {
         `SELECT external_monitor_record('alert', true, 200, NULL, 9, 3, 'alert') AS j`)).rows[0].j;
       expect(alert.state.escalation_count).toBe(0);
       expect(alert.state.next_escalation_at).not.toBeNull();
+      // a dead-lettered escalate/recovery folds nothing: it is retried, not silent
+      const deadEsc = (await db.query(
+        `SELECT external_monitor_record('escalate', false, 503, 'http_status', 9, 4, 'escalate', 3, 'dead_letter', NULL, 'probe:dead-esc') AS j`)).rows[0].j;
+      expect(deadEsc.state.escalation_count).toBe(0);
+      const deadRec = (await db.query(
+        `SELECT external_monitor_record('recovery', false, 503, 'http_status', 9, 0, 'recovery', 3, 'dead_letter', NULL, 'probe:dead-rec') AS j`)).rows[0].j;
+      expect(deadRec.state.down_since).not.toBeNull();
       // retention purge removes only rows past retention_days
       await db.query(
         `INSERT INTO external_monitor_pings (kind, ok, dedupe_key, at)
@@ -236,6 +246,9 @@ describe('external monitoring completion (item 13): retry, dead-letter, zero-sec
     expect(retried.results.heartbeat?.attempts).toBe(3);
     expect(retried.results.heartbeat?.delivery_state).toBe('delivered');
     expect(records).toHaveLength(3);
+    // the one-test-per-minute guard refuses an immediate second send
+    await expect(svc.test()).rejects.toMatchObject({ code: 'rate_limited' });
+    (svc as unknown as { lastTestAt: number }).lastTestAt = 0;
     records.length = 0;
     internals.post = async () => ({ ok: false, status: 400, error: 'http_status', latency: 1 });
     const refused = await svc.test() as { results: Record<string, { attempts: number; delivery_state: string }> };

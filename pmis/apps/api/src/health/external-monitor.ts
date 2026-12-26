@@ -144,6 +144,9 @@ export function externalMonitorDecision(
   if (failures < cfg.failure_threshold) return { action: 'none', consecutive_failures: failures };
   if (failures === cfg.failure_threshold) return { action: 'alert', consecutive_failures: failures };
   const lastAlert = state.last_alert_at ? Date.parse(state.last_alert_at) : NaN;
+  // A dead-lettered alert never folds last_alert_at (SQL folds delivered only),
+  // so the next cycle re-alerts instead of the failure going silent.
+  if (!Number.isFinite(lastAlert)) return { action: 'alert', consecutive_failures: failures };
   if (Number.isFinite(lastAlert) && now.getTime() - lastAlert < cfg.alert_cooldown_minutes * 60000
       && state.escalation_count === 0) {
     return { action: 'none', consecutive_failures: failures };
