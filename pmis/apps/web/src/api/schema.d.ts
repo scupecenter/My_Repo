@@ -24751,7 +24751,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The external gateway identities with their company (System Admin only) (0.15.12708) */
+        /**
+         * The external gateway identities with their company (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Lists every external gateway identity with its company party and current status.
+         */
         get: operations["listExternalIdentities"];
         put?: never;
         post?: never;
@@ -24788,7 +24791,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The external gateway invitations (System Admin only) (0.15.12708) */
+        /**
+         * The external gateway invitations (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Lists the external gateway invitations with their party, state and expiry.
+         */
         get: operations["listExternalInvitations"];
         put?: never;
         /**
@@ -24812,7 +24818,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708) */
+        /**
+         * Revoke a pending external invitation (System Admin, step-up, reason) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Revokes one live external gateway invitation; the mailed link dies with it.
+         */
         post: operations["revokeExternalInvitation"];
         delete?: never;
         options?: never;
@@ -24847,7 +24856,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The external assignments, the only isolation source (System Admin only) (0.15.12708) */
+        /**
+         * The external assignments, the only isolation source (System Admin only) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Lists the external assignments, the only isolation source for external users.
+         */
         get: operations["listExternalAssignments"];
         put?: never;
         /**
@@ -24870,7 +24882,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708) */
+        /**
+         * Lock or close an external assignment (System Admin, step-up, reason) (0.15.12708)
+         * @description System Admin only (403 `action_forbidden` otherwise). Locks one external assignment so it grants no further access.
+         */
         post: operations["lockExternalAssignment"];
         delete?: never;
         options?: never;
