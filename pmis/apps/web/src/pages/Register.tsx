@@ -46,6 +46,7 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
@@ -70,6 +71,8 @@ import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { SelectionStatusBar } from "@/components/SelectionStatusBar";
+import { exportTotalsBlock, loadExportTotals } from "@/lib/selectionTotals";
 import { useEngineVirtualizer, useTableEngine, type EngineCol, type EngineValue } from "@/components/TableEngine";
 import { fmtTotal } from "@/lib/columnTotals";
 import { RejectDialog } from "@/components/RejectDialog";
@@ -147,6 +150,7 @@ import {
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { Select } from '@/components/ui/Select';
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
@@ -290,6 +294,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
   });
+  // C3-4: the server total over the filtered set, shown beside the local selection bar as the reference figure
+  const serverTotals = useRegisterTotals(key, { ...f, record_type: tab, ...(adv ? { filter: adv } : {}) }, picked.size > 0);
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
@@ -647,7 +653,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
       const el = e.target instanceof HTMLElement ? e.target : null;
       // a text field keeps its own Ctrl+Z
-      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))) return;
+      if (el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.getAttribute("role") === "combobox")) return;
       const u = lastUndo.current;
       if (!u || u.used || undoDeadline(0) > u.until) return;
       e.preventDefault();
@@ -671,7 +677,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   // export the selected rows as CSV (what the table shows, readable values; the UTF-8 mark keeps Arabic right in Excel)
   const exportPicked = () => {
     // engine scope: the visible columns, the picked rows, in the current sort order
-    const url = URL.createObjectURL(new Blob(["\ufeff" + engine.exportCsv(true)], { type: "text/csv;charset=utf-8" }));
+    const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const pickedRows = real.filter((r) => picked.has(r.id));
+    const lines: string[] = [];
+    // C3-4: the totals travel with the export (device choice, on by default), labelled with their
+    // scope in the file itself; only the columns this reader may see are totalled.
+    if (loadExportTotals()) {
+      const block = exportTotalsBlock(pickedRows, fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language), type: c.type })),
+        { scope: t("totals.export_scope_selected"), fn: (fn) => t(`totals.${fn}`) }, 2);
+      for (const row of block) lines.push(row.map(q).join(","));
+    }
+    const csv = engine.exportCsv(true) + (lines.length ? "\r\n" + lines.join("\r\n") : "");
+    const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${key}-selected.csv`;
@@ -904,10 +921,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {/* P8: the column-lock controls live in the More menu; this dialog picks the column, the reason dialog below asks why */}
       <FormDialog open={pickOpen} onClose={() => setPickOpen(false)} title={t("registers.column_lock")} description={t("registers.column_lock_select")} testid="register-column-locks" withReason={false} danger
         submitTestid="register-column-lock-continue" submitLabel={t("registers.column_lock")} disabled={!colPick} onSubmit={() => { setPickOpen(false); setColDlg({ code: colPick, locked: true }); }}>
-        <select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onInput={(e) => setColPick(e.currentTarget.value)} onChange={(e) => setColPick(e.target.value)}>
-          <option value="">{t("registers.column_lock_select")}</option>
+        <Select className="input w-full" aria-label={t("registers.column_lock_select")} data-testid="register-column-lock-select" value={colPick} onInput={(e) => setColPick(e.currentTarget.value)} onChange={(e) => setColPick(e.target.value)}>          <option value="">{t("registers.column_lock_select")}</option>
           {def.fields.filter((x) => !x.read_only && !x.locked).map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-        </select>
+        </Select>
       </FormDialog>
       <RejectDialog
         open={colDlg !== null}
@@ -1021,62 +1037,62 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             options={view === "vertical" && layout === "chart" ? (
               <>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.axis")}</span>
-                  <select className="input w-auto py-1" data-testid="register-chart-axis" value={chAxis} onChange={(e) => setParams({ chx: e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-chart-axis" value={chAxis} onChange={(e) => setParams({ chx: e.target.value })}>
                     <option value="">{t("analytics.by_state")}</option>
                     {chAxisFields.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
-                  <select className="input w-auto py-1" data-testid="register-chart-measure" value={chMeasure} onChange={(e) => setParams({ chm: e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-chart-measure" value={chMeasure} onChange={(e) => setParams({ chm: e.target.value })}>
                     <option value="">{t("chartv.count")}</option>
                     {chNumeric.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.kind")}</span>
-                  <select className="input w-auto py-1" data-testid="register-chart-kind" value={chKind} onChange={(e) => setParams({ chk: e.target.value === "bar" ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-chart-kind" value={chKind} onChange={(e) => setParams({ chk: e.target.value === "bar" ? "" : e.target.value })}>
                     <option value="bar">{t("chartv.bar")}</option>
                     <option value="pie">{t("chartv.pie")}</option>
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : view === "vertical" && layout === "pivot" ? (
               <>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_rows")}</span>
-                  <select className="input w-auto py-1" data-testid="register-pivot-rows" value={pvRow} onChange={(e) => setParams({ pvr: e.target.value === BY_STATE ? "" : e.target.value, ...(e.target.value === pvCol ? { pvc: "none" } : {}) })}>
+                  <Select className="input w-auto py-1" data-testid="register-pivot-rows" value={pvRow} onChange={(e) => setParams({ pvr: e.target.value === BY_STATE ? "" : e.target.value, ...(e.target.value === pvCol ? { pvc: "none" } : {}) })}>
                     {pvAxes.map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.pivot_cols")}</span>
-                  <select className="input w-auto py-1" data-testid="register-pivot-cols" value={pvCol || "none"} onChange={(e) => setParams({ pvc: e.target.value === pvColDefault || (e.target.value === "none" && !pvColDefault) ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-pivot-cols" value={pvCol || "none"} onChange={(e) => setParams({ pvc: e.target.value === pvColDefault || (e.target.value === "none" && !pvColDefault) ? "" : e.target.value })}>
                     <option value="none">{t("regviews.pivot_no_cols")}</option>
                     {pvAxes.filter((a) => a !== pvRow).map((a) => <option key={a} value={a}>{pivotAxisLabel(a)}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("chartv.measure")}</span>
-                  <select className="input w-auto py-1" data-testid="register-pivot-measure" value={pvMeasure} onChange={(e) => setParams({ pvm: e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-pivot-measure" value={pvMeasure} onChange={(e) => setParams({ pvm: e.target.value })}>
                     <option value="">{t("chartv.count")}</option>
                     {numericFields(def).map((x) => <option key={x.code} value={x.code}>{t("chartv.sum_of", { field: fieldLabel(x, i18n.language) })}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : view === "vertical" && layout === "calendar" ? (
               <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("calview.field")}</span>
-                <select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
+                <Select className="input w-auto py-1" data-testid="register-calendar-field" value={calField?.code ?? ""} onChange={(e) => setParams({ calf: e.target.value === calDates[0]?.code ? "" : e.target.value })}>
                   {calDates.map((x) => <option key={x.code} value={x.code}>{fieldLabel(x, i18n.language)}</option>)}
-                </select>
+                </Select>
               </label>
             ) : view === "vertical" && layout === "board" ? (
               <>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("regviews.board_by")}</span>
-                  <select className="input w-auto py-1" data-testid="register-board-by" value={boardBy} onChange={(e) => setParams({ board_by: e.target.value === defaultBoardBy(def) ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-board-by" value={boardBy} onChange={(e) => setParams({ board_by: e.target.value === defaultBoardBy(def) ? "" : e.target.value })}>
                     {statusFields(def).map((f) => <option key={f.code} value={f.code}>{fieldLabel(f, i18n.language)}</option>)}
                     <option value={BY_STATE}>{t("regviews.by_state")}</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t("board.swimlane")}</span>
-                  <select className="input w-auto py-1" data-testid="register-board-lane" value={lane} onChange={(e) => setParams({ lane: e.target.value === "none" ? "" : e.target.value })}>
+                  <Select className="input w-auto py-1" data-testid="register-board-lane" value={lane} onChange={(e) => setParams({ lane: e.target.value === "none" ? "" : e.target.value })}>
                     {(def.record_types?.length ? ["none", "region", "type"] : ["none", "region"]).map((l) => <option key={l} value={l}>{l === "type" ? t("regviews.lane_type") : t(`board.lane_${l}`)}</option>)}
-                  </select>
+                  </Select>
                 </label>
               </>
             ) : undefined}
@@ -1733,6 +1749,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         </>
       )}
+      <SelectionStatusBar
+        registerKey={key}
+        columns={fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language), type: c.type }))}
+        rows={real.filter((r) => picked.has(r.id))}
+        loaded={real.length}
+        filtered={total}
+        server={serverTotals.data ?? null}
+      />
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
         <button

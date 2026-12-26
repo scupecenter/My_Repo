@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
 import { api } from '@/api/client';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 // Item 4 / item 7 (contract 0.15.531): Profile > Notifications, EN and AR, against the mock door.
 describe('Profile > Notifications (personal layer)', () => {
@@ -39,7 +39,7 @@ describe('Profile > Notifications (personal layer)', () => {
       expect((screen.getByTestId(`npp-ch-task_assigned-${ch}`) as HTMLInputElement).checked).toBe(!typeBefore);
       expect((screen.getByTestId('npp-dnd-enabled') as HTMLInputElement).checked).toBe(!dndBefore);
       // the digest choice is saved by the select and read back
-      await user.selectOptions(screen.getByTestId('npp-digest-select'), 'weekly');
+      await pickSelect(user, screen.getByTestId('npp-digest-select'), 'weekly');
       await waitFor(() => expect((screen.getByTestId('npp-digest-select') as HTMLSelectElement).value).toBe('weekly'), { timeout: 10000 });
       // snooze puts the person in quiet time, clear ends it
       await user.click(screen.getByTestId('npp-snooze-1'));

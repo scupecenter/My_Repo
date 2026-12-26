@@ -29,6 +29,8 @@ export interface AiPlatformContext {
 }
 export interface AiPlatformSettings {
   enabled: boolean; version: number;
+  /** Item 138: one privacy enum. local_only = no external payload ever; disabled = deterministic fallback only. */
+  privacy_mode: "cloud_allowed" | "local_only" | "disabled";
   hierarchy: { enabled: boolean; overrides: AiHierarchyOverride[]; require_reason: boolean; preview_required: boolean };
   kill_switch: {
     enabled: boolean; global: boolean; tenants: string[]; projects: string[]; capabilities: string[];
@@ -68,7 +70,7 @@ export interface AiPlatformSettings {
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
-  enabled: true, version: 1,
+  enabled: true, version: 1, privacy_mode: "local_only",
   hierarchy: { enabled: false, overrides: [], require_reason: true, preview_required: true },
   kill_switch: {
     enabled: false, global: false, tenants: [], projects: [], capabilities: [], tools: [],
@@ -95,21 +97,21 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     require_plan_approval_for_write: true, require_plan_approval_for_external: true,
     idempotency_required: true, safe_degradation: true,
   },
-  tools: { enabled: true, disabled_tools: [], require_contract: true },
+  tools: { enabled: false, disabled_tools: [], require_contract: true },
   semantic: { enabled: false, metric_version: "v1", unknown_metric: "refuse" },
   security: {
-    enabled: true, prompt_injection_guard: true, output_sanitization: true,
+    enabled: false, prompt_injection_guard: true, output_sanitization: true,
     cache_ttl_seconds: 60, deletion_propagation_hours: 24,
     file_scan: { enabled: false, max_bytes: 20_000_000, allowed_mime: ["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"], block_active_content: true },
     consumption: { max_tokens_per_request: 0, max_cost_per_request: 0, max_agent_steps: 8 },
     supply_chain: { require_inventory: true, allowed_providers: [] },
   },
-  limits: { max_records: 0, max_cost_per_day: 50, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0.01 },
+  limits: { max_records: 0, max_cost_per_day: 0, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
 };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
-/** Deep-merge a stored (possibly partial / absent) platform object over the secure defaults (governance on, finite daily cap; an admin may raise the cap or remove it with 0 in Settings). Arrays replace. */
+/** Deep-merge a stored (possibly partial / absent) platform object over the off-by-default defaults. Arrays replace. */
 export function normalizePlatform(raw: unknown): AiPlatformSettings {
   const merge = (base: unknown, over: unknown): unknown => {
     if (!isObj(base) || !isObj(over)) return over === undefined ? base : over;
@@ -117,7 +119,11 @@ export function normalizePlatform(raw: unknown): AiPlatformSettings {
     for (const [k, v] of Object.entries(over)) if (k in base) out[k] = merge(base[k], v);
     return out;
   };
-  return merge(AI_PLATFORM_DEFAULTS, isObj(raw) ? raw : {}) as AiPlatformSettings;
+  const out = merge(AI_PLATFORM_DEFAULTS, isObj(raw) ? raw : {}) as AiPlatformSettings;
+  // Item 138 fail-closed: an absent or unknown privacy mode is local_only,
+  // never cloud_allowed; only an explicit stored value may open egress.
+  out.privacy_mode = privacyModeOf(out);
+  return out;
 }
 
 /** Structural validation of platform settings an admin is about to save. Empty = valid. */
@@ -594,46 +600,24 @@ export function costBudget(p: AiPlatformSettings, spentToday: number, limit: num
   return { spent_today: spent, limit, remaining: Math.max(0, limit - spent), alert_at_pct: p.limits.alert_at_pct, state };
 }
 
-/**
- * Live estimated-cost counter for the current UTC day (soft stop). The durable
- * source is the ai_calls audit (migration 9993: estimated_cost per call, summed
- * by ai_cost_today); this in-process counter is only a cache of that sum plus
- * calls finished in this process. mergeDurable() rehydrates it from the
- * database sum, so a restart or a second instance never re-zeroes the day:
- * the merged value is the greater of the two, never a step back.
- */
-export class AiCostMeter {
-  private day = "";
-  private spent = 0;
-  private calls = 0;
-  private roll(now: Date = new Date()): void {
-    const today = now.toISOString().slice(0, 10);
-    if (today !== this.day) { this.day = today; this.spent = 0; this.calls = 0; }
-  }
-  record(estimatedCost: number): void {
-    this.roll();
-    if (Number.isFinite(estimatedCost) && estimatedCost > 0) this.spent += estimatedCost;
-    this.calls += 1;
-  }
-  /** Merge the durable database sum of one UTC day; a stale day is ignored. */
-  mergeDurable(day: string, spent: number, calls: number): number {
-    this.roll();
-    if (day !== this.day) return this.spent;
-    if (Number.isFinite(spent) && spent > this.spent) this.spent = spent;
-    if (Number.isFinite(calls) && calls > this.calls) this.calls = Math.floor(calls);
-    return this.spent;
-  }
-  spentToday(): number { this.roll(); return this.spent; }
-  snapshot(p: AiPlatformSettings, limit: number): Record<string, unknown> {
-    this.roll();
-    return { day: this.day, calls: this.calls, durable: true, ...costBudget(p, this.spent, limit) };
-  }
+
+/** Item 138: the one privacy enum, fail-closed for a raw/absent config object. */
+export function privacyModeOf(raw: unknown): "cloud_allowed" | "local_only" | "disabled" {
+  const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>).privacy_mode : undefined;
+  return v === "cloud_allowed" || v === "disabled" ? v : "local_only";
 }
 
-/** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token). */
-export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
-  if (costPer1kTokens <= 0) return 0;
-  return ((Math.max(0, requestBytes) + Math.max(0, responseBytes)) / 4 / 1000) * costPer1kTokens;
+/** Item 138: provider circuit breaker. Opens after repeated failure, half-opens
+ * after the cooldown for one trial; callers fall back deterministically, the
+ * core never breaks. Pure decision; state lives with the gateway caller. */
+export function circuitBreakerDecision(
+  state: { failures: number; opened_at: number | null },
+  now: number, threshold = 5, cooldownMs = 5 * 60_000,
+): { state: "closed" | "open" | "half_open"; allow: boolean } {
+  if (state.failures < threshold || state.opened_at === null) return { state: "closed", allow: true };
+  return now - state.opened_at >= cooldownMs
+    ? { state: "half_open", allow: true }
+    : { state: "open", allow: false };
 }
 
 export interface AiPlatformGateInput extends AiPlatformContext {
@@ -649,6 +633,10 @@ export function platformGate(p: AiPlatformSettings, input: AiPlatformGateInput):
   const effective = resolveHierarchy(p, input);
   const detected = classifyText(p, input.text ?? "", input.field_codes ?? []);
   const classification = input.classification && AI_CLASSIFICATION_ORDER.indexOf(input.classification) > AI_CLASSIFICATION_ORDER.indexOf(detected) ? input.classification : detected;
+  if (p.privacy_mode === "disabled")
+    return { allowed: false, reason: "AI privacy mode is disabled; deterministic fallback only", classification, effective, redact_required: false };
+  if (p.privacy_mode === "local_only" && input.provider_kind === "external")
+    return { allowed: false, reason: "AI privacy mode is local_only; no payload may leave to an external provider", classification, effective, redact_required: false };
   if (!p.enabled) {
     // The cost caps are the platform limits that bind on their own: an admin who set
     // max_cost_per_day / max_cost_per_month gets the hard stop even with the rest of the

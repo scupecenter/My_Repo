@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { json, raw } from 'express';
+import { json, raw, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
 import { NestFactory } from '@nestjs/core';
@@ -90,7 +90,16 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
+  app.useBodyParser('json', { limit: '100kb' });
+  // 99959: channel-chat interactions and slash commands arrive form-encoded; those paths only,
+  // keeping the exact bytes for the v0 signature check.
+  app.use([`/${API_PREFIX}/integrations/slack/interactions`, `/${API_PREFIX}/integrations/slack/commands`], urlencoded({
+    extended: false, limit: '100kb',
+    verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
+  }));
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
+  // 999686: the public share-link passcode form posts url-encoded to that one path only.
+  app.use(`/${API_PREFIX}/public/share`, urlencoded({ extended: false, limit: '16kb' }));
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   // ARCH46-24: the general JSON ceiling is the upload.json_max_kb setting read
   // per request (0 removes it). The verify hook keeps the exact bytes as
@@ -111,9 +120,16 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     if (bad === null) return next();
     res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
   });
+  app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
+  // 9632 SAML: the IdP posts the assertion as a form to the ACS and the LogoutRequest to the SLO
+  // endpoint; those two routes only, every other route keeps JSON only.
+  app.use(`/${API_PREFIX}/auth/sso/saml/acs`, urlencoded({ extended: false, limit: '512kb' }));
+  app.use(`/${API_PREFIX}/auth/sso/saml/slo`, urlencoded({ extended: false, limit: '512kb' }));
   app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) =>
     raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024) })(req, res, next));
-  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
+  // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
+  // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
+  app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
   app.use(app.get(MaintenanceService).middleware());
   app.setGlobalPrefix(API_PREFIX);
   if (opts.logger !== false) {

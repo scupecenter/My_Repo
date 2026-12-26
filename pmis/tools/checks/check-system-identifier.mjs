@@ -16,7 +16,7 @@ const repo = join(pmis, '..');
 const problems = [];
 const read = (p) => readFileSync(p, 'utf8');
 
-const apiRegistry = read(join(pmis, 'apps/api/src/settings/system-identifier.ts'));
+const apiRegistry = read(join(pmis, 'apps/api/src/common/system-identifier.ts'));
 const twin = read(join(pmis, 'packages/contracts/src/shared/system-identifier.ts'));
 if (apiRegistry !== twin) problems.push('system-identifier registry and contracts twin differ (must be byte-identical)');
 if ((apiRegistry.match(/= 'Sham' as const/g) ?? []).length !== 1) {
@@ -64,8 +64,8 @@ for (const file of walk(repo)) {
 }
 
 const readme = read(join(repo, 'README.md'));
-if (!readme.startsWith('# Telecom Site Delivery Workspace')) problems.push('README title must stay Telecom Site Delivery Workspace');
-if (!readme.includes('Enterprise Project Management (EPM)')) problems.push('README must spell out Enterprise Project Management (EPM) at first mention');
+if (!readme.startsWith('# Asset Lifecycle Management (ALM) Platform')) problems.push('README title must stay Asset Lifecycle Management (ALM) Platform');
+if (!readme.includes('Asset Lifecycle Management (ALM)')) problems.push('README must spell out Asset Lifecycle Management (ALM) at first mention');
 if (readme.includes('Sham')) problems.push('README (repository description) must not carry Sham');
 
 if (problems.length) {

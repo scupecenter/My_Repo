@@ -15,7 +15,7 @@ import { settingsRegistryRegisterSchema, settingsRegistryUpdateSchema } from './
 const SECURITY_LOOPS = ['security_alerts', 'integrity_chain', 'malware_rescan', 'log_purge'];
 
 type Json = Record<string, unknown>;
-export const FAIL_CLOSED_LOOPS = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
+const FAIL_CLOSED_LOOPS = ['sales_readiness', 'ext_sync', 'jira_sync', 'approval_escalation'] as const;
 const loopCode = z.enum(FAIL_CLOSED_LOOPS);
 const loopTestBody = z.object({ reason: z.string().trim().min(3).max(2000) }).strict();
 const loopSetBody = z.object({ is_active: z.boolean(), ...registrySaveTail }).strict();

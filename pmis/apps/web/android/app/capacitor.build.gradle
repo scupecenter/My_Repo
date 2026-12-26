@@ -8,10 +8,12 @@ android {
 }
 
 dependencies {
+    implementation project(':capacitor-app')
     implementation project(':capacitor-camera')
     implementation project(':capacitor-geolocation')
     implementation project(':capacitor-preferences')
     implementation project(':capacitor-push-notifications')
+    implementation project(':capgo-capacitor-data-storage-sqlite')
 
 }
 

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SiteMerge } from './SiteMerge';
 
 const fill = async (keep: string, dup: string) => {
@@ -19,7 +19,7 @@ describe('merge duplicate sites (0823)', () => {
     expect(within(pv).getByText(/register_records: 12/)).toBeInTheDocument();
     expect(within(pv).getByText(/task_instances: 40/)).toBeInTheDocument();
     expect(screen.getByTestId('sm-merge')).toBeDisabled();
-    await userEvent.selectOptions(within(await screen.findByTestId('sm-clash')).getByTestId('sm-method'), 'duplicate');
+    await pickSelect(userEvent, within(await screen.findByTestId('sm-clash')).getByTestId('sm-method'), 'duplicate');
     await waitFor(() => expect(screen.getByTestId('sm-merge')).toBeEnabled());
     await userEvent.click(screen.getByTestId('sm-merge'));
     const dlg = await screen.findByTestId('sm-dialog');
