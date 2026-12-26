@@ -344,13 +344,14 @@ BEGIN
              WHERE c.project_id = $1 AND c.site_id = $2
              ORDER BY c.created_at DESC LIMIT 1' INTO fac USING p_project, p_site;
   END IF;
-  IF to_regclass('public.om_custody_transfers') IS NOT NULL THEN
+  IF to_regclass('public.custody_transfers') IS NOT NULL THEN
     EXECUTE 'SELECT coalesce(jsonb_agg(jsonb_build_object(
-              ''custody_kind'', t.custody_kind, ''from_holder'', t.from_holder,
-              ''to_holder'', t.to_holder, ''created_at'', t.created_at) ORDER BY t.created_at DESC), ''[]''::jsonb)
-      FROM (SELECT * FROM public.om_custody_transfers
+              ''custody_kind'', t.custody_kind, ''custody_phase'', t.custody_phase,
+              ''from_holder'', t.from_holder, ''to_holder'', t.to_holder,
+              ''trigger_type'', t.trigger_type)), ''[]''::jsonb)
+      FROM (SELECT * FROM public.custody_transfers
              WHERE project_id = $1 AND site_id = $2
-             ORDER BY created_at DESC LIMIT 20) t' INTO custody USING p_project, p_site;
+             LIMIT 20) t' INTO custody USING p_project, p_site;
   END IF;
   IF to_regclass('public.om_metric_snapshots') IS NOT NULL THEN
     EXECUTE 'SELECT m.metrics FROM public.om_metric_snapshots m
