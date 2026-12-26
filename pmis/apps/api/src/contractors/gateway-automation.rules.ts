@@ -99,15 +99,13 @@ export function gatewayEchoRefusal(
  */
 export function gatewayRouteRoles(event: GatewayEvent, s: GatewaySubject): string[] {
   if (s.sensitive) return ['QA_ASSURANCE'];
-  const dateEvent = event === 'date_suggested' || event === 'date_approved';
   switch (s.specialization) {
     case 'qc':
     case 'acceptance':
     case 'snag':
       return ['QC_GENERAL'];
     case 'cw':
-      return dateEvent || event === 'assignment_due' || event === 'assignment_overdue'
-        ? ['CW_TL'] : ['CW_TL'];
+      return ['CW_TL'];
     case 'te':
       return ['TE_TL'];
     case 'financial':

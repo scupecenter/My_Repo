@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1129 migration folders under `pmis/apps/api/prisma/migrations` on main
-(809 tables, 1234 foreign keys) by
+Generated from the 1130 migration folders under `pmis/apps/api/prisma/migrations` on main
+(809 tables, 1241 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -224,7 +224,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **automation_flows**: `automation_dry_runs` (rule_id), `automation_flow_fires` (rule_id)
 - **automation_sagas**: `automation_saga_steps` (saga_id)
 - **automation_service_identities**: `automation_job_ownership` (service_identity_id)
-- **baseline_versions**: `baseline_entries` (version_id), `pmo_baseline_cost_matches` (version_id), `pmo_baseline_costs` (version_id), `pmo_change_requests` (baseline_version_id), `pmo_schedule_runs` (baseline_version_id)
+- **baseline_versions**: `baseline_entries` (version_id), `baseline_versions` (source_baseline_version_id), `pmo_baseline_cost_matches` (version_id), `pmo_baseline_costs` (version_id), `pmo_change_requests` (baseline_version_id), `pmo_schedule_runs` (baseline_version_id)
 - **change_requests**: `site_scope_exceptions` (change_request_id)
 - **client_import_runs**: `client_import_rows` (run_id)
 - **clusters**: `sites` (cluster_id)
@@ -307,7 +307,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **pmo_allocation_simulations**: `pmo_allocation_simulation_items` (simulation_id)
 - **pmo_audit_packages**: `pmo_audit_package_items` (package_id)
 - **pmo_change_control_boards**: `pmo_ccb_members` (board_id), `pmo_change_requests` (board_id)
-- **pmo_change_requests**: `pmo_change_decisions` (change_id), `pmo_portfolio_change_log` (change_id)
+- **pmo_change_requests**: `baseline_versions` (change_id), `pmo_change_decisions` (change_id), `pmo_portfolio_change_log` (change_id), `steering_submissions` (change_id)
 - **pmo_communication_plans**: `pmo_communication_items` (plan_id)
 - **pmo_contracts**: `pmo_contract_amendments` (contract_id), `pmo_contract_events` (contract_id)
 - **pmo_demands**: `pmo_demand_scores` (demand_id)
@@ -342,7 +342,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **register_definitions**: `import_batches` (register_key), `inbound_sources` (register_key), `intake_forms` (register_key), `matrix_cells` (register_key), `register_fields` (register_key), `register_links` (register_key), `register_links` (target_register), `register_records` (register_key), `register_sections` (register_key), `register_table_links` (register_key), `register_task_sources` (register_key), `structure_proposals` (register_key), `task_field_sources` (register_key), `template_definitions` (register_key), `template_parts` (register_key)
 - **register_fields**: `register_column_locks` (register_key,field_code)
 - **register_links**: `link_triggers` (register_key,field_code), `register_link_fills` (register_key,link_field)
-- **register_records**: `attendance_field_links` (ptw_record_id), `attendance_field_links` (team_record_id), `hlc_pr_links` (hlc_record_id), `intake_submissions` (record_id), `integration_attachments` (record_id), `integration_field_provenance` (record_id), `integration_record_refs` (record_id), `plc_risk_links` (register_record_id), `register_level_actors` (record_id), `register_level_voters` (record_id), `register_record_locks` (record_id), `register_records` (supersedes_id), `register_steps` (record_id), `team_scope_checks` (record_id)
+- **register_records**: `attendance_field_links` (ptw_record_id), `attendance_field_links` (team_record_id), `baseline_versions` (change_record_id), `hlc_pr_links` (hlc_record_id), `intake_submissions` (record_id), `integration_attachments` (record_id), `integration_field_provenance` (record_id), `integration_record_refs` (record_id), `plc_risk_links` (register_record_id), `pmo_change_requests` (register_record_id), `register_level_actors` (record_id), `register_level_voters` (record_id), `register_record_locks` (record_id), `register_records` (supersedes_id), `register_steps` (record_id), `steering_submissions` (register_record_id), `team_scope_checks` (record_id)
 - **releases**: `release_items` (release_id)
 - **report_custom_definitions**: `report_custom_snapshots` (definition_id), `report_custom_versions` (definition_id)
 - **report_data_change_proposals**: `report_data_change_proposals` (rollback_of)
@@ -373,7 +373,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **steering_committees**: `steering_committee_members` (committee_id), `steering_committee_settings` (committee_id), `steering_committees` (parent_committee_id), `steering_events` (committee_id), `steering_meeting_links` (committee_id), `steering_submissions` (committee_id)
 - **steering_connect_alerts**: `steering_connect_alert_deliveries` (alert_id)
 - **steering_decisions**: `steering_acknowledgements` (decision_id), `steering_actions` (decision_id), `steering_connect_alerts` (decision_id), `steering_effects` (decision_id), `steering_proposal_links` (decision_id)
-- **steering_submissions**: `steering_acknowledgements` (submission_id), `steering_connect_alerts` (submission_id), `steering_decisions` (submission_id), `steering_effects` (submission_id), `steering_events` (submission_id), `steering_evidence` (submission_id), `steering_meeting_links` (submission_id), `steering_notifications` (submission_id), `steering_proposal_links` (submission_id), `steering_responses` (submission_id), `steering_reviews` (submission_id), `steering_submissions` (parent_submission_id), `steering_votes` (submission_id)
+- **steering_submissions**: `pmo_change_requests` (steering_submission_id), `steering_acknowledgements` (submission_id), `steering_connect_alerts` (submission_id), `steering_decisions` (submission_id), `steering_effects` (submission_id), `steering_events` (submission_id), `steering_evidence` (submission_id), `steering_meeting_links` (submission_id), `steering_notifications` (submission_id), `steering_proposal_links` (submission_id), `steering_responses` (submission_id), `steering_reviews` (submission_id), `steering_submissions` (parent_submission_id), `steering_votes` (submission_id)
 - **structure_proposals**: `structure_proposals` (reverts_id)
 - **support_cases**: `diagnostics_packages` (support_case_id), `support_case_events` (case_id)
 - **support_tickets**: `support_events` (ticket_id), `support_ticket_attachments` (ticket_id), `support_ticket_deliveries` (ticket_id)
