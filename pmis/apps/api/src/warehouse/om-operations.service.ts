@@ -78,7 +78,7 @@ const bomBody = z.object({
 interface WoRow { id: string; entity_id: string; site_id: string | null; site_code: string | null; region_id: number | null; data: Record<string, unknown> }
 
 /**
- * O&M operations (999615, O&M 5/8) over the existing engines only:
+ * O&M operations (999729, O&M 5/8) over the existing engines only:
  * PM/CM/EM fault dispatch and SLA on `corrective_work_orders`, spare
  * parts as flagged `warehouse_items`, issue/return as ordinary warehouse
  * movements (te_dn/te_rn, approved through the Warehouse register) whose
@@ -197,8 +197,8 @@ export class OmOperationsService {
     const onlyReorder = oneParam(q, 'needs_reorder') === 'true';
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT i.id::text AS item_id, i.item_code, i.name AS item_name, i.name_ar, i.unit AS uom,
-        i.serialised AS serial_tracked, i.spare_category, i.contract_qty::float8 AS contract_qty,
-        i.min_qty::float8 AS min_qty, i.max_qty::float8 AS max_qty,
+        i.serialised AS serial_tracked, i.criticality AS spare_category, i.contract_qty::float8 AS contract_qty,
+        i.min_stock::float8 AS min_qty, i.max_stock::float8 AS max_qty,
         l.reorder_level::float8 AS reorder_level, l.reorder_qty::float8 AS reorder_qty,
         coalesce(s.on_hand, 0)::float8 AS on_hand, coalesce(s.reserved, 0)::float8 AS reserved,
         coalesce(s.available, 0)::float8 AS available,
@@ -211,7 +211,7 @@ export class OmOperationsService {
       FROM warehouse_items i
       LEFT JOIN warehouse_reorder_limits l ON l.item_id = i.id
       LEFT JOIN wh_stock_levels(NULL::uuid, NULL::uuid) s ON s.item_id = i.id
-      WHERE i.is_active AND i.is_spare_part
+      WHERE i.is_active AND i.is_spare
       ORDER BY i.item_code COLLATE "C" LIMIT 500`);
     const items = rows.map((r) => ({
       ...r,
@@ -256,7 +256,7 @@ export class OmOperationsService {
     const contract = b.contract_ref ?? (typeof wo.data?.contract_ref === 'string' ? wo.data.contract_ref : undefined);
     const itemIds = [...new Set(b.lines.map((l) => l.item_id))];
     const facts = await this.db.tx.$queryRaw<{ id: string; serialised: boolean; is_spare_part: boolean }[]>(Prisma.sql`
-      SELECT id::text, serialised, is_spare_part FROM warehouse_items WHERE id::text = ANY(${itemIds}::text[])`);
+      SELECT id::text, serialised, is_spare AS is_spare_part FROM warehouse_items WHERE id::text = ANY(${itemIds}::text[])`);
     const byId = new Map(facts.map((f) => [f.id, f]));
     // What this work order still holds per item (posted + pending issues minus returns).
     const held = new Map<string, number>();
@@ -334,7 +334,7 @@ export class OmOperationsService {
       LEFT JOIN wh_movements m ON m.id = l.movement_id AND m.status = 'posted'
         ${site ? Prisma.sql`AND m.site_id = ${site}::uuid` : Prisma.empty}
         ${regs === null ? Prisma.empty : Prisma.sql`AND (m.is_global OR m.region_id = ANY(${regs}::int[]))`}
-      WHERE i.is_active AND i.is_spare_part
+      WHERE i.is_active AND i.is_spare
       GROUP BY i.id, i.item_code, i.name, i.unit, i.contract_qty
       ORDER BY i.item_code COLLATE "C" LIMIT 500`);
     const items = rows.map((r) => ({

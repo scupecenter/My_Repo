@@ -68,6 +68,8 @@ export const useOmOssAlarm = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/oss-alarms", { body }));
 export const useOmTelemetryReading = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/telemetry-readings", { body }));
+export const useOmTelemetryDegradationSweep = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/telemetry-degradation/sweep", { body }));
 export const useOmPermit = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/permits", { body }));
 export const useOmPtw = () => useOmMutation<Record<string, unknown>>(

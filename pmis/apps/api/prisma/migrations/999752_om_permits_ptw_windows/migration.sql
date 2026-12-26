@@ -194,7 +194,8 @@ END $$;
 -- Item 50 gate: an active freeze window covering the scope blocks scheduled
 -- change; EM/P1 or authority-matrix approval is the recorded exception.
 CREATE OR REPLACE FUNCTION public.om_freeze_gate(p_site uuid, p_project uuid,
-  p_at timestamptz, p_emergency boolean, p_approved boolean)
+  p_at timestamptz, p_emergency boolean, p_approved boolean,
+  p_asset_class text DEFAULT NULL, p_region int DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
@@ -202,8 +203,10 @@ BEGIN
   SELECT count(*) INTO n FROM public.om_maintenance_windows
    WHERE freeze_enabled AND status IN ('approved','active')
      AND starts_at <= coalesce(p_at, now()) AND ends_at > coalesce(p_at, now())
-     AND (scope_kind IN ('system','region')
+     AND (scope_kind = 'system'
+          OR (scope_kind = 'region' AND (p_region IS NULL OR scope_ref = p_region::text))
           OR (scope_kind = 'site' AND site_id = p_site)
+          OR (scope_kind = 'asset_class' AND p_asset_class IS NOT NULL AND asset_class = p_asset_class)
           OR (scope_kind = 'project' AND project_id = p_project));
   RETURN jsonb_build_object('allowed',
       n = 0 OR coalesce(p_emergency, false) OR coalesce(p_approved, false),
@@ -364,7 +367,7 @@ END $$;
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'om_permits_settings(text)', 'om_permit_gate(uuid,boolean)',
-    'om_freeze_gate(uuid,uuid,timestamptz,boolean,boolean)',
+    'om_freeze_gate(uuid,uuid,timestamptz,boolean,boolean,text,int)',
     'om_permits_board(jsonb)', 'om_permits_save(jsonb)', 'om_ptw_save(jsonb)',
     'om_windows_save(jsonb)', 'om_permits_expiry_sweep()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
@@ -373,6 +376,80 @@ DO $$ DECLARE f text; BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
   END LOOP;
+END $$;
+
+-- Items 43/49/50 wiring completion: the gates above are enforced by DB
+-- triggers on the real work paths (planned ticket, PM due, PAC readiness),
+-- not only callable functions. OFF settings = no block (activation-only).
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS freeze_approved boolean NOT NULL DEFAULT false;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS emergency_exception boolean NOT NULL DEFAULT false;
+
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('om_ptw_loto','lock_owner_id','users','om_ptw_lock_owner_fk'),
+    ('om_ptw_loto','lock_released_by','users','om_ptw_lock_released_fk')
+  ) AS v(tbl, col, target, con) LOOP
+    IF to_regclass('public.' || r.target) IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = r.con) THEN
+      EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.%I(id) ON DELETE RESTRICT',
+                     r.tbl, r.con, r.col, r.target);
+    END IF;
+  END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_ticket_gate_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_emergency boolean := coalesce(NEW.emergency_exception, false)
+  OR (NEW.work_type = 'EM' AND NEW.priority = 'P1');
+BEGIN
+  -- Item 43: expired mandatory permit blocks new planned work (PM/CM).
+  IF NEW.work_type IN ('PM','CM') AND NEW.site_id IS NOT NULL
+     AND coalesce((public.om_permits_settings('om.leases_permits') ->> 'enabled')::boolean, false)
+     AND NOT (public.om_permit_gate(NEW.site_id, v_emergency) ->> 'allowed')::boolean THEN
+    RAISE EXCEPTION 'om permits: expired mandatory lease/permit at site blocks planned work (EM/P1 exception only)'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  -- Item 50: active change freeze blocks scheduled PM/CM change.
+  IF NEW.work_type IN ('PM','CM')
+     AND coalesce((public.om_permits_settings('om.maintenance_windows') ->> 'enabled')::boolean, false)
+     AND NOT (public.om_freeze_gate(NEW.site_id, NEW.project_id, now(), v_emergency,
+                coalesce(NEW.freeze_approved, false), NULL, NEW.region_id) ->> 'allowed')::boolean THEN
+    RAISE EXCEPTION 'om windows: change freeze blocks scheduled work (EM/P1 or authority-matrix approval only)'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_ticket_gate_guard'
+                   AND tgrelid = 'public.om_tickets'::regclass) THEN
+    CREATE TRIGGER om_ticket_gate_guard BEFORE INSERT ON public.om_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.om_ticket_gate_guard();
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_readiness_permit_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_site uuid;
+BEGIN
+  IF NEW.decision IN ('GO','CONDITIONAL_GO')
+     AND coalesce((public.om_permits_settings('om.leases_permits') ->> 'enabled')::boolean, false) THEN
+    SELECT id INTO v_site FROM public.sites
+     WHERE site_code = NEW.site_code AND region_id = NEW.region_id LIMIT 1;
+    IF v_site IS NOT NULL
+       AND NOT (public.om_permit_gate(v_site, false) ->> 'allowed')::boolean THEN
+      RAISE EXCEPTION 'om permits: expired mandatory lease/permit blocks Readiness/PAC GO'
+        USING ERRCODE = 'restrict_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF to_regclass('public.om_readiness_assessments') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_readiness_permit_guard'
+                   AND tgrelid = 'public.om_readiness_assessments'::regclass) THEN
+    CREATE TRIGGER om_readiness_permit_guard BEFORE INSERT OR UPDATE ON public.om_readiness_assessments
+      FOR EACH ROW EXECUTE FUNCTION public.om_readiness_permit_guard();
+  END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

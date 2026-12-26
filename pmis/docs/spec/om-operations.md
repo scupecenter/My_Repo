@@ -60,10 +60,10 @@ API: `GET /om/operations/board`, `POST /om/operations/faults`,
 This carrier is the survivor for O&M operations. Folded into it, with no
 unique function dropped and no PR closed by this change:
 
-- #4477 (migration 999615, operations/warehouse): PM/CM/EM work-order
+- #4477 (migration 999729, operations/warehouse): PM/CM/EM work-order
   fields and register gates (`rules.work_orders.om`), warehouse dispatch
   board and dispatch door, spare parts inside Warehouse
-  (`warehouse_items.is_spare_part`, min/max, reorder candidates topping up
+  (`warehouse_items.is_spare`, min/max, reorder candidates topping up
   to max), issue/return of work-order materials as ordinary warehouse
   movements with contract/site/qty/serial/lot/work-order/disposition tags,
   movement-tag material reconciliation, and BOMs (`wh_boms`/`wh_bom_lines`)
@@ -81,8 +81,8 @@ unique function dropped and no PR closed by this change:
 Overlap adjudication: dispatch and SLA exist in three shapes and each is
 kept once in its own door — ticket dispatch gated by skills/safety/runbook
 (999724, P1-P4 minutes), register dispatch board by PM/CM/EM kind
-(999615, response/restore hours), and the Hypercare-tightened SLA clock
-(999728). Spare-part identity here is `is_spare_part` + min/max + reorder
+(999729, response/restore hours), and the Hypercare-tightened SLA clock
+(999728). Spare-part identity is the single Warehouse `is_spare` + min/max stock + reorder
 candidates and reconciliation derived from tagged movement lines; the
 allocation/custody/BOQ reconciliation with finalized snapshots from #4474
 is a different function and lands with #4470, not duplicated here.

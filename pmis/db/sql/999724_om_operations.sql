@@ -339,7 +339,10 @@ BEGIN
   INSERT INTO public.om_tickets
     (source_ref, region_id, project_id, site_id, severity, status, opened_at,
      priority, work_type, work_order_record_id, noc_event_id,
-     required_skills, safety_checks, runbook_ref)
+     required_skills, safety_checks, runbook_ref,
+     asset_id, serial_id, category, title, description, reported_at, due_at,
+     warranty_record_id, contractor_record_id, as_built_record_id,
+     spares_used, spares_qty, remark, freeze_approved, emergency_exception)
   VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
           nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
           public.om_ops_severity(coalesce(nullif(p ->> 'priority', ''), 'P3')), 'open', now(),
@@ -348,7 +351,17 @@ BEGIN
           (p ->> 'work_order_record_id')::uuid, nullif(p ->> 'noc_event_id', '')::uuid,
           coalesce(ARRAY(SELECT jsonb_array_elements_text(coalesce(p -> 'required_skills', '[]'::jsonb))), '{}'),
           coalesce(ARRAY(SELECT jsonb_array_elements_text(coalesce(p -> 'safety_checks', '[]'::jsonb))), '{}'),
-          nullif(p ->> 'runbook_ref', ''))
+          nullif(p ->> 'runbook_ref', ''),
+          nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
+          nullif(p ->> 'category', ''), nullif(p ->> 'title', ''),
+          nullif(p ->> 'description', ''), nullif(p ->> 'reported_at', '')::timestamptz,
+          nullif(p ->> 'due_at', '')::timestamptz,
+          nullif(p ->> 'warranty_record_id', '')::uuid,
+          nullif(p ->> 'contractor_record_id', '')::uuid,
+          nullif(p ->> 'as_built_record_id', '')::uuid,
+          nullif(p ->> 'spares_used', ''), nullif(p ->> 'spares_qty', '')::numeric,
+          nullif(p ->> 'remark', ''), coalesce((p ->> 'freeze_approved')::boolean, false),
+          coalesce((p ->> 'emergency_exception')::boolean, false))
   ON CONFLICT (source_ref) DO UPDATE SET updated_at = now()
   RETURNING * INTO t;
   IF t.noc_event_id IS NOT NULL THEN

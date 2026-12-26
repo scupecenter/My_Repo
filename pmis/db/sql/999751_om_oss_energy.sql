@@ -319,9 +319,216 @@ DO $$ DECLARE f text; BEGIN
   END LOOP;
 END $$;
 
+-- Item 18 (predictive Telemetry) + item 36 fold (#977/#3106 unique ticket
+-- fields) + FK/trigger completion, inside this same carrier migration.
+-- Telemetry stays activation-only: om.telemetry OFF by default, readings in
+-- the one om_telemetry_readings table, degradation is an explainable Outbox
+-- proposal only (can_execute=false, HITL confirms any CM/PM work order).
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('om.telemetry',
+   '{"enabled":false,"window_days":30,"degradation_pct":20,"min_readings":5,"direction":"drop"}'::jsonb,
+   'Predictive telemetry (999751, item 18): degradation detection over om_telemetry_readings; OFF by default, proposal only.', now())
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('om.telemetry', 'registers', 'object',
+   '{"enabled":false,"window_days":30,"degradation_pct":20,"min_readings":5,"direction":"drop"}'::jsonb,
+   'admin_save_setting', '/admin/settings/registers',
+   'Predictive telemetry (item 18): enable switch, window, degradation threshold, minimum readings, direction.',
+   'om telemetry (999751)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","window_days","degradation_pct","min_readings","direction"]}'::jsonb,
+   '{"control":"json","section":"registers/om-telemetry","label_en":"Predictive telemetry","label_ar":"القياس التنبؤي","order":751}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/om/operations","en":"O&M operations board","ar":"لوحة تشغيل التشغيل والصيانة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- Item 36: unique #977 (plan/fault register) + #3106 (ticket register)
+-- fields folded into the one om_tickets envelope; no parallel register.
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS asset_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS serial_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS category text
+  CHECK (category IS NULL OR category IN ('defect','failure','preventive','request','inspection'));
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS title text
+  CHECK (title IS NULL OR char_length(btrim(title)) BETWEEN 1 AND 300);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS description text;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS reported_at timestamptz(6);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS due_at timestamptz(6);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS resolution text;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS warranty_record_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS contractor_record_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS as_built_record_id uuid;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS spares_used text;
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS spares_qty numeric
+  CHECK (spares_qty IS NULL OR spares_qty >= 0);
+ALTER TABLE public.om_tickets ADD COLUMN IF NOT EXISTS remark text;
+CREATE INDEX IF NOT EXISTS om_tickets_asset_idx
+  ON public.om_tickets (asset_id, opened_at) WHERE asset_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS om_tickets_due_idx
+  ON public.om_tickets (due_at) WHERE due_at IS NOT NULL AND status IN ('open','in_progress');
+
+-- Real FKs, ON DELETE RESTRICT, late-bound only where the target register is
+-- installed; history is never cascade-deleted and links are never invented.
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('om_tickets','project_id','projects','om_tickets_project_fk'),
+    ('om_tickets','site_id','sites','om_tickets_site_fk'),
+    ('om_tickets','work_order_record_id','register_records','om_tickets_wo_fk'),
+    ('om_tickets','noc_event_id','om_noc_events','om_tickets_noc_fk'),
+    ('om_tickets','assignee_user_id','users','om_tickets_assignee_fk'),
+    ('om_tickets','asset_id','asset_lifecycle','om_tickets_asset_fk'),
+    ('om_tickets','serial_id','warehouse_serials','om_tickets_serial_fk'),
+    ('om_tickets','warranty_record_id','register_records','om_tickets_warranty_fk'),
+    ('om_tickets','contractor_record_id','register_records','om_tickets_contractor_fk'),
+    ('om_tickets','as_built_record_id','register_records','om_tickets_asbuilt_fk'),
+    ('om_noc_events','project_id','projects','om_noc_project_fk'),
+    ('om_noc_events','site_id','sites','om_noc_site_fk'),
+    ('om_noc_events','ticket_id','om_tickets','om_noc_ticket_fk'),
+    ('om_telemetry_readings','project_id','projects','om_telemetry_project_fk'),
+    ('om_telemetry_readings','site_id','sites','om_telemetry_site_fk'),
+    ('om_oncall_shifts','project_id','projects','om_oncall_project_fk'),
+    ('om_oncall_shifts','site_id','sites','om_oncall_site_fk'),
+    ('om_oncall_shifts','user_id','users','om_oncall_user_fk'),
+    ('om_pm_plans','project_id','projects','om_pm_plans_project_fk'),
+    ('om_pm_plans','site_id','sites','om_pm_plans_site_fk'),
+    ('om_pm_dues','work_order_record_id','register_records','om_pm_dues_wo_fk'),
+    ('om_dispatches','assignee_user_id','users','om_dispatches_assignee_fk'),
+    ('om_dispatches','dispatched_by','users','om_dispatches_by_fk'),
+    ('om_sla_pauses','paused_by','users','om_sla_pauses_by_fk'),
+    ('om_sla_pauses','resumed_by','users','om_sla_pauses_resumed_fk'),
+    ('om_technician_skills','user_id','users','om_skills_user_fk')
+  ) AS v(tbl, col, target, con) LOOP
+    IF to_regclass('public.' || r.target) IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = r.con) THEN
+      EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.%I(id) ON DELETE RESTRICT',
+                     r.tbl, r.con, r.col, r.target);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Ticket evidence guards in the database, not only the API.
+CREATE OR REPLACE FUNCTION public.om_ticket_guard() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.due_at IS NOT NULL AND NEW.due_at < NEW.opened_at THEN
+    RAISE EXCEPTION 'om ticket: due_at before opened_at' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.status = 'closed' AND NEW.resolved_at IS NULL THEN
+    RAISE EXCEPTION 'om ticket: resolve before close' USING ERRCODE = 'restrict_violation';
+  END IF;
+  IF NEW.status = 'resolved' AND NEW.resolved_at IS NULL THEN
+    NEW.resolved_at := now();
+  END IF;
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_ticket_guard'
+                   AND tgrelid = 'public.om_tickets'::regclass) THEN
+    CREATE TRIGGER om_ticket_guard BEFORE INSERT OR UPDATE ON public.om_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.om_ticket_guard();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_tickets_no_delete'
+                   AND tgrelid = 'public.om_tickets'::regclass) THEN
+    CREATE TRIGGER om_tickets_no_delete BEFORE DELETE ON public.om_tickets
+      FOR EACH ROW EXECUTE FUNCTION public.om_oss_energy_no_delete();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'om_noc_no_delete'
+                   AND tgrelid = 'public.om_noc_events'::regclass) THEN
+    CREATE TRIGGER om_noc_no_delete BEFORE DELETE ON public.om_noc_events
+      FOR EACH ROW EXECUTE FUNCTION public.om_oss_energy_no_delete();
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_telemetry_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  SELECT value INTO v FROM public.settings WHERE key = 'om.telemetry';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
+    RETURN '{"enabled":false,"window_days":30,"degradation_pct":20,"min_readings":5,"direction":"drop"}'::jsonb;
+  END IF;
+  RETURN v;
+END $$;
+
+-- Item 18: explainable degradation = recent-half average vs baseline-half
+-- average over the window, per mapped site/asset + metric. One deduped
+-- Outbox proposal per subject/metric/day; no ticket, PM due or cost is
+-- auto-created (HITL confirms through the existing work-order path).
+CREATE OR REPLACE FUNCTION public.om_telemetry_degradation_sweep(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  s jsonb := public.om_telemetry_settings();
+  v_window int := least(greatest(coalesce(nullif(p ->> 'window_days', '')::int,
+    coalesce((s ->> 'window_days')::int, 30)), 2), 365);
+  v_pct numeric := least(greatest(coalesce(nullif(p ->> 'degradation_pct', '')::numeric,
+    coalesce((s ->> 'degradation_pct')::numeric, 20)), 1), 100);
+  v_min int := least(greatest(coalesce((s ->> 'min_readings')::int, 5), 2), 1000);
+  v_dir text := coalesce(nullif(p ->> 'direction', ''), s ->> 'direction', 'drop');
+  x record; subj jsonb; k text; out_rows jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.om_ops_guard(nullif(p ->> 'region_id', '')::int, 'create', true);
+  IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'predictive telemetry is switched off (om.telemetry)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF v_dir NOT IN ('drop','rise') THEN
+    RAISE EXCEPTION 'om telemetry: direction must be drop or rise' USING ERRCODE = 'check_violation';
+  END IF;
+  FOR x IN
+    SELECT region_id, site_id, asset_id, metric_code,
+      avg(value) FILTER (WHERE recorded_at < now() - make_interval(days => v_window / 2)) AS baseline_avg,
+      avg(value) FILTER (WHERE recorded_at >= now() - make_interval(days => v_window / 2)) AS recent_avg,
+      count(*) FILTER (WHERE recorded_at < now() - make_interval(days => v_window / 2)) AS baseline_n,
+      count(*) FILTER (WHERE recorded_at >= now() - make_interval(days => v_window / 2)) AS recent_n
+    FROM public.om_telemetry_readings
+    WHERE mapping_state = 'mapped'
+      AND recorded_at >= now() - make_interval(days => v_window)
+      AND (nullif(p ->> 'region_id', '') IS NULL OR region_id = (p ->> 'region_id')::int)
+      AND (nullif(p ->> 'metric_code', '') IS NULL OR metric_code = p ->> 'metric_code')
+    GROUP BY region_id, site_id, asset_id, metric_code
+  LOOP
+    CONTINUE WHEN x.baseline_avg IS NULL OR x.recent_avg IS NULL OR x.baseline_avg = 0
+      OR x.baseline_n + x.recent_n < v_min OR x.baseline_n = 0 OR x.recent_n = 0;
+    DECLARE change_pct numeric := (x.recent_avg - x.baseline_avg) / abs(x.baseline_avg) * 100;
+    BEGIN
+      CONTINUE WHEN (v_dir = 'drop' AND change_pct > -v_pct)
+                 OR (v_dir = 'rise' AND change_pct < v_pct);
+      k := 'om-telemetry:degradation:' || coalesce(x.asset_id::text, x.site_id::text, 'unmapped')
+           || ':' || x.metric_code || ':' || to_char(current_date, 'YYYY-MM-DD');
+      subj := jsonb_build_object(
+        'region_id', x.region_id, 'site_id', x.site_id, 'asset_id', x.asset_id,
+        'metric_code', x.metric_code, 'direction', v_dir,
+        'window_days', v_window, 'threshold_pct', v_pct,
+        'baseline_avg', x.baseline_avg, 'recent_avg', x.recent_avg,
+        'baseline_readings', x.baseline_n, 'recent_readings', x.recent_n,
+        'change_pct', round(change_pct, 2),
+        'explanation', 'Recent-half average moved ' || round(change_pct, 2)
+          || '% vs baseline-half over ' || v_window || ' days ('
+          || (x.baseline_n + x.recent_n) || ' readings).',
+        'proposed_work_type', 'CM', 'occurrence_key', k, 'can_execute', false);
+      INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+      VALUES (k, 'om_telemetry', 'degradation_proposal', subj,
+              public.automation_event_subject_key(subj, k))
+      ON CONFLICT (dedupe_key) DO NOTHING;
+      out_rows := out_rows || jsonb_build_array(subj);
+    END;
+  END LOOP;
+  RETURN jsonb_build_object('proposals', out_rows, 'can_execute', false);
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['om_telemetry_settings()', 'om_telemetry_degradation_sweep(jsonb)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('om_oss_energy_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 999751, 'items', jsonb_build_array(44, 48),
+        jsonb_build_object('migration', 999751, 'items', jsonb_build_array(18, 36, 44, 48),
           'can_execute', false,
           'note', 'OSS/NMS + energy/fuel over om_noc_events/Telemetry/Warehouse/Grid Power; off by default.'),
-        'Items 44/48 (999751): alarm dedupe + unmapped queue, one readings table, fuel Warehouse link, anomaly Outbox proposal only.');
+        'Items 18/36/44/48 (999751): alarm dedupe + unmapped queue, one readings table, fuel Warehouse link, degradation Outbox proposal only, #977/#3106 fields folded, FK RESTRICT + ticket triggers.');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  OM_OSS_ENERGY_CAN_EXECUTE, omEnergyAnomaly, omOssAlarmSchema,
+  OM_OSS_ENERGY_CAN_EXECUTE, omDegradationVerdict, omEnergyAnomaly, omOssAlarmSchema,
   omSpecificConsumption, omTelemetryReadingSchema,
 } from "../src/om/om-oss-energy.schema";
 
@@ -37,6 +37,14 @@ describe("om oss/energy items 44/48", () => {
     expect(omEnergyAnomaly("fuel_level_pct", 5, {})).toBe("fuel_low");
     expect(omEnergyAnomaly("battery_pct", 90, {})).toBeNull();
     expect(omEnergyAnomaly("energy_kwh", 0, {})).toBeNull();
+  });
+
+  it("18: degradation is explainable recent-vs-baseline, proposal only", () => {
+    expect(omDegradationVerdict(100, 70, 20)).toEqual({ degraded: true, changePct: -30 });
+    expect(omDegradationVerdict(100, 95, 20).degraded).toBe(false);
+    expect(omDegradationVerdict(10, 13, 20, "rise").degraded).toBe(true);
+    expect(omDegradationVerdict(0, 5, 20)).toEqual({ degraded: false, changePct: null });
+    expect(omDegradationVerdict(null, 5, 20).degraded).toBe(false);
   });
 
   it("specific consumption needs a positive denominator", () => {

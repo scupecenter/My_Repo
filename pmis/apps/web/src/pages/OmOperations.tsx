@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   useOmBoard, useOmEnergySummary, useOmFault, useOmOncallAck, useOmPermitsBoard,
-  useOmPmGenerate, useOmSlaSweep, useOmTransition,
+  useOmPmGenerate, useOmSlaSweep, useOmTelemetryDegradationSweep, useOmTransition,
 } from "@/api/omOperations";
 
 /**
@@ -19,6 +19,7 @@ export function OmOperations() {
   const ack = useOmOncallAck();
   const energy = useOmEnergySummary();
   const permits = useOmPermitsBoard();
+  const degradation = useOmTelemetryDegradationSweep();
   const [title, setTitle] = useState("");
   const [regionId, setRegionId] = useState("");
   const [priority, setPriority] = useState("P2");
@@ -121,6 +122,9 @@ export function OmOperations() {
         <h2>Energy / fuel (OSS + telemetry)</h2>
         {energy.isLoading && <p>Loading energy summary…</p>}
         {energy.isError && <p>Energy summary is not available for your scope.</p>}
+        <button type="button" onClick={() => degradation.mutate({})}>
+          Run predictive degradation sweep (proposals only)
+        </button>
         <ul>
           {(energy.data?.rows ?? []).map((r, i) => (
             <li key={i}>Site {r.site_id ?? "unmapped"}: fuel {r.fuel_litres ?? "—"} L,

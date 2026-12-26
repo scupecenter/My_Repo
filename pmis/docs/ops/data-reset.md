@@ -899,8 +899,24 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
-| wh_boms | O&M bills of materials inside Warehouse (migration 999615); project data, deleted with the warehouse part. |
-| wh_bom_lines | BOM lines over warehouse_items (migration 999615); deleted with wh_boms. |
+| wh_boms | O&M bills of materials inside Warehouse (migration 999729); project data, deleted with the warehouse part. |
+| wh_bom_lines | BOM lines over warehouse_items (migration 999729); deleted with wh_boms. |
+| om_tickets | O&M ticket envelopes over corrective_work_orders (999724); project data. |
+| om_noc_events | NOC/alarm evidence (999724/999751); project data. |
+| om_oncall_shifts | On-call shifts (999724); project data. |
+| om_sla_pauses | Documented SLA pauses (999724); deleted with om_tickets. |
+| om_dispatches | Dispatch evidence (999724); deleted with om_tickets. |
+| om_pm_plans | PM plans/job templates (999724); project data. |
+| om_pm_dues | PM dues (999724); deleted with om_pm_plans. |
+| om_runbooks | O&M runbooks (999724); project data. |
+| om_technician_skills | Technician skills/safety certs (999724); project data. |
+| om_readiness_assessments | Readiness Go/No-Go assessments (999728); project data. |
+| om_hypercare_windows | Hypercare windows (999728); deleted with assessments. |
+| om_sla_measurements | SLA measurements (999728); project data. |
+| om_telemetry_readings | Telemetry/OSS/energy readings (999751); project data. |
+| om_lease_permit_obligations | Lease/permit obligations (999752); project data. |
+| om_ptw_loto | PTW/LOTO records (999752); project data. |
+| om_maintenance_windows | Maintenance windows/change freeze (999752); project data. |
 | qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
 | qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |

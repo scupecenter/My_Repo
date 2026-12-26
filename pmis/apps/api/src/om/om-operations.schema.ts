@@ -23,6 +23,20 @@ export const omFaultSchema = z.object({
   required_skills: codes,
   safety_checks: codes,
   runbook_ref: z.string().trim().max(120).nullable().optional(),
+  // Item 36 fold (#977/#3106 unique fields) + item 18 asset binding.
+  asset_id: z.guid().nullable().optional(),
+  serial_id: z.guid().nullable().optional(),
+  category: z.enum(["defect", "failure", "preventive", "request", "inspection"]).nullable().optional(),
+  reported_at: isoDateTime.nullable().optional(),
+  due_at: isoDateTime.nullable().optional(),
+  warranty_record_id: z.guid().nullable().optional(),
+  contractor_record_id: z.guid().nullable().optional(),
+  as_built_record_id: z.guid().nullable().optional(),
+  spares_used: z.string().trim().max(1000).nullable().optional(),
+  spares_qty: z.number().nonnegative().nullable().optional(),
+  remark: z.string().trim().max(2000).nullable().optional(),
+  freeze_approved: z.boolean().default(false),
+  emergency_exception: z.boolean().default(false),
 }).strict();
 
 export const omTransitionSchema = z.object({

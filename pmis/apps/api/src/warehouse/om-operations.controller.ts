@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { OmOperationsService } from './om-operations.service';
 
-/** O&M operations (999615): PM/CM/EM dispatch + SLA, spare parts in Warehouse, work-order materials, reconciliation, BOM, reorder. */
+/** O&M operations (999729): PM/CM/EM dispatch + SLA, spare parts in Warehouse, work-order materials, reconciliation, BOM, reorder. */
 @Controller('warehouse/om')
 export class OmOperationsController {
   constructor(private readonly om: OmOperationsService) {}

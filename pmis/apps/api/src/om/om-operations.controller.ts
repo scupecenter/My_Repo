@@ -59,6 +59,11 @@ export class OmOperationsController {
     return this.ossEnergy.ingestReading(auth, body);
   }
 
+  @Post("telemetry-degradation/sweep")
+  degradationSweep(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.ossEnergy.degradationSweep(auth, body);
+  }
+
   @Get("energy-summary")
   energySummary(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.ossEnergy.energySummary(auth, query);

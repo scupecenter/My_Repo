@@ -1,15 +1,15 @@
--- 999615_om_operations_warehouse (O&M 5/8): O&M fault operations PM/CM/EM with dispatch
+-- 999729_om_operations_warehouse (O&M 5/8): O&M fault operations PM/CM/EM with dispatch
 -- and response/restore SLA over the existing corrective_work_orders register, and spare
 -- parts INSIDE the existing Warehouse. There is deliberately NO om_spare_parts table:
--- a spare part is a warehouse_items row flagged is_spare_part (with min/max), issue and
+-- a spare part is a warehouse_items row flagged is_spare (the single Warehouse spare definition, 999730 names; with min/max stock), issue and
 -- return are ordinary warehouse movements (te_dn/te_rn through wh_create_movement and
 -- Warehouse approval) whose wh_movement_lines are tagged contract / site (movement) /
 -- qty / serials / lots / work order / disposition, and material reconciliation
 -- (contractual / received / installed / consumed / remaining / surplus / damaged) is
 -- derived from those posted movements. BOMs live in wh_boms / wh_bom_lines next to the
 -- item master; reorder reuses warehouse_reorder_limits and admin_save_reorder_limit.
--- Mirror: db/sql/999615_om_operations_warehouse.sql (kept byte-identical).
--- Additive and safe to repeat. 999615 verified free on main ea7bfb3e611b, in
+-- Mirror: db/sql/999729_om_operations_warehouse.sql (kept byte-identical).
+-- Additive and safe to repeat. 999729 verified free on main ea7bfb3e611b, in
 -- docs/reference/migration-reservations.md and among open carriers at claim time; it
 -- sorts after 8102 (corrective work orders), 3822 (warehouse lots) and 9639 (settings
 -- registry), and before the 9997 policy sweep and the 9998 definer patch.
@@ -27,18 +27,19 @@ SELECT set_config('app.region_ids', '*', true);
 
 -- ---------------------------------------------------------------- spare parts in Warehouse
 ALTER TABLE public.warehouse_items
-  ADD COLUMN IF NOT EXISTS is_spare_part boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS spare_category text,
-  ADD COLUMN IF NOT EXISTS min_qty numeric(14,3),
-  ADD COLUMN IF NOT EXISTS max_qty numeric(14,3);
+  ADD COLUMN IF NOT EXISTS is_spare boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS criticality text,
+  ADD COLUMN IF NOT EXISTS min_stock numeric(14,3),
+  ADD COLUMN IF NOT EXISTS max_stock numeric(14,3);
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'warehouse_items_spare_min_max') THEN
     ALTER TABLE public.warehouse_items ADD CONSTRAINT warehouse_items_spare_min_max
-      CHECK ((min_qty IS NULL OR min_qty >= 0) AND (max_qty IS NULL OR max_qty >= 0)
-             AND (min_qty IS NULL OR max_qty IS NULL OR min_qty <= max_qty));
+      CHECK ((min_stock IS NULL OR min_stock >= 0) AND (max_stock IS NULL OR max_stock >= 0)
+             AND (min_stock IS NULL OR max_stock IS NULL OR min_stock <= max_stock));
   END IF;
 END $$;
-CREATE INDEX IF NOT EXISTS warehouse_items_spare_idx ON public.warehouse_items (is_spare_part) WHERE is_spare_part;
+-- No spare index here: warehouse_items_spare_idx is owned by the single
+-- Warehouse spare definition (999730, #4481); one definition, one index.
 
 -- ---------------------------------------------------------------- BOM inside Warehouse
 CREATE TABLE IF NOT EXISTS public.wh_boms (
@@ -60,7 +61,7 @@ CREATE TABLE IF NOT EXISTS public.wh_boms (
     REFERENCES public.sites (id, region_id) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT wh_boms_site_region_pair CHECK ((site_id IS NULL) = (region_id IS NULL))
 );
-COMMENT ON TABLE public.wh_boms IS '999615: O&M bill of materials inside Warehouse (asset/site/contract scoped); written only by om_save_bom.';
+COMMENT ON TABLE public.wh_boms IS '999729: O&M bill of materials inside Warehouse (asset/site/contract scoped); written only by om_save_bom.';
 CREATE INDEX IF NOT EXISTS wh_boms_site_idx ON public.wh_boms (site_id) WHERE site_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.wh_bom_lines (
@@ -73,7 +74,7 @@ CREATE TABLE IF NOT EXISTS public.wh_bom_lines (
   sort_order integer NOT NULL DEFAULT 0,
   UNIQUE (bom_id, item_id)
 );
-COMMENT ON TABLE public.wh_bom_lines IS '999615: BOM lines over warehouse_items (spare parts); qty_per plus scrap_pct is the requirement.';
+COMMENT ON TABLE public.wh_bom_lines IS '999729: BOM lines over warehouse_items (spare parts); qty_per plus scrap_pct is the requirement.';
 CREATE INDEX IF NOT EXISTS wh_bom_lines_item_idx ON public.wh_bom_lines (item_id);
 
 DO $$
@@ -125,7 +126,7 @@ CREATE INDEX IF NOT EXISTS wh_movement_lines_contract_idx
 
 -- ---------------------------------------------------------------- O&M fields on the work-order register
 INSERT INTO public.list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
-  ('OmKind', 'O&M kind', 'نوع التشغيل والصيانة', false, 'pending', false, 'PM preventive, CM corrective, EM emergency (999615).'),
+  ('OmKind', 'O&M kind', 'نوع التشغيل والصيانة', false, 'pending', false, 'PM preventive, CM corrective, EM emergency (999729).'),
   ('OmFaultCategory', 'Fault category', 'تصنيف العطل', false, 'pending', true, 'O&M fault category (Settings > Dropdown lists).')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO public.list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
@@ -226,7 +227,7 @@ BEGIN
     n := n + 1;
   END LOOP;
   PERFORM public.log_audit_write('om_movement_tagged', 'wh_movement', p_movement::text, NULL,
-    jsonb_build_object('lines', n), 'O&M material tags (999615)');
+    jsonb_build_object('lines', n), 'O&M material tags (999729)');
   RETURN jsonb_build_object('movement_id', p_movement, 'tagged_lines', n);
 END $$;
 
@@ -249,13 +250,13 @@ BEGIN
          AND (p ->> 'min_qty')::numeric > (p ->> 'max_qty')::numeric) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/min_qty', 'invalid', 'min_qty must not exceed max_qty.')));
   END IF;
-  before := jsonb_build_object('is_spare_part', it.is_spare_part, 'spare_category', it.spare_category,
-                               'min_qty', it.min_qty, 'max_qty', it.max_qty);
+  before := jsonb_build_object('is_spare_part', it.is_spare, 'spare_category', it.criticality,
+                               'min_qty', it.min_stock, 'max_qty', it.max_stock);
   UPDATE public.warehouse_items SET
-    is_spare_part = coalesce((p ->> 'is_spare_part')::boolean, it.is_spare_part),
-    spare_category = CASE WHEN p ? 'spare_category' THEN nullif(btrim(coalesce(p ->> 'spare_category', '')), '') ELSE it.spare_category END,
-    min_qty = CASE WHEN p ? 'min_qty' THEN nullif(p ->> 'min_qty', '')::numeric ELSE it.min_qty END,
-    max_qty = CASE WHEN p ? 'max_qty' THEN nullif(p ->> 'max_qty', '')::numeric ELSE it.max_qty END,
+    is_spare = coalesce((p ->> 'is_spare_part')::boolean, it.is_spare),
+    criticality = CASE WHEN p ? 'spare_category' THEN nullif(btrim(coalesce(p ->> 'spare_category', '')), '') ELSE it.criticality END,
+    min_stock = CASE WHEN p ? 'min_qty' THEN nullif(p ->> 'min_qty', '')::numeric ELSE it.min_stock END,
+    max_stock = CASE WHEN p ? 'max_qty' THEN nullif(p ->> 'max_qty', '')::numeric ELSE it.max_stock END,
     version = version + 1, updated_at = clock_timestamp()
    WHERE id = p_item RETURNING * INTO it;
   IF (p ? 'reorder_level' OR p ? 'reorder_qty')
@@ -264,8 +265,8 @@ BEGIN
       nullif(p ->> 'reorder_level', '')::numeric, nullif(p ->> 'reorder_qty', '')::numeric,
       btrim(p ->> 'reason'), NULL);
   END IF;
-  after := jsonb_build_object('item_id', it.id, 'item_code', it.item_code, 'is_spare_part', it.is_spare_part,
-                              'spare_category', it.spare_category, 'min_qty', it.min_qty, 'max_qty', it.max_qty,
+  after := jsonb_build_object('item_id', it.id, 'item_code', it.item_code, 'is_spare_part', it.is_spare,
+                              'spare_category', it.criticality, 'min_qty', it.min_stock, 'max_qty', it.max_stock,
                               'version', it.version);
   PERFORM public.log_audit_write('om_spare_part_update', 'warehouse_item', p_item::text, before, after, btrim(p ->> 'reason'));
   RETURN after;
@@ -280,7 +281,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'version', p_bom.version, 'created_at', p_bom.created_at, 'updated_at', p_bom.updated_at,
     'lines', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'id', l.id, 'item_id', l.item_id, 'item_code', i.item_code, 'item_name', i.name,
-        'uom', i.unit, 'serial_tracked', i.serialised, 'is_spare_part', i.is_spare_part,
+        'uom', i.unit, 'serial_tracked', i.serialised, 'is_spare_part', i.is_spare,
         'qty_per', l.qty_per, 'scrap_pct', l.scrap_pct, 'mandatory', l.mandatory)
         ORDER BY l.sort_order, i.item_code)
       FROM public.wh_bom_lines l JOIN public.warehouse_items i ON i.id = l.item_id
@@ -427,7 +428,7 @@ END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'om_operations_applied', 'register', 'corrective_work_orders',
-        jsonb_build_object('migration', 999615, 'om_kinds', jsonb_build_array('PM', 'CM', 'EM'),
-                           'spare_parts', 'warehouse_items.is_spare_part'),
-        'Migration 999615: O&M PM/CM/EM dispatch SLA and spare parts inside Warehouse (no parallel table).'
+        jsonb_build_object('migration', 999729, 'om_kinds', jsonb_build_array('PM', 'CM', 'EM'),
+                           'spare_parts', 'warehouse_items.is_spare'),
+        'Migration 999729: O&M PM/CM/EM dispatch SLA and spare parts inside Warehouse (no parallel table).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_operations_applied');

@@ -56,7 +56,7 @@ API: `GET /om/operations/board`, `POST /om/operations/faults`,
 
 ---
 
-# O&M operations: PM/CM/EM dispatch, SLA and spare parts (999615, O&M 5/8)
+# O&M operations: PM/CM/EM dispatch, SLA and spare parts (999729, O&M 5/8)
 
 Fault work runs on the existing `corrective_work_orders` register. A record
 declares `om_kind` PM (preventive), CM (corrective) or EM (emergency), a
@@ -69,8 +69,8 @@ requirement and the return-over-issued block. The same gates run on save,
 submit and approve; a legacy work order without an O&M kind is untouched.
 
 Spare parts live inside Warehouse. There is no `om_spare_parts` table: a part
-is a `warehouse_items` row flagged `is_spare_part` with `spare_category`,
-`min_qty` and `max_qty`; reorder level/quantity reuse
+is a `warehouse_items` row flagged `is_spare` with `criticality`,
+`min_stock` and `max_stock` (single Warehouse spare definition); reorder level/quantity reuse
 `warehouse_reorder_limits`. Issue and return to a work order are ordinary
 warehouse movements (te_dn/te_rn, approved through the Warehouse register,
 stock posts on final approval) whose lines are tagged with contract, site

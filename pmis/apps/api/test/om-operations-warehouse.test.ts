@@ -7,7 +7,7 @@ import {
   omReorderVerdict, omSettings, omSlaVerdict, omStockPolicyErrors, omWorkOrderErrors,
 } from '../src/warehouse/om-operations.rules';
 
-/** 999615 (O&M 5/8): PM/CM/EM dispatch + SLA, spare parts inside Warehouse, BOM/min-max/reorder. */
+/** 999729 (O&M 5/8): PM/CM/EM dispatch + SLA, spare parts inside Warehouse, BOM/min-max/reorder. */
 const root = join(__dirname, '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
 
@@ -145,12 +145,13 @@ describe('BOM and min/max/reorder', () => {
   });
 });
 
-describe('999615 wiring (no parallel spare-parts surface)', () => {
-  const migration = read('apps/api/prisma/migrations/999615_om_operations_warehouse/migration.sql');
+describe('999729 wiring (no parallel spare-parts surface)', () => {
+  const migration = read('apps/api/prisma/migrations/999729_om_operations_warehouse/migration.sql');
   it('migration and mirror are byte-identical and no om_spare_parts table exists', () => {
-    expect(read('db/sql/999615_om_operations_warehouse.sql')).toBe(migration);
+    expect(read('db/sql/999729_om_operations_warehouse.sql')).toBe(migration);
     expect(migration).not.toMatch(/CREATE TABLE[^;]*om_spare_parts/i);
-    expect(migration).toContain('is_spare_part');
+    expect(migration).toContain('is_spare boolean');
+    expect(migration).not.toContain('is_spare_part boolean');
     expect(migration).toContain('wh_boms');
     expect(migration).toContain('work_order_entity_id');
     expect(migration).toContain('FORCE ROW LEVEL SECURITY');

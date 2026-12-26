@@ -31,7 +31,7 @@ export interface WorkOrderSettings {
   payment_requires_esar: boolean;
   budget_overrun_blocks_payment: boolean;
   ai_draft_enabled: boolean;
-  /** 999615 O&M PM/CM/EM dispatch/SLA policy (rules.work_orders.om). */
+  /** 999729 O&M PM/CM/EM dispatch/SLA policy (rules.work_orders.om). */
   om: OmSettings;
 }
 

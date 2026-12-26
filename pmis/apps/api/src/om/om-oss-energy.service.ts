@@ -5,7 +5,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
-  omEnergySummarySchema, omOssAlarmSchema, omTelemetryReadingSchema,
+  omEnergySummarySchema, omOssAlarmSchema, omTelemetryDegradationSchema, omTelemetryReadingSchema,
 } from "./om-oss-energy.schema";
 
 /**
@@ -28,6 +28,7 @@ export class OmOssEnergyService {
       om_oss_alarm_ingest: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_oss_alarm_ingest(${j}::jsonb) AS j`,
       om_telemetry_reading_ingest: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`,
       om_energy_summary: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_energy_summary(${j}::jsonb) AS j`,
+      om_telemetry_degradation_sweep: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_degradation_sweep(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om oss/energy door ${fn}`);
     const r = await q();
@@ -44,6 +45,12 @@ export class OmOssEnergyService {
   async ingestReading(auth: AuthContext, raw: unknown) {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
     return this.door("om_telemetry_reading_ingest", parse(omTelemetryReadingSchema, raw));
+  }
+
+  /** POST /om/operations/telemetry-degradation/sweep: item 18 proposals only. */
+  async degradationSweep(auth: AuthContext, raw: unknown) {
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
+    return this.door("om_telemetry_degradation_sweep", parse(omTelemetryDegradationSchema, raw ?? {}));
   }
 
   /** GET /om/operations/energy-summary: fuel/energy/specific consumption for #4462. */

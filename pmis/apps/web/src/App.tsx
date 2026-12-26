@@ -140,7 +140,7 @@ const ReconciliationPage = lazy(() => import('@/pages/Reconciliation').then((m) 
 const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ default: m.AsBuiltItems })));
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
 const Warehouse = lazy(() => import('@/pages/Warehouse').then((m) => ({ default: m.Warehouse })));
-const OmWarehouse = lazy(() => import('@/pages/OmWarehouse').then((m) => ({ default: m.OmWarehouse }))); // 999615 O&M warehouse (folded from #4477)
+const OmWarehouse = lazy(() => import('@/pages/OmWarehouse').then((m) => ({ default: m.OmWarehouse }))); // 999729 O&M warehouse (folded from #4477)
 const Site = lazy(() => import('@/pages/Site').then((m) => ({ default: m.Site })));
 const QrResolve = lazy(() => import('./pages/QrResolve').then((m) => ({ default: m.QrResolve })));
 const Sites = lazy(() => import('@/pages/Sites').then((m) => ({ default: m.Sites })));

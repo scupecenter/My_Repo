@@ -59,3 +59,26 @@ export function omSpecificConsumption(fuelLitres: number | null, energyKwh: numb
 }
 
 export const OM_OSS_ENERGY_CAN_EXECUTE = false as const;
+
+export const omTelemetryDegradationSchema = z.object({
+  region_id: z.number().int().positive().nullable().optional(),
+  metric_code: z.string().trim().regex(/^[a-z0-9_]{2,60}$/).nullable().optional(),
+  window_days: z.number().int().min(2).max(365).nullable().optional(),
+  degradation_pct: z.number().min(1).max(100).nullable().optional(),
+  direction: z.enum(["drop", "rise"]).nullable().optional(),
+}).strict();
+
+/** Pure mirror of the DB degradation rule (item 18): recent vs baseline. */
+export function omDegradationVerdict(
+  baselineAvg: number | null, recentAvg: number | null,
+  thresholdPct: number, direction: "drop" | "rise" = "drop",
+): { degraded: boolean; changePct: number | null } {
+  if (baselineAvg === null || recentAvg === null || baselineAvg === 0) {
+    return { degraded: false, changePct: null };
+  }
+  const changePct = ((recentAvg - baselineAvg) / Math.abs(baselineAvg)) * 100;
+  return {
+    degraded: direction === "drop" ? changePct <= -thresholdPct : changePct >= thresholdPct,
+    changePct,
+  };
+}
