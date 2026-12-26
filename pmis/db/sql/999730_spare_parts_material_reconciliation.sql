@@ -71,13 +71,13 @@ END $$;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('om.spare_parts', 'data', 'object',
+  ('om.spare_parts', 'om', 'object',
    '{"version": 0, "enabled": false, "require_contract": true, "require_site": false, "low_stock_alert": true}'::jsonb,
    'admin_save_om_spare_parts', '/warehouse',
    'O&M spare parts (999730): switch (off by default), contract/site requirements, low-stock alerts.',
    'spare parts (999730): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
    '{"required_keys":["version","enabled","require_contract","require_site","low_stock_alert"]}'::jsonb,
-   '{"control":"json","section":"warehouse/spare-parts","label_en":"Spare parts","label_ar":"قطع الغيار","order":119}'::jsonb,
+   '{"control":"json","section":"om/spare-parts","label_en":"Spare parts","label_ar":"قطع الغيار","order":119}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/warehouse","en":"Warehouse spare parts and material reconciliation","ar":"قطع الغيار وتسوية المواد في المخزن"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;

@@ -1917,13 +1917,13 @@ END $$;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('om.batch_handover', 'data', 'object',
+  ('om.batch_handover', 'om', 'object',
    '{"version": 0, "enabled": false, "dlp_months": 12, "hypercare_days": 30, "readiness_threshold": 80}'::jsonb,
    'admin_save_batch_handover', '/admin/settings/registers/batch-handover',
    'Batch Handover (999722): switch (off by default), DLP months, hypercare days, readiness Go threshold.',
    'batch handover (999722): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
    '{"required_keys":["version","enabled","dlp_months","hypercare_days","readiness_threshold"]}'::jsonb,
-   '{"control":"json","section":"registers/batch-handover","label_en":"Batch Handover","label_ar":"التسليم بالدفعات","order":119}'::jsonb,
+   '{"control":"json","section":"om/batch-handover","label_en":"Batch Handover","label_ar":"التسليم بالدفعات","order":119}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/registers/batch-handover","en":"Batch Handover settings screen","ar":"شاشة إعدادات التسليم بالدفعات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
