@@ -10,6 +10,10 @@ import {
   type PmoInitiationContextInput,
   type PmoInitiationContextResult,
 } from '@/api/pmoFeatures';
+import {
+  useProjectOrchestrationReadiness,
+  type ProjectOrchestrationReadiness,
+} from '@/api/pmoBaseline';
 import { PageHeader } from '@/components/PageHeader';
 
 /**
@@ -46,6 +50,11 @@ export function PmoInitiation() {
   const [assessed, setAssessed] = useState<PmoInitiationContextResult | null>(null);
   const [applied, setApplied] = useState<PmoInitiationApplyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 999715: founding-chain readiness for the entered project (read only;
+  // the chain itself is founded in the database on creation/approval).
+  const readinessQuery = useProjectOrchestrationReadiness(
+    /^[0-9a-fA-F-]{36}$/.test(projectId) ? projectId : '');
+  const readiness: ProjectOrchestrationReadiness | undefined = readinessQuery.data;
 
   const context = (): PmoInitiationContextInput => ({
     proposed_by_ai: proposedByAi,
@@ -160,6 +169,16 @@ export function PmoInitiation() {
               <li key={i}>{String(s.name)}: {s.strategy}</li>
             ))}
           </ul>
+        </section>
+      )}
+      {readiness && (
+        <section aria-label={t('pmo_initiation.orchestration_title')}>
+          <h2>{t('pmo_initiation.orchestration_title')}</h2>
+          <p>{readiness.ready
+            ? t('pmo_initiation.orchestration_ready')
+            : t('pmo_initiation.orchestration_missing', {
+              missing: readiness.missing.join(', '),
+            })}</p>
         </section>
       )}
       {applied && (

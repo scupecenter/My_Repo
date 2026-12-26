@@ -21192,7 +21192,10 @@
     "assessed": "Assessment",
     "dashboard_line": "{{stakeholders}} stakeholders, {{planned}} communications planned, {{released}} released",
     "applied": "Applied",
-    "applied_line": "Context record {{record}}, change {{change}}, communication plan {{plan}}"
+    "applied_line": "Context record {{record}}, change {{change}}, communication plan {{plan}}",
+    "orchestration_title": "Founding chain readiness",
+    "orchestration_ready": "PLC package, initiation plans, WBS, stage gates and steering committee are all founded.",
+    "orchestration_missing": "Missing founding links: {{missing}}"
   },
   "plc32.title": "PLC relations, triggers and automation",
   "ai48.loading": "Loading…",
