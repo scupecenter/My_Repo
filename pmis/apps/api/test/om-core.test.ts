@@ -54,6 +54,37 @@ describe('om core migration text (999721)', () => {
     expect(sql).toMatch(/LEGACY_UNVERIFIED/);
     expect(sql).not.toMatch(/tenant_id/);
   });
+  it('completion: one custody door, insert guards, validated FKs, safe legacy defaults', () => {
+    // No auto-VERIFIED default anywhere; settings OFF by default.
+    expect(sql).not.toMatch(/verification_status\s+text NOT NULL DEFAULT 'VERIFIED'/);
+    expect(sql).not.toMatch(/verification_status\s+text NOT NULL DEFAULT ''VERIFIED''/);
+    expect(sql).toContain("'om.auto_route_dlp_fault_to_contractor', '{\"version\": 0, \"enabled\": false}'");
+    // Exactly one INSERT into the custody ledger: the append door.
+    expect(sql.match(/INSERT INTO public\.custody_transfers/g)).toHaveLength(1);
+    expect(sql).toContain('FUNCTION public.om_custody_append');
+    expect(sql).toContain('om_custody_append(jsonb_build_object(');
+    // State machine: no INSERT in a final/verified/signed state.
+    expect(sql).toContain('FUNCTION public.om_state_insert_guard');
+    expect(sql).toContain('a new site starts LEGACY_UNVERIFIED / DELIVERY');
+    expect(sql).toContain('an asset cannot be inserted in a final state');
+    // FKs validated, never left NOT VALID; identity columns linked.
+    expect(sql).toContain('VALIDATE CONSTRAINT');
+    expect(sql).not.toMatch(/ADD CONSTRAINT[^;]*NOT VALID/);
+    for (const col of ['batch_id', 'batch_item_id', 'parent_batch_id', 'spare_item_id',
+      'om_signed_by', 'frozen_by']) {
+      expect(sql).toContain(`'${col}'`);
+    }
+    // Asset identity write door + closed class + identity guard.
+    expect(sql).toContain('FUNCTION public.asset_cmdb_assign');
+    expect(sql).toContain('asset_lifecycle_asset_class_check');
+    expect(sql).toContain('asset_cmdb_identity_guard');
+    // Legacy: no auto-VERIFIED, no auto-sign; sign-off is explicit.
+    expect(sql).toContain("THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END");
+    expect(sql).toContain('p_om_signoff boolean');
+    expect(sql).not.toMatch(/SET om_signed_by = public\.app_actor\(\), om_signed_at = now\(\),\n\s+version/);
+    // FORCE RLS + security_invoker views.
+    expect(sql).toContain('ALTER VIEW public.om_custody_current SET (security_invoker = true)');
+  });
 });
 
 describe('om core rules', () => {

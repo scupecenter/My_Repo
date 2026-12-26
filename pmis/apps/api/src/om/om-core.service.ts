@@ -9,7 +9,10 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { OM_DECISIONS, OM_DISCIPLINES, OM_TRIGGERS } from './om-core.rules';
-import { cmdbBlastRadius, cmdbTree, type CmdbAsset } from './asset-cmdb.rules';
+import {
+  ASSET_CLASSES, ASSET_CRITICALITIES, assetIdentityShapeError,
+  cmdbBlastRadius, cmdbTree, type CmdbAsset,
+} from './asset-cmdb.rules';
 
 const putSettings = z.object({
   reason: z.string().trim().min(3).max(1000),
@@ -42,6 +45,8 @@ const createBatch = z.object({
 }).strict();
 
 const decideBatch = z.object({
+  // Explicit O&M sign-off only; deciding never signs automatically.
+  om_signoff: z.boolean().default(false),
   decisions: z.array(z.object({
     item_id: uuidSchema,
     decision: z.enum(OM_DECISIONS),
@@ -50,6 +55,14 @@ const decideBatch = z.object({
 }).strict();
 
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+
+const assetIdentity = z.object({
+  warehouse_serial_id: uuidSchema.nullish(),
+  parent_asset_id: uuidSchema.nullish(),
+  asset_class: z.enum(ASSET_CLASSES).nullish(),
+  criticality: z.enum(ASSET_CRITICALITIES).nullish(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
 
 interface SettingJson {
   enabled: boolean;
@@ -154,7 +167,8 @@ export class OmCoreService {
   async decideBatch(id: string, raw: unknown) {
     const b = parse(decideBatch, raw);
     return this.door(Prisma.sql`
-      SELECT om_handover_batch_decide(${id}::uuid, ${JSON.stringify(b.decisions)}::jsonb) AS r`);
+      SELECT om_handover_batch_decide(${id}::uuid, ${JSON.stringify(b.decisions)}::jsonb,
+        ${b.om_signoff}::boolean) AS r`);
   }
 
   /** Confirm: atomic custody transfer for accepted items only, idempotent. */
@@ -181,6 +195,28 @@ export class OmCoreService {
       criticality: (a.criticality as CmdbAsset['criticality']) ?? null,
     }));
     return { ...j, tree: cmdbTree(assets) };
+  }
+
+  /** Assign asset identity (site/serial/parent/class/criticality) through
+   * the one asset_cmdb_assign door; asset_class is a closed vocabulary. */
+  async assignAssetIdentity(siteId: string, assetId: string, raw: unknown) {
+    const b = parse(assetIdentity, raw);
+    const err = assetIdentityShapeError({
+      asset_id: assetId, site_id: siteId,
+      warehouse_serial_id: b.warehouse_serial_id ?? null,
+      parent_asset_id: b.parent_asset_id ?? null,
+      asset_class: b.asset_class ?? null, criticality: b.criticality ?? null,
+    });
+    if (err) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: `Asset identity shape refused: ${err}.`,
+      });
+    }
+    return this.door(Prisma.sql`
+      SELECT asset_cmdb_assign(${assetId}::uuid, ${siteId}::uuid,
+        ${b.warehouse_serial_id ?? null}::uuid, ${b.parent_asset_id ?? null}::uuid,
+        ${b.asset_class ?? null}::text, ${b.criticality ?? null}::text,
+        ${b.reason}::text) AS r`);
   }
 
   /** Blast Radius (item 34): every descendant affected by one asset. */

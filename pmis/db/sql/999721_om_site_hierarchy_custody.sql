@@ -218,7 +218,7 @@ DO $$ BEGIN
       ADD COLUMN IF NOT EXISTS site_id uuid,
       ADD COLUMN IF NOT EXISTS scope text,
       ADD COLUMN IF NOT EXISTS outcome text,
-      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''VERIFIED'',
+      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''LEGACY_UNVERIFIED'',
       ADD COLUMN IF NOT EXISTS parent_batch_id uuid,
       ADD COLUMN IF NOT EXISTS contract_owner text,
       ADD COLUMN IF NOT EXISTS operational_custodian text,
@@ -381,7 +381,7 @@ DO $$ BEGIN
       ADD COLUMN IF NOT EXISTS item_type text NOT NULL DEFAULT ''SITE'',
       ADD COLUMN IF NOT EXISTS operational_custody text NOT NULL DEFAULT ''DELIVERY'',
       ADD COLUMN IF NOT EXISTS contract_custody text NOT NULL DEFAULT ''DELIVERY'',
-      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''VERIFIED'',
+      ADD COLUMN IF NOT EXISTS verification_status text NOT NULL DEFAULT ''LEGACY_UNVERIFIED'',
       ADD COLUMN IF NOT EXISTS spare_item_id uuid,
       ADD COLUMN IF NOT EXISTS quantity numeric(19, 3),
       ADD COLUMN IF NOT EXISTS contract_id uuid,
@@ -562,7 +562,7 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
    'O&M (999721): DLP expiry alert offsets in days before dlp_end_date. Changed only through admin_save_om_settings.', now()),
   ('om.fac_requires_zero_critical_snags', '{"version": 0, "required": true}'::jsonb,
    'O&M (999721): FAC requires zero open critical snags unless a steering exception is recorded. Changed only through admin_save_om_settings.', now()),
-  ('om.auto_route_dlp_fault_to_contractor', '{"version": 0, "enabled": true}'::jsonb,
+  ('om.auto_route_dlp_fault_to_contractor', '{"version": 0, "enabled": false}'::jsonb,
    'O&M (999721): a fault reported inside DLP routes to the executing contractor; after DLP it routes to O&M. Changed only through admin_save_om_settings.', now()),
   ('om.work_types_catalog', '{"version": 0, "work_types": ["New Build", "Swap", "Expansion", "Relocation", "Dismantle", "PM", "CM", "EM", "CPE_INSTALL"]}'::jsonb,
    'O&M (999721): the shared work_type catalogue for Delivery and O&M work orders. Changed only through admin_save_om_settings.', now()),
@@ -610,7 +610,7 @@ INSERT INTO public.settings_registry (key, group_name, kind, default_value, owne
    'DLP expiry alert offsets in days.', '999721 O&M PR 2/8', now()),
   ('om.fac_requires_zero_critical_snags', 'om', 'object', '{"version": 0, "required": true}'::jsonb, 'admin_save_om_settings', 'no screen',
    'FAC requires zero open critical snags unless a steering exception is recorded.', '999721 O&M PR 2/8', now()),
-  ('om.auto_route_dlp_fault_to_contractor', 'om', 'object', '{"version": 0, "enabled": true}'::jsonb, 'admin_save_om_settings', 'no screen',
+  ('om.auto_route_dlp_fault_to_contractor', 'om', 'object', '{"version": 0, "enabled": false}'::jsonb, 'admin_save_om_settings', 'no screen',
    'Route a DLP fault to the executing contractor; after DLP route to O&M.', '999721 O&M PR 2/8', now()),
   ('om.work_types_catalog', 'om', 'object', '{"version": 0, "work_types": ["New Build", "Swap", "Expansion", "Relocation", "Dismantle", "PM", "CM", "EM", "CPE_INSTALL"]}'::jsonb, 'admin_save_om_settings', 'no screen',
    'Shared Delivery and O&M work_type catalogue.', '999721 O&M PR 2/8', now()),
@@ -665,7 +665,7 @@ BEGIN
     'default_dlp_months', least(60, greatest(1, coalesce((dm ->> 'months')::int, 12))),
     'dlp_expiry_alert_days', coalesce(da -> 'days', '[60, 30, 7]'::jsonb),
     'fac_requires_zero_critical_snags', coalesce((fz ->> 'required')::boolean, true),
-    'auto_route_dlp_fault_to_contractor', coalesce((ar ->> 'enabled')::boolean, true),
+    'auto_route_dlp_fault_to_contractor', coalesce((ar ->> 'enabled')::boolean, false),
     'work_types_catalog', coalesce(wt -> 'work_types',
       '["New Build", "Swap", "Expansion", "Relocation", "Dismantle", "PM", "CM", "EM", "CPE_INSTALL"]'::jsonb),
     'cost_class_rules', coalesce(cr - 'version', '{"DELIVERY": "CAPEX", "OM": "OPEX"}'::jsonb),
@@ -1529,6 +1529,10 @@ BEGIN
       public.reg_err_item('/operational_custody_party_id', 'required',
         'An OM custody transfer names the operational custody party.')));
   END IF;
+  IF verif = 'VERIFIED' AND nullif(btrim(coalesce(p_evidence_ref, '')), '') IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/evidence_ref', 'required', 'A VERIFIED custody transfer names its evidence.')));
+  END IF;
   IF phase = 'OM' AND coalesce((cfg -> 'custody' ->> 'require_evidence')::boolean, true)
      AND nullif(btrim(coalesce(p_evidence_ref, '')), '') IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -1545,20 +1549,20 @@ BEGIN
         'Backdating is off (om.custody.allow_backdating); a correction names supersedes_id.')));
   END IF;
   SELECT * INTO prev FROM public.custody_current WHERE site_id = p_site AND discipline = disc;
-  INSERT INTO public.custody_transfers (
-    site_id, discipline, contract_owner_party_id, operational_custody_party_id,
-    prev_contract_owner_party_id, prev_operational_custody_party_id,
-    contract_owner, operational_custody,
-    custody_phase, verification, supersedes_id, evidence_ref, reason,
-    effective_at, recorded_by)
-  VALUES (
-    p_site, disc, p_contract_owner, p_operational_custody,
-    prev.contract_owner_party_id, prev.operational_custody_party_id,
-    CASE WHEN phase = 'OM' THEN 'OM' ELSE 'DELIVERY' END,
-    CASE WHEN phase = 'OM' THEN 'OM' ELSE 'DELIVERY' END,
-    phase, verif, p_supersedes, nullif(btrim(coalesce(p_evidence_ref, '')), ''),
-    btrim(p_reason), eff, public.app_actor())
-  RETURNING * INTO t;
+  SELECT * INTO t FROM public.custody_transfers WHERE id = public.om_custody_append(
+    jsonb_build_object(
+      'site_id', p_site, 'discipline', disc,
+      'contract_owner_party_id', p_contract_owner,
+      'operational_custody_party_id', p_operational_custody,
+      'prev_contract_owner_party_id', prev.contract_owner_party_id,
+      'prev_operational_custody_party_id', prev.operational_custody_party_id,
+      'contract_owner', CASE WHEN phase = 'OM' THEN 'OM' ELSE 'DELIVERY' END,
+      'operational_custody', CASE WHEN phase = 'OM' THEN 'OM' ELSE 'DELIVERY' END,
+      'custody_phase', phase, 'verification', verif,
+      'supersedes_id', p_supersedes,
+      'evidence_ref', nullif(btrim(coalesce(p_evidence_ref, '')), ''),
+      'reason', btrim(p_reason), 'effective_at', eff,
+      'recorded_by', public.app_actor()));
   IF disc = 'all' THEN
     UPDATE public.sites
        SET om_custody_phase = phase,
@@ -1794,7 +1798,7 @@ CREATE TABLE IF NOT EXISTS public.handover_batches (
   site_id             uuid,
   scope               text CHECK (scope IS NULL OR scope IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE')),
   outcome             text,
-  verification_status text NOT NULL DEFAULT 'VERIFIED',
+  verification_status text NOT NULL DEFAULT 'LEGACY_UNVERIFIED',
   parent_batch_id     uuid,
   contract_owner      text,
   operational_custodian text,
@@ -1815,6 +1819,7 @@ CREATE TABLE IF NOT EXISTS public.handover_batches (
   confirmed_at        timestamptz,
   decided_by          uuid,
   decided_at          timestamptz,
+  created_by          uuid,
   version             integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now()
@@ -1850,7 +1855,7 @@ CREATE TABLE IF NOT EXISTS public.handover_batch_items (
   operational_custody   text NOT NULL DEFAULT 'DELIVERY',
   contract_custody      text NOT NULL DEFAULT 'DELIVERY',
   custody_status        text NOT NULL DEFAULT 'RETAINED',
-  verification_status   text NOT NULL DEFAULT 'VERIFIED',
+  verification_status   text NOT NULL DEFAULT 'LEGACY_UNVERIFIED',
   om_signoff_name       text,
   om_signoff_date       date,
   readiness_score       integer,
@@ -2001,7 +2006,7 @@ BEGIN
     'default_dlp_months', coalesce((c ->> 'default_dlp_months')::int, 12),
     'dlp_expiry_alert_days', coalesce(c -> 'dlp_expiry_alert_days', '[60,30,7]'::jsonb),
     'fac_requires_zero_critical_snags', coalesce((c ->> 'fac_requires_zero_critical_snags')::boolean, true),
-    'auto_route_dlp_fault_to_contractor', coalesce((c ->> 'auto_route_dlp_fault_to_contractor')::boolean, true),
+    'auto_route_dlp_fault_to_contractor', coalesce((c ->> 'auto_route_dlp_fault_to_contractor')::boolean, false),
     'enable_customer_sites_hierarchy', coalesce((c ->> 'enable_customer_sites_hierarchy')::boolean, false),
     'version', coalesce((c ->> 'version')::int, 0));
 END $$;
@@ -2199,8 +2204,7 @@ BEGIN
      WHERE id = i.id;
   END LOOP;
   UPDATE public.handover_batches
-     SET om_signed_by = public.app_actor(), om_signed_at = now(),
-         version = version + 1, updated_at = now()
+     SET version = version + 1, updated_at = now()
    WHERE id = b.id;
   PERFORM public.log_audit_write('om_handover_batch_decided', 'handover_batch', b.id::text, NULL,
     jsonb_build_object('trigger_type', b.trigger_type, 'decisions', jsonb_array_length(p_decisions)), NULL);
@@ -2257,6 +2261,7 @@ BEGIN
     ELSE
       oc := 'OM'; ev := 'hoto_confirmed';
     END IF;
+    PERFORM set_config('app.om_dossier_door', '1', true);
     INSERT INTO public.handover_dossiers
       (batch_id, batch_item_id, site_id, project_id, discipline, trigger_type, snapshot, snapshot_hash,
        signed_by, signed_at, version, manifest, links, hashes, dossier_hash, frozen_by)
@@ -2265,27 +2270,37 @@ BEGIN
               'open_critical_snags', i.open_critical_snags, 'item_type', i.item_type,
               'spare_ref', i.spare_ref, 'version', 1),
             md5((i.snapshot || jsonb_build_object('decision', i.decision, 'item', i.id::text))::text),
-            public.app_actor()::text, now(), 1,
+            CASE WHEN b.trigger_type = 'LEGACY_HOTO_BACKFILL' AND b.om_signed_by IS NULL
+                 THEN NULL ELSE public.app_actor()::text END,
+            CASE WHEN b.trigger_type = 'LEGACY_HOTO_BACKFILL' AND b.om_signed_by IS NULL
+                 THEN NULL ELSE now() END, 1,
             jsonb_build_array(i.snapshot),
             CASE WHEN jsonb_typeof(i.snapshot -> 'links') = 'array' THEN i.snapshot -> 'links' ELSE '[]'::jsonb END,
             '[]'::jsonb,
             encode(sha256(convert_to((i.snapshot || jsonb_build_object('decision', i.decision, 'item', i.id::text))::text, 'UTF8')), 'hex'),
             public.app_actor())
     ON CONFLICT (batch_item_id) DO NOTHING;
-    INSERT INTO public.custody_transfers
-      (site_id, project_id, discipline, item_type, spare_ref, contract_owner, operational_custody,
-       trigger_type, batch_id, batch_item_id, contract_id, dlp_start_date, dlp_end_date, dlp_status,
-       decided_by, decided_at, reason, idempotency_key,
-       custody_phase, verification, evidence_ref, effective_at, recorded_by)
-    VALUES (i.site_id, i.project_id, i.discipline, i.item_type, i.spare_ref, co, oc,
-            b.trigger_type, b.id, i.id, b.contract_id, dlp_start, dlp_end,
-            CASE WHEN b.trigger_type = 'LEGACY_HOTO_BACKFILL'
-                 THEN coalesce(i.snapshot ->> 'dlp_status', 'UNKNOWN')
-                 WHEN dlp_end IS NOT NULL AND dlp_end >= current_date THEN 'ACTIVE'
-                 WHEN dlp_end IS NOT NULL THEN 'EXPIRED' END,
-            public.app_actor(), now(), btrim(p_reason), 'om:confirm:' || i.id::text,
-            oc, 'VERIFIED', 'handover_batch:' || b.id::text, now(), public.app_actor())
-    ON CONFLICT (idempotency_key) DO NOTHING;
+    PERFORM set_config('app.om_dossier_door', '', true);
+    PERFORM public.om_custody_append(jsonb_build_object(
+      'site_id', i.site_id, 'project_id', i.project_id, 'discipline', i.discipline,
+      'item_type', i.item_type, 'spare_ref', i.spare_ref,
+      'contract_owner', co, 'operational_custody', oc,
+      'trigger_type', b.trigger_type, 'batch_id', b.id, 'batch_item_id', i.id,
+      'contract_id', b.contract_id, 'dlp_start_date', dlp_start, 'dlp_end_date', dlp_end,
+      'dlp_status', CASE WHEN b.trigger_type = 'LEGACY_HOTO_BACKFILL'
+                         THEN coalesce(i.snapshot ->> 'dlp_status', 'UNKNOWN')
+                         WHEN dlp_end IS NOT NULL AND dlp_end >= current_date THEN 'ACTIVE'
+                         WHEN dlp_end IS NOT NULL THEN 'EXPIRED' END,
+      'decided_by', public.app_actor(), 'decided_at', now(),
+      'reason', btrim(p_reason), 'idempotency_key', 'om:confirm:' || i.id::text,
+      'custody_phase', oc,
+      'verification', CASE WHEN b.trigger_type = 'LEGACY_HOTO_BACKFILL'
+                           THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END,
+      'evidence_ref', 'handover_batch:' || b.id::text,
+      'effective_at', now(), 'recorded_by', public.app_actor()));
+    IF b.trigger_type <> 'LEGACY_HOTO_BACKFILL' THEN
+      UPDATE public.handover_batch_items SET verification_status = 'VERIFIED' WHERE id = i.id;
+    END IF;
     UPDATE public.sites
        SET acceptance_state = CASE
              WHEN b.trigger_type = 'FAC' THEN 'FAC_APPROVED'
@@ -2302,6 +2317,8 @@ BEGIN
   END LOOP;
   UPDATE public.handover_batches
      SET status = 'CONFIRMED', confirmed_by = public.app_actor(), confirmed_at = now(),
+         verification_status = CASE WHEN b.trigger_type = 'LEGACY_HOTO_BACKFILL'
+                                    THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END,
          version = version + 1, updated_at = now()
    WHERE id = b.id;
   PERFORM public.log_audit_write('om_handover_batch_confirmed', 'handover_batch', b.id::text, NULL,
@@ -2543,3 +2560,454 @@ END $$;
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
 VALUES ('sites.om_custody', 'site_register', (SELECT COALESCE(MAX(ord), 0) + 1 FROM nav_item_catalogue WHERE default_group = 'site_register'), '999721')
 ON CONFLICT (key) DO NOTHING;
+
+
+-- =====================================================================
+-- Completion (items 15,16,34,180,185,186,187): asset identity write door,
+-- closed asset_class, state-machine insert guards (no INSERT in a final
+-- state), one custody append door, validated FKs on every identity column,
+-- FORCE RLS on every table/view here, legacy never auto-VERIFIED/auto-sign,
+-- settings OFF by default. Idempotent; safe to repeat.
+-- =====================================================================
+
+-- Safe defaults on already-created shared tables + downgrade rows that were
+-- auto-VERIFIED by the old default without any sign-off.
+DO $$ BEGIN
+  IF to_regclass('public.handover_batches') IS NOT NULL THEN
+    ALTER TABLE public.handover_batches
+      ADD COLUMN IF NOT EXISTS created_by uuid,
+      ALTER COLUMN verification_status SET DEFAULT 'LEGACY_UNVERIFIED';
+    UPDATE public.handover_batches SET verification_status = 'LEGACY_UNVERIFIED'
+     WHERE verification_status = 'VERIFIED' AND om_signed_by IS NULL AND confirmed_at IS NULL;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'handover_batches_verification_check'
+                     AND conrelid = 'public.handover_batches'::regclass) THEN
+      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_verification_check
+        CHECK (verification_status IN ('LEGACY_UNVERIFIED', 'VERIFIED', 'DISPUTED'));
+    END IF;
+  END IF;
+  IF to_regclass('public.handover_batch_items') IS NOT NULL THEN
+    ALTER TABLE public.handover_batch_items
+      ALTER COLUMN verification_status SET DEFAULT 'LEGACY_UNVERIFIED';
+    UPDATE public.handover_batch_items SET verification_status = 'LEGACY_UNVERIFIED'
+     WHERE verification_status = 'VERIFIED' AND om_signoff_name IS NULL AND decided_at IS NULL;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'handover_batch_items_verification_check'
+                     AND conrelid = 'public.handover_batch_items'::regclass) THEN
+      ALTER TABLE public.handover_batch_items ADD CONSTRAINT handover_batch_items_verification_check
+        CHECK (verification_status IN ('LEGACY_UNVERIFIED', 'VERIFIED', 'DISPUTED'));
+    END IF;
+  END IF;
+  IF to_regclass('public.handover_dossiers') IS NOT NULL THEN
+    ALTER TABLE public.handover_dossiers ALTER COLUMN signed_at DROP NOT NULL;
+  END IF;
+END $$;
+-- Settings OFF: an untouched (version 0) auto-route default goes off; an
+-- admin-changed value (version > 0) is never overwritten here.
+UPDATE public.settings SET value = '{"version": 0, "enabled": false}'::jsonb
+ WHERE key = 'om.auto_route_dlp_fault_to_contractor'
+   AND coalesce((value ->> 'version')::int, 0) = 0
+   AND coalesce((value ->> 'enabled')::boolean, false);
+UPDATE public.settings_registry SET default_value = '{"version": 0, "enabled": false}'::jsonb
+ WHERE key = 'om.auto_route_dlp_fault_to_contractor';
+
+-- Validated FKs on every identity column (orphan identities are nulled,
+-- never guessed; the constraint is added validated, never NOT VALID, and
+-- any pre-existing NOT VALID constraint on these tables is validated).
+DO $$
+DECLARE r record; t text;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('custody_transfers','project_id','projects','SET NULL'),
+    ('custody_transfers','batch_id','handover_batches','SET NULL'),
+    ('custody_transfers','batch_item_id','handover_batch_items','SET NULL'),
+    ('custody_transfers','decided_by','users','SET NULL'),
+    ('custody_transfers','transferred_by','users','SET NULL'),
+    ('handover_batches','site_id','sites','SET NULL'),
+    ('handover_batches','parent_batch_id','handover_batches','SET NULL'),
+    ('handover_batches','om_signed_by','users','SET NULL'),
+    ('handover_batches','submitted_by','users','SET NULL'),
+    ('handover_batches','confirmed_by','users','SET NULL'),
+    ('handover_batches','decided_by','users','SET NULL'),
+    ('handover_batches','created_by','users','SET NULL'),
+    ('handover_batch_items','project_id','projects','SET NULL'),
+    ('handover_batch_items','contract_id','pmo_contracts','SET NULL'),
+    ('handover_batch_items','spare_item_id','warehouse_items','SET NULL'),
+    ('handover_batch_items','decided_by','users','SET NULL'),
+    ('handover_batch_items','created_by','users','SET NULL'),
+    ('handover_dossiers','batch_id','handover_batches','SET NULL'),
+    ('handover_dossiers','project_id','projects','SET NULL'),
+    ('handover_dossiers','frozen_by','users','SET NULL')
+  ) AS v(tbl, col, ref, act) LOOP
+    IF to_regclass('public.' || r.tbl) IS NULL OR to_regclass('public.' || r.ref) IS NULL
+       OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema = 'public' AND table_name = r.tbl AND column_name = r.col) THEN
+      CONTINUE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conrelid = ('public.' || r.tbl)::regclass AND contype = 'f'
+                      AND conkey = ARRAY[(SELECT attnum FROM pg_attribute
+                                           WHERE attrelid = ('public.' || r.tbl)::regclass
+                                             AND attname = r.col)]::smallint[]) THEN
+      EXECUTE format('UPDATE public.%I x SET %I = NULL WHERE x.%I IS NOT NULL '
+                     'AND NOT EXISTS (SELECT 1 FROM public.%I y WHERE y.id = x.%I)',
+                     r.tbl, r.col, r.col, r.ref, r.col);
+      EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) '
+                     'REFERENCES public.%I (id) ON DELETE %s ON UPDATE CASCADE',
+                     r.tbl, r.tbl || '_' || r.col || '_fk', r.col, r.ref, r.act);
+    END IF;
+    EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON public.%I (%I) WHERE %I IS NOT NULL',
+                   r.tbl || '_' || r.col || '_idx', r.tbl, r.col, r.col);
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['custody_transfers','handover_batches','handover_batch_items',
+                           'handover_dossiers','asset_lifecycle','sites'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      FOR r IN SELECT conname FROM pg_constraint
+                WHERE conrelid = ('public.' || t)::regclass AND NOT convalidated LOOP
+        EXECUTE format('ALTER TABLE public.%I VALIDATE CONSTRAINT %I', t, r.conname);
+      END LOOP;
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+      EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    END IF;
+  END LOOP;
+END $$;
+-- Views run as the caller (FORCE RLS underneath), never as the owner.
+ALTER VIEW public.custody_current SET (security_invoker = true);
+ALTER VIEW public.om_custody_current SET (security_invoker = true);
+REVOKE ALL ON public.om_custody_current FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.om_custody_current FROM sham_app, pmis_app;
+  END IF;
+END $$;
+-- Restrictive project isolation for handover_batches too (project-bound).
+DO $$
+DECLARE roles text;
+BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND to_regprocedure('public.app_project_visible(uuid)') IS NOT NULL
+     AND to_regprocedure('public.app_is_seeding()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                      AND tablename = 'handover_batches' AND policyname = 'project_isolation') THEN
+    SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord) INTO roles
+      FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator',
+                        'sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer',
+                        'sham_identity_owner','pmis_identity_owner']) WITH ORDINALITY AS want(rolname, ord)
+     WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname);
+    IF roles IS NOT NULL THEN
+      EXECUTE format('CREATE POLICY project_isolation ON public.handover_batches AS RESTRICTIVE FOR ALL TO %s '
+        'USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() '
+        'OR public.app_project_visible(project_id)) '
+        'WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() '
+        'OR public.app_project_visible(project_id))', roles);
+    END IF;
+  END IF;
+END $$;
+
+-- One custody append door: the only INSERT path into the dual-custody
+-- ledger. om_custody_transfer_record and the batch confirm both write
+-- through it (marker checked by trigger); direct INSERT is refused.
+CREATE OR REPLACE FUNCTION public.om_custody_append(p jsonb) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  PERFORM set_config('app.om_custody_door', '1', true);
+  INSERT INTO public.custody_transfers (
+    site_id, project_id, discipline, item_type, spare_ref,
+    contract_owner_party_id, operational_custody_party_id,
+    prev_contract_owner_party_id, prev_operational_custody_party_id,
+    contract_owner, operational_custody, custody_phase, verification,
+    supersedes_id, evidence_ref, reason, effective_at, recorded_by,
+    trigger_type, batch_id, batch_item_id, contract_id,
+    dlp_start_date, dlp_end_date, dlp_status, decided_by, decided_at,
+    idempotency_key)
+  VALUES (
+    (p ->> 'site_id')::uuid, nullif(p ->> 'project_id', '')::uuid,
+    p ->> 'discipline', coalesce(nullif(p ->> 'item_type', ''), 'SITE'),
+    nullif(p ->> 'spare_ref', ''),
+    nullif(p ->> 'contract_owner_party_id', '')::uuid,
+    nullif(p ->> 'operational_custody_party_id', '')::uuid,
+    nullif(p ->> 'prev_contract_owner_party_id', '')::uuid,
+    nullif(p ->> 'prev_operational_custody_party_id', '')::uuid,
+    nullif(p ->> 'contract_owner', ''), nullif(p ->> 'operational_custody', ''),
+    coalesce(nullif(p ->> 'custody_phase', ''), 'DELIVERY'),
+    coalesce(nullif(p ->> 'verification', ''), 'LEGACY_UNVERIFIED'),
+    nullif(p ->> 'supersedes_id', '')::uuid, nullif(p ->> 'evidence_ref', ''),
+    p ->> 'reason', coalesce((p ->> 'effective_at')::timestamptz, now()),
+    nullif(p ->> 'recorded_by', '')::uuid,
+    nullif(p ->> 'trigger_type', ''), nullif(p ->> 'batch_id', '')::uuid,
+    nullif(p ->> 'batch_item_id', '')::uuid, nullif(p ->> 'contract_id', '')::uuid,
+    nullif(p ->> 'dlp_start_date', '')::date, nullif(p ->> 'dlp_end_date', '')::date,
+    nullif(p ->> 'dlp_status', ''), nullif(p ->> 'decided_by', '')::uuid,
+    coalesce((p ->> 'decided_at')::timestamptz, now()),
+    nullif(p ->> 'idempotency_key', ''))
+  ON CONFLICT (idempotency_key) DO NOTHING
+  RETURNING id INTO v_id;
+  PERFORM set_config('app.om_custody_door', '', true);
+  RETURN v_id;
+END $$;
+
+-- State machine: no INSERT in a final/verified/signed state, anywhere.
+CREATE OR REPLACE FUNCTION public.om_state_insert_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_is_seeding() THEN RETURN NEW; END IF;
+  IF TG_TABLE_NAME = 'custody_transfers' THEN
+    IF coalesce(current_setting('app.om_custody_door', true), '') <> '1' THEN
+      RAISE EXCEPTION 'custody_transfers is written only through the one custody door'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'handover_batches' THEN
+    IF NEW.status NOT IN ('SUBMITTED_TO_OM', 'OPEN', 'open', 'draft')
+       OR NEW.confirmed_at IS NOT NULL OR NEW.om_signed_at IS NOT NULL
+       OR coalesce(NEW.verification_status, 'LEGACY_UNVERIFIED') <> 'LEGACY_UNVERIFIED' THEN
+      RAISE EXCEPTION 'a handover batch starts submitted and LEGACY_UNVERIFIED; confirm/sign only through the doors'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'handover_batch_items' THEN
+    IF coalesce(NEW.decision, 'PENDING') <> 'PENDING'
+       OR coalesce(NEW.verification_status, 'LEGACY_UNVERIFIED') <> 'LEGACY_UNVERIFIED'
+       OR NEW.om_signoff_name IS NOT NULL OR NEW.decided_at IS NOT NULL THEN
+      RAISE EXCEPTION 'a handover item starts PENDING and LEGACY_UNVERIFIED; decisions only through the review door'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'handover_dossiers' THEN
+    IF coalesce(current_setting('app.om_dossier_door', true), '') <> '1' THEN
+      RAISE EXCEPTION 'handover_dossiers are frozen only by the confirm door'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'sites' THEN
+    IF coalesce(NEW.hierarchy_verification, 'LEGACY_UNVERIFIED') <> 'LEGACY_UNVERIFIED'
+       OR coalesce(NEW.om_custody_phase, 'DELIVERY') <> 'DELIVERY'
+       OR coalesce(NEW.acceptance_state, 'LEGACY_UNVERIFIED') <> 'LEGACY_UNVERIFIED' THEN
+      RAISE EXCEPTION 'a new site starts LEGACY_UNVERIFIED / DELIVERY; verified states only through the O&M doors'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF TG_TABLE_NAME = 'asset_lifecycle' THEN
+    IF NEW.status IN ('retired', 'disposed') THEN
+      RAISE EXCEPTION 'an asset cannot be inserted in a final state (retired/disposed)'
+        USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['custody_transfers','handover_batches','handover_batch_items',
+                           'handover_dossiers','sites','asset_lifecycle'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_' || t || '_om_state_insert'
+                         AND NOT tgisinternal) THEN
+      EXECUTE format('CREATE TRIGGER %I BEFORE INSERT ON public.%I FOR EACH ROW '
+                     'EXECUTE FUNCTION public.om_state_insert_guard()',
+                     'b_' || t || '_om_state_insert', t);
+    END IF;
+  END LOOP;
+END $$;
+-- Terminal batch states never move again.
+CREATE OR REPLACE FUNCTION public.om_batch_terminal_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF OLD.status IN ('CONFIRMED', 'CANCELLED', 'closed', 'cancelled')
+     AND NEW.status IS DISTINCT FROM OLD.status THEN
+    RAISE EXCEPTION 'a confirmed/cancelled handover batch is terminal'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_handover_batches_terminal'
+                   AND NOT tgisinternal) THEN
+    CREATE TRIGGER b_handover_batches_terminal BEFORE UPDATE OF status
+      ON public.handover_batches FOR EACH ROW EXECUTE FUNCTION public.om_batch_terminal_guard();
+  END IF;
+END $$;
+
+-- Asset identity: closed asset_class vocabulary (never free text); legacy
+-- free values are cleared to NULL and reported unmatched, never guessed.
+DO $$ BEGIN
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    UPDATE public.asset_lifecycle SET asset_class = NULL
+     WHERE asset_class IS NOT NULL AND asset_class NOT IN
+       ('tower','antenna','radio_unit','baseband','transmission','fiber','power',
+        'battery','generator','rectifier','cooling','shelter','cabinet','other');
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_lifecycle_asset_class_check'
+                     AND conrelid = 'public.asset_lifecycle'::regclass) THEN
+      ALTER TABLE public.asset_lifecycle ADD CONSTRAINT asset_lifecycle_asset_class_check
+        CHECK (asset_class IS NULL OR asset_class IN
+          ('tower','antenna','radio_unit','baseband','transmission','fiber','power',
+           'battery','generator','rectifier','cooling','shelter','cabinet','other'));
+    END IF;
+  END IF;
+END $$;
+-- Identity columns change only through asset_cmdb_assign (one write door).
+CREATE OR REPLACE FUNCTION public.asset_cmdb_identity_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_is_seeding()
+     OR coalesce(current_setting('app.asset_cmdb_door', true), '') = '1' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.site_id IS DISTINCT FROM OLD.site_id
+     OR NEW.warehouse_serial_id IS DISTINCT FROM OLD.warehouse_serial_id
+     OR NEW.parent_asset_id IS DISTINCT FROM OLD.parent_asset_id
+     OR NEW.asset_class IS DISTINCT FROM OLD.asset_class
+     OR NEW.criticality IS DISTINCT FROM OLD.criticality THEN
+    RAISE EXCEPTION 'asset identity (site/serial/parent/class/criticality) changes only through asset_cmdb_assign'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF to_regclass('public.asset_lifecycle') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_asset_lifecycle_identity_guard'
+                       AND NOT tgisinternal) THEN
+    CREATE TRIGGER b_asset_lifecycle_identity_guard
+      BEFORE UPDATE OF site_id, warehouse_serial_id, parent_asset_id, asset_class, criticality
+      ON public.asset_lifecycle FOR EACH ROW EXECUTE FUNCTION public.asset_cmdb_identity_guard();
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE UPDATE (site_id, warehouse_serial_id, parent_asset_id, asset_class, criticality)
+      ON public.asset_lifecycle FROM sham_app, pmis_app;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.asset_lifecycle TO pmis_definer;
+
+-- The asset identity write door: assign site / warehouse serial / parent /
+-- class / criticality on the one asset_lifecycle register, audited.
+CREATE OR REPLACE FUNCTION public.asset_cmdb_assign(
+  p_asset uuid, p_site uuid, p_serial uuid, p_parent uuid,
+  p_class text, p_criticality text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a public.asset_lifecycle%ROWTYPE; par public.asset_lifecycle%ROWTYPE;
+BEGIN
+  PERFORM public.om_require_enabled();
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO a FROM public.asset_lifecycle
+   WHERE id = p_asset AND removed_at IS NULL FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_site IS NULL OR NOT EXISTS (SELECT 1 FROM public.sites WHERE id = p_site) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/site_id', 'required', 'An existing site.')));
+  END IF;
+  IF NOT public.om_actor_can_site(p_site, 'edit')
+     OR (a.site_id IS NOT NULL AND a.site_id <> p_site
+         AND NOT public.om_actor_can_site(a.site_id, 'edit')) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail',
+      'You may not assign asset identity for this site.'));
+  END IF;
+  IF p_serial IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM public.warehouse_serials WHERE id = p_serial) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/warehouse_serial_id', 'invalid', 'An existing warehouse serial.')));
+  END IF;
+  IF p_parent IS NOT NULL THEN
+    SELECT * INTO par FROM public.asset_lifecycle
+     WHERE id = p_parent AND removed_at IS NULL;
+    IF NOT FOUND OR p_parent = p_asset
+       OR (par.site_id IS NOT NULL AND par.site_id <> p_site) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/parent_asset_id', 'invalid',
+          'A parent asset on the same site, never the asset itself.')));
+    END IF;
+  END IF;
+  IF p_class IS NOT NULL AND p_class NOT IN
+       ('tower','antenna','radio_unit','baseband','transmission','fiber','power',
+        'battery','generator','rectifier','cooling','shelter','cabinet','other') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/asset_class', 'invalid', 'A closed asset class, never free text.')));
+  END IF;
+  IF p_criticality IS NOT NULL AND p_criticality NOT IN ('critical','high','medium','low') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/criticality', 'invalid', 'critical, high, medium or low.')));
+  END IF;
+  PERFORM set_config('app.asset_cmdb_door', '1', true);
+  UPDATE public.asset_lifecycle
+     SET site_id = p_site, site_ref = p_site::text,
+         warehouse_serial_id = p_serial, parent_asset_id = p_parent,
+         asset_class = p_class, criticality = p_criticality,
+         version = version + 1, updated_by = public.app_actor(), updated_at = now()
+   WHERE id = p_asset RETURNING * INTO a;
+  PERFORM set_config('app.asset_cmdb_door', '', true);
+  PERFORM public.log_audit_write('asset_cmdb_assign', 'asset_lifecycle', p_asset::text,
+    NULL, jsonb_build_object('site_id', p_site, 'warehouse_serial_id', p_serial,
+      'parent_asset_id', p_parent, 'asset_class', p_class, 'criticality', p_criticality),
+    btrim(p_reason));
+  RETURN jsonb_build_object('id', a.id, 'code', a.code, 'site_id', a.site_id,
+    'warehouse_serial_id', a.warehouse_serial_id, 'parent_asset_id', a.parent_asset_id,
+    'asset_class', a.asset_class, 'criticality', a.criticality, 'version', a.version);
+END $$;
+
+-- Explicit O&M sign-off door shape: decide + optional sign in one call;
+-- signing is never automatic. Replaces the 2-arg decide door.
+CREATE OR REPLACE FUNCTION public.om_handover_batch_decide(
+  p_batch uuid, p_decisions jsonb, p_om_signoff boolean) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE b public.handover_batches%ROWTYPE; d jsonb; i public.handover_batch_items%ROWTYPE;
+BEGIN
+  PERFORM public.om_core_require_enabled();
+  SELECT * INTO b FROM public.handover_batches WHERE id = p_batch FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF b.status NOT IN ('SUBMITTED_TO_OM', 'OPEN', 'open', 'DECIDED', 'decided')
+     OR b.confirmed_at IS NOT NULL THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'This batch is no longer under review.'));
+  END IF;
+  IF jsonb_typeof(p_decisions) IS DISTINCT FROM 'array' OR jsonb_array_length(p_decisions) < 1 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/', 'invalid', 'A non-empty decisions list.')));
+  END IF;
+  FOR d IN SELECT value FROM jsonb_array_elements(p_decisions) LOOP
+    SELECT * INTO i FROM public.handover_batch_items
+     WHERE id = nullif(d ->> 'item_id', '')::uuid AND batch_id = b.id FOR UPDATE;
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+    IF NOT public.om_actor_can_site(i.site_id, 'edit') THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not decide this handover item.'));
+    END IF;
+    IF coalesce(d ->> 'decision', '') NOT IN ('ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT')
+       OR (d ->> 'decision' = 'REJECT' AND nullif(btrim(coalesce(d ->> 'reject_reason', '')), '') IS NULL) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        public.reg_err_item('/decision', 'invalid', 'ACCEPT, ACCEPT_WITH_SNAGS, or REJECT with a reason.')));
+    END IF;
+    UPDATE public.handover_batch_items
+       SET decision = d ->> 'decision',
+           reject_reason = CASE WHEN d ->> 'decision' = 'REJECT' THEN btrim(d ->> 'reject_reason') END,
+           decision_reason = CASE WHEN d ->> 'decision' IN ('REJECT', 'ACCEPT_WITH_SNAGS')
+                                  THEN btrim(d ->> 'reject_reason') END,
+           decided_by = public.app_actor(), decided_at = now()
+     WHERE id = i.id;
+  END LOOP;
+  UPDATE public.handover_batches
+     SET om_signed_by = CASE WHEN coalesce(p_om_signoff, false)
+                             THEN public.app_actor() ELSE om_signed_by END,
+         om_signed_at = CASE WHEN coalesce(p_om_signoff, false)
+                             THEN now() ELSE om_signed_at END,
+         version = version + 1, updated_at = now()
+   WHERE id = b.id;
+  PERFORM public.log_audit_write('om_handover_batch_decided', 'handover_batch', b.id::text, NULL,
+    jsonb_build_object('trigger_type', b.trigger_type,
+      'decisions', jsonb_array_length(p_decisions),
+      'om_signoff', coalesce(p_om_signoff, false)), NULL);
+  RETURN public.om_batch_json(b.id);
+END $$;
+DROP FUNCTION IF EXISTS public.om_handover_batch_decide(uuid, jsonb);
+
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['om_custody_append(jsonb)', 'om_state_insert_guard()',
+      'om_batch_terminal_guard()', 'asset_cmdb_identity_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['asset_cmdb_assign(uuid,uuid,uuid,uuid,text,text,text)',
+      'om_handover_batch_decide(uuid,jsonb,boolean)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

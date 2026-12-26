@@ -67,6 +67,16 @@ export class OmCoreController {
     return this.svc.cmdb(siteId);
   }
 
+  @Put('om/sites/:siteId/cmdb/assets/:assetId/identity')
+  assignAssetIdentity(@Param('siteId') siteId: string,
+    @Param('assetId') assetId: string, @Body() body: unknown) {
+    if (!uuidSchema.safeParse(siteId).success
+        || !uuidSchema.safeParse(assetId).success) {
+      throw problems.notFound();
+    }
+    return this.svc.assignAssetIdentity(siteId, assetId, body);
+  }
+
   @Get('om/sites/:siteId/cmdb/blast-radius')
   cmdbBlastRadius(@Param('siteId') siteId: string, @Query('asset_id') assetId?: string) {
     if (!uuidSchema.safeParse(siteId).success || !uuidSchema.safeParse(assetId).success) {

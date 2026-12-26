@@ -122,6 +122,23 @@ export const useSiteCmdb = (siteId: string | null) =>
     queryFn: () => api.get<SiteCmdb>(`/om/sites/${siteId}/cmdb`),
     enabled: !!siteId,
   });
+export const ASSET_CLASSES = [
+  'tower', 'antenna', 'radio_unit', 'baseband', 'transmission', 'fiber',
+  'power', 'battery', 'generator', 'rectifier', 'cooling', 'shelter',
+  'cabinet', 'other',
+] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
+export interface AssetIdentityBody {
+  warehouse_serial_id: string | null; parent_asset_id: string | null;
+  asset_class: AssetClass | null;
+  criticality: 'critical' | 'high' | 'medium' | 'low' | null;
+  reason: string;
+}
+export const useAssignAssetIdentity = (siteId: string) =>
+  useCustodyMutation<{ asset_id: string } & AssetIdentityBody>(
+    ({ asset_id, ...body }) =>
+      api.put(`/om/sites/${siteId}/cmdb/assets/${asset_id}/identity`, { body }));
+
 export const useCmdbBlastRadius = (siteId: string | null, assetId: string | null) =>
   useQuery({
     queryKey: ['om-custody', 'cmdb-blast', siteId, assetId],

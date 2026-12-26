@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  ASSET_CLASSES, useAssignAssetIdentity,
   useCustodyHistory, useCustodyState, useOmCustodyView, useRecordCustody,
   useSetSiteHierarchy, useSiteCmdb, useSiteHierarchy,
-  type CustodyPhase, type CustodyVerification, type NodeClass,
+  type AssetClass, type CustodyPhase, type CustodyVerification, type NodeClass,
 } from '@/api/omCustody';
 
 /**
@@ -25,6 +26,12 @@ export function OmCustody() {
   const cmdb = useSiteCmdb(loaded);
   const setHierarchy = useSetSiteHierarchy(loaded ?? '');
   const record = useRecordCustody(loaded ?? '');
+  const assignIdentity = useAssignAssetIdentity(loaded ?? '');
+  const [assetId, setAssetId] = useState('');
+  const [serialId, setSerialId] = useState('');
+  const [parentAssetId, setParentAssetId] = useState('');
+  const [assetClass, setAssetClass] = useState<AssetClass | ''>('');
+  const [criticality, setCriticality] = useState<'' | 'critical' | 'high' | 'medium' | 'low'>('');
   const [parentId, setParentId] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [nodeClass, setNodeClass] = useState<NodeClass>('site');
@@ -127,8 +134,51 @@ export function OmCustody() {
                 </li>);
             })}
           </ul>
-        </div>
-      )}
+            <h3 className="font-bold">{t('om_custody.cmdb_assign')}</h3>
+            <div className="grid gap-2 md:grid-cols-2">
+              <label className="block text-sm">{t('om_custody.cmdb_asset')}
+                <select className="input w-full" value={assetId}
+                  onChange={(e) => setAssetId(e.target.value)}>
+                  <option value="">{t('om_custody.cmdb_none')}</option>
+                  {cmdb.data.assets.map((a) => (
+                    <option key={a.id} value={a.id}>{a.code} · {a.title_en}</option>))}
+                </select></label>
+              <label className="block text-sm">{t('om_custody.cmdb_serial')}
+                <input className="input w-full" value={serialId}
+                  onChange={(e) => setSerialId(e.target.value)} /></label>
+              <label className="block text-sm">{t('om_custody.cmdb_parent')}
+                <select className="input w-full" value={parentAssetId}
+                  onChange={(e) => setParentAssetId(e.target.value)}>
+                  <option value="">{t('om_custody.cmdb_none')}</option>
+                  {cmdb.data.assets.filter((a) => a.id !== assetId).map((a) => (
+                    <option key={a.id} value={a.id}>{a.code} · {a.title_en}</option>))}
+                </select></label>
+              <label className="block text-sm">{t('om_custody.cmdb_class')}
+                <select className="input w-full" value={assetClass}
+                  onChange={(e) => setAssetClass(e.target.value as AssetClass | '')}>
+                  <option value="">{t('om_custody.cmdb_none')}</option>
+                  {ASSET_CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select></label>
+              <label className="block text-sm">{t('om_custody.cmdb_criticality')}
+                <select className="input w-full" value={criticality}
+                  onChange={(e) => setCriticality(
+                    e.target.value as '' | 'critical' | 'high' | 'medium' | 'low')}>
+                  <option value="">{t('om_custody.cmdb_none')}</option>
+                  {(['critical', 'high', 'medium', 'low'] as const).map((c) => (
+                    <option key={c} value={c}>{c}</option>))}
+                </select></label>
+            </div>
+            <button type="button" disabled={!assetId || reason.trim().length < 3}
+              onClick={() => void act(() => assignIdentity.mutateAsync({
+                asset_id: assetId,
+                warehouse_serial_id: serialId.trim() || null,
+                parent_asset_id: parentAssetId || null,
+                asset_class: assetClass || null,
+                criticality: criticality || null,
+                reason,
+              }))}>{t('om_custody.save')}</button>
+          </div>
+        )}
 
       {loaded && (
         <div className="grid gap-4 md:grid-cols-2">

@@ -74503,6 +74503,33 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /om/sites/{site_id}/cmdb/assets/{asset_id}/identity:
+    put:
+      tags: [sites]
+      operationId: assignOmAssetIdentity
+      summary: Assign asset identity - site, warehouse serial, parent, closed asset_class, criticality (one audited door, om.enabled, site edit right)
+      parameters:
+      - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: asset_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                warehouse_serial_id: {type: [string, 'null'], format: uuid}
+                parent_asset_id: {type: [string, 'null'], format: uuid}
+                asset_class: {type: [string, 'null'], enum: [tower, antenna, radio_unit, baseband, transmission, fiber, power, battery, generator, rectifier, cooling, shelter, cabinet, other, null]}
+                criticality: {type: [string, 'null'], enum: [critical, high, medium, low, null]}
+                reason: {type: string}
+      responses:
+        '200': {description: The assigned asset identity., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /om/sites/{site_id}/cmdb/blast-radius:
     get:
       tags: [sites]
