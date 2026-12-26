@@ -42,13 +42,19 @@ async function globalCell(key: string, level: 1 | 3, users: string[]): Promise<v
   for (const u of users) await db.query(`INSERT INTO matrix_cell_assignees (cell_id, kind, ref_id) VALUES ($1, 'user'::"AssigneeKind", $2)`, [c.rows[0].id, u]);
 }
 
-interface Ctx { proc: Team; car: Team; fin: Team; viewerCar: Actor; viewerFin: Actor; m1: Actor; m2: Actor; cust: Actor }
+interface Ctx { proc: Team; fa: Team; car: Team; fin: Team; viewerCar: Actor; viewerFin: Actor; m1: Actor; m2: Actor; cust: Actor }
 
 /** The three registers' holders in region 7, two members (m1 is also a Finance L2 holder: the custodian of the expense test) and two read-only users. */
 async function setup(): Promise<Ctx> {
   // the shared test database switches the seeded Document Library off; the proof and receipt types of this feature are switched on for this suite
   await db.query(`UPDATE document_types SET is_active = true WHERE code IN ('ADV_PROOF', 'ADV_RECEIPT')`);
   const proc = await team(app, db, 'procurement', 'procurement', R);
+  // 999641: assignments live in their own register, on the same site as the rest of this suite
+  const faEntry = await actor(app, db, { level: 'entry', grants: G('field_assignments', 'view', 'create', 'edit'), regions: [R], modules: null });
+  const faApprove = await actor(app, db, { level: 'approve', grants: G('field_assignments', 'view', 'approve'), regions: [R], modules: null });
+  await globalCell('field_assignments', 1, [faEntry.user.id]);
+  await globalCell('field_assignments', 3, [faApprove.user.id]);
+  const fa: Team = { entry: faEntry, review: faApprove, approve: faApprove, site: proc.site, region: R, key: 'field_assignments' };
   const carEntry = await actor(app, db, { level: 'entry', grants: G('car_dispatcher', 'view', 'create', 'edit'), regions: [R], modules: null });
   const carApprove = await actor(app, db, { level: 'approve', grants: G('car_dispatcher', 'view', 'approve'), regions: [R], modules: null });
   await globalCell('car_dispatcher', 1, [carEntry.user.id]);
@@ -66,11 +72,11 @@ async function setup(): Promise<Ctx> {
   });
   const m1 = await actor(app, db, { regions: [R], modules: null });
   const m2 = await actor(app, db, { regions: [R], modules: null });
-  return { proc, car, fin, viewerCar, viewerFin, m1, m2, cust };
+  return { proc, fa, car, fin, viewerCar, viewerFin, m1, m2, cust };
 }
 
 const members = (...ids: string[]) => ids.map((id, i) => ({ user_id: id, member_role: i === 0 ? 'supervisor' : 'executor', is_lead: i === 0 }));
-const ASG = { scope: 'Survey', delivery: 'In-House', order_status: 'Open', planned_start: '2026-11-10', planned_end: '2026-11-12' };
+const ASG = { assignment_type: 'Survey', scope: 'Survey', planned_start: '2026-11-10', planned_end: '2026-11-12' };
 
 async function mk(t: Team, rt: string | null, data: Record<string, unknown>, site = true): Promise<Record<string, any>> {
   const res = await t.entry.api.call('post', recPath(t.key), { ...(site ? { site_id: t.site.id } : {}), ...(rt ? { record_type: rt } : {}), data });
@@ -78,15 +84,15 @@ async function mk(t: Team, rt: string | null, data: Record<string, unknown>, sit
   return res.body as Record<string, any>;
 }
 
-/** An approved Procurement assignment (field work). */
+/** An approved field assignment (999641: its own register, separated from Procurement). */
 async function assignment(c: Ctx, over: Record<string, unknown> = {}): Promise<Record<string, any>> {
-  const rec = await mk(c.proc, null, { ...ASG, members: members(c.m1.user.id, c.m2.user.id), vehicle_required: true, advance_required: true, ...over });
-  return approveFlex(c.proc, rec.id, rec.version);
+  const rec = await mk(c.fa, 'assignment', { ...ASG, members: members(c.m1.user.id, c.m2.user.id), vehicle_required: true, advance_required: true, ...over });
+  return approveFlex(c.fa, rec.id, rec.version);
 }
 
 const children = async (t: Team, rt: string, asg: Record<string, any>): Promise<Record<string, any>[]> => {
   const res = await t.entry.api.call('get', `${recPath(t.key)}?record_type=${rt}&limit=100`);
-  return (res.body.items as Record<string, any>[]).filter((x) => x.data.procurement_record_id === asg.entity_id);
+  return (res.body.items as Record<string, any>[]).filter((x) => x.data.assignment_record_id === asg.entity_id);
 };
 
 async function newVehicle(c: Ctx, over: Record<string, unknown> = {}): Promise<Record<string, any>> {
@@ -104,7 +110,7 @@ async function reserve(c: Ctx, booking: Record<string, any>, vehicle: Record<str
 }
 
 const readiness = async (c: Ctx, asg: Record<string, any>): Promise<Record<string, any>> =>
-  (await c.proc.entry.api.call('get', `/registers/procurement/records/${asg.id}/readiness`)).body as Record<string, any>;
+  (await c.fa.entry.api.call('get', `/registers/field_assignments/records/${asg.id}/readiness`)).body as Record<string, any>;
 
 async function approveAdvance(c: Ctx, adv: Record<string, any>, amount: number): Promise<Record<string, any>> {
   const p = await patch(c.fin.entry.api, 'financial_advances', adv.id, adv.version, { data: { advance_kind: 'Daily allowance', requested_amount: amount } });
@@ -147,25 +153,25 @@ describe('the link rule', () => {
     expect(a.map((x) => x.data.custodian_user_id).sort()).toEqual([c.m1.user.id, c.m2.user.id].sort());
     expect(a.every((x) => x.data.advance_scope === 'individual' && x.site_id === c.proc.site.id)).toBe(true);
     // a correction of the assignment, approved again: nothing is opened twice
-    const nv = await c.proc.entry.api.call('post', recPath('procurement', asg.id, '/versions'), undefined, { 'If-Match': `"${asg.version}"` });
+    const nv = await c.fa.entry.api.call('post', recPath('field_assignments', asg.id, '/versions'), undefined, { 'If-Match': `"${asg.version}"` });
     expect(nv.status).toBe(201);
-    await approveFlex(c.proc, nv.body.id, nv.body.version);
+    await approveFlex(c.fa, nv.body.id, nv.body.version);
     expect(await children(c.car, 'booking', asg)).toHaveLength(1);
     expect(await children(c.fin, 'advance', asg)).toHaveLength(2);
   });
 
   it('a "not required" answer needs a reason, and then opens nothing', async () => {
     const c = await setup();
-    const rec = await mk(c.proc, null, { ...ASG, members: members(c.m1.user.id), vehicle_required: false, advance_required: false });
-    const bad = await post(c.proc.entry.api, 'procurement', rec.id, 'submit', rec.version);
+    const rec = await mk(c.fa, 'assignment', { ...ASG, members: members(c.m1.user.id), vehicle_required: false, advance_required: false });
+    const bad = await post(c.fa.entry.api, 'field_assignments', rec.id, 'submit', rec.version);
     expect(bad.status).toBe(422);
     const codes = (bad.body.errors as { path: string; code: string }[]).map((e) => `${e.path}:${e.code}`).sort();
     expect(codes).toEqual(['/data/advance_not_required_reason:reason_required', '/data/vehicle_not_required_reason:reason_required']);
-    const fixed = await patch(c.proc.entry.api, 'procurement', rec.id, rec.version, {
+    const fixed = await patch(c.fa.entry.api, 'field_assignments', rec.id, rec.version, {
       data: { vehicle_not_required_reason: 'Site next to the office', advance_not_required_reason: 'Paid by the contractor' },
     });
     expect(fixed.status).toBe(200);
-    const done = await approveFlex(c.proc, rec.id, fixed.body.version);
+    const done = await approveFlex(c.fa, rec.id, fixed.body.version);
     expect(done.state).toBe('approved');
     expect(await children(c.car, 'booking', done)).toHaveLength(0);
     expect(await children(c.fin, 'advance', done)).toHaveLength(0);
@@ -272,7 +278,7 @@ describe('readiness and the MOB task', () => {
     const today = await dbDate(db, 'cal_today()');
     expect(r.readiness).toBe('ready_to_mobilize');
     expect(r.ready_date).toBe(today);
-    const rec = await c.proc.entry.api.call('get', recPath('procurement', asg.id));
+    const rec = await c.fa.entry.api.call('get', recPath('field_assignments', asg.id));
     expect(rec.body.data).toMatchObject({ readiness: 'ready_to_mobilize', ready_date: today });
     const mob = await taskRow(db, c.proc.site, 'MOB-1');
     expect(mob.state).toBe('approved');

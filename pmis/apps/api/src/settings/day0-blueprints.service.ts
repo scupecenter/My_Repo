@@ -154,7 +154,7 @@ export class Day0BlueprintsService {
       Prisma.sql`SELECT sector_blueprint_instances_json() AS j`);
     const registers = await this.door.doorRows<{ register_key: string; name_en: string; name_ar: string | null }>(
       Prisma.sql`SELECT register_key, name_en, name_ar FROM register_definitions
-                  WHERE is_active ORDER BY sort_order`);
+                  WHERE is_active AND enabled ORDER BY sort_order`);
     return {
       settings: await this.settings('automation.sector_blueprints'),
       blueprints: SECTOR_BLUEPRINTS.map((b) => ({ ...b, needs_register: blueprintNeedsRegister(b) })),

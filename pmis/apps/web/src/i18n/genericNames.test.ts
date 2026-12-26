@@ -41,8 +41,17 @@ const ALLOW = new Set([
   // AI provider adapters (12411): provider labels for the external model providers; they keep
   // their own names in the settings screen, not our product naming.
   'aiset.preset_vertex', 'aiset.vertex_project', 'emailchan.vertex_project',
+  // External tracker sync (9625, #4303): provider labels for the external tracker; it keeps its own name, not our product naming.
+  'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
+  'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',
+  'extint.api_token', 'extint.webhook_secret',
   // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
   'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
+  // Chat channels (9621): provider labels for the external chat services; they keep their own names, not our product naming.
+  'outbound.kind_slack', 'outbound.kind_teams', 'outbound.format_slack', 'outbound.format_teams',
+  // Support Centre (9704): the company contact channel label; the external
+  // messenger keeps its own name, this is not our product naming.
+  'supportcentre.whatsapp', 'supportcentre.set_company_whatsapp',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

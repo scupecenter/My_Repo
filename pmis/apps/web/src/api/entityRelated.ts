@@ -22,7 +22,14 @@ interface EntityImpact {
   paths: { depth: number; nodes: { key: string; kind: string; id: string; title: string; register_key: string | null; href: string | null }[] }[];
   link_triggers: { id: string; register_key: string; field_code: string; target_register: string; source_field: string; target_field: string; enabled: boolean }[];
   automation_flows: { id: string; code: string; enabled: boolean; trigger_register_key: string | null; action_types: string[] }[];
-  cross_control: { baseline: { title: string }[]; risk: { title: string }[]; allocation: { title: string }[]; change: { title: string }[]; approval_required: boolean; summary: string };
+  cross_control: {
+    baseline: { title: string }[]; risk: { title: string }[]; allocation: { title: string }[]; change: { title: string }[];
+    sources: Record<'baseline' | 'risk' | 'allocation', { state: 'present' | 'missing'; nodes: { title: string }[] }>;
+    missing_sources: ('baseline' | 'risk' | 'allocation')[];
+    counts: { baseline: number; risk: number; allocation: number; change: number; total: number };
+    complete: boolean; truncated: boolean;
+    approval_required: boolean; summary: string;
+  };
   trace: { step: number; kind: string; register_key: string | null; field: string | null; value: string | null; ref_id: string | null; detail: string }[];
 }
 /** GET /entities/{kind}/{id}/impact: paths, affected triggers/flows and value trace before editing. */

@@ -149,6 +149,123 @@ export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];
 export type SigninBlock = S['SigninBlock'];
 export type SigninBlockPublic = S['SigninBlockPublic'];
+/**
+ * SSO (migration 9632): hand-written until the contract gains the SSO schemas (openapi.yaml +
+ * `gen:api` follow-up). Secrets are write-only and never appear here. The read shape and the
+ * write shape share one common field set; each adds only its own fields.
+ */
+interface SsoSettingsCommon {
+  enabled: boolean;
+  tenant_id: string;
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  jit_provision: boolean;
+  allowed_domains: string[];
+  oidc_client_id: string;
+  oidc_scopes: string;
+  saml_entity_id: string;
+  saml_idp_sso_url: string;
+  saml_idp_entity_id: string;
+  saml_nameid_format: string;
+  saml_idp_metadata_url: string;
+  saml_acs_url: string;
+  saml_require_signed_assertions: boolean;
+  saml_clock_skew_seconds: number;
+  saml_email_attribute: string;
+  saml_display_name_attribute: string;
+  saml_groups_attribute: string;
+  saml_group_sync_enabled: boolean;
+  saml_group_mapping: Array<{ idp_group: string; local_group: string }>;
+  oidc_group_sync_enabled: boolean;
+  oidc_group_mapping: Array<{ idp_group: string; local_group: string }>;
+  oidc_client_secret_expires_at: string;
+  saml_idp_slo_url: string;
+  saml_jit_enabled: boolean;
+  saml_jit_require_allowed_domain: boolean;
+  saml_button_text_en: string;
+  saml_button_text_ar: string;
+  ldap_enabled: boolean;
+  ldap_url: string;
+  ldap_start_tls: boolean;
+  ldap_bind_dn: string;
+  ldap_base_dn: string;
+  ldap_user_filter: string;
+  ldap_username_attribute: string;
+  ldap_email_attribute: string;
+  ldap_display_name_attribute: string;
+  ldap_group_base_dn: string;
+  ldap_group_filter: string;
+  ldap_timeout_ms: number;
+  ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct';
+  ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean;
+  ldap_group_name_attribute: string;
+  enforce_sso: boolean;
+  link_consent_required: boolean;
+  scim_enabled: boolean;
+}
+export interface SsoSettings extends SsoSettingsCommon {
+  issuer_template: string;
+  client_secret_set: boolean;
+  saml_idp_cert_set: boolean;
+  saml_available: boolean;
+  saml_idp_metadata_xml_set: boolean;
+  oidc_issuer_url: string;
+  ldap_bind_password_set: boolean;
+  ldap_ca_certificate_set: boolean;
+  ldap_ca_certificate_expires_at?: string | null;
+  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; saml_login?: string; scim_users: string; scim_groups: string; ldap_login?: string; oidc_logout?: string; saml_slo?: string; saml_logout?: string };
+  scim: { enabled: boolean; has_token: boolean };
+  redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; oidc_logout?: string; oidc_post_logout?: string; saml_slo?: string } | null;
+  updated_at: string | null;
+  updated_by: { id: string; display_name: string; employee_id: string | null } | null;
+  is_set: boolean;
+  version: number;
+  can_edit: boolean;
+}
+export interface SsoSettingsInput extends SsoSettingsCommon {
+  client_secret?: string;
+  clear_client_secret?: boolean;
+  saml_idp_cert?: string;
+  clear_saml_cert?: boolean;
+  saml_idp_metadata_xml?: string;
+  saml_import_from_metadata_url?: boolean;
+  oidc_issuer_url?: string;
+  ldap_bind_password?: string;
+  clear_ldap_bind_password?: boolean;
+  ldap_ca_certificate?: string;
+  clear_ldap_ca_certificate?: boolean;
+  reason: string;
+}
+export interface SsoTestResult {
+  provider: 'oidc' | 'saml' | 'scim' | 'ldap';
+  ok: boolean;
+  detail: string;
+  issuer?: string;
+  jwks_reachable?: boolean;
+  metadata_url?: string | null;
+  endpoint?: string;
+  code?: string;
+  checks?: { enabled: boolean; has_secret: boolean; token_valid: boolean; endpoint_ok: boolean };
+  provisioned_users?: number;
+  provisioned_groups?: number;
+  secret_expired?: boolean;
+  client_secret_valid?: boolean;
+  checked_at?: string;
+}
+export interface SsoPublic {
+  oidc_enabled: boolean;
+  saml_enabled: boolean;
+  ldap_enabled: boolean;
+  saml_login_url: string | null;
+  saml_button_text_en: string | null;
+  saml_button_text_ar: string | null;
+  oidc_login_url: string | null;
+  ldap_login_url: string | null;
+  saml_providers?: Array<{ id: string; label: string; label_ar?: string; sort_order?: number; button_text_en: string; button_text_ar: string; login_url: string }>;
+  enforce_sso?: boolean;
+}
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type SupportLink = S['SupportLink'];
 export type NavLayoutT = S['NavLayout'];
