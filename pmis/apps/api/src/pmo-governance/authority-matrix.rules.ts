@@ -117,7 +117,7 @@ export function resolveAuthority(
   return { ...base, route: within ? "pmo" : "steering_committee", within_tolerance: within, reasons };
 }
 
-export interface ChangeAuthorityResolution extends AuthorityResolution {
+interface ChangeAuthorityResolution extends AuthorityResolution {
   /** Inside the L2 limit the CCB decides; outside it steering must approve. */
   change_route: "l2" | "steering";
   l2_limit: number | null;
