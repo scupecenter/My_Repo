@@ -1,9 +1,7 @@
-import { lookup as dnsLookupCb, type LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
-import http from "node:http";
-import https from "node:https";
 import { isIP } from "node:net";
-import { isBlockedAddress } from "../integrations/pinned-https";
+import type { Readable } from "node:stream";
+import { isBlockedAddress, requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 import {
   aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryModels, discoverySupported,
   embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,
@@ -22,6 +20,9 @@ export type { AiProviderStyle } from "./ai-providers";
  */
 
 const MAX_RESPONSE_CHARS = 200_000;
+const MAX_STREAM_TOTAL_BYTES = 8 * 1024 * 1024;
+/** One line of a stream is a small JSON event; a line that grows past this has no newline coming and is refused (a misbehaving server cannot fill memory). */
+const MAX_STREAM_LINE_CHARS = 1_000_000;
 
 export type AiProviderKind = "local" | "external";
 export interface AiProviderCfg {
@@ -47,66 +48,137 @@ export function providerModel(p: AiProviderCfg): string {
   return p.default_model || p.models[0] || "";
 }
 
-/** The address rule of one provider kind: external only public, local only loopback/private. */
-function addressAllowed(kind: AiProviderKind, address: string): boolean {
-  return kind === "external" ? !isBlockedAddress(address) : isBlockedAddress(address);
+/** The address rule of one provider kind, as a pinned-https resolution rule: an external provider
+ * may only reach public addresses over https, a local one only loopback/private addresses. */
+function pinnedRule(kind: AiProviderKind): { schemes: readonly string[]; address: "public" | "private" } {
+  return kind === "external" ? { schemes: ["https"], address: "public" } : { schemes: ["http", "https"], address: "private" };
 }
 
-/**
- * The DNS lookup the connection itself uses (Strix 2026-12-18, same guard as the AI security
- * carrier): the endpoint is checked before the call, but a name can answer differently a
- * moment later (DNS rebinding). The connection resolves the name itself, applies the same
- * address rule to every answer and connects only to a checked address. TLS still verifies
- * against the original host name.
- */
-export function guardedLookup(kind: AiProviderKind) {
-  return (hostname: string, options: { all?: boolean; family?: number }, cb: (err: Error | null, address?: string | LookupAddress[], family?: number) => void): void => {
-    dnsLookupCb(hostname, { all: true, family: options?.family ?? 0 }, (err, all) => {
-      if (err) return cb(err);
-      if (all.length === 0 || all.some((a) => !addressAllowed(kind, a.address))) return cb(new Error("address not allowed"));
-      if (options?.all) return cb(null, all);
-      cb(null, all[0]!.address, all[0]!.family);
-    });
-  };
-}
-
-/**
- * One request to a checked provider endpoint over node:http(s) instead of fetch: it never
- * follows a redirect (the endpoint was checked, a redirect target was not, and the provider
- * key would travel with it — a 3xx is refused as an http error) and the connection resolves
- * through guardedLookup, pinning the checked address.
- */
-async function requestChecked(kind: AiProviderKind, method: string, urlText: string,
-  headers: Record<string, string>, body: string | undefined, signal: AbortSignal): Promise<http.IncomingMessage> {
-  const url = new URL(urlText);
-  const res = await new Promise<http.IncomingMessage>((resolve, reject) => {
-    const rq = (url.protocol === "https:" ? https : http).request(url, {
-      method, agent: false, signal, lookup: guardedLookup(kind) as http.RequestOptions["lookup"],
-      headers: body === undefined ? headers : { ...headers, "content-length": Buffer.byteLength(body) },
-    }, resolve);
-    rq.on("error", reject);
-    // The body is the AI request the admin configured this provider to
-    // receive (prompt/embeddings input, never a local file read): every
-    // caller passed checkAiEndpoint/checkDerivedHost first, the connection
-    // pins the checked address via guardedLookup, redirects are refused,
-    // and the service holds the external lock. Sending it to that checked
-    // endpoint is the product function, not file exfiltration.
-    // codeql[js/file-access-to-http] false positive: checked admin-configured AI endpoint, intended request body (see above)
-    rq.end(body);
-  });
-  if (!res.statusCode || res.statusCode < 200 || res.statusCode > 299) {
-    const status = res.statusCode ?? 0;
-    res.destroy();
-    throw new Error(`http ${status}`);
+/** A provider HTTP failure. The message stays the short `http <status>` code the service audits;
+ * headers, body and the key never ride along in an error (zero secrets in logs/audit). */
+export class AiHttpError extends Error {
+  readonly status: number;
+  readonly retryAfterMs: number | undefined;
+  attempts = 1;
+  constructor(status: number, retryAfterMs?: number) {
+    super(`http ${status}`);
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
-  return res;
 }
 
-async function readCheckedText(res: http.IncomingMessage): Promise<string> {
+/** Bounded retry policy for one provider call: at most 3 attempts inside the provider's own
+ * timeout budget (the service's deadline semantics are unchanged), exponential backoff with
+ * jitter, a provider Retry-After honoured up to a cap. Only transient failures retry — 429 and
+ * gateway statuses (502/503/504) and connection-level network errors before any token streamed.
+ * A redirect (3xx), any other 4xx, an endpoint refusal, a bad stream and an empty reply never
+ * retry: re-sending would either repeat a refusal or risk a second billed generation. Every
+ * attempt re-resolves and re-pins the endpoint, so a retry can never ride a stale DNS answer
+ * (a Bedrock SigV4 signature minted for the shape stays valid across the bounded budget). The
+ * exhausted failure is durable in the ai_calls audit row the service finishes (with the attempt
+ * count in its trace); no prompt outbox is kept, because calls are synchronous and
+ * keep_text=false forbids storing the prompt for a later replay. */
+export const AI_RETRY_MAX_ATTEMPTS = 3;
+const AI_RETRY_BASE_MS = 250;
+const AI_RETRY_AFTER_CAP_MS = 5_000;
+const RETRYABLE_NETWORK_CODES = new Set(["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE", "EAI_AGAIN", "ENOTFOUND", "UND_ERR_SOCKET"]);
+
+function isRetryable(e: unknown): boolean {
+  if (e instanceof AiHttpError) return e.status === 429 || e.status === 502 || e.status === 503 || e.status === 504;
+  const code = (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" && RETRYABLE_NETWORK_CODES.has(code);
+}
+
+export async function withAiRetry<T>(
+  budgetMs: number,
+  run: (attempt: number, remainingMs: number) => Promise<T>,
+  opts: { emitted?: () => boolean; sleep?: (ms: number) => Promise<void>; random?: () => number } = {},
+): Promise<{ value: T; attempts: number }> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const deadline = Date.now() + Math.max(1, budgetMs);
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= AI_RETRY_MAX_ATTEMPTS; attempt += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    try {
+      const value = await run(attempt, remaining);
+      return { value, attempts: attempt };
+    } catch (e) {
+      lastError = e;
+      if (e instanceof AiHttpError) e.attempts = attempt;
+      else if (e && typeof e === "object") (e as { attempts?: number }).attempts = attempt;
+      const left = deadline - Date.now();
+      if (attempt === AI_RETRY_MAX_ATTEMPTS || !isRetryable(e) || opts.emitted?.()) throw e;
+      const retryAfter = e instanceof AiHttpError ? e.retryAfterMs : undefined;
+      const backoff = retryAfter !== undefined
+        ? Math.min(retryAfter, AI_RETRY_AFTER_CAP_MS)
+        : AI_RETRY_BASE_MS * 2 ** (attempt - 1) + Math.floor((opts.random ?? Math.random)() * AI_RETRY_BASE_MS);
+      if (backoff >= left) throw e;
+      await sleep(backoff);
+    }
+  }
+  throw lastError ?? new Error("timeout");
+}
+
+/**
+ * One request to a provider endpoint through pinned-https: the final URL (the configured
+ * endpoint, a separate embeddings endpoint, or a derived Vertex/Bedrock host — whatever the wire
+ * shape carries) is resolved exactly once, every answer must satisfy the kind rule, and the
+ * socket connects only to those validated addresses — there is no check-then-fetch window for
+ * DNS rebinding, and no name is re-resolved at connect time. Redirects are never followed: a 3xx
+ * is refused as an http error, so the provider key in the headers can only ever travel to the
+ * endpoint that was resolved and pinned. The rule is enforced here, at the one place that opens
+ * the connection, so no caller can reach a forbidden address by skipping checkAiEndpoint.
+ */
+async function requestPinned(kind: AiProviderKind, method: string, urlText: string,
+  headers: Record<string, string>, body: string | undefined, timeoutMs: number): Promise<Readable> {
+  const resolved = await resolvePinnedUrl(urlText, pinnedRule(kind));
+  if ("error" in resolved) throw new Error(resolved.error);
+  // The body is the AI request the admin configured this provider to receive (prompt/embeddings
+  // input, never a local file read): the target was just resolved and pinned under the kind rule
+  // above, redirects are refused below, and the service holds the external lock. Sending it to
+  // that pinned endpoint is the product function, not file exfiltration.
+  // codeql[js/file-access-to-http] false positive: pinned admin-configured AI endpoint, intended request body (see above)
+  const res = await requestPinnedUrlStream(resolved.target, { method, headers, body, timeoutMs });
+  if (res.status < 200 || res.status > 299) {
+    const retryAfter = retryAfterOf(res.headers);
+    res.stream.destroy();
+    throw new AiHttpError(res.status, retryAfter === undefined ? undefined : retryAfter * 1000);
+  }
+  return res.stream;
+}
+
+/**
+ * The Vertex OAuth token exchange transport: the signed service-account assertion travels only
+ * to Google's fixed token endpoint, resolved once and pinned as a public https target, redirects
+ * refused (a 3xx comes back as the status and vertexAccessToken refuses it). This replaces the
+ * global fetch the exchange used before, whose DNS answer could differ from any check and which
+ * would follow a redirect with the assertion in the body. The fetch-shaped signature keeps the
+ * injectable seam the fake-provider tests stub.
+ */
+async function pinnedOAuthFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal } = {}): Promise<Response> {
+  const resolved = await resolvePinnedUrl(url, { schemes: ["https"], address: "public" });
+  if ("error" in resolved) throw new Error(`vertex oauth: ${resolved.error}`);
+  const res = await requestPinnedUrlStream(resolved.target, {
+    method: init.method ?? "POST", headers: init.headers ?? {}, body: init.body, signal: init.signal,
+  });
+  try {
+    let text = "";
+    for await (const chunk of res.stream) {
+      text += chunk.toString("utf8");
+      if (text.length > 65_536) throw new Error("vertex oauth: reply too large");
+    }
+    return new Response(text, { status: res.status });
+  } finally {
+    res.stream.destroy();
+  }
+}
+
+async function readPinnedText(stream: Readable): Promise<string> {
   let text = "";
-  for await (const chunk of res) {
+  for await (const chunk of stream) {
     text += chunk.toString("utf8");
-    if (text.length > 1_000_000) throw new Error("bad stream");
+    if (text.length > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
   }
   return text;
 }
@@ -173,7 +245,7 @@ export function redactText(text: string, redact: string[]): string {
   return out;
 }
 
-export interface AiReply { text: string; requestBytes: number; responseBytes: number }
+export interface AiReply { text: string; requestBytes: number; responseBytes: number; attempts: number }
 
 /** The wire style of a provider (12411): the admin's explicit style wins, else the endpoint host
  * decides — Anthropic, Azure OpenAI, OpenRouter, native Gemini, AWS Bedrock and Google Vertex each
@@ -196,12 +268,18 @@ export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
 
 /** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
-async function readStream(res: http.IncomingMessage, onToken: ((token: string) => void) | undefined): Promise<string> {
+async function readStream(res: Readable, onToken: ((token: string) => void) | undefined): Promise<string> {
   const dec = new TextDecoder();
   let buf = "";
   let text = "";
+  // Cap total streamed bytes, not only one line / the kept text, so a provider sending endless
+  // small lines cannot burn CPU until its timeout.
+  let totalBytes = 0;
   for await (const value of res) {
+    totalBytes += (value as Buffer).byteLength;
+    if (totalBytes > MAX_STREAM_TOTAL_BYTES) throw new Error("bad stream");
     buf += dec.decode(value as Buffer, { stream: true });
+    if (buf.length > MAX_STREAM_LINE_CHARS && buf.indexOf("\n") < 0) throw new Error("bad stream");
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, nl).trim();
@@ -226,7 +304,7 @@ async function readStream(res: http.IncomingMessage, onToken: ((token: string) =
   return text;
 }
 
-export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number }
+export interface AiEmbedReply { vector: number[]; requestBytes: number; responseBytes: number; attempts: number }
 
 /**
  * One embeddings call against one provider (9735; 12411 shapes per style: compatible/OpenRouter
@@ -241,17 +319,24 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
     const badEmb = await checkAiEndpoint(kind, p.embeddings_endpoint_url);
     if (badEmb) throw new Error(`embeddings endpoint: ${badEmb}`);
   }
-  const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms, fetch, new Date(), embeddingsKey);
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  const shape = await resolveEmbeddingsRequest(p, model, apiKey, input, p.timeout_ms, pinnedOAuthFetch as typeof fetch, new Date(), embeddingsKey);
+  const started = Date.now();
   try {
-    const res = await requestChecked(kind, shape.method, shape.url, shape.headers, shape.body, ac.signal);
-    const text = await readCheckedText(res);
-    const vector = embeddingsVector(shape.style, model, JSON.parse(text));
-    if (!vector) throw new Error("empty reply");
-    return { vector, requestBytes: Buffer.byteLength(shape.body), responseBytes: Buffer.byteLength(text) };
-  } finally {
-    clearTimeout(t);
+    const { value, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
+      const stream = await requestPinned(kind, shape.method, shape.url, shape.headers, shape.body, remainingMs);
+      try {
+        const text = await readPinnedText(stream);
+        const vector = embeddingsVector(shape.style, model, JSON.parse(text));
+        if (!vector) throw new Error("empty reply");
+        return { vector, responseBytes: Buffer.byteLength(text) };
+      } finally {
+        stream.destroy();
+      }
+    });
+    return { vector: value.vector, requestBytes: Buffer.byteLength(shape.body), responseBytes: value.responseBytes, attempts };
+  } catch (e) {
+    if (Date.now() - started >= p.timeout_ms && !(e instanceof AiHttpError)) throw new Error("timeout", { cause: e });
+    throw e;
   }
 }
 
@@ -261,21 +346,22 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
  * as a call. The service additionally holds the external lock, so nothing leaves the network while
  * external_allowed is off. Returns the names only; saving them stays the admin's explicit config save.
  */
-export async function discoverProviderModels(kind: AiProviderKind, p: AiProviderCfg, apiKey: string | null): Promise<{ style: AiProviderStyle; models: string[] }> {
+export async function discoverProviderModels(kind: AiProviderKind, p: AiProviderCfg, apiKey: string | null): Promise<{ style: AiProviderStyle; models: string[]; attempts: number }> {
   if (!discoverySupported(p)) throw new Error("endpoint: not configured");
   const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "discovery");
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = await resolveDiscoveryRequest(p, apiKey, p.timeout_ms);
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), p.timeout_ms);
-  try {
-    const res = await requestChecked(kind, shape.method, shape.url, shape.headers, undefined, ac.signal);
-    const models = discoveryModels(shape.style, JSON.parse(await readCheckedText(res)));
-    if (models.length === 0) throw new Error("empty reply");
-    return { style: shape.style, models };
-  } finally {
-    clearTimeout(t);
-  }
+  const shape = await resolveDiscoveryRequest(p, apiKey, p.timeout_ms, pinnedOAuthFetch as typeof fetch);
+  const { value: models, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
+    const stream = await requestPinned(kind, shape.method, shape.url, shape.headers, undefined, remainingMs);
+    try {
+      const models = discoveryModels(shape.style, JSON.parse(await readPinnedText(stream)));
+      if (models.length === 0) throw new Error("empty reply");
+      return models;
+    } finally {
+      stream.destroy();
+    }
+  });
+  return { style: shape.style, models, attempts };
 }
 
 /**
@@ -287,18 +373,27 @@ export async function discoverProviderModels(kind: AiProviderKind, p: AiProvider
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "chat");
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = await resolveChatRequest(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, p.timeout_ms);
+  const shape = await resolveChatRequest(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, p.timeout_ms, pinnedOAuthFetch as typeof fetch);
   const body = shape.body;
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), p.timeout_ms);
+  let emitted = false;
+  const onToken = opts.onToken ? (tok: string) => { emitted = true; opts.onToken!(tok); } : undefined;
+  const started = Date.now();
   try {
-    const res = await requestChecked(kind, "POST", shape.url, shape.headers, body, ac.signal);
-    const text = (shape.stream
-      ? await readStream(res, opts.onToken)
-      : chatReplyText(shape.style, JSON.parse(await readCheckedText(res)))).slice(0, MAX_RESPONSE_CHARS);
-    if (!text) throw new Error("empty reply");
-    return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
-  } finally {
-    clearTimeout(t);
+    const { value: text, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
+      const stream = await requestPinned(kind, "POST", shape.url, shape.headers, body, remainingMs);
+      try {
+        const text = (shape.stream
+          ? await readStream(stream, onToken)
+          : chatReplyText(shape.style, JSON.parse(await readPinnedText(stream)))).slice(0, MAX_RESPONSE_CHARS);
+        if (!text) throw new Error("empty reply");
+        return text;
+      } finally {
+        stream.destroy();
+      }
+    }, { emitted: () => emitted });
+    return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text), attempts };
+  } catch (e) {
+    if (Date.now() - started >= p.timeout_ms && !(e instanceof AiHttpError)) throw new Error("timeout", { cause: e });
+    throw e;
   }
 }

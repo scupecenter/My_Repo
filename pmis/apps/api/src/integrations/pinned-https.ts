@@ -6,6 +6,7 @@
  * cycle through the outbound service.
  */
 import { lookup } from "node:dns/promises";
+import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
@@ -128,23 +129,53 @@ export interface ResolvedWebhookUrl {
  * which is what closes the DNS-rebinding window between checking and connecting.
  */
 export async function resolveWebhookUrl(raw: string): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  return resolvePublicUrl(raw, ["https"]);
+}
+
+/**
+ * The same one-resolution pinning for a caller whose scheme list may include http (link previews):
+ * every address the host resolves to must be public under isBlockedAddress, and the caller must
+ * connect through requestPinnedUrlBody with the returned addresses, never re-resolve by name.
+ * That closes the DNS-rebinding window for user-supplied preview URLs exactly as for webhooks.
+ */
+export async function resolvePublicUrl(raw: string, schemes: readonly string[]): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  return resolvePinnedUrl(raw, { schemes, address: "public" });
+}
+
+/**
+ * The one-resolution pinning door every outbound caller shares (webhooks, link previews, the AI
+ * provider client): the host is resolved exactly once, EVERY answer must satisfy the address rule
+ * (public: no blocked address; private: loopback/private/reserved only, for a local model server),
+ * and the caller must connect through a requestPinned* function with the returned addresses, never
+ * re-resolve by name. Checking first and connecting by name afterwards would leave a DNS-rebinding
+ * window between the two resolutions; pinning the validated addresses closes it.
+ */
+export async function resolvePinnedUrl(
+  raw: string,
+  rule: { schemes: readonly string[]; address: "public" | "private" },
+): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  const addressError = rule.address === "public" ? "address not allowed" : "not a private address";
+  const addressOk = (addr: string): boolean => (rule.address === "public" ? !isBlockedAddress(addr) : isBlockedAddress(addr));
   let u: URL;
   try {
     u = new URL(raw);
   } catch {
     return { error: "not a URL" };
   }
-  if (u.protocol !== "https:") return { error: "https only" };
+  if (!rule.schemes.includes(u.protocol.replace(":", ""))) {
+    if (rule.schemes.includes("http") && rule.schemes.includes("https")) return { error: "http or https only" };
+    return { error: u.protocol === "https:" ? "scheme not allowed" : "https only" };
+  }
   if (u.username || u.password) return { error: "no credentials in the URL" };
   const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
-  if (!host || host.includes("%")) return { error: "address not allowed" };
+  if (!host || host.includes("%")) return { error: addressError };
   const literal = isIP(host);
   if (literal === 4 || literal === 6) {
-    return isBlockedAddress(host)
-      ? { error: "address not allowed" }
-      : { target: { url: u, host, addresses: [{ address: host, family: literal }] } };
+    return addressOk(host)
+      ? { target: { url: u, host, addresses: [{ address: host, family: literal }] } }
+      : { error: addressError };
   }
-  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return { error: "address not allowed" };
+  if (rule.address === "public" && (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal"))) return { error: addressError };
   let timer: NodeJS.Timeout | undefined;
   try {
     const all = await Promise.race([
@@ -157,10 +188,10 @@ export async function resolveWebhookUrl(raw: string): Promise<{ target: Resolved
     const addresses: PinnedAddress[] = [];
     for (const a of all) {
       const family = a.family;
-      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || isBlockedAddress(a.address)) return { error: "address not allowed" };
+      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || !addressOk(a.address)) return { error: addressError };
       if (!addresses.some((x) => x.address === a.address && x.family === family)) addresses.push({ address: a.address, family });
     }
-    if (addresses.length === 0) return { error: "address not allowed" };
+    if (addresses.length === 0) return { error: addressError };
     return { target: { url: u, host, addresses } };
   } catch {
     return { error: "host not found" };
@@ -233,6 +264,56 @@ export function requestPinnedHttpsMeta(
   return pinnedHttps(target, opts, null).then((r) => ({ status: r.status, headers: r.headers }));
 }
 
+/** One pinned request to a resolved public URL (http or https, as resolved), returning status,
+ * headers and body. Redirects are never followed: a 3xx comes back for the caller to re-resolve
+ * and re-pin the next hop through resolvePublicUrl, so no hop can bounce onto a private address. */
+export function requestPinnedUrlBody(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
+): Promise<{ status: number; headers: Record<string, string>; body: Buffer }> {
+  return pinnedHttps(target, opts, opts.maxResponseBytes);
+}
+
+/**
+ * The same pinned request, returning the response as a stream for a caller that reads it
+ * incrementally (the AI provider client's token stream). The connection is opened only to the
+ * pinned addresses, the original hostname is preserved for Host/SNI/certificate verification,
+ * redirects are never followed (a 3xx comes back as the status for the caller to refuse, so a
+ * credential header can never travel to an unchecked redirect target), and no pooled socket is
+ * reused. The timeout/signal bounds the whole exchange, stream included; the caller owns the
+ * stream and must destroy it when it stops reading. A compressed body is decompressed on the way
+ * out, exactly as in the buffered variant.
+ */
+export function requestPinnedUrlStream(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; signal?: AbortSignal },
+): Promise<{ status: number; headers: Record<string, string>; stream: Readable }> {
+  return new Promise((resolve, reject) => {
+    const req = openPinnedRequest(target, opts, (res) => {
+      const status = res.statusCode ?? 0;
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(res.headers)) {
+        if (typeof v === "string") headers[k.toLowerCase()] = v;
+      }
+      const encoding = String(res.headers["content-encoding"] ?? "identity").toLowerCase().trim();
+      let stream: Readable = res;
+      if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(createGunzip());
+      else if (encoding === "deflate") stream = res.pipe(createInflate());
+      else if (encoding === "br") stream = res.pipe(createBrotliDecompress());
+      else if (encoding !== "identity" && encoding !== "") {
+        res.destroy();
+        req.destroy();
+        reject(new Error(`unsupported content-encoding: ${encoding}`));
+        return;
+      }
+      if (stream !== res) res.on("error", (e) => stream.destroy(e));
+      resolve({ status, headers, stream });
+    });
+    req.on("error", reject);
+    req.end(opts.body ?? "");
+  });
+}
+
 /** Retry-After header (delta-seconds) of a pinned response, bounded. */
 export function retryAfterOf(headers: Record<string, string> | undefined): number | undefined {
   const v = headers?.["retry-after"]?.trim();
@@ -244,9 +325,7 @@ function pinnedHttps(
   opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
   maxResponseBytes: number | null,
 ): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
-  const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
-  const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
   return new Promise<{ status: number; body: Buffer; headers: Record<string, string> }>((resolve, reject) => {
     let settled = false;
     const done = (fn: () => void) => {
@@ -255,25 +334,7 @@ function pinnedHttps(
         fn();
       }
     };
-    const req = httpsRequest(
-      {
-        protocol: "https:",
-        hostname: host,
-        port: u.port ? Number(u.port) : 443,
-        path: `${u.pathname}${u.search}`,
-        method: opts.method,
-        agent: false,
-        servername: isIP(host) ? undefined : host,
-        rejectUnauthorized: true,
-        lookup: pinnedLookup(addresses) as unknown as LookupFunction,
-        signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
-        headers: {
-          "user-agent": "sham-outbound/1.0",
-          ...opts.headers,
-          host: hostHeader,
-          ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }),
-        },
-      },
+    const req = openPinnedRequest(target, opts,
       (res) => {
         const status = res.statusCode ?? 0;
         const headers: Record<string, string> = {};
@@ -324,4 +385,41 @@ function pinnedHttps(
     req.on("error", (e) => done(() => reject(e)));
     req.end(body);
   });
+}
+
+/**
+ * Opens one request to a resolved target, connected only to its pinned addresses: the socket's
+ * lookup answers with the validated addresses whatever name it is asked about, the original
+ * hostname rides along for the Host header, TLS SNI and certificate hostname verification, and
+ * agent:false means no pooled socket can carry a previous attempt's resolution into this one.
+ */
+function openPinnedRequest(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; signal?: AbortSignal },
+  onResponse: (res: import("node:http").IncomingMessage) => void,
+): import("node:http").ClientRequest {
+  const { url: u, host, addresses } = target;
+  const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
+  const signal = opts.signal ?? AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS);
+  return (u.protocol === "https:" ? httpsRequest : httpRequest)(
+    {
+      protocol: u.protocol,
+      hostname: host,
+      port: u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80,
+      path: `${u.pathname}${u.search}`,
+      method: opts.method,
+      agent: false,
+      servername: isIP(host) ? undefined : host,
+      rejectUnauthorized: true,
+      lookup: pinnedLookup(addresses) as unknown as LookupFunction,
+      signal,
+      headers: {
+        "user-agent": "sham-outbound/1.0",
+        ...opts.headers,
+        host: hostHeader,
+        ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(opts.body)) }),
+      },
+    },
+    onResponse,
+  );
 }

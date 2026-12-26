@@ -1,7 +1,8 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { callEmbeddings, callModel, discoverProviderModels, type AiProviderCfg } from '../src/ai/ai.client';
+import { callEmbeddings, callModel, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
+import { resolvePinnedUrl } from '../src/integrations/pinned-https';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
   discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken,
@@ -16,7 +17,7 @@ import {
  * endpoint rule passes exactly as it does for a local server while the adapter shape is the
  * external one. Vertex is the exception: its constructed googleapis host can never be a local
  * provider, so its chat/embeddings shapes are asserted purely and only the OAuth token
- * exchange (which uses fetch) is stubbed.
+ * exchange is stubbed at its injectable seam (the client itself pins it through pinned-https).
  */
 let port = 9999;
 const cfg = (over: Partial<AiProviderCfg>): AiProviderCfg => ({
@@ -50,7 +51,7 @@ async function fakeProvider(handler: (url: string, init: Seen['init']) => Respon
   port = (server.address() as { port: number }).port;
   return seen;
 }
-/** The Vertex OAuth exchange is the one fetch caller left; stub only that. */
+/** The Vertex OAuth exchange seam: stub only that (the client pins the real exchange). */
 function stubFetch(handler: (url: string, init: RequestInit) => Response): { url: string; init: RequestInit }[] {
   const seen: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
@@ -334,5 +335,36 @@ describe('malformed adapter input fails closed (SKILLS-FIX-20261218-27)', () => 
     await expect(vertexAccessToken(null, 1000)).rejects.toThrow(/no service-account/);
     await expect(vertexAccessToken('   ', 1000)).rejects.toThrow(/no service-account/);
     await expect(vertexAccessToken('{"client_email":"a@b.c"}', 1000)).resolves.toBe('{"client_email":"a@b.c"}');
+  });
+});
+
+describe('endpoint pinning and bounded retry (item 21)', () => {
+  it('resolves once and pins: the kind rule binds every answer, redirects never carry the key', async () => {
+    await expect(resolvePinnedUrl('https://127.0.0.1/v1', { schemes: ['https'], address: 'public' })).resolves.toEqual({ error: 'address not allowed' });
+    await expect(resolvePinnedUrl('http://8.8.8.8/v1', { schemes: ['http', 'https'], address: 'private' })).resolves.toEqual({ error: 'not a private address' });
+    let targetHit = false;
+    const target = createServer((_q, r) => { targetHit = true; r.end('x'); });
+    await new Promise<void>((r) => target.listen(0, '127.0.0.1', r));
+    const seen = await fakeProvider(() => new Response('', { status: 302, headers: { location: `http://127.0.0.1:${(target.address() as { port: number }).port}/v1/chat/completions` } }));
+    await expect(callModel('local', cfg({ style: 'openai_compatible' }), 'm1', 'sk-fake-key', 'hi')).rejects.toThrow('http 302');
+    expect(seen.length).toBe(1); // a redirect is a refusal, never retried, never followed
+    expect(targetHit).toBe(false);
+    await new Promise((r) => target.close(r));
+  });
+
+  it('retries transient gateway failures inside the budget and reports the attempts', async () => {
+    let n = 0;
+    await fakeProvider(() => {
+      n += 1;
+      return n < 3 ? new Response('busy', { status: 503 }) : sseRes(['{"choices":[{"delta":{"content":"hi"}}]}', '[DONE]']);
+    });
+    const reply = await callModel('local', cfg({ style: 'openai_compatible' }), 'm1', 'sk-fake', 'hello');
+    expect(reply.text).toBe('hi');
+    expect(reply.attempts).toBe(3);
+    // Unit seam: exhaustion carries the attempt count and no secret material.
+    const err = await withAiRetry(10_000, async () => { throw new AiHttpError(429, 10); }, { sleep: async () => undefined }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AiHttpError);
+    expect((err as AiHttpError).attempts).toBe(3);
+    expect((err as Error).message).toBe('http 429');
   });
 });

@@ -1004,6 +1004,10 @@ export class AiService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(stamp)}::jsonb)`);
     let lastCode = "error";
     let attempted = 0;
+    // Item 21: bounded-retry attempts of the last provider tried, stamped into the durable
+    // ai_calls trace on success and on the exhausted failure (the audit row is the record;
+    // no prompt outbox is kept while keep_text=false).
+    let lastAttempts = 0;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
@@ -1024,8 +1028,8 @@ export class AiService {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         this.breaker.set(kind, { failures: 0, opened_at: null });
-        if (attempted > 1)
-          await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);
+        lastAttempts = reply.attempts;
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: reply.attempts, ...(attempted > 1 ? { routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` } : {}) })}::jsonb)`);
         const answerText = sanitizeModelOutput(platform, reply.text);
         // Every number cited (AI-02.02): while citation enforcement is on, a narrative number with
         // no cited value behind it blocks the answer instead of reaching the user.
@@ -1051,9 +1055,11 @@ export class AiService {
         const prev = this.breaker.get(kind) ?? { failures: 0, opened_at: null };
         const failures = prev.failures + 1;
         this.breaker.set(kind, { failures, opened_at: failures >= 5 ? Date.now() : prev.opened_at });
+        lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: lastAttempts })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
