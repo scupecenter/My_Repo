@@ -2,7 +2,7 @@
   "jscpd": {
     "clones": 9,
     "duplicatedLines": 100,
-    "duplicatedPercentage": 0.028301
+    "duplicatedPercentage": 0.0283
   },
   "knip": {
     "binaries": 0,

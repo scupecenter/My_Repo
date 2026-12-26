@@ -44,11 +44,31 @@ export interface QrLabelPrint {
   target_path: string;
 }
 
+/**
+ * The only fields a printed label may carry, named once and checked against
+ * QrLabelPrint at compile time so a renamed field cannot silently drift
+ * between the print shape and this allow-list.
+ */
+const PRINTABLE_LABEL_KEYS = [
+  'id',
+  'entity_type',
+  'entity_id',
+  'code',
+  'name',
+  'name_ar',
+  'project_id',
+  'status',
+  'generation',
+  'label_size',
+  'include_name',
+  'scan_path',
+  'target_path',
+] as const satisfies readonly (keyof QrLabelPrint)[];
+
 /** Keep only printable label fields; anything sensitive a door might add is dropped here. */
 export function printableLabel(raw: Record<string, unknown>): QrLabelPrint {
   const out: Record<string, unknown> = {};
-  for (const k of ['id', 'entity_type', 'entity_id', 'code', 'name', 'name_ar', 'project_id',
-    'status', 'generation', 'label_size', 'include_name', 'scan_path', 'target_path']) {
+  for (const k of PRINTABLE_LABEL_KEYS) {
     if (k in raw) out[k] = raw[k];
   }
   if (out.include_name !== true) {
