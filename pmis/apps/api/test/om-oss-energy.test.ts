@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  OM_OSS_ENERGY_CAN_EXECUTE, omDegradationVerdict, omEnergyAnomaly, omOssAlarmSchema,
+  OM_OSS_ENERGY_CAN_EXECUTE, omDecommissionRefreshSchema, omDecommissionRefreshVerdict,
+  omDegradationVerdict, omEnergyAnomaly, omOssAlarmSchema,
   omSpecificConsumption, omTelemetryReadingSchema,
 } from "../src/om/om-oss-energy.schema";
 
@@ -45,6 +46,19 @@ describe("om oss/energy items 44/48", () => {
     expect(omDegradationVerdict(10, 13, 20, "rise").degraded).toBe(true);
     expect(omDegradationVerdict(0, 5, 20)).toEqual({ degraded: false, changePct: null });
     expect(omDegradationVerdict(null, 5, 20).degraded).toBe(false);
+  });
+
+  it("15/16: decommission/refresh needs asset or site and a documented reason, never executes", () => {
+    const ok = omDecommissionRefreshSchema.parse({
+      region_id: 1, asset_id: "00000000-0000-4000-8000-000000000001",
+      kind: "refresh", reason: "end of support life reached",
+    });
+    expect(ok.kind).toBe("refresh");
+    expect(() => omDecommissionRefreshSchema.parse({
+      region_id: 1, kind: "decommission", reason: "end of support life reached",
+    })).toThrow();
+    expect(omDecommissionRefreshVerdict(2)).toEqual({ allowed: false, openTickets: 2, canExecute: false });
+    expect(omDecommissionRefreshVerdict(0).allowed).toBe(true);
   });
 
   it("specific consumption needs a positive denominator", () => {

@@ -242,6 +242,7 @@ export class OmOperationsService {
    */
   async workOrderMaterials(auth: AuthContext, entityId: string, direction: 'issue' | 'return', raw: unknown) {
     if (!uuidSchema.safeParse(entityId).success) throw problems.notFound('Unknown work order.');
+    const regs = await this.access.requireRegions('corrective_work_orders', 'view');
     const b = parse(materialBody, raw);
     const wo = (await this.db.tx.$queryRaw<WoRow[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.site_id::text AS site_id,
@@ -249,6 +250,7 @@ export class OmOperationsService {
       FROM register_records r
       WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
         AND (r.entity_id = ${entityId}::uuid OR r.id = ${entityId}::uuid)
+        ${regs === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regs}::int[]))`}
       ORDER BY r.version_no DESC LIMIT 1`))[0];
     if (!wo) throw problems.notFound('Unknown work order.');
     if (wo.site_id && wo.site_id !== b.site_id) this.fail(['site_mismatch_work_order']);

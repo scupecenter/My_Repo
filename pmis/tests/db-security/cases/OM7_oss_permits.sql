@@ -55,3 +55,26 @@ SELECT om_telemetry_degradation_sweep(jsonb_build_object('region_id', 1));
 -- @expect error 42501 permission denied
 SELECT count(*) FROM om_maintenance_windows;
 -- @end
+
+-- @case OM7-07
+-- @title Decommission/Refresh proposal while om.decommission_refresh is off is refused (fail closed)
+-- @category om-oss-permits
+-- @actor ADMIN
+-- @region *
+-- @expect error 55000 switched off
+SELECT om_decommission_refresh_propose(jsonb_build_object(
+  'region_id', 1, 'asset_id', gen_random_uuid(), 'kind', 'refresh',
+  'reason', 'end of support life reached'));
+-- @end
+
+-- @case OM7-08
+-- @title Telemetry reading while om.telemetry is off is refused (fail closed)
+-- @category om-oss-permits
+-- @actor ADMIN
+-- @region *
+-- @expect error 55000 switched off
+SELECT om_telemetry_reading_ingest(jsonb_build_object(
+  'region_id', 1, 'dedupe_key', 'probe:1', 'metric_code', 'battery_pct',
+  'value', 50, 'unit', '%', 'source_type', 'telemetry',
+  'recorded_at', '2026-12-26T10:00:00Z'));
+-- @end

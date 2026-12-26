@@ -64,6 +64,11 @@ export class OmOperationsController {
     return this.ossEnergy.degradationSweep(auth, body);
   }
 
+  @Post("decommission-refresh")
+  decommissionRefresh(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.ossEnergy.decommissionRefresh(auth, body);
+  }
+
   @Get("energy-summary")
   energySummary(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.ossEnergy.energySummary(auth, query);

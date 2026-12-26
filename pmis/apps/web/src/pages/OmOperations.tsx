@@ -1,7 +1,8 @@
 import { useState } from "react";
 import {
   useOmBoard, useOmEnergySummary, useOmFault, useOmOncallAck, useOmPermitsBoard,
-  useOmPmGenerate, useOmSlaSweep, useOmTelemetryDegradationSweep, useOmTransition,
+  useOmDecommissionRefresh, useOmPmGenerate, useOmSlaSweep,
+  useOmTelemetryDegradationSweep, useOmTransition,
 } from "@/api/omOperations";
 
 /**
@@ -20,6 +21,9 @@ export function OmOperations() {
   const energy = useOmEnergySummary();
   const permits = useOmPermitsBoard();
   const degradation = useOmTelemetryDegradationSweep();
+  const decommission = useOmDecommissionRefresh();
+  const [assetId, setAssetId] = useState("");
+  const [refreshReason, setRefreshReason] = useState("");
   const [title, setTitle] = useState("");
   const [regionId, setRegionId] = useState("");
   const [priority, setPriority] = useState("P2");
@@ -153,6 +157,24 @@ export function OmOperations() {
               {w.freeze ? " (change freeze)" : ""}, {w.status}</li>
           ))}
         </ul>
+      </section>
+      <section aria-label="Decommission and refresh">
+        <h2>Decommission / Refresh proposal</h2>
+        <p>Proposal to Portfolio/Steering only; a person decides. Nothing is retired or created automatically.</p>
+        <label>Asset ID <input value={assetId} onChange={(e) => setAssetId(e.target.value)} /></label>
+        <label>Reason <input value={refreshReason} onChange={(e) => setRefreshReason(e.target.value)} /></label>
+        <button type="button" disabled={!assetId || !regionId || refreshReason.trim().length < 10}
+          onClick={() => decommission.mutate({
+            region_id: Number(regionId), asset_id: assetId, kind: "refresh", reason: refreshReason,
+          })}>
+          Propose refresh
+        </button>
+        <button type="button" disabled={!assetId || !regionId || refreshReason.trim().length < 10}
+          onClick={() => decommission.mutate({
+            region_id: Number(regionId), asset_id: assetId, kind: "decommission", reason: refreshReason,
+          })}>
+          Propose decommission
+        </button>
       </section>
     </main>
   );

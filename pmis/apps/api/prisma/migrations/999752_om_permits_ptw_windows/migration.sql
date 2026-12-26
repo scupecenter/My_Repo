@@ -452,6 +452,16 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['om_ticket_gate_guard()', 'om_readiness_permit_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('om_permits_ptw_windows_applied', 'workflow', NULL,
         jsonb_build_object('migration', 999752, 'items', jsonb_build_array(43, 49, 50),

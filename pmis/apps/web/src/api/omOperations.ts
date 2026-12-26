@@ -76,3 +76,5 @@ export const useOmPtw = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/ptw", { body }));
 export const useOmWindow = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/windows", { body }));
+export const useOmDecommissionRefresh = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/decommission-refresh", { body }));

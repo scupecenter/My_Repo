@@ -185,6 +185,9 @@ DECLARE
   subj jsonb;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'oss ingestion is switched off (om.oss_ingestion)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
@@ -208,7 +211,8 @@ BEGIN
           (p ->> 'started_at')::timestamptz,
           CASE WHEN v_mapped THEN 'mapped' ELSE 'unmapped' END)
   ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL AND restored_at IS NULL
-  DO UPDATE SET occurrence_count = public.om_noc_events.occurrence_count + 1,
+  DO UPDATE SET occurrence_count = public.om_noc_events.occurrence_count
+                  + CASE WHEN EXCLUDED.last_seen_at > public.om_noc_events.last_seen_at THEN 1 ELSE 0 END,
                 last_seen_at = GREATEST(public.om_noc_events.last_seen_at, EXCLUDED.last_seen_at),
                 severity = EXCLUDED.severity, updated_at = now()
   RETURNING * INTO r;
@@ -236,9 +240,17 @@ DECLARE
   subj jsonb;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF (p ->> 'metric_code') LIKE 'fuel_%'
      AND coalesce((e ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'energy/fuel is switched off (om.energy_fuel)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF (p ->> 'metric_code') NOT LIKE 'fuel_%'
+     AND coalesce((public.om_telemetry_settings() ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'predictive telemetry is switched off (om.telemetry)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   IF (p ->> 'metric_code') = 'fuel_dispensed_litres'
@@ -260,7 +272,7 @@ BEGIN
                 AND nullif(p ->> 'asset_id', '') IS NULL
                 AND nullif(p ->> 'serial_id', '') IS NULL
                THEN 'unmapped' ELSE 'mapped' END)
-  ON CONFLICT (dedupe_key) DO UPDATE SET value = EXCLUDED.value
+  ON CONFLICT (dedupe_key) DO UPDATE SET value = public.om_telemetry_readings.value
   RETURNING * INTO r;
   IF r.metric_code = 'battery_pct'
      AND r.value < coalesce((e ->> 'battery_low_pct')::numeric, 30) THEN
@@ -280,7 +292,7 @@ BEGIN
             public.automation_event_subject_key(subj, 'om-energy:anomaly:' || r.dedupe_key))
     ON CONFLICT (dedupe_key) DO NOTHING;
   END IF;
-  RETURN to_jsonb(r) || jsonb_build_object('anomaly', v_anomaly, 'can_execute', false);
+  RETURN to_jsonb(r) || jsonb_build_object('anomaly', v_anomaly, 'idempotent', true, 'can_execute', false);
 END $$;
 
 -- Item 48 display/TCO read for #4462: one aggregation over the one readings
@@ -467,6 +479,9 @@ DECLARE
   x record; subj jsonb; k text; out_rows jsonb := '[]'::jsonb;
 BEGIN
   PERFORM public.om_ops_guard(nullif(p ->> 'region_id', '')::int, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'predictive telemetry is switched off (om.telemetry)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
@@ -526,9 +541,109 @@ DO $$ DECLARE f text; BEGIN
   END LOOP;
 END $$;
 
+
+-- Items 15/16/184/185: Decommission/Refresh loop. A proposal only: it never
+-- retires an asset, closes a ticket or creates a project. It is blocked by
+-- open tickets on the asset/site, deduped in the one Outbox for
+-- Portfolio/Steering review (HITL), OFF by default, can_execute=false.
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('om.decommission_refresh',
+   '{"enabled":false,"min_age_years":10,"require_no_open_tickets":true}'::jsonb,
+   'Decommission/Refresh proposals (999751, items 15/16): OFF by default, Outbox proposal to Portfolio/Steering only, HITL decides.', now())
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('om.decommission_refresh', 'registers', 'object',
+   '{"enabled":false,"min_age_years":10,"require_no_open_tickets":true}'::jsonb,
+   'admin_save_setting', '/admin/settings/registers',
+   'Decommission/Refresh proposals (999751, items 15/16): enable switch, minimum asset age, open-ticket block. Proposal only, can_execute=false.',
+   'om decommission refresh (999751)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","min_age_years","require_no_open_tickets"]}'::jsonb,
+   '{"control":"json","section":"registers/om-decommission","label_en":"Decommission/Refresh","label_ar":"الإيقاف/التجديد","order":753}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/om/operations","en":"O&M operations board","ar":"لوحة تشغيل التشغيل والصيانة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.om_decommission_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  SELECT value INTO v FROM public.settings WHERE key = 'om.decommission_refresh';
+  IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
+    RETURN '{"enabled":false,"min_age_years":10,"require_no_open_tickets":true}'::jsonb;
+  END IF;
+  RETURN v;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_decommission_refresh_propose(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  s jsonb := public.om_decommission_settings();
+  v_kind text := coalesce(nullif(p ->> 'kind', ''), 'refresh');
+  v_open int := 0;
+  v_key text;
+  subj jsonb;
+  v_inserted boolean;
+BEGIN
+  PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'decommission/refresh is switched off (om.decommission_refresh)'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF v_kind NOT IN ('decommission','refresh') THEN
+    RAISE EXCEPTION 'om decommission/refresh: kind must be decommission or refresh' USING ERRCODE = 'check_violation';
+  END IF;
+  IF nullif(p ->> 'asset_id', '') IS NULL AND nullif(p ->> 'site_id', '') IS NULL THEN
+    RAISE EXCEPTION 'om decommission/refresh: asset_id or site_id is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF char_length(btrim(coalesce(p ->> 'reason', ''))) < 10 THEN
+    RAISE EXCEPTION 'om decommission/refresh: a documented reason (10+ chars) is required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT count(*) INTO v_open FROM public.om_tickets t
+   WHERE t.status IN ('open','in_progress','paused')
+     AND ((nullif(p ->> 'asset_id', '') IS NOT NULL AND t.asset_id = (p ->> 'asset_id')::uuid)
+       OR (nullif(p ->> 'asset_id', '') IS NULL AND t.site_id = (p ->> 'site_id')::uuid));
+  IF coalesce((s ->> 'require_no_open_tickets')::boolean, true) AND v_open > 0 THEN
+    RAISE EXCEPTION 'om decommission/refresh: % open ticket(s) block the proposal', v_open
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  v_key := 'om-decommission-refresh:' || v_kind || ':'
+           || coalesce(p ->> 'asset_id', p ->> 'site_id') || ':'
+           || coalesce(nullif(p ->> 'dedupe_key', ''), to_char(current_date, 'YYYY-MM-DD'));
+  subj := jsonb_build_object(
+    'kind', v_kind, 'region_id', (p ->> 'region_id')::int,
+    'project_id', nullif(p ->> 'project_id', '')::uuid,
+    'site_id', nullif(p ->> 'site_id', '')::uuid,
+    'asset_id', nullif(p ->> 'asset_id', '')::uuid,
+    'serial_id', nullif(p ->> 'serial_id', '')::uuid,
+    'reason', btrim(p ->> 'reason'), 'open_tickets', v_open,
+    'proposed_to', 'portfolio_steering', 'occurrence_key', v_key,
+    'can_execute', false);
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+  VALUES (v_key, 'om_decommission_refresh', v_kind || '_proposal', subj,
+          public.automation_event_subject_key(subj, v_key))
+  ON CONFLICT (dedupe_key) DO NOTHING
+  RETURNING true INTO v_inserted;
+  RETURN subj || jsonb_build_object('idempotent', true,
+    'duplicate', coalesce(v_inserted, false) IS NOT TRUE);
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['om_decommission_settings()', 'om_decommission_refresh_propose(jsonb)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('om_oss_energy_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 999751, 'items', jsonb_build_array(18, 36, 44, 48),
+        jsonb_build_object('migration', 999751, 'items', jsonb_build_array(15, 16, 18, 36, 44, 48, 184, 185),
           'can_execute', false,
           'note', 'OSS/NMS + energy/fuel over om_noc_events/Telemetry/Warehouse/Grid Power; off by default.'),
         'Items 18/36/44/48 (999751): alarm dedupe + unmapped queue, one readings table, fuel Warehouse link, degradation Outbox proposal only, #977/#3106 fields folded, FK RESTRICT + ticket triggers.');

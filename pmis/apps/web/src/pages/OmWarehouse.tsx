@@ -33,60 +33,60 @@ export function OmWarehouse() {
           <span className="text-sm text-mute">{t('wh.om_breached')}: {board.data?.counts.breached ?? 0}</span>
         </div>
         {rows.length === 0 ? <EmptyState title={t('wh.om_none')} /> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="text-start text-xs text-mute">
-              <th className="py-1 text-start">{t('wh.om_wo')}</th><th className="text-start">{t('wh.om_kind')}</th>
-              <th className="text-start">{t('wh.om_fault')}</th><th className="text-start">{t('wh.om_team')}</th>
-              <th className="text-start">{t('wh.om_state')}</th><th className="text-start">{t('wh.om_restore_due')}</th>
-            </tr></thead>
-            <tbody>{rows.map((r) => (
-              <tr key={r.id} className="border-t border-line" data-testid={`om-wo-${r.wo_no ?? r.id}`}>
-                <td className="py-1"><span className="mono">{r.wo_no ?? ''}</span> {r.title ?? ''} {r.site_code ? `(${r.site_code})` : ''}</td>
-                <td>{r.kind ?? ''}</td><td>{r.fault_category ?? ''}</td><td>{r.dispatch_team_ref ?? '—'}</td>
-                <td className={r.response_breached || r.restore_breached ? 'font-semibold text-lateInk' : ''}>{r.state}</td>
-                <td>{r.restore_due_at ?? '—'}</td>
-              </tr>))}
-            </tbody></table></div>
+          <div className="overflow-x-auto"><div role="table" aria-label={t('wh.om_dispatch')} className="w-full text-sm">
+            <div role="rowgroup"><div role="row" className="flex gap-2 text-start text-xs text-mute">
+              <span role="columnheader" className="flex-1 py-1 text-start">{t('wh.om_wo')}</span><span role="columnheader" className="flex-1 text-start">{t('wh.om_kind')}</span>
+              <span role="columnheader" className="flex-1 text-start">{t('wh.om_fault')}</span><span role="columnheader" className="flex-1 text-start">{t('wh.om_team')}</span>
+              <span role="columnheader" className="flex-1 text-start">{t('wh.om_state')}</span><span role="columnheader" className="flex-1 text-start">{t('wh.om_restore_due')}</span>
+            </div></div>
+            <div role="rowgroup">{rows.map((r) => (
+              <div role="row" key={r.id} className="flex gap-2 border-t border-line" data-testid={`om-wo-${r.wo_no ?? r.id}`}>
+                <span role="cell" className="flex-1 py-1"><span className="mono">{r.wo_no ?? ''}</span> {r.title ?? ''} {r.site_code ? `(${r.site_code})` : ''}</span>
+                <span role="cell" className="flex-1">{r.kind ?? ''}</span><span role="cell" className="flex-1">{r.fault_category ?? ''}</span><span role="cell" className="flex-1">{r.dispatch_team_ref ?? '—'}</span>
+                <span role="cell" className={`flex-1 ${r.response_breached || r.restore_breached ? 'font-semibold text-lateInk' : ''}`}>{r.state}</span>
+                <span role="cell" className="flex-1">{r.restore_due_at ?? '—'}</span>
+              </div>))}
+            </div></div></div>
         )}
       </section>
       <section className="card p-4" data-testid="om-spares">
         <h2 className="font-semibold">{t('wh.om_spares')} ({t('wh.om_reorder')}: {spares.data?.counts.needs_reorder ?? 0})</h2>
         {parts.length === 0 ? <EmptyState title={t('wh.om_no_spares')} /> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
-            <thead><tr className="text-start text-xs text-mute">
-              <th className="py-1 text-start">{t('wh.flow_item')}</th><th className="text-end">{t('wh.om_available')}</th>
-              <th className="text-end">{t('wh.om_min')}</th><th className="text-end">{t('wh.om_max')}</th>
-              <th className="text-end">{t('wh.om_suggested')}</th><th className="text-start">{t('wh.om_contract')}</th>
-            </tr></thead>
-            <tbody>{parts.map((p) => (
-              <tr key={p.item_id} className="border-t border-line" data-testid={`om-spare-${p.item_code}`}>
-                <td className="py-1"><span className="mono">{p.item_code}</span> {p.item_name}</td>
-                <td className={`text-end ${p.below_min ? 'font-semibold text-lateInk' : ''}`}>{p.effective}</td>
-                <td className="text-end">{p.min_qty ?? '—'}</td><td className="text-end">{p.max_qty ?? '—'}</td>
-                <td className="text-end">{p.needs_reorder ? p.suggested_qty : '—'}</td>
-                <td>{p.contracts.join(', ')}</td>
-              </tr>))}
-            </tbody></table></div>
+          <div className="overflow-x-auto"><div role="table" aria-label={t('wh.om_spares')} className="w-full text-sm">
+            <div role="rowgroup"><div role="row" className="flex gap-2 text-start text-xs text-mute">
+              <span role="columnheader" className="flex-1 py-1 text-start">{t('wh.flow_item')}</span><span role="columnheader" className="flex-1 text-end">{t('wh.om_available')}</span>
+              <span role="columnheader" className="flex-1 text-end">{t('wh.om_min')}</span><span role="columnheader" className="flex-1 text-end">{t('wh.om_max')}</span>
+              <span role="columnheader" className="flex-1 text-end">{t('wh.om_suggested')}</span><span role="columnheader" className="flex-1 text-start">{t('wh.om_contract')}</span>
+            </div></div>
+            <div role="rowgroup">{parts.map((p) => (
+              <div role="row" key={p.item_id} className="flex gap-2 border-t border-line" data-testid={`om-spare-${p.item_code}`}>
+                <span role="cell" className="flex-1 py-1"><span className="mono">{p.item_code}</span> {p.item_name}</span>
+                <span role="cell" className={`flex-1 text-end ${p.below_min ? 'font-semibold text-lateInk' : ''}`}>{p.effective}</span>
+                <span role="cell" className="flex-1 text-end">{p.min_qty ?? '—'}</span><span role="cell" className="flex-1 text-end">{p.max_qty ?? '—'}</span>
+                <span role="cell" className="flex-1 text-end">{p.needs_reorder ? p.suggested_qty : '—'}</span>
+                <span role="cell" className="flex-1">{p.contracts.join(', ')}</span>
+              </div>))}
+            </div></div></div>
         )}
       </section>
       <section className="card p-4" data-testid="om-reconciliation">
         <h2 className="font-semibold">{t('wh.om_reconciliation')}</h2>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead><tr className="text-start text-xs text-mute">
-            <th className="py-1 text-start">{t('wh.flow_item')}</th><th className="text-end">{t('wh.om_contractual')}</th>
-            <th className="text-end">{t('wh.flow_received')}</th><th className="text-end">{t('wh.flow_installed')}</th>
-            <th className="text-end">{t('wh.om_consumed')}</th><th className="text-end">{t('wh.om_remaining')}</th>
-            <th className="text-end">{t('wh.om_surplus')}</th><th className="text-end">{t('wh.om_damaged')}</th>
-          </tr></thead>
-          <tbody>{(recon.data?.items ?? []).map((r) => (
-            <tr key={r.item_id} className="border-t border-line" title={r.flags.join(', ') || undefined}>
-              <td className="py-1"><span className="mono">{r.item_code}</span> {r.item_name}</td>
-              <td className="text-end">{r.contractual}</td><td className="text-end">{r.received}</td>
-              <td className="text-end">{r.installed}</td><td className="text-end">{r.consumed}</td>
-              <td className={`text-end ${r.remaining_on_site < 0 ? 'font-semibold text-lateInk' : ''}`}>{r.remaining_on_site}</td>
-              <td className="text-end">{r.surplus}</td><td className="text-end">{r.damaged}</td>
-            </tr>))}
-          </tbody></table></div>
+        <div className="overflow-x-auto"><div role="table" aria-label={t('wh.om_reconciliation')} className="w-full text-sm">
+          <div role="rowgroup"><div role="row" className="flex gap-2 text-start text-xs text-mute">
+            <span role="columnheader" className="flex-1 py-1 text-start">{t('wh.flow_item')}</span><span role="columnheader" className="flex-1 text-end">{t('wh.om_contractual')}</span>
+            <span role="columnheader" className="flex-1 text-end">{t('wh.flow_received')}</span><span role="columnheader" className="flex-1 text-end">{t('wh.flow_installed')}</span>
+            <span role="columnheader" className="flex-1 text-end">{t('wh.om_consumed')}</span><span role="columnheader" className="flex-1 text-end">{t('wh.om_remaining')}</span>
+            <span role="columnheader" className="flex-1 text-end">{t('wh.om_surplus')}</span><span role="columnheader" className="flex-1 text-end">{t('wh.om_damaged')}</span>
+          </div></div>
+          <div role="rowgroup">{(recon.data?.items ?? []).map((r) => (
+            <div role="row" key={r.item_id} className="flex gap-2 border-t border-line" title={r.flags.join(', ') || undefined}>
+              <span role="cell" className="flex-1 py-1"><span className="mono">{r.item_code}</span> {r.item_name}</span>
+              <span role="cell" className="flex-1 text-end">{r.contractual}</span><span role="cell" className="flex-1 text-end">{r.received}</span>
+              <span role="cell" className="flex-1 text-end">{r.installed}</span><span role="cell" className="flex-1 text-end">{r.consumed}</span>
+              <span role="cell" className={`flex-1 text-end ${r.remaining_on_site < 0 ? 'font-semibold text-lateInk' : ''}`}>{r.remaining_on_site}</span>
+              <span role="cell" className="flex-1 text-end">{r.surplus}</span><span role="cell" className="flex-1 text-end">{r.damaged}</span>
+            </div>))}
+          </div></div></div>
       </section>
       <section className="card p-4" data-testid="om-boms">
         <h2 className="font-semibold">{t('wh.om_boms')}</h2>

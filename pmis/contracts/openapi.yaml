@@ -1347,6 +1347,24 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/decommission-refresh:
+    post:
+      tags: [registers]
+      operationId: proposeOmDecommissionRefresh
+      summary: Decommission/Refresh proposal to Portfolio/Steering, HITL only (0.15.999751)
+      x-db-path: om_decommission_refresh_propose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /om/operations/energy-summary:
     get:
       tags: [registers]

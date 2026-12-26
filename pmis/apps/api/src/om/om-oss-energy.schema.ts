@@ -82,3 +82,17 @@ export function omDegradationVerdict(
     changePct,
   };
 }
+
+/** Items 15/16/184/185: Decommission/Refresh proposal body (HITL only). */
+export const omDecommissionRefreshSchema = z.object({
+  ...scope,
+  kind: z.enum(["decommission", "refresh"]).default("refresh"),
+  reason: z.string().trim().min(10).max(1000),
+  dedupe_key: z.string().trim().min(1).max(200).nullable().optional(),
+}).strict().refine((b) => Boolean(b.asset_id || b.site_id),
+  { message: "asset_id or site_id is required" });
+
+/** Pure mirror: open tickets block; the proposal itself never executes. */
+export function omDecommissionRefreshVerdict(openTickets: number, requireNoOpen = true) {
+  return { allowed: !requireNoOpen || openTickets === 0, openTickets, canExecute: false as const };
+}
