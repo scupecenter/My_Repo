@@ -1,5 +1,4 @@
 import { Injectable, Optional } from "@nestjs/common";
-import { ModuleRef } from "@nestjs/core";
 import type { AuthContext } from "../auth/auth.types";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
@@ -17,6 +16,7 @@ import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProg
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
 import { askCapabilityGateRefusal } from "./ai-governance";
+import { AskService } from "../ask/ask.service";
 
 const askBody = z
   .object({
@@ -130,49 +130,18 @@ export class AiAskService {
     private readonly reader: AiReaderService,
     private readonly ai: AiService,
     private readonly db: DbService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly askService?: AskService,
     @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
 
-  /** Union with main: the Ask module lookup behind availability / connect-thread delegation. */
-  private async askModule(): Promise<{
-    answerQuestion(
-      auth: AuthContext,
-      input: {
-        question: string;
-        records?: { kind: string; id: string }[];
-        context?: Record<string, unknown> | null;
-        history?: { role: "question" | "answer"; text: string }[];
-      },
-      knownFeatures?: Record<string, unknown>,
-      countedAlready?: boolean,
-      opts?: {
-        door?: "ask" | "ai-ask" | "connect-ask";
-        preReadRecords?: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
-        promptExtras?: string[];
-      },
-    ): Promise<{
-      id: string; text: string; engine: string; portfolio_id: string | null; can_execute: false;
-      sources: { entity: string; id: string; display: string; href: string }[];
-      records_read: { kind: string; id: string; display: string; fields: { code: string; value: string | number | boolean | null }[] }[];
-    }>;
-    answerConnectThread(auth: AuthContext, body: { thread_id: string; question: string; project_id?: string; portfolio_id?: string }): Promise<{ written: boolean; reason?: string; id?: string }>;
-  } | null> {
-    if (!this.moduleRef) return null;
-    try {
-      const spec = "../ask/ask.service";
-      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
-      if (!mod?.AskService) return null;
-      const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
-      return found?.answerQuestion ? (found as never) : null;
-    } catch {
-      return null;
-    }
+  /** Item 20: static DI only — the one AskService injected by Nest, no dynamic-name loading. */
+  private askModule(): AskService | null {
+    return this.askService ?? null;
   }
 
   /** True only while the independent Ask module is present and resolvable in this installation. */
   async available(): Promise<boolean> {
-    return (await this.askModule()) !== null;
+    return this.askModule() !== null;
   }
 
   /** Capability registry gate (items 132-136, band 2): the one gate every
@@ -207,7 +176,7 @@ export class AiAskService {
     // PMO39 membership-first on the delegation door too, before the bridge.
     if (b.project_id) await this.assertProjectScope(b.project_id);
     await resolveAskPortfolioId(this.db.tx, { project_id: b.project_id, portfolio_id: b.portfolio_id });
-    const ask = await this.askModule();
+    const ask = this.askModule();
     if (!ask?.answerConnectThread) return { written: false, reason: "ask_module_not_merged" };
     return ask.answerConnectThread(auth, b);
   }
@@ -368,7 +337,7 @@ export class AiAskService {
         || !!b.context?.project_id || !!b.context?.portfolio_id
         || !!b.context?.selection?.length;
       if (anchored) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
-      const engine = await this.askModule();
+      const engine = this.askModule();
       if (!engine) {
         const text = "No sourced answer: the Ask engine is not available, and no model was called for this question.";
         await this.auditAsk(askFeatures, { engine: "none", question: b.question, sources: 0, portfolio_id: null });
@@ -511,7 +480,7 @@ export class AiAskService {
     // answering -- deterministic/cap fallback, prompt, citation
     // verification, audit -- to AskService.answerQuestion, the same engine
     // POST /ask and Connect Ask use. No second answer path lives here.
-    const engine = await this.askModule();
+    const engine = this.askModule();
     if (!engine) {
       const text = "No sourced answer: the Ask engine is not available, and no model was called for this question.";
       return noSourcedAnswer("none", text, max_records, null, false);

@@ -293,7 +293,7 @@ describe('door behaviour: POST /ai/ask deterministic fallback while the model ga
       askRecords: async () => { throw new Error('reader reached'); },
       openRecords: async () => { throw new Error('reader reached'); },
     };
-    const svc = new AiAskService(reader as never, { governanceSettings: async () => normalizeGovernance(undefined) } as never, db as never, { get: () => engine } as never);
+    const svc = new AiAskService(reader as never, { governanceSettings: async () => normalizeGovernance(undefined) } as never, db as never, engine as never);
     return { svc, engineCalls };
   };
   const auth = { user: { id: 'u1' }, state: {} } as never;
