@@ -33,6 +33,14 @@ export class ProjectLinksService {
     return this.door.doorJ(Prisma.sql`SELECT project_register_links_json(${parse(projectIdSchema, projectId)}::uuid) AS j`);
   }
 
+  /** GET /projects/{projectId}/register-links/page?cursor=&limit=: cursor page (item 6), same visibility door. */
+  async pageForProject(auth: AuthContext, projectId: string, cursor: string | undefined, limit: string | undefined) {
+    await this.access.requireAnyModuleView(auth, ['registers']);
+    const cur = cursor === undefined || cursor === '' ? null : parse(z.string().regex(/^[a-z][a-z0-9_]{0,63}:[0-9a-f-]{36}$/), cursor);
+    const lim = limit === undefined ? 50 : parse(z.coerce.number().int().min(1).max(200), limit);
+    return this.door.doorJ(Prisma.sql`SELECT project_register_links_page(${parse(projectIdSchema, projectId)}::uuid, ${cur}::text, ${lim}::int) AS j`);
+  }
+
   /** POST /projects/{projectId}/register-links: link one current record to the project. */
   async add(auth: AuthContext, projectId: string, raw: unknown) {
     await this.stepUp.require(auth);
