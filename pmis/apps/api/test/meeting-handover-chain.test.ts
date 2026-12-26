@@ -99,6 +99,12 @@ describe('meeting/handover chain policy (999996)', () => {
     expect(migration).toContain("'retry_after'");
     expect(migration).toContain('automation_tower_flows_gate()');
     expect(migration).toContain("'infinity'::timestamptz");
+    // Sole drain owner: no bulk unpark to a due instant, and the
+    // generic drain excludes the chain sources (loop, dead-letter
+    // auto-replay and blocked count) in the same migration.
+    expect(migration).not.toContain('SET available_at = now(), updated_at = now()');
+    expect(migration).toContain("x.source NOT IN ('meeting_chain', 'handover_chain')");
+    expect(migration).toContain('chain_sole_drain_patch');
     expect(chainOutcomeIsRecoverable({ status: 'blocked', blocked: 'handover_gate' })).toBe(true);
     expect(chainOutcomeIsRecoverable({ status: 'skipped', skipped: 'generate_lessons_off' })).toBe(true);
     expect(chainOutcomeIsRecoverable({ status: 'done' })).toBe(false);
@@ -479,6 +485,81 @@ describe('meeting/handover chain in the database (999996)', () => {
     expect(asBuilt[0].data.readiness_record_id).toBe(handoverId);
     row = await outboxRow(`handover-chain:readiness_handover:${handoverId}:handover_approved`);
     expect(row.status).toBe('done');
+  }));
+
+  it('OFF gate queues nothing; generic drain never consumes or replays a chain row', () => inTx(async () => {
+    const actionId = randomUUID();
+    const dedupe = `meeting-action:${actionId}`;
+    // Chain OFF: the direct insert is gated, no row, nothing fires.
+    await setChain(false);
+    const off = (await db.query(
+      `SELECT public.chain_enqueue('meeting_chain', 'meeting_action_confirmed',
+         jsonb_build_object('kind', 'connect', 'action_id', $1::uuid, 'dedupe', $2), $2) AS r`,
+      [actionId, dedupe])).rows[0].r;
+    expect(off.status).toBe('off');
+    expect(off.reason).toBe('chain_off');
+    expect(await outboxRow(dedupe)).toBeUndefined();
+    // Event intake OFF gates the same insert.
+    await setChain(true);
+    await db.query(`UPDATE settings SET value = value || '{"event_intake":false}'::jsonb
+                     WHERE key = 'automation.orchestration'`);
+    const intakeOff = (await db.query(
+      `SELECT public.chain_enqueue('meeting_chain', 'meeting_action_confirmed',
+         jsonb_build_object('kind', 'connect', 'action_id', $1::uuid, 'dedupe', $2), $2) AS r`,
+      [actionId, dedupe])).rows[0].r;
+    expect(intakeOff.status).toBe('off');
+    expect(intakeOff.reason).toBe('event_intake_off');
+    expect(await outboxRow(dedupe)).toBeUndefined();
+    await db.query(`UPDATE settings SET value = value || '{"event_intake":true,"outbox":true,"outbox_dead_letter_auto":true}'::jsonb
+                     WHERE key = 'automation.orchestration'`);
+
+    // A legacy due chain row and an old dead chain row: the generic
+    // drain must neither fire the first as a flow dispatch nor
+    // auto-replay the second back to due pending.
+    const dueId = randomUUID();
+    const deadId = randomUUID();
+    await db.query(
+      `INSERT INTO automation_event_outbox (dedupe_key, source, event, subject, subject_key, available_at)
+       VALUES ($1, 'meeting_chain', 'meeting_action_confirmed',
+               jsonb_build_object('kind', 'connect', 'action_id', $2::uuid), $1, now())`,
+      [`meeting-action:${dueId}`, dueId]);
+    await db.query(
+      `INSERT INTO automation_event_outbox (dedupe_key, source, event, subject, subject_key, status, attempts, dead_at, processed_at)
+       VALUES ($1, 'handover_chain', 'handover_approved',
+               jsonb_build_object('record_id', $2::uuid), $1, 'dead', 5,
+               now() - interval '30 days', now() - interval '30 days')`,
+      [`handover-chain:readiness_handover:${deadId}:handover_approved`, deadId]);
+    await db.query(`SELECT set_config('app.automation_emit', '1', true)`);
+    await db.query(`SELECT public.automation_outbox_drain(500) AS r`);
+    const due = await outboxRow(`meeting-action:${dueId}`);
+    expect(due.status).toBe('pending');
+    expect(due.result).toBeNull();
+    const dead = await outboxRow(`handover-chain:readiness_handover:${deadId}:handover_approved`);
+    expect(dead.status).toBe('dead');
+
+    // Batch limit: the remainder stays parked at infinity, invisible
+    // to the generic drain, until the chain drain itself runs it.
+    const secondId = randomUUID();
+    await db.query(
+      `INSERT INTO automation_event_outbox (dedupe_key, source, event, subject, subject_key, available_at)
+       VALUES ($1, 'meeting_chain', 'meeting_action_confirmed',
+               jsonb_build_object('kind', 'connect', 'action_id', $2::uuid), $1, 'infinity'::timestamptz)`,
+      [`meeting-action:${secondId}`, secondId]);
+    await db.query(`SELECT set_config('app.chain_emit', '1', true)`);
+    await db.query(`SELECT public.chain_outbox_drain(1) AS r`);
+    const second = await outboxRow(`meeting-action:${secondId}`);
+    expect(second.status).toBe('pending');
+    expect(String(second.available_at)).toContain('infinity');
+    await db.query(`SELECT public.automation_outbox_drain(500) AS r`);
+    expect((await outboxRow(`meeting-action:${secondId}`)).status).toBe('pending');
+    expect((await outboxRow(`meeting-action:${secondId}`)).result).toBeNull();
+    // The chain drain alone evaluates it: unconfirmed action, skipped
+    // pending (never done), still parked at infinity.
+    await drainChain();
+    const evaluated = await outboxRow(`meeting-action:${secondId}`);
+    expect(evaluated.status).toBe('pending');
+    expect(evaluated.result.status).toBe('skipped');
+    expect(String(evaluated.available_at)).toContain('infinity');
   }));
 
   it('provenance stamps pre-existing As-Built and picks the linked handover deterministically', () => inTx(async () => {

@@ -871,7 +871,8 @@ BEGIN
                             ELSE tower_gate ->> 'reason' END,
              'tower_gate', tower_gate)
      WHERE source IN ('meeting_chain', 'handover_chain')
-       AND status = 'pending' AND available_at <= now();
+       AND status = 'pending'
+       AND (available_at <= now() OR result IS NULL);
     GET DIAGNOSTICS parked_n = ROW_COUNT;
     IF parked_n > 0 AND (cfg ->> 'enabled')::boolean THEN
       PERFORM public.log_audit_write('chain_tower_suppressed', 'automation_flow', NULL,
@@ -886,19 +887,19 @@ BEGIN
       'tower_gate', tower_gate, 'parked', parked_n,
       'seen', 0, 'done', 0, 'retry', 0, 'dead', 0, 'blocked', 0);
   END IF;
-  -- Tower and chain are on: unpark rows parked by an earlier
-  -- suppression/off period (blocked/skipped rows stay parked until
-  -- their blocking fact is fixed and they are re-opened).
-  UPDATE public.automation_event_outbox
-     SET available_at = now(), updated_at = now()
-   WHERE source IN ('meeting_chain', 'handover_chain')
-     AND status = 'pending'
-     AND (result IS NULL OR result ->> 'status' = 'parked'
-          OR (result ? 'retry_after'
-              AND (result ->> 'retry_after')::timestamptz <= now()));
   IF coalesce(current_setting('app.chain_draining', true), '') = '1' THEN
     RETURN jsonb_build_object('status', 'already_draining', 'seen', 0, 'done', 0, 'retry', 0, 'dead', 0);
   END IF;
+  -- Tower and chain are on. Chain rows are never unparked to a due
+  -- available_at: they stay at infinity for their whole pending life
+  -- and this drain selects the due ones directly below (fresh result
+  -- NULL, parked by an earlier suppression/off period, or a retry
+  -- whose instant has passed; blocked/skipped rows stay parked until
+  -- their blocking fact is fixed and they are re-opened). A batch
+  -- limit exit therefore leaves the remainder invisible to the
+  -- generic automation_outbox_drain, which also excludes the chain
+  -- sources explicitly (patched below): one Outbox, one drain owner
+  -- per source, never a chain step fired as a flow dispatch.
   PERFORM set_config('app.chain_draining', '1', true);
   SELECT value INTO ocfg FROM public.settings WHERE key = 'automation.orchestration';
   lim := least(greatest(coalesce(p_limit, (ocfg ->> 'outbox_batch')::int, 100), 1), 500);
@@ -908,10 +909,23 @@ BEGIN
     EXIT WHEN seen >= lim;
     SELECT x.* INTO o FROM public.automation_event_outbox x
      WHERE x.source IN ('meeting_chain', 'handover_chain')
-       AND x.status = 'pending' AND x.available_at <= now()
+       AND x.status = 'pending'
+       AND (x.result IS NULL OR x.result ->> 'status' = 'parked'
+            OR (x.result ? 'retry_after'
+                AND (x.result ->> 'retry_after')::timestamptz <= now())
+            OR (x.available_at <= now()
+                AND coalesce(x.result ->> 'status', '')
+                    NOT IN ('blocked', 'skipped', 'escalated')))
        AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
-                        WHERE e.subject_key = x.subject_key AND e.status = 'pending'
-                          AND e.available_at <= now() AND e.seq < x.seq)
+                        WHERE e.source IN ('meeting_chain', 'handover_chain')
+                          AND e.subject_key = x.subject_key AND e.status = 'pending'
+                          AND e.seq < x.seq
+                          AND (e.result IS NULL OR e.result ->> 'status' = 'parked'
+                               OR (e.result ? 'retry_after'
+                                   AND (e.result ->> 'retry_after')::timestamptz <= now())
+                               OR (e.available_at <= now()
+                                   AND coalesce(e.result ->> 'status', '')
+                                       NOT IN ('blocked', 'skipped', 'escalated'))))
      ORDER BY (x.subject_key = coalesce(current_setting('app.chain_subject', true), '')) DESC,
               (x.subject ->> 'site_id' = coalesce(current_setting('app.chain_site', true), '')) DESC,
               x.seq LIMIT 1 FOR UPDATE SKIP LOCKED;
@@ -958,6 +972,56 @@ BEGIN
     'retry', retry_n, 'dead', dead_n, 'blocked', blocked_n,
     'tower_gate', tower_gate);
 END $$;
+
+-- Sole drain owner, enforced on the generic side too: the generic
+-- automation_outbox_drain (4298/99994, tower-gated in 999998) must
+-- never fire a meeting/handover chain row as a flow dispatch and
+-- never auto-replay a dead chain row back to a due pending row.
+-- Chain rows stay parked at infinity (above) and this exclusion is
+-- the second lock for legacy due/dead rows. Patched on the stored
+-- text with exact anchors; a missing anchor fails loudly. The
+-- 999998 tower anchors (declare, off-gate, dispatch line) are
+-- untouched, so that later patch still lands on this body, and on a
+-- database where 999998 already ran this patch still applies once.
+DO $chain_sole_drain_patch$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.automation_outbox_drain(integer)'::regprocedure);
+  IF position('meeting_chain' IN def) = 0 THEN
+    IF position($a1$      WHERE x.status = 'dead'$a1$ IN def) = 0 THEN
+      RAISE EXCEPTION 'automation_outbox_drain: chain dead-letter anchor was not found';
+    END IF;
+    def := replace(def, $a1$      WHERE x.status = 'dead'$a1$,
+      $r1$      WHERE x.status = 'dead'
+        AND x.source NOT IN ('meeting_chain', 'handover_chain')$r1$);
+    IF position($a2$     WHERE x.status = 'pending' AND x.available_at <= now()
+       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
+                        WHERE e.subject_key = x.subject_key AND e.status = 'pending' AND e.seq < x.seq)$a2$ IN def) = 0 THEN
+      RAISE EXCEPTION 'automation_outbox_drain: chain loop anchor was not found';
+    END IF;
+    def := replace(def, $a2$     WHERE x.status = 'pending' AND x.available_at <= now()
+       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
+                        WHERE e.subject_key = x.subject_key AND e.status = 'pending' AND e.seq < x.seq)$a2$,
+      $r2$     WHERE x.status = 'pending' AND x.available_at <= now()
+       AND x.source NOT IN ('meeting_chain', 'handover_chain')
+       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
+                        WHERE e.subject_key = x.subject_key AND e.status = 'pending' AND e.seq < x.seq
+                          AND e.source NOT IN ('meeting_chain', 'handover_chain'))$r2$);
+    IF position($a3$  SELECT count(*) INTO blocked_n FROM public.automation_event_outbox x
+   WHERE x.status = 'pending' AND x.available_at <= now()$a3$ IN def) = 0 THEN
+      RAISE EXCEPTION 'automation_outbox_drain: chain blocked-count anchor was not found';
+    END IF;
+    def := replace(def, $a3$  SELECT count(*) INTO blocked_n FROM public.automation_event_outbox x
+   WHERE x.status = 'pending' AND x.available_at <= now()$a3$,
+      $r3$  SELECT count(*) INTO blocked_n FROM public.automation_event_outbox x
+   WHERE x.status = 'pending' AND x.available_at <= now()
+     AND x.source NOT IN ('meeting_chain', 'handover_chain')$r3$);
+    IF position('meeting_chain' IN def) = 0 THEN
+      RAISE EXCEPTION 'automation_outbox_drain: chain sole-drain patch did not land';
+    END IF;
+    EXECUTE def;
+  END IF;
+END $chain_sole_drain_patch$;
 
 -- Admin replay of one dead/escalated chain event (reason, audited, idempotent).
 CREATE OR REPLACE FUNCTION public.admin_chain_replay(p_seq bigint, p_reason text)
