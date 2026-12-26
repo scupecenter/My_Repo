@@ -1,6 +1,6 @@
 {
-  "name": "Sham ALM",
-  "short_name": "Sham ALM",
+  "name": "Telecom Asset Lifecycle Management (ALM) Platform",
+  "short_name": "Telecom ALM",
   "description": "Telecom Asset Lifecycle Management (ALM) Platform: Portfolio and PMO governance, optional Programs, PMIS delivery, asset handover, and operations and maintenance. Field mode: read your tasks, take snag photos and submit the fix, even without a connection.",
   "start_url": "/field",
   "scope": "/",

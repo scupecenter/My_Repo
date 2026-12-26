@@ -30,7 +30,7 @@ describe('identifier family upgrade compatibility', () => {
     expect(SYSTEM_HEADER_PREFIX).toBe('x-sham-');
     expect(SYSTEM_STORAGE_PREFIX).toBe('sham.');
     expect(SYSTEM_COOKIE_PREFIX).toBe('sham_');
-    expect(DEFAULT_DISPLAY_NAME).toBe('Sham ALM');
+    expect(DEFAULT_DISPLAY_NAME).toBe('Telecom Asset Lifecycle Management (ALM) Platform');
     expect(ALM_EXPANSION).toBe('Asset Lifecycle Management (ALM)');
     // Deprecated alias: existing imports keep compiling, ALM wording only.
     expect(EPM_EXPANSION).toBe(ALM_EXPANSION);
@@ -83,13 +83,17 @@ describe('identifier family upgrade compatibility', () => {
     expect(brand).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'primer']");
     const registry = read('docs/reference/migration-reservations.md');
     expect(registry).toContain('| 9730 | product_name_default |');
-    // 999688 (folded from #4469) moves the ui.product_name default to Sham
-    // ALM without touching 9730: former defaults read as the new default, a
-    // custom name is kept, and no guard trigger is dropped.
+    // 999688 (folded from #4469) moves the ui.product_name default to the
+    // visible Telecom Asset Lifecycle Management (ALM) Platform without touching 9730: former
+    // defaults (including the internal-name default) read as the new
+    // default, a custom name is kept, no guard trigger is dropped and
+    // FORCE RLS binds settings/settings_registry.
     const alm688 = read('db/sql/999688_product_name_alm_default.sql');
     expect(read('apps/api/prisma/migrations/999688_product_name_alm_default/migration.sql')).toBe(alm688);
-    expect(alm688).toContain("d constant text := 'Sham ALM'");
-    expect(alm688).toContain("n IN ('Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace')");
+    expect(alm688).toContain("d constant text := 'Telecom Asset Lifecycle Management (ALM) Platform'");
+    expect(alm688).toContain("n IN ('Sham ALM', 'Sham EPM', 'Sham PMIS', 'Telecom Site Delivery Workspace')");
+    expect(alm688).toContain('FORCE ROW LEVEL SECURITY');
+    expect(alm688).toContain("'settings', 'settings_registry'");
     expect(alm688).not.toContain('DROP TRIGGER');
     expect(registry).toContain('| 999688 | product_name_alm_default |');
     expect(registry).toContain('| 9731 | ui_brand_sapphire |');

@@ -18,9 +18,9 @@ const Wordmark = () => <b data-testid="wordmark">{useProductNameText()}</b>;
 describe('product name', () => {
   it('the public read starts at the default name; the manifest carries it with a short name', async () => {
     const n = await api.get<Name>('/ui/public/product-name');
-    expect(n).toMatchObject({ name: 'Sham ALM', is_default: true });
+    expect(n).toMatchObject({ name: 'Telecom Asset Lifecycle Management (ALM) Platform', is_default: true });
     const m = await api.get<{ name: string; short_name: string }>('/ui/public/manifest');
-    expect(m).toMatchObject({ name: 'Sham ALM', short_name: 'Sham ALM' });
+    expect(m).toMatchObject({ name: 'Telecom Asset Lifecycle Management (ALM) Platform', short_name: 'TALMAP' });
   }, T);
 
   it('an admin changes the name with a reason; the tab title and the manifest follow; a user without the right is refused', async () => {
@@ -29,8 +29,8 @@ describe('product name', () => {
     const u = userEvent.setup();
     settings();
     const input = await screen.findByTestId('identity-product-name');
-    expect(input).toHaveValue('Sham ALM');
-    expect(screen.getByTestId('wordmark')).toHaveTextContent('Sham ALM');
+    expect(input).toHaveValue('Telecom Asset Lifecycle Management (ALM) Platform');
+    expect(screen.getByTestId('wordmark')).toHaveTextContent('Telecom Asset Lifecycle Management (ALM) Platform');
     expect(screen.getByTestId('identity-product-save')).toBeDisabled();
     await u.clear(input);
     await u.type(input, 'A');

@@ -15,6 +15,20 @@ The hierarchy is: Steering Committee, then Portfolio Management, then Direct Pro
 - **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
 - **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
 - **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
+
+Programs and Steering relations are explicit foreign keys, never free text:
+`pmo_programme_projects.programme_id` references `pmo_programmes.id` and
+`pmo_programme_projects.project_id` references `projects.id`, so a project
+joins or leaves an optional Program by that link row alone and keeps its
+`projects.id` and records; there is no `projects.program_id` column and no
+second programs table. Steering: `steering_committees.parent_committee_id`
+references `steering_committees.id`, `steering_committee_members.committee_id`
+and `steering_submissions.committee_id` reference `steering_committees.id`,
+`steering_submissions.parent_submission_id` references
+`steering_submissions.id`, `steering_decisions.submission_id` references
+`steering_submissions.id`, `steering_actions.decision_id` references
+`steering_decisions.id`, and `steering_effects.action_id` references
+`steering_actions.id`.
 - **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control.
 - **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, and acceptance.
 - **Asset Handover & Custody** — PAC, HOTO, DLP, and FAC with evidence and ownership, transferring delivered assets into operations on the same records.
