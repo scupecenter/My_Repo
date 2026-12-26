@@ -24,6 +24,11 @@ paths = [
   '''(pmis|sham)/apps/api/test/inbound-extensions\.test\.ts''',
   '''(pmis|sham)/apps/api/test/inbound-files\.test\.ts''',
   '''(pmis|sham)/apps/api/test/sales-readiness\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/contractors-portal-isolation\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/external-gateway\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/external-integrations-jira-sync\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/security-completion\.test\.ts''',
+  '''(pmis|sham)/apps/api/test/sso-settings\.test\.ts''',
 ]
 regexes = [
   '''gsdn-pmis-sizing-scenarios-v1''',

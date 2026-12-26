@@ -22,6 +22,12 @@ pmis/apps/api/test/inbound-extensions.test.ts:generic-api-key:19
 pmis/apps/api/test/inbound-files.test.ts:generic-api-key:20
 pmis/apps/api/test/sales-readiness.test.ts:generic-api-key:157
 pmis/apps/api/test/sales-readiness.test.ts:generic-api-key:165
+pmis/apps/api/test/contractors-portal-isolation.test.ts:generic-api-key:27
+pmis/apps/api/test/external-gateway.test.ts:generic-api-key:29
+pmis/apps/api/test/external-integrations-jira-sync.test.ts:generic-api-key:32
+pmis/apps/api/test/security-completion.test.ts:private-key:57
+pmis/apps/api/test/sso-settings.test.ts:generic-api-key:33
+pmis/apps/api/test/sso-settings.test.ts:generic-api-key:125
 # Git history scan (commit:path:rule:line):
 119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:339
 119733382222067ba68d04ffbc86a91bb85aaa9c:pmis/apps/api/test/calc-admin.test.ts:generic-api-key:344
