@@ -6,8 +6,8 @@
 -- Mirror: db/sql/999722_om_pac_dlp_fac_handover.sql (kept byte-identical).
 --
 -- WHAT THIS CHANGES
---   * Setting `om.handover` = {"version":0,"enabled":false,"dlp_alert_days":[60,30,7],
---     "hypercare_days":30,"require_go_no_go":true,"require_dossier":true}. OFF by default:
+--   * Setting `om.handover` = {"version":0,"enabled":false,"dlp_alert_days":[60,30,7],"dlp_months":12,
+--     "hypercare_days":30,"readiness_threshold":80,"require_go_no_go":true,"require_dossier":true}. OFF by default:
 --     while enabled is false every handover door refuses (fail closed). Guarded key
 --     (triggers created only when absent; this migration drops no trigger), declared in
 --     the central settings registry, changed only through admin_save_om_handover
@@ -40,7 +40,7 @@
 --     decision (atomic; a rejected item gets no transfer and keeps its custody), keyed
 --     by (item_id, custody_kind) so a repeat finalize creates nothing twice. When the
 --     custody core lands it reads this ledger; nothing here claims that merge.
---   * handover_readiness: OPERATIONAL_READINESS checklist (score computed in the
+--   * readiness (no parallel table): OPERATIONAL_READINESS checklist (score computed in the
 --     database), GO_NO_GO decision (GO / CONDITIONAL_GO / NO_GO, mandatory reason) and
 --     HYPERCARE window with exit criteria. Finalize refuses while require_go_no_go is
 --     on and the decision is missing or NO_GO.
@@ -55,7 +55,7 @@
 --
 -- GRANTS (complete and disclosed; nothing else is granted by this migration)
 --   * pmis_definer: SELECT/INSERT/UPDATE on handover_batches, handover_batch_items,
---     handover_readiness; SELECT/INSERT only on handover_dossiers, custody_transfers,
+--     handover_batches; SELECT/INSERT only on handover_dossiers, custody_transfers,
 --     handover_dlp_alerts (append-only); EXECUTE on every om_handover_* / handover_* /
 --     admin_save_om_handover function below (owner pmis_definer).
 --   * pmis_reset_owner: SELECT, DELETE on the six tables (project data).
@@ -78,6 +78,65 @@ DO $$ BEGIN
      OR to_regclass('public.custody_transfers') IS NULL THEN
     RAISE EXCEPTION '999722 requires the 999721 (#4466) handover/custody tables; merge/absorb #4466 first'
       USING ERRCODE = 'undefined_table';
+  END IF;
+END $$;
+
+-- Fresh-install sequence fix (one status vocabulary, dossier NOT NULL):
+-- 999721 creates handover_batches with status CHECK
+-- (SUBMITTED_TO_OM/CONFIRMED/CANCELLED) and handover_dossiers with
+-- batch_item_id/site_id/discipline/trigger_type/snapshot_hash NOT NULL,
+-- because its union ALTER blocks only run when the tables pre-exist.
+-- On a fresh install they never run, so this carrier widens the status
+-- vocabulary to the one OPEN/DECIDED/CLOSED/CANCELLED lifecycle (the
+-- 999721 SUBMITTED_TO_OM/CONFIRMED values stay legal for its core door),
+-- normalizes legacy lowercase statuses, and drops the dossier NOT NULLs
+-- that a batch-level frozen dossier cannot fill. Idempotent.
+DO $$
+DECLARE c text;
+BEGIN
+  SELECT conname INTO c FROM pg_constraint
+   WHERE conrelid = 'public.handover_batches'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%status%'
+     AND pg_get_constraintdef(oid) NOT LIKE '%''OPEN''%';
+  IF c IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.handover_batches DROP CONSTRAINT %I', c);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'handover_batches_status_check'
+                   AND conrelid = 'public.handover_batches'::regclass) THEN
+    ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_status_check
+      CHECK (status IN ('OPEN', 'DECIDED', 'CLOSED', 'CANCELLED', 'SUBMITTED_TO_OM', 'CONFIRMED'));
+  END IF;
+  UPDATE public.handover_batches SET status = CASE lower(status)
+      WHEN 'draft' THEN 'OPEN' WHEN 'open' THEN 'OPEN'
+      WHEN 'decided' THEN 'DECIDED' WHEN 'closed' THEN 'CLOSED'
+      WHEN 'cancelled' THEN 'CANCELLED' ELSE status END
+   WHERE status IN ('draft', 'open', 'decided', 'closed', 'cancelled');
+  ALTER TABLE public.handover_batches ALTER COLUMN status SET DEFAULT 'OPEN';
+  ALTER TABLE public.handover_dossiers
+    ALTER COLUMN batch_item_id DROP NOT NULL,
+    ALTER COLUMN site_id DROP NOT NULL,
+    ALTER COLUMN discipline DROP NOT NULL,
+    ALTER COLUMN trigger_type DROP NOT NULL,
+    ALTER COLUMN snapshot_hash DROP NOT NULL;
+  SELECT conname INTO c FROM pg_constraint
+   WHERE conrelid = 'public.handover_dossiers'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%discipline%'
+     AND pg_get_constraintdef(oid) NOT LIKE '%''ALL''%';
+  IF c IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.handover_dossiers DROP CONSTRAINT %I', c);
+    ALTER TABLE public.handover_dossiers ADD CONSTRAINT handover_dossiers_discipline_check
+      CHECK (discipline IS NULL OR discipline IN ('CW', 'TE', 'ALL', 'POWER', 'FIBER', 'FULL_SITE'));
+  END IF;
+  -- One decision-reason column: REJECT accepts decision_reason (the one
+  -- door writes it) or the legacy reject_reason.
+  SELECT conname INTO c FROM pg_constraint
+   WHERE conrelid = 'public.handover_batch_items'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%reject_reason%'
+     AND pg_get_constraintdef(oid) NOT LIKE '%decision_reason%';
+  IF c IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE public.handover_batch_items DROP CONSTRAINT %I', c);
+    ALTER TABLE public.handover_batch_items ADD CONSTRAINT handover_batch_items_reject_reason
+      CHECK (decision <> 'REJECT' OR nullif(btrim(coalesce(decision_reason, reject_reason, '')), '') IS NOT NULL);
   END IF;
 END $$;
 
@@ -111,7 +170,7 @@ END $$;
 -- ---------------------------------------------------------------- setting
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.handover',
-        '{"version": 0, "enabled": false, "dlp_alert_days": [60, 30, 7], "hypercare_days": 30, "require_go_no_go": true, "require_dossier": true}'::jsonb,
+        '{"version": 0, "enabled": false, "dlp_alert_days": [60, 30, 7], "dlp_months": 12, "hypercare_days": 30, "readiness_threshold": 80, "require_go_no_go": true, "require_dossier": true}'::jsonb,
         'O&M PAC/DLP/FAC handover (999722): switch (off by default), DLP alert days, hypercare days, Go/No-Go and dossier gates. Changed only through admin_save_om_handover.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -135,11 +194,11 @@ END $$;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.handover', 'om', 'object',
-   '{"version": 0, "enabled": false, "dlp_alert_days": [60, 30, 7], "hypercare_days": 30, "require_go_no_go": true, "require_dossier": true}'::jsonb,
+   '{"version": 0, "enabled": false, "dlp_alert_days": [60, 30, 7], "dlp_months": 12, "hypercare_days": 30, "readiness_threshold": 80, "require_go_no_go": true, "require_dossier": true}'::jsonb,
    'admin_save_om_handover', '/om/handover',
    'O&M PAC/DLP/FAC handover (999722): switch (off by default), DLP alert days, hypercare days, Go/No-Go and dossier gates.',
    'om handover (999722): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","dlp_alert_days","hypercare_days","require_go_no_go","require_dossier"]}'::jsonb,
+   '{"required_keys":["version","enabled","dlp_alert_days","dlp_months","hypercare_days","readiness_threshold","require_go_no_go","require_dossier"]}'::jsonb,
    '{"control":"json","section":"om/handover","label_en":"PAC/DLP/FAC handover","label_ar":"تسليم PAC/DLP/FAC","order":119}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/om/handover","en":"PAC/DLP/FAC handover","ar":"تسليم PAC/DLP/FAC"}]'::jsonb)
@@ -183,7 +242,7 @@ DECLARE c record;
 BEGIN
   FOR c IN SELECT * FROM (VALUES
     ('handover_batches', 'handover_batches_carrier_check',
-     'CHECK (carrier IN (''om_handover'', ''batch_handover'', ''om_core''))'),
+     'CHECK (carrier IN (''om_handover'', ''om_core''))'),
     ('handover_batches', 'handover_batches_outcome_check',
      'CHECK (outcome IS NULL OR outcome IN (''FULL_HANDOVER'', ''PARTIAL_HANDOVER'', ''NO_HANDOVER''))'),
     ('handover_batches', 'handover_batches_verification_check',
@@ -227,6 +286,20 @@ BEGIN
                     WHERE conname = c.con AND conrelid = ('public.' || c.tbl)::regclass) THEN
       EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I %s NOT VALID', c.tbl, c.con, c.def);
     END IF;
+  END LOOP;
+END $$;
+-- FK validate: every foreign key added NOT VALID above is validated now,
+-- in the same migration, so no unvalidated FK survives the install.
+DO $$
+DECLARE c record;
+BEGIN
+  FOR c IN SELECT conname, conrelid::regclass::text AS tbl FROM pg_constraint
+            WHERE contype = 'f' AND NOT convalidated
+              AND conrelid IN ('public.handover_batches'::regclass,
+                               'public.handover_batch_items'::regclass,
+                               'public.handover_dossiers'::regclass,
+                               'public.custody_transfers'::regclass) LOOP
+    EXECUTE format('ALTER TABLE %s VALIDATE CONSTRAINT %I', c.tbl, c.conname);
   END LOOP;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS handover_batches_code_unique
@@ -280,29 +353,23 @@ DO $$ BEGIN
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS public.handover_readiness (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  batch_id         uuid NOT NULL REFERENCES public.handover_batches (id) ON DELETE RESTRICT,
-  kind             text NOT NULL CHECK (kind IN ('OPERATIONAL_READINESS', 'GO_NO_GO', 'HYPERCARE')),
-  status           text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'READY', 'NOT_READY', 'ACTIVE', 'EXITED')),
-  checklist        jsonb NOT NULL DEFAULT '[]'::jsonb CHECK (jsonb_typeof(checklist) = 'array'),
-  score_pct        numeric(5, 2) CHECK (score_pct IS NULL OR score_pct BETWEEN 0 AND 100),
-  decision         text CHECK (decision IN ('GO', 'CONDITIONAL_GO', 'NO_GO')),
-  decision_reason  text,
-  hypercare_start  date,
-  hypercare_end    date,
-  exit_criteria    text,
-  decided_by       uuid,
-  decided_at       timestamptz,
-  version          integer NOT NULL DEFAULT 1 CHECK (version >= 1),
-  updated_by       uuid,
-  created_at       timestamptz NOT NULL DEFAULT now(),
-  updated_at       timestamptz NOT NULL DEFAULT now(),
-  CHECK (kind <> 'GO_NO_GO' OR decision IS NULL OR (char_length(btrim(coalesce(decision_reason, ''))) >= 3 AND decided_by IS NOT NULL)),
-  CHECK (hypercare_end IS NULL OR hypercare_start IS NULL OR hypercare_end >= hypercare_start)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS handover_readiness_kind_key ON public.handover_readiness (batch_id, kind);
-COMMENT ON TABLE public.handover_readiness IS '999722: Operational Readiness checklist, Go/No-Go decision and Hypercare window per handover batch.';
+-- Readiness has NO parallel table: the assessment is the mandatory
+-- readiness_handover register record (readiness_record_id, guard below),
+-- and the checklist score / Go-No-Go / hypercare state lives on the batch
+-- row itself, written only by handover_readiness_save.
+ALTER TABLE public.handover_batches
+  ADD COLUMN IF NOT EXISTS readiness_checklist jsonb NOT NULL DEFAULT '[]'::jsonb,
+  ADD COLUMN IF NOT EXISTS readiness_score_pct numeric(5, 2),
+  ADD COLUMN IF NOT EXISTS go_no_go_decision text
+    CHECK (go_no_go_decision IS NULL OR go_no_go_decision IN ('GO', 'CONDITIONAL_GO', 'NO_GO')),
+  ADD COLUMN IF NOT EXISTS go_no_go_reason text,
+  ADD COLUMN IF NOT EXISTS go_no_go_by uuid,
+  ADD COLUMN IF NOT EXISTS go_no_go_at timestamptz,
+  ADD COLUMN IF NOT EXISTS hypercare_status text
+    CHECK (hypercare_status IS NULL OR hypercare_status IN ('DRAFT', 'ACTIVE', 'EXITED')),
+  ADD COLUMN IF NOT EXISTS hypercare_start date,
+  ADD COLUMN IF NOT EXISTS hypercare_end date,
+  ADD COLUMN IF NOT EXISTS hypercare_exit_criteria text;
 
 CREATE TABLE IF NOT EXISTS public.handover_dlp_alerts (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -318,7 +385,7 @@ COMMENT ON TABLE public.handover_dlp_alerts IS '999722: one DLP expiry alert per
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['handover_readiness', 'handover_dlp_alerts'] LOOP
+  FOREACH t IN ARRAY ARRAY['handover_batches', 'handover_batch_items', 'handover_dossiers', 'custody_transfers', 'handover_dlp_alerts'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_definer') THEN
@@ -330,12 +397,11 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
-GRANT SELECT, INSERT, UPDATE ON public.handover_readiness TO pmis_definer;
 GRANT SELECT, INSERT ON public.handover_dlp_alerts TO pmis_definer;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'GRANT SELECT, DELETE ON public.handover_readiness, public.handover_dlp_alerts TO pmis_reset_owner';
+    EXECUTE 'GRANT SELECT, DELETE ON public.handover_dlp_alerts TO pmis_reset_owner';
   END IF;
 END $$;
 
@@ -348,6 +414,8 @@ BEGIN
   RETURN jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'dlp_alert_days', coalesce(v -> 'dlp_alert_days', '[60,30,7]'::jsonb),
+    'dlp_months', coalesce((v ->> 'dlp_months')::int, 12),
+    'readiness_threshold', coalesce((v ->> 'readiness_threshold')::int, 80),
     'hypercare_days', coalesce((v ->> 'hypercare_days')::int, 30),
     'require_go_no_go', coalesce((v ->> 'require_go_no_go')::boolean, true),
     'require_dossier', coalesce((v ->> 'require_dossier')::boolean, true),
@@ -422,6 +490,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'operational_custodian', p_batch.operational_custodian,
     'pac_date', p_batch.pac_date, 'dlp_start', p_batch.dlp_start, 'dlp_end', p_batch.dlp_end,
     'dlp_months', p_batch.dlp_months, 'fac_date', p_batch.fac_date, 'hoto_date', p_batch.hoto_date,
+    'readiness_score_pct', p_batch.readiness_score_pct,
+    'go_no_go_decision', p_batch.go_no_go_decision, 'go_no_go_reason', p_batch.go_no_go_reason,
+    'hypercare_status', p_batch.hypercare_status, 'hypercare_start', p_batch.hypercare_start,
+    'hypercare_end', p_batch.hypercare_end,
     'decided_at', p_batch.decided_at, 'decided_by', p_batch.decided_by,
     'decision_reason', p_batch.decision_reason, 'version', p_batch.version,
     'created_by', p_batch.created_by, 'created_at', p_batch.created_at, 'updated_at', p_batch.updated_at,
@@ -463,13 +535,19 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
   END IF;
   FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
-    IF kk NOT IN ('enabled', 'dlp_alert_days', 'hypercare_days', 'require_go_no_go', 'require_dossier') THEN
+    IF kk NOT IN ('enabled', 'dlp_alert_days', 'dlp_months', 'hypercare_days', 'readiness_threshold', 'require_go_no_go', 'require_dossier') THEN
       errs := errs || public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.');
     END IF;
   END LOOP;
   IF jsonb_typeof(p_config -> 'enabled') IS DISTINCT FROM 'boolean' THEN errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.'); END IF;
   IF jsonb_typeof(p_config -> 'require_go_no_go') IS DISTINCT FROM 'boolean' THEN errs := errs || public.reg_err_item('/require_go_no_go', 'required', 'true or false.'); END IF;
   IF jsonb_typeof(p_config -> 'require_dossier') IS DISTINCT FROM 'boolean' THEN errs := errs || public.reg_err_item('/require_dossier', 'required', 'true or false.'); END IF;
+  IF coalesce((p_config ->> 'dlp_months')::int, -1) NOT BETWEEN 1 AND 120 THEN
+    errs := errs || public.reg_err_item('/dlp_months', 'invalid', '1 to 120 months.');
+  END IF;
+  IF coalesce((p_config ->> 'readiness_threshold')::int, -1) NOT BETWEEN 0 AND 100 THEN
+    errs := errs || public.reg_err_item('/readiness_threshold', 'invalid', '0 to 100.');
+  END IF;
   IF coalesce((p_config ->> 'hypercare_days')::int, -1) NOT BETWEEN 0 AND 365 THEN
     errs := errs || public.reg_err_item('/hypercare_days', 'invalid', '0 to 365 days.');
   END IF;
@@ -487,7 +565,8 @@ BEGIN
   before := cur;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('om.handover', jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled',
-          'dlp_alert_days', p_config -> 'dlp_alert_days', 'hypercare_days', p_config -> 'hypercare_days',
+          'dlp_alert_days', p_config -> 'dlp_alert_days', 'dlp_months', p_config -> 'dlp_months',
+          'hypercare_days', p_config -> 'hypercare_days', 'readiness_threshold', p_config -> 'readiness_threshold',
           'require_go_no_go', p_config -> 'require_go_no_go', 'require_dossier', p_config -> 'require_dossier'),
           'O&M PAC/DLP/FAC handover (999722): switch (off by default), DLP alert days, hypercare days, Go/No-Go and dossier gates. Changed only through admin_save_om_handover.',
           public.app_actor(), now())
@@ -522,19 +601,25 @@ BEGIN
     SELECT * INTO parent FROM public.handover_batches WHERE id = (p_payload ->> 'parent_batch_id')::uuid;
     IF NOT FOUND OR parent.site_id <> site.id OR parent.scope <> scp THEN PERFORM public.wf_err('not_found'); END IF;
   END IF;
+  IF nullif(p_payload ->> 'readiness_record_id', '') IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/readiness_record_id', 'required',
+        'Every handover batch is assessed by a readiness_handover register record; link it.')));
+  END IF;
   IF trig = 'FAC' AND parent.id IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/parent_batch_id', 'required', 'FAC closes the PAC batch of the same site and discipline.')));
   END IF;
   INSERT INTO public.handover_batches
-    (carrier, project_id, site_id, region_id, code, title, trigger_type, scope, verification_status,
-     parent_batch_id, readiness_record_id, contract_owner, operational_custodian, dlp_months, created_by)
-  VALUES ('om_handover', site.project_id, site.id, site.region_id,
+    (carrier, status, project_id, site_id, region_id, code, title, trigger_type, scope, verification_status,
+     parent_batch_id, readiness_record_id, contract_owner, operational_custodian, dlp_months, hypercare_days, created_by)
+  VALUES ('om_handover', 'OPEN', site.project_id, site.id, site.region_id,
           btrim(p_payload ->> 'code'), btrim(p_payload ->> 'title'), trig, scp,
           CASE WHEN trig = 'LEGACY_HOTO_BACKFILL' THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END,
           parent.id, nullif(p_payload ->> 'readiness_record_id', '')::uuid,
           btrim(p_payload ->> 'contract_owner'), btrim(p_payload ->> 'operational_custodian'),
-          coalesce((p_payload ->> 'dlp_months')::int, 12), public.app_actor())
+          coalesce((p_payload ->> 'dlp_months')::int, (public.om_handover_cfg() ->> 'dlp_months')::int),
+          coalesce((p_payload ->> 'hypercare_days')::int, (public.om_handover_cfg() ->> 'hypercare_days')::int), public.app_actor())
   RETURNING * INTO b;
   IF NOT public.om_handover_actor_can(b, 'create') THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not create a handover batch for this project.'));
@@ -570,7 +655,14 @@ BEGIN
   RETURN public.om_handover_batch_json(b) || jsonb_build_object(
     'items', coalesce((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.created_at) FROM public.handover_batch_items i WHERE i.batch_id = b.id), '[]'::jsonb),
     'dossiers', coalesce((SELECT jsonb_agg(to_jsonb(d) ORDER BY d.version DESC) FROM public.handover_dossiers d WHERE d.batch_id = b.id), '[]'::jsonb),
-    'readiness', coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.kind) FROM public.handover_readiness r WHERE r.batch_id = b.id), '[]'::jsonb),
+    'readiness', jsonb_build_array(
+      jsonb_build_object('kind', 'OPERATIONAL_READINESS', 'checklist', b.readiness_checklist,
+        'score_pct', b.readiness_score_pct, 'readiness_record_id', b.readiness_record_id),
+      jsonb_build_object('kind', 'GO_NO_GO', 'decision', b.go_no_go_decision,
+        'decision_reason', b.go_no_go_reason, 'decided_by', b.go_no_go_by, 'decided_at', b.go_no_go_at),
+      jsonb_build_object('kind', 'HYPERCARE', 'status', b.hypercare_status,
+        'hypercare_start', b.hypercare_start, 'hypercare_end', b.hypercare_end,
+        'exit_criteria', b.hypercare_exit_criteria)),
     'custody_transfers', coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.transferred_at) FROM public.custody_transfers c WHERE c.batch_id = b.id), '[]'::jsonb));
 END $$;
 
@@ -595,10 +687,25 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
         public.reg_err_item('/items/scope', 'invalid', 'Item scope ' || coalesce(item ->> 'scope', '?') || ' does not match batch discipline ' || b.scope || '.')));
     END IF;
-    INSERT INTO public.handover_batch_items (batch_id, item_kind, item_type, entity_type, entity_id, entity_ref, name, scope, discipline, site_id, project_id, asset_lifecycle_id, decision, created_by)
-    VALUES (b.id, 'site', 'SITE', item ->> 'entity_type', btrim(item ->> 'entity_id'), btrim(item ->> 'entity_ref'),
-            btrim(item ->> 'name'), b.scope, b.scope, b.site_id, b.project_id,
-            nullif(item ->> 'asset_lifecycle_id', '')::uuid, 'PENDING', public.app_actor())
+    INSERT INTO public.handover_batch_items (batch_id, item_kind, item_type, entity_type, entity_id, entity_ref, name, scope, discipline, site_id, project_id, asset_lifecycle_id, spare_item_id, spare_ref, quantity, contract_id, retention_hold_amount, retention_currency, retention_status, verification_status, decision, created_by)
+    VALUES (b.id,
+            CASE WHEN coalesce(item ->> 'item_kind', 'site') = 'spare' THEN 'spare' ELSE 'site' END,
+            CASE WHEN coalesce(item ->> 'item_kind', 'site') = 'spare' THEN 'SPARE_PART' ELSE 'SITE' END,
+            coalesce(item ->> 'entity_type', CASE WHEN coalesce(item ->> 'item_kind', 'site') = 'spare' THEN 'SPARE_PART' ELSE 'SITE' END),
+            coalesce(nullif(btrim(coalesce(item ->> 'entity_id', '')), ''), nullif(btrim(coalesce(item ->> 'spare_ref', '')), ''), item ->> 'spare_item_id'),
+            coalesce(nullif(btrim(coalesce(item ->> 'entity_ref', '')), ''), nullif(btrim(coalesce(item ->> 'spare_ref', '')), '')),
+            coalesce(nullif(btrim(coalesce(item ->> 'name', '')), ''), nullif(btrim(coalesce(item ->> 'spare_ref', '')), '')),
+            b.scope, b.scope,
+            coalesce(nullif(item ->> 'site_id', '')::uuid, b.site_id), b.project_id,
+            nullif(item ->> 'asset_lifecycle_id', '')::uuid,
+            nullif(item ->> 'spare_item_id', '')::uuid,
+            nullif(btrim(coalesce(item ->> 'spare_ref', '')), ''),
+            nullif(item ->> 'quantity', '')::numeric,
+            nullif(item ->> 'contract_id', '')::uuid,
+            coalesce(nullif(item ->> 'retention_hold_amount', '')::numeric, 0),
+            coalesce(nullif(item ->> 'retention_currency', ''), 'LYD'),
+            CASE WHEN coalesce(nullif(item ->> 'retention_hold_amount', '')::numeric, 0) > 0 THEN 'held' ELSE 'none' END,
+            b.verification_status, 'PENDING', public.app_actor())
     ON CONFLICT (batch_id, entity_type, entity_id) DO NOTHING;
     n := n + 1;
   END LOOP;
@@ -608,11 +715,11 @@ BEGIN
   RETURN public.handover_batch_get_om(b.id);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.handover_item_decide_om(p_item uuid, p_decision text, p_reason text, p_snag_refs jsonb DEFAULT '[]'::jsonb) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.handover_item_decide_om(p_item uuid, p_decision text, p_reason text, p_snag_refs jsonb DEFAULT '[]'::jsonb, p_signoff jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE i public.handover_batch_items%ROWTYPE; b public.handover_batches%ROWTYPE;
+DECLARE i public.handover_batch_items%ROWTYPE; b public.handover_batches%ROWTYPE; crit int := 0; open_all int := 0; cfg jsonb;
 BEGIN
-  PERFORM public.om_handover_require_enabled();
+  cfg := public.om_handover_require_enabled();
   IF p_decision NOT IN ('ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       public.reg_err_item('/decision', 'invalid', 'ACCEPT, ACCEPT_WITH_SNAGS or REJECT.')));
@@ -632,9 +739,37 @@ BEGIN
   IF b.status <> 'OPEN' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Items are decided only while the batch is OPEN.'));
   END IF;
+  -- One FAC/legacy system: acceptance needs the O&M sign-off, zero open
+  -- critical snags in this discipline, and a frozen dossier first.
+  SELECT count(*) FILTER (WHERE upper(coalesce(severity, '')) = 'CRITICAL'), count(*)
+    INTO crit, open_all FROM public.snags
+   WHERE site_id = coalesce(i.site_id, b.site_id)
+     AND status IN ('open', 'fix_uploaded', 'in_review') AND scope = b.scope;
+  IF p_decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') AND crit > 0 THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object(
+      'detail', 'Open critical snags block acceptance; fix them or REJECT.', 'critical_snags', crit));
+  END IF;
+  IF p_decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') AND b.trigger_type IN ('FAC', 'LEGACY_HOTO_BACKFILL')
+     AND (char_length(btrim(coalesce(p_signoff ->> 'name', ''))) < 3
+          OR coalesce(p_signoff ->> 'date', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/om_signoff', 'required', 'FAC/legacy acceptance needs the O&M sign-off name and date.')));
+  END IF;
+  IF p_decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') AND b.trigger_type IN ('HOTO', 'FAC', 'LEGACY_HOTO_BACKFILL')
+     AND NOT EXISTS (SELECT 1 FROM public.handover_dossiers d WHERE d.batch_id = b.id) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'Freeze the handover dossier before accepting.'));
+  END IF;
   UPDATE public.handover_batch_items
      SET decision = p_decision, decision_reason = btrim(p_reason),
          snag_refs = CASE WHEN p_decision = 'ACCEPT_WITH_SNAGS' THEN p_snag_refs ELSE '[]'::jsonb END,
+         om_signoff_name = CASE WHEN b.trigger_type IN ('FAC', 'LEGACY_HOTO_BACKFILL')
+             AND p_decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') THEN btrim(p_signoff ->> 'name') ELSE om_signoff_name END,
+         om_signoff_date = CASE WHEN b.trigger_type IN ('FAC', 'LEGACY_HOTO_BACKFILL')
+             AND p_decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') THEN (p_signoff ->> 'date')::date ELSE om_signoff_date END,
+         readiness_score = greatest(0, 100 - 25 * crit - 10 * greatest(0, open_all - crit)),
+         go_no_go = CASE WHEN crit = 0 AND greatest(0, 100 - 25 * crit - 10 * greatest(0, open_all - crit))
+             >= (cfg ->> 'readiness_threshold')::int THEN 'GO' ELSE 'NO_GO' END,
          decided_by = public.app_actor(), decided_at = now(), updated_at = now()
    WHERE id = i.id RETURNING * INTO i;
   PERFORM public.log_audit_write('om_handover_item_decided', 'handover_item', i.id::text, NULL,
@@ -681,8 +816,9 @@ BEGIN
            'signed_by', nullif(btrim(coalesce(e ->> 'signed_by', p_signed_by, '')), '')))
          ORDER BY btrim(e ->> 'url'), btrim(e ->> 'label'))
     INTO canon FROM jsonb_array_elements(p_manifest) e;
-  INSERT INTO public.handover_dossiers (batch_id, readiness_record_id, version, manifest, links, hashes, dossier_hash, signed_by, frozen_by)
-  VALUES (b.id, b.readiness_record_id,
+  INSERT INTO public.handover_dossiers (batch_id, site_id, project_id, discipline, trigger_type, snapshot, snapshot_hash, readiness_record_id, version, manifest, links, hashes, dossier_hash, signed_by, frozen_by)
+  VALUES (b.id, b.site_id, b.project_id, b.scope, b.trigger_type, canon,
+          encode(sha256(convert_to(canon::text, 'UTF8')), 'hex'), b.readiness_record_id,
           coalesce((SELECT max(version) FROM public.handover_dossiers WHERE batch_id = b.id), 0) + 1,
           canon,
           (SELECT coalesce(jsonb_agg(jsonb_build_object('label', e ->> 'label', 'url', e ->> 'url')), '[]'::jsonb) FROM jsonb_array_elements(canon) e),
@@ -705,7 +841,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.handover_readiness_save(p_batch uuid, p_kind text, p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  b public.handover_batches%ROWTYPE; r public.handover_readiness%ROWTYPE;
+  b public.handover_batches%ROWTYPE;
   entry jsonb; total int := 0; passed int := 0; score numeric; st text; cfg jsonb;
 BEGIN
   cfg := public.om_handover_require_enabled();
@@ -715,6 +851,11 @@ BEGIN
   END IF;
   SELECT * INTO b FROM public.handover_batches WHERE id = p_batch FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF b.readiness_record_id IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/readiness_record_id', 'required',
+        'Link the readiness_handover register record before saving readiness.')));
+  END IF;
   IF NOT public.om_handover_actor_can(b, CASE WHEN p_kind = 'GO_NO_GO' THEN 'approve' ELSE 'edit' END) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You may not save readiness for this batch.'));
   END IF;
@@ -736,14 +877,20 @@ BEGIN
       END IF;
     END LOOP;
     score := CASE WHEN total = 0 THEN 100 ELSE round(100.0 * passed / total, 2) END;
-    st := CASE WHEN passed = total THEN 'READY' ELSE 'NOT_READY' END;
+    UPDATE public.handover_batches SET readiness_checklist = p_payload -> 'checklist',
+      readiness_score_pct = score, version = version + 1, updated_at = now()
+     WHERE id = b.id RETURNING * INTO b;
   ELSIF p_kind = 'GO_NO_GO' THEN
     IF coalesce(p_payload ->> 'decision', '') NOT IN ('GO', 'CONDITIONAL_GO', 'NO_GO') THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
         public.reg_err_item('/decision', 'invalid', 'GO, CONDITIONAL_GO or NO_GO.')));
     END IF;
     PERFORM public.calc_require_reason(p_payload ->> 'reason');
-    st := CASE WHEN p_payload ->> 'decision' = 'NO_GO' THEN 'NOT_READY' ELSE 'READY' END;
+    UPDATE public.handover_batches SET go_no_go_decision = p_payload ->> 'decision',
+      go_no_go_reason = btrim(p_payload ->> 'reason'), go_no_go_by = public.app_actor(),
+      go_no_go_at = now(), version = version + 1, updated_at = now()
+     WHERE id = b.id RETURNING * INTO b;
+    score := b.readiness_score_pct;
   ELSE
     st := coalesce(nullif(p_payload ->> 'status', ''), 'ACTIVE');
     IF st NOT IN ('DRAFT', 'ACTIVE', 'EXITED') THEN
@@ -754,37 +901,34 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
         public.reg_err_item('/exit_criteria', 'required', 'Hypercare exit needs its exit criteria.')));
     END IF;
+    UPDATE public.handover_batches SET hypercare_status = st,
+      hypercare_start = coalesce(nullif(p_payload ->> 'hypercare_start', '')::date, hypercare_start),
+      hypercare_end = coalesce(nullif(p_payload ->> 'hypercare_end', '')::date,
+        coalesce(nullif(p_payload ->> 'hypercare_start', '')::date, public.cal_today())
+        + coalesce(b.hypercare_days, (cfg ->> 'hypercare_days')::int)),
+      hypercare_exit_criteria = nullif(btrim(coalesce(p_payload ->> 'exit_criteria', '')), ''),
+      version = version + 1, updated_at = now()
+     WHERE id = b.id RETURNING * INTO b;
   END IF;
-  INSERT INTO public.handover_readiness
-    (batch_id, kind, status, checklist, score_pct, decision, decision_reason,
-     hypercare_start, hypercare_end, exit_criteria, decided_by, decided_at, updated_by)
-  VALUES (b.id, p_kind, st, coalesce(p_payload -> 'checklist', '[]'::jsonb), score,
-          CASE WHEN p_kind = 'GO_NO_GO' THEN p_payload ->> 'decision' END,
-          CASE WHEN p_kind = 'GO_NO_GO' THEN btrim(p_payload ->> 'reason') END,
-          nullif(p_payload ->> 'hypercare_start', '')::date,
-          CASE WHEN p_kind = 'HYPERCARE' THEN coalesce(nullif(p_payload ->> 'hypercare_end', '')::date,
-               coalesce(nullif(p_payload ->> 'hypercare_start', '')::date, public.cal_today())
-               + (cfg ->> 'hypercare_days')::int) END,
-          nullif(btrim(coalesce(p_payload ->> 'exit_criteria', '')), ''),
-          CASE WHEN p_kind = 'GO_NO_GO' THEN public.app_actor() END,
-          CASE WHEN p_kind = 'GO_NO_GO' THEN now() END,
-          public.app_actor())
-  ON CONFLICT (batch_id, kind) DO UPDATE SET
-    status = EXCLUDED.status, checklist = EXCLUDED.checklist, score_pct = EXCLUDED.score_pct,
-    decision = EXCLUDED.decision, decision_reason = EXCLUDED.decision_reason,
-    hypercare_start = EXCLUDED.hypercare_start, hypercare_end = EXCLUDED.hypercare_end,
-    exit_criteria = EXCLUDED.exit_criteria, decided_by = EXCLUDED.decided_by,
-    decided_at = EXCLUDED.decided_at, version = public.handover_readiness.version + 1,
-    updated_by = EXCLUDED.updated_by, updated_at = now()
-  RETURNING * INTO r;
   PERFORM public.log_audit_write('om_handover_readiness_saved', 'handover_batch', b.id::text, NULL,
-    jsonb_build_object('kind', p_kind, 'status', r.status, 'score_pct', r.score_pct, 'decision', r.decision),
+    jsonb_build_object('kind', p_kind, 'score_pct', b.readiness_score_pct,
+      'decision', b.go_no_go_decision, 'readiness_record_id', b.readiness_record_id),
     CASE WHEN p_kind = 'GO_NO_GO' THEN btrim(p_payload ->> 'reason') END);
   IF p_kind = 'GO_NO_GO' THEN
     PERFORM public.om_handover_emit('go_no_go_decided', b,
-      jsonb_build_object('decision', r.decision, 'occurrence_key', r.decision || ':' || r.version::text));
+      jsonb_build_object('decision', b.go_no_go_decision, 'occurrence_key', b.go_no_go_decision || ':' || b.version::text));
   END IF;
-  RETURN to_jsonb(r);
+  RETURN jsonb_build_object('batch_id', b.id, 'kind', p_kind,
+    'status', CASE WHEN p_kind = 'HYPERCARE' THEN b.hypercare_status
+                   WHEN p_kind = 'GO_NO_GO' AND b.go_no_go_decision = 'NO_GO' THEN 'NOT_READY'
+                   WHEN p_kind = 'GO_NO_GO' THEN 'READY'
+                   WHEN b.readiness_score_pct >= (cfg ->> 'readiness_threshold')::int THEN 'READY'
+                   ELSE 'NOT_READY' END,
+    'checklist', b.readiness_checklist, 'score_pct', b.readiness_score_pct,
+    'decision', b.go_no_go_decision, 'decision_reason', b.go_no_go_reason,
+    'readiness_record_id', b.readiness_record_id,
+    'hypercare_start', b.hypercare_start, 'hypercare_end', b.hypercare_end,
+    'exit_criteria', b.hypercare_exit_criteria, 'version', b.version);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.handover_batch_finalize(p_batch uuid, p_reason text, p_effective_date date DEFAULT NULL) RETURNS jsonb
@@ -816,13 +960,16 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM public.handover_dossiers d WHERE d.batch_id = b.id) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Freeze the dossier before finalize.'));
   END IF;
+  IF b.readiness_record_id IS NULL THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail',
+      'Link the readiness_handover register record before finalize.'));
+  END IF;
   IF b.trigger_type = 'LEGACY_HOTO_BACKFILL' AND b.verification_status <> 'VERIFIED' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail',
       'Legacy backfill stays LEGACY_UNVERIFIED until a signed dossier freezes it.'));
   END IF;
   IF (cfg ->> 'require_go_no_go')::boolean AND b.trigger_type IN ('PAC', 'HOTO') THEN
-    SELECT decision INTO go FROM public.handover_readiness
-     WHERE batch_id = b.id AND kind = 'GO_NO_GO';
+    go := b.go_no_go_decision;
     IF go IS NULL OR go = 'NO_GO' THEN
       PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail',
         'Go/No-Go must be GO or CONDITIONAL_GO before PAC/HOTO finalize.'));
@@ -842,10 +989,10 @@ BEGIN
     END IF;
   END IF;
   INSERT INTO public.custody_transfers
-    (batch_id, item_id, batch_item_id, project_id, site_id, discipline, custody_kind, entity_type, entity_id,
+    (batch_id, item_id, batch_item_id, project_id, site_id, discipline, item_type, spare_ref, custody_kind, entity_type, entity_id,
      entity_ref, from_holder, to_holder, from_kind, to_kind, trigger_type, decision, transferred_by,
      contract_owner, operational_custody, custody_phase, verification, reason, idempotency_key, decided_by)
-  SELECT b.id, i.id, i.id, b.project_id, b.site_id, b.scope,
+  SELECT b.id, i.id, i.id, b.project_id, coalesce(i.site_id, b.site_id), b.scope, i.item_type, i.spare_ref,
          CASE WHEN b.trigger_type = 'FAC' THEN 'CONTRACT' ELSE 'OPERATIONAL' END,
          i.entity_type, i.entity_id, i.entity_ref,
          b.contract_owner, b.operational_custodian,
@@ -875,10 +1022,73 @@ BEGIN
     version = version + 1, updated_at = now()
   WHERE id = b.id RETURNING * INTO b;
   IF b.trigger_type IN ('PAC', 'HOTO') AND accepted > 0 THEN
-    INSERT INTO public.handover_readiness (batch_id, kind, status, hypercare_start, hypercare_end, updated_by)
-    VALUES (b.id, 'HYPERCARE', 'ACTIVE', eff, eff + (cfg ->> 'hypercare_days')::int, public.app_actor())
-    ON CONFLICT (batch_id, kind) DO NOTHING;
+    UPDATE public.handover_batches SET hypercare_status = coalesce(hypercare_status, 'ACTIVE'),
+      hypercare_start = coalesce(hypercare_start, eff),
+      hypercare_end = coalesce(hypercare_end, eff + coalesce(b.hypercare_days, (cfg ->> 'hypercare_days')::int)),
+      updated_at = now() WHERE id = b.id RETURNING * INTO b;
   END IF;
+  -- One FAC/PAC system, folded from the deleted batch door: PAC starts DLP
+  -- in the warranty_dlp register and moves operational responsibility only;
+  -- FAC transfers the contract, releases retention and stamps fac_date;
+  -- accepted spare lines stamp spare custody. All in this transaction.
+  IF accepted > 0 AND b.trigger_type IN ('PAC', 'HOTO', 'LEGACY_HOTO_BACKFILL') THEN
+    UPDATE public.sites SET operational_status = 'operational',
+      operational_since = coalesce(operational_since, eff), updated_at = now()
+     WHERE id = b.site_id;
+    UPDATE public.handover_batch_items SET operational_transferred_at = now(),
+      operational_custody = 'OM', updated_at = now()
+     WHERE batch_id = b.id AND decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') AND item_kind = 'site';
+  END IF;
+  IF accepted > 0 AND b.trigger_type = 'PAC' THEN
+    INSERT INTO public.register_records
+      (entity_id, register_key, site_id, region_id, is_global, is_current, state,
+       current_level, levels_required, level_round, created_by, approved_by,
+       approved_at, source, data)
+    SELECT gen_random_uuid(), 'warranty_dlp', b.site_id, b.region_id, false, true,
+           'approved', 1, 2, 0, public.app_actor(), public.app_actor(), now(), 'automation',
+           jsonb_build_object('warranty_kind', 'SiteDlp', 'start_basis', 'PAC',
+             'start_date', to_char(eff, 'YYYY-MM-DD'), 'months', b.dlp_months,
+             'end_date', to_char(b.dlp_end, 'YYYY-MM-DD'), 'claim_status', 'None',
+             'handover_batch_id', b.id)
+     WHERE NOT EXISTS (SELECT 1 FROM public.register_records r
+                        WHERE r.register_key = 'warranty_dlp' AND r.is_current
+                          AND r.data ->> 'handover_batch_id' = b.id::text);
+    UPDATE public.handover_batch_items i SET dlp_entity_id = r.entity_id, updated_at = now()
+      FROM public.register_records r
+     WHERE i.batch_id = b.id AND i.decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS')
+       AND r.register_key = 'warranty_dlp' AND r.data ->> 'handover_batch_id' = b.id::text;
+  END IF;
+  IF accepted > 0 AND b.trigger_type = 'FAC' THEN
+    UPDATE public.pmo_contracts c SET om_transferred_at = coalesce(c.om_transferred_at, now()),
+      om_transferred_by = coalesce(c.om_transferred_by, public.app_actor()),
+      updated_at = now(), updated_by = public.app_actor()
+     WHERE c.id IN (SELECT contract_id FROM public.handover_batch_items
+                     WHERE batch_id = b.id AND decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS')
+                       AND contract_id IS NOT NULL);
+    INSERT INTO public.pmo_contract_events (contract_id, event_type, actor_id, detail)
+    SELECT i.contract_id, 'handover_transferred', public.app_actor(),
+           jsonb_build_object('batch_id', b.id, 'batch_item_id', i.id,
+                              'om_signoff_name', i.om_signoff_name, 'om_signoff_date', i.om_signoff_date)
+      FROM public.handover_batch_items i
+     WHERE i.batch_id = b.id AND i.decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS')
+       AND i.contract_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM public.pmo_contract_events e
+                        WHERE e.contract_id = i.contract_id AND e.event_type = 'handover_transferred'
+                          AND e.detail ->> 'batch_item_id' = i.id::text);
+    UPDATE public.handover_batch_items SET
+      contract_transferred_at = CASE WHEN contract_id IS NOT NULL THEN now() ELSE contract_transferred_at END,
+      contract_custody = CASE WHEN contract_id IS NOT NULL THEN 'OM' ELSE contract_custody END,
+      retention_status = CASE WHEN retention_status = 'held' THEN 'released' ELSE retention_status END,
+      retention_released_at = CASE WHEN retention_status = 'held' THEN now() ELSE retention_released_at END,
+      updated_at = now()
+     WHERE batch_id = b.id AND decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS');
+    UPDATE public.register_records SET
+      data = jsonb_set(data, '{fac_date}', to_jsonb(to_char(eff, 'YYYY-MM-DD'))), updated_at = now()
+     WHERE register_key = 'warranty_dlp' AND site_id = b.site_id AND is_current
+       AND state = 'approved' AND coalesce(data ->> 'fac_date', '') = '';
+  END IF;
+  UPDATE public.handover_batch_items SET spare_transferred_at = now(), updated_at = now()
+   WHERE batch_id = b.id AND decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS') AND item_kind = 'spare';
   PERFORM public.log_audit_write('om_handover_batch_finalized', 'handover_batch', b.id::text, NULL,
     jsonb_build_object('status', b.status, 'outcome', b.outcome, 'accepted', accepted,
                        'rejected', rejected, 'custody_moved', moved), btrim(p_reason));
@@ -951,7 +1161,7 @@ BEGIN
     'om_handover_json()', 'admin_save_om_handover(jsonb,text,integer)',
     'handover_batch_create_om(jsonb)', 'handover_batch_list(uuid,uuid)',
     'handover_batch_get_om(uuid)', 'handover_items_add(uuid,jsonb)',
-    'handover_item_decide_om(uuid,text,text,jsonb)',
+    'handover_item_decide_om(uuid,text,text,jsonb,jsonb)',
     'handover_dossier_freeze(uuid,jsonb,text)',
     'handover_readiness_save(uuid,text,jsonb)',
     'handover_batch_finalize(uuid,text,date)', 'om_dlp_alerts_tick()'] LOOP
@@ -969,7 +1179,7 @@ END $$;
 DO $$
 DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['handover_readiness','handover_dlp_alerts'] LOOP
+  FOREACH t IN ARRAY ARRAY['handover_dlp_alerts'] LOOP
     def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
     IF position('''' || t || '''' IN def) = 0 THEN
       IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
@@ -997,111 +1207,13 @@ SELECT 'om_handover_applied', 'setting', 'om.handover',
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_handover_applied');
 
 -- =====================================================================
--- Folded Batch Handover doors into this single 999722 migration:
--- om.batch_handover setting, batch_handover_* / handover_batch_* /
--- handover_item_* / handover_dossier_freeze doors, frozen-dossier
--- guard and grants are preserved below. handover_batches /
--- handover_batch_items / handover_dossiers / custody_transfers are
--- created once by 999721 (#4466); nothing is re-created here.
+-- One handover door only: the folded Batch Handover family
+-- (its second settings key, doors, dispatchers and aliases) is deleted. Its unique behaviour lives in the one om.handover
+-- door above: spare/site lines in handover_items_add, FAC/legacy sign-off
+-- + critical-snag + dossier gates in handover_item_decide_om, and PAC DLP
+-- register / operational transfer / FAC contract + retention release in
+-- handover_batch_finalize. Only the shared columns and guards remain:
 -- =====================================================================
--- 999722_om_pac_dlp_fac_handover (O&M 3/8): Batch Handover over the existing engines only.
--- Mirror: apps/api/prisma/migrations/999722_om_pac_dlp_fac_handover/migration.sql (byte-identical).
---
--- WHAT THIS CHANGES
---   * Setting `om.batch_handover` = {"version":0,"enabled":false,"dlp_months":12,
---     "hypercare_days":30,"readiness_threshold":80}. OFF by default; while off every
---     handover door refuses (fail closed). Changed only through
---     admin_save_batch_handover (System Admin, reason, step-up, If-Match, audited),
---     guarded by settings_guarded_keys and declared in the settings registry.
---   * handover_batches / handover_batch_items: one batch per handover wave with a
---     trigger_kind of PAC, HOTO, FAC or LEGACY. Every item (a site, or a spare part
---     line inside the same batch) carries its OWN independent decision:
---     ACCEPT, ACCEPT_WITH_SNAGS or REJECT, always with a reason for the last two.
---     Rejecting 1 of 5 never touches the other 4 (proven in the test).
---   * handover_dossiers: the frozen evidence pack per item. Links and per-document
---     sha256 hashes are frozen once, a dossier_hash covers the canonical pack, and
---     an immutability trigger refuses every later UPDATE/DELETE. Re-freezing the
---     identical pack is idempotent; a different pack is refused.
---   * PAC accept starts the DLP counter in the existing warranty_dlp register
---     (start_basis PAC, idempotent on the batch item) and transfers OPERATIONAL
---     responsibility only (sites.operational_status/since). It never transfers the
---     contract and never releases retention.
---   * FAC accept requires the O&M sign-off (name + date) and ZERO open critical
---     snags across both CW and TE scopes; only then does it transfer the contract
---     (pmo_contracts.om_transferred_at/by + a pmo_contract_events row), release the
---     retention hold (item retention_status held -> released) and stamp fac_date
---     on the DLP record. HOTO/LEGACY accept transfers operational responsibility
---     and requires a frozen dossier first.
---   * Readiness / Go-No-Go is computed live from the existing snags table (CW+TE),
---     the frozen dossier and the configured threshold; hypercare runs from the
---     acceptance date for the configured days. No parallel engine, register, queue
---     or notification surface: decisions write audit rows (log_audit_write) and one
---     idempotent row in the ONE existing automation_event_outbox
---     (source batch_handover, dedupe_key per item+decision) in the same
---     transaction, so a decision event is never lost while orchestration is off;
---     the existing drain consumes it later.
---   * Spare parts are a line inside the batch (item_kind spare, warehouse_items
---     link, quantity, serial/lot), decided independently like a site; a spare
---     acceptance transfers custody only, never site operational status or DLP.
---
--- GRANTS (complete and disclosed; nothing else is granted by this migration)
---   * pmis_definer: SELECT, INSERT, UPDATE on the three tables; EXECUTE on every
---     function below (owner pmis_definer). pmis_reset_owner: SELECT, DELETE
---     (project data). sham_app/pmis_app: EXECUTE on the doors only, no table
---     grant; ENABLE + FORCE RLS with a definer-only policy (9178/999685 pattern).
--- 999722 verified free on main ea7bfb3e611b and in migration-reservations.md;
--- sorts after 9639 (settings registry) and before the 9997 policy sweep and the
--- 9998 definer patch, so both stay final. Additive and safe to repeat.
-
-SELECT set_config('app.region_ids', '*', true);
-
--- (The union column block above already ran once in this migration;
--- it is not repeated here.)
-
--- ---------------------------------------------------------------- setting
-INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('om.batch_handover',
-        '{"version": 0, "enabled": false, "dlp_months": 12, "hypercare_days": 30, "readiness_threshold": 80}'::jsonb,
-        'Batch Handover (999722): the switch (off by default), DLP months started at PAC, hypercare days after acceptance and the readiness Go threshold. Changed only through admin_save_batch_handover.',
-        now())
-ON CONFLICT (key) DO NOTHING;
-
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_om_batch_handover' AND NOT tgisinternal) THEN
-    CREATE TRIGGER b_settings_om_batch_handover BEFORE INSERT ON public.settings FOR EACH ROW
-      WHEN (NEW.key = 'om.batch_handover') EXECUTE FUNCTION public.settings_guarded_keys();
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_om_batch_handover_update' AND NOT tgisinternal) THEN
-    CREATE TRIGGER b_settings_om_batch_handover_update BEFORE UPDATE ON public.settings FOR EACH ROW
-      WHEN (OLD.key = 'om.batch_handover' OR NEW.key = 'om.batch_handover') EXECUTE FUNCTION public.settings_guarded_keys();
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'b_settings_om_batch_handover_delete' AND NOT tgisinternal) THEN
-    CREATE TRIGGER b_settings_om_batch_handover_delete BEFORE DELETE ON public.settings FOR EACH ROW
-      WHEN (OLD.key = 'om.batch_handover') EXECUTE FUNCTION public.settings_guarded_keys();
-  END IF;
-END $$;
-
-INSERT INTO public.settings_registry
-  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('om.batch_handover', 'om', 'object',
-   '{"version": 0, "enabled": false, "dlp_months": 12, "hypercare_days": 30, "readiness_threshold": 80}'::jsonb,
-   'admin_save_batch_handover', '/admin/settings/registers/batch-handover',
-   'Batch Handover (999722): switch (off by default), DLP months, hypercare days, readiness Go threshold.',
-   'batch handover (999722): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
-   '{"required_keys":["version","enabled","dlp_months","hypercare_days","readiness_threshold"]}'::jsonb,
-   '{"control":"json","section":"om/batch-handover","label_en":"Batch Handover","label_ar":"التسليم بالدفعات","order":119}'::jsonb,
-   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/admin/settings/registers/batch-handover","en":"Batch Handover settings screen","ar":"شاشة إعدادات التسليم بالدفعات"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
-
--- ---------------------------------------------------------------- tables
--- handover_batches: union table created once above in this 999722 migration.
-
--- handover_batch_items: union table created once above in this 999722 migration.
-
--- handover_dossiers: union table created once above in this 999722 migration.
-
 -- Operational responsibility and contract transfer land on the existing rows.
 ALTER TABLE public.sites ADD COLUMN IF NOT EXISTS operational_status text NOT NULL DEFAULT 'not_operational'
   CHECK (operational_status IN ('not_operational', 'operational', 'suspended'));
@@ -1163,780 +1275,6 @@ BEGIN
   END IF;
 END $$;
 
--- ---------------------------------------------------------------- helpers
-CREATE OR REPLACE FUNCTION public.batch_handover_cfg() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb;
-BEGIN
-  SELECT value INTO v FROM public.settings WHERE key = 'om.batch_handover';
-  RETURN jsonb_build_object(
-    'enabled', coalesce((v ->> 'enabled')::boolean, false),
-    'dlp_months', coalesce((v ->> 'dlp_months')::int, 12),
-    'hypercare_days', coalesce((v ->> 'hypercare_days')::int, 30),
-    'readiness_threshold', coalesce((v ->> 'readiness_threshold')::int, 80),
-    'version', coalesce((v ->> 'version')::int, 0));
-END $$;
-
-CREATE OR REPLACE FUNCTION public.batch_handover_require_enabled() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.batch_handover_cfg();
-BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
-    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  IF NOT (cfg ->> 'enabled')::boolean THEN
-    PERFORM public.wf_err('action_forbidden',
-      jsonb_build_object('detail', 'Batch Handover is switched off in Settings.'));
-  END IF;
-  RETURN cfg;
-END $$;
-
--- Readiness from the existing snags (CW and TE together), the frozen dossier
--- and the threshold. Critical open snags always mean NO_GO.
-CREATE OR REPLACE FUNCTION public.handover_item_readiness(p_item public.handover_batch_items)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE
-  cfg jsonb := public.batch_handover_cfg();
-  crit int := 0; crit_cw int := 0; crit_te int := 0; open_all int := 0;
-  has_dossier boolean; score int; reasons jsonb := '[]'::jsonb;
-BEGIN
-  IF p_item.site_id IS NOT NULL THEN
-    SELECT count(*) FILTER (WHERE upper(coalesce(severity, '')) = 'CRITICAL'),
-           count(*) FILTER (WHERE upper(coalesce(severity, '')) = 'CRITICAL' AND scope = 'CW'),
-           count(*) FILTER (WHERE upper(coalesce(severity, '')) = 'CRITICAL' AND scope = 'TE'),
-           count(*)
-      INTO crit, crit_cw, crit_te, open_all
-      FROM public.snags
-     WHERE site_id = p_item.site_id AND status IN ('open', 'fix_uploaded', 'in_review')
-       AND (p_item.discipline = 'ALL' OR scope = p_item.discipline);
-  END IF;
-  SELECT EXISTS (SELECT 1 FROM public.handover_dossiers d WHERE d.batch_item_id = p_item.id)
-    INTO has_dossier;
-  score := greatest(0, 100 - 25 * crit - 10 * greatest(0, open_all - crit)
-                      - CASE WHEN has_dossier THEN 0 ELSE 20 END);
-  IF crit > 0 THEN reasons := reasons || jsonb_build_array('open_critical_snags'); END IF;
-  IF open_all > crit THEN reasons := reasons || jsonb_build_array('open_snags'); END IF;
-  IF NOT has_dossier THEN reasons := reasons || jsonb_build_array('dossier_not_frozen'); END IF;
-  RETURN jsonb_build_object(
-    'score', score,
-    'go_no_go', CASE WHEN crit = 0 AND score >= (cfg ->> 'readiness_threshold')::int
-                     THEN 'GO' ELSE 'NO_GO' END,
-    'threshold', (cfg ->> 'readiness_threshold')::int,
-    'open_snags', open_all, 'critical_snags', crit,
-    'critical_cw', crit_cw, 'critical_te', crit_te,
-    'dossier_frozen', has_dossier, 'reasons', reasons);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.handover_item_json(p_item public.handover_batch_items)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE d public.handover_dossiers%ROWTYPE;
-BEGIN
-  SELECT * INTO d FROM public.handover_dossiers WHERE batch_item_id = p_item.id;
-  RETURN jsonb_build_object(
-    'id', p_item.id, 'batch_id', p_item.batch_id, 'item_kind', p_item.item_kind,
-    'discipline', p_item.discipline, 'operational_custody', p_item.operational_custody,
-    'contract_custody', p_item.contract_custody, 'verification_status', p_item.verification_status,
-    'site_id', p_item.site_id, 'asset_lifecycle_id', p_item.asset_lifecycle_id,
-    'spare_item_id', p_item.spare_item_id,
-    'spare_ref', p_item.spare_ref, 'quantity', p_item.quantity,
-    'contract_id', p_item.contract_id,
-    'decision', p_item.decision, 'decision_reason', p_item.decision_reason,
-    'decided_by', p_item.decided_by, 'decided_at', p_item.decided_at,
-    'om_signoff_name', p_item.om_signoff_name, 'om_signoff_date', p_item.om_signoff_date,
-    'readiness', public.handover_item_readiness(p_item),
-    'operational_transferred_at', p_item.operational_transferred_at,
-    'spare_transferred_at', p_item.spare_transferred_at,
-    'dlp_entity_id', p_item.dlp_entity_id,
-    'contract_transferred_at', p_item.contract_transferred_at,
-    'retention_hold_amount', p_item.retention_hold_amount,
-    'retention_currency', p_item.retention_currency,
-    'retention_status', p_item.retention_status,
-    'retention_released_at', p_item.retention_released_at,
-    'hypercare_start', p_item.hypercare_start, 'hypercare_end', p_item.hypercare_end,
-    'hypercare_active', p_item.hypercare_start IS NOT NULL
-      AND CURRENT_DATE BETWEEN p_item.hypercare_start AND p_item.hypercare_end,
-    'dossier', CASE WHEN d.id IS NULL THEN NULL ELSE jsonb_build_object(
-      'id', d.id, 'links', d.links, 'hashes', d.hashes,
-      'dossier_hash', d.dossier_hash, 'frozen_by', d.frozen_by, 'frozen_at', d.frozen_at) END);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.handover_batch_json(p_batch public.handover_batches)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE items jsonb; total int; decided int; accepted int; rejected int; go int;
-BEGIN
-  SELECT coalesce(jsonb_agg(public.handover_item_json(i) ORDER BY i.created_at, i.id), '[]'::jsonb),
-         count(*), count(i.decision),
-         count(*) FILTER (WHERE i.decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS')),
-         count(*) FILTER (WHERE i.decision = 'REJECT'),
-         count(*) FILTER (WHERE (public.handover_item_readiness(i) ->> 'go_no_go') = 'GO')
-    INTO items, total, decided, accepted, rejected, go
-    FROM public.handover_batch_items i WHERE i.batch_id = p_batch.id;
-  RETURN jsonb_build_object(
-    'id', p_batch.id, 'code', p_batch.code, 'title', p_batch.title,
-    'trigger_kind', p_batch.trigger_kind, 'project_id', p_batch.project_id,
-    'readiness_record_id', p_batch.readiness_record_id,
-    'region_id', p_batch.region_id, 'status', p_batch.status,
-    'hypercare_days', p_batch.hypercare_days, 'dlp_months', p_batch.dlp_months,
-    'created_by', p_batch.created_by, 'created_at', p_batch.created_at,
-    'decided_at', p_batch.decided_at,
-    'counts', jsonb_build_object('total', total, 'decided', decided,
-      'pending', total - decided, 'accepted', accepted, 'rejected', rejected),
-    'go_no_go', CASE WHEN total > 0 AND go = total THEN 'GO' ELSE 'NO_GO' END,
-    'items', items);
-END $$;
-
--- One idempotent Outbox row per occurrence in the ONE existing Outbox.
-CREATE OR REPLACE FUNCTION public.batch_handover_emit(
-  p_event text, p_item public.handover_batch_items, p_extra jsonb DEFAULT '{}'::jsonb)
-RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE
-  subj jsonb := jsonb_build_object(
-    'event_name', 'handover.' || p_event, 'batch_id', p_item.batch_id,
-    'batch_item_id', p_item.id, 'item_kind', p_item.item_kind,
-    'site_id', p_item.site_id, 'decision', p_item.decision) || coalesce(p_extra, '{}'::jsonb);
-  dedupe text := 'batch-handover:' || p_event || ':' || p_item.id::text
-                 || ':' || coalesce(p_extra ->> 'occurrence_key', p_item.decision, 'none');
-BEGIN
-  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
-  VALUES (dedupe, 'batch_handover', 'handover_' || p_event, subj,
-          public.automation_event_subject_key(subj, dedupe))
-  ON CONFLICT (dedupe_key) DO NOTHING;
-END $$;
-
-CREATE OR REPLACE FUNCTION public.batch_handover_actor_can(p_region integer, p_action text)
-RETURNS boolean
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE regs integer[];
-BEGIN
-  IF public.app_actor() IS NULL THEN RETURN false; END IF;
-  IF public.app_actor_is_system_admin() THEN RETURN true; END IF;
-  regs := public.wf_actor_regions('readiness', p_action::"PermissionAction");
-  IF regs IS NULL THEN RETURN true; END IF;
-  IF p_region IS NOT NULL THEN RETURN p_region = ANY (regs); END IF;
-  RETURN cardinality(regs) > 0;
-END $$;
-
--- ---------------------------------------------------------------- settings doors
-CREATE OR REPLACE FUNCTION public.batch_handover_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE s public.settings%ROWTYPE;
-BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
-    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  SELECT * INTO s FROM public.settings WHERE key = 'om.batch_handover';
-  RETURN public.batch_handover_cfg()
-         || jsonb_build_object('updated_at', s.updated_at, 'updated_by', s.updated_by);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.admin_save_batch_handover(
-  p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; v int; errs jsonb := '[]'::jsonb; kk text; before jsonb; after jsonb;
-BEGIN
-  IF NOT public.app_actor_is_system_admin() THEN
-    RAISE EXCEPTION 'batch handover: System Admin only' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM public.calc_require_reason(p_reason);
-  IF NOT public.app_ctx_stepup() THEN PERFORM public.wf_err('step_up_required'); END IF;
-  PERFORM 1 FROM public.settings WHERE key = 'om.batch_handover' FOR UPDATE;
-  cur := public.batch_handover_cfg();
-  v := (cur ->> 'version')::int;
-  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  IF p_config IS NULL OR jsonb_typeof(p_config) <> 'object' THEN
-    PERFORM public.wf_err('validation_failed',
-      jsonb_build_object('errors', public.reg_err_item('/', 'invalid', 'An object.')));
-  END IF;
-  FOR kk IN SELECT jsonb_object_keys(p_config) LOOP
-    IF kk NOT IN ('enabled', 'dlp_months', 'hypercare_days', 'readiness_threshold') THEN
-      errs := errs || public.reg_err_item('/' || kk, 'unknown_key', 'Unknown key.');
-    END IF;
-  END LOOP;
-  IF jsonb_typeof(p_config -> 'enabled') IS DISTINCT FROM 'boolean' THEN
-    errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.');
-  END IF;
-  IF coalesce(p_config ->> 'dlp_months', '') !~ '^[0-9]+$'
-     OR (p_config ->> 'dlp_months')::int NOT BETWEEN 1 AND 120 THEN
-    errs := errs || public.reg_err_item('/dlp_months', 'invalid', '1 to 120 months.');
-  END IF;
-  IF coalesce(p_config ->> 'hypercare_days', '') !~ '^[0-9]+$'
-     OR (p_config ->> 'hypercare_days')::int NOT BETWEEN 0 AND 365 THEN
-    errs := errs || public.reg_err_item('/hypercare_days', 'invalid', '0 to 365 days.');
-  END IF;
-  IF coalesce(p_config ->> 'readiness_threshold', '') !~ '^[0-9]+$'
-     OR (p_config ->> 'readiness_threshold')::int NOT BETWEEN 0 AND 100 THEN
-    errs := errs || public.reg_err_item('/readiness_threshold', 'invalid', '0 to 100.');
-  END IF;
-  IF jsonb_array_length(errs) > 0 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs));
-  END IF;
-  before := cur;
-  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('om.batch_handover',
-          jsonb_build_object('version', v + 1, 'enabled', p_config -> 'enabled',
-            'dlp_months', (p_config ->> 'dlp_months')::int,
-            'hypercare_days', (p_config ->> 'hypercare_days')::int,
-            'readiness_threshold', (p_config ->> 'readiness_threshold')::int),
-          'Batch Handover (999722): the switch (off by default), DLP months started at PAC, hypercare days after acceptance and the readiness Go threshold. Changed only through admin_save_batch_handover.',
-          public.app_actor(), now())
-  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
-    updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
-  after := public.batch_handover_json();
-  PERFORM public.log_audit_write('batch_handover_settings_update', 'setting', 'om.batch_handover',
-    before, after - 'updated_at' - 'updated_by', btrim(p_reason));
-  RETURN after;
-END $$;
-
--- ---------------------------------------------------------------- batch doors
-CREATE OR REPLACE FUNCTION public.handover_batch_create_batch(p_body jsonb) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE b public.handover_batches%ROWTYPE; region int;
-BEGIN
-  PERFORM public.batch_handover_require_enabled();
-  IF coalesce(p_body ->> 'trigger_kind', '') NOT IN ('PAC', 'HOTO', 'FAC', 'LEGACY') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/trigger_kind', 'invalid', 'PAC, HOTO, FAC or LEGACY.')));
-  END IF;
-  IF char_length(btrim(coalesce(p_body ->> 'code', ''))) NOT BETWEEN 1 AND 80
-     OR char_length(btrim(coalesce(p_body ->> 'title', ''))) NOT BETWEEN 1 AND 300 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/code', 'invalid', 'A code and a title are required.')));
-  END IF;
-  region := nullif(p_body ->> 'region_id', '')::int;
-  IF NOT public.batch_handover_actor_can(region, 'create') THEN
-    PERFORM public.wf_err('action_forbidden',
-      jsonb_build_object('detail', 'You may not create a handover batch here.'));
-  END IF;
-  INSERT INTO public.handover_batches
-    (carrier, code, title, trigger_kind, project_id, region_id, readiness_record_id, status, hypercare_days, dlp_months, created_by)
-  VALUES ('batch_handover', btrim(p_body ->> 'code'), btrim(p_body ->> 'title'), p_body ->> 'trigger_kind',
-          nullif(p_body ->> 'project_id', '')::uuid, region,
-          nullif(p_body ->> 'readiness_record_id', '')::uuid, 'open',
-          nullif(p_body ->> 'hypercare_days', '')::int,
-          nullif(p_body ->> 'dlp_months', '')::int, public.app_actor())
-  ON CONFLICT (code) DO NOTHING
-  RETURNING * INTO b;
-  IF b.id IS NULL THEN
-    SELECT * INTO b FROM public.handover_batches WHERE code = btrim(p_body ->> 'code');
-    RETURN public.handover_batch_json(b) || jsonb_build_object('created', false);
-  END IF;
-  PERFORM public.log_audit_write('handover_batch_created', 'handover_batch', b.id::text,
-    NULL, jsonb_build_object('code', b.code, 'trigger_kind', b.trigger_kind),
-    'Batch Handover created');
-  RETURN public.handover_batch_json(b) || jsonb_build_object('created', true);
-END $$;
-
--- Add site and/or spare lines. Duplicates return the existing line, never a copy.
-CREATE OR REPLACE FUNCTION public.handover_batch_add_items(p_batch uuid, p_items jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE b public.handover_batches%ROWTYPE; e jsonb; it public.handover_batch_items%ROWTYPE;
-  out_items jsonb := '[]'::jsonb; site_region int;
-BEGIN
-  PERFORM public.batch_handover_require_enabled();
-  SELECT * INTO b FROM public.handover_batches WHERE id = p_batch FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF b.status IN ('closed', 'cancelled') THEN
-    PERFORM public.wf_err('action_forbidden',
-      jsonb_build_object('detail', 'This handover batch is closed.'));
-  END IF;
-  IF jsonb_typeof(p_items) IS DISTINCT FROM 'array' OR jsonb_array_length(p_items) NOT BETWEEN 1 AND 500 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/items', 'invalid', '1 to 500 items.')));
-  END IF;
-  FOR e IN SELECT value FROM jsonb_array_elements(p_items) LOOP
-    IF coalesce(e ->> 'item_kind', 'site') NOT IN ('site', 'spare') THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-        public.reg_err_item('/items/item_kind', 'invalid', 'site or spare.')));
-    END IF;
-    site_region := b.region_id;
-    IF nullif(e ->> 'site_id', '') IS NOT NULL THEN
-      SELECT region_id INTO site_region FROM public.sites WHERE id = (e ->> 'site_id')::uuid;
-      IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-    END IF;
-    IF NOT public.batch_handover_actor_can(site_region, 'edit') THEN
-      PERFORM public.wf_err('action_forbidden',
-        jsonb_build_object('detail', 'You may not add handover items here.'));
-    END IF;
-    INSERT INTO public.handover_batch_items
-      (batch_id, item_kind, discipline, verification_status, site_id, asset_lifecycle_id, spare_item_id, spare_ref, quantity, contract_id,
-       retention_hold_amount, retention_currency, retention_status, created_by)
-    VALUES (b.id, coalesce(e ->> 'item_kind', 'site'),
-            coalesce(nullif(e ->> 'discipline', ''), 'ALL'),
-            CASE WHEN b.trigger_kind = 'LEGACY' THEN 'LEGACY_UNVERIFIED' ELSE 'VERIFIED' END,
-            nullif(e ->> 'site_id', '')::uuid,
-            nullif(e ->> 'asset_lifecycle_id', '')::uuid,
-            nullif(e ->> 'spare_item_id', '')::uuid,
-            nullif(btrim(coalesce(e ->> 'spare_ref', '')), ''),
-            nullif(e ->> 'quantity', '')::numeric,
-            nullif(e ->> 'contract_id', '')::uuid,
-            coalesce(nullif(e ->> 'retention_hold_amount', '')::numeric, 0),
-            coalesce(nullif(e ->> 'retention_currency', ''), 'LYD'),
-            CASE WHEN coalesce(nullif(e ->> 'retention_hold_amount', '')::numeric, 0) > 0
-                 THEN 'held' ELSE 'none' END,
-            public.app_actor())
-    ON CONFLICT DO NOTHING
-    RETURNING * INTO it;
-    IF it.id IS NULL THEN
-      SELECT * INTO it FROM public.handover_batch_items i
-       WHERE i.batch_id = b.id AND i.item_kind = coalesce(e ->> 'item_kind', 'site')
-         AND ((i.item_kind = 'site' AND i.site_id = nullif(e ->> 'site_id', '')::uuid
-               AND i.discipline = coalesce(nullif(e ->> 'discipline', ''), 'ALL'))
-           OR (i.item_kind = 'spare'
-               AND coalesce(i.spare_item_id::text, '') = coalesce(e ->> 'spare_item_id', '')
-               AND coalesce(i.spare_ref, '') = coalesce(nullif(btrim(coalesce(e ->> 'spare_ref', '')), ''), '')))
-       LIMIT 1;
-    END IF;
-    out_items := out_items || jsonb_build_array(public.handover_item_json(it));
-  END LOOP;
-  UPDATE public.handover_batches SET updated_at = now() WHERE id = b.id;
-  RETURN jsonb_build_object('batch_id', b.id, 'items', out_items);
-END $$;
-
--- Freeze the evidence pack: links + per-document hashes, covered by one hash.
-CREATE OR REPLACE FUNCTION public.handover_dossier_freeze(
-  p_item uuid, p_links jsonb, p_hashes jsonb) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE it public.handover_batch_items%ROWTYPE; d public.handover_dossiers%ROWTYPE;
-  h jsonb; pack_hash text;
-BEGIN
-  PERFORM public.batch_handover_require_enabled();
-  SELECT * INTO it FROM public.handover_batch_items WHERE id = p_item FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF jsonb_typeof(coalesce(p_links, '[]'::jsonb)) IS DISTINCT FROM 'array'
-     OR jsonb_typeof(coalesce(p_hashes, '[]'::jsonb)) IS DISTINCT FROM 'array'
-     OR (jsonb_array_length(coalesce(p_links, '[]'::jsonb)) = 0
-         AND jsonb_array_length(coalesce(p_hashes, '[]'::jsonb)) = 0) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/links', 'invalid', 'At least one link or hash.')));
-  END IF;
-  FOR h IN SELECT value FROM jsonb_array_elements(coalesce(p_hashes, '[]'::jsonb)) LOOP
-    IF coalesce(h ->> 'sha256', '') !~ '^[0-9a-fA-F]{64}$'
-       OR char_length(btrim(coalesce(h ->> 'ref', ''))) = 0 THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-        public.reg_err_item('/hashes', 'invalid', 'Each hash needs a ref and a sha256.')));
-    END IF;
-  END LOOP;
-  pack_hash := encode(sha256(convert_to(
-    jsonb_build_object('links', coalesce(p_links, '[]'::jsonb),
-                       'hashes', coalesce(p_hashes, '[]'::jsonb))::text, 'UTF8')), 'hex');
-  SELECT * INTO d FROM public.handover_dossiers WHERE batch_item_id = it.id;
-  IF FOUND THEN
-    IF d.dossier_hash = pack_hash THEN
-      RETURN public.handover_item_json(it) || jsonb_build_object('created', false);
-    END IF;
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object(
-      'detail', 'The dossier is already frozen with different content.'));
-  END IF;
-  INSERT INTO public.handover_dossiers (batch_id, batch_item_id, site_id, discipline, readiness_record_id, version, links, hashes, manifest, dossier_hash, frozen_by)
-  VALUES (it.batch_id, it.id, it.site_id, it.discipline,
-          (SELECT bb.readiness_record_id FROM public.handover_batches bb WHERE bb.id = it.batch_id), coalesce((SELECT max(version) FROM public.handover_dossiers WHERE batch_id = it.batch_id), 0) + 1, coalesce(p_links, '[]'::jsonb), coalesce(p_hashes, '[]'::jsonb), coalesce(p_links, '[]'::jsonb) || coalesce(p_hashes, '[]'::jsonb),
-          pack_hash, public.app_actor())
-  RETURNING * INTO d;
-  PERFORM public.log_audit_write('handover_dossier_frozen', 'handover_batch_item', it.id::text,
-    NULL, jsonb_build_object('dossier_id', d.id, 'dossier_hash', d.dossier_hash,
-      'links', jsonb_array_length(d.links), 'hashes', jsonb_array_length(d.hashes)),
-    'Handover dossier frozen');
-  PERFORM public.batch_handover_emit('dossier_frozen', it,
-    jsonb_build_object('occurrence_key', d.dossier_hash, 'dossier_id', d.id));
-  RETURN public.handover_item_json(it) || jsonb_build_object('created', true);
-END $$;
-
--- The independent per-item decision and everything it triggers.
-CREATE OR REPLACE FUNCTION public.handover_item_decide_batch(
-  p_item uuid, p_decision text, p_reason text, p_signoff jsonb DEFAULT '{}'::jsonb)
-RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE
-  cfg jsonb; b public.handover_batches%ROWTYPE; it public.handover_batch_items%ROWTYPE;
-  ready jsonb; site_region int; months int; dlp_entity uuid; accept boolean;
-BEGIN
-  cfg := public.batch_handover_require_enabled();
-  IF p_decision NOT IN ('ACCEPT', 'ACCEPT_WITH_SNAGS', 'REJECT') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/decision', 'invalid', 'ACCEPT, ACCEPT_WITH_SNAGS or REJECT.')));
-  END IF;
-  IF p_decision IN ('ACCEPT_WITH_SNAGS', 'REJECT')
-     AND char_length(btrim(coalesce(p_reason, ''))) < 3 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/reason', 'required', 'A reason is required for this decision.')));
-  END IF;
-  SELECT * INTO it FROM public.handover_batch_items WHERE id = p_item FOR UPDATE;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  SELECT * INTO b FROM public.handover_batches WHERE id = it.batch_id FOR UPDATE;
-  IF b.status IN ('closed', 'cancelled') THEN
-    PERFORM public.wf_err('action_forbidden',
-      jsonb_build_object('detail', 'This handover batch is closed.'));
-  END IF;
-  site_region := b.region_id;
-  IF it.site_id IS NOT NULL THEN
-    SELECT region_id INTO site_region FROM public.sites WHERE id = it.site_id;
-  END IF;
-  IF NOT public.batch_handover_actor_can(site_region, 'approve') THEN
-    PERFORM public.wf_err('action_forbidden',
-      jsonb_build_object('detail', 'You may not decide this handover item.'));
-  END IF;
-  -- Idempotent replay: the same decision again changes nothing and emits nothing.
-  IF it.decision IS NOT NULL THEN
-    IF it.decision = p_decision THEN
-      RETURN public.handover_item_json(it) || jsonb_build_object('created', false);
-    END IF;
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object(
-      'detail', 'This item already carries a different decision.'));
-  END IF;
-  ready := public.handover_item_readiness(it);
-  accept := p_decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS');
-  IF accept AND (ready ->> 'critical_snags')::int > 0 THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object(
-      'detail', 'Open critical snags (CW/TE) block acceptance; fix them or REJECT.',
-      'critical_cw', (ready ->> 'critical_cw')::int,
-      'critical_te', (ready ->> 'critical_te')::int));
-  END IF;
-  IF p_decision = 'ACCEPT_WITH_SNAGS' AND (ready ->> 'open_snags')::int = 0 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/decision', 'invalid',
-        'ACCEPT_WITH_SNAGS needs at least one open snag; use ACCEPT.')));
-  END IF;
-  IF accept AND b.trigger_kind IN ('HOTO', 'LEGACY', 'FAC')
-     AND NOT (ready ->> 'dossier_frozen')::boolean THEN
-    PERFORM public.wf_err('action_forbidden', jsonb_build_object(
-      'detail', 'Freeze the handover dossier before accepting.'));
-  END IF;
-  IF accept AND b.trigger_kind = 'LEGACY'
-     AND (char_length(btrim(coalesce(p_signoff ->> 'name', ''))) < 3
-          OR coalesce(p_signoff ->> 'date', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/om_signoff', 'required',
-        'LEGACY stays LEGACY_UNVERIFIED until the signed backfill sign-off.')));
-  END IF;
-  IF accept AND b.trigger_kind = 'FAC' THEN
-    IF char_length(btrim(coalesce(p_signoff ->> 'name', ''))) < 3
-       OR coalesce(p_signoff ->> 'date', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-        public.reg_err_item('/om_signoff', 'required',
-          'FAC needs the O&M sign-off name and date.')));
-    END IF;
-    -- Zero critical is already enforced above for every acceptance; FAC names it.
-  END IF;
-
-  UPDATE public.handover_batch_items SET
-    decision = p_decision,
-    decision_reason = nullif(btrim(coalesce(p_reason, '')), ''),
-    decided_by = public.app_actor(), decided_at = now(),
-    om_signoff_name = CASE WHEN b.trigger_kind IN ('FAC', 'LEGACY') AND accept
-                           THEN btrim(p_signoff ->> 'name') ELSE om_signoff_name END,
-    om_signoff_date = CASE WHEN b.trigger_kind IN ('FAC', 'LEGACY') AND accept
-                           THEN (p_signoff ->> 'date')::date ELSE om_signoff_date END,
-    verification_status = CASE WHEN b.trigger_kind = 'LEGACY' AND accept
-                               THEN 'VERIFIED' ELSE verification_status END,
-    readiness_score = (ready ->> 'score')::int,
-    go_no_go = ready ->> 'go_no_go',
-    hypercare_start = CASE WHEN accept THEN CURRENT_DATE ELSE hypercare_start END,
-    hypercare_end = CASE WHEN accept THEN CURRENT_DATE
-      + coalesce(b.hypercare_days, (cfg ->> 'hypercare_days')::int) ELSE hypercare_end END,
-    updated_at = now()
-  WHERE id = it.id
-  RETURNING * INTO it;
-
-  IF accept AND it.item_kind = 'spare' THEN
-    UPDATE public.handover_batch_items
-       SET spare_transferred_at = now(), updated_at = now()
-     WHERE id = it.id RETURNING * INTO it;
-  ELSIF accept AND it.item_kind = 'site' THEN
-    -- Operational responsibility moves on every site acceptance.
-    UPDATE public.sites
-       SET operational_status = 'operational',
-           operational_since = coalesce(operational_since, CURRENT_DATE),
-           updated_at = now()
-     WHERE id = it.site_id;
-    UPDATE public.handover_batch_items
-       SET operational_transferred_at = now(), operational_custody = 'OM', updated_at = now()
-     WHERE id = it.id RETURNING * INTO it;
-
-    IF b.trigger_kind = 'PAC' THEN
-      -- PAC starts DLP in the existing warranty_dlp register, idempotent on
-      -- this batch item. Contract and retention deliberately do NOT move.
-      months := coalesce(b.dlp_months, (cfg ->> 'dlp_months')::int);
-      SELECT entity_id INTO dlp_entity FROM public.register_records
-       WHERE register_key = 'warranty_dlp' AND is_current AND state <> 'voided'
-         AND data ->> 'handover_batch_item_id' = it.id::text
-       LIMIT 1;
-      IF dlp_entity IS NULL THEN
-        dlp_entity := gen_random_uuid();
-        INSERT INTO public.register_records
-          (entity_id, register_key, site_id, region_id, is_global, is_current, state,
-           current_level, levels_required, level_round, created_by, approved_by,
-           approved_at, source, data)
-        VALUES (dlp_entity, 'warranty_dlp', it.site_id, site_region, false, true,
-                'approved', 1, 2, 0, public.app_actor(), public.app_actor(), now(),
-                'automation',
-                jsonb_build_object(
-                  'warranty_kind', 'SiteDlp', 'start_basis', 'PAC',
-                  'start_date', to_char(CURRENT_DATE, 'YYYY-MM-DD'),
-                  'months', months,
-                  'end_date', to_char(CURRENT_DATE + (months || ' months')::interval, 'YYYY-MM-DD'),
-                  'claim_status', 'None',
-                  'handover_batch_id', b.id, 'handover_batch_item_id', it.id));
-      END IF;
-      UPDATE public.handover_batch_items SET dlp_entity_id = dlp_entity, updated_at = now()
-       WHERE id = it.id RETURNING * INTO it;
-    END IF;
-
-    IF b.trigger_kind = 'FAC' THEN
-      -- FAC only: transfer the contract and open the retention hold.
-      IF it.contract_id IS NOT NULL THEN
-        UPDATE public.pmo_contracts
-           SET om_transferred_at = coalesce(om_transferred_at, now()),
-               om_transferred_by = coalesce(om_transferred_by, public.app_actor()),
-               updated_at = now(), updated_by = public.app_actor()
-         WHERE id = it.contract_id;
-        INSERT INTO public.pmo_contract_events (contract_id, event_type, actor_id, detail)
-        SELECT it.contract_id, 'handover_transferred', public.app_actor(),
-               jsonb_build_object('batch_id', b.id, 'batch_item_id', it.id,
-                                  'om_signoff_name', it.om_signoff_name,
-                                  'om_signoff_date', it.om_signoff_date)
-         WHERE NOT EXISTS (SELECT 1 FROM public.pmo_contract_events e
-                            WHERE e.contract_id = it.contract_id
-                              AND e.event_type = 'handover_transferred'
-                              AND e.detail ->> 'batch_item_id' = it.id::text);
-        UPDATE public.handover_batch_items
-           SET contract_transferred_at = now(), contract_custody = 'OM', updated_at = now()
-         WHERE id = it.id RETURNING * INTO it;
-      END IF;
-      IF it.retention_status = 'held' THEN
-        UPDATE public.handover_batch_items
-           SET retention_status = 'released', retention_released_at = now(), updated_at = now()
-         WHERE id = it.id RETURNING * INTO it;
-      END IF;
-      -- Stamp FAC on the running DLP record of this site, when one exists.
-      UPDATE public.register_records
-         SET data = jsonb_set(data, '{fac_date}', to_jsonb(to_char(CURRENT_DATE, 'YYYY-MM-DD'))),
-             updated_at = now()
-       WHERE register_key = 'warranty_dlp' AND site_id = it.site_id
-         AND is_current AND state = 'approved'
-         AND coalesce(data ->> 'fac_date', '') = '';
-    END IF;
-  END IF;
-
-  -- Batch status follows its items; one rejection never blocks the rest.
-  UPDATE public.handover_batches SET
-    status = CASE WHEN NOT EXISTS (SELECT 1 FROM public.handover_batch_items i
-                                    WHERE i.batch_id = b.id AND i.decision IS NULL)
-                  THEN 'decided' ELSE 'open' END,
-    decided_at = CASE WHEN NOT EXISTS (SELECT 1 FROM public.handover_batch_items i
-                                        WHERE i.batch_id = b.id AND i.decision IS NULL)
-                      THEN now() ELSE decided_at END,
-    updated_at = now()
-  WHERE id = b.id;
-
-  IF accept AND it.site_id IS NOT NULL THEN
-    INSERT INTO public.custody_transfers
-      (site_id, project_id, discipline, item_type, spare_ref, batch_id, item_id, batch_item_id,
-       contract_id, contract_owner, operational_custody, custody_kind, custody_phase,
-       verification, trigger_type, decision, reason, idempotency_key, decided_by, transferred_by)
-    VALUES (it.site_id, b.project_id,
-            CASE WHEN it.discipline IN ('CW','TE','POWER','FIBER','FULL_SITE') THEN it.discipline ELSE 'FULL_SITE' END,
-            CASE WHEN it.item_kind = 'spare' THEN 'SPARE_PART' ELSE 'SITE' END, it.spare_ref,
-            b.id, it.id, it.id, it.contract_id,
-            CASE WHEN b.trigger_kind = 'FAC' THEN 'OM' ELSE 'DELIVERY' END, 'OM',
-            CASE WHEN b.trigger_kind = 'FAC' THEN 'CONTRACT' ELSE 'OPERATIONAL' END,
-            CASE WHEN b.trigger_kind = 'FAC' THEN 'OM' ELSE 'DELIVERY' END,
-            it.verification_status,
-            CASE WHEN b.trigger_kind = 'LEGACY' THEN 'LEGACY_HOTO_BACKFILL' ELSE b.trigger_kind END,
-            p_decision, coalesce(it.decision_reason, 'Batch Handover decision'),
-            'batch-handover:' || it.id::text, public.app_actor(), public.app_actor())
-    ON CONFLICT (idempotency_key) DO NOTHING;
-  END IF;
-  PERFORM public.log_audit_write('handover_item_decided', 'handover_batch_item', it.id::text,
-    NULL, jsonb_build_object('batch_id', b.id, 'trigger_kind', b.trigger_kind,
-      'decision', it.decision, 'reason', it.decision_reason,
-      'readiness_score', it.readiness_score, 'go_no_go', it.go_no_go,
-      'dlp_entity_id', it.dlp_entity_id,
-      'contract_transferred_at', it.contract_transferred_at,
-      'retention_status', it.retention_status),
-    coalesce(it.decision_reason, 'Batch Handover decision'));
-  PERFORM public.batch_handover_emit('item_decided', it,
-    jsonb_build_object('trigger_kind', b.trigger_kind,
-      'retention_status', it.retention_status,
-      'retention_hold_amount', it.retention_hold_amount,
-      'dlp_entity_id', it.dlp_entity_id, 'contract_id', it.contract_id));
-  RETURN public.handover_item_json(it) || jsonb_build_object('created', true);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.handover_batch_get_batch(p_batch uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE b public.handover_batches%ROWTYPE;
-BEGIN
-  PERFORM public.batch_handover_require_enabled();
-  SELECT * INTO b FROM public.handover_batches WHERE id = p_batch;
-  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
-  IF NOT public.batch_handover_actor_can(b.region_id, 'view') THEN
-    PERFORM public.wf_err('action_forbidden',
-      jsonb_build_object('detail', 'You may not view this handover batch.'));
-  END IF;
-  RETURN public.handover_batch_json(b);
-END $$;
-
-CREATE OR REPLACE FUNCTION public.handover_batch_list(p_trigger text DEFAULT NULL)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE out_rows jsonb;
-BEGIN
-  PERFORM public.batch_handover_require_enabled();
-  SELECT coalesce(jsonb_agg(public.handover_batch_json(b) - 'items'
-                            ORDER BY b.created_at DESC), '[]'::jsonb)
-    INTO out_rows
-    FROM public.handover_batches b
-   WHERE (p_trigger IS NULL OR b.trigger_kind = p_trigger)
-     AND public.batch_handover_actor_can(b.region_id, 'view');
-  RETURN jsonb_build_object('items', out_rows);
-END $$;
-
--- Readiness / Go-No-Go / hypercare for one batch, live.
-CREATE OR REPLACE FUNCTION public.handover_batch_readiness(p_batch uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE b public.handover_batches%ROWTYPE; j jsonb;
-BEGIN
-  j := public.handover_batch_get_batch(p_batch);
-  SELECT * INTO b FROM public.handover_batches WHERE id = p_batch;
-  RETURN jsonb_build_object(
-    'batch_id', b.id, 'code', b.code, 'trigger_kind', b.trigger_kind,
-    'status', b.status, 'go_no_go', j ->> 'go_no_go', 'counts', j -> 'counts',
-    'threshold', (public.batch_handover_cfg() ->> 'readiness_threshold')::int,
-    'hypercare_days', coalesce(b.hypercare_days,
-      (public.batch_handover_cfg() ->> 'hypercare_days')::int),
-    'items', (SELECT coalesce(jsonb_agg(jsonb_build_object(
-        'id', i.id, 'item_kind', i.item_kind, 'site_id', i.site_id,
-        'decision', i.decision, 'readiness', public.handover_item_readiness(i),
-        'hypercare_start', i.hypercare_start, 'hypercare_end', i.hypercare_end,
-        'hypercare_active', i.hypercare_start IS NOT NULL
-          AND CURRENT_DATE BETWEEN i.hypercare_start AND i.hypercare_end,
-        'hypercare_days_remaining', CASE WHEN i.hypercare_end IS NULL THEN NULL
-          ELSE greatest(0, i.hypercare_end - CURRENT_DATE) END)
-        ORDER BY i.created_at, i.id), '[]'::jsonb)
-      FROM public.handover_batch_items i WHERE i.batch_id = b.id));
-END $$;
-
-DO $$
-DECLARE f text; r text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY[
-    'batch_handover_cfg()', 'batch_handover_require_enabled()',
-    'handover_item_readiness(public.handover_batch_items)',
-    'handover_item_json(public.handover_batch_items)',
-    'handover_batch_json(public.handover_batches)',
-    'batch_handover_emit(text,public.handover_batch_items,jsonb)',
-    'batch_handover_actor_can(integer,text)', 'handover_dossier_immutable()'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
-  END LOOP;
-  FOREACH f IN ARRAY ARRAY[
-    'batch_handover_json()', 'admin_save_batch_handover(jsonb,text,integer)',
-    'handover_batch_create_batch(jsonb)', 'handover_batch_add_items(uuid,jsonb)',
-    'handover_dossier_freeze(uuid,jsonb,jsonb)',
-    'handover_item_decide_batch(uuid,text,text,jsonb)',
-    'handover_batch_get_batch(uuid)', 'handover_batch_list(text)',
-    'handover_batch_readiness(uuid)'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
-    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
-      END IF;
-    END LOOP;
-  END LOOP;
-END $$;
-
-INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-SELECT 'batch_handover_applied', 'setting', 'om.batch_handover',
-        jsonb_build_object('migration', 999722, 'enabled', false),
-        'Migration 999722: Batch Handover (PAC/HOTO/FAC/LEGACY), independent item decisions, frozen dossiers, PAC DLP + operational only, FAC sign-off + zero critical + contract transfer + retention release, spare lines, idempotent Outbox, readiness/Go-No-Go/hypercare; off by default.'
-WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'batch_handover_applied');
-
--- ---------------------------------------------------------------- union dispatchers
--- One public door name per concern (fold into survivor #4470): create routes
--- by payload vocabulary, get/decide route by the batch carrier. Both door
--- families keep their own setting gate inside their implementation.
-CREATE OR REPLACE FUNCTION public.handover_batch_create(p_payload jsonb) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF p_payload ? 'trigger_type' THEN
-    RETURN public.handover_batch_create_om(p_payload);
-  END IF;
-  RETURN public.handover_batch_create_batch(p_payload);
-END $$;
-CREATE OR REPLACE FUNCTION public.handover_batch_get(p_batch uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE c text;
-BEGIN
-  SELECT carrier INTO c FROM public.handover_batches WHERE id = p_batch;
-  IF c = 'batch_handover' THEN
-    RETURN public.handover_batch_get_batch(p_batch);
-  END IF;
-  RETURN public.handover_batch_get_om(p_batch);
-END $$;
-CREATE OR REPLACE FUNCTION public.handover_item_decide(
-  p_item uuid, p_decision text, p_reason text, p_extra jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE c text;
-BEGIN
-  SELECT b.carrier INTO c FROM public.handover_batch_items i
-    JOIN public.handover_batches b ON b.id = i.batch_id WHERE i.id = p_item;
-  IF c = 'batch_handover' THEN
-    RETURN public.handover_item_decide_batch(p_item, p_decision, p_reason,
-      CASE WHEN jsonb_typeof(coalesce(p_extra, '{}'::jsonb)) = 'object' THEN p_extra ELSE '{}'::jsonb END);
-  END IF;
-  RETURN public.handover_item_decide_om(p_item, p_decision, p_reason,
-    CASE WHEN jsonb_typeof(coalesce(p_extra, '[]'::jsonb)) = 'array' THEN p_extra ELSE '[]'::jsonb END);
-END $$;
-DO $$
-DECLARE f text; r text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY['handover_batch_create(jsonb)', 'handover_batch_get(uuid)',
-                           'handover_item_decide(uuid,text,text,jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
-    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
-      END IF;
-    END LOOP;
-  END LOOP;
-END $$;
-
--- Aliases matching the parallel union naming (same doors, no second engine).
-CREATE OR REPLACE FUNCTION public.batch_handover_create(p_body jsonb) RETURNS jsonb
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $$ SELECT public.handover_batch_create_batch(p_body) $$;
-CREATE OR REPLACE FUNCTION public.batch_handover_get(p_batch uuid) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $$ SELECT public.handover_batch_get_batch(p_batch) $$;
-CREATE OR REPLACE FUNCTION public.batch_handover_item_decide(
-  p_item uuid, p_decision text, p_reason text, p_signoff jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $$ SELECT public.handover_item_decide_batch(p_item, p_decision, p_reason, p_signoff) $$;
-DO $$
-DECLARE f text; r text;
-BEGIN
-  FOREACH f IN ARRAY ARRAY['batch_handover_create(jsonb)', 'batch_handover_get(uuid)',
-                           'batch_handover_item_decide(uuid,text,text,jsonb)'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
-    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
-    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
-      END IF;
-    END LOOP;
-  END LOOP;
-END $$;
 
 -- =====================================================================
 -- Deduplication vs #4466 (999721) + items 15/16/17/33 (2026-12-26):
@@ -1946,16 +1284,17 @@ END $$;
 -- append-only guards. Every one of those definitions is owned once by
 -- #4466 migration 999721, which merges before this carrier, so the
 -- duplicate block is deleted here; this carrier keeps only its own
--- PAC/DLP/FAC/Batch expansion (om.handover + om.batch_handover doors
+-- PAC/DLP/FAC/Batch expansion (the one om.handover door
 -- over the one handover_batches / handover_batch_items /
 -- handover_dossiers / custody_transfers table set). No table, door or
 -- vocabulary of this carrier is lost: no API file of #4481 called the
 -- deleted om.core doors (they live in #4466).
 -- =====================================================================
 
--- Item 33: readiness_record_id columns/indexes were added in the
--- expansion block above; the guard below refuses any link that is not a
--- readiness_handover register record. No parallel readiness table.
+-- Item 33: readiness_record_id is mandatory at create/finalize and the
+-- guard below refuses any link that is not a readiness_handover register
+-- record. No parallel readiness table; checklist/Go-No-Go/hypercare state
+-- lives on the batch row.
 CREATE OR REPLACE FUNCTION public.handover_readiness_link_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN

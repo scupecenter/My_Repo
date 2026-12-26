@@ -10,3 +10,9 @@
 - The four handover/custody tables are created once by 999721 (PR2, merges
   first); 999722 only expands them. Readiness link (item 33), signed BIM/IFC
   dossier entries and the asset lifecycle state machine are wired in the doors.
+- One door, one key (`om.handover`): spare lines ride the same batch; PAC
+  starts DLP in warranty_dlp and moves operational responsibility only; FAC
+  needs O&M sign-off and zero critical snags, then transfers the contract
+  and releases retention. Readiness is the mandatory readiness_handover
+  register record (no parallel table); BIM/IFC files are uploaded and
+  sniffed/hashed on the server before freezing.

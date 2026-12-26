@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { useFinalizeMaterialReconciliation, useMaterialReconciliation, useMaterialsFlow, useSpareAllocations, useTransferSpareCustody } from '@/api/warehouse';
+import { useState } from 'react';
+import { useFinalizeMaterialReconciliation, useMaterialReconciliation, useMaterialsFlow, useSaveSpareSettings, useSpareAllocations, useSpareSettings, useTransferSpareCustody } from '@/api/warehouse';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 const fmtAmount = (n: number, lang: string) => new Intl.NumberFormat(lang === 'ar' ? 'ar-LY' : 'en-US', { maximumFractionDigits: 3 }).format(n);
 
@@ -11,6 +12,9 @@ export function MaterialsFlowTab() {
   const reconciliation = useMaterialReconciliation();
   const transfer = useTransferSpareCustody();
   const finalize = useFinalizeMaterialReconciliation();
+  const spareSettings = useSpareSettings();
+  const saveSpareSettings = useSaveSpareSettings();
+  const [spareReason, setSpareReason] = useState('');
   if (q.isLoading) return <LoadingSkeleton rows={3} />;
   const f = q.data;
   if (!f) return <EmptyState title={t('wh.flow_none')} />;
@@ -53,6 +57,20 @@ export function MaterialsFlowTab() {
       <section className="mt-6 border-t border-line pt-4" data-testid="wh-spare-parts">
         <h3 className="text-sm font-semibold">{t('wh.spare_title')}</h3>
         {!spare.data?.enabled && <p className="text-xs text-mute">{t('wh.spare_off')}</p>}
+        {spareSettings.data && (
+          <div className="my-2 flex flex-wrap items-end gap-2">
+            <label className="text-xs">{t('wh.spare_reason')}
+              <input className="input ms-2" value={spareReason} data-testid="wh-spare-reason"
+                onChange={(e) => setSpareReason(e.target.value)} />
+            </label>
+            <button type="button" className="btn btn-sm" data-testid="wh-spare-toggle"
+              disabled={spareReason.trim().length < 3 || saveSpareSettings.isPending}
+              onClick={() => saveSpareSettings.mutate({ ...spareSettings.data,
+                enabled: !spareSettings.data.enabled, reason: spareReason.trim() })}>
+              {spareSettings.data.enabled ? t('wh.spare_disable') : t('wh.spare_enable')}
+            </button>
+          </div>
+        )}
         {spare.data?.enabled && spare.data.items.length === 0 && <p className="text-sm text-mute">{t('wh.spare_none')}</p>}
         {spare.data?.enabled && spare.data.items.length > 0 && (
           <div className="overflow-x-auto" role="region" aria-label={t('wh.spare_title')} tabIndex={0}>

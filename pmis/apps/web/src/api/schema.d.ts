@@ -4,39 +4,7 @@
  */
 
 export interface paths {
-    "/settings/batch-handover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBatchHandoverSettings"];
-        put: operations["putBatchHandoverSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/handover-batches": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listHandoverBatches"];
-        put?: never;
-        post: operations["createHandoverBatch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/handover-batches/{id}": {
+": {
         parameters: {
             query?: never;
             header?: never;
@@ -52,7 +20,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/handover-batches/{id}/readiness": {
+/readiness": {
         parameters: {
             query?: never;
             header?: never;
@@ -68,7 +36,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/handover-batches/{id}/items": {
+/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -84,7 +52,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/handover-batch-items/{id}/dossier": {
+/dossier": {
         parameters: {
             query?: never;
             header?: never;
@@ -100,7 +68,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/handover-batch-items/{id}/decide": {
+/decide": {
         parameters: {
             query?: never;
             header?: never;

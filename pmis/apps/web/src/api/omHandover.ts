@@ -7,7 +7,8 @@ export type HandoverScope = 'CW' | 'TE';
 export type ItemDecision = 'ACCEPT' | 'ACCEPT_WITH_SNAGS' | 'REJECT';
 
 interface OmHandoverView {
-  enabled: boolean; dlp_alert_days: number[]; hypercare_days: number;
+  enabled: boolean; dlp_alert_days: number[]; dlp_months: number; hypercare_days: number;
+  readiness_threshold: number;
   require_go_no_go: boolean; require_dossier: boolean;
 }
 export interface OmHandoverSettings extends OmHandoverView {
@@ -54,16 +55,19 @@ export interface CreateBatchBody {
   site_id: string; parent_batch_id?: string | null; code: string; title: string;
   trigger_type: HandoverTrigger; scope: HandoverScope;
   contract_owner: string; operational_custodian: string; dlp_months: number;
+  readiness_record_id: string;
 }
 export const useCreateHandoverBatch = () =>
   useBatchMutation<CreateBatchBody>((body) => api.post('/om/handover/batches', { body }));
 export const useAddHandoverItems = (batchId: string) =>
-  useBatchMutation<{ items: { entity_type: string; entity_id: string; entity_ref: string; name: string; scope?: HandoverScope }[] }>(
+  useBatchMutation<{ items: { item_kind?: 'site' | 'spare'; entity_type?: string; entity_id?: string; entity_ref?: string; name?: string; scope?: HandoverScope; spare_ref?: string; quantity?: number; contract_id?: string; retention_hold_amount?: number }[] }>(
     (body) => api.post(`/om/handover/batches/${batchId}/items`, { body }));
-export const decideHandoverItem = (itemId: string, decision: ItemDecision, reason: string, snag_refs: string[] = []) =>
-  api.post<HandoverItem>(`/om/handover/items/${itemId}/decide`, { body: { decision, reason, snag_refs } });
+export const decideHandoverItem = (itemId: string, decision: ItemDecision, reason: string,
+  snag_refs: string[] = [], om_signoff?: { name: string; date: string } | null) =>
+  api.post<HandoverItem>(`/om/handover/items/${itemId}/decide`,
+    { body: { decision, reason, snag_refs, om_signoff: om_signoff ?? null } });
 export const freezeHandoverDossier = (
-  batchId: string, manifest: { label: string; url: string; sha256: string }[], signed_by?: string | null,
+  batchId: string, manifest: { label: string; url: string; sha256?: string; kind?: string; version?: string; signed_by?: string; content_base64?: string }[], signed_by?: string | null,
 ) => api.post(`/om/handover/batches/${batchId}/dossier`, { body: { manifest, signed_by: signed_by ?? null } });
 export const saveHandoverReadiness = (batchId: string, body: Record<string, unknown>) =>
   api.post(`/om/handover/batches/${batchId}/readiness`, { body });

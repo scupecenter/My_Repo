@@ -30,9 +30,10 @@ export function OmHandover() {
   const createBatch = useCreateHandoverBatch();
   const addItems = useAddHandoverItems(selected ?? '');
   const [draft, setDraft] = useState({ site_id: '', code: '', title: '', trigger_type: 'PAC' as HandoverTrigger,
-    scope: 'CW' as HandoverScope, contract_owner: '', operational_custodian: '', dlp_months: 12 });
+    scope: 'CW' as HandoverScope, contract_owner: '', operational_custodian: '', dlp_months: 12, readiness_record_id: '' });
   const [item, setItem] = useState({ entity_type: 'SITE', entity_id: '', entity_ref: '', name: '' });
-  const [dossier, setDossier] = useState({ label: '', url: '', sha256: '', signed_by: '' });
+  const [dossier, setDossier] = useState({ label: '', url: '', sha256: '', signed_by: '', kind: '', version: '', content_base64: '' });
+  const [signoff, setSignoff] = useState({ name: '', date: '' });
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['om-handover'] }); };
   const act = async (fn: () => Promise<unknown>) => {
@@ -43,7 +44,8 @@ export function OmHandover() {
   };
   const decide = (item: HandoverItem, decision: ItemDecision) =>
     act(() => decideHandoverItem(item.id, decision, reason,
-      decision === 'ACCEPT_WITH_SNAGS' ? snags.split(',').map((s) => s.trim()).filter(Boolean) : []));
+      decision === 'ACCEPT_WITH_SNAGS' ? snags.split(',').map((s) => s.trim()).filter(Boolean) : [],
+      signoff.name.trim() && signoff.date ? { name: signoff.name.trim(), date: signoff.date } : null));
 
   if (view.data && !view.data.enabled) {
     return (
@@ -59,7 +61,8 @@ export function OmHandover() {
           disabled={reason.trim().length < 3 || !settings.data || saveSettings.isPending}
           onClick={() => settings.data && void act(() => saveSettings.mutateAsync({
             version: settings.data.version, reason, enabled: true,
-            dlp_alert_days: settings.data.dlp_alert_days, hypercare_days: settings.data.hypercare_days,
+            dlp_alert_days: settings.data.dlp_alert_days, dlp_months: settings.data.dlp_months,
+            hypercare_days: settings.data.hypercare_days, readiness_threshold: settings.data.readiness_threshold,
             require_go_no_go: settings.data.require_go_no_go, require_dossier: settings.data.require_dossier,
           }))}>
           {t('om_handover.enable')}
@@ -90,7 +93,7 @@ export function OmHandover() {
           )}
           <div className="space-y-2 border-t border-line pt-3" data-testid="om-handover-create">
             <h3 className="font-bold">{t('om_handover.create_batch')}</h3>
-            {(['site_id', 'code', 'title', 'contract_owner', 'operational_custodian'] as const).map((k) => (
+            {(['site_id', 'readiness_record_id', 'code', 'title', 'contract_owner', 'operational_custodian'] as const).map((k) => (
               <label key={k} className="block text-sm">
                 {t(`om_handover.${k}`)}
                 <input className="input w-full" value={draft[k]}
@@ -120,7 +123,7 @@ export function OmHandover() {
                 onChange={(e) => setDraft({ ...draft, dlp_months: Number(e.target.value) })} />
             </label>
             <button type="button" className="btn btn-accent" data-testid="om-handover-create-submit"
-              disabled={!draft.site_id.trim() || !draft.code.trim() || !draft.title.trim()
+              disabled={!draft.site_id.trim() || !draft.readiness_record_id.trim() || !draft.code.trim() || !draft.title.trim()
                 || !draft.contract_owner.trim() || !draft.operational_custodian.trim() || createBatch.isPending}
               onClick={() => void act(() => createBatch.mutateAsync(draft))}>
               {t('om_handover.create_batch')}
@@ -131,7 +134,8 @@ export function OmHandover() {
               disabled={reason.trim().length < 3 || saveSettings.isPending}
               onClick={() => void act(() => saveSettings.mutateAsync({
                 version: settings.data.version, reason, enabled: false,
-                dlp_alert_days: settings.data.dlp_alert_days, hypercare_days: settings.data.hypercare_days,
+                dlp_alert_days: settings.data.dlp_alert_days, dlp_months: settings.data.dlp_months,
+            hypercare_days: settings.data.hypercare_days, readiness_threshold: settings.data.readiness_threshold,
                 require_go_no_go: settings.data.require_go_no_go, require_dossier: settings.data.require_dossier,
               }))}>
               {t('om_handover.disable')}
@@ -157,6 +161,16 @@ export function OmHandover() {
             <label className="block text-sm">
               {t('om_handover.reason')}
               <input className="input w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              {t('om_handover.signoff_name')}
+              <input className="input w-full" value={signoff.name}
+                onChange={(e) => setSignoff({ ...signoff, name: e.target.value })} />
+            </label>
+            <label className="block text-sm">
+              {t('om_handover.signoff_date')}
+              <input className="input w-full" type="date" value={signoff.date}
+                onChange={(e) => setSignoff({ ...signoff, date: e.target.value })} />
             </label>
             <label className="block text-sm">
               {t('om_handover.snag_refs')}
@@ -200,7 +214,7 @@ export function OmHandover() {
                   {t('om_handover.entity_type')}
                   <select className="input w-full" value={item.entity_type}
                     onChange={(e) => setItem({ ...item, entity_type: e.target.value })}>
-                    {['SITE', 'ASSET', 'SYSTEM', 'DOCUMENT', 'SERIAL', 'OTHER'].map((x) => (
+                    {['SITE', 'ASSET', 'SYSTEM', 'DOCUMENT', 'SERIAL', 'SPARE_PART', 'OTHER'].map((x) => (
                       <option key={x} value={x}>{x}</option>
                     ))}
                   </select>
@@ -214,7 +228,7 @@ export function OmHandover() {
                 ))}
                 <button type="button" data-testid="om-handover-add-item-submit"
                   disabled={!item.entity_id.trim() || !item.entity_ref.trim() || !item.name.trim() || addItems.isPending}
-                  onClick={() => void act(() => addItems.mutateAsync({ items: [{ ...item, scope: b.scope }] }))}>
+                  onClick={() => void act(() => addItems.mutateAsync({ items: [{ ...item, scope: b.scope, item_kind: item.entity_type === 'SPARE_PART' ? 'spare' : 'site', spare_ref: item.entity_type === 'SPARE_PART' ? item.entity_ref : undefined }] }))}>
                   {t('om_handover.add_item')}
                 </button>
               </div>
@@ -222,17 +236,37 @@ export function OmHandover() {
             {b.status === 'OPEN' && (
               <div className="space-y-2 border-t border-line pt-3" data-testid="om-handover-freeze-dossier">
                 <h3 className="font-bold">{t('om_handover.freeze_dossier')}</h3>
-                {(['label', 'url', 'sha256', 'signed_by'] as const).map((k) => (
+                {(['label', 'url', 'sha256', 'signed_by', 'kind', 'version'] as const).map((k) => (
                   <label key={k} className="block text-sm">
                     {t(`om_handover.dossier_${k}`)}
                     <input className="input w-full" value={dossier[k]}
                       onChange={(e) => setDossier({ ...dossier, [k]: e.target.value })} />
                   </label>
                 ))}
+                <label className="block text-sm">
+                  {t('om_handover.dossier_file')}
+                  <input className="input w-full" type="file" data-testid="om-handover-dossier-file"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const r = new FileReader();
+                      r.onload = () => setDossier((d) => ({ ...d, label: d.label || f.name,
+                        url: d.url || `/docs/${f.name}`,
+                        kind: f.name.toLowerCase().endsWith('.ifc') ? 'BIM_IFC' : d.kind,
+                        content_base64: String(r.result).split(',')[1] ?? '' }));
+                      r.readAsDataURL(f);
+                    }} />
+                </label>
                 <button type="button" data-testid="om-handover-freeze-submit"
-                  disabled={!dossier.label.trim() || !dossier.url.trim() || !/^[0-9a-f]{64}$/.test(dossier.sha256.trim())}
+                  disabled={!dossier.label.trim() || !dossier.url.trim()
+                    || (!dossier.content_base64 && !/^[0-9a-f]{64}$/.test(dossier.sha256.trim()))}
                   onClick={() => void act(() => freezeHandoverDossier(b.id,
-                    [{ label: dossier.label.trim(), url: dossier.url.trim(), sha256: dossier.sha256.trim() }],
+                    [{ label: dossier.label.trim(), url: dossier.url.trim(),
+                       sha256: dossier.sha256.trim() || undefined,
+                       kind: dossier.kind.trim() || undefined,
+                       version: dossier.version.trim() || undefined,
+                       signed_by: dossier.signed_by.trim() || undefined,
+                       content_base64: dossier.content_base64 || undefined }],
                     dossier.signed_by.trim() || null))}>
                   {t('om_handover.freeze_dossier')}
                 </button>

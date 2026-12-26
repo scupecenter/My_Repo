@@ -703,6 +703,28 @@ BEGIN
           before->>'owning_unit',p_to_unit,p_qty,p_trigger,
           btrim(p_reference),btrim(p_reason),public.app_actor())
   RETURNING id INTO transfer_id;
+  -- Unified custody: the same transfer is written to the one
+  -- custody_transfers ledger (999721) when the allocation is site-bound;
+  -- warehouse_spare_transfers stays the quantity history, never a second
+  -- custody truth.
+  IF a.site_id IS NOT NULL AND to_regclass('public.custody_transfers') IS NOT NULL THEN
+    INSERT INTO public.custody_transfers
+      (site_id, project_id, discipline, item_type, spare_ref, contract_id,
+       contract_owner, operational_custody, custody_kind, custody_phase,
+       verification, trigger_type, from_holder, to_holder, from_kind, to_kind,
+       reason, idempotency_key, decided_by, transferred_by)
+    VALUES (a.site_id, a.project_id, a.discipline, 'SPARE_PART',
+            'allocation:' || a.id::text, a.contract_id,
+            CASE WHEN p_trigger = 'FAC' THEN p_to_unit ELSE before ->> 'owning_unit' END,
+            p_to_unit,
+            CASE WHEN p_trigger = 'FAC' THEN 'CONTRACT' ELSE 'OPERATIONAL' END,
+            CASE WHEN p_to_unit = 'OM' THEN 'OM' ELSE 'DELIVERY' END,
+            'VERIFIED', p_trigger, before ->> 'owning_unit', p_to_unit,
+            before ->> 'owning_unit', p_to_unit,
+            btrim(p_reason), 'om-spare-transfer:' || transfer_id::text,
+            public.app_actor(), public.app_actor())
+    ON CONFLICT (idempotency_key) DO NOTHING;
+  END IF;
   PERFORM public.log_audit_write('om_spare_custody_transferred',
     'warehouse_spare_allocation',moved.id::text,before,
     public.om_spare_allocation_json(moved) || jsonb_build_object(

@@ -63,3 +63,10 @@ The asset lifecycle state machine is enforced in the database
 disposed; disposed is terminal, illegal jumps are refused), and
 retirement/disposal is refused while a handover item for the asset is pending
 or accepted with custody not yet transferred.
+
+One door, one settings key (`om.handover`, OFF by default): create requires
+the readiness_handover register record from the screen; BIM/IFC dossier files
+are uploaded and sniffed (ISO-10303-21) and SHA-256 hashed on the server;
+spare lines ride the same batch and custody lands in the one
+`custody_transfers` ledger. FAC/legacy acceptance needs the O&M sign-off,
+zero open critical snags and a frozen dossier.

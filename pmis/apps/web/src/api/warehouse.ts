@@ -154,6 +154,27 @@ type MaterialReconciliation = {
   rows: MaterialReconciliationRow[];
   totals: Record<string, number>;
 };
+export type SpareSettings = {
+  enabled: boolean; require_contract: boolean; require_site: boolean;
+  low_stock_alert: boolean; version: number;
+};
+export const useSpareSettings = () =>
+  useQuery({ queryKey: ['wh-spare-settings'], queryFn: () => api.get<SpareSettings>('/warehouse/spare-parts/settings') });
+export function useSaveSpareSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: SpareSettings & { reason: string }) =>
+      api.put('/warehouse/spare-parts/settings', {
+        version: v.version,
+        body: { enabled: v.enabled, require_contract: v.require_contract,
+          require_site: v.require_site, low_stock_alert: v.low_stock_alert, reason: v.reason },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['wh-spare-settings'] });
+      void qc.invalidateQueries({ queryKey: ['wh-spare-allocations'] });
+    },
+  });
+}
 export const useSpareAllocations = () =>
   useQuery({ queryKey: ['wh-spare-allocations'], queryFn: () => api.get<SpareAllocations>('/warehouse/spare-parts/allocations') });
 export const useMaterialReconciliation = () =>

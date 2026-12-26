@@ -41,7 +41,10 @@ describe('om handover migration text (999722)', () => {
       expect(sql).not.toMatch(new RegExp(`CREATE TABLE[^;]*public\\.${t}\\b`));
     }
     expect(sql).toContain('999722 requires the 999721 (#4466) handover/custody tables');
-    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.handover_readiness/);
+    expect(sql).not.toMatch(/CREATE TABLE IF NOT EXISTS public\.handover_readiness/);
+    expect(sql).not.toContain('om.batch_handover');
+    expect(sql).toContain('VALIDATE CONSTRAINT');
+    expect(sql).toContain("status IN ('OPEN', 'DECIDED', 'CLOSED', 'CANCELLED'");
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.handover_dlp_alerts/);
   });
 });
@@ -52,11 +55,9 @@ describe('om handover dedup + items 15/16/17/33 text (999722)', () => {
     expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.om_handover_batch_create');
     expect(sql).not.toContain('CREATE OR REPLACE VIEW public.om_custody_current');
   });
-  it('one operationId per handover operation across both surfaces (batch vs om)', () => {
-    // Decision: the acceptance batch surface (/handover-batches, carrier
-    // batch_handover) and the O&M surface (/om/handover, carrier om) are two
-    // doors over the one 999722 table set; their operationIds must never
-    // collide, so every om operation carries the Om infix.
+  it('one handover door and one settings key only', () => {
+    expect(sql).not.toContain('admin_save_batch_handover');
+    expect(sql).not.toContain('handover_batch_create_batch');
     const openapi = readFileSync(resolve(__dirname, '../../../contracts/openapi.yaml'), 'utf8');
     const ids = [...openapi.matchAll(/^\s+operationId: (\S+)$/gm)].map((m) => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
@@ -72,9 +73,7 @@ describe('om handover dedup + items 15/16/17/33 text (999722)', () => {
       'asset_lifecycle_state_guard', 'handover_dossier_bim_guard',
       // Wired through the doors, not only declared as columns:
       "nullif(p_payload ->> 'readiness_record_id', '')::uuid",
-      "nullif(p_body ->> 'readiness_record_id', '')::uuid",
       "nullif(item ->> 'asset_lifecycle_id', '')::uuid",
-      "nullif(e ->> 'asset_lifecycle_id', '')::uuid",
       'b.readiness_record_id', 'open custody']) {
       expect(sql).toContain(v);
     }
@@ -113,6 +112,7 @@ describe('om handover rules', () => {
 let app: NestExpressApplication;
 let db: PgClient;
 let site: { id: string; project_id: string };
+let readinessId: string;
 const stamp = Date.now().toString(36);
 
 beforeAll(async () => {
@@ -122,6 +122,11 @@ beforeAll(async () => {
     `SELECT id, project_id FROM sites WHERE project_id IS NOT NULL ORDER BY site_code LIMIT 1`);
   site = r.rows[0];
   expect(site?.id).toBeTruthy();
+  const region = (await db.query(`SELECT region_id FROM sites WHERE id = $1`, [site.id])).rows[0];
+  readinessId = (await db.query(
+    `INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, is_current, version_no, data, approved_at)
+     VALUES (gen_random_uuid(), 'readiness_handover', $1, $2, 'approved', true, 1, '{}'::jsonb, now())
+     RETURNING id`, [site.id, region.region_id])).rows[0].id;
 });
 afterAll(async () => {
   const admin = await makeAdmin(db);
@@ -131,7 +136,7 @@ afterAll(async () => {
   if (cur.body.enabled) {
     await api.call('put', '/settings/om-handover', {
       reason: 'om handover test cleanup', enabled: false,
-      dlp_alert_days: cur.body.dlp_alert_days, hypercare_days: cur.body.hypercare_days,
+      dlp_alert_days: cur.body.dlp_alert_days, dlp_months: cur.body.dlp_months, hypercare_days: cur.body.hypercare_days, readiness_threshold: cur.body.readiness_threshold,
       require_go_no_go: cur.body.require_go_no_go, require_dossier: cur.body.require_dossier,
     }, { 'if-match': `"${cur.body.version}"` });
   }
@@ -147,8 +152,8 @@ describe('om handover doors (999722)', () => {
     expect(view.status).toBe(200);
     const cur = await api.call('get', '/settings/om-handover');
     const put = await api.call('put', '/settings/om-handover', {
-      reason: 'om handover test enable', enabled: true, dlp_alert_days: [60, 30, 7],
-      hypercare_days: 30, require_go_no_go: true, require_dossier: true,
+      reason: 'om handover test enable', enabled: true, dlp_alert_days: [60, 30, 7], dlp_months: 12,
+      hypercare_days: 30, readiness_threshold: 80, require_go_no_go: true, require_dossier: true,
     }, { 'if-match': `"${cur.body.version}"` });
     expect(put.status).toBe(200);
     expect(put.body.enabled).toBe(true);
@@ -159,7 +164,7 @@ describe('om handover doors (999722)', () => {
     const created = await api.call('post', '/om/handover/batches', {
       site_id: site.id, code: `PAC-${stamp}`, title: 'PAC CW handover',
       trigger_type: 'PAC', scope: 'CW', contract_owner: 'Delivery Co',
-      operational_custodian: 'OM Team', dlp_months: 12,
+      operational_custodian: 'OM Team', dlp_months: 12, readiness_record_id: readinessId,
     });
     expect(created.status).toBe(201);
     const batch = created.body;
@@ -252,7 +257,7 @@ describe('om handover doors (999722)', () => {
     const created = await api.call('post', '/om/handover/batches', {
       site_id: site.id, code: `LEG-${stamp}`, title: 'Legacy TE backfill',
       trigger_type: 'LEGACY_HOTO_BACKFILL', scope: 'TE', contract_owner: 'Delivery Co',
-      operational_custodian: 'OM Team', dlp_months: 0,
+      operational_custodian: 'OM Team', dlp_months: 0, readiness_record_id: readinessId,
     });
     expect(created.status).toBe(201);
     expect(created.body.verification_status).toBe('LEGACY_UNVERIFIED');
@@ -261,11 +266,17 @@ describe('om handover doors (999722)', () => {
       items: [{ entity_type: 'ASSET', entity_id: `leg-${stamp}`, entity_ref: 'LEG-1', name: 'Legacy radio', scope: 'TE' }],
     });
     const item = added.body.items[0];
-    await api.call('post', `/om/handover/items/${item.id}/decide`,
+    // Legacy acceptance without sign-off/dossier is refused (safe legacy).
+    const noSignoff = await api.call('post', `/om/handover/items/${item.id}/decide`,
       { decision: 'ACCEPT', reason: 'legacy asset verified on site' });
+    expect(noSignoff.status).toBeGreaterThanOrEqual(400);
     await api.call('post', `/om/handover/batches/${batch.id}/dossier`, {
       manifest: [{ label: 'Legacy list', url: '/docs/legacy.pdf', sha256: 'c'.repeat(64) }],
     });
+    const decided = await api.call('post', `/om/handover/items/${item.id}/decide`,
+      { decision: 'ACCEPT', reason: 'legacy asset verified on site',
+        om_signoff: { name: 'OM Lead', date: '2026-12-26' } });
+    expect(decided.status).toBe(200);
     const unsigned = await api.call('post', `/om/handover/batches/${batch.id}/finalize`,
       { reason: 'unsigned legacy finalize' });
     expect(unsigned.status).toBeGreaterThanOrEqual(400);
@@ -342,12 +353,24 @@ describe('om handover doors (999722)', () => {
     const badHeader = await api.call('post', `/om/handover/batches/${batch.id}/dossier`,
       { manifest: [{ ...bim, header_hex: '255044462d312e37' }], signed_by: 'Customer Rep' });
     expect(badHeader.status).toBeGreaterThanOrEqual(400);
-    const dossier = await api.call('post', `/om/handover/batches/${batch.id}/dossier`,
-      { manifest: [bim], signed_by: 'Customer Rep' });
+    // Server-side BIM upload: bytes are sniffed and hashed by the server;
+    // a wrong client hash is refused.
+    const ifc = Buffer.from('ISO-10303-21;\nHEADER;\nFILE_SCHEMA((\'IFC4\'));\nENDSEC;');
+    const badHash = await api.call('post', `/om/handover/batches/${batch.id}/dossier`, {
+      manifest: [{ label: 'Tower BIM model', url: '/docs/tower.ifc', kind: 'BIM_IFC',
+        version: 'v3', sha256: 'f'.repeat(64), content_base64: ifc.toString('base64') }],
+      signed_by: 'Customer Rep' });
+    expect(badHash.status).toBeGreaterThanOrEqual(400);
+    const dossier = await api.call('post', `/om/handover/batches/${batch.id}/dossier`, {
+      manifest: [{ label: 'Tower BIM model', url: '/docs/tower.ifc', kind: 'BIM_IFC',
+        version: 'v3', content_base64: ifc.toString('base64') }],
+      signed_by: 'Customer Rep' });
     expect(dossier.status).toBe(200);
     expect(dossier.body.readiness_record_id).toBe(readiness.id);
     expect(dossier.body.manifest[0]).toMatchObject(
       { kind: 'BIM_IFC', version: 'v3', signed_by: 'Customer Rep' });
+    expect(dossier.body.manifest[0].sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(dossier.body.manifest[0].header_hex).toMatch(/^49534f2d31303330332d3231/);
 
     // After rejection the custody is settled and retirement is legal.
     const item = added.body.items[0];

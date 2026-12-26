@@ -5075,7 +5075,7 @@ model DocumentEngineAudit {
 // names the creating door family. Custody ledger model lives with 999721.
 model HandoverBatch {
   id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  carrier               String    @default("om_handover") // om_handover | batch_handover | om_core
+  carrier               String    @default("om_handover") // om_handover | om_core
   code                  String?   @unique
   title                 String?
   trigger_kind          String? // PAC | HOTO | FAC | LEGACY
@@ -5089,7 +5089,17 @@ model HandoverBatch {
   outcome               String?
   verification_status   String    @default("VERIFIED") // VERIFIED | LEGACY_UNVERIFIED
   parent_batch_id       String?   @db.Uuid
-  readiness_record_id   String?   @db.Uuid // item 33: readiness_handover register record
+  readiness_record_id   String?   @db.Uuid // item 33: mandatory readiness_handover register record
+  readiness_checklist   Json      @default("[]") @db.JsonB
+  readiness_score_pct   Decimal?  @db.Decimal(5, 2)
+  go_no_go_decision     String? // GO | CONDITIONAL_GO | NO_GO
+  go_no_go_reason       String?
+  go_no_go_by           String?   @db.Uuid
+  go_no_go_at           DateTime? @db.Timestamptz(6)
+  hypercare_status      String? // DRAFT | ACTIVE | EXITED
+  hypercare_start       DateTime? @db.Date
+  hypercare_end         DateTime? @db.Date
+  hypercare_exit_criteria String?
   contract_owner        String?
   operational_custodian String?
   pac_date              DateTime? @db.Date
@@ -5114,7 +5124,6 @@ model HandoverBatch {
   updated_at            DateTime  @default(now()) @db.Timestamptz(6)
   items                 HandoverBatchItem[]
   dossiers              HandoverDossier[]
-  readiness             HandoverReadiness[]
   dlp_alerts            HandoverDlpAlert[]
 
   @@index([project_id, status])
@@ -5204,30 +5213,6 @@ model HandoverDossier {
 
   @@index([batch_id, version])
   @@map("handover_dossiers")
-}
-
-model HandoverReadiness {
-  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  batch_id        String    @db.Uuid
-  kind            String // OPERATIONAL_READINESS | GO_NO_GO | HYPERCARE
-  status          String    @default("DRAFT")
-  checklist       Json      @default("[]") @db.JsonB
-  score_pct       Decimal?  @db.Decimal(5, 2)
-  decision        String? // GO | CONDITIONAL_GO | NO_GO
-  decision_reason String?
-  hypercare_start DateTime? @db.Date
-  hypercare_end   DateTime? @db.Date
-  exit_criteria   String?
-  decided_by      String?   @db.Uuid
-  decided_at      DateTime? @db.Timestamptz(6)
-  version         Int       @default(1)
-  updated_by      String?   @db.Uuid
-  created_at      DateTime  @default(now()) @db.Timestamptz(6)
-  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
-  batch           HandoverBatch @relation(fields: [batch_id], references: [id], onDelete: Restrict)
-
-  @@unique([batch_id, kind])
-  @@map("handover_readiness")
 }
 
 model HandoverDlpAlert {
