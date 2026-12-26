@@ -17,7 +17,7 @@ pmis/apps/api/test/users.test.ts:generic-api-key:183
 pmis/apps/api/test/users.test.ts:generic-api-key:186
 pmis/apps/api/test/ai-foundation.test.ts:generic-api-key:108
 pmis/apps/api/test/excel-security.test.ts:generic-api-key:285
-pmis/apps/api/test/external-integrations.test.ts:generic-api-key:20
+pmis/apps/api/test/external-integrations.test.ts:generic-api-key:52
 pmis/apps/api/test/inbound-extensions.test.ts:generic-api-key:19
 pmis/apps/api/test/inbound-files.test.ts:generic-api-key:20
 pmis/apps/api/test/sales-readiness.test.ts:generic-api-key:157
