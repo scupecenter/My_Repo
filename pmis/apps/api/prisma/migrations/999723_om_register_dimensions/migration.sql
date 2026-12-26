@@ -33,11 +33,10 @@
 -- sites.project_id, plus project_register_links), so a stored
 -- project_id column would be a second, driftable copy of that
 -- derivation. No gap was proven that the derivation cannot answer.
--- Parallel custody/governance surfaces: om_custody_transfers and
--- om_governance_decisions are removed from the custody surface list;
--- custody_transfers (999721/999722) is the one custody ledger and
--- steering_* the one governance door, so neither parallel table is
--- scoped, created or kept alive here.
+-- Parallel custody/governance surfaces are removed from the custody
+-- surface list: custody_transfers (999721/999722) is the one custody
+-- ledger and steering_* the one governance door, so no parallel table
+-- is scoped, created or kept alive here.
 --
 -- Additive and safe to repeat. Tables that do not exist yet, or that have no row-level security of their own
 -- (a restrictive policy alone would deny every read), are skipped by om_apply_custody_scope() and reported in
@@ -642,27 +641,12 @@ BEGIN
                      surface.tbl || '_owning_unit_idx', surface.tbl);
     END IF;
 
-    -- A restrictive policy can only narrow. A surface table with no row security of its own (door-only
-    -- audit/rules tables, reference config) is NEVER skipped: RLS is enabled and a permissive baseline
-    -- is added so existing grants/doors keep working exactly as before, while the restrictive custody
-    -- policy below narrows every present and future read path once custody is enforced. The baseline
-    -- grants nothing by itself: table grants still decide who may reach the table at all.
-    IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                    WHERE n.nspname = 'public' AND c.relname = surface.tbl AND c.relrowsecurity) THEN
-      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
-      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-                       AND tablename = surface.tbl AND policyname = 'om_custody_baseline') THEN
-        EXECUTE format('CREATE POLICY om_custody_baseline ON public.%I FOR ALL TO %s
-                          USING (true) WITH CHECK (true)', surface.tbl, roles);
-      END IF;
-    END IF;
-
     expr := CASE surface.link_kind
       WHEN 'unit' THEN 'public.om_custody_visible(owning_unit)'
       WHEN 'unit_read' THEN 'public.om_custody_visible(owning_unit)'
       WHEN 'entity' THEN 'public.om_custody_visible_entity(entity_id)'
       WHEN 'source_text' THEN 'public.om_custody_visible_entity_text(source_id)'
-      WHEN 'record' THEN 'public.om_custody_visible_record(record_id)'
+      WHEN 'record' THEN 'public.om_custody_visible_entity_text(record_id::text)'
       WHEN 'entity_text' THEN 'public.om_custody_visible_entity_text(entity_id)'
       WHEN 'subject' THEN 'public.om_custody_visible_subject(subject)'
       WHEN 'connect_thread' THEN 'public.om_custody_visible_connect_thread(thread_id)'
@@ -681,6 +665,23 @@ BEGIN
                                             WHEN 'subject' THEN 'subject' END) THEN
       skipped := skipped || (surface.tbl || ':no_link_column');
       CONTINUE;
+    END IF;
+
+    -- A restrictive policy can only narrow. A surface table with no row security of its own (door-only
+    -- audit/rules tables, reference config) is NEVER skipped: RLS is enabled and a permissive baseline
+    -- scoped by the same custody expression is added (never an unconditional readable policy), so
+    -- existing grants/doors keep working exactly as before while custody is off (the expression is
+    -- then true) and every read/write narrows with the restrictive policy once custody is enforced.
+    -- The baseline grants nothing by itself: table grants still decide who may reach the table at all.
+    IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public' AND c.relname = surface.tbl AND c.relrowsecurity) THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', surface.tbl);
+      IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                       AND tablename = surface.tbl AND policyname = 'om_custody_baseline') THEN
+        EXECUTE format('CREATE POLICY om_custody_baseline ON public.%I FOR ALL TO %s
+                          USING (public.app_is_seeding() OR %s)
+                          WITH CHECK (public.app_is_seeding() OR %s)', surface.tbl, roles, expr, expr);
+      END IF;
     END IF;
 
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', surface.tbl);

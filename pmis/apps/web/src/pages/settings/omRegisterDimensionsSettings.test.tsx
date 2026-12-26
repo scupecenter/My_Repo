@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { OmRegisterDimensionsSettings, parseCodes, parseJsonObject, validUserUnits } from './OmRegisterDimensionsSettings';
+import { OmRegisterDimensionsCard, parseCodes, parseJsonObject, validUserUnits } from './RegistryKeyCards';
 
 const saveMutate = vi.fn();
 const items = [
@@ -48,7 +48,7 @@ describe('Settings, register dimensions & custody (999723)', () => {
   });
 
   it('shows both keys, custody off by default, and saves an edited catalogue through the registry door', () => {
-    render(<OmRegisterDimensionsSettings />);
+    render(<OmRegisterDimensionsCard />);
     expect(screen.getByTestId('om-dimensions-owning-units')).toHaveValue('delivery, om');
     expect(screen.getByTestId('om-custody-enabled')).not.toBeChecked();
     expect(screen.getByTestId('om-custody-mode')).toHaveTextContent('omDimensions.custody_mode_off');
@@ -67,7 +67,7 @@ describe('Settings, register dimensions & custody (999723)', () => {
   });
 
   it('enabling custody with enforce warns enforced mode and saves through the same door', () => {
-    render(<OmRegisterDimensionsSettings />);
+    render(<OmRegisterDimensionsCard />);
     fireEvent.click(screen.getByTestId('om-custody-enabled'));
     expect(screen.getByTestId('om-custody-mode')).toHaveTextContent('omDimensions.custody_mode_enforced');
     fireEvent.click(screen.getByTestId('om-custody-save'));

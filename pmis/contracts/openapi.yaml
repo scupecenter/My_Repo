@@ -89164,6 +89164,10 @@ components:
         supersedes_id: { type: [string, 'null'], format: uuid }
         is_current: { type: boolean, description: 'The approved version that is in force.' }
         historical_direct_approved: { type: boolean, description: '0.15.11: approved directly by the historical Master import (a register sheet of the file, `historical_load.approve_directly`), an admin override with no L2 step. Shown as the "Admin override" badge; cleared if the record leaves the approved state.' }
+        owning_unit: { type: [string, 'null'], description: '999723 shared dimension: the custody unit that owns this record (om.register_dimensions catalogue); null = shared/unassigned. List filter: owning_unit.' }
+        work_type: { type: [string, 'null'], description: '999723 shared dimension: construction/corrective/preventive/emergency/inspection/work_order. List filter: work_type.' }
+        cost_class: { type: [string, 'null'], description: '999723 shared dimension: capex/opex only. List filter: cost_class.' }
+        parent_work_order_id: { type: [string, 'null'], format: uuid, description: '999723 work-order hierarchy: entity_id of the parent work order. List filter: parent_work_order_id.' }
         recurrence_of:
           type: object
           description: '0.15.6021. The previous occurrence of a recurring record (the record the schedule job opened this one after). Absent when empty or not visible to the caller.'

@@ -76,7 +76,6 @@ import { Lists } from './Lists';
 import StateKindColours from './StateKindColours'; // 0.15.99996 (own line)
 import { RegisterColumns } from './RegisterColumns';
 import { CustomRegisters } from './CustomRegisters';
-import { OmRegisterDimensionsSettings } from './OmRegisterDimensionsSettings';
 import { IntakeForms } from './IntakeForms';
 import { HistoricalWaiver } from './HistoricalWaiver';
 import { SequenceSettings } from './SequenceSettings';
@@ -227,7 +226,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
+import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, OmRegisterDimensionsCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -740,7 +739,7 @@ export function SettingsRoutes() {
           <Route path="columns" element={<RegisterColumns />} />
           <Route path="site-hub" element={<SiteHubRegistersSettings />} />
           <Route path="custom" element={<CustomRegisters />} />
-          <Route path="dimensions" element={<OmRegisterDimensionsSettings />} />
+          <Route path="dimensions" element={<OmRegisterDimensionsCard />} />
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
           <Route path="state-colours" element={<StateKindColours />} />
