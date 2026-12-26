@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAttachProgramProject, useCreateProgram, useDetachProgramProject, usePrograms, type Program } from '@/api/programs';
 import { PageHeader } from '@/components/PageHeader';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 
 /**
@@ -21,6 +22,9 @@ export function Programs() {
   const detach = useDetachProgramProject();
   const [form, setForm] = useState({ portfolio_id: '', code: '', name_ar: '', name_en: '', reason: '' });
   const [projectId, setProjectId] = useState<Record<string, string>>({});
+  const dirty = Object.values(form).some((v) => v.trim() !== '')
+    || Object.values(projectId).some((v) => v.trim() !== '');
+  useUnsavedGuard({ scope: 'pages', dirty, label: L('Programs', 'البرامج') });
   if (q.isLoading) return <LoadingSkeleton testid="programs-loading" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="programs-error" />;
   const items: Program[] = q.data.programmes;

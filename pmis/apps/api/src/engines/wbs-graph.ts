@@ -7,7 +7,7 @@
  * only shapes WBS nodes/dependencies into graph nodes/edges.
  * Merge order: #4028 before this carrier.
  */
-import { analyseGraph, graphImpact, type DependencyType, type GraphEdge, type GraphNode } from "../engines/graph";
+import { analyseGraph, graphImpact, type DependencyType, type GraphEdge, type GraphNode } from "./graph";
 
 export interface WbsGraphNode { id: string; code: string; duration_days: number }
 export interface WbsGraphEdge { id?: string; from_node_id: string; to_node_id: string; kind: string; lag_days: number }

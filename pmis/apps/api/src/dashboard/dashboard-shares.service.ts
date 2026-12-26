@@ -7,9 +7,8 @@ import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
+import { ReportSnapshotPort } from '../common/report-snapshot.port';
 import { DbService } from '../db/db.service';
-import { ReportAdvancedService } from '../reports/report-advanced.service';
-import { ReportsService } from '../reports/reports.service';
 import { SecurityLocksService } from '../security/security-locks.service';
 import { DashboardService } from './dashboard.service';
 import { scrubShareSnapshotObject } from './share-snapshot';
@@ -64,14 +63,14 @@ const settingsBody = z
   .strict();
 const killBody = z.object({ on: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 
-export const shareTokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
+const shareTokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 
 /** Passcode storage: scrypt with a per-link salt, `scrypt$<salt b64>$<digest b64>`; never the passcode itself. */
-export function hashSharePasscode(passcode: string): string {
+function hashSharePasscode(passcode: string): string {
   const salt = randomBytes(16);
   return `scrypt$${salt.toString('base64')}$${scryptSync(passcode, salt, 32).toString('base64')}`;
 }
-export function verifySharePasscode(passcode: string, stored: string | null | undefined): boolean {
+function verifySharePasscode(passcode: string, stored: string | null | undefined): boolean {
   if (!stored) return false;
   const parts = stored.split('$');
   if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
@@ -85,7 +84,7 @@ export function verifySharePasscode(passcode: string, stored: string | null | un
 }
 
 /** Partially masked IP for audit: IPv4 keeps three octets, IPv6 keeps two groups. */
-export function maskShareIp(ip: string | undefined): string {
+function maskShareIp(ip: string | undefined): string {
   const v = (ip ?? '').replace(/^::ffff:/, '');
   if (/^\d+\.\d+\.\d+\.\d+$/.test(v)) return v.replace(/\.\d+$/, '.0');
   if (v.includes(':')) return `${v.split(':').slice(0, 2).join(':')}::`;
@@ -109,8 +108,7 @@ export class DashboardSharesService {
     private readonly db: DbService,
     private readonly locks: SecurityLocksService,
     private readonly dashboard: DashboardService,
-    private readonly reports: ReportsService,
-    private readonly packs: ReportAdvancedService,
+    private readonly reports: ReportSnapshotPort,
   ) {}
 
   private async door(sql: Prisma.Sql): Promise<Json> {
@@ -199,7 +197,7 @@ export class DashboardSharesService {
         rawSnapshot = await this.reports.run(auth, key, b.report_params ?? {});
       } else {
         if (!b.target_id) throw problems.notFound();
-        rawSnapshot = await this.packs.runPack(auth, b.target_id);
+        rawSnapshot = await this.reports.runPack(auth, b.target_id);
       }
       snapshot = scrubShareSnapshotObject(rawSnapshot, { allowContacts, allowPrices });
       snapshotAsOf = new Date().toISOString();
