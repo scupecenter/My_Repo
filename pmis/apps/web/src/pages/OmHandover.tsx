@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  decideHandoverItem, finalizeHandoverBatch, saveHandoverReadiness,
-  useHandoverBatch, useHandoverBatches, useOmHandoverView,
-  type HandoverItem, type ItemDecision,
+  decideHandoverItem, finalizeHandoverBatch, freezeHandoverDossier, saveHandoverReadiness,
+  useAddHandoverItems, useCreateHandoverBatch, useHandoverBatch, useHandoverBatches,
+  useOmHandoverSettings, useOmHandoverView, useSaveOmHandoverSettings,
+  type HandoverItem, type HandoverScope, type HandoverTrigger, type ItemDecision,
 } from '@/api/omHandover';
 
 /**
@@ -24,6 +25,14 @@ export function OmHandover() {
   const [reason, setReason] = useState('');
   const [snags, setSnags] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const settings = useOmHandoverSettings();
+  const saveSettings = useSaveOmHandoverSettings();
+  const createBatch = useCreateHandoverBatch();
+  const addItems = useAddHandoverItems(selected ?? '');
+  const [draft, setDraft] = useState({ site_id: '', code: '', title: '', trigger_type: 'PAC' as HandoverTrigger,
+    scope: 'CW' as HandoverScope, contract_owner: '', operational_custodian: '', dlp_months: 12 });
+  const [item, setItem] = useState({ entity_type: 'SITE', entity_id: '', entity_ref: '', name: '' });
+  const [dossier, setDossier] = useState({ label: '', url: '', sha256: '', signed_by: '' });
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['om-handover'] }); };
   const act = async (fn: () => Promise<unknown>) => {
@@ -38,9 +47,23 @@ export function OmHandover() {
 
   if (view.data && !view.data.enabled) {
     return (
-      <div className="card mx-auto mt-10 w-[min(560px,94vw)] space-y-2 p-5" data-testid="om-handover-off">
+      <div className="card mx-auto mt-10 w-[min(560px,94vw)] space-y-3 p-5" data-testid="om-handover-off">
         <h1 className="text-lg font-bold">{t('om_handover.title')}</h1>
         <p className="text-sm text-mute">{t('om_handover.off')}</p>
+        {error && <p className="text-sm" role="alert">{error}</p>}
+        <label className="block text-sm">
+          {t('om_handover.reason')}
+          <input className="input w-full" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn-accent" data-testid="om-handover-enable"
+          disabled={reason.trim().length < 3 || !settings.data || saveSettings.isPending}
+          onClick={() => settings.data && void act(() => saveSettings.mutateAsync({
+            version: settings.data.version, reason, enabled: true,
+            dlp_alert_days: settings.data.dlp_alert_days, hypercare_days: settings.data.hypercare_days,
+            require_go_no_go: settings.data.require_go_no_go, require_dossier: settings.data.require_dossier,
+          }))}>
+          {t('om_handover.enable')}
+        </button>
       </div>
     );
   }
@@ -64,6 +87,55 @@ export function OmHandover() {
           ))}
           {batches.data && batches.data.items.length === 0 && (
             <p className="text-sm text-mute">{t('om_handover.empty')}</p>
+          )}
+          <div className="space-y-2 border-t border-line pt-3" data-testid="om-handover-create">
+            <h3 className="font-bold">{t('om_handover.create_batch')}</h3>
+            {(['site_id', 'code', 'title', 'contract_owner', 'operational_custodian'] as const).map((k) => (
+              <label key={k} className="block text-sm">
+                {t(`om_handover.${k}`)}
+                <input className="input w-full" value={draft[k]}
+                  onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+              </label>
+            ))}
+            <label className="block text-sm">
+              {t('om_handover.trigger_type')}
+              <select className="input w-full" value={draft.trigger_type}
+                onChange={(e) => setDraft({ ...draft, trigger_type: e.target.value as HandoverTrigger })}>
+                {(['PAC', 'HOTO', 'FAC', 'LEGACY_HOTO_BACKFILL'] as HandoverTrigger[]).map((x) => (
+                  <option key={x} value={x}>{x}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              {t('om_handover.scope')}
+              <select className="input w-full" value={draft.scope}
+                onChange={(e) => setDraft({ ...draft, scope: e.target.value as HandoverScope })}>
+                <option value="CW">CW</option>
+                <option value="TE">TE</option>
+              </select>
+            </label>
+            <label className="block text-sm">
+              {t('om_handover.dlp_months')}
+              <input className="input w-full" type="number" min={0} max={120} value={draft.dlp_months}
+                onChange={(e) => setDraft({ ...draft, dlp_months: Number(e.target.value) })} />
+            </label>
+            <button type="button" className="btn btn-accent" data-testid="om-handover-create-submit"
+              disabled={!draft.site_id.trim() || !draft.code.trim() || !draft.title.trim()
+                || !draft.contract_owner.trim() || !draft.operational_custodian.trim() || createBatch.isPending}
+              onClick={() => void act(() => createBatch.mutateAsync(draft))}>
+              {t('om_handover.create_batch')}
+            </button>
+          </div>
+          {settings.data?.enabled && (
+            <button type="button" data-testid="om-handover-disable"
+              disabled={reason.trim().length < 3 || saveSettings.isPending}
+              onClick={() => void act(() => saveSettings.mutateAsync({
+                version: settings.data.version, reason, enabled: false,
+                dlp_alert_days: settings.data.dlp_alert_days, hypercare_days: settings.data.hypercare_days,
+                require_go_no_go: settings.data.require_go_no_go, require_dossier: settings.data.require_dossier,
+              }))}>
+              {t('om_handover.disable')}
+            </button>
           )}
         </div>
         {b && (
@@ -121,6 +193,51 @@ export function OmHandover() {
               <p>{t('om_handover.custody')}: {(b.custody_transfers ?? []).map((c) =>
                 `${c.custody_kind} ${c.entity_ref}: ${c.from_holder} → ${c.to_holder}`).join(', ') || '—'}</p>
             </div>
+            {b.status === 'OPEN' && (
+              <div className="space-y-2 border-t border-line pt-3" data-testid="om-handover-add-item">
+                <h3 className="font-bold">{t('om_handover.add_item')}</h3>
+                <label className="block text-sm">
+                  {t('om_handover.entity_type')}
+                  <select className="input w-full" value={item.entity_type}
+                    onChange={(e) => setItem({ ...item, entity_type: e.target.value })}>
+                    {['SITE', 'ASSET', 'SYSTEM', 'DOCUMENT', 'SERIAL', 'OTHER'].map((x) => (
+                      <option key={x} value={x}>{x}</option>
+                    ))}
+                  </select>
+                </label>
+                {(['entity_id', 'entity_ref', 'name'] as const).map((k) => (
+                  <label key={k} className="block text-sm">
+                    {t(`om_handover.${k}`)}
+                    <input className="input w-full" value={item[k]}
+                      onChange={(e) => setItem({ ...item, [k]: e.target.value })} />
+                  </label>
+                ))}
+                <button type="button" data-testid="om-handover-add-item-submit"
+                  disabled={!item.entity_id.trim() || !item.entity_ref.trim() || !item.name.trim() || addItems.isPending}
+                  onClick={() => void act(() => addItems.mutateAsync({ items: [{ ...item, scope: b.scope }] }))}>
+                  {t('om_handover.add_item')}
+                </button>
+              </div>
+            )}
+            {b.status === 'OPEN' && (
+              <div className="space-y-2 border-t border-line pt-3" data-testid="om-handover-freeze-dossier">
+                <h3 className="font-bold">{t('om_handover.freeze_dossier')}</h3>
+                {(['label', 'url', 'sha256', 'signed_by'] as const).map((k) => (
+                  <label key={k} className="block text-sm">
+                    {t(`om_handover.dossier_${k}`)}
+                    <input className="input w-full" value={dossier[k]}
+                      onChange={(e) => setDossier({ ...dossier, [k]: e.target.value })} />
+                  </label>
+                ))}
+                <button type="button" data-testid="om-handover-freeze-submit"
+                  disabled={!dossier.label.trim() || !dossier.url.trim() || !/^[0-9a-f]{64}$/.test(dossier.sha256.trim())}
+                  onClick={() => void act(() => freezeHandoverDossier(b.id,
+                    [{ label: dossier.label.trim(), url: dossier.url.trim(), sha256: dossier.sha256.trim() }],
+                    dossier.signed_by.trim() || null))}>
+                  {t('om_handover.freeze_dossier')}
+                </button>
+              </div>
+            )}
             {b.status === 'OPEN' && (
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={reason.trim().length < 3}

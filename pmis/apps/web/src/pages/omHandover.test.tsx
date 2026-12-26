@@ -15,6 +15,16 @@ describe('om handover web (999722)', () => {
       expect(api).toContain(p);
     }
   });
+  it('wires create, add-item, freeze-dossier and settings activation in the page', () => {
+    for (const hook of ['useCreateHandoverBatch', 'useAddHandoverItems', 'freezeHandoverDossier',
+      'useOmHandoverSettings', 'useSaveOmHandoverSettings']) {
+      expect(page).toContain(hook);
+    }
+    for (const id of ['om-handover-create', 'om-handover-add-item', 'om-handover-freeze-dossier',
+      'om-handover-enable']) {
+      expect(page).toContain(id);
+    }
+  });
   it('shows independent decisions, custody and the legacy flag', () => {
     for (const v of ['ACCEPT_WITH_SNAGS', 'REJECT', 'LEGACY_UNVERIFIED', 'custody_transfers']) {
       expect(page).toContain(v);

@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS public.warehouse_spare_allocations (
   consumed_qty   numeric(14,3) NOT NULL DEFAULT 0 CHECK (consumed_qty >= 0),
   returned_qty   numeric(14,3) NOT NULL DEFAULT 0 CHECK (returned_qty >= 0),
   damaged_qty    numeric(14,3) NOT NULL DEFAULT 0 CHECK (damaged_qty >= 0),
+  transferred_qty numeric(14,3) NOT NULL DEFAULT 0 CHECK (transferred_qty >= 0),
   status         text NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
   version        integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_by     uuid,
@@ -148,6 +149,8 @@ CREATE TABLE IF NOT EXISTS public.warehouse_spare_allocations (
   CONSTRAINT warehouse_spare_allocations_quantities_check
     CHECK (reserved_qty + consumed_qty + damaged_qty + transferred_qty <= allocated_qty + returned_qty)
 );
+ALTER TABLE public.warehouse_spare_allocations
+  ADD COLUMN IF NOT EXISTS transferred_qty numeric(14,3) NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS warehouse_spare_allocations_active_key
   ON public.warehouse_spare_allocations
      (item_id, coalesce(contract_id::text,''), coalesce(site_id::text,''),

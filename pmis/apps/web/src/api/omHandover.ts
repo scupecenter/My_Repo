@@ -2,15 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
 /** O&M/ALM PR3 (999722): PAC/DLP/FAC batch handover; off by default, doors decide. */
-type HandoverTrigger = 'PAC' | 'HOTO' | 'FAC' | 'LEGACY_HOTO_BACKFILL';
-type HandoverScope = 'CW' | 'TE';
+export type HandoverTrigger = 'PAC' | 'HOTO' | 'FAC' | 'LEGACY_HOTO_BACKFILL';
+export type HandoverScope = 'CW' | 'TE';
 export type ItemDecision = 'ACCEPT' | 'ACCEPT_WITH_SNAGS' | 'REJECT';
 
 interface OmHandoverView {
   enabled: boolean; dlp_alert_days: number[]; hypercare_days: number;
   require_go_no_go: boolean; require_dossier: boolean;
 }
-interface OmHandoverSettings extends OmHandoverView {
+export interface OmHandoverSettings extends OmHandoverView {
   version: number; updated_at: string | null;
   updated_by: { id: string; display_name: string } | null;
 }
@@ -50,28 +50,28 @@ function useBatchMutation<TBody>(fn: (body: TBody) => Promise<unknown>) {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['om-handover'] }); },
   });
 }
-interface CreateBatchBody {
+export interface CreateBatchBody {
   site_id: string; parent_batch_id?: string | null; code: string; title: string;
   trigger_type: HandoverTrigger; scope: HandoverScope;
   contract_owner: string; operational_custodian: string; dlp_months: number;
 }
-const useCreateHandoverBatch = () =>
+export const useCreateHandoverBatch = () =>
   useBatchMutation<CreateBatchBody>((body) => api.post('/om/handover/batches', { body }));
-const useAddHandoverItems = (batchId: string) =>
+export const useAddHandoverItems = (batchId: string) =>
   useBatchMutation<{ items: { entity_type: string; entity_id: string; entity_ref: string; name: string; scope?: HandoverScope }[] }>(
     (body) => api.post(`/om/handover/batches/${batchId}/items`, { body }));
 export const decideHandoverItem = (itemId: string, decision: ItemDecision, reason: string, snag_refs: string[] = []) =>
   api.post<HandoverItem>(`/om/handover/items/${itemId}/decide`, { body: { decision, reason, snag_refs } });
-const freezeHandoverDossier = (
+export const freezeHandoverDossier = (
   batchId: string, manifest: { label: string; url: string; sha256: string }[], signed_by?: string | null,
 ) => api.post(`/om/handover/batches/${batchId}/dossier`, { body: { manifest, signed_by: signed_by ?? null } });
 export const saveHandoverReadiness = (batchId: string, body: Record<string, unknown>) =>
   api.post(`/om/handover/batches/${batchId}/readiness`, { body });
 export const finalizeHandoverBatch = (batchId: string, reason: string, effective_date?: string | null) =>
   api.post<HandoverBatch>(`/om/handover/batches/${batchId}/finalize`, { body: { reason, effective_date: effective_date ?? null } });
-const useOmHandoverSettings = () =>
+export const useOmHandoverSettings = () =>
   useQuery({ queryKey: ['settings', 'om-handover'], queryFn: () => api.get<OmHandoverSettings>('/settings/om-handover') });
-const useSaveOmHandoverSettings = () => {
+export const useSaveOmHandoverSettings = () => {
   const qc = useQueryClient();
   return useMutation<OmHandoverSettings, ApiError, { version: number; reason: string } & OmHandoverView>({
     mutationFn: ({ version, ...body }) => api.put('/settings/om-handover', { body, version }),
