@@ -90,7 +90,7 @@ export async function verifyWithProvider(
 /**
  * The production external signer: the admin-entered endpoint is resolved once through the
  * platform SSRF guard and the request connects only to those validated public addresses
- * (resolveWebhookUrl + requestPinnedHttpsBody from integrations/outbound.service, injected
+ * (resolveWebhookUrl + requestPinnedHttpsBody from integrations/pinned-https, injected
  * here so this module stays pure). Redirects are never followed, a private/metadata address
  * is refused before any secret is sent, and a provider that cannot answer fails closed.
  */
