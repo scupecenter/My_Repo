@@ -26,6 +26,17 @@ import { aiCostSnapshot, aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCalle
  * the caller's regions where the record carries one. An ai_read scope alone
  * never opens a record whose module the caller cannot use; the record simply
  * does not exist for them (404 / absent from lists and counts).
+ *
+ * Item 38 (conditional, inside #4416): expanding this reader to O&M
+ * entities (handover_batches, custody_transfers, om tickets/NOC events,
+ * asset_lifecycle) happens only after the O&M carriers merge those tables
+ * to main. Until then no O&M kind is declared here, deliberately: a kind
+ * pointing at a table that does not exist on main would be fake surface.
+ * When O&M lands, each new kind follows this same shape exactly: one
+ * ai_read scope, the caller's own module permission and region/contractor
+ * scope on top, masked fields omitted, citations and mandatory HITL
+ * unchanged, with negative isolation tests (Delivery vs O&M, contractor
+ * A vs B) proving a row outside the caller's scope reads as absent.
  */
 
 export const AI_RECORD_KINDS = ["register-record", "task", "document", "company", "warehouse-item"] as const;
