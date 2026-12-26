@@ -1,6 +1,6 @@
-# Telecom Site Delivery Workspace
+# Asset Lifecycle Management (ALM) Platform
 
-An Asset Lifecycle Management (ALM) platform for telecom delivery, combining PMO governance, PMIS delivery, Site Hub, and operations and maintenance across the full telecom asset lifecycle in one product: a Steering Committee above the PMO decides only above its delegation, the portfolio (PMO) layer governs strategy, investment, capacity, benefits and portfolio decisions, and the execution (PMIS) layer delivers projects and sites from acquisition and design through construction, integration, acceptance, and handover. The product is projects only, with no mandatory programme layer; a portfolio may contain projects. The PMO governs and reads the same execution data; it is not a separate product and does not replace project execution.
+An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
 
 ## Overview
 
@@ -12,7 +12,9 @@ Every task in the system moves through a multi-level review-and-approval workflo
 
 - **Steering Committee** — separate, above the PMO; decides only above its delegation.
 - **Portfolio layer (PMO)** — portfolio governance, demand and funding decisions, prioritization and rebalancing, capacity, stage gates, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
-- **Execution layer (PMIS)** — projects, Plan and Tasks, Site Hub (with Dismantle as a submenu perspective on the same source, never a second register), sites, workflow approvals, documents, quality, acceptance, and handover.
+- **Programs (optional)** — an optional grouping above projects and below the Portfolio; a project may also sit directly under the Portfolio.
+- **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
+- **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
 - **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
 
 ## Domain
@@ -69,7 +71,7 @@ The system models the standard telecom site-delivery pipeline:
 - **Login screen settings**: one or two columns, an information panel, up to six background images, an overlay, a frozen notice that blocks nobody, a preview (desktop, phone, light, dark, English, Arabic) and a reset. Plan `pmis/docs/plans/2026-11-29-login-screen.md`.
 - **Operations**: installer and update scripts, automated database and file backups, and a tested disaster-recovery procedure.
 - **Comment threads**: reply under a comment (one level) and attach a comment to one field of a task or register record. Switch and reply-notice rule in Settings > Alerts > Comment threads (default on, EN/AR). Plan `pmis/docs/plans/2026-11-29-comment-threads.md`.
-- **Spreadsheet editing on the Site Master grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
+- **Spreadsheet editing on the sites grid**: copy a range of cells, paste from Excel and fill down; every cell saves through the one-cell edit with its validation. Switch in Settings > Screens > Tables (default on) and per screen in the Layout panel (EN/AR). Plan `pmis/docs/plans/2026-11-29-range-edit.md`.
 - **System health page**: a read-only overview for System Admins in Settings > Data (health answer, mail queue, last run of each job, last deployment, open alerts). Plan `pmis/docs/plans/2026-11-29-system-health.md`.
 - **Training mode banner**: a switch in Settings > Data that shows a Training mode banner on every screen (EN/AR). It changes nothing else. Plan `pmis/docs/plans/2026-11-29-training-mode.md`.
 - **Inbox triage**: Done and Later buttons, grouping by record or kind, a bulk bar and keys (D, L, U, X, J, K) on the Inbox; J, K and X also work on Approvals and My Work rows; the keys, what Later snoozes to and the default grouping are set in Settings > Screens > Interface (EN/AR). Done is mark as read, Later is the existing snooze. Plan `pmis/docs/plans/2026-11-29-inbox-triage.md`.
@@ -82,6 +84,8 @@ Derived from the running system:
 
 | Area | What it covers |
 |---|---|
+| Portfolio, Programs & PMO | Portfolio governance, optional Programs, and PMO oversight |
+| Delivery & O&M | Project delivery (PMIS) and operations & maintenance (O&M) |
 | Sites | The site register: one record per site with its full task pipeline, streams, and status |
 | Registers | Acquisition, RF design, procurement, utility coordination, permits & HSE, quality & snags, incidents, issues, risks, meetings, lessons learned, dismantle, as-built, readiness & handover, change control, invoices, financial advances, contractors, warehouse, fleet & assignments |
 | Documents & Library | Typed document slots on tasks, sites, regions, and records; blank forms; generated documents; archive |

@@ -6,7 +6,6 @@ The system lives in `pmis/`. The binding rules are in this file and [`pmis/docs/
 
 - Work on a branch and open a pull request to `main`. Keep it small and focused.
 - **Contract first.** An endpoint, a field or an error code is added to `pmis/contracts/openapi.yaml` before the code that uses it. Add a line to the Versions list and set the version at the top of the file.
-- Use the term **Site Master** only.
 - Test data is synthetic. Never commit a secret, a real person's data or a real server address.
 
 ## What every pull request carries
