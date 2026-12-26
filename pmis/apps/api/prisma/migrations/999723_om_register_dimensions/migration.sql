@@ -27,6 +27,18 @@
 -- (no person, via 'job' with a job name, as in 9432), and to the seed/migration path. A row with no owning
 -- unit is shared and stays visible: unassigned is not another unit's custody.
 --
+-- Item 35 (2026-12-26): register_records.project_id is NOT added. The
+-- project of a register record is already derived in exactly one way
+-- (registers.service oneProjectScope/projectReach: site_id ->
+-- sites.project_id, plus project_register_links), so a stored
+-- project_id column would be a second, driftable copy of that
+-- derivation. No gap was proven that the derivation cannot answer.
+-- Parallel custody/governance surfaces: om_custody_transfers and
+-- om_governance_decisions are removed from the custody surface list;
+-- custody_transfers (999721/999722) is the one custody ledger and
+-- steering_* the one governance door, so neither parallel table is
+-- scoped, created or kept alive here.
+--
 -- Additive and safe to repeat. Tables that do not exist yet, or that have no row-level security of their own
 -- (a restrictive policy alone would deny every read), are skipped by om_apply_custody_scope() and reported in
 -- its result; re-running that one function after such a table gains its own policies applies the custody rule.
@@ -542,9 +554,7 @@ BEGIN
       ('ai_ask',        'ask_messages',              'ask_thread'),
       ('ai_ask',        'ai_cited_records',          'record'),
       ('ai_ask',        'ai_saved_answers',          'unit'),
-      ('om',             'om_governance_decisions',      'unit'),
       ('om',             'custody_transfers',            'unit'),
-      ('om',             'om_custody_transfers',         'unit'),
       ('om',             'handover_batches',             'unit'),
       ('om',             'handover_batch_items',         'unit'),
       ('om',             'handover_items',               'unit'),
