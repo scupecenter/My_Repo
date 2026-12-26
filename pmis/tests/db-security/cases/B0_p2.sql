@@ -71,7 +71,7 @@ SELECT delay_period_decide(gen_random_uuid(), 'approve', NULL, NULL);
 -- @actor ALICE
 -- @region 1
 -- @expect error P0001 not_found
-SELECT delay_period_propose(gen_random_uuid(), cal_today() - 3, cal_today(), 'gecol', NULL, 'a reason', 'evidence');
+SELECT delay_period_propose(gen_random_uuid(), cal_today() - 3, cal_today(), 'grid_power', NULL, 'a reason', 'evidence');
 -- @end
 
 -- @case P2-09

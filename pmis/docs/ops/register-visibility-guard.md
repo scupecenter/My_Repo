@@ -24,7 +24,7 @@ The list of differences for review (step 2) is the output of the script. Methods
     views/saved-views.service.ts:310 checkDraftTarget (register_records)
 
   none: 13
-    contractors/contractors.service.ts:61 gecolHlcCounts (register_records)
+    contractors/contractors.service.ts:61 gridPowerOpticalFiberCounts (register_records)
     custom-registers/custom-registers.service.ts:95 read (register_records)
     dashboard/dashboard-extras.service.ts:336 kpiValuesForJob (register_records)
     dashboard/dashboard-extras.service.ts:358 counterSources (register_records)

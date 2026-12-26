@@ -25,7 +25,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 |---|---|---|---|
 | Q1 | B (L) | Two paths: an admin-only legacy Master import, and Workspace-issued templates with `_tpl`. Check the structure, preview the diff, and record the source, hash and result. Never write `_tpl` into the original without a saved copy. | The legacy import is **not built**: `tools/master-import/` holds only `mapping.csv`. Build the admin import path (P3). |
 | Q2 | B (M) | D-1 starts at MS4 when RFI applies and at MS1 when RFI is N/A. D-1 is not measured for Hot or Cold Swap. A missing date is a data gap, never today. | `sla_resolve_start`/`sla_task_date` (0017/0018/0042) send an N/A MS4 back to its predecessors, not to MS1, and nothing depends on the scenario (no `hot_swap` logic in any migration, verified). Add the MS1 fallback and the Swap exclusion (P1). |
-| Q3 | B (M) | Hot and Cold Swap make RFI N/A by scenario. A conflict with the AA:AD flags blocks scope approval until it is reviewed. The Master formula is shown only in the comparison. | `calc_refresh_site` sets `rfi := cw OR gecol OR hlc` (flags only, verified). Add the scenario rule, a conflict check and a comparison-only Master value (P1). |
+| Q3 | B (M) | Hot and Cold Swap make RFI N/A by scenario. A conflict with the AA:AD flags blocks scope approval until it is reviewed. The Master formula is shown only in the comparison. | `calc_refresh_site` sets `rfi := cw OR grid_power OR optical_fiber` (flags only, verified). Add the scenario rule, a conflict check and a comparison-only Master value (P1). |
 | Q4 | C | Enter the official national calendar before go-live. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
 | Q4 | C | Enter the official national calendar first. Do not invent dates. Unannounced holidays stay pending. Until the calendar is complete, a banner says only weekends are excluded. | Built: 2026–2027 is seeded with religious dates marked tentative, and there is a banner while next year is empty. **Needs the approved calendar.** Follow-up D4b: should tentative dates count in SLA? Today they do (`cal_holiday_count` ignores `tentative`). |
 | Q5 | A | The STA/ST report sits on B5, MOS proof on B8 and B9, and one upload may cover both. | Built in 0038 (`B4` doc on task B5, `B9` doc on B8 and B9). B4 has no survey document seeded; the owner names none. |
@@ -58,7 +58,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
 | Q116 | C | Variant A only as a provisional choice. Show working previews of A and B (RTL, narrow screens, dark mode) before deciding. | Only variant A is built (`Pipeline.tsx`). **Owner picks after the previews.** Building the B preview is in P2. |
 | Q117 | B (M) | System Admin, Team Leads and PM share views through `views.share` (delegable). Shares stay within the creator's scope and never reveal hidden columns. Ownership moves when the creator leaves. | Saved views exist only in the browser (`SavedViews.tsx`, localStorage). Add server-side views and the grant (P10). |
 | Q135 | C | Keep 0/1 as an inherited value marked "Pending SLA Confirmation", excluded from scoring until PM and the Optical Fiber owner approve values. | **Needs the C-3 target and limit.** Add a `pending_confirmation` flag on the rule (P1, S). |
-| Q136 | B (S) | Keep the installation date for now. Afterwards C-4 ends at `hlc.in_service_date` under a new rule-set version. | `sla_rules_end_ref_chk` allows only two end refs. Add `hlc.in_service_date` to the check and to `sla_task_close` (P1). The switch date is in C. |
+| Q136 | B (S) | Keep the installation date for now. Afterwards C-4 ends at `optical_fiber.in_service_date` under a new rule-set version. | `sla_rules_end_ref_chk` allows only two end refs. Add `optical_fiber.in_service_date` to the check and to `sla_task_close` (P1). The switch date is in C. |
 | Q137 | A | Started clocks keep their start. A correction is possible with permission, a reason and an audit. | As built (admin override edits dates). |
 | Q138 | A | Save a draft before C1/C3 opens. Submit is refused with its reasons. Early works go through an approved exemption. Do not force a CW PR where CW is N/A. | As built (409 at submit, draft kept). An N/A predecessor counts as done. |
 | Q139 | B (S) | Do a one-time assisted migration of the legacy Optical Fiber requests into Procurement drafts, linked, previewed and de-duplicated, without inventing an approver or a date. | Today they are read-only legacy fields. Add the migration function (P4c). |
@@ -168,7 +168,7 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - `scope_scenario_conflicts(site)`: Swap with any of AA:AD = Yes → a conflict that blocks scope approval (Q3).
   - `calc_refresh_site`: `rfi` honours the scenario rule. It keeps a `master_rfi` value only for the comparison.
   - `sla_resolve_start`: D1 uses `MS4`, or `MS1` when MS4 is N/A, and has no clock under a Swap rule.
-  - `sla_rules_end_ref_chk` and `sla_task_close` accept `hlc.in_service_date` (Q136). The switch itself is a new rule set published once the Master is retired (C).
+  - `sla_rules_end_ref_chk` and `sla_task_close` accept `optical_fiber.in_service_date` (Q136). The switch itself is a new rule set published once the Master is retired (C).
   - Q14: table `sla_master_columns` (45 rows: Master SLA column → task code + optional flag condition; B-10a/B-10b → B10 by AA/AB).
   - Q13: field `layout_submitted_date` on B6. A second B-6 rule start `B6.layout_submitted` (version 2 of the SLA set). The comparison tags the old AR→AR metric `inherited`.
   - Q9: table `site_gate_events` (site, gate, opened/closed, date, cause), written by `calc_gate_watch`. ADR `docs/adr/0015-gate-date-conditions.md`, plus rules.md §2.2 updated by the domain analyst.
@@ -236,9 +236,9 @@ Where the table says "verified", the behaviour was checked in the migration or s
   - One-time `hlc_legacy_to_drafts(p_dry_run)` (Q139).
   - `no_approved_hlc_pr` becomes blocking when installation or in-service dates are present, with an override exception (Q148).
   - Optical Fiber record ↔ PR link table (many), and C3 closes when all PRs required for the approved scope are approved (Q150).
-  - Grid Power order warnings configurable in a setting `gecol.order_warnings` (Q151).
-  - Files: the 0042 functions (`reg_warnings`, the task-source triggers), `Register.tsx`, `hlcProcurement.test.tsx`.
-- **Tests:** `hlc-procurement.test.ts`, `dismantle.test.ts` extended; `tests/db-security/cases/105_procurement_gap.sql`.
+  - Grid Power order warnings configurable in a setting `grid_power.order_warnings` (Q151).
+  - Files: the 0042 functions (`reg_warnings`, the task-source triggers), `Register.tsx`, `opticalFiberProcurement.test.tsx`.
+- **Tests:** `optical_fiber-procurement.test.ts`, `dismantle.test.ts` extended; `tests/db-security/cases/105_procurement_gap.sql`.
 - **Depends on:** P4b for the Grid Power contract check. The Q151 order is in C.
 
 ### P5: Register framework: lists, field types, Meetings (migration 0055)

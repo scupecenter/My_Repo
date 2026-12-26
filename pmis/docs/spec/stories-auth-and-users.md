@@ -21,7 +21,7 @@ As an Company employee, I sign in with my company M365 account and link my 4-dig
 - **Given** a token from a tenant other than the Company Entra tenant
   **When** it reaches the API
   **Then** it is refused and the refusal is written to the System Log.
-- **Given** an external party (vendor, contractor, GECOL, HLC or supplier)
+- **Given** an external party (vendor, contractor, Grid Power, Optical Fiber or supplier)
   **When** a staff member records data for that party
   **Then** the external party is stored as the `responsible_party` of the task, not as a user. External parties never get an account.
 

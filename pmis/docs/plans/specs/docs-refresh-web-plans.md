@@ -11,5 +11,5 @@ Comments and docs only. No code path, string shown to a user, header, key, migra
 
 ## Left as is on purpose
 
-- Product identifiers: the `Africa/Tripoli` time zone value, register keys (`gecol`, `hlc`), the `X-PMIS-Live` header, `PMIS_*` environment names, the bundled outline file `lib/libya.ts`, the `outside_libya` i18n key and map texts, and synthetic mock names. Renaming them changes behavior or data and needs its own PR.
+- Product identifiers: the `Africa/Tripoli` time zone value, register keys (`grid_power`, `optical_fiber`), the `X-PMIS-Live` header, `PMIS_*` environment names, the bundled outline file `lib/libya.ts`, the `outside_libya` i18n key and map texts, and synthetic mock names. Renaming them changes behavior or data and needs its own PR.
 - Historical plan files that quote real register names and counts as source facts.

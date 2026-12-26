@@ -16,9 +16,9 @@ const streams = [
 ];
 const ops = {
   procurement: { available: true, open_total: 12, materials: { available: true, receive_pct: 64 } },
-  gecol_hlc: {
-    gecol: { available: true, in_scope: 80, powered: 20 },
-    hlc: { available: false, in_scope: null, in_service: null },
+  grid_power_optical_fiber: {
+    grid_power: { available: true, in_scope: 80, powered: 20 },
+    optical_fiber: { available: false, in_scope: null, in_service: null },
   },
 } as unknown as DashboardOps;
 
@@ -32,7 +32,7 @@ describe("discipline KPI tiles (DB-K, DB-X)", () => {
     expect(t.map((x) => x.key)).toEqual(["design", "procurement", "civil", "te", "handover", "power", "fiber"]);
     expect(t[2]).toMatchObject({ done: 60, total: 100, stream: "CW" });
     expect(t[1]).toMatchObject({ extra: { open_orders: 12, receive_pct: 64 }, to: "/registers/procurement" });
-    expect(t[5]).toMatchObject({ done: 20, total: 80, to: "/registers/gecol" });
+    expect(t[5]).toMatchObject({ done: 20, total: 80, to: "/registers/grid_power" });
     expect(t[6].unavailable).toBe(true);
   });
   it("shows percentages, links the tiles and says not available where the reader has no right", () => {
@@ -45,7 +45,7 @@ describe("discipline KPI tiles (DB-K, DB-X)", () => {
     expect(screen.getByTestId("dash-kpi-design-value").textContent).toBe("60%");
     expect(screen.getByTestId("dash-kpi-fiber-na")).toBeTruthy();
     expect(screen.getByTestId("dash-kpi-civil").querySelector("a")?.getAttribute("href")).toBe("/sites?stream=CW");
-    expect(screen.getByTestId("dash-kpi-power").querySelector("a")?.getAttribute("href")).toBe("/registers/gecol");
+    expect(screen.getByTestId("dash-kpi-power").querySelector("a")?.getAttribute("href")).toBe("/registers/grid_power");
   });
   it("shows a dash, not zero, when the stream is missing", () => {
     render(

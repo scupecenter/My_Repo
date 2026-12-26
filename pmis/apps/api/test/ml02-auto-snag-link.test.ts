@@ -23,7 +23,7 @@ afterAll(async () => {
 const SYSTEM = '00000000-0000-4000-a000-000000000001';
 const uniq = (): string => `${process.pid}${Date.now().toString(36)}${randomBytes(2).toString('hex')}`;
 const ruleParams = JSON.stringify({
-  register_key: 'gecol',
+  register_key: 'grid_power',
   field_code: 'result',
   fail_values: ['fail'],
   auto_snag: { snag_type: 'QC_GENERAL', severity: 'major', scope: 'CW' },
@@ -54,7 +54,7 @@ describe('alert_auto_snag links the snag to its source record (5069)', () => {
       const rec = (
         await db.query(
           `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_current, state, data)
-           VALUES (gen_random_uuid(), 'gecol', $1, 1, true, 'entry', '{"result": "fail"}'::jsonb)
+           VALUES (gen_random_uuid(), 'grid_power', $1, 1, true, 'entry', '{"result": "fail"}'::jsonb)
            RETURNING id, entity_id`,
           [site],
         )

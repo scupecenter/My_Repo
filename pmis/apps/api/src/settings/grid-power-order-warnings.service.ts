@@ -23,17 +23,17 @@ interface CfgJson {
 }
 
 /**
- * Q151 (migration 0063): the order warnings of the GECOL register. Reads need the Settings screen (admin.settings view); the write goes through
- * admin_save_gecol_order_warnings (System Admin or a delegation of admin.settings edit for all regions, reason, If-Match, audited).
+ * Q151 (migration 0063): the order warnings of the Grid power register. Reads need the Settings screen (admin.settings view); the write goes through
+ * admin_save_grid_power_order_warnings (System Admin or a delegation of admin.settings edit for all regions, reason, If-Match, audited).
  */
 @Injectable()
-export class GecolOrderWarningsService extends RulesSettingService<CfgJson, typeof putSchema> {
+export class GridPowerOrderWarningsService extends RulesSettingService<CfgJson, typeof putSchema> {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
       schema: putSchema,
-      getSql: Prisma.sql`SELECT gecol_order_warnings_json() AS j`,
+      getSql: Prisma.sql`SELECT grid_power_order_warnings_json() AS j`,
       saveSql: (b, version) => Prisma.sql`
-        SELECT admin_save_gecol_order_warnings(${JSON.stringify({ enabled: b.enabled, chains: b.chains, billing_after: b.billing_after })}::jsonb, ${b.reason}::text, ${version}::int) AS j`,
+        SELECT admin_save_grid_power_order_warnings(${JSON.stringify({ enabled: b.enabled, chains: b.chains, billing_after: b.billing_after })}::jsonb, ${b.reason}::text, ${version}::int) AS j`,
       dto: (j, updated_by) => ({ enabled: j.enabled, chains: j.chains, billing_after: j.billing_after ?? null, fields: j.fields, version: j.version, updated_at: j.updated_at, updated_by }),
     });
   }}

@@ -4,7 +4,7 @@ Status: historical record. Its dated snapshot line was re-checked for the artifa
 
 Migration 1080 (mirror `db/sql/1080_gecol_procurement_link.sql`). Additive: one optional field and one `register_links` row. No table, no grant, no permission change.
 
-- Field `gecol.procurement_record_id`, optional, section Request.
+- Field `grid_power.procurement_record_id`, optional, section Request.
 - Link to `procurement`, labels `po_wo_no` and `pr_no`, enforce off until the orphan report is clean.
 - Reuses `register_links` (0409): picker, Related records panel, orphan report, filters. No new code path.
 - `pr_no` and `contractor` stay typed. Reading them from the order is a link fill rule (Settings > Links, #654, #778), not part of this PR.

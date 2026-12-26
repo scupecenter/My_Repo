@@ -17,7 +17,7 @@ Each register is a separate module with its own menu (owner-answers-2026-11-04.m
   **When** a Grid Power row is added for it
   **Then** a scope-conflict alert is raised (D68 check 7).
 
-## RG-HLC Optical Fiber (D21, D52; Master AD, BX)
+## RG-Optical Fiber Optical Fiber (D21, D52; Master AD, BX)
 - **Given** a site with AD Optical Fiber = Yes
   **When** an Optical Fiber row is entered
   **Then** it holds Request Date, Installation Date, TX Link Tested Date, Fiber Status, and Fiber Uplink (Exchange / Post).

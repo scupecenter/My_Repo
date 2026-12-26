@@ -5,7 +5,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { Api, startApp, superDbMina } from './helpers';
-import { GECOL, PROC, createRec, post, regCell, team as regTeam } from './reg-helpers';
+import { GRID_POWER, PROC, createRec, post, regCell, team as regTeam } from './reg-helpers';
 import { day, downloadTemplate, fillTemplate, uploadFile } from './tpl-helpers';
 import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, addAssignment, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
@@ -16,7 +16,7 @@ import { Actor, Site, actor, addAssignment, makeSite, makeTask, plainAdmin, setC
  *   2. "N/A" in the task's actual date column makes the task N/A when the batch is sent (admin override by rule, kind master_na, revertible, never applied
  *      again after a revert; never a task with a human step, a date, approved, or held by a gate); N/A in any other date, number or list column is empty;
  *   3. a register row holding only its keys is a placeholder: skipped, never an error or a scope_conflict;
- *   4. a PR-PO row of scope GECOL is routed into the GECOL register;
+ *   4. a PR-PO row of scope Grid power is routed into the Grid power register;
  *   5. an empty Order Status is derived from the PO / WO date with the values of the setting (off by default);
  *   6. the one candidate with a Contract Sign-off Date is Selected = Yes unless another candidate of the site is selected; an empty Selection Date then
  *      takes the Contract Sign-off Date (owner decision 2026-11-23, Q583).
@@ -295,9 +295,9 @@ describe('0144 (security review): the N/A of the Master file needs the rights of
 });
 
 describe('0144: the register sheets of the Master import', () => {
-  it('placeholders skipped, GECOL requests of PR-PO routed to GECOL, Order Status derived, the one candidate with a sign-off selected; another selected candidate keeps the error', async () => {
+  it('placeholders skipped, Grid power requests of PR-PO routed to Grid power, Order Status derived, the one candidate with a sign-off selected; another selected candidate keeps the error', async () => {
     const admin = await plainAdmin(app, db);
-    for (const k of ['gecol', 'procurement', 'acquisition', 'hlc']) await regCell(db, k, R, 'entry', { user: [admin.user.id] });
+    for (const k of ['grid_power', 'procurement', 'acquisition', 'optical_fiber']) await regCell(db, k, R, 'entry', { user: [admin.user.id] });
     const r = await admin.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
     expect([200, 409]).toContain(r.status);
     // rule 5 as seeded (owner decision 2026-11-23, Q582): Active, Completed only with a delivery / completion field, which PR-PO does not have
@@ -309,17 +309,17 @@ describe('0144: the register sheets of the Master import', () => {
     const p1 = await makeSite(db, R, { prefix: 'MRP' });
     const a1 = await makeSite(db, R, { prefix: 'MRA' });
     const a2 = await makeSite(db, R, { prefix: 'MRA' });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = ANY($1::uuid[])`, [[g1.id, g3.id, p1.id]]);
-    await db.query(`UPDATE sites SET scope_gecol_power = 'na', scope_hlc_fiber = 'na' WHERE id = $1`, [g2.id]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes', scope_optical_fiber = 'yes' WHERE id = ANY($1::uuid[])`, [[g1.id, g3.id, p1.id]]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'na', scope_optical_fiber = 'na' WHERE id = $1`, [g2.id]);
 
     const out = await applyFile(admin, await masterFile([{ A: 1, B: g1.code }], [
-      { name: 'GECOL', headers: ['#', 'Site ID', 'GECOL PR No.', 'Survey Date'], rows: [[1, g1.code, null, null], [2, g2.code, null, 'N/A']] },
-      { name: 'HLC', headers: ['#', 'Site ID', 'Request Date'], rows: [[1, g1.code, null], [2, g2.code, 'Pending']] },
+      { name: 'Grid power', headers: ['#', 'Site ID', 'Grid power PR No.', 'Survey Date'], rows: [[1, g1.code, null, null], [2, g2.code, null, 'N/A']] },
+      { name: 'Optical fiber', headers: ['#', 'Site ID', 'Request Date'], rows: [[1, g1.code, null], [2, g2.code, 'Pending']] },
       { name: 'PR-PO', headers: ['#', 'Site ID', 'Scope', 'PR No.', 'PR Date', 'PO / WO No.', 'PO / WO Date', 'Order Status', 'Remark'], rows: [
         [1, p1.code, 'CW', 'PR-71', day('2026-01-05'), null, null, null, null],                         // no PO: Active
         [2, p1.code, 'Tower Erection', 'PR-72', day('2026-01-05'), 'PO-72', day('2026-01-20'), 'Pending', null],   // PO issued, not delivered: Active
-        [3, g1.code, 'GECOL', 'GP-11', day('2026-01-07'), 'PO-G1', null, null, 'merged'],               // into the GECOL placeholder of g1
-        [4, g3.code, 'GECOL', 'GP-33', day('2026-01-08'), null, null, null, null],                      // a GECOL row of its own
+        [3, g1.code, 'GRID_POWER', 'GP-11', day('2026-01-07'), 'PO-G1', null, null, 'merged'],               // into the GRID_POWER placeholder of g1
+        [4, g3.code, 'GRID_POWER', 'GP-33', day('2026-01-08'), null, null, null, null],                      // a GRID_POWER row of its own
       ] },
       { name: 'Acquisition', headers: ['#', 'Site ID', 'Candidate', 'Selected', 'Contract Sign-off Date', 'Title Verified'], rows: [
         [1, a1.code, 'A', 'No', day('2026-02-01'), 'N/A'],
@@ -328,16 +328,16 @@ describe('0144: the register sheets of the Master import', () => {
       ] },
     ]), { reason: REASON, registers: true });
     const batches = out.batches as { id: string; kind: string; ref: string; sheet: string; import_notes?: { code: string; count: number }[] }[];
-    const gec = batches.find((b) => b.ref === 'gecol')!;
+    const gec = batches.find((b) => b.ref === 'grid_power')!;
     const proc = batches.find((b) => b.ref === 'procurement')!;
     const acq = batches.find((b) => b.ref === 'acquisition')!;
-    // HLC: placeholders only, skipped with the count (never an error, never a scope_conflict)
-    expect(batches.find((b) => b.ref === 'hlc')).toBeUndefined();
-    const hlc = (out.skipped as { ref: string; reason: string; detail: string }[]).find((s) => s.ref === 'hlc')!;
-    expect(hlc).toMatchObject({ reason: 'no_rows' });
-    expect(hlc.detail).toContain('2 placeholder row(s)');
+    // Optical fiber: placeholders only, skipped with the count (never an error, never a scope_conflict)
+    expect(batches.find((b) => b.ref === 'optical_fiber')).toBeUndefined();
+    const optical_fiber = (out.skipped as { ref: string; reason: string; detail: string }[]).find((s) => s.ref === 'optical_fiber')!;
+    expect(optical_fiber).toMatchObject({ reason: 'no_rows' });
+    expect(optical_fiber.detail).toContain('2 placeholder row(s)');
 
-    // GECOL: g2 placeholder skipped, g1 placeholder merged with its PR-PO request, g3 routed as its own row
+    // Grid power: g2 placeholder skipped, g1 placeholder merged with its PR-PO request, g3 routed as its own row
     expect(await notesOf(gec.id)).toMatchObject({ placeholder_rows_skipped: 1, routed_from_procurement: 2 });
     const gr = await batchRows(gec.id);
     expect(gr).toHaveLength(2);
@@ -346,13 +346,13 @@ describe('0144: the register sheets of the Master import', () => {
     expect(codes(gr.find((x) => x.site_code === g1.code)!.warnings)).toContain('routed_from_procurement');
     const rec = async (key: string, siteId: string) => q<{ data: Record<string, any>; state: string }>(db,
       `SELECT DISTINCT ON (entity_id) data, state FROM register_records WHERE register_key = $1 AND site_id = $2 ORDER BY entity_id, version_no DESC`, [key, siteId]);
-    expect((await rec('gecol', g1.id))[0]).toMatchObject({ state: expect.stringMatching(/^in_(review|approval)$/), data: { pr_no: 'GP-11', request_date: '2026-01-07', remark: 'merged' } });
-    expect((await rec('gecol', g3.id))[0]).toMatchObject({ state: expect.stringMatching(/^in_(review|approval)$/), data: { pr_no: 'GP-33', request_date: '2026-01-08' } });
-    expect(await rec('gecol', g2.id)).toHaveLength(0);
+    expect((await rec('grid_power', g1.id))[0]).toMatchObject({ state: expect.stringMatching(/^in_(review|approval)$/), data: { pr_no: 'GP-11', request_date: '2026-01-07', remark: 'merged' } });
+    expect((await rec('grid_power', g3.id))[0]).toMatchObject({ state: expect.stringMatching(/^in_(review|approval)$/), data: { pr_no: 'GP-33', request_date: '2026-01-08' } });
+    expect(await rec('grid_power', g2.id)).toHaveLength(0);
     expect(await rec('procurement', g1.id)).toHaveLength(0);
 
     // PR-PO: no wrong_register, Order Status derived and flagged
-    expect(await notesOf(proc.id)).toMatchObject({ routed_to_gecol: 2, order_status_derived: 2, pending_as_empty: 1 });
+    expect(await notesOf(proc.id)).toMatchObject({ routed_to_grid_power: 2, order_status_derived: 2, pending_as_empty: 1 });
     const pr = await batchRows(proc.id);
     expect(pr).toHaveLength(2);
     for (const x of pr) {
@@ -379,15 +379,15 @@ describe('0144: the register sheets of the Master import', () => {
     expect(au[0]!.n).toBe(3);
   });
 
-  it('manual entry keeps today\'s rules: a GECOL record of keys only is refused, a Procurement request of scope GECOL is refused (wrong_register)', async () => {
-    const g = await regTeam(app, db, 'gecol', 'gecol', R);
+  it('manual entry keeps today\'s rules: a Grid power record of keys only is refused, a Procurement request of scope Grid power is refused (wrong_register)', async () => {
+    const g = await regTeam(app, db, 'grid_power', 'grid_power', R);
     const blank = await createRec(g, {});
-    const sub = await post(g.entry.api, 'gecol', blank.id, 'submit', blank.version);
+    const sub = await post(g.entry.api, 'grid_power', blank.id, 'submit', blank.version);
     expect(sub.status).toBe(422);
     expect(JSON.stringify(sub.body)).toContain('required');
-    expect(GECOL.pr_no).toBeTruthy();
+    expect(GRID_POWER.pr_no).toBeTruthy();
     const p = await regTeam(app, db, 'procurement', 'procurement', R);
-    const res = await p.entry.api.call('post', '/registers/procurement/records', { site_id: p.site.id, data: { ...PROC, scope: 'GECOL' } });
+    const res = await p.entry.api.call('post', '/registers/procurement/records', { site_id: p.site.id, data: { ...PROC, scope: 'GRID_POWER' } });
     expect(res.status).toBe(422);
     expect(JSON.stringify(res.body)).toContain('wrong_register');
   });

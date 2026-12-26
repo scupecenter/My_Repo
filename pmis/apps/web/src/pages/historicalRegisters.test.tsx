@@ -29,7 +29,7 @@ describe('the Master import apply dialog: the register sheets (0.15.11)', () => 
     const outcome = { approve_directly: true, registers: true, batches: [
       { id: 'b1', kind: 'stream', sheet: 'Master', ref: 'CW', rows: 4, approved: 3, errors: 0, skipped: 1 },
       { id: 'b2', kind: 'register', sheet: 'RF & Design', ref: 'rf_design', rows: 3, approved: 2, errors: 1, skipped: 0 },
-    ], skipped: [{ sheet: 'GECOL', kind: 'register', ref: 'gecol', reason: 'sheet_missing', detail: 'The file has no sheet "GECOL".' }] };
+    ], skipped: [{ sheet: 'Grid power', kind: 'register', ref: 'grid_power', reason: 'sheet_missing', detail: 'The file has no sheet "Grid power".' }] };
     server.use(
       http.post(`${API_BASE}/master-import/runs/:id/apply`, async ({ request }) => {
         body = await request.json() as Record<string, unknown>;
@@ -47,7 +47,7 @@ describe('the Master import apply dialog: the register sheets (0.15.11)', () => 
     await u.type(screen.getByTestId('hl-reason'), 'Historical data is final');
     const box = await screen.findByTestId('mi-load-registers');
     expect(box).not.toBeChecked();
-    expect(screen.getByTestId('mi-direct-option')).toHaveTextContent('Also load the register sheets (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register)');
+    expect(screen.getByTestId('mi-direct-option')).toHaveTextContent('Also load the register sheets (RF & Design, Acquisition, Permission Log, PR-PO, Grid power, Optical fiber, As-Built, Risk Register)');
     await u.click(box);
     expect(screen.getByTestId('mi-load-registers-note')).toHaveTextContent('never read');
     await u.click(screen.getByTestId('mi-approve-directly'));
@@ -60,7 +60,7 @@ describe('the Master import apply dialog: the register sheets (0.15.11)', () => 
     expect(rf).toHaveTextContent('Register sheet: RF & Design');
     expect(rf).toHaveTextContent('3' + '2' + '1' + '0');
     expect(within(out).getByTestId('mi-outcome-stream-CW')).toHaveTextContent('Master sheet: CW');
-    expect(within(out).getByTestId('mi-outcome-skipped')).toHaveTextContent('GECOL was not loaded: The file has no sheet "GECOL".');
+    expect(within(out).getByTestId('mi-outcome-skipped')).toHaveTextContent('Grid power was not loaded: The file has no sheet "Grid power".');
   });
 
   it('the mock follows the API: registers outside historical_load is refused; inside it the outcome lists the register batches', async () => {

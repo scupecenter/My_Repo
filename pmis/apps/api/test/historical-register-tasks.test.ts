@@ -113,7 +113,7 @@ async function loadedSite(prefix: string, siteReleased = false): Promise<Site> {
 const ACQ = ['#', 'Site ID', 'Candidate', 'Selected', 'Contract Sign-off Date'];
 const PRPO = ['#', 'Site ID', 'Scope', 'PR No.', 'PR Date', 'PO / WO No.', 'PO / WO Date', 'Order Status'];
 const PERM = ['#', 'Site ID', 'Type', 'Status', 'Valid From', 'Valid To'];
-const GEC = ['#', 'Site ID', 'GECOL PR No.', 'Power-On Date (Meter Charging)'];
+const GEC = ['#', 'Site ID', 'Grid power PR No.', 'Power-On Date (Meter Charging)'];
 
 describe('0123: the register records of the historical load close their tasks', () => {
   it('with direct approval: B1, B2, B3 and D1 approved directly with the record dates, the milestones complete in order, the current stage moves; nothing twice', async () => {
@@ -136,9 +136,9 @@ describe('0123: the register records of the historical load close their tasks', 
         [3, s2.code, 'Access - CW', 'Approved', day('2026-02-03'), day('2027-02-03')],
         [4, s.code, 'PTW - CW', 'Approved', day('2026-02-01'), day('2027-02-01')],   // Gate G3 waits for both CW permits (not a task source)
       ] },
-      // the owner's file has no Selection Date and no GECOL Request Date column: a selected candidate and a GECOL row are refused by their register rules
+      // the owner's file has no Selection Date and no Grid power Request Date column: a selected candidate and a Grid power row are refused by their register rules
       { name: 'Acquisition', headers: ACQ, rows: [[1, s.code, 'A', 'Yes', day('2026-01-20')]] },
-      { name: 'GECOL', headers: GEC, rows: [[1, s.code, 'GP-1', day('2026-03-03')]] },
+      { name: 'Grid power', headers: GEC, rows: [[1, s.code, 'GP-1', day('2026-03-03')]] },
     ]);
     const run = await uploadMaster(admin.api, file);
     expect(run.status, JSON.stringify(run.body)).toBe(201);
@@ -151,9 +151,9 @@ describe('0123: the register records of the historical load close their tasks', 
     expect(by('permits_hse')).toMatchObject({ kind: 'register', approved: 4, errors: 0 });
     const refused = await q<{ key: string; fields: string[] }>(db, `SELECT b.register_key AS key, array_agg(e ->> 'field' ORDER BY e ->> 'field') AS fields
       FROM import_batch_rows r JOIN import_batches b ON b.id = r.batch_id, jsonb_array_elements(r.errors) e
-      WHERE b.id = ANY ($1::uuid[]) AND r.action = 'error' GROUP BY 1`, [[by('acquisition').id, by('gecol').id]]);
+      WHERE b.id = ANY ($1::uuid[]) AND r.action = 'error' GROUP BY 1`, [[by('acquisition').id, by('grid_power').id]]);
     expect(Object.fromEntries(refused.map((x) => [x.key, x.fields]))).toMatchObject({
-      acquisition: expect.arrayContaining(['selection_date']), gecol: expect.arrayContaining(['request_date']) });
+      acquisition: expect.arrayContaining(['selection_date']), grid_power: expect.arrayContaining(['request_date']) });
 
     const t = await tasks(s.id);
     // the fed tasks: approved directly (the flag and the register batch), the record's date, one approval each
@@ -239,8 +239,8 @@ describe('0123: the register records of the historical load close their tasks', 
         ['procurement', { scope: 'Site Adaption', pr_no: 'PR-C-1', pr_date: '2026-01-24', po_wo_no: 'PO-C-1', po_wo_date: '2026-01-27' }],
         ['permits_hse', { permit_type: 'Access - CW', status: 'Approved', valid_from: '2026-01-31', valid_to: '2027-01-31', has_expiry: true }],
         ['permits_hse', { permit_type: 'PTW - CW', status: 'Approved', valid_from: '2026-01-31', valid_to: '2027-01-31', has_expiry: true }],
-        ['gecol', { request_date: '2026-02-20', power_on_date: '2026-03-02' }],
-        ['hlc', { in_service_date: '2026-03-04' }],
+        ['grid_power', { request_date: '2026-02-20', power_on_date: '2026-03-02' }],
+        ['optical_fiber', { in_service_date: '2026-03-04' }],
         ['readiness_handover', { om_acceptance_date: '2099-01-01' }],   // a date in the future closes nothing
       ] as [string, Record<string, string>][]) {
         const b = await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
@@ -276,7 +276,7 @@ describe('0123: the register records of the historical load close their tasks', 
     // the records are linked to the first task they closed
     const link = await q<{ key: string; task: string | null }>(db, `SELECT r.register_key AS key, td.code AS task FROM register_records r
       LEFT JOIN task_instances t ON t.id = r.task_id LEFT JOIN task_definitions td ON td.id = t.task_def_id WHERE r.id = ANY ($1::uuid[])`, [Object.values(recs)]);
-    expect(link.map((x) => `${x.key}:${x.task ?? '-'}`).sort()).toEqual(['acquisition:A3', 'gecol:C1', 'hlc:C4', 'permits_hse:-', 'permits_hse:B3', 'procurement:B1', 'readiness_handover:-']);
+    expect(link.map((x) => `${x.key}:${x.task ?? '-'}`).sort()).toEqual(['acquisition:A3', 'grid_power:C1', 'optical_fiber:C4', 'permits_hse:-', 'permits_hse:B3', 'procurement:B1', 'readiness_handover:-']);
     // the audit rows: one per task, admin override, the loader, the catch-up named; one summary row per run
     const au = await q<{ after: Record<string, any>; is_admin_override: boolean; actor_id: string }>(db,
       `SELECT after, is_admin_override, actor_id::text AS actor_id FROM audit_log WHERE action = 'task_historical_direct_approval' AND site_id = $1`, [s.id]);

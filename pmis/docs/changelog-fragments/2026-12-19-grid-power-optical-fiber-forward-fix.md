@@ -1,0 +1,5 @@
+# Grid power / optical fiber forward fix (99990)
+
+EN: The generic register names land with main: grid power and optical fiber everywhere, old names accepted as input aliases only. Migration 99990 cleans the settings-registry, auto-fill and ready-notice seeds that sorted after the 7500 rename, so no live seed carries the old register keys; the ready-notice message key is `generic` with the old key kept as a deprecated alias. The counts report gains the `by_source` split and register rows carry the derived `has_procurement_request` flag; the source label only labels the row.
+
+AR: تصل الأسماء العامة للسجلات مع main: الشبكة الكهربائية والألياف الضوئية في كل مكان، والأسماء القديمة مقبولة كأسماء إدخال بديلة فقط. تنظف الهجرة 99990 بذور سجل الإعدادات والتعبئة التلقائية وإشعار الجاهزية التي فرزت بعد إعادة تسمية 7500، فلا تحمل بذرة حية مفاتيح السجلات القديمة؛ ومفتاح رسالة إشعار الجاهزية هو `generic` مع بقاء المفتاح القديم بديلًا مهملًا. ويكسب تقرير العدادات تقسيم `by_source` وتحمل صفوف السجلات علم `has_procurement_request` المشتق؛ وملصق المصدر يلصق الصف فقط.

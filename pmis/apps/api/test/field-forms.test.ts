@@ -192,7 +192,7 @@ describe('KCP/Smart QC database path (1510)', () => {
 
   beforeAll(async () => {
     approver = await actor(app, db, { level: 'approve', grants: [...G('sites', 'view'), ...G('quality', 'view', 'approve')], regions: [5], modules: null });
-    await db.query(`UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1`, [siteId]);
+    await db.query(`UPDATE sites SET scope_grid_power = 'yes', scope_optical_fiber = 'yes' WHERE id = $1`, [siteId]);
     const existing = await q<{ code: string }>(db,
       `SELECT code FROM snag_types WHERE is_active AND (stream IS NULL OR stream = 'CW') ORDER BY code LIMIT 1`);
     let snagCode = existing[0]?.code;

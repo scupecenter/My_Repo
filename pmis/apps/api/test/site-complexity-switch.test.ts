@@ -19,7 +19,7 @@ beforeAll(async () => {
   app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
-  g = await team(app, db, "gecol", "gecol", 7);
+  g = await team(app, db, "grid_power", "grid_power", 7);
 });
 afterAll(async () => {
   await db.end();

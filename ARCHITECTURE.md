@@ -134,7 +134,6 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 | Web pages | 475 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
 | API test files | 918 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 742 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
-
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
 a change that moves a number updates this table and the snapshot marker in

@@ -211,7 +211,7 @@ describe('0124: A3 from the Acquisition sheet of the historical load (Master T)'
       await setCell(db, c, R, 'entry', { user: [admin.user.id] });
       await setCell(db, c, R, 'approve', { user: [approver.user.id] });
     }
-    const core = await stage1('HLC');
+    const core = await stage1('OPTICAL_FIBER');
     const hub = await stage1('HLH');
     const two = await stage1('HL2');   // two selected candidates: Master T is blank, nothing is approved
     await db.query(`UPDATE sites SET site_type = 'Core' WHERE id = $1`, [core.id]);   // the trigger: A5 N/A at once

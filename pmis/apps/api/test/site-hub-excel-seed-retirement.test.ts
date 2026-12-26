@@ -61,8 +61,8 @@ describe('Site Hub Excel seed retirement (9911)', () => {
     // The register suites that rewrite cells and fields share advisory lock 770101.
     await db.query('SELECT pg_advisory_lock(770101)');
     try {
-      const t = await tplTeam(app, db, 'gecol', 'gecol', 5);
-      const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+      const t = await tplTeam(app, db, 'grid_power', 'grid_power', 5);
+      const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
       expect(dl.status).toBe(200);
       const batches = async (): Promise<string> =>
         (await one(`SELECT count(*)::text AS n FROM import_batches WHERE uploaded_by = '${t.entry.user.id}'`)).n ?? '';
@@ -72,7 +72,7 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       // A renamed header and an added column are structure changes: refused, nothing staged,
       // no column created or redefined by the file.
       const renamed = await fillTemplate(dl.buffer, [], {
-        edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'GECOL PR Number'; },
+        edit: (wb) => { wb.getWorksheet('Data')!.getRow(1).getCell(2).value = 'Grid Power PR Number'; },
       });
       const refused = await uploadFile(t.entry.api, renamed);
       expect(refused.status).toBe(422);
@@ -86,11 +86,11 @@ describe('Site Hub Excel seed retirement (9911)', () => {
       // The same issued template carrying values only stages for preview and validation, and
       // still creates no structure: the system alone defines the columns.
       const filled = await fillTemplate(dl.buffer, [{
-        'Site ID': t.site.code, 'GECOL PR No.': 'GP-9911', 'GECOL Request Date': day('2026-01-06'), 'GECOL Contractor': 'Contractor 9911',
+        'Site ID': t.site.code, 'Grid power PR No.': 'GP-9911', 'Grid power Request Date': day('2026-01-06'), 'Grid power Contractor': 'Contractor 9911',
       }]);
-      const up = await uploadFile(t.entry.api, filled, 'gecol-values.xlsx');
+      const up = await uploadFile(t.entry.api, filled, 'grid_power-values.xlsx');
       expect(up.status).toBe(202);
-      expect(up.body).toMatchObject({ template_id: 'TPL-GECOL', status: 'validated', register_key: 'gecol' });
+      expect(up.body).toMatchObject({ template_id: 'TPL-GRID-POWER', status: 'validated', register_key: 'grid_power' });
       expect(up.body.counts).toMatchObject({ create: 1, error: 0 });
       expect(Number(await batches())).toBe(Number(batchesBefore) + 1);
       expect(await columns()).toBe(columnsBefore);

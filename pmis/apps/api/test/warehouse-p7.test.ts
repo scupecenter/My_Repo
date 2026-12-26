@@ -735,7 +735,7 @@ describe("Q107 and D6: need rules, the TE dispatch date and the need status", ()
         .status,
     ).toBe(404);
     const none = await actor(app, db, {
-      grants: G("gecol", "view"),
+      grants: G("grid_power", "view"),
       regions: [R],
       modules: null,
     });

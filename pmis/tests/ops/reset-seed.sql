@@ -152,14 +152,14 @@ INSERT INTO register_records (entity_id, version_no, is_current, register_key, i
   (gen_random_uuid(), 1, true, 'meetings', true, 'approved', '{"title":"Synthetic meeting","meeting_date":"2026-11-10","action_items_list":[{"description":"Synthetic action"}]}'),
   (gen_random_uuid(), 1, true, 'risks', true, 'approved', '{"risk_id":"R-RST-1","risk_statement":"Synthetic risk","probability":2,"impact":3}');
 INSERT INTO register_records (id, entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES
-  ('a0000000-0000-4000-8000-00000000002b', gen_random_uuid(), 1, true, 'hlc', pg_temp.i('site1'), 1, 'entry', '{}');
-INSERT INTO hlc_pr_links (hlc_record_id, procurement_entity_id, site_id, region_id) VALUES ('a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('site1'), 1);
-INSERT INTO hlc_legacy_migrations (hlc_entity_id, hlc_record_id, procurement_entity_id, procurement_record_id, outcome, site_id, region_id, migrated_by, reason)
+  ('a0000000-0000-4000-8000-00000000002b', gen_random_uuid(), 1, true, 'optical_fiber', pg_temp.i('site1'), 1, 'entry', '{}');
+INSERT INTO optical_fiber_pr_links (optical_fiber_record_id, procurement_entity_id, site_id, region_id) VALUES ('a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('site1'), 1);
+INSERT INTO optical_fiber_legacy_migrations (optical_fiber_entity_id, optical_fiber_record_id, procurement_entity_id, procurement_record_id, outcome, site_id, region_id, migrated_by, reason)
 VALUES (gen_random_uuid(), 'a0000000-0000-4000-8000-00000000002b', pg_temp.i('proc_e'), pg_temp.i('proc_r'), 'created', pg_temp.i('site1'), 1, pg_temp.i('admin'), 'synthetic');
 INSERT INTO register_records (entity_id, version_no, is_current, register_key, record_type, site_id, region_id, state, data) VALUES
   (gen_random_uuid(), 1, true, 'rf_design', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
   (gen_random_uuid(), 1, true, 'acquisition', NULL, pg_temp.i('site1'), 1, 'entry', '{"candidate":"C1"}'),
-  (gen_random_uuid(), 1, true, 'gecol', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
+  (gen_random_uuid(), 1, true, 'grid_power', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),
   (gen_random_uuid(), 1, true, 'permits_hse', NULL, pg_temp.i('site1'), 1, 'entry', '{"permit_type":"STA"}'),
   (gen_random_uuid(), 1, true, 'quality', 'qc', pg_temp.i('site1'), 1, 'entry', '{"record_code":"QC-RST-1"}'),
   (gen_random_uuid(), 1, true, 'readiness_handover', NULL, pg_temp.i('site1'), 1, 'entry', '{}'),

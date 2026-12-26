@@ -12,7 +12,7 @@ import { Actor, Site, actor, makeSite, makeTask, plainAdmin, setCell } from './w
 
 /**
  * Migration 0093 (owner decision 2026-11-12, "Everything from the one file"): the historical Master apply also loads the register sheets of the same file
- * (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) into their registers; with approve_directly they are approved at once
+ * (RF & Design, Acquisition, Permission Log, PR-PO, Grid power, Optical fiber, As-Built, Risk Register) into their registers; with approve_directly they are approved at once
  * (admin override, no L2). Its own database (TEST_DATABASE_URL_HREG; the seeded Document Library is off). Synthetic data only. Region 4.
  */
 let app: NestExpressApplication;
@@ -139,7 +139,7 @@ describe('0093: the register sheets of the historical Master load', () => {
     expect((await q<{ s: string }>(db, 'SELECT state::text AS s FROM task_instances WHERE id = $1', [a.b4]))[0]!.s).toBe('approved');
     // the sheets the file does not have are skipped with their reason
     const skipped = out.skipped as { sheet: string; ref: string; reason: string }[];
-    for (const s of ['Permission Log', 'PR-PO', 'GECOL', 'HLC', 'As-Built']) expect(skipped).toContainEqual(expect.objectContaining({ sheet: s, reason: 'sheet_missing' }));
+    for (const s of ['Permission Log', 'PR-PO', 'Grid power', 'Optical fiber', 'As-Built']) expect(skipped).toContainEqual(expect.objectContaining({ sheet: s, reason: 'sheet_missing' }));
     expect((out.register_notes as { code: string; sheet: string; count: number }[])).toContainEqual(expect.objectContaining({ sheet: 'RF & Design', code: 'date_day_first_assumed', count: 1 }));
 
     // the records: approved, the version in force, the flag, the mapping and the normalisation

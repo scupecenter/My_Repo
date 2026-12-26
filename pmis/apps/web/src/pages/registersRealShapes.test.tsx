@@ -126,13 +126,13 @@ describe('Matrix page with two fixed levels', () => {
 
 describe('register forms follow the real field definitions', () => {
   it('uses the server sections (RegisterField.section) in the order the fields come, and the real codes', () => {
-    const g = def('gecol');
+    const g = def('grid_power');
     expect(sectionsFor(g, {}).map((s) => s.id)).toEqual(['request', 'survey', 'notice', 'acceptance', 'meter', 'remark']);
     expect(sectionsFor(g, {}).flatMap((s) => s.fields.map((f) => f.code))).toEqual(expect.arrayContaining(
       ['request_date', 'installation_finish', 'aat_acceptance_date', 'docs_approval_date', 'power_on_date', 'billing_conversion_date']));
-    expect(def('hlc').fields.map((f) => f.code)).toEqual(expect.arrayContaining(['installation_date', 'tx_link_tested_date']));
+    expect(def('optical_fiber').fields.map((f) => f.code)).toEqual(expect.arrayContaining(['installation_date', 'tx_link_tested_date']));
     // a section name the web does not know is shown as the server gives it; a custom field (no section) lands in "details"
-    const custom = { ...def('hlc'), fields: [...def('hlc').fields, { code: 'x', label_en: 'X', type: 'text' as const, section: 'Fresh section' }, { code: 'y', label_en: 'Y', type: 'text' as const, is_custom: true }] };
+    const custom = { ...def('optical_fiber'), fields: [...def('optical_fiber').fields, { code: 'x', label_en: 'X', type: 'text' as const, section: 'Fresh section' }, { code: 'y', label_en: 'Y', type: 'text' as const, is_custom: true }] };
     const ss = sectionsFor(custom, {});
     expect(ss.find((s) => s.title === 'Fresh section')?.id).toBe('fresh_section');
     expect(ss.at(-1)).toMatchObject({ id: 'details' });
@@ -163,14 +163,14 @@ describe('register forms follow the real field definitions', () => {
     expect(codes('procurement', { scope: 'TE Installation', order_status: 'Open', pr_no: 'P' })).toContain('scope');
     expect(codes('procurement', { scope: 'CW', order_status: 'Open', delivery: 'In-House', pr_no: 'P' })).toContain('pr_no');
     expect(codes('procurement', { scope: 'CW', order_status: 'Open', delivery: 'Outsourced', po_wo_no: 'PO' })).toContain('pr_no');
-    expect(codes('gecol', { pr_no: 'G', request_date: '2026-09-10', installation_finish: '2026-09-01' })).toContain('installation_finish');
-    expect(codes('hlc', { installation_date: '2026-09-20', tx_link_tested_date: '2026-09-10' })).toContain('tx_link_tested_date');
-    expect(codes('hlc', { tx_link_tested_date: '2026-09-10', in_service_date: '2026-09-09' })).toEqual(['in_service_date']);    // 0042: operation not before the test
-    expect(codes('hlc', { link_received_date: '2026-09-20', installation_date: '2026-09-10' })).toEqual([]);                   // any other order only warns (Q96)
-    expect(codes('procurement', { scope: 'HLC', order_status: 'Open' })).toEqual(expect.arrayContaining(['pr_no', 'pr_date']));   // 0042: an HLC request needs its PR
+    expect(codes('grid_power', { pr_no: 'G', request_date: '2026-09-10', installation_finish: '2026-09-01' })).toContain('installation_finish');
+    expect(codes('optical_fiber', { installation_date: '2026-09-20', tx_link_tested_date: '2026-09-10' })).toContain('tx_link_tested_date');
+    expect(codes('optical_fiber', { tx_link_tested_date: '2026-09-10', in_service_date: '2026-09-09' })).toEqual(['in_service_date']);    // 0042: operation not before the test
+    expect(codes('optical_fiber', { link_received_date: '2026-09-20', installation_date: '2026-09-10' })).toEqual([]);                   // any other order only warns (Q96)
+    expect(codes('procurement', { scope: 'OPTICAL_FIBER', order_status: 'Open' })).toEqual(expect.arrayContaining(['pr_no', 'pr_date']));   // 0042: an Optical fiber request needs its PR
     expect(codes('permits_hse', { permit_type: 'Access - CW', status: 'Approved' })).toEqual(expect.arrayContaining(['valid_from', 'valid_to']));
     expect(codes('permits_hse', { permit_type: 'Access - CW', status: 'Applied' })).toEqual([]);
-    expect(codes('gecol', { pr_no: 'G', request_date: '2026-12-31' })).toContain('request_date');   // an actual date in the future
+    expect(codes('grid_power', { pr_no: 'G', request_date: '2026-12-31' })).toContain('request_date');   // an actual date in the future
   });
 });
 

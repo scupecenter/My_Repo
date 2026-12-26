@@ -24,7 +24,7 @@ afterAll(async () => {
 describe("custom metric widgets (contract 0.15.594)", () => {
   it("saves a widget with a reason, shows it in the catalogue, reads its value, and refuses bad input", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid_power", "grid_power", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/custom-widgets");
     expect(cur.status).toBe(200);
     expect(cur.body.items).toEqual([]);

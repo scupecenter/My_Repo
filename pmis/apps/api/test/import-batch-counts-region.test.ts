@@ -16,7 +16,7 @@ let db: PgClient;
 const R = 5;
 const OUT = 3;
 const STRANGER = 6;   // a region none of the batch rows is in
-const H = { site: 'Site ID', pr: 'GECOL PR No.', req: 'GECOL Request Date' } as const;
+const H = { site: 'Site ID', pr: 'Grid power PR No.', req: 'Grid power Request Date' } as const;
 
 beforeAll(async () => {
   app = await startApp();
@@ -34,11 +34,11 @@ const find = (items: Listed[], id: string): Listed | undefined => items.find((b)
 
 describe('imp_batch_counts (0114, 0115)', () => {
   it('counts only the rows the caller may see, counts all for an admin, shows nothing for a stranger, and works with a page of one', async () => {
-    const t = await tplTeam(app, db, 'gecol', 'gecol', R);
+    const t = await tplTeam(app, db, 'grid_power', 'grid_power', R);
     const s2 = await makeSite(db, R, { prefix: 'BC' });
     const s3 = await makeSite(db, R, { prefix: 'BC' });
-    for (const s of [s2, s3]) await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [s.id]);
-    const dl = await downloadTemplate(t.entry.api, 'TPL-GECOL');
+    for (const s of [s2, s3]) await db.query(`UPDATE sites SET scope_grid_power = 'yes' WHERE id = $1`, [s.id]);
+    const dl = await downloadTemplate(t.entry.api, 'TPL-GRID-POWER');
     const filled = await fillTemplate(dl.buffer, [
       { [H.site]: s2.code, [H.pr]: 'BC-2', [H.req]: day('2026-01-06') },
       { [H.site]: s3.code, [H.pr]: 'BC-3', [H.req]: day('2026-01-07') },
@@ -69,7 +69,7 @@ describe('imp_batch_counts (0114, 0115)', () => {
       expect(page).toHaveLength(1);
       expect(page[0]!.counts.create + page[0]!.counts.update + page[0]!.counts.error).toBeGreaterThanOrEqual(1);
       // a person with no template right in the region does not see the batch, so no counts come out of the function either
-      const nobody = await tplTeam(app, db, 'gecol', 'gecol', STRANGER);
+      const nobody = await tplTeam(app, db, 'grid_power', 'grid_power', STRANGER);
       expect(find((await nobody.entry.api.call('get', '/import-batches?limit=100')).body.items, id)).toBeUndefined();
       const asApp = await q<{ c: unknown }>(db, `SELECT imp_batch_counts('00000000-0000-4000-8000-0000000000bc') AS c`);
       expect(asApp[0]!.c).toBeNull();

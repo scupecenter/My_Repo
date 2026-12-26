@@ -8,7 +8,7 @@ import { G, createRec, team } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin, setCell } from './wf-helpers';
 
 /**
- * X1, the notification inbox (migration 0031 and the review fixes of migration 0040). Region 6 (GM) for sites and tasks, the GECOL register in region 6.
+ * X1, the notification inbox (migration 0031 and the review fixes of migration 0040). Region 6 (GM) for sites and tasks, the Grid power register in region 6.
  * Every test builds its own users. Nothing here depends on the weekday, the clock of the day or the database collation (ids and counts only).
  */
 const REGION = 6;
@@ -27,7 +27,7 @@ afterAll(async () => {
 
 const site = (region = REGION) => makeSite(db, region, { prefix: PREFIX });
 const reader = (regions: number[] | null = [REGION]) =>
-  actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('gecol', 'view')], regions, modules: null });
+  actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('grid_power', 'view')], regions, modules: null });
 const ids = (res: { body: { items: { id: string }[] } }): string[] => res.body.items.map((i) => i.id);
 
 /** A notification written the way the database functions write it (as the superuser here); the trigger fills region_id and module_key. */
@@ -130,18 +130,18 @@ describe('X1 inbox: what the caller can still read', () => {
   });
 
   it('hides a register notification once the register\'s module is taken away, and read-all leaves the hidden ones unread', async () => {
-    const t = await team(app, db, 'gecol', 'gecol', REGION);
+    const t = await team(app, db, 'grid_power', 'grid_power', REGION);
     const me = await reader();
     const rec = await createRec(t, { pr_no: 'GP-X1', request_date: '2026-01-05' });
-    const proper = await notify(me.user.id, 'GECOL record changed', { kind: 'followed_change', link: `/registers/gecol/records/${rec.id}` });
+    const proper = await notify(me.user.id, 'Grid power record changed', { kind: 'followed_change', link: `/registers/grid_power/records/${rec.id}` });
     const visible = await notify(me.user.id, 'Another notice', { kind: 'system' });
     expect(ids(await me.api.call('get', '/notifications')).sort()).toEqual([proper, visible].sort());
 
-    await dropGrant(me.user.id, 'gecol');
+    await dropGrant(me.user.id, 'grid_power');
     const res = await me.api.call('get', '/notifications');
     expect(ids(res)).toEqual([visible]);
     expect(res.body.unread_count).toBe(1);
-    expect(JSON.stringify(res.body)).not.toContain('GECOL record changed');
+    expect(JSON.stringify(res.body)).not.toContain('Grid power record changed');
 
     expect((await me.api.call('post', '/notifications/read-all')).status).toBe(204);
     const rows = await db.query('SELECT id::text AS id, read_at IS NOT NULL AS is_read FROM notifications WHERE user_id = $1', [me.user.id]);
@@ -152,10 +152,10 @@ describe('X1 inbox: what the caller can still read', () => {
   });
 
   it('a user with the scope but without the view right on the module sees no notification of it', async () => {
-    const t = await team(app, db, 'gecol', 'gecol', REGION);
+    const t = await team(app, db, 'grid_power', 'grid_power', REGION);
     const rec = await createRec(t, { pr_no: 'GP-X2', request_date: '2026-01-05' });
     const noGrant = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [REGION], modules: null });
-    const n = await notify(noGrant.user.id, 'record notice', { link: `/registers/gecol/records/${rec.id}` });
+    const n = await notify(noGrant.user.id, 'record notice', { link: `/registers/grid_power/records/${rec.id}` });
     const res = await noGrant.api.call('get', '/notifications');
     expect(ids(res)).toEqual([]);
     expect(res.body.unread_count).toBe(0);
@@ -171,20 +171,20 @@ describe('X1 inbox: what the caller can still read', () => {
   });
 
   it('fills region_id and module_key from the task or the register link when a notification is written', async () => {
-    const t = await team(app, db, 'gecol', 'gecol', REGION);
+    const t = await team(app, db, 'grid_power', 'grid_power', REGION);
     const u = await reader();
     const s = await site();
     const tid = await makeTask(db, s, 'A1', 'open');
     const rec = await createRec(t, { pr_no: 'GP-X3', request_date: '2026-01-05' });
     const a = await notify(u.user.id, 'task', { taskId: tid, link: `/tasks/${tid}` });
-    const b = await notify(u.user.id, 'record', { link: `/registers/gecol/records/${rec.id}` });
-    const c = await notify(u.user.id, 'dangling', { link: '/registers/gecol/records/00000000-0000-4000-8000-000000000000' });
+    const b = await notify(u.user.id, 'record', { link: `/registers/grid_power/records/${rec.id}` });
+    const c = await notify(u.user.id, 'dangling', { link: '/registers/grid_power/records/00000000-0000-4000-8000-000000000000' });
     const d = await notify(u.user.id, 'plain', { link: '/approvals' });
-    const e = await notify(u.user.id, 'odd link', { link: `/registers/gecol/records/${'-'.repeat(36)}` }); // never breaks the write of a notification
+    const e = await notify(u.user.id, 'odd link', { link: `/registers/grid_power/records/${'-'.repeat(36)}` }); // never breaks the write of a notification
     const rows = await db.query('SELECT id::text AS id, region_id, module_key FROM notifications WHERE id = ANY($1::uuid[])', [[a, b, c, d, e]]);
     const by = Object.fromEntries(rows.rows.map((r) => [r.id, [r.region_id, r.module_key]]));
     expect(by[a]).toEqual([REGION, 'sites']);
-    expect(by[b]).toEqual([REGION, 'gecol']);
+    expect(by[b]).toEqual([REGION, 'grid_power']);
     expect(by[c]).toEqual([null, null]);
     expect(by[d]).toEqual([null, null]);
     expect(by[e]).toEqual([null, null]);

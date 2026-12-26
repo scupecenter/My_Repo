@@ -13,7 +13,7 @@ describe('page title helpers', () => {
   it('tells a register list, a record page, a drawer link and a site apart', () => {
     expect(titleRoute('/registers/procurement', '')).toEqual({ kind: 'register', key: 'procurement' });
     expect(titleRoute('/registers/procurement', '?record=abc')).toEqual({ kind: 'record', key: 'procurement', id: 'abc' });
-    expect(titleRoute('/registers/hlc/records/r1', '')).toEqual({ kind: 'record', key: 'hlc', id: 'r1' });
+    expect(titleRoute('/registers/optical_fiber/records/r1', '')).toEqual({ kind: 'record', key: 'optical_fiber', id: 'r1' });
     expect(titleRoute('/sites/s1', '')).toEqual({ kind: 'site', id: 's1' });
     expect(titleRoute('/sites/new', '')).toEqual({ kind: 'none' });
     expect(titleRoute('/dashboard', '')).toEqual({ kind: 'none' });

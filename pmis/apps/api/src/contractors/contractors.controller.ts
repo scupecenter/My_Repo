@@ -24,9 +24,9 @@ export class ContractorsController {
     return this.perf.report(auth);
   }
 
-  @Get('reports/gecol-hlc-counts')
-  gecolHlcCounts() {
-    return this.svc.gecolHlcCounts();
+  @Get('reports/grid-power-optical-fiber-counts')
+  gridPowerOpticalFiberCounts() {
+    return this.svc.gridPowerOpticalFiberCounts();
   }
 
 }

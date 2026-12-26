@@ -26,8 +26,8 @@ vi.mock('@/api/p4c', () => ({
   useInvoiceSuppliers: () => ({ data: [] }),
   useRegisterLinkOptions: () => ({ data: [] }),
   useRegisterLinkSuggest: () => ({ data: [] }),
-  useHlcLegacyMigration: () => ({ mutate: () => {}, isPending: false, isError: false }),
-  useSetHlcPurchaseRequests: () => ({ mutate: () => {}, isPending: false }),
+  useOpticalFiberLegacyMigration: () => ({ mutate: () => {}, isPending: false, isError: false }),
+  useSetOpticalFiberPurchaseRequests: () => ({ mutate: () => {}, isPending: false }),
 }));
 
 describe('C3-03 order/advance pickers report the pick (onPicked)', () => {

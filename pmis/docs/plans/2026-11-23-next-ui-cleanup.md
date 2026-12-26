@@ -153,8 +153,8 @@ Register list (W2):
 |---|---|---|---|---|---|
 | Procurement (PR / PO / WO) | /registers/procurement | done | done | done (Order Status) | done |
 | Contractors | /registers/contractors | done | done | done (Status of the company; Contract Status and Team Status on demand) | not applicable: companies, teams and contracts have no site |
-| Grid Power | /registers/gecol | done | done | done (approval state; its status field if the catalogue has one) | done |
-| Optical Fiber | /registers/hlc | done | done | done (Fiber Status) | done |
+| Grid Power | /registers/grid_power | done | done | done (approval state; its status field if the catalogue has one) | done |
+| Optical Fiber | /registers/optical_fiber | done | done | done (Fiber Status) | done |
 | Permits & HSE | /registers/permits_hse | done | done | done (Status) | done |
 | Warehouse | /registers/warehouse | done | done | done (Transaction Status) | not applicable: stock movements are not site records (`site_scoped` false) |
 | Quality Control | /registers/quality | done | done | done (Stage) | done |
@@ -232,7 +232,7 @@ Settings (tabs and sections):
 | Weights | works | looked empty: "no versions" (403 on `/settings/weight-sets`) | a failed list read looked like an empty list | this PR: "no access" |
 | Registers > Columns | works | says "Something went wrong" (403 on a register's fields) | | |
 | Registers > Contractors | works | showed an empty form as if it were the saved rules (403) | the form rendered without data | this PR: "no access" |
-| Registers > Grid Power | works | **stuck** on "…" (403 on `/settings/gecol-order-warnings`) | no error branch | this PR |
+| Registers > Grid Power | works | **stuck** on "…" (403 on `/settings/grid-power-order-warnings`) | no error branch | this PR |
 | Registers > Team / scope | works | **stuck** on "…" (403 on `/settings/team-scope-match`); the same component on Reports > Contractors | no error branch | this PR |
 | DDL | works | works | | |
 | Documents > Document types | works | says "not allowed" (403) | | |

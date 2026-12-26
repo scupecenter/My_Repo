@@ -84,7 +84,7 @@
   "src/pages/settings/EmailIn.tsx": 1,
   "src/pages/settings/ExportSchedules.tsx": 1,
   "src/pages/settings/FormTemplates.tsx": 1,
-  "src/pages/settings/GecolHlcCounts.tsx": 1,
+  "src/pages/settings/GridPowerOpticalFiberCounts.tsx": 1,
   "src/pages/settings/GoalsSettings.tsx": 1,
   "src/pages/settings/Imports.tsx": 1,
   "src/pages/settings/InboundSettings.tsx": 1,

@@ -26,17 +26,17 @@ describe('Templates page', () => {
     await api.post('/exports/master', { body: { parts: ['car_dispatcher', 'incidents'] } });
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    await screen.findByTestId('tpl-row-TPL-GECOL');
+    await screen.findByTestId('tpl-row-TPL-GRID-POWER');
     expect(screen.queryByTestId('export-log')).not.toBeInTheDocument();
     await u.click(screen.getByTestId('tpl-tab-exports'));
     expect(await screen.findByTestId('export-log')).toBeInTheDocument();
-    expect(screen.queryByTestId('tpl-row-TPL-GECOL')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tpl-row-TPL-GRID-POWER')).not.toBeInTheDocument();
     const row = await waitFor(() => { const r = screen.getByTestId('exlog-table').querySelector('tbody tr'); expect(r).not.toBeNull(); return r as HTMLElement; }, { timeout: 10000 });
     expect(row).toHaveTextContent('Parts');
     expect(screen.getByTestId('exlog-schedule-link')).toHaveAttribute('href', '/admin/settings/data/export');
     await waitFor(() => expect(row.querySelector('button[aria-label="Download"]')).not.toBeNull(), { timeout: 10000 });
     await u.click(screen.getByTestId('tpl-tab-templates'));
-    expect(await screen.findByTestId('tpl-row-TPL-GECOL')).toBeInTheDocument();
+    expect(await screen.findByTestId('tpl-row-TPL-GRID-POWER')).toBeInTheDocument();
   });
 
   it('lists the approved template of each register with its version and downloads it blank or pre-filled', async () => {
@@ -48,15 +48,15 @@ describe('Templates page', () => {
     }));
     renderApp(<Routed />, { route: '/templates' });
     const u = userEvent.setup();
-    for (const id of ['TPL-PROCUREMENT', 'TPL-GECOL', 'TPL-HLC', 'TPL-PERMITS']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
-    expect(screen.getByTestId('tpl-version-TPL-GECOL')).toHaveTextContent('v1');
+    for (const id of ['TPL-PROCUREMENT', 'TPL-GRID-POWER', 'TPL-OPTICAL-FIBER', 'TPL-PERMITS']) expect(await screen.findByTestId(`tpl-row-${id}`)).toBeInTheDocument();
+    expect(screen.getByTestId('tpl-version-TPL-GRID-POWER')).toHaveTextContent('v1');
     expect(screen.getByTestId('tpl-group-registers')).toBeInTheDocument();
     expect(screen.getByTestId('tpl-group-master')).toBeInTheDocument();
     expect(screen.getByTestId('tpl-streams-note')).toHaveTextContent(/stream templates/);
-    await u.click(screen.getByTestId('tpl-download-TPL-GECOL'));
-    await waitFor(() => expect(asked).toEqual(['TPL-GECOL?']));
-    await u.click(screen.getByTestId('tpl-prefill-TPL-GECOL'));
-    await waitFor(() => expect(asked).toEqual(['TPL-GECOL?', 'TPL-GECOL?prefill=true']));
+    await u.click(screen.getByTestId('tpl-download-TPL-GRID-POWER'));
+    await waitFor(() => expect(asked).toEqual(['TPL-GRID-POWER?']));
+    await u.click(screen.getByTestId('tpl-prefill-TPL-GRID-POWER'));
+    await waitFor(() => expect(asked).toEqual(['TPL-GRID-POWER?', 'TPL-GRID-POWER?prefill=true']));
     await waitFor(() => expect(screen.getAllByTestId('toast').at(-1)).toHaveTextContent('Downloaded'));
   });
 
@@ -101,7 +101,7 @@ describe('Templates page', () => {
     renderApp(<Routed />, { route: '/templates', locale: 'ar' });
     expect(document.documentElement.dir).toBe('rtl');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('القوالب والرفع');
-    await userEvent.click(await screen.findByTestId('tpl-upload-TPL-GECOL'));
+    await userEvent.click(await screen.findByTestId('tpl-upload-TPL-GRID-POWER'));
     expect(await screen.findByTestId('template-upload-dialog')).toHaveTextContent('رفع');
     expect(screen.getByTestId('template-upload-dialog')).toHaveTextContent('يُرفض الملف المأخوذ من إصدار أقدم');
     // N-038: the size and row limits come from the server, before a file is chosen
@@ -113,8 +113,8 @@ describe('Templates page', () => {
 /** The answers of the real API (contract 0.7.0), as the Supertest suite sees them: the review page must read these shapes. */
 describe('Batch review with the shapes of the real API', () => {
   const batch = (over: Partial<ImportBatch> = {}): ImportBatch => ({
-    id: '0b3c9f3e-0000-4000-8000-000000000001', template_id: 'TPL-GECOL', template_version: 3, source: 'template', file_name: 'gecol.xlsx', status: 'in_approval', current_level: 2, levels_required: 2,
-    register_key: 'gecol', note: null, counts: { create: 1, update: 1, unchanged: 1, error: 2, pending: 1, approved: 0, rejected: 0, held: 1 }, job_id: null, task_id: null, site_id: null,
+    id: '0b3c9f3e-0000-4000-8000-000000000001', template_id: 'TPL-GRID-POWER', template_version: 3, source: 'template', file_name: 'grid_power.xlsx', status: 'in_approval', current_level: 2, levels_required: 2,
+    register_key: 'grid_power', note: null, counts: { create: 1, update: 1, unchanged: 1, error: 2, pending: 1, approved: 0, rejected: 0, held: 1 }, job_id: null, task_id: null, site_id: null,
     uploaded_by: { id: '1', display_name: 'Entry User', employee_id: '4001' }, uploaded_at: '2026-11-02T08:00:00.000Z', version: 2, ...over,
   } as ImportBatch);
   const rows = [
@@ -124,7 +124,7 @@ describe('Batch review with the shapes of the real API', () => {
     { id: 'r4', sheet: 'Data', row_no: 5, key: 'FAR-1', site_code: 'FAR-1', record_type: null, record_id: null, action: 'error', decision: 'pending', diff: {},
       errors: [{ column: 'Site ID', field: 'site_code', code: 'site_not_in_scope', message: 'Unknown site, or a site outside your regions.' }], note: null },
     { id: 'r5', sheet: 'Data', row_no: 6, key: 'TR104', site_code: 'TR104', record_type: null, record_id: null, action: 'error', decision: 'pending', diff: {},
-      errors: [{ column: 'GECOL Request Date', field: 'request_date', code: 'invalid_date', message: 'A date.' }, { column: 'Survey Date', field: 'survey_date', code: 'formula_not_allowed', message: 'Cells must hold values, not formulas.' }], note: null },
+      errors: [{ column: 'Grid power Request Date', field: 'request_date', code: 'invalid_date', message: 'A date.' }, { column: 'Survey Date', field: 'survey_date', code: 'formula_not_allowed', message: 'Cells must hold values, not formulas.' }], note: null },
   ];
   it('shows the diff per cell, the reasons per cell, the held row and the outcome of "approve all"', async () => {
     await signIn('pm');
@@ -137,18 +137,18 @@ describe('Batch review with the shapes of the real API', () => {
         return HttpResponse.json({ ...b, outcome: { decided: 1, approved: 1, rejected: 0, held: [{ row_id: 'r2', row_no: 3, key: 'TR102', reason: 'open_version', record_id: 'a0000000-0000-4000-8000-000000000051' }], failed: [{ row_id: 'r3', row_no: 4, key: 'TR103', code: 'not_eligible_holder', message: 'You do not hold the level.' }] } });
       }),
     );
-    renderApp(<Routed />, { route: `/registers/gecol/batches/${b.id}` });
+    renderApp(<Routed />, { route: `/registers/grid_power/batches/${b.id}` });
     const u = userEvent.setup();
     expect(await screen.findByTestId('batch-status')).toHaveTextContent('In approval');
     expect(await screen.findByTestId('batch-diff-old-2-remark')).toHaveTextContent('old remark');
     expect(screen.getByTestId('batch-diff-new-2-remark')).toHaveTextContent('new remark');
     expect(screen.getByTestId('batch-diff-4-pr_no')).toHaveTextContent('GP-9');
     expect(screen.getByTestId('batch-cell-error-5-site_code')).toHaveTextContent('Site ID: Unknown site, or a site outside your regions.');
-    expect(screen.getByTestId('batch-cell-error-6-request_date')).toHaveTextContent('GECOL Request Date');
+    expect(screen.getByTestId('batch-cell-error-6-request_date')).toHaveTextContent('Grid power Request Date');
     expect(screen.getByTestId('batch-cell-error-6-survey_date')).toHaveTextContent('Cells must hold values, not formulas.');
     expect(screen.getByTestId('batch-decision-3')).toHaveTextContent('Held: previous version open');
     expect(screen.getByTestId('batch-held')).toHaveTextContent('1 row waits for the previous version');
-    expect(screen.getByTestId('batch-open-record-2').getAttribute('href')).toBe('/registers/gecol?record=a0000000-0000-4000-8000-000000000050');
+    expect(screen.getByTestId('batch-open-record-2').getAttribute('href')).toBe('/registers/grid_power?record=a0000000-0000-4000-8000-000000000050');
     expect(screen.getByTestId('batch-count-held')).toHaveTextContent('1 held');
     await u.click(screen.getByTestId('batch-approve-all'));
     expect(await screen.findByTestId('batch-outcome-failed')).toHaveTextContent('You do not hold the level');
@@ -162,7 +162,7 @@ describe('Batch review with the shapes of the real API', () => {
       http.get(`${API_BASE}/import-batches/:id`, () => HttpResponse.json(b)),
       http.get(`${API_BASE}/import-batches/:id/rows`, () => HttpResponse.json({ items: rows, page: { limit: 200, next_cursor: null } })),
     );
-    renderApp(<Routed />, { route: `/registers/gecol/batches/${b.id}`, locale: 'ar' });
+    renderApp(<Routed />, { route: `/registers/grid_power/batches/${b.id}`, locale: 'ar' });
     expect(await screen.findByTestId('batch-status')).toHaveTextContent('قيد الاعتماد');
     expect(document.documentElement.dir).toBe('rtl');
     expect(await screen.findByTestId('batch-held')).toHaveTextContent('بانتظار الإصدار السابق');

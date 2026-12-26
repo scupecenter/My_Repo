@@ -29,7 +29,7 @@ describe('auto-fill rule seeds (FINAL-S2)', () => {
       { register_key: 'car_dispatcher', field: 'parent_booking_id', from_field: 'guard_user_id', to_field: 'guard_user_id', enabled: true },
       { register_key: 'financial_advances', field: 'parent_advance_id', from_field: 'custodian_user_id', to_field: 'custodian_user_id', enabled: true },
       { register_key: 'financial_advances', field: 'parent_advance_id', from_field: 'engineer_user_id', to_field: 'engineer_user_id', enabled: true },
-      { register_key: 'hlc', field: 'procurement_record_id', from_field: 'team_id', to_field: 'team_id', enabled: true },
+      { register_key: 'optical_fiber', field: 'procurement_record_id', from_field: 'team_id', to_field: 'team_id', enabled: true },
       // the first set (1094) is untouched
       { register_key: 'dismantle', field: 'closing_rn_id', from_field: 'doc_no', to_field: 'closing_rn_ref', enabled: true },
     ]));

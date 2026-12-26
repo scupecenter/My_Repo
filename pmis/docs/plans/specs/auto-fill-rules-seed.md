@@ -8,15 +8,15 @@ Settings with a reason and audit, same as the first set.
   (`car_dispatcher.parent_booking_id` -> `engineer_user_id`, `driver_user_id`, `guard_user_id`; the guard field is added here).
 - A top-up advance starts with the custodian and the engineer of the advance it continues
   (`financial_advances.parent_advance_id` -> `custodian_user_id`, `engineer_user_id`; the engineer field is added here).
-- An Optical Fiber record starts with the team of its order (`hlc.procurement_record_id` -> procurement `team_id` -> `team_id`; the Optical Fiber team
+- An Optical Fiber record starts with the team of its order (`optical_fiber.procurement_record_id` -> procurement `team_id` -> `team_id`; the Optical Fiber team
   field is added here, an `external_team` picker beside the existing free-text `internal_fiber_team`).
 - As with the first set: the form fills only still-empty fields, and the person can change a filled value (a copy, never a read-only
   derive).
 
 Already ON, not seeded here on purpose:
 
-- contractor and PR/PO into gecol, hlc, car_dispatcher, financial_advances, warehouse, quality and issues: the SHOW derive rules of
-  0363 (gecol extended by 1090), read from the order, never stored or typed;
+- contractor and PR/PO into grid_power, optical_fiber, car_dispatcher, financial_advances, warehouse, quality and issues: the SHOW derive rules of
+  0363 (grid_power extended by 1090), read from the order, never stored or typed;
 - team into quality, PR/PO into invoices and warehouse, the RN number into dismantle: the first set (8021).
 
 Not covered: approval fills (0772, automation 9) stay seeded empty - none of the agreed themes has a target field on the pointed
