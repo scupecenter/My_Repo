@@ -36,6 +36,16 @@ export function MeetingHandoverChainSettings() {
       {label}
     </label>
   );
+  const select = (label: string, value: string, options: string[],
+    onChange: (v: string) => void, testid: string) => (
+    <label className="text-sm">
+      {label}
+      <select className="input mt-1 w-full" data-testid={testid} value={value}
+        onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </label>
+  );
   const submit = () => {
     if (reason.trim().length < 3) { toast(t('automation.chain_reason')); return; }
     const cfg = { enabled: draft.enabled, meeting_actions: ma, handover_chain: hc };
@@ -88,6 +98,34 @@ export function MeetingHandoverChainSettings() {
           (v) => setHc({ lessons_mandatory: v }), 'chain-lessons-mandatory')}
         {check(t('automation.chain_block_critical_ncr'), hc.block_on_open_critical_ncr,
           (v) => setHc({ block_on_open_critical_ncr: v }), 'chain-block-critical-ncr')}
+        {check(t('automation.chain_notify_owner'), ma.notify_owner,
+          (v) => setMa({ notify_owner: v }), 'chain-notify-owner')}
+        {check(t('automation.chain_notify_organizer'), ma.notify_organizer_on_escalation,
+          (v) => setMa({ notify_organizer_on_escalation: v }), 'chain-notify-organizer')}
+        {check(t('automation.chain_gen_lessons_close'), hc.generate_lessons_on_dlp_close,
+          (v) => setHc({ generate_lessons_on_dlp_close: v }), 'chain-gen-lessons-close')}
+        {check(t('automation.chain_handover_om'), hc.handover_requires_om_acceptance,
+          (v) => setHc({ handover_requires_om_acceptance: v }), 'chain-handover-om')}
+        {check(t('automation.chain_handover_hoto'), hc.handover_requires_hoto,
+          (v) => setHc({ handover_requires_hoto: v }), 'chain-handover-hoto')}
+      </div>
+      <div className="grid gap-3 md:grid-cols-4">
+        {select(t('automation.chain_missing_owner'), ma.missing_owner_policy,
+          ['escalate', 'block'],
+          (v) => setMa({ missing_owner_policy: v as typeof ma.missing_owner_policy }),
+          'chain-missing-owner')}
+        {select(t('automation.chain_missing_due'), ma.missing_due_policy,
+          ['default', 'escalate', 'block'],
+          (v) => setMa({ missing_due_policy: v as typeof ma.missing_due_policy }),
+          'chain-missing-due')}
+        {select(t('automation.chain_missing_site'), ma.missing_site_policy,
+          ['escalate', 'block'],
+          (v) => setMa({ missing_site_policy: v as typeof ma.missing_site_policy }),
+          'chain-missing-site')}
+        {select(t('automation.chain_warranty_basis'), hc.warranty_start_basis,
+          ['PAC', 'Install', 'OnAir'],
+          (v) => setHc({ warranty_start_basis: v as typeof hc.warranty_start_basis }),
+          'chain-warranty-basis')}
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         <label className="text-sm">

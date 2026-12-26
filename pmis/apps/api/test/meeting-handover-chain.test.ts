@@ -105,6 +105,11 @@ describe('meeting/handover chain policy (999996)', () => {
     expect(migration).not.toContain('SET available_at = now(), updated_at = now()');
     expect(migration).toContain("x.source NOT IN ('meeting_chain', 'handover_chain')");
     expect(migration).toContain('chain_sole_drain_patch');
+    // The app role calls the drain directly (admin door + daily job,
+    // as automation_outbox_drain in 99994); the in-function door check
+    // (signed job / chain intake / System Admin) is the gate.
+    // Once in the definer-only list, once in the app-role door list.
+    expect(migration.split("'chain_outbox_drain(integer)'").length - 1).toBe(2);
     expect(chainOutcomeIsRecoverable({ status: 'blocked', blocked: 'handover_gate' })).toBe(true);
     expect(chainOutcomeIsRecoverable({ status: 'skipped', skipped: 'generate_lessons_off' })).toBe(true);
     expect(chainOutcomeIsRecoverable({ status: 'done' })).toBe(false);

@@ -1313,9 +1313,14 @@ DO $$ DECLARE f text; r text; BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
+  -- chain_outbox_drain is called directly by the app role (the System
+  -- Admin chain-drain door and the daily automation_flows job, exactly
+  -- as automation_outbox_drain in 99994); the door check inside it
+  -- (signed automation job, chain intake, or System Admin) is the gate.
   FOREACH f IN ARRAY ARRAY[
     'admin_chain_settings_json()', 'admin_save_chain_settings(jsonb,text)',
-    'admin_chain_replay(bigint,text)', 'chain_status_json(text,uuid)'
+    'admin_chain_replay(bigint,text)', 'chain_status_json(text,uuid)',
+    'chain_outbox_drain(integer)'
   ] LOOP
     FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
