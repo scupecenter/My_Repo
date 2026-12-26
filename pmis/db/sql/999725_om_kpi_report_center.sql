@@ -44,12 +44,12 @@
 
 SELECT set_config('app.region_ids', '*', true);
 
--- Settings: SLA targets per severity and DLP aging bucket edges. Enabled by
--- default (a read-only report); an admin can disable it or retune targets
+-- Settings: SLA targets per severity and DLP aging bucket edges. OFF by
+-- default; an admin enables it and can retune targets
 -- from Settings, no code change.
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.kpi',
-        '{"enabled":true,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb,
+        '{"enabled":false,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb,
         'O&M KPI report (999725, pack 6/8): Uptime/MTTR/MTBF/SLA response+resolution/DLP aging/on-call inside the Report Center. SLA targets are minutes per severity; dlp_bucket_days are the aging bucket edges. Every ratio is NULL when N=0.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -57,7 +57,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('om.kpi', 'reports', 'object',
-   '{"enabled":true,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb,
+   '{"enabled":false,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb,
    'admin_save_setting', '/admin/settings/reports',
    'O&M KPI report (999725): SLA response/resolution targets in minutes per severity, uptime target and DLP aging bucket edges for the Report Center om_kpi ready report.',
    'om kpi report center (999725)', now(), ARRAY['global'],
@@ -191,7 +191,7 @@ DECLARE v jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'om.kpi';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN
-    RETURN '{"enabled":true,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb;
+    RETURN '{"enabled":false,"uptime_target_pct":99.9,"response_minutes":{"critical":30,"high":60,"medium":240,"low":480},"resolution_minutes":{"critical":240,"high":480,"medium":1440,"low":4320},"dlp_bucket_days":[30,60,90]}'::jsonb;
   END IF;
   RETURN v;
 END $$;
@@ -540,7 +540,7 @@ BEGIN
   );
 
   RETURN jsonb_build_object(
-    'enabled', coalesce((cfg ->> 'enabled')::boolean, true),
+    'enabled', coalesce((cfg ->> 'enabled')::boolean, false),
     'region_id', p_region, 'owning_unit', p_owning_unit,
     'custody_holder', p_custody_holder, 'from', d_from, 'to', d_to, 'rows', rows);
 END $$;

@@ -115,6 +115,8 @@ describe('om kpi ready report in the Report Center (999725)', () => {
        ('om6-s1', $1, 'unit-a', 'custody-a', '2020-01-10T00:00:00Z', '2020-01-10T12:00:00Z', '2020-01-10T00:15:00Z'),
        ('om6-s2', $1, 'unit-a', 'custody-a', '2020-01-11T00:00:00Z', '2020-01-11T12:00:00Z', NULL)`, [REGION]);
     void refs;
+    // om.kpi is OFF by default; activate from Settings for the report.
+    await db.query(`UPDATE settings SET value = value || '{"enabled": true}'::jsonb WHERE key = 'om.kpi'`);
   });
   afterAll(async () => {
     await db.query(`DELETE FROM om_noc_events WHERE source_ref LIKE 'om6-%'`);
