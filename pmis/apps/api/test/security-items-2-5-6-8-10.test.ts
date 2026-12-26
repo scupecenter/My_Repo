@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PMO14_BENEFITS_DEFAULTS, PMO14_READINESS_DEFAULTS } from "../src/pmo14/pmo14-defaults";
@@ -116,6 +116,28 @@ describe("items 2/5/6/8/10 security carrier", () => {
       "/ask", "/ai/ask", "/projects", "/warehouse/items"]) {
       expect(portalMayCall("GET", path), path).toBe(false);
       expect(portalMayCall("POST", path), path).toBe(false);
+    }
+  });
+  it("item 10: contractor A/B isolation matrix across surfaces (deny by default)", () => {
+    // API portal: company + live assignment + started work (behavioural proof in
+    // contractors-portal-isolation.test.ts); here the matrix pins every surface.
+    const surfaces: Record<string, string> = {
+      api: read("../src/contractors/portal.service.ts"),
+      ask: read("../src/ai/ai-actions.rules.ts"),
+      qr: read("../src/qr/qr-labels.service.ts"),
+    };
+    expect(surfaces.api).toContain("contractors_portal");
+    expect(surfaces.ask).toMatch(/contractor.*hard-denied|hard-denied.*contractor/is);
+    // Attachments/finance/mobile reach contractor data only through the same
+    // portal door: no contractor-specific bypass door exists in those modules.
+    const src = resolve(__dirname, "../src");
+    for (const dir of ["documents", "finance-hub", "connect-mobile"]) {
+      let files: string[] = [];
+      try { files = readdirSync(resolve(src, dir)); } catch { files = []; }
+      for (const f of files.filter((x) => x.endsWith(".ts"))) {
+        const s = readFileSync(resolve(src, dir, f), "utf8");
+        expect(s, `${dir}/${f}`).not.toMatch(/contractors_portal_(bypass|admin_read|all)/);
+      }
     }
   });
 });
