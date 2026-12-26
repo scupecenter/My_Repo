@@ -325,6 +325,7 @@ BEGIN
      OR o.result ? 'blocked' OR o.result ? 'skipped' THEN
     UPDATE public.automation_event_outbox
        SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz,
+           result = jsonb_build_object('status', 'parked', 'reason', 'reopened'),
            processed_at = NULL, updated_at = now()
      WHERE id = o.id;
     RETURN jsonb_build_object('status', 'requeued', 'seq', o.seq, 'dedupe_key', p_dedupe);
@@ -343,6 +344,7 @@ BEGIN
   -- grant-gate: internal-only chain function; never granted to the app role, called only by the chain triggers/drain/admin doors above.
   UPDATE public.automation_event_outbox o
      SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz,
+         result = jsonb_build_object('status', 'parked', 'reason', 'reopened'),
          processed_at = NULL, updated_at = now()
    WHERE o.source IN ('meeting_chain', 'handover_chain')
      AND (o.status = 'dead'
@@ -977,7 +979,7 @@ BEGIN
     RETURN jsonb_build_object('status', 'already_done', 'seq', p_seq, 'result', o.result);
   END IF;
   UPDATE public.automation_event_outbox
-     SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz, processed_at = NULL, updated_at = now()
+     SET status = 'pending', attempts = 0, available_at = 'infinity'::timestamptz, result = jsonb_build_object('status', 'parked', 'reason', 'reopened'), processed_at = NULL, updated_at = now()
    WHERE id = o.id;
   PERFORM public.log_audit_write('chain_event_replay', 'automation_event_outbox', p_seq::text,
     jsonb_build_object('status', o.status), jsonb_build_object('status', 'pending'), btrim(p_reason));
