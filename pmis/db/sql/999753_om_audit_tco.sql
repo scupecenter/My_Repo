@@ -53,8 +53,10 @@ DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['om_audit_packs','om_audit_pack_downloads'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_door', t);
-    EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_door', t);
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                     AND tablename = t AND policyname = t || '_door') THEN
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t || '_door', t);
+    END IF;
     EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
