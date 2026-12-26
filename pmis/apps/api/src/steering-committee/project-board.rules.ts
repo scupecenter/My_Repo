@@ -5,8 +5,7 @@
  * acceptance test; the SQL guard/doors in 99950 enforce the same rules in
  * the database. Off by default (governance.project_board_enabled).
  */
-const BOARD_SCOPE_KINDS = ["global", "portfolio", "project", "party"] as const;
-export type BoardScopeKind = (typeof BOARD_SCOPE_KINDS)[number];
+export type BoardScopeKind = "global" | "portfolio" | "project" | "party";
 
 /** The seven original steering roles, kept unchanged. */
 export const STEERING_MEMBER_ROLES = [
@@ -22,8 +21,7 @@ export const PROJECT_BOARD_EVENTS = [
   "project_board_submission_escalated", "project_board_decision_referred", "project_board_disabled",
 ] as const;
 
-const ESCALATION_POLICIES = ["parent_steering", "pmo_then_parent", "manual"] as const;
-type EscalationPolicy = (typeof ESCALATION_POLICIES)[number];
+type EscalationPolicy = "parent_steering" | "pmo_then_parent" | "manual";
 
 export interface ProjectBoardSettings {
   enabled: boolean;

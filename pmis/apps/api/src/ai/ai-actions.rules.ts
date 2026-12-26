@@ -447,8 +447,7 @@ export const aiActionProposalBody = z.object({
  * off|suggest_only|confirm_to_run|auto_low_risk and ai.actions.*. The
  * service translates at the door; nothing stored changes name.
  */
-const AI_ACTION_UI_MODES = ["off", "propose", "confirm", "auto"] as const;
-export type AiActionUiMode = (typeof AI_ACTION_UI_MODES)[number];
+export type AiActionUiMode = "off" | "propose" | "confirm" | "auto";
 
 const UI_MODE_OF: Record<AiActionExecutionMode, AiActionUiMode> = {
   off: "off", suggest_only: "propose", confirm_to_run: "confirm", auto_low_risk: "auto",
