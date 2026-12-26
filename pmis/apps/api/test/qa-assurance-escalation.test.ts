@@ -11,32 +11,35 @@ const root = join(__dirname, "..", "..", "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 
 describe("QA_ASSURANCE escalation rules (999713)", () => {
+  const ON = { ...DEFAULT_QA_ESCALATION, enabled: true };
   it("critical NCR and Snag escalate to QA_ASSURANCE with a Corrective Work Order", () => {
     for (const record_type of ["ncr", "snag"]) {
-      expect(qaEscalationVerdict(DEFAULT_QA_ESCALATION,
+      expect(qaEscalationVerdict(ON,
         { record_type, severity: "Critical", status: "Open" }))
         .toMatchObject({ escalate: true, role: "QA_ASSURANCE",
           create_corrective_work_order: true, can_execute: false });
     }
-    expect(qaEscalationVerdict(DEFAULT_QA_ESCALATION,
+    expect(qaEscalationVerdict(ON,
       { record_type: "ncr", severity: "critical" }).reason).toBe("critical_ncr");
   });
 
   it("non-critical, closed, non-NCR/Snag and disabled never escalate", () => {
     for (const severity of ["Major", "Minor", "High", "", null]) {
-      expect(qaEscalationVerdict(DEFAULT_QA_ESCALATION,
+      expect(qaEscalationVerdict(ON,
         { record_type: "ncr", severity }).escalate).toBe(false);
     }
-    expect(qaEscalationVerdict(DEFAULT_QA_ESCALATION,
+    expect(qaEscalationVerdict(ON,
       { record_type: "ncr", severity: "Critical", status: "Verified" }).reason).toBe("closed");
-    expect(qaEscalationVerdict(DEFAULT_QA_ESCALATION,
+    expect(qaEscalationVerdict(ON,
       { record_type: "qc", severity: "Critical" }).reason).toBe("not_ncr_or_snag");
     expect(qaEscalationVerdict({ ...DEFAULT_QA_ESCALATION, enabled: false },
       { record_type: "snag", severity: "Critical" }).reason).toBe("disabled");
   });
 
   it("settings merge over safe defaults and can_execute can never widen", () => {
+    expect(DEFAULT_QA_ESCALATION.enabled).toBe(false);
     expect(qaEscalationSettings(undefined)).toEqual(DEFAULT_QA_ESCALATION);
+    expect(qaEscalationSettings({}).enabled).toBe(false);
     expect(qaEscalationSettings({ can_execute: true, escalate_role: "QA_ASSURANCE" }).can_execute)
       .toBe(false);
     expect(qaEscalationSettings({ critical_severities: ["critical", "major"] }).critical_severities)

@@ -20,7 +20,7 @@ export interface QaEscalationSettings {
 }
 
 export const DEFAULT_QA_ESCALATION: QaEscalationSettings = {
-  enabled: true,
+  enabled: false,
   critical_severities: ["critical"],
   create_corrective_work_order: true,
   escalate_role: "QA_ASSURANCE",
@@ -36,7 +36,7 @@ export function qaEscalationSettings(stored: unknown): QaEscalationSettings {
   const list = (v: unknown, dflt: string[]): string[] =>
     Array.isArray(v) && v.every((x) => typeof x === "string") && v.length ? (v as string[]) : dflt;
   return {
-    enabled: s.enabled !== false,
+    enabled: s.enabled === true,
     critical_severities: list(s.critical_severities, DEFAULT_QA_ESCALATION.critical_severities),
     create_corrective_work_order: s.create_corrective_work_order !== false,
     escalate_role: typeof s.escalate_role === "string" && s.escalate_role.trim()

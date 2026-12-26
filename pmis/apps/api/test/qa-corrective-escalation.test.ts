@@ -66,6 +66,10 @@ async function inTx(fn: () => Promise<void>, outboxOn = false) {
         `UPDATE settings SET value = value || '{"enabled":true,"event_intake":true,"outbox":true,"escalate":true}'::jsonb
           WHERE key = 'automation.orchestration'`);
     }
+    // Shipped OFF (item 19): the chain runs only after an admin enables it.
+    await db.query(
+      `UPDATE settings SET value = value || '{"enabled":true}'::jsonb
+        WHERE key = 'governance.qa_escalation'`);
     await assignQa();
     await fn();
   } finally {
@@ -113,7 +117,7 @@ describe('QA corrective escalation (999713)', () => {
 
       const outbox = await db.query(
         `SELECT source, event FROM automation_event_outbox WHERE dedupe_key = $1`,
-        [`qa-corrective:${ncr.entity_id}`]);
+        [``qa-critical:qa-corrective:${ncr.entity_id}`]);
       expect(outbox.rows).toEqual([{ source: 'quality', event: 'qa_critical_violation' }]);
 
       // Repeat approval: no second WO, submission or notification.
@@ -148,6 +152,24 @@ describe('QA corrective escalation (999713)', () => {
         [`qa-corrective:${snag.entity_id}`]);
       expect(subs.rows[0].n).toBe(0);
     });
+  });
+
+  it('negative: shipped OFF opens nothing until enabled', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id);
+      const cfg = await db.query(
+        `SELECT value ->> 'enabled' AS enabled FROM settings WHERE key = 'governance.qa_escalation'`);
+      expect(cfg.rows[0].enabled).toBe('false');
+      const site = await makeSite(db, REGION, { prefix: `${PREFIX}OFF`.toUpperCase() });
+      const ncr = await insertQuality(site.id, 'ncr', {
+        record_code: `${PREFIX}-OFF1`, severity: 'Critical', ncr_status: 'Open',
+      });
+      await approve(ncr.id);
+      expect((await workOrders(ncr.entity_id)).length).toBe(0);
+    } finally {
+      await db.query('ROLLBACK');
+    }
   });
 
   it('negative: Major severity, closed critical NCR and non-quality types open nothing', async () => {
