@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS trust_keys (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   purpose text NOT NULL CHECK (purpose IN ('report_seal','qr_label','excel_template','vendor_update','vendor_license','mobile_signing','file_encryption','context')),
   kid text NOT NULL CHECK (char_length(kid) BETWEEN 1 AND 128),
+  key_version integer NOT NULL DEFAULT 1 CHECK (key_version >= 1),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','verify_only','revoked','compromised')),
   provider text NOT NULL DEFAULT 'local' CHECK (provider IN ('local','hsm','kms','pkcs11')),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS trust_keys (
 );
 COMMENT ON TABLE trust_keys IS 'Trust item 6: key registry by purpose only — no private material; rotation/revocation per purpose.';
 CREATE INDEX IF NOT EXISTS trust_keys_purpose_idx ON trust_keys (purpose, status);
+CREATE INDEX IF NOT EXISTS trust_keys_version_idx ON trust_keys (purpose, key_version DESC);
 
 CREATE TABLE IF NOT EXISTS oauth_service_clients (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -127,9 +129,9 @@ DECLARE r text;
 BEGIN
   FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-      EXECUTE format('GRANT SELECT (purpose, kid, status, provider, created_at, expires_at, verify_until) ON trust_keys TO %I', r);
-      EXECUTE format('GRANT INSERT (purpose, kid, provider, expires_at) ON trust_keys TO %I', r);
-      EXECUTE format('GRANT UPDATE (provider, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO %I', r);
+      EXECUTE format('GRANT SELECT (purpose, kid, key_version, status, provider, created_at, expires_at, verify_until) ON trust_keys TO %I', r);
+      EXECUTE format('GRANT INSERT (purpose, kid, key_version, provider, expires_at) ON trust_keys TO %I', r);
+      EXECUTE format('GRANT UPDATE (provider, key_version, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO %I', r);
       EXECUTE format('GRANT SELECT (id) ON oauth_service_clients TO %I', r);
       EXECUTE format('GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO %I', r);
       EXECUTE format('GRANT UPDATE (revoked_at) ON oauth_service_clients TO %I', r);

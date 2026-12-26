@@ -22672,6 +22672,9 @@
   "rowWhereUsed": {
     "title": "Where this setting is used"
   },
+  "trust.key_version": "Key version",
+  "trust.rotate": "Rotate key",
+  "trust.key_rotated": "Key rotated; the previous key stays verify-only through the overlap.",
   "trust.save": "Save",
   "trust.wipe": "Wipe secret and deactivate",
   "trust.wiped": "Secret wiped and slice deactivated.",

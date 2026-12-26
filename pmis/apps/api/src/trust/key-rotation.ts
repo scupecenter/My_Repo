@@ -5,7 +5,7 @@
  */
 export type KeyPurpose = 'report_seal' | 'qr_label' | 'excel_template' | 'vendor_update' | 'vendor_license' | 'mobile_signing' | 'file_encryption' | 'context';
 export interface KeyRecord {
-  purpose: KeyPurpose; kid: string; status: 'active' | 'verify_only' | 'revoked' | 'compromised';
+  purpose: KeyPurpose; kid: string; key_version?: number; status: 'active' | 'verify_only' | 'revoked' | 'compromised';
   created_at: string; expires_at: string | null; verify_until: string | null;
 }
 export interface RotationSettings { alert_days: number[]; overlap_days: number; freeze_new_on_expiry: boolean }
@@ -49,7 +49,12 @@ export function mayVerifyOld(k: KeyRecord, now = new Date()): boolean {
 }
 /** Rotating one purpose touches no other purpose: the registry proves it. */
 export function rotatePurpose(keys: KeyRecord[], purpose: KeyPurpose, next: KeyRecord, cfg: RotationSettings, now = new Date()): KeyRecord[] {
+  // key_version is monotonic per purpose: a supplied version at or below the
+  // current maximum is raised to maximum+1, never reused for a new key.
+  const maxVersion = keys.filter((k) => k.purpose === purpose)
+    .reduce((m, k) => Math.max(m, k.key_version ?? 1), 0);
+  const keyVersion = Math.max(next.key_version ?? 0, maxVersion + 1);
   return keys.map((k) => (k.purpose === purpose && k.status === 'active'
     ? { ...k, status: 'verify_only' as const, verify_until: new Date(now.getTime() + cfg.overlap_days * DAY).toISOString() }
-    : k)).concat([{ ...next, purpose, status: 'active' }]);
+    : k)).concat([{ ...next, purpose, key_version: keyVersion, status: 'active' }]);
 }

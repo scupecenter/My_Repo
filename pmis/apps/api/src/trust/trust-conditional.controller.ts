@@ -19,6 +19,9 @@ export class TrustConditionalController {
   @Post('keys') @HttpCode(200)
   registerKey(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.registerKey(auth, body); }
 
+  @Post('keys/rotate') @HttpCode(200)
+  rotateKey(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.rotateKey(auth, body); }
+
   @Post('keys/revoke') @HttpCode(200)
   revokeKey(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.revokeKey(auth, body); }
 

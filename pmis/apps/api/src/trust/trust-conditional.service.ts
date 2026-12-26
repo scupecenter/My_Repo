@@ -36,7 +36,7 @@ export class TrustConditionalService {
 
   async status() {
     const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
-      SELECT purpose, kid, status, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, created_at`).catch(() => [] as KeyRecord[]);
+      SELECT purpose, kid, key_version, status, provider, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, key_version, created_at`).catch(() => [] as KeyRecord[]);
     const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
     return {
       keys,
@@ -160,9 +160,10 @@ export class TrustConditionalService {
       { resolve: resolveWebhookUrl, request: (target, opts) => requestPinnedHttpsBody(target as never, opts) }, secret);
     try {
       const signature = await signer.sign({ provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
+        keyVersion: choice.key_version,
         message: Buffer.from(`trust-key-provider-test:${purpose}:${new Date().toISOString()}`, 'utf8') });
-      return { provider: choice.provider, signature_bytes: signature.length };
-    } catch (e) { throw problems.badRequest(`Key provider test failed for ${purpose}: ${(e as Error).message}`); }
+      return { provider: choice.provider, key_version: choice.key_version ?? null, signature_bytes: signature.length };
+    } catch { throw problems.badRequest(`Key provider test failed for ${purpose}; signing stays fail-closed.`); }
   }
 
   async registerKey(auth: AuthContext, raw: unknown) {
@@ -171,14 +172,88 @@ export class TrustConditionalService {
       purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
       kid: z.string().trim().min(1).max(128),
       provider: z.enum(['local', 'hsm', 'kms', 'pkcs11']).default('local'),
+      key_version: z.number().int().min(1).max(1000000).optional(),
       expires_at: z.string().datetime().nullable().optional(),
     }).strict(), raw);
     const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
-      INSERT INTO trust_keys (purpose, kid, provider, expires_at)
-      VALUES (${b.purpose}, ${b.kid}, ${b.provider}, ${b.expires_at ?? null})
-      ON CONFLICT (purpose, kid) DO UPDATE SET provider = EXCLUDED.provider, expires_at = EXCLUDED.expires_at
-      RETURNING purpose, kid, status, provider, created_at, expires_at, verify_until`);
+      INSERT INTO trust_keys (purpose, kid, key_version, provider, expires_at)
+      VALUES (${b.purpose}, ${b.kid},
+        coalesce(${b.key_version ?? null}::integer,
+          (SELECT coalesce(max(key_version), 0) + 1 FROM trust_keys WHERE purpose = ${b.purpose})),
+        ${b.provider}, ${b.expires_at ?? null})
+      ON CONFLICT (purpose, kid) DO UPDATE SET provider = EXCLUDED.provider, expires_at = EXCLUDED.expires_at,
+        key_version = greatest(trust_keys.key_version, EXCLUDED.key_version)
+      RETURNING purpose, kid, key_version, status, provider, created_at, expires_at, verify_until`);
     return rows[0];
+  }
+
+  /**
+   * Rotate one purpose to a new key id (item 11): the new external key is
+   * probed live first (fail-closed: a failed probe changes nothing), then one
+   * atomic statement moves the active key to verify-only for the overlap and
+   * inserts the new active key with key_version = maximum+1. When the
+   * provider is imposed, the settings door value follows the rotated
+   * key_id/key_version in the same admin act. No secret is returned or logged.
+   */
+  async rotateKey(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({
+      purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
+      kid: z.string().trim().min(1).max(128),
+      provider: z.enum(['local', 'hsm', 'kms', 'pkcs11']).optional(),
+      key_id: z.string().trim().min(1).max(200).optional(),
+      endpoint: z.string().trim().min(1).max(500).optional(),
+      key_version: z.number().int().min(1).max(1000000).optional(),
+      expires_at: z.string().datetime().nullable().optional(),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const current = stored.by_purpose[b.purpose];
+    const provider = b.provider ?? current?.provider ?? 'local';
+    if (stored.imposed && provider === 'local') {
+      throw problems.badRequest('A key provider is imposed; rotation to a local key is refused (fail-closed).');
+    }
+    if (stored.imposed && current && provider !== current.provider) {
+      throw problems.badRequest('Rotation keeps the imposed provider kind; change the provider in Settings first.');
+    }
+    const rotation = normalizeRotationSettings(await this.setting('trust.key_rotation'));
+    const verifyUntil = new Date(Date.now() + rotation.overlap_days * 86400000);
+    let nextVersion: number | null = null;
+    if (provider !== 'local') {
+      const draft = { provider, key_id: b.key_id ?? current?.key_id, endpoint: b.endpoint ?? current?.endpoint,
+        key_version: (current?.key_version ?? 0) + 1 };
+      const byPurpose: KeyProviderSettings['by_purpose'] = {};
+      byPurpose[b.purpose] = draft;
+      const secret = await this.readSecret('key_provider');
+      const probe = await this.probeKeyProvider({ imposed: stored.imposed, by_purpose: byPurpose }, b.purpose, secret);
+      nextVersion = probe.key_version;
+    }
+    const rows = await this.db.queryRows<Record<string, unknown>[]>(Prisma.sql`
+      WITH retired AS (
+        UPDATE trust_keys SET status = 'verify_only', verify_until = ${verifyUntil}
+        WHERE purpose = ${b.purpose} AND status = 'active' AND kid <> ${b.kid}
+        RETURNING kid, key_version
+      ), inserted AS (
+        INSERT INTO trust_keys (purpose, kid, key_version, provider, expires_at)
+        VALUES (${b.purpose}, ${b.kid},
+          (SELECT coalesce(max(key_version), 0) + 1 FROM trust_keys WHERE purpose = ${b.purpose}),
+          ${provider}, ${b.expires_at ?? null})
+        ON CONFLICT (purpose, kid) DO UPDATE SET status = 'active', provider = EXCLUDED.provider,
+          expires_at = EXCLUDED.expires_at, verify_until = NULL,
+          key_version = greatest(trust_keys.key_version, EXCLUDED.key_version)
+        RETURNING purpose, kid, key_version, status, provider, created_at, expires_at, verify_until
+      )
+      SELECT i.*, (SELECT count(*)::integer FROM retired) AS retired_count FROM inserted i`);
+    const row = rows[0];
+    if (!row) throw problems.badRequest('Key rotation did not produce an active key.');
+    if (stored.imposed && provider !== 'local') {
+      const byPurpose = { ...stored.by_purpose };
+      byPurpose[b.purpose] = { provider, key_id: b.key_id ?? current?.key_id,
+        endpoint: b.endpoint ?? current?.endpoint,
+        key_version: typeof row.key_version === 'number' ? row.key_version : nextVersion ?? undefined };
+      await this.writeSetting('trust.key_provider', { imposed: true, by_purpose: byPurpose }, b.reason);
+    }
+    return { ...row, rotated: true, verify_until_previous: verifyUntil.toISOString() };
   }
 
   async revokeKey(auth: AuthContext, raw: unknown) {
@@ -399,10 +474,11 @@ export class TrustConditionalService {
       key_provider_secret: z.string().trim().min(1).max(4000).optional(),
     }).strict(), raw);
     const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
-    const draft = b.provider || b.key_id || b.endpoint
+    const draft = b.provider || b.key_id || b.endpoint || b.key_version
       ? { provider: b.provider ?? stored.by_purpose[b.purpose]?.provider ?? 'kms',
           key_id: b.key_id ?? stored.by_purpose[b.purpose]?.key_id,
-          endpoint: b.endpoint ?? stored.by_purpose[b.purpose]?.endpoint }
+          endpoint: b.endpoint ?? stored.by_purpose[b.purpose]?.endpoint,
+          key_version: b.key_version ?? stored.by_purpose[b.purpose]?.key_version }
       : stored.by_purpose[b.purpose];
     if (!draft || draft.provider === 'local') {
       throw problems.badRequest(`Purpose ${b.purpose} has no external key provider configured to test.`);
@@ -423,7 +499,7 @@ export class TrustConditionalService {
     const cfg: KeyProviderSettings = { imposed: stored.imposed, by_purpose: byPurpose };
     const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
     const r = await this.probeKeyProvider(cfg, b.purpose, secret);
-    return { purpose: b.purpose, provider: r.provider, signature_bytes: r.signature_bytes,
+    return { purpose: b.purpose, provider: r.provider, key_version: r.key_version, signature_bytes: r.signature_bytes,
       imposed: stored.imposed, tested_at: new Date().toISOString() };
   }
 

@@ -54936,6 +54936,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trust/keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate a trust key to a new key_version (System Admin, fail-closed probe first)
+         * @description Probes the new external key live before any change; on failure nothing changes and there is no local fallback while imposed. The previous active key becomes verify-only for the overlap; key_version increases monotonically per purpose.
+         */
+        post: operations["trustRotateKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trust/keys/revoke": {
         parameters: {
             query?: never;
@@ -55254,6 +55274,7 @@ export interface components {
         TrustKeyRecord: {
             purpose: string;
             kid: string;
+            key_version?: number;
             /** @enum {string} */
             status: "active" | "verify_only" | "revoked" | "compromised";
             /** @enum {string} */
@@ -55274,8 +55295,27 @@ export interface components {
              * @enum {string}
              */
             provider: "local" | "hsm" | "kms" | "pkcs11";
+            key_version?: number;
             /** Format: date-time */
             expires_at?: string | null;
+        };
+        TrustKeyRotateInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            kid: string;
+            /** @enum {string} */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            key_id?: string;
+            endpoint?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            reason: string;
+        };
+        TrustKeyRotated: components["schemas"]["TrustKeyRecord"] & {
+            rotated?: boolean;
+            retired_count?: number;
+            /** Format: date-time */
+            verify_until_previous?: string;
         };
         TrustKeyRevokeInput: {
             purpose: string;
@@ -55382,16 +55422,74 @@ export interface components {
             provider?: "hsm" | "kms" | "pkcs11";
             key_id?: string;
             endpoint?: string;
+            key_version?: number;
             key_provider_secret?: string;
         };
         TrustKeyProviderTestResult: {
             purpose: string;
             provider: string;
+            key_version?: number | null;
             signature_bytes: number;
+            imposed?: boolean;
             /** Format: date-time */
             tested_at: string;
         };
         /** @enum {string} */
+        TrustOAuthTestInput: {
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+        };
+        TrustOAuthTestResult: {
+            ok?: boolean;
+            scope?: string;
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+            enabled?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
+        TrustSecretWipeInput: {
+            /** @enum {string} */
+            kind: "key_provider" | "verifiable_credential" | "oauth_service";
+            reason: string;
+        };
+        TrustSecretWiped: {
+            kind?: string;
+            wiped?: boolean;
+            deactivated?: boolean;
+            clients_deleted?: number;
+        };
+        TrustVcIssueInput: {
+            family: string;
+            ref: string;
+            code: string;
+        };
+        TrustVcIssued: {
+            credential?: {
+                [key: string]: unknown;
+            };
+            qr_payload?: string;
+        };
+        TrustVcVerifyInput: {
+            credential: {
+                [key: string]: unknown;
+            };
+        };
+        TrustVcVerdict: {
+            [key: string]: unknown;
+        };
+        TrustVcTestInput: {
+            issuer_did?: string;
+            vc_signing_key_pem?: string;
+        };
+        TrustVcTestResult: {
+            ok?: boolean;
+            integrity?: string;
+            issuer?: string;
+            activated?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
         /** @enum {string} */
         QrLabelSize: "small" | "medium" | "large" | "thermal_58" | "thermal_80";
@@ -181242,6 +181340,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    trustRotateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRotateInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRotated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     trustRevokeKey: {
         parameters: {
             query?: never;
@@ -181498,11 +181623,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["TrustSecretWipeInput"];
             };
         };
         responses: {
@@ -181512,9 +181635,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TrustSecretWiped"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -181529,11 +181650,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["TrustVcIssueInput"];
             };
         };
         responses: {
@@ -181543,9 +181662,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TrustVcIssued"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -181560,11 +181677,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["TrustVcVerifyInput"];
             };
         };
         responses: {
@@ -181574,9 +181689,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TrustVcVerdict"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -181591,11 +181704,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["TrustVcTestInput"];
             };
         };
         responses: {
@@ -181605,9 +181716,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TrustVcTestResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];

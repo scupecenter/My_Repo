@@ -263,3 +263,83 @@ describe('trust direct-activation audit repair (test before/after, pinned signer
     expect(screen).toContain('trust-oauth-wipe');
   });
 });
+
+describe('KMS/HSM completion (item 11): key_version rotation, fail-closed, zero secrets', () => {
+  it('key_version normalises, rotates monotonically per purpose and never reuses a version', () => {
+    const cfg = normalizeKeyProviderSettings({ imposed: true, by_purpose: {
+      qr_label: { provider: 'kms', key_id: 'k2', endpoint: 'https://kms.example', key_version: 2 },
+      report_seal: { provider: 'hsm', key_id: 'h1', endpoint: 'https://hsm.example', key_version: 0 },
+    } });
+    expect(cfg.by_purpose.qr_label!.key_version).toBe(2);
+    expect(cfg.by_purpose.report_seal!.key_version).toBeUndefined();
+    const keys = [key('qr_label', 'a', { key_version: 2 }), key('report_seal', 'b', { key_version: 5 })];
+    const rotated = rotatePurpose(keys, 'qr_label', key('qr_label', 'a2', { key_version: 1 }), ROTATION_DEFAULTS, new Date('2026-01-01T00:00:00Z'));
+    expect(rotated.find((k) => k.kid === 'a2')).toMatchObject({ status: 'active', key_version: 3 });
+    expect(rotated.find((k) => k.kid === 'a')).toMatchObject({ status: 'verify_only', key_version: 2 });
+    expect(rotated.find((k) => k.kid === 'b')).toMatchObject({ status: 'active', key_version: 5 });
+  });
+
+  it('provider failure is fail-closed and upstream error text (which may echo a secret) never propagates', async () => {
+    const imposed = normalizeKeyProviderSettings({ imposed: true, by_purpose: {
+      qr_label: { provider: 'kms', key_id: 'k1', endpoint: 'https://kms.example', key_version: 4 } } });
+    let localCalls = 0;
+    const err = await signWithProvider(imposed, 'qr_label', Buffer.from('m'), {
+      localSign: () => { localCalls += 1; return Buffer.from('local'); },
+      external: { sign: async () => { throw new Error('upstream echoed Bearer top-secret-value'); } },
+    }).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(KeyProviderUnavailable);
+    expect((err as Error).message).not.toContain('top-secret-value');
+    expect(localCalls).toBe(0);
+    const ok = await signWithProvider(imposed, 'qr_label', Buffer.from('m'), {
+      localSign: () => Buffer.from('local'),
+      external: { sign: async (input) => {
+        expect(input.keyVersion).toBe(4);
+        return Buffer.from('kms-sig');
+      } },
+    });
+    expect(ok).toMatchObject({ provider: 'kms', key_version: 4 });
+  });
+
+  it('pinned signer sends key_version, refuses invalid signatures and keeps the secret out of errors', async () => {
+    const bodies: string[] = [];
+    const signer = pinnedExternalSigner({
+      resolve: async () => ({ target: {} }),
+      request: async (_t, opts) => {
+        bodies.push(opts.body);
+        return { status: 200, body: Buffer.from(JSON.stringify({ signature_b64: 'not!!base64' })) };
+      },
+    }, 'provider-secret-value');
+    const err = await signer.sign({ provider: 'kms', keyId: 'k9', endpoint: 'https://kms.example', keyVersion: 7, message: Buffer.from('m') })
+      .catch((e: Error) => e);
+    expect(err).toBeInstanceOf(KeyProviderUnavailable);
+    expect((err as Error).message).not.toContain('provider-secret-value');
+    expect(JSON.parse(bodies[0]!)).toMatchObject({ provider: 'kms', key_id: 'k9', key_version: 7 });
+    expect(bodies[0]).not.toContain('provider-secret-value');
+  });
+
+  it('rotation door, registry column/grants, OpenAPI and web schema all carry key_version; status returns flags only', () => {
+    const svc = readFileSync(join(__dirname, '../src/trust/trust-conditional.service.ts'), 'utf8');
+    const at = svc.indexOf('async rotateKey(');
+    expect(at).toBeGreaterThan(-1);
+    expect(svc.slice(at, at + 220)).toContain('this.requireAdmin(auth)');
+    expect(svc).toContain('rotation to a local key is refused (fail-closed)');
+    expect(svc).toContain('max(key_version), 0) + 1');
+    expect(svc).not.toMatch(/console\.|Logger/);
+    const migration = readFileSync(join(__dirname, '../prisma/migrations/12524_trust_conditional/migration.sql'), 'utf8');
+    expect(migration).toContain('key_version integer NOT NULL DEFAULT 1 CHECK (key_version >= 1)');
+    expect(migration).toContain('GRANT SELECT (purpose, kid, key_version, status, provider');
+    const openapi = readFileSync(join(__dirname, '../../../contracts/openapi.yaml'), 'utf8');
+    for (const p of ['/trust/status:', '/trust/keys/rotate:', '/trust/key-provider/test:', '/trust/settings:']) {
+      expect(openapi, p).toContain(p);
+    }
+    expect(openapi).toContain('TrustKeyRotateInput:');
+    expect(openapi).toContain('imposed=false by default');
+    const schema = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'api', 'schema.d.ts'), 'utf8');
+    expect(schema).toContain('"/trust/keys/rotate"');
+    expect(schema).toContain('TrustKeyRotated:');
+    const screen = readFileSync(join(__dirname, '..', '..', 'web', 'src', 'pages', 'settings', 'TrustSettings.tsx'), 'utf8');
+    expect(screen).toContain('trust-key-rotate');
+    expect(screen).toContain('trust-provider-key-version-');
+    expect(screen).toContain('type="password"');
+  });
+});

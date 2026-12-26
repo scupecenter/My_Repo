@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { apiErrorText as errText, type ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
-  useCreateOAuthClient, useIssueVc, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret,
+  useCreateOAuthClient, useIssueVc, useRotateTrustKey, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret,
 } from '@/api/trust';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -26,6 +26,7 @@ export function TrustSettings() {
   const save = useSaveTrustSettings();
   const register = useRegisterTrustKey();
   const revoke = useRevokeTrustKey();
+  const rotate = useRotateTrustKey();
   const oauthClient = useCreateOAuthClient();
   const oauthRevoke = useRevokeOAuthClient();
   const device = useRevokeDevice();
@@ -34,7 +35,7 @@ export function TrustSettings() {
   const issueVc = useIssueVc();
   const testVc = useTestVc();
   const testOAuth = useTestOAuth();
-  const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string }>>({});
+  const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string; key_version: string }>>({});
   const [providerSecret, setProviderSecret] = useState('');
   const [did, setDid] = useState('');
   const [statusPath, setStatusPath] = useState('');
@@ -54,13 +55,13 @@ export function TrustSettings() {
   const [secret, setSecret] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="trust-loading" />;
   const s = q.data;
-  const busy = save.isPending || register.isPending || revoke.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending || testOAuth.isPending;
+  const busy = save.isPending || register.isPending || revoke.isPending || rotate.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending || testOAuth.isPending;
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast(ok); } catch { /* error shown below */ }
   };
   const saveSettings = (patch: Record<string, unknown>) =>
     run(() => save.mutateAsync({ ...patch, reason: reason.trim() }), t('trust.saved'));
-  const err = errText((save.error || register.error || revoke.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error || testOAuth.error) as ApiError | null);
+  const err = errText((save.error || register.error || revoke.error || rotate.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error || testOAuth.error) as ApiError | null);
   return (
     <section className="card space-y-4 p-4" data-testid="page-trust-settings">
       <div>
@@ -90,7 +91,7 @@ export function TrustSettings() {
         <ul className="space-y-1 text-sm">
           {PURPOSES.map((p) => {
             const c = s.key_provider.by_purpose[p];
-            const d = providerDraft[p] ?? { provider: c?.provider ?? 'local', key_id: c?.key_id ?? '', endpoint: c?.endpoint ?? '' };
+            const d = providerDraft[p] ?? { provider: c?.provider ?? 'local', key_id: c?.key_id ?? '', endpoint: c?.endpoint ?? '', key_version: c?.key_version ? String(c.key_version) : '' };
             const setD = (patch: Partial<typeof d>) => setProviderDraft((cur) => ({ ...cur, [p]: { ...d, ...patch } }));
             return (
               <li key={p} className="flex flex-wrap items-center gap-2" data-testid={`trust-provider-${p}`}>
@@ -100,12 +101,13 @@ export function TrustSettings() {
                 </select>
                 <input className="input w-36" data-testid={`trust-provider-key-${p}`} placeholder={t('trust.provider_key_id')} value={d.key_id} onChange={(e) => setD({ key_id: e.target.value })} />
                 <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} placeholder="https://…" value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
+                <input className="input w-24" type="number" min={1} data-testid={`trust-provider-key-version-${p}`} placeholder={t('trust.key_version')} value={d.key_version} onChange={(e) => setD({ key_version: e.target.value })} />
                 <button type="button" className="btn" data-testid={`trust-provider-save-${p}`} disabled={busy || reason.trim().length < 3}
-                  onClick={() => void saveSettings({ key_provider: { ...s.key_provider, by_purpose: { ...s.key_provider.by_purpose, [p]: d } }, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) })}>
+                  onClick={() => void saveSettings({ key_provider: { ...s.key_provider, by_purpose: { ...s.key_provider.by_purpose, [p]: { provider: d.provider, key_id: d.key_id, endpoint: d.endpoint, ...(d.key_version ? { key_version: Number(d.key_version) } : {}) } } }, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) })}>
                   {t('trust.save')}</button>
                 {d.provider !== 'local' && (
                   <button type="button" className="btn" data-testid={`trust-provider-test-${p}`} disabled={busy}
-                    onClick={() => void run(() => test.mutateAsync({ purpose: p, provider: d.provider, key_id: d.key_id || undefined, endpoint: d.endpoint || undefined, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) }), t('trust.provider_test_ok'))}>{t('trust.test')}</button>
+                    onClick={() => void run(() => test.mutateAsync({ purpose: p, provider: d.provider, key_id: d.key_id || undefined, endpoint: d.endpoint || undefined, key_version: d.key_version ? Number(d.key_version) : undefined, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) }), t('trust.provider_test_ok'))}>{t('trust.test')}</button>
                 )}
               </li>
             );
@@ -195,7 +197,7 @@ export function TrustSettings() {
         <ul className="space-y-1 text-sm">
           {s.keys.map((k) => (
             <li key={`${k.purpose}/${k.kid}`} className="flex flex-wrap items-center gap-2" data-testid={`trust-key-${k.purpose}-${k.kid}`}>
-              <span className="mono">{k.purpose}/{k.kid}</span><span>{k.status}</span>
+              <span className="mono">{k.purpose}/{k.kid}</span><span>{t('trust.key_version')} {k.key_version ?? 1}</span><span>{k.status}</span>
               {(k.status === 'active' || k.status === 'verify_only') && (
                 <button type="button" className="btn" data-testid={`trust-key-revoke-${k.purpose}-${k.kid}`} disabled={busy || reason.trim().length < 3}
                   onClick={() => void run(() => revoke.mutateAsync({ purpose: k.purpose, kid: k.kid, reason: reason.trim(), compromised: false, verify_days: s.key_rotation.overlap_days }), t('trust.key_revoked'))}>
@@ -219,6 +221,13 @@ export function TrustSettings() {
           <button type="button" className="btn btn-primary" data-testid="trust-key-register" disabled={busy || !kid.trim()}
             onClick={() => void run(async () => { await register.mutateAsync({ purpose, kid: kid.trim(), provider, expires_at: null }); setKid(''); }, t('trust.key_registered'))}>
             {t('trust.register')}</button>
+          <button type="button" className="btn" data-testid="trust-key-rotate" disabled={busy || !kid.trim() || reason.trim().length < 3}
+            onClick={() => void run(async () => {
+              const c = s.key_provider.by_purpose[purpose];
+              await rotate.mutateAsync({ purpose, kid: kid.trim(), provider, key_id: c?.key_id, endpoint: c?.endpoint, expires_at: null, reason: reason.trim() });
+              setKid('');
+            }, t('trust.key_rotated'))}>
+            {t('trust.rotate')}</button>
         </div>
       </fieldset>
       <fieldset className="space-y-2">

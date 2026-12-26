@@ -7,7 +7,7 @@
 export type KeyProviderKind = 'local' | 'hsm' | 'kms' | 'pkcs11';
 export interface KeyProviderSettings {
   imposed: boolean;
-  by_purpose: Record<string, { provider: KeyProviderKind; key_id?: string; endpoint?: string }>;
+  by_purpose: Record<string, { provider: KeyProviderKind; key_id?: string; endpoint?: string; key_version?: number }>;
 }
 export const KEY_PROVIDER_DEFAULTS: KeyProviderSettings = { imposed: false, by_purpose: {} };
 export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings {
@@ -25,6 +25,8 @@ export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings 
         provider,
         key_id: typeof s.key_id === 'string' ? s.key_id.slice(0, 200) : undefined,
         endpoint: typeof s.endpoint === 'string' ? s.endpoint.slice(0, 500) : undefined,
+        key_version: typeof s.key_version === 'number' && Number.isInteger(s.key_version) && s.key_version >= 1
+          ? Math.min(s.key_version, 1000000) : undefined,
       };
     }
   }
@@ -32,26 +34,26 @@ export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings 
 }
 export interface ExternalSigner {
   /** Sign inside the provider; implementations must never return or accept private key material. */
-  sign(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; message: Buffer }): Promise<Buffer>;
+  sign(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; message: Buffer }): Promise<Buffer>;
 }
 export class KeyProviderUnavailable extends Error {}
 export async function signWithProvider(
   cfg: KeyProviderSettings, purpose: string, message: Buffer,
   deps: { localSign: (message: Buffer) => Buffer; external?: ExternalSigner },
-): Promise<{ signature: Buffer; provider: KeyProviderKind }> {
+): Promise<{ signature: Buffer; provider: KeyProviderKind; key_version: number | null }> {
   const choice = cfg.by_purpose[purpose];
   const provider = choice?.provider ?? 'local';
   if (!cfg.imposed || provider === 'local') {
     if (cfg.imposed && provider === 'local') throw new KeyProviderUnavailable(`A key provider is imposed but purpose ${purpose} is set to local.`);
-    return { signature: deps.localSign(message), provider: 'local' };
+    return { signature: deps.localSign(message), provider: 'local', key_version: choice?.key_version ?? null };
   }
   if (!choice?.key_id || !choice?.endpoint) throw new KeyProviderUnavailable(`Key provider for ${purpose} needs key_id and endpoint.`);
   if (!deps.external) throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} is not connected; signing stops.`);
   try {
-    const signature = await deps.external.sign({ provider, keyId: choice.key_id, endpoint: choice.endpoint, message });
-    return { signature, provider };
-  } catch (e) {
-    throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; signing stops without local fallback. (${(e as Error).message})`);
+    const signature = await deps.external.sign({ provider, keyId: choice.key_id, endpoint: choice.endpoint, keyVersion: choice.key_version, message });
+    return { signature, provider, key_version: choice.key_version ?? null };
+  } catch {
+    throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; signing stops without local fallback.`);
   }
 }
 
@@ -68,22 +70,25 @@ export interface PinnedTransport {
 }
 export function pinnedExternalSigner(transport: PinnedTransport, secret?: string | null): ExternalSigner {
   return {
-    async sign({ provider, keyId, endpoint, message }) {
+    async sign({ provider, keyId, endpoint, keyVersion, message }) {
       const resolved = await transport.resolve(endpoint);
-      if ('error' in resolved) throw new KeyProviderUnavailable(`Key provider endpoint refused: ${resolved.error}.`);
+      if ('error' in resolved) throw new KeyProviderUnavailable('Key provider endpoint refused by the outbound guard.');
       const res = await transport.request(resolved.target, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(secret ? { authorization: `Bearer ${secret}` } : {}) },
-        body: JSON.stringify({ provider, key_id: keyId, message_b64: message.toString('base64') }),
+        body: JSON.stringify({ provider, key_id: keyId, ...(keyVersion ? { key_version: keyVersion } : {}), message_b64: message.toString('base64') }),
         timeoutMs: 15000,
         maxResponseBytes: 65536,
       });
       if (res.status < 200 || res.status >= 300) throw new KeyProviderUnavailable(`Key provider answered ${res.status}.`);
       const body = (() => { try { return JSON.parse(res.body.toString('utf8')) as { signature_b64?: unknown }; } catch { return null; } })();
-      if (!body || typeof body.signature_b64 !== 'string' || !body.signature_b64) {
-        throw new KeyProviderUnavailable('Key provider answered without a signature.');
+      if (!body || typeof body.signature_b64 !== 'string'
+          || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.signature_b64) || body.signature_b64.length % 4 !== 0) {
+        throw new KeyProviderUnavailable('Key provider answered without a valid signature.');
       }
-      return Buffer.from(body.signature_b64, 'base64');
+      const signature = Buffer.from(body.signature_b64, 'base64');
+      if (signature.length === 0) throw new KeyProviderUnavailable('Key provider answered without a valid signature.');
+      return signature;
     },
   };
 }
