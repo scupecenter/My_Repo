@@ -274,3 +274,194 @@ BEGIN
                        WHERE action = 'programs_steering_scope_applied');
   END IF;
 END $$;
+
+-- Programs screen in the nav catalogue (0081): a saved layout is never
+-- refused for this real screen. Default group steering (Steering >
+-- Portfolio > Programs > PMO); the 7-group default places it in home.
+INSERT INTO public.nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('programs', 'steering',
+  (SELECT COALESCE(MAX(ord), 0) + 1 FROM public.nav_item_catalogue
+    WHERE default_group = 'steering'), '999760')
+ON CONFLICT (key) DO NOTHING;
+
+-- Real PAC/DLP/FAC + O&M readiness figures per project (item 190), never
+-- invented zeros. Source of truth, in order:
+--   1. When the O&M custody carriers are present (custody_transfers +
+--      handover_batches/items, definer-only tables), accepted PAC/FAC
+--      handover items, active DLP custody rows and GO/READY
+--      handover_readiness batches are the figures.
+--   2. Otherwise the registers already on main: warranty_dlp SiteDlp
+--      rows (PAC start_date, FAC fac_date, DLP open until fac/end) and
+--      readiness_handover O&M acceptance dates, by site project.
+-- Caller scope is enforced inside the door: the actor must be p_user,
+-- every project must pass pmo_programme_scope_allows_project (999770),
+-- and register figures honour the caller's register regions
+-- (wf_actor_regions; no view in any region = null, never a leaked count).
+CREATE OR REPLACE FUNCTION public.program_acceptance_json(
+  p_user uuid, p_project_ids uuid[]) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path TO 'pg_catalog', 'public', 'pg_temp' AS $$
+DECLARE
+  actor uuid := public.app_actor();
+  result jsonb := '{}'::jsonb;
+  custody jsonb := '{}'::jsonb;
+  dlp_regs int[];
+  ready_regs int[];
+  has_custody boolean := false;
+  has_readiness boolean := false;
+  k text;
+BEGIN
+  IF actor IS NULL OR actor <> p_user OR p_project_ids IS NULL
+     OR cardinality(p_project_ids) = 0
+     OR to_regprocedure('public.pmo_programme_scope_allows_project(uuid,uuid)') IS NULL THEN
+    RETURN jsonb_build_object('projects', '{}'::jsonb, 'source', NULL);
+  END IF;
+  dlp_regs := public.wf_actor_regions('warranty_dlp', 'view');
+  ready_regs := public.wf_actor_regions('readiness_handover', 'view');
+
+  SELECT coalesce(jsonb_object_agg(pid::text, fig), '{}'::jsonb) INTO result
+  FROM (
+    SELECT pid,
+      jsonb_build_object(
+        'pac_done', CASE WHEN dlp_regs = '{}'::int[] THEN NULL ELSE pac_done END,
+        'pac_total', CASE WHEN dlp_regs = '{}'::int[] THEN NULL ELSE site_count END,
+        'dlp_open', CASE WHEN dlp_regs = '{}'::int[] THEN NULL ELSE dlp_open END,
+        'fac_done', CASE WHEN dlp_regs = '{}'::int[] THEN NULL ELSE fac_done END,
+        'fac_total', CASE WHEN dlp_regs = '{}'::int[] THEN NULL ELSE site_count END,
+        'om_sites_ready', CASE WHEN ready_regs = '{}'::int[] THEN NULL ELSE om_ready END,
+        'om_sites_total', CASE WHEN ready_regs = '{}'::int[] THEN NULL ELSE site_count END
+      ) AS fig
+    FROM (
+      SELECT p.pid,
+        (SELECT count(*)::int FROM public.sites s WHERE s.project_id = p.pid) AS site_count,
+        (SELECT count(DISTINCT r.site_id)::int FROM public.register_records r
+          JOIN public.sites s ON s.id = r.site_id
+          WHERE r.register_key = 'warranty_dlp' AND r.is_current
+            AND r.state <> 'voided' AND s.project_id = p.pid
+            AND coalesce(r.data ->> 'warranty_kind', 'SiteDlp') = 'SiteDlp'
+            AND coalesce(r.data ->> 'start_basis', 'PAC') = 'PAC'
+            AND (r.data ->> 'start_date') ~ '^\d{4}-\d{2}-\d{2}$'
+            AND (r.data ->> 'start_date')::date <= current_date
+            AND (dlp_regs IS NULL OR r.is_global OR r.region_id = ANY (dlp_regs))) AS pac_done,
+        (SELECT count(DISTINCT r.site_id)::int FROM public.register_records r
+          JOIN public.sites s ON s.id = r.site_id
+          WHERE r.register_key = 'warranty_dlp' AND r.is_current
+            AND r.state <> 'voided' AND s.project_id = p.pid
+            AND coalesce(r.data ->> 'warranty_kind', 'SiteDlp') = 'SiteDlp'
+            AND (r.data ->> 'fac_date') ~ '^\d{4}-\d{2}-\d{2}$'
+            AND (r.data ->> 'fac_date')::date <= current_date
+            AND (dlp_regs IS NULL OR r.is_global OR r.region_id = ANY (dlp_regs))) AS fac_done,
+        (SELECT count(DISTINCT r.site_id)::int FROM public.register_records r
+          JOIN public.sites s ON s.id = r.site_id
+          WHERE r.register_key = 'warranty_dlp' AND r.is_current
+            AND r.state <> 'voided' AND s.project_id = p.pid
+            AND coalesce(r.data ->> 'warranty_kind', 'SiteDlp') = 'SiteDlp'
+            AND (r.data ->> 'start_date') ~ '^\d{4}-\d{2}-\d{2}$'
+            AND (r.data ->> 'start_date')::date <= current_date
+            AND coalesce(r.data ->> 'fac_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+            AND (coalesce(r.data ->> 'end_date', '') !~ '^\d{4}-\d{2}-\d{2}$'
+                 OR (r.data ->> 'end_date')::date >= current_date)
+            AND (dlp_regs IS NULL OR r.is_global OR r.region_id = ANY (dlp_regs))) AS dlp_open,
+        (SELECT count(DISTINCT r.site_id)::int FROM public.register_records r
+          JOIN public.sites s ON s.id = r.site_id
+          WHERE r.register_key = 'readiness_handover' AND r.is_current
+            AND r.state <> 'voided' AND s.project_id = p.pid
+            AND (r.data ->> 'om_acceptance_date') ~ '^\d{4}-\d{2}-\d{2}$'
+            AND (r.data ->> 'om_acceptance_date')::date <= current_date
+            AND (ready_regs IS NULL OR r.is_global OR r.region_id = ANY (ready_regs))) AS om_ready
+      FROM (SELECT DISTINCT unnest(p_project_ids) AS pid) p
+      WHERE public.pmo_programme_scope_allows_project(p_user, p.pid)
+    ) scoped
+  ) figs;
+
+  -- Custody overlay, only when the O&M tables and every column read here
+  -- are actually present; a partial carrier never breaks the dashboard.
+  has_custody :=
+    to_regclass('public.custody_transfers') IS NOT NULL
+    AND to_regclass('public.handover_batches') IS NOT NULL
+    AND to_regclass('public.handover_batch_items') IS NOT NULL
+    AND (SELECT count(*) FROM information_schema.columns
+          WHERE table_schema = 'public' AND (
+            (table_name = 'custody_transfers' AND column_name IN
+              ('site_id', 'project_id', 'discipline', 'trigger_type', 'dlp_status', 'dlp_end_date'))
+            OR (table_name = 'handover_batches' AND column_name IN
+              ('id', 'project_id', 'trigger_type', 'trigger_kind', 'status'))
+            OR (table_name = 'handover_batch_items' AND column_name IN
+              ('id', 'batch_id', 'site_id', 'project_id', 'discipline', 'decision', 'item_type')))) = 18;
+  has_readiness := has_custody
+    AND to_regclass('public.handover_readiness') IS NOT NULL
+    AND (SELECT count(*) FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'handover_readiness'
+            AND column_name IN ('batch_id', 'kind', 'status', 'decision')) = 4;
+
+  IF has_custody THEN
+    EXECUTE $q$
+      SELECT coalesce(jsonb_object_agg(pid::text, fig), '{}'::jsonb)
+      FROM (
+        SELECT pid, jsonb_strip_nulls(jsonb_build_object(
+          'pac_done', pac_done, 'pac_total', nullif(pac_total, 0),
+          'dlp_open', dlp_open,
+          'fac_done', fac_done, 'fac_total', nullif(fac_total, 0),
+          'om_sites_ready', om_ready,
+          'om_sites_total', nullif(om_total, 0))) AS fig
+        FROM (
+          SELECT p.pid,
+            count(DISTINCT (i.site_id, i.discipline)) FILTER (
+              WHERE coalesce(b.trigger_type, b.trigger_kind) = 'PAC'
+                AND i.decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS'))::int AS pac_done,
+            count(DISTINCT (i.site_id, i.discipline)) FILTER (
+              WHERE coalesce(b.trigger_type, b.trigger_kind) = 'PAC')::int AS pac_total,
+            count(DISTINCT (i.site_id, i.discipline)) FILTER (
+              WHERE coalesce(b.trigger_type, b.trigger_kind) = 'FAC'
+                AND i.decision IN ('ACCEPT', 'ACCEPT_WITH_SNAGS'))::int AS fac_done,
+            count(DISTINCT (i.site_id, i.discipline)) FILTER (
+              WHERE coalesce(b.trigger_type, b.trigger_kind) = 'FAC')::int AS fac_total,
+            (SELECT count(DISTINCT (c.site_id, c.discipline))::int
+               FROM public.custody_transfers c
+               LEFT JOIN public.sites cs ON cs.id = c.site_id
+              WHERE coalesce(c.project_id, cs.project_id) = p.pid
+                AND (c.dlp_status = 'ACTIVE'
+                     OR (c.trigger_type = 'PAC' AND c.dlp_end_date >= current_date))) AS dlp_open,
+            CASE WHEN $3 THEN count(DISTINCT i.site_id) FILTER (
+              WHERE EXISTS (SELECT 1 FROM public.handover_readiness hr
+                             WHERE hr.batch_id = b.id
+                               AND (hr.status = 'READY'
+                                    OR hr.decision IN ('GO', 'CONDITIONAL_GO'))))::int
+              END AS om_ready,
+            CASE WHEN $3 THEN count(DISTINCT i.site_id)::int END AS om_total
+          FROM (SELECT DISTINCT unnest($2) AS pid) p
+          LEFT JOIN (
+            SELECT i2.*, coalesce(i2.project_id, b2.project_id, s2.project_id) AS owner_project_id
+              FROM public.handover_batch_items i2
+              JOIN public.handover_batches b2 ON b2.id = i2.batch_id
+              LEFT JOIN public.sites s2 ON s2.id = i2.site_id
+             WHERE coalesce(i2.item_type, 'SITE') = 'SITE' AND i2.site_id IS NOT NULL
+          ) i ON i.owner_project_id = p.pid
+          LEFT JOIN public.handover_batches b ON b.id = i.batch_id
+          WHERE public.pmo_programme_scope_allows_project($1, p.pid)
+          GROUP BY p.pid
+        ) agg
+        WHERE pac_total + fac_total + coalesce(om_total, 0) > 0
+      ) figs
+    $q$ INTO custody USING p_user, p_project_ids, has_readiness;
+    FOR k IN SELECT jsonb_object_keys(custody) LOOP
+      result := jsonb_set(result, ARRAY[k],
+        coalesce(result -> k, '{}'::jsonb) || (custody -> k), true);
+    END LOOP;
+  END IF;
+
+  RETURN jsonb_build_object('projects', result,
+    'source', CASE WHEN has_custody
+      THEN 'custody_transfers+handover_batches/items+handover_readiness'
+      ELSE 'warranty_dlp+readiness_handover registers' END);
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.program_acceptance_json(uuid,uuid[]) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.program_acceptance_json(uuid,uuid[]) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.program_acceptance_json(uuid,uuid[]) TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.program_acceptance_json(uuid,uuid[]) TO pmis_app';
+  END IF;
+END $$;

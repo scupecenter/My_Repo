@@ -10750,6 +10750,7 @@
     "unassigned_owner": "Unassigned"
   },
   "programs": {
+      "admin": "Program administration",
       "title": "Programs",
       "subtitle": "Programs beside standalone projects: rollup only, every project counted once.",
       "totals": "Portfolio totals",

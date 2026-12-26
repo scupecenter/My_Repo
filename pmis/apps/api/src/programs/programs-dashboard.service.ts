@@ -4,7 +4,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
 import { PortfolioService } from "../dashboard/portfolio.service";
 import { parseDocumentRef } from "../engines/document-esign";
 import type { AuthorityMatrix } from "../pmo-governance/authority-matrix.rules";
@@ -25,8 +25,8 @@ const SOURCES = {
   risks_issues: "register_records risks/issues by site project, caller register regions",
   benefits_program: "pmo_programme_benefits link through the part 1 core rollup door",
   benefits_standalone: "unlinked benefits_realization records by site project",
-  acceptance: null,
-  om_readiness: null,
+  acceptance: "program_acceptance_json door: custody_transfers + handover_batches/items when the O&M custody carriers are present, else the warranty_dlp register (SiteDlp PAC start / FAC date / open DLP) by site project, caller register regions",
+  om_readiness: "program_acceptance_json door: handover_readiness GO/READY batches when present, else readiness_handover register O&M acceptance date by site project, caller register regions",
 } as const;
 
 /**
@@ -51,15 +51,15 @@ const SOURCES = {
 @Injectable()
 export class ProgramsDashboardService {
   constructor(
-    private readonly db: DbService,
+    private readonly call: DbCallService,
     private readonly access: AccessService,
     private readonly portfolio: PortfolioService,
   ) {}
 
   private async requireCore(write = false): Promise<void> {
-    const rows = await this.db.tx.$queryRaw<{
+    const rows = await this.call.rows<{
       core: boolean; enabled: boolean; rollup: boolean;
-    }[]>`
+    }[]>(Prisma.sql`
       SELECT (to_regclass('public.pmo_programmes') IS NOT NULL
         AND to_regclass('public.pmo_programme_projects') IS NOT NULL
         AND to_regclass('public.pmo_programme_assignments') IS NOT NULL
@@ -67,9 +67,10 @@ export class ProgramsDashboardService {
         AND to_regprocedure('public.pmo_programme_scope_json(uuid,uuid)') IS NOT NULL
         AND to_regprocedure('public.pmo_programme_rollup(uuid,uuid)') IS NOT NULL
         AND to_regprocedure('public.pmo_programme_project_remove(uuid,uuid,text)') IS NOT NULL
+        AND to_regprocedure('public.program_acceptance_json(uuid,uuid[])') IS NOT NULL
         AND to_regprocedure('public.pmo_feature_setting(text)') IS NOT NULL) AS core,
         coalesce((public.pmo_feature_setting('programmes.enabled'))::boolean, false) AS enabled,
-        coalesce((public.pmo_feature_setting('programmes.rollup_enabled'))::boolean, false) AS rollup`;
+        coalesce((public.pmo_feature_setting('programmes.rollup_enabled'))::boolean, false) AS rollup`);
     if (!rows[0]?.core) {
       throw problems.notFound(
         "Programs core (part 1, #4487 migration 999770) is not merged yet; "
@@ -97,7 +98,7 @@ export class ProgramsDashboardService {
     hidden_project_ids: string[];
     linked_benefit_ids: string[];
   }> {
-    const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
+    const rows = await this.call.rows<{ j: Json }[]>(
       Prisma.sql`SELECT program_dashboard_scope_json(${auth.user.id}::uuid) AS j`,
     );
     const j = (rows[0]?.j ?? {}) as Json;
@@ -128,7 +129,7 @@ export class ProgramsDashboardService {
   ): Promise<Map<string, ProgramRollup["benefits"]>> {
     const out = new Map<string, ProgramRollup["benefits"]>();
     if (programmeIds.length === 0) return out;
-    const rows = await this.db.tx.$queryRaw<{ id: string; j: Json }[]>(
+    const rows = await this.call.rows<{ id: string; j: Json }[]>(
       Prisma.sql`SELECT pid::text AS id,
           public.pmo_programme_rollup(pid, ${auth.user.id}::uuid) AS j
         FROM unnest(${programmeIds}::uuid[]) AS pid`,
@@ -150,6 +151,7 @@ export class ProgramsDashboardService {
 
   /** Project figures from the dashboard engine, grouped by the one link. */
   private async figures(
+    auth: AuthContext,
     links: {
       programme_id: string; project_id: string;
       code: string | null; name_en: string | null; name_ar: string | null;
@@ -163,10 +165,10 @@ export class ProgramsDashboardService {
       const project = p.project as Json | null;
       if (project && typeof project.id === "string") byId.set(project.id, p);
     }
-    const visible = await this.db.tx.$queryRaw<{
+    const visible = await this.call.rows<{
       id: string; code: string; name_en: string; name_ar: string | null;
-    }[]>`SELECT id::text AS id, code, name_en, name_ar
-        FROM projects ORDER BY code`;
+    }[]>(Prisma.sql`SELECT id::text AS id, code, name_en, name_ar
+        FROM projects ORDER BY code`);
     // Union with the visible programmes' linked projects (identity from
     // the scope door): a programme manager who is not a project member
     // still sees the programme's projects listed; their progress figures
@@ -180,7 +182,7 @@ export class ProgramsDashboardService {
       }
     }
     const rows = [...rowById.values()].sort((a, b) => a.code.localeCompare(b.code));
-    const extra = await this.extraFigures(rows.map((r) => r.id), programOf, linkedBenefitIds);
+    const extra = await this.extraFigures(auth, rows.map((r) => r.id), programOf, linkedBenefitIds);
     return rows.map((r) => {
       const p = byId.get(r.id);
       const e = extra.get(r.id);
@@ -201,11 +203,15 @@ export class ProgramsDashboardService {
         budget_unclassified_actual: e?.budget_unclassified_actual ?? null,
         risks_open: e?.risks_open ?? null,
         issues_open: e?.issues_open ?? null,
-        // PAC/DLP/FAC and O&M readiness arrive with the O&M custody
-        // carriers; until then they are null (named in SOURCES), never 0.
-        pac_done: null, pac_total: null, dlp_open: null,
-        fac_done: null, fac_total: null,
-        om_sites_ready: null, om_sites_total: null,
+        // PAC/DLP/FAC and O&M readiness from the real acceptance door
+        // (custody/handover when present, else warranty_dlp +
+        // readiness_handover registers); null only when the caller holds
+        // no view of the owning register in any region, never invented 0.
+        pac_done: e?.pac_done ?? null, pac_total: e?.pac_total ?? null,
+        dlp_open: e?.dlp_open ?? null,
+        fac_done: e?.fac_done ?? null, fac_total: e?.fac_total ?? null,
+        om_sites_ready: e?.om_sites_ready ?? null,
+        om_sites_total: e?.om_sites_total ?? null,
         benefits_planned: e?.benefits_planned ?? null,
         benefits_realized: e?.benefits_realized ?? null,
       };
@@ -226,6 +232,7 @@ export class ProgramsDashboardService {
    *   rollup door, so they are excluded here).
    */
   private async extraFigures(
+    auth: AuthContext,
     projectIds: string[], programOf: Map<string, string>,
     linkedBenefitIds: string[] = [],
   ): Promise<Map<string, Partial<ProgramProjectFigure>>> {
@@ -243,7 +250,7 @@ export class ProgramsDashboardService {
     ] as const) {
       const regs = await this.access.regions(key, "view");
       if (regs !== null && regs.length === 0) continue;
-      const rows = await this.db.tx.$queryRaw<{ id: string; n: number }[]>(
+      const rows = await this.call.rows<{ id: string; n: number }[]>(
         Prisma.sql`SELECT s.project_id::text AS id, count(*)::int AS n
           FROM public.register_records r
           JOIN public.sites s ON s.id = r.site_id
@@ -260,7 +267,7 @@ export class ProgramsDashboardService {
 
     const benRegs = await this.access.regions("benefits_realization", "view");
     if (benRegs === null || benRegs.length > 0) {
-      const rows = await this.db.tx.$queryRaw<
+      const rows = await this.call.rows<
         { id: string; planned: number; realized: number }[]>(
         Prisma.sql`SELECT s.project_id::text AS id,
             coalesce(sum(CASE WHEN (r.data ->> 'target_value') ~ '^-?[0-9]+(\.[0-9]+)?$'
@@ -284,12 +291,12 @@ export class ProgramsDashboardService {
 
     const invRegs = await this.access.regions("invoices", "view");
     if (invRegs === null || invRegs.length > 0) {
-      const cfg = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      const cfg = await this.call.rows<{ j: Json }[]>(
         Prisma.sql`SELECT finance_budgets_json() AS j`);
       const budgets = (cfg[0]?.j?.budgets ?? {}) as Json;
       const lines = ((budgets.lines ?? []) as Json[])
         .filter((l) => l.scope === "site" && typeof l.ref === "string");
-      const cls = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      const cls = await this.call.rows<{ j: Json }[]>(
         Prisma.sql`SELECT pmo07_cost_classes_json() AS j`);
       const classOf = new Map<string, string>();
       for (const c of ((cls[0]?.j?.classes ?? []) as Json[])) {
@@ -297,14 +304,14 @@ export class ProgramsDashboardService {
           classOf.set(c.ref.toLowerCase(), String(c.cost_class));
         }
       }
-      const siteRows = lines.length === 0 ? [] : await this.db.tx.$queryRaw<
+      const siteRows = lines.length === 0 ? [] : await this.call.rows<
         { id: string; project_id: string | null }[]>(
         Prisma.sql`SELECT id::text AS id, project_id::text AS project_id
           FROM public.sites
           WHERE id = ANY(${lines.map((l) => String(l.ref))}::uuid[])
             AND project_id = ANY(${projectIds}::uuid[])`);
       const projectOfSite = new Map(siteRows.map((r) => [r.id, r.project_id]));
-      const actualRows = siteRows.length === 0 ? [] : await this.db.tx.$queryRaw<
+      const actualRows = siteRows.length === 0 ? [] : await this.call.rows<
         { site_id: string; actual: number }[]>(
         Prisma.sql`SELECT r.site_id::text AS site_id,
             coalesce(sum(CASE WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$'
@@ -346,6 +353,27 @@ export class ProgramsDashboardService {
         }
       }
     }
+    // PAC/DLP/FAC + O&M readiness, real figures through the one
+    // acceptance door (999760): custody_transfers/handover when the O&M
+    // carriers are present, else warranty_dlp + readiness_handover
+    // registers; caller-scoped inside the door, null when unviewable.
+    const acc = await this.call.rows<{ j: Json }[]>(
+      Prisma.sql`SELECT public.program_acceptance_json(
+        ${auth.user.id}::uuid, ${projectIds}::uuid[]) AS j`,
+    );
+    const byProject = (acc[0]?.j?.projects ?? {}) as Record<string, Json>;
+    for (const id of projectIds) {
+      const a = byProject[id];
+      if (!a) continue;
+      const n = (k: string): number | null =>
+        typeof a[k] === "number" ? (a[k] as number) : null;
+      merge(id, {
+        pac_done: n("pac_done"), pac_total: n("pac_total"),
+        dlp_open: n("dlp_open"), fac_done: n("fac_done"),
+        fac_total: n("fac_total"), om_sites_ready: n("om_sites_ready"),
+        om_sites_total: n("om_sites_total"),
+      });
+    }
     return out;
   }
 
@@ -354,7 +382,7 @@ export class ProgramsDashboardService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore();
     const scope = await this.scope(auth);
-    const figures = await this.figures(scope.links, scope.linked_benefit_ids);
+    const figures = await this.figures(auth, scope.links, scope.linked_benefit_ids);
     const hidden = new Set(scope.hidden_project_ids);
     // A project of a program the caller cannot see never leaks its figures:
     // it is excluded entirely, not relabelled standalone.
@@ -398,7 +426,7 @@ export class ProgramsDashboardService {
     const scope = await this.scope(auth);
     const program = scope.programmes.find((p) => p.id === programId);
     if (!program) throw problems.notFound();
-    const projects = (await this.figures(scope.links, scope.linked_benefit_ids))
+    const projects = (await this.figures(auth, scope.links, scope.linked_benefit_ids))
       .filter((f) => f.program_id === programId);
     const rollup = rollupProgram(projects);
     const ben = (await this.programmeBenefits(auth, [programId])).get(programId);
@@ -411,7 +439,7 @@ export class ProgramsDashboardService {
 
   /** The real part 1 scope door: project_ids per central service. */
   private async platformScopeDoor(auth: AuthContext, programId: string) {
-    const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
+    const rows = await this.call.rows<{ j: Json }[]>(
       Prisma.sql`SELECT public.pmo_programme_scope_json(
         ${programId}::uuid, ${auth.user.id}::uuid) AS j`,
     );
@@ -444,14 +472,14 @@ export class ProgramsDashboardService {
         "PROGRAM_COORDINATOR follows up and reports; escalation is manager/director.");
     }
     const { reason, ...body } = parse(programEscalationSchema, raw);
-    const stored = await this.db.tx.$queryRaw<{ value: Partial<AuthorityMatrix> | null }[]>`
-      SELECT value FROM settings WHERE key = 'governance.authority_matrix'`;
+    const stored = await this.call.rows<{ value: Partial<AuthorityMatrix> | null }[]>(Prisma.sql`
+      SELECT value FROM settings WHERE key = 'governance.authority_matrix'`);
     const routing = programEscalation(programId, body.kind, stored[0]?.value ?? null, {
       amount: body.amount ?? null, currency: body.currency ?? null,
       schedule_delta_days: body.schedule_delta_days ?? null,
     });
     const evidence = body.evidence.map((e) => ({ ...e, ref_kind: parseDocumentRef(e.ref).kind }));
-    const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
+    const rows = await this.call.rows<{ j: Json }[]>(
       Prisma.sql`SELECT program_steering_escalate(${programId}::uuid,
         ${JSON.stringify({
           ...body, evidence, kind: routing.steering_kind,
@@ -471,7 +499,7 @@ export class ProgramsDashboardService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     await this.requireCore(true);
     const { reason } = parse(programUnlinkSchema, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: Json }[]>(
+    const rows = await this.call.rows<{ j: Json }[]>(
       Prisma.sql`SELECT public.pmo_programme_project_remove(
         ${programId}::uuid, ${projectId}::uuid, ${reason}) AS j`,
     );

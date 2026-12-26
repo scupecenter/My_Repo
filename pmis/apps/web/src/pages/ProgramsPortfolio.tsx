@@ -5,6 +5,7 @@ import {
   useProgramDashboard, useProgramsPortfolio,
   type ProgramProjectFigure, type ProgramRollup,
 } from "@/api/programs";
+import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from "@/components/States";
 
@@ -82,6 +83,7 @@ export function ProgramsPortfolio() {
   return (
     <div className="mx-auto max-w-7xl p-3" data-testid="page-programs-portfolio">
       <PageHeader title={t("programs.title")} subtitle={t("programs.subtitle")} testid="programs-header" />
+      <p className="mb-3 text-sm"><Link className="btn" data-testid="programs-admin-link" to="/programs/admin">{t("programs.admin")}</Link></p>
       {body()}
     </div>
   );

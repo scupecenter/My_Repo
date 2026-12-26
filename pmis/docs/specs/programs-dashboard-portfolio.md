@@ -28,8 +28,11 @@ The closed `pmo_programme*` tables are read only through definer doors
 returns the programmes the caller can view with `my_role`, their project
 links with project identity, and the ids of projects in programmes the
 caller cannot view (ids only, excluded from totals, never relabelled
-standalone). Until part 1 is merged, every endpoint answers 404 naming
-the missing core; reads also stay off until an admin enables
+standalone). Part 1 core (#4487, items 3/189) is unioned into this
+carrier: `/programs` is the leadership portfolio, `/programs/admin` is
+the core administration screen, one `api/programs.ts` carries both hook
+sets, and OpenAPI/schema carry both path sets. Reads stay off until an
+admin enables
 `programmes.enabled` + `programmes.rollup_enabled` (9690 settings, OFF
 by default), writes need `programmes.enabled`. This carrier creates no
 program table and no position.
@@ -49,8 +52,14 @@ program table and no position.
   stay unclassified, party lines are not project-attributable), open
   risks/issues from `register_records` by site project, programme
   benefits from the core rollup door. PAC/DLP/FAC and O&M readiness are
-  `null` (named in `sources`) until the O&M custody carriers land —
-  never invented zeros.
+  real figures from the `program_acceptance_json` door (999760):
+  custody_transfers + accepted handover_batches/items and GO/READY
+  handover_readiness when the O&M custody carriers are present,
+  otherwise the warranty_dlp register (SiteDlp PAC start, FAC date, open
+  DLP) and readiness_handover O&M acceptance dates already on main, by
+  site project and caller register regions. Null only when the caller
+  holds no view of the owning register in any region — never invented
+  zeros. The service reaches the database only through DbCallService.
 - `GET /programs/:id/platform-scope` — the core scope door answer:
   notifications, Report Center, export, rules, automation, search,
   audit, documents, integrations, Connect and AI/Ask on the same central
@@ -85,7 +94,10 @@ grants a bypass of RLS, custody, FAC or `contract_owner` rules.
 present since 9690, so the key is unconditional, `ON DELETE RESTRICT`
 so steering history is never orphaned), re-asserts FORCE RLS, and adds
 the `program_scoped_role` / `program_dashboard_scope_json` /
-`program_steering_escalate` definer doors with PUBLIC execute revoked.
+`program_steering_escalate` / `program_acceptance_json` definer doors
+with PUBLIC execute revoked, and registers the `programs` screen in
+`nav_item_catalogue` (group steering) so a saved layout is never
+refused for it.
 It sorts before 999770 in lexicographic order, which is safe: the FK
 target already exists and the doors check for the 999770 tables at call
 time and refuse until part 1 merges. Mirror in `db/sql/` is

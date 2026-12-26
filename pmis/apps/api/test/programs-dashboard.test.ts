@@ -142,6 +142,12 @@ describe("Programs part 2 dashboard rollup", () => {
     expect(mig).not.toContain("CREATE TABLE IF NOT EXISTS public.programs");
     expect(mig).toContain("REFERENCES public.pmo_programmes (id)");
     expect(mig).toContain("program_dashboard_scope_json");
+    expect(mig).toContain("program_acceptance_json");
+    expect(mig).toContain("custody_transfers");
+    expect(mig).toContain("warranty_dlp");
+    expect(mig).toContain("readiness_handover");
+    expect(mig).toContain("INSERT INTO public.nav_item_catalogue");
+    expect(mig).toContain("('programs', 'steering'");
     expect(mig).toContain("REVOKE ALL ON FUNCTION public.%s FROM PUBLIC");
     expect(mig).not.toContain("REFERENCES public.programs");
     expect(mig).not.toContain("UPDATE public.projects SET program_id");
@@ -165,6 +171,10 @@ describe("Programs part 2 dashboard rollup", () => {
     expect(svc).toContain("programmes.rollup_enabled");
     expect(svc).toContain("register_records");
     expect(svc).toContain("finance_budgets_json");
+    expect(svc).toContain("DbCallService");
+    expect(svc).toContain("program_acceptance_json");
+    expect(svc).not.toContain("$queryRaw");
+    expect(svc).not.toContain("pac_done: null");
     for (const fake of ["project_budgets", "site_acceptance",
       "om_site_readiness", "program_project_unlink"]) {
       expect(svc).not.toContain(fake);

@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999770 (2026-12-26, migration 999770, mirror `db/sql/999770_programs_core_security.sql`): Programs part 1 core and security. Display name Programs; internal model unchanged Portfolio/PMO <- pmo_programmes (optional) <- pmo_programme_projects (UNIQUE project_id) <- Projects, no programs table and no projects.program_id; unlink deletes the link row only. Scoped PROGRAM_MANAGER/PROGRAM_DIRECTOR/PROGRAM_SPONSOR/PROGRAM_COORDINATOR positions in the existing roles engine count only with a pmo_programme_assignments row (FORCE RLS), checked inside every programme door: a manager of program A cannot see, join into or edit program B (404). Benefits link pmo_programme_benefits (UNIQUE benefit_id) over benefits_realization; program/portfolio rollups reconcile with double_count 0. One platform scope helper for shared services, AI/Ask can_execute=false, HITL mandatory, externals blocked; no RLS/custody/FAC/contract_owner bypass. New paths: GET/POST /pmo-features/programmes/{id}/assignments, POST .../assignments/remove, GET/POST .../benefits, POST .../benefits/remove, GET .../platform-scope, GET /pmo-features/programmes/portfolio/{portfolioId}/rollup. Additive; programmes settings stay OFF by default.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
@@ -61883,6 +61884,142 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /pmo-features/programmes/{id}/assignments:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammeAssignments
+      summary: Program-scoped role assignments (0.15.999770)
+      description: '0.15.999770. Visible only to a System Admin, a portfolio member or a scoped program role holder (404 otherwise).'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The assignments., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [pmo]
+      operationId: savePmoProgrammeAssignment
+      summary: Scope a program position to this program (reason, audited)
+      description: '0.15.999770. Admin or the program director/sponsor; the person must already hold the position in the roles engine (422 otherwise).'
+      x-db-path: pmo_programme_assignment_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeAssignmentInput'}
+      responses:
+        '200': {description: The assignments., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/programmes/{id}/assignments/remove:
+    post:
+      tags: [pmo]
+      operationId: removePmoProgrammeAssignment
+      summary: Remove a program-scoped assignment (reason, audited)
+      x-db-path: pmo_programme_assignment_remove
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeAssignmentInput'}
+      responses:
+        '200': {description: The assignments., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/programmes/{id}/benefits:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammeBenefits
+      summary: Benefits linked to the program (0.15.999770)
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The linked benefits., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [pmo]
+      operationId: attachPmoProgrammeBenefit
+      summary: Link a benefit to the program, once (reason, audited)
+      description: '0.15.999770. UNIQUE benefit_id: a benefit counts in at most one program (409 for an admin, 404 for a scoped caller).'
+      x-db-path: pmo_programme_benefit_attach
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeBenefitInput'}
+      responses:
+        '200': {description: The linked benefits., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/programmes/{id}/benefits/remove:
+    post:
+      tags: [pmo]
+      operationId: detachPmoProgrammeBenefit
+      summary: Unlink a benefit from the program (reason, audited)
+      x-db-path: pmo_programme_benefit_detach
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProgrammeBenefitInput'}
+      responses:
+        '200': {description: The linked benefits., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/programmes/{id}/options:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammeOptions
+      summary: Selection options by name/code for the Programs screen (0.15.999770)
+      description: '0.15.999770. Items 3 and 189: attachable portfolio projects (direct or in this program; a project in another program is absent, no leak), people holding a program position in the roles engine, and unlinked benefits of this portfolio — picked by name/code, never a raw id typed by hand. Admin or the program manager/director/sponsor only (403 for read-only callers, 404 when the program is invisible).'
+      x-db-path: pmo_programme_options_json
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The selection options., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/programmes/{id}/platform-scope:
+    get:
+      tags: [pmo]
+      operationId: getPmoProgrammePlatformScope
+      summary: One scope for shared platform services (0.15.999770)
+      description: '0.15.999770. Distinct project ids of the program for notifications, Report Center, export, rules, automation, search, audit, documents, integrations, Connect and AI/Ask on the existing engines; AI/Ask can_execute=false, HITL mandatory, externals blocked.'
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The scope descriptor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-features/programmes/portfolio/{portfolioId}/rollup:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolioProgrammesRollup
+      summary: Portfolio rollup over the optional program layer, reconciled (0.15.999770)
+      description: '0.15.999770. Projects, sites and benefits split in-programmes vs direct, disjoint, double_count 0. System Admin or portfolio member only.'
+      parameters:
+      - {name: portfolioId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The reconciled rollup., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /pmo-features/dependencies:
     get:
       tags:
@@ -104944,6 +105081,21 @@ components:
         project_id:
           type: string
           format: uuid
+    PmoProgrammeAssignmentInput:
+      type: object
+      additionalProperties: false
+      required: [reason, user_id, role_code]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        user_id: {type: string, format: uuid}
+        role_code: {type: string, enum: [PROGRAM_MANAGER, PROGRAM_DIRECTOR, PROGRAM_SPONSOR, PROGRAM_COORDINATOR]}
+    PmoProgrammeBenefitInput:
+      type: object
+      additionalProperties: false
+      required: [reason, benefit_id]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        benefit_id: {type: string, format: uuid}
     PmoProgrammeRollup:
       type: object
       required:
