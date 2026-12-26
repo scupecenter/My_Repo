@@ -114,6 +114,11 @@ export const outboundCustomChannelSchema = z.object({
 }).strict();
 export const outboundReasonSchema = z.object({ reason }).strict();
 
+/** POST /settings/integrations/outbound/channels/{key}/test-connection (migration 999990): one test message to the admin's own recipient through the saved configuration, while the channel is off. */
+export const outboundChannelTestSchema = z
+  .object({ reason, to: z.string().trim().min(3).max(100) })
+  .strict();
+
 /**
  * N-094: the one line a Slack or Teams chat destination posts:
  * "<product name>: <notice kind> - <title>". The kind is the event key with

@@ -54,6 +54,12 @@ export class OutboundController {
     return this.svc.saveChannel(auth, key, body);
   }
 
+  @Post("channels/:key/test-connection")
+  @HttpCode(200)
+  testChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
+    return this.svc.testChannel(auth, key, body);
+  }
+
   @Post("destinations/:id/test")
   @HttpCode(200)
   test(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {

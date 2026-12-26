@@ -31719,6 +31719,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/outbound/channels/{key}/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Connection of the saved channel configuration (before enabling)
+         * @description 0.15.999990. `admin.settings` edit, reason, audited as `outbound_channel_test` (never the secret, never the recipient). One test message through the real adapter of the saved configuration to the admin's own recipient (`to`), sent directly with nothing queued, so it works while the channel and the master switch are off. The result is recorded against the configuration fingerprint; enabling is refused until a fresh (24 hours) success matches the saved configuration. `ok` false with `stale` true means the configuration changed during the test and nothing was recorded as the last test.
+         */
+        post: operations["testOutboundChannelConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/outbound/destinations/{id}/test": {
         parameters: {
             query?: never;
@@ -75527,6 +75547,16 @@ export interface components {
             sent_24h: number;
             dead_24h: number;
             last_error: string | null;
+            /**
+             * @description 0.15.999990. The last Test Connection of the saved configuration; null when never tested.
+             * @enum {string|null}
+             */
+            last_test_status: "ok" | "failed" | null;
+            /** Format: date-time */
+            last_test_at: string | null;
+            last_test_detail: string | null;
+            /** @description 0.15.999990. True only while a successful test of the exact saved configuration is fresher than 24 hours; enabling a real channel needs it. */
+            test_fresh: boolean;
         };
         OutboundChannels: {
             master_enabled: boolean;
@@ -75555,6 +75585,21 @@ export interface components {
             max_attempts: number;
             backoff_minutes: number[];
             version?: number;
+        };
+        OutboundChannelTestInput: {
+            reason: string;
+            /** @description The admin own recipient (phone number or chat id). Never stored, never audited. */
+            to: string;
+        };
+        OutboundChannelTestResult: {
+            master_enabled: boolean;
+            locked: boolean;
+            channels: components["schemas"]["OutboundChannel"][];
+            /** @description The provider accepted the test message and the result was recorded. */
+            ok: boolean;
+            /** @description The configuration changed during the test; run Test Connection again. */
+            stale: boolean;
+            detail: string;
         };
         OutboundCustomChannelInput: {
             reason: string;
@@ -141185,6 +141230,36 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testOutboundChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundChannelTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test result with the channel list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundChannelTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

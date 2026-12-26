@@ -18,7 +18,7 @@ import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition
 import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
-import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundChannelTestSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
 
 const EVERY_MS = 30_000;
@@ -185,15 +185,68 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
     }
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${ck}`, Buffer.from(b.secret, "utf8")) : null;
+    // The gated door (migration 999990): turning a channel on is refused
+    // unless a Test Connection of exactly this configuration passed within
+    // 24 hours; any configuration change invalidates the recorded success.
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
-      SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
+      SELECT admin_save_outbound_channel_gated(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
         ${JSON.stringify(b.templates)}::jsonb, ${b.max_attempts}::int, ${b.backoff_minutes}::int[], ${b.reason}::text, ${b.version ?? null}::int) AS j`);
     if (b.to_recipient === undefined || CUSTOM_KEY.test(ck)) return r[0]!.j;
     const t = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_set_outbound_to_recipient(${ck}::text, ${b.to_recipient}::boolean, ${b.reason}::text) AS j`);
     return t[0]!.j;
   }
 
-  /** POST /settings/integrations/outbound/destinations/:id/test: one test message through the real queue (refused while the channel is off). */
+  /**
+   * POST /settings/integrations/outbound/channels/:key/test-connection
+   * (migration 999990): Test Connection BEFORE enabling, on the merged
+   * activation pattern. One test message through the real adapter of the
+   * SAVED configuration, sent directly (nothing is queued), so it works
+   * while the channel and the master switch are off. The sealed secret is
+   * decrypted only inside sendOne and never returned; the recipient is not
+   * recorded. The result is recorded with the configuration fingerprint, and
+   * enabling is refused until a fresh success matches the saved configuration.
+   */
+  async testChannel(_auth: AuthContext, key: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const ck = parse(outboundChannelKeySchema, key);
+    const b = parse(outboundChannelTestSchema, raw);
+    const recipientBad = CUSTOM_KEY.test(ck)
+      ? b.to.length < 5 || b.to.length > 100
+      : !recipientOk(ck as MessengerChannelKey, b.to);
+    if (recipientBad) {
+      throw problems.validation([{ path: "/to", code: "invalid", message: "A valid recipient for this channel (your own number or chat id)." }]);
+    }
+    type Target = {
+      channel: string; provider: string; sender: string; secret_enc: string | null;
+      templates: Record<string, unknown>; definition: Record<string, unknown> | null;
+      fingerprint: string;
+    };
+    const rows = await this.db.tx.$queryRaw<{ j: Target }[]>(Prisma.sql`
+      SELECT admin_outbound_channel_test_target(${ck}::text) AS j`);
+    const t = rows[0]!.j;
+    const r = await this.sendOne({
+      id: randomUUID(), channel: ck, target: b.to,
+      payload: { event: "test", title: "Test message", at: new Date().toISOString() },
+      provider: t.provider, sender: t.sender, secret_enc: t.secret_enc,
+      templates: t.templates, definition: t.definition,
+    });
+    const detail = r.ok
+      ? "The provider accepted the test message."
+      : `Test failed: ${r.error ?? "provider error"}${r.http ? ` (HTTP ${r.http})` : ""}`;
+    const rec = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_record_outbound_channel_test(${ck}::text, ${r.ok}::boolean, ${detail}::text,
+        ${t.fingerprint}::text, ${b.reason}::text) AS j`);
+    const recorded = rec[0]!.j;
+    const stale = recorded.stale === true;
+    return {
+      ok: r.ok && !stale,
+      stale,
+      detail: stale ? "The configuration changed during the test; run Test Connection again." : detail,
+      ...recorded,
+    };
+  }
+
+  /** POST /settings/integrations/outbound/destinations/:id/test: one test message through the real queue (refused while the channel is off; the pre-enable proof is testChannel above). */
   async test(_auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const did = parse(uuidSchema, id);

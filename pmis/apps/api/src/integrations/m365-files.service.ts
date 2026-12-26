@@ -12,7 +12,8 @@ import {
   M365_KINDS, M365Config, M365Kind, M365SyncLinkRow, M365SyncRemoteItem, M365SyncStateRow,
   m365Config, m365CreateLinkBody, m365DecisionDocument, m365DefaultFolderPath,
   m365DefaultSubfolders, m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody,
-  m365ItemPathRef, m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath, m365LibrariesPath,
+  m365GraphUrlAllowed, m365ItemPathRef, m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath,
+  m365LibrariesPath, m365TransferUrlAllowed,
   m365MissingConfig, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
   mapM365Library, parseM365Secret,
 } from './m365-files-graph';
@@ -233,8 +234,17 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     path: string,
     init: { json?: unknown; raw?: Buffer; contentType?: string } = {},
   ): Promise<{ status: number; data: Json; location: string | null }> {
-    const token = await this.accessToken(ctx.kind, ctx.cfg, ctx.secret);
+    // An absolute URL here came from Graph itself (the copy-monitor Location).
+    // The bearer token goes only to the exact Graph host of the configured
+    // cloud; any other host is refused before a token is even fetched, so a
+    // spoofed Location can never collect the token or steer the server (SSRF).
     const url = path.startsWith('https://') ? path : `${m365Endpoints(ctx.cfg.cloud).graphBase}${path}`;
+    if (!m365GraphUrlAllowed(url, ctx.cfg.cloud)) {
+      throw new ProblemException(502, 'service_unavailable', {
+        detail: 'Microsoft Graph returned a URL on an unexpected host; it was refused.',
+      });
+    }
+    const token = await this.accessToken(ctx.kind, ctx.cfg, ctx.secret);
     let res: Response;
     try {
       res = await fetch(url, {
@@ -368,8 +378,10 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       json: { item: { '@microsoft.graph.conflictBehavior': conflict, name } },
     });
     const uploadUrl = typeof session.data.uploadUrl === 'string' ? session.data.uploadUrl : '';
-    if (!uploadUrl.startsWith('https://')) {
-      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph returned no upload session.' });
+    // Pre-authenticated, but still a server-side fetch of file bytes: only a
+    // real SharePoint/OneDrive host may receive the chunks (SSRF allowlist).
+    if (!m365TransferUrlAllowed(uploadUrl)) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph returned no upload session on a Microsoft host.' });
     }
     let last: Json = {};
     for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
@@ -448,10 +460,13 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     // Graph copy is asynchronous: poll the monitor URL until it completes or times out.
     let copied: ReturnType<typeof mapM365Item> | null = null;
     let status = 'in_progress';
-    if (location) {
+    // The monitor Location is Graph-supplied: poll it (with the token) only on
+    // the configured Graph host, and never hand an unchecked URL to the client.
+    const monitorUrl = location && m365GraphUrlAllowed(location, ctx.cfg.cloud) ? location : null;
+    if (monitorUrl) {
       for (let attempt = 0; attempt < 20 && status === 'in_progress'; attempt += 1) {
         await new Promise((r) => setTimeout(r, 1000));
-        const mon = await this.graph(ctx, 'GET', location).catch(() => null);
+        const mon = await this.graph(ctx, 'GET', monitorUrl).catch(() => null);
         if (!mon) break;
         status = typeof mon.data.status === 'string' ? mon.data.status : status;
         if (status === 'completed' && typeof mon.data.resourceId === 'string') {
@@ -465,7 +480,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     }
     await this.record(ctx.kind, 'copy', 'ok', copied?.id ?? id, copied?.drive_id ?? null,
       { source_item_id: id, status }, null);
-    return { kind: ctx.kind, status, item: copied, monitor_url: location };
+    return { kind: ctx.kind, status, item: copied, monitor_url: monitorUrl };
   }
 
   async patchItem(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
@@ -951,18 +966,38 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       const { data } = await this.graph(ctx, 'GET',
         `${this.drive(ctx)}/items/${encodeURIComponent(item.id)}?$select=id,name,size,file,parentReference`);
       const fresh = mapM365Item(data);
-      if (!fresh.download_url || !fresh.download_url.startsWith('https://')) {
+      // mapM365Item already drops a download URL off the Microsoft allowlist.
+      if (!fresh.download_url) {
         throw new ProblemException(502, 'service_unavailable',
-          { detail: 'Microsoft Graph returned no download URL for the probe file.' });
+          { detail: 'Microsoft Graph returned no download URL on a Microsoft host for the probe file.' });
       }
-      let res: Response;
-      try {
-        res = await fetch(fresh.download_url, {
-          method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
-        });
-      } catch {
+      // Redirects are followed by hand, at most 5, and every hop must stay on
+      // the SharePoint/OneDrive allowlist: an open redirect off a Microsoft
+      // host must not turn the probe into an SSRF fetch.
+      let res: Response | null = null;
+      let downloadUrl = fresh.download_url;
+      for (let hop = 0; hop <= 5; hop += 1) {
+        let hopRes: Response;
+        try {
+          hopRes = await fetch(downloadUrl, {
+            method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+          });
+        } catch {
+          throw new ProblemException(502, 'service_unavailable',
+            { detail: 'The probe file could not be downloaded from Microsoft Graph.' });
+        }
+        if (hopRes.status < 300 || hopRes.status >= 400) { res = hopRes; break; }
+        const next = hopRes.headers.get('location');
+        const resolved = next ? new URL(next, downloadUrl).toString() : '';
+        if (!m365TransferUrlAllowed(resolved)) {
+          throw new ProblemException(502, 'service_unavailable',
+            { detail: 'Microsoft Graph redirected the probe download to an unexpected host; it was refused.' });
+        }
+        downloadUrl = resolved;
+      }
+      if (!res) {
         throw new ProblemException(502, 'service_unavailable',
-          { detail: 'The probe file could not be downloaded from Microsoft Graph.' });
+          { detail: 'Microsoft Graph redirected the probe download too many times.' });
       }
       if (!res.ok) {
         throw new ProblemException(502, 'service_unavailable',

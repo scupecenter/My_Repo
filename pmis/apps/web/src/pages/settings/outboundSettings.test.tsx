@@ -55,6 +55,10 @@ describe('outbound notifications', () => {
     }
     const ch = await api.get<{ channels: Record<string, unknown>[] }>('/settings/integrations/outbound/channels');
     expect(ch.channels).toHaveLength(4);
+    for (const c of ['whatsapp', 'sms', 'telegram']) {
+      expect(screen.getByTestId(`outbound-channel-test-${c}`)).toBeInTheDocument();
+    }
+    expect(screen.queryByTestId('outbound-channel-test-mock')).toBeNull();
     for (const c of ch.channels) {
       expect(c.enabled).toBe(false);
       expect(c.has_key).toBe(false);
@@ -76,6 +80,25 @@ describe('outbound notifications', () => {
     expect(screen.getByTestId('outbound-channel-needs-sender')).toBeInTheDocument();
     await u.type(screen.getByTestId('outbound-channel-sender'), '+218910000000');
     await u.click(screen.getByTestId('outbound-channel-to-recipient'));
+    // Test Connection gate (migration 999990): enabling before a fresh test
+    // of the saved configuration is refused, so save it off first.
+    expect(screen.getByTestId('outbound-channel-test-required')).toBeInTheDocument();
+    await u.click(screen.getByTestId('outbound-channel-enabled'));
+    await u.type(await screen.findByTestId('outbound-channel-dialog-reason'), 'Owner configured WhatsApp');
+    await u.click(screen.getByTestId('outbound-channel-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('outbound-channel-dialog')).toBeNull());
+    expect(screen.getByTestId('outbound-channel-whatsapp-state')).toHaveTextContent(/Off.*Key saved|متوقفة.*المفتاح محفوظ/);
+    // The pre-enable proof: Test Connection while the channel is off.
+    await u.click(screen.getByTestId('outbound-channel-test-whatsapp'));
+    expect(await screen.findByTestId('outbound-channel-test-dialog-submit')).toBeDisabled();
+    await u.type(screen.getByTestId('outbound-channel-test-to'), '+218910000000');
+    await u.type(screen.getByTestId('outbound-channel-test-dialog-reason'), 'Activation test');
+    await u.click(screen.getByTestId('outbound-channel-test-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('outbound-channel-test-dialog')).toBeNull());
+    expect(await screen.findByTestId('outbound-channel-whatsapp-last-test')).toHaveTextContent(/passed|ناجح/);
+    // Now enabling the identical saved configuration works.
+    await u.click(screen.getByTestId('outbound-channel-edit-whatsapp'));
+    await u.click(await screen.findByTestId('outbound-channel-enabled'));
     await u.type(await screen.findByTestId('outbound-channel-dialog-reason'), 'Owner activated WhatsApp');
     await u.click(screen.getByTestId('outbound-channel-dialog-submit'));
     await waitFor(() => expect(screen.getByTestId('outbound-channel-whatsapp-state')).toHaveTextContent(/On.*Key saved|مفعّلة.*المفتاح محفوظ/));

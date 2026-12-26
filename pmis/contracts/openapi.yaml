@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999990 (2026-12-27, migration 999990, mirror `db/sql/999990_channel_test_connection_gate.sql`, Master items 243-244): Test Connection before Enable for the whatsapp/sms/telegram/custom_* outbound channels, on the merged activation pattern. New `POST /settings/integrations/outbound/channels/{key}/test-connection` (`admin.settings` edit, reason, audited as `outbound_channel_test`): one test message through the real adapter of the SAVED configuration to the admin's own recipient, sent directly with nothing queued, so it works while the channel and the master switch are off; the sealed secret is never returned and the recipient is never recorded. `OutboundChannel` gains `last_test_status`, `last_test_at`, `last_test_detail` and `test_fresh`; enabling a real channel is refused 422 `test_required` until a successful test of the exact saved configuration (provider/sender/sealed secret/templates/retry/definition fingerprint) is fresher than 24 hours, and any configuration change invalidates the proof (gated save door plus a trigger on every write path; the mock channel is exempt; channels enabled before the migration stay enabled). The queued destination test stays the post-enable proof. SharePoint/OneDrive transfer and Graph hosts are allowlisted in the m365 files service (no contract change). info.version stays 0.15.999997. Additive.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
@@ -42528,7 +42529,7 @@ paths:
       tags: [settings]
       operationId: saveOutboundChannel
       summary: Save one channel (reason, audited, key write-only)
-      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock), for whatsapp and sms a sender, and (0.15.999990) a fresh successful Test Connection of the saved configuration, refused 422 `test_required` otherwise; the mock is exempt. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
       requestBody:
@@ -42546,6 +42547,29 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/channels/{key}/test-connection:
+    post:
+      tags: [settings]
+      operationId: testOutboundChannelConnection
+      summary: Test Connection of the saved channel configuration (before enabling)
+      description: 0.15.999990. `admin.settings` edit, reason, audited as `outbound_channel_test` (never the secret, never the recipient). One test message through the real adapter of the saved configuration to the admin's own recipient (`to`), sent directly with nothing queued, so it works while the channel and the master switch are off. The result is recorded against the configuration fingerprint; enabling is refused until a fresh (24 hours) success matches the saved configuration. `ok` false with `stale` true means the configuration changed during the test and nothing was recorded as the last test.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundChannelTestInput'}
+      responses:
+        '200':
+          description: The test result with the channel list.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannelTestResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/outbound/destinations/{id}/test:
     post:
@@ -94991,7 +95015,7 @@ components:
         held_since: {type: [string, 'null'], format: date-time, description: '0.15.4038. Set while the quiet time of the person holds the message.'}
     OutboundChannel:
       type: object
-      required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
+      required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error, last_test_status, last_test_at, last_test_detail, test_fresh]
       properties:
         channel: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}
         enabled: {type: boolean}
@@ -95010,6 +95034,10 @@ components:
         sent_24h: {type: integer}
         dead_24h: {type: integer}
         last_error: {type: [string, 'null']}
+        last_test_status: {type: [string, 'null'], enum: [ok, failed, null], description: '0.15.999990. The last Test Connection of the saved configuration; null when never tested.'}
+        last_test_at: {type: [string, 'null'], format: date-time}
+        last_test_detail: {type: [string, 'null']}
+        test_fresh: {type: boolean, description: '0.15.999990. True only while a successful test of the exact saved configuration is fresher than 24 hours; enabling a real channel needs it.'}
     OutboundChannels:
       type: object
       required: [master_enabled, locked, channels]
@@ -95033,6 +95061,23 @@ components:
         max_attempts: {type: integer, minimum: 1, maximum: 8}
         backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}
         version: {type: integer, minimum: 0}
+    OutboundChannelTestInput:
+      type: object
+      required: [reason, to]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        to: {type: string, minLength: 3, maxLength: 100, description: 'The admin own recipient (phone number or chat id). Never stored, never audited.'}
+    OutboundChannelTestResult:
+      type: object
+      required: [master_enabled, locked, channels, ok, stale, detail]
+      properties:
+        master_enabled: {type: boolean}
+        locked: {type: boolean}
+        channels: {type: array, items: {$ref: '#/components/schemas/OutboundChannel'}}
+        ok: {type: boolean, description: 'The provider accepted the test message and the result was recorded.'}
+        stale: {type: boolean, description: 'The configuration changed during the test; run Test Connection again.'}
+        detail: {type: string}
     OutboundCustomChannelInput:
       type: object
       required: [reason, definition]

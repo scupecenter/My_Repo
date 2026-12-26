@@ -57,6 +57,75 @@ export function m365Endpoints(cloud: unknown): M365Endpoints {
   return CLOUDS[(typeof cloud === 'string' && cloud in CLOUDS ? cloud : 'global') as M365Cloud];
 }
 
+/**
+ * SSRF / token-leak allowlist for every absolute URL Microsoft Graph hands back
+ * (copy-monitor Location, upload-session uploadUrl, item downloadUrl). Graph is
+ * trusted to name its own hosts, never to name an arbitrary one: a compromised
+ * or spoofed response must not steer the bearer token, an upload chunk or a
+ * download fetch to an attacker or internal address. Rules for both checks:
+ * https only, no credentials in the URL, no explicit non-443 port, no IP
+ * literal, and the host must match exactly or on a dot boundary (so
+ * `evilsharepoint.com` and `sharepoint.com.evil.example` never pass).
+ */
+function m365UrlHost(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  if (u.port && u.port !== '443') return null;
+  const host = u.hostname.toLowerCase().replace(/\.+$/, '');
+  if (!host || host.includes(':') || /^[0-9.]+$/.test(host)) return null;
+  return host;
+}
+
+const hostIs = (host: string, suffix: string): boolean =>
+  host === suffix || host.endsWith(`.${suffix}`);
+
+/**
+ * A URL that will carry the Graph bearer token: only the exact Graph host of
+ * the configured cloud (global/gcc graph.microsoft.com, gcc_high
+ * graph.microsoft.us, dod dod-graph.microsoft.us, china
+ * microsoftgraph.chinacloudapi.cn). No suffixes, no other cloud.
+ */
+export function m365GraphUrlAllowed(raw: unknown, cloud: unknown): boolean {
+  const host = m365UrlHost(raw);
+  if (!host) return false;
+  return host === new URL(m365Endpoints(cloud).graphBase).hostname;
+}
+
+/**
+ * A pre-authenticated transfer URL (upload session, download): no token is
+ * sent, but the fetch still leaves the server, so only real Microsoft
+ * SharePoint / OneDrive hosts pass, across the sovereign clouds.
+ */
+const M365_TRANSFER_SUFFIXES = [
+  'sharepoint.com', // SharePoint Online + OneDrive for Business (*-my.sharepoint.com)
+  'sharepoint.us', // GCC High
+  'sharepoint-mil.us', // DoD
+  'sharepoint.cn', // China (21Vianet)
+  'onedrive.com', // api.onedrive.com upload sessions
+  '1drv.com', // personal OneDrive content (public.dm.files.1drv.com)
+] as const;
+const M365_TRANSFER_HOSTS = [
+  'onedrive.live.com',
+  'storage.live.com',
+  'graph.microsoft.com',
+  'graph.microsoft.us',
+  'dod-graph.microsoft.us',
+  'microsoftgraph.chinacloudapi.cn',
+] as const;
+
+export function m365TransferUrlAllowed(raw: unknown): boolean {
+  const host = m365UrlHost(raw);
+  if (!host) return false;
+  return (M365_TRANSFER_HOSTS as readonly string[]).includes(host)
+    || M365_TRANSFER_SUFFIXES.some((suffix) => hostIs(host, suffix));
+}
+
 type M365AuthMode = 'client_credentials' | 'delegated_refresh';
 
 /** Delegated scopes requested with the refresh token (Files + Sites, read/write). */
@@ -283,7 +352,9 @@ export function mapM365Item(raw: Record<string, unknown>): M365Item {
     created_at: typeof raw.createdDateTime === 'string' ? raw.createdDateTime : null,
     modified_at: typeof raw.lastModifiedDateTime === 'string' ? raw.lastModifiedDateTime : null,
     drive_id: parent && typeof parent.driveId === 'string' ? parent.driveId : null,
-    download_url: typeof raw['@microsoft.graph.downloadUrl'] === 'string'
+    // A download URL on a non-Microsoft host is dropped, never handed to a
+    // client or fetched by the round-trip probe (SSRF allowlist above).
+    download_url: m365TransferUrlAllowed(raw['@microsoft.graph.downloadUrl'])
       ? (raw['@microsoft.graph.downloadUrl'] as string)
       : null,
     child_count: folder && typeof folder.childCount === 'number' ? folder.childCount : null,

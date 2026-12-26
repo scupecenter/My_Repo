@@ -81,9 +81,9 @@ describe('SharePoint / OneDrive Graph helpers (migration 99966)', () => {
     const item = mapM365Item({
       id: 'i1', name: 'a.pdf', size: 10, webUrl: 'https://x/a.pdf',
       file: { mimeType: 'application/pdf' }, parentReference: { driveId: 'd1' },
-      '@microsoft.graph.downloadUrl': 'https://x/dl',
+      '@microsoft.graph.downloadUrl': 'https://contoso-my.sharepoint.com/dl',
     });
-    expect(item).toMatchObject({ id: 'i1', is_folder: false, drive_id: 'd1', download_url: 'https://x/dl' });
+    expect(item).toMatchObject({ id: 'i1', is_folder: false, drive_id: 'd1', download_url: 'https://contoso-my.sharepoint.com/dl' });
   });
 });
 
@@ -253,7 +253,7 @@ describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99
       calls.push({ url: String(url), method: init.method ?? 'GET' });
       const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
       const u = String(url);
-      if (u === 'https://x/dl') return new Response(new Uint8Array(uploaded), { status: 200 });
+      if (u === 'https://contoso-my.sharepoint.com/dl') return new Response(new Uint8Array(uploaded), { status: 200 });
       if (u.includes('/drives?$select')) return json({ value: [
         { id: 'lib-1', name: 'Documents', driveType: 'documentLibrary', webUrl: 'https://contoso.sharepoint.com/docs', quota: { total: 1000, used: 10 } },
         { id: 'lib-2', name: 'Records', driveType: 'documentLibrary', webUrl: 'https://contoso.sharepoint.com/records' },
@@ -283,7 +283,7 @@ describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99
       if (u.includes('/createLink')) return json({ id: 'perm-1', link: { webUrl: 'https://contoso.sharepoint.com/share', type: 'view', scope: 'organization' } });
       if (u.includes('/invite')) return json({ value: [{ id: 'perm-2' }] });
       if (u.includes('/permissions')) return json({ value: [{ id: 'perm-1' }] });
-      if (u.includes('/items/item-1')) return json({ id: 'item-1', name: 'a.pdf', webUrl: 'https://x/a.pdf', file: { mimeType: 'application/pdf' }, '@microsoft.graph.downloadUrl': 'https://x/dl' });
+      if (u.includes('/items/item-1')) return json({ id: 'item-1', name: 'a.pdf', webUrl: 'https://x/a.pdf', file: { mimeType: 'application/pdf' }, '@microsoft.graph.downloadUrl': 'https://contoso-my.sharepoint.com/dl' });
       return json({ value: [] });
     }));
     const svc = new M365FilesService(ext as never, {} as never, { jobsEnabled: false } as never);
@@ -305,7 +305,7 @@ describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99
     });
     expect(up.item).toMatchObject({ id: 'item-1' });
     const dl = await svc.download('sharepoint', 'item-1');
-    expect(dl.download_url).toBe('https://x/dl');
+    expect(dl.download_url).toBe('https://contoso-my.sharepoint.com/dl');
     const share = await svc.shareLink('sharepoint', 'item-1', { reason: 'share proof' });
     expect((share.link as { webUrl: string }).webUrl).toContain('/share');
     const invite = await svc.invite('sharepoint', 'item-1', { recipients: ['a@b.com'], reason: 'invite proof' });

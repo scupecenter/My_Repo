@@ -68,6 +68,11 @@ export interface OutboundChannel {
   sent_24h: number;
   dead_24h: number;
   last_error: string | null;
+  /** Migration 999990: the last Test Connection of the saved configuration; enabling needs a fresh (24h) success. */
+  last_test_status?: "ok" | "failed" | null;
+  last_test_at?: string | null;
+  last_test_detail?: string | null;
+  test_fresh?: boolean;
 }
 export interface OutboundChannels {
   master_enabled: boolean;
@@ -140,6 +145,21 @@ export function useSaveOutboundChannel() {
       void qc.invalidateQueries({ queryKey: ["outboundChannels"] });
       void qc.invalidateQueries({ queryKey: KEY });
     },
+  });
+}
+
+export interface OutboundChannelTestResult extends OutboundChannels {
+  ok: boolean;
+  stale: boolean;
+  detail: string;
+}
+
+/** POST channels/:key/test-connection (migration 999990): one test message through the saved configuration while the channel is off; enabling is refused until a fresh success. */
+export function useTestOutboundChannel() {
+  const qc = useQueryClient();
+  return useMutation<OutboundChannelTestResult, ApiError, { key: ChannelKey; to: string; reason: string }>({
+    mutationFn: ({ key, to, reason }) => api.post(`${BASE}/channels/${key}/test-connection`, { body: { to, reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
   });
 }
 
