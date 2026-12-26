@@ -1,4 +1,4 @@
--- Definer doors close (ARCH46-28, migration 99993): no SECURITY DEFINER function is EXECUTE-able by PUBLIC,
+-- Definer doors close (ARCH46-28, migration 999931): no SECURITY DEFINER function is EXECUTE-able by PUBLIC,
 -- and a bare application session (no signed context) is refused by the doors this migration patched.
 -- Every case is rolled back.
 

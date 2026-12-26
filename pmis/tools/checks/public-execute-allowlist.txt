@@ -1,7 +1,7 @@
 # SECURITY DEFINER functions in schema public that PUBLIC may EXECUTE, one per line:
 #   <signature as pg_get_function_identity_arguments> # <reason>
 # Enforced by apps/api/test/public-execute-gate.test.ts (has_function_privilege('public', oid, 'EXECUTE')).
-# ARCH46-28 / migration 99993 closed the ratchet: PUBLIC EXECUTE is revoked on every SECURITY DEFINER
+# ARCH46-28 / migration 999931 closed the ratchet: PUBLIC EXECUTE is revoked on every SECURITY DEFINER
 # function (the application and owner roles are granted first, in the same transaction, and
 # db/sql/app_grants.sql re-applies the loop on every deployment). This list is therefore EMPTY and must stay
 # empty: a new PUBLIC definer fails the gate, and re-adding a line here instead of revoking PUBLIC is not an

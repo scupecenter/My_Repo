@@ -1,8 +1,9 @@
 # Known findings of tools/checks/check-db-grants.mjs on main (security review v3, 2026-12-08).
-# ARCH46-28 / migration 99993 closed every function: line (the door rule on the last baseline writing
+# ARCH46-28 / migration 999931 closed every function: line (the door rule on the last baseline writing
 # definers); only the historical single-role REVOKE statements below remain, and rule 2 now blocks.
 # Only findings not listed here fail CI. Remove a line when you fix it; never add one to make a new finding pass.
 # Historical single-role REVOKE statements in migrations already on main at #3490 (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.
+# Same historical pattern, merged to main after #3490 (1370 legal hold, 9732 connect mobile); app_grants.sql covers each table dual (incl. connect_mobile_signing_secret).
 revoke_single_role:0002_audit_append_only:c0026581
 revoke_single_role:0010_local_sign_in:a47d7f05
 revoke_single_role:0010_local_sign_in:d7f345a2
@@ -102,4 +103,3 @@ revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
 revoke_single_role:9178_rls_ext_integrations:05d0c22b
 revoke_single_role:9311_github_tables_rls:5a7cf101
-# Same historical pattern, merged to main after #3490 (1370 legal hold, 9732 connect mobile); app_grants.sql covers each table dual (incl. connect_mobile_signing_secret).

@@ -189,18 +189,13 @@ node tests/db-security/run.mjs
 `results/last-run.json` is kept as a build artifact (`db-security-last-run`,
 14 days). The job must fail on exit code 1 and on exit code 2.
 
-### Report-only (P-24)
+### Blocking (ARCH46-28, item 41)
 
-The job is **report-only**: it has `continue-on-error: true`, so a failing
-suite does not block the PR. That is deliberate — the suite does not pass on
-`main` today (see KNOWN LIMITS and REAL FINDINGS above), and the blocking gate
-is not met: #3432 is unmerged, #3413 is conflicted/unmerged, and runner
-defects are still open.
-
-Path to blocking: merge #3432 and #3413, fix the runner defects, get the suite
-green on `main` — then delete the single `continue-on-error: true` line from
-the `db-security` job and nothing else. Do not flip it before then: a blocking
-job on a red suite would block every PR.
+The job is **blocking**: it has no `continue-on-error`, so a failing suite
+fails the workflow. Migration 999931 closes the definer-door and PUBLIC
+EXECUTE debt that kept it report-only; a new ungated writing definer, a new
+PUBLIC definer, or a db-security failure now fails CI instead of being
+reported.
 
 Locally, run it the same way (the defaults are container-only test
 credentials, so override them in CI as above):

@@ -18,7 +18,7 @@
 //     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
 //     (dynamicTableRenames: the block's `pat` constant plus the plain rules of its map function), e.g. 7500_generic_register_names.
 // Findings already on main are listed in tools/checks/db-grants-baseline.txt; only new ones count. New rule 2 findings
-// BLOCK (ARCH46-28: the baseline function debt is closed by migration 99993; --strict is accepted for compatibility
+// BLOCK (ARCH46-28: the baseline function debt is closed by migration 999931; --strict is accepted for compatibility
 // and means the same). Remove a line
 // from the baseline when you fix it (stale lines are reported, not failed). Run: node tools/checks/check-db-grants.mjs
 import { readdirSync, readFileSync } from 'node:fs';
@@ -93,7 +93,7 @@ for (const t of allow) if (!narrowed.has(t)) findings.push(`table:${t}`);
 
 // Rule 2: writing SECURITY DEFINER functions with no caller check (latest definition of each name wins).
 const CALLER_CHECK =
-  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|definer_door_guard|[a-z_]*_require(?:_[a-z_]+)?|[a-z_]*_can_[a-z_]+|[a-z_]+_is_participant|[a-z_]+_actor|[a-z_]+_need_[a-z_]+|[a-z_]+_assert_[a-z_]+|[a-z_]+_check_[a-z_]+)\s*\(/i;
+  /\b(app_actor|app_ctx_user|app_ctx_get|app_ctx_rset|app_is_seeding|app_has_session|app_is_full_access|app_user_delegations|app_actor_region_filter|app_actor_is_admin|app_actor_is_system_admin|app_user_is_system_admin|app_can|app_has_permission|app_region_(?:check|read|write)|app_regions_check|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(?:_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_is_participant|[a-z0-9_]+_actor|[a-z0-9_]+_need_[a-z0-9_]+|[a-z0-9_]+_assert_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
 const WRITES = /\b(INSERT\s+INTO|UPDATE\s+[\w.]+\s+(?:\w+\s+)?SET|DELETE\s+FROM)\b/i;
 const tables = new Set();
 const fns = new Map(); // name -> { definer, writes, checked, searchPath, migration }
