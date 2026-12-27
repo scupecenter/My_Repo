@@ -1,4 +1,4 @@
-# Asset Lifecycle Management (ALM) Platform
+# Telecom Asset Lifecycle Management (ALM) Platform
 
 An on-premise Asset Lifecycle Management (ALM) platform for telecom. It unifies Portfolio and PMO governance, optional Programs, project Delivery (PMIS), and Operations & Maintenance (O&M) in one product, with shared registers, documents, reporting, and settings. A project may sit directly under the Portfolio or within an optional Program; governance and operations read the same governed data according to permission.
 
