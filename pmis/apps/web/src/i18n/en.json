@@ -1,4 +1,8 @@
 {
+  "updremote.title": "Updater, support centre and remote marketplace",
+  "updremote.note": "Off by default. The host is fixed in Settings, every request is pinned, and the remote catalog is signature-verified.",
+  "updremote.test": "Test feed",
+  "updremote.catalog": "Remote catalog",
   "ask.title": "Ask",
   "ask.conversations": "Ask conversations",
   "ask.new": "New question",

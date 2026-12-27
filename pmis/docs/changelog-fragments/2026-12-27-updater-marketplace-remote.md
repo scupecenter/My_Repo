@@ -1,0 +1,1 @@
+- Packages 34/41: updater/support feed test with pinning and signed remote marketplace catalog/download/update check, OFF by default (999762).

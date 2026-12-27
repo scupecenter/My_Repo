@@ -24244,6 +24244,36 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/updater/feed/test:
+    post:
+      operationId: updaterFeedTest
+      summary: Test update feed (pinned host from Settings, fingerprint-bound)
+      responses: { '200': { description: Feed test result } }
+  /settings/updater/feed/check:
+    post:
+      operationId: updaterFeedCheck
+      summary: Remote update check (anti-rollback)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Update verdict and feed } }
+  /settings/marketplace/remote-catalog:
+    post:
+      operationId: marketplaceRemoteCatalog
+      summary: Signed remote marketplace catalog with entry verdicts
+      responses: { '200': { description: Verified catalog entries } }
+  /settings/updater/wipe:
+    post:
+      operationId: updaterWipe
+      summary: Full delete of updater/remote catalog config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Wiped, back to OFF } }
   /settings/marketplace:
     get:
       tags: [settings]
