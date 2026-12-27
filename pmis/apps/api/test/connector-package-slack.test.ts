@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   activationProof, activationProofValid, collectPages, connectorPackage, dedupeKey,
-  literalHostRefused, mapSlackInbound, nextCursorOf, proofFingerprint, redactForLog,
-  retryDecision, validSlackFieldMap,
+  mapSlackInbound, nextCursorOf, proofFingerprint, redactForLog, validSlackFieldMap,
 } from '../src/integrations/framework/connector-package';
 import { slackGateConfig } from '../src/integrations/external-integrations.service';
 
@@ -36,15 +35,10 @@ describe('connector package 5 (Slack) completion contract', () => {
     const capped = await collectPages(async (c) => ({ items: [{ id: c ?? 'C0' }], next: `${c ?? ''}x` }), (i) => i.id, 3);
     expect(capped.truncated).toBe(true); expect(capped.pages).toBe(3);
   });
-  it('retry/DLQ, dedupe, log redaction and SSRF literal screen', () => {
-    expect(retryDecision({ http: 429, attempt: 1, retryAfterSeconds: 12 })).toEqual({ action: 'retry', delaySeconds: 12 });
-    expect(retryDecision({ http: 503, attempt: 5 }).action).toBe('dead_letter');
-    expect(retryDecision({ http: 400, attempt: 1 }).action).toBe('permanent');
+  it('dedupe and log redaction', () => {
     expect(dedupeKey('slack', 'a')).toBe(dedupeKey('slack', 'a'));
     expect(redactForLog({ bot_token: 'x', channel: '#g', nested: { signing_secret: 'y', ok: 1 } }))
       .toEqual({ channel: '#g', nested: { ok: 1 } });
-    expect(literalHostRefused('https://127.0.0.1/hook')).not.toBeNull();
-    expect(literalHostRefused('https://hooks.slack.com/services/x')).toBeNull();
   });
 });
 

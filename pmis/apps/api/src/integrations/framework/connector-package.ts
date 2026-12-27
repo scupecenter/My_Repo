@@ -103,18 +103,6 @@ export const nextCursorOf = (style: ConnectorPackageEntry['pagination'], body: J
   return null;
 };
 
-/** Retry/DLQ: 429/503/5xx retry with capped Retry-After/backoff; other 4xx
- *  are permanent; after maxAttempts the delivery is dead-lettered (logged). */
-export function retryDecision(input: { http: number | null; attempt: number; maxAttempts?: number; retryAfterSeconds?: number | null }):
-  { action: 'retry' | 'dead_letter' | 'permanent'; delaySeconds: number } {
-  const max = input.maxAttempts ?? 5;
-  const retryable = input.http === null || input.http === 429 || input.http === 503 || (input.http >= 500 && input.http < 600);
-  if (!retryable) return { action: 'permanent', delaySeconds: 0 };
-  if (input.attempt >= max) return { action: 'dead_letter', delaySeconds: 0 };
-  const backoff = Math.min(3600, 30 * 2 ** Math.max(0, input.attempt - 1));
-  const delay = input.retryAfterSeconds != null ? Math.min(3600, Math.max(1, input.retryAfterSeconds)) : backoff;
-  return { action: 'retry', delaySeconds: delay };
-}
 export const dedupeKey = (kind: string, raw: Buffer | string): string =>
   createHash('sha256').update(kind).update('\n').update(raw).digest('hex');
 /** Log-safe copy: secret-bearing keys are dropped at every depth. */
@@ -128,19 +116,6 @@ export function redactForLog(v: unknown): unknown {
   }
   return out;
 }
-/** Literal SSRF screen before the pinned-address transport: https only, no
- *  embedded credentials, no localhost/private literal/.local/.internal host. */
-export function literalHostRefused(raw: string): string | null {
-  let u: URL; try { u = new URL(raw); } catch { return 'not a URL'; }
-  if (u.protocol !== 'https:') return 'https only';
-  if (u.username || u.password) return 'embedded credentials refused';
-  const h = u.hostname.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return 'internal host refused';
-  if (/^(10\.|127\.|192\.168\.|169\.254\.|0\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)
-    || h === '::1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) return 'private address refused';
-  return null;
-}
-
 /** Report Center / export rows (no secret material): one row per package. */
 export function connectorReportRows(states: Record<string, { enabled: boolean; lastTestOk?: boolean | null; deadLetters?: number }>): Json[] {
   return CONNECTOR_PACKAGES.map((p) => ({
