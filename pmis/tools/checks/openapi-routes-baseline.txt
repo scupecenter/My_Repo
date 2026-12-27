@@ -39,6 +39,5 @@ GET /pmo/initiation-resource-drafts
 POST /pmo/initiation-resource-drafts
 GET /pmo/initiation-resource-drafts/{id}
 POST /pmo/initiation-resource-drafts/{id}/transition
-# Settings index and group edit, documented in the contract, not served:
+# Settings index, documented in the contract, not served:
 GET /settings
-PATCH /groups/{group_id}
