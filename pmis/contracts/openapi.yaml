@@ -19368,7 +19368,7 @@ paths:
                 reason: {type: string, minLength: 3, maxLength: 500}
               additionalProperties: false
       responses:
-        '200': {description: Comment outcome, delivery recorded.}
+        '200': {description: 'Comment outcome, delivery recorded.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -19396,7 +19396,7 @@ paths:
                 reason: {type: string, minLength: 3, maxLength: 500}
               additionalProperties: false
       responses:
-        '200': {description: Release outcome, delivery recorded.}
+        '200': {description: 'Release outcome, delivery recorded.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -19420,7 +19420,7 @@ paths:
               properties: {reason: {type: string, minLength: 3, maxLength: 500}}
               additionalProperties: false
       responses:
-        '200': {description: Pulled, applied, conflicts and skipped counts.}
+        '200': {description: 'Pulled, applied, conflicts and skipped counts.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -19479,6 +19479,7 @@ paths:
             schema: {type: object, additionalProperties: true}
       responses:
         '200': {description: Processed or ignored.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/comment-threads:
     get:
       tags: [tasks]
