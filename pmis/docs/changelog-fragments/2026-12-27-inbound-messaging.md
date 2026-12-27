@@ -1,0 +1,1 @@
+- Package 45: two-way WhatsApp/Telegram/SMS inbound with signature verification, commands, statuses and local SMPP, OFF by default (999764).

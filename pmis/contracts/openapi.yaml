@@ -27599,6 +27599,41 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /notifications/inbound/whatsapp:
+    post:
+      operationId: inboundWhatsapp
+      summary: WhatsApp inbound webhook (signature-verified replies, commands, statuses)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded messages and statuses } }
+  /notifications/inbound/telegram:
+    post:
+      operationId: inboundTelegram
+      summary: Telegram inbound webhook (secret-token verified)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded message } }
+  /notifications/inbound/sms:
+    post:
+      operationId: inboundSms
+      summary: SMS inbound message linked to ticket/permit/register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded message } }
+  /notifications/inbound/test:
+    post:
+      operationId: inboundTest
+      summary: Test inbound connector configuration (no secret shown)
+      responses: { '200': { description: Configuration checks } }
   /notifications:
     get:
       tags: [notifications]
