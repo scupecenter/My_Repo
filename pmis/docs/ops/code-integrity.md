@@ -10,19 +10,21 @@ can still patch the check itself: this is tamper evidence plus an immediate aler
 
 ## Packaging (vendor side)
 
-The private key is generated once, kept offline, and never ships to a client. Only the public key
-is entered by the owner in Settings > Activation (sealed, fingerprint confirmed) and written by the system to `/etc/sham/integrity-public-key.pub`; there is no embedded placeholder key.
+The private key is generated once, kept offline, and never ships to a client. The public key is
+embedded at packaging beside the install tools (`trusted-update-key.pub` with its fingerprint);
+the same vendor key entered by the owner in Settings > Activation stays sealed in the database,
+governs in-application verification, and is never written to a server file.
 
 ```bash
 node pmis/tools/install/code-integrity.mjs keygen \
-  --private vendor-private.pem --public /etc/sham/integrity-public-key.pub
+  --private vendor-private.pem --public pmis/tools/install/trusted-update-key.pub
 node pmis/tools/install/code-integrity.mjs generate \
   --root . --key vendor-private.pem --out pmis/integrity-manifest.json
 node pmis/tools/install/code-integrity.mjs verify \
   --root . --manifest pmis/integrity-manifest.json \
-  --public-key /etc/sham/integrity-public-key.pub
+  --public-key pmis/tools/install/trusted-update-key.pub
 node pmis/tools/install/code-integrity.mjs verify-update \
-  --descriptor update.json --public-key /etc/sham/integrity-public-key.pub
+  --descriptor update.json --public-key pmis/tools/install/trusted-update-key.pub
 ```
 
 Exit codes: `0` clean/signed, `1` tamper or unsigned update, `2` usage/unreadable input. The

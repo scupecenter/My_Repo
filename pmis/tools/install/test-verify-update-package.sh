@@ -7,9 +7,10 @@
 # Exit 0 = every case behaved as expected.
 #
 # The verifier is exercised through its explicit test mode
-# (SHAM_VERIFY_TEST_MODE=1 + --test-public-key) because the embedded
-# trusted-update-key.pub is the only trust root on the install path and is
-# still the release placeholder. The cases below also prove that test mode,
+# (SHAM_VERIFY_TEST_MODE=1 + --test-public-key) because the vendor key
+# embedded at packaging beside the verifier is the only trust root on the
+# install path and is absent or still the release placeholder in the repo.
+# The cases below also prove that test mode,
 # environment overrides and opt-outs can never reach an install: update.sh
 # refuses them, and a test verification cannot produce a verified commit.
 set -uo pipefail
@@ -118,10 +119,11 @@ expect "from_version mismatch refused" 15 "FROM_VERSION_MISMATCH" \
   verify "$TMP/pkg" 1.2.0 "$PUB"
 
 # --- placeholder / missing embedded key: always refused, no opt-out -----------
-expect "embedded placeholder key refused on the install path" 16 "PLACEHOLDER_KEY" \
+expect "absent or placeholder embedded key refused on the install path" 16 "KEY" \
   bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0
+printf 'REPLACE_WITH_VENDOR_ED25519_PUBLIC_KEY_PEM\n' > "$TMP/placeholder.pub"
 expect "placeholder key refused in test mode too" 16 "PLACEHOLDER_KEY" \
-  verify "$TMP/pkg" 1.3.0 "$SCRIPT_DIR/trusted-update-key.pub"
+  verify "$TMP/pkg" 1.3.0 "$TMP/placeholder.pub"
 expect "missing key refused" 16 "MISSING_KEY" \
   verify "$TMP/pkg" 1.3.0 "$TMP/does-not-exist.pub"
 # The old bypass: placeholder + SHAM_REQUIRE_SIGNED_UPDATES=0 exited 0 and

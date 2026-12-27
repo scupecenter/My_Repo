@@ -2,7 +2,7 @@
 
 `install-ubuntu.sh` installs or upgrades the ALM platform (PMO governance, PMIS delivery, and operations and maintenance) on an Ubuntu 22.04 or 24.04 server. `update.sh` updates an
 existing installation from a vendor-signed update package only — there is no plain `git pull` path and no opt-out —
-then runs the installer again with every answer taken from the last run. Answers are kept in `/etc/sham/install.conf`
+then runs the installer again with every answer taken from the last run. Answers are kept in the install answers file (`SYSTEM_INSTALL_CONF` from the identifier registry)
 (no secrets); a pre-layout server whose answers are still in `/etc/gsdn-pmis/install.conf` is accepted and brought to
 the current layout by the update, keeping its saved answers.
 
@@ -135,10 +135,10 @@ is no setting that weakens it, and every install/update re-applies and then veri
 | `/var/www/sham` (+ `.old`) | `root:www-data` | dirs 750, files 640, executables 750 | root only; nginx reads |
 | `/usr/local/lib/sham` (backup script) | `root:sham` | 750 | root only |
 | `/usr/local/bin/minio`, `mc` | `root:sham-minio` | 750 | root only |
-| `/etc/sham` | `root:sham` | 750 | root only |
-| `/etc/sham/sham.env`, `backup.env`, `restic.password` | `root:sham` | 640 | root only |
-| `/etc/sham/minio.env` | `root:sham-minio` | 640 | root only |
-| `/etc/sham/install.conf` | `root:root` | 600 | root only |
+| system settings directory (`SYSTEM_CONF_DIR`) | `root:sham` | 750 | root only |
+| system environment file (`SYSTEM_ENV_FILE`), `backup.env`, `restic.password` | `root:sham` | 640 | root only |
+| `minio.env` in the system settings directory | `root:sham-minio` | 640 | root only |
+| install answers file (`SYSTEM_INSTALL_CONF`) | `root:root` | 600 | root only |
 | `/etc/ssl/sham` / `fullchain.pem` / `privkey.pem` | `root:root` | 750 / 640 / 600 | root only |
 | nginx site + `sham-limits.conf` | `root:root` | 640 | root only |
 | Document store (`STORAGE_DIR`), log anchors (`LOG_ANCHOR_DIR`), MinIO data, backup staging | service account | 700 | the service account — the only writable places, named in the units' `ReadWritePaths` |
@@ -156,11 +156,11 @@ On a test server (or the isolated copy), after `sudo bash pmis/tools/install/upd
 
 1. `bash pmis/tools/install/test-permissions.sh` — all checks pass (no root needed).
 2. `sudo bash pmis/tools/install/check-secrets.sh` — modes, owners and unit hardening pass.
-3. `stat -c '%a %U %G %n' /opt/sham /opt/sham/api /var/www/sham /etc/sham /etc/sham/sham.env /etc/sham/install.conf`
+3. `stat -c '%a %U %G %n' /opt/sham /opt/sham/api /var/www/sham "$SYSTEM_CONF_DIR" "$SYSTEM_ENV_FILE" "$SYSTEM_INSTALL_CONF"`
    gives `750 root sham`, `750 root sham`, `750 root www-data`, `750 root sham`, `640 root sham`, `600 root root`.
 4. `sudo -u sham test -w /opt/sham/api/dist/main.js && echo WRITABLE || echo read-only` prints `read-only`;
-   the same for `/var/www/sham/index.html` and `/etc/sham/sham.env`.
-5. `sudo -u sham test -w "$STORAGE_DIR"` (value in `/etc/sham/sham.env`) succeeds — uploads still work;
+   the same for `/var/www/sham/index.html` and the system environment file.
+5. `sudo -u sham test -w "$STORAGE_DIR"` (value in the system environment file) succeeds — uploads still work;
    upload a document in the app and download it back.
 6. `systemctl show sham-api -p ProtectSystem -p NoNewPrivileges -p UMask -p ReadWritePaths` shows
    `strict`, `yes`, `0027` and only the document store + log-anchor directories.
@@ -188,7 +188,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 ## Session context key (migration 0069, ADR 0003 section 6, P1-DB-03)
 
 
-- `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to `/etc/sham/sham.env` (readable by root and the
+- `PMIS_CONTEXT_KEY` (32 random bytes as 64 hex characters) is generated on the first run, written to the system environment file (readable by root and the
   service user only) and **loaded into the database** (`sham_context_keys`, readable only by `sham_definer`) with `app_ctx_key_install`. The API signs the
   context of every transaction with it; the database verifies the signature, so SQL that runs as `sham_app` without the key cannot name another user,
 
@@ -202,7 +202,7 @@ The steps and the commands of the owner after an update are in `infra/RUNBOOK.md
 ## Outbound mail and the integrity anchors (migration 0055, Q167, Q171)
 
 ALM mails the security alerts to every active System Admin (and, later, the notification kinds listed in the setting `mail.notification_kinds`).
-The SMTP settings live only in `/etc/sham/sham.env`. A first install writes them empty; **every update keeps them as they are**. With
+The SMTP settings live only in the system environment file. A first install writes them empty; **every update keeps them as they are**. With
 `SMTP_HOST` empty, mail is off: nothing leaves the server and the System Log records what would have been sent (kind, masked address, subject;
 never the body).
 
@@ -214,7 +214,7 @@ never the body).
 | `SMTP_USER`, `SMTP_PASS` | The account the relay wants, both or neither. Never logged, never shown on screen | `pmis-relay` |
 | `SMTP_FROM` | The sender, an address or `Name <address>` | `ALM <pmis@example.invalid>` |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `true` (default) checks the relay certificate; `false` only for a test relay | `true` |
-| `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `/etc/sham/relay-ca.pem` |
+| `SMTP_CA_FILE` | The internal CA certificate when the relay uses one (readable by the service user) | `relay-ca.pem` in the system settings directory |
 | `SMTP_ALLOW_PLAIN_AUTH` | `true` allows a password over `SMTP_TLS=none` (a relay on the same host only) | (empty) |
 | `SMTP_TIMEOUT_MS`, `SMTP_HELO_NAME` | Optional: time-out per step (15000) and the EHLO name | `pmis.sham.local` |
 | `APP_BASE_URL` | Base of the links in mails; empty = `APP_URL` | `https://pmis.sham.local` |
@@ -279,7 +279,7 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 
 ## Installation layout (S7)
 The installation uses: service user `sham`, services `sham-api` and `sham-minio`, timers `sham-db-*` and `sham-files-backup`, folders
-`/etc/sham`, `/var/lib/sham`, `/var/backups/sham`, `/usr/local/lib/sham`, `/opt/sham`, `/var/www/sham`, `/etc/ssl/sham`, settings file `/etc/sham/sham.env`,
+the system settings directory, `/var/lib/sham`, `/var/backups/sham`, `/usr/local/lib/sham`, `/opt/sham`, `/var/www/sham`, `/etc/ssl/sham`, the system environment file,
 nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPDATE_BACKUP`, `SHAM_UNATTENDED`, `SHAM_DB_PORT`, `SHAM_DB_NAME`.
 - `update.sh` and `install-ubuntu.sh` run `migrate-layout.sh` first. It stops the services, updates the users, relocates (does not copy) every folder to its current path, updates the settings file to `sham.env`, writes the units again, moves the nginx site and the certbot hook, and restarts what was running. A link is left at each relocated path for this release only. A second run changes nothing; a server with two real folders for the same location is refused before any change.
 - The database name of an existing installation is kept (`install.conf`); only a new installation proposes `sham`.
@@ -303,8 +303,8 @@ successful recorded rollback moves it back. The full operator procedure is
 
 ## Signed update packages
 
-`verify-update-package.sh` verifies a vendor-signed update package (Ed25519 manifest signature, artifact SHA-256, key fingerprint, version guards, and the exact commit the package installs) against `/etc/sham/trusted-update-key.pub` (the vendor key entered in Settings > Activation), the only trust root. It needs `openssl` and `python3` (one strict manifest parser; duplicate, unknown or non-string manifest fields are refused). The key, manifest and signature are each read once into a private snapshot and every check runs on that snapshot, so swapping a file mid-check cannot change what was verified; `update.sh` installs exactly the commit the verifier hands back after all checks pass and never re-reads the manifest itself.
+`verify-update-package.sh` verifies a vendor-signed update package (Ed25519 manifest signature, artifact SHA-256, key fingerprint, version guards, and the exact commit the package installs) against the vendor public key embedded at packaging beside it (`trusted-update-key.pub` with `trusted-update-key.fingerprint`), the only trust root for the shell gate. It needs `openssl` and `python3` (one strict manifest parser; duplicate, unknown or non-string manifest fields are refused). The key, manifest and signature are each read once into a private snapshot and every check runs on that snapshot, so swapping a file mid-check cannot change what was verified; `update.sh` installs exactly the commit the verifier hands back after all checks pass and never re-reads the manifest itself.
 
-`update.sh` always requires a verified package (`SHAM_UPDATE_PACKAGE=<dir>`): there is no unsigned or plain-pull path and no opt-out. `SHAM_REQUIRE_SIGNED_UPDATES=0`, `SHAM_TRUSTED_UPDATE_KEY` and `SHAM_VERIFY_TEST_MODE` in the environment are refused outright — nothing in the environment can disable verification or replace the trust root. There is no embedded placeholder key and no installer provisioning script: while no vendor key is entered in Settings → Data → Activation, every update is refused (fail-closed). The owner enters the real vendor public key there (sealed in the database, fingerprint confirmed); the system writes it to the fixed `/etc/sham` path (update + integrity keys with fingerprints), rotation is entering the new key, and clearing it on screen revokes it. The verifier reads only that fixed path and only when its fingerprint file matches. The verifier's explicit test mode (`SHAM_VERIFY_TEST_MODE=1` with `--test-public-key`, used by the tests with throwaway keys) is marked `TEST MODE — NOT FOR INSTALL`, cannot produce a verified commit, and `update.sh` refuses to run while it is set, so a test verification can never reach an install.
+`update.sh` always requires a verified package (`SHAM_UPDATE_PACKAGE=<dir>`): there is no unsigned or plain-pull path and no opt-out. `SHAM_REQUIRE_SIGNED_UPDATES=0`, `SHAM_TRUSTED_UPDATE_KEY` and `SHAM_VERIFY_TEST_MODE` in the environment are refused outright — nothing in the environment can disable verification or replace the trust root. While the embedded key is absent or still the release placeholder, every update is refused (fail-closed) until packaging embeds the real vendor public key and its fingerprint; there is no provisioning script. The vendor key the owner enters in Settings → Data → Activation stays sealed in the database, fingerprint confirmed, governs in-application signed-license and integrity verification only, and is never written to a server file; rotation there is entering the new key, and clearing it on screen revokes in-application verification. The verifier's explicit test mode (`SHAM_VERIFY_TEST_MODE=1` with `--test-public-key`, used by the tests with throwaway keys) is marked `TEST MODE — NOT FOR INSTALL`, cannot produce a verified commit, and `update.sh` refuses to run while it is set, so a test verification can never reach an install.
 
 Vendor-side key generation and signing live in `pmis/tools/vendor/` and must never run on a client server: `generate-update-key.sh` refuses a `--key-name` containing any path component and never overwrites an existing key; `sign-update-package.sh` refuses to copy private-key material into a package or to overwrite anything in the package directory; `sign-license.mjs` creates `--out` exclusively and refuses to overwrite the private key or any existing file. Tests: `bash pmis/tools/install/test-verify-update-package.sh` and `bash pmis/tools/install/test-code-integrity.sh` (all wired into the installer CI job).

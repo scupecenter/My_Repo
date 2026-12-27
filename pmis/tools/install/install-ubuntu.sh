@@ -1098,12 +1098,12 @@ if [[ $TLS_MODE == 3 ]]; then
   warn "trusted root certificate, or the browser will block the app's service worker."
 fi
 
-# Signed-update trust root (activation): while the embedded vendor key is
-# still the release placeholder, updates stay refused fail-closed. The real
-# key is entered in Settings > Data > Activation and provisioned by root to
-# the fixed /etc/sham path with its fingerprint confirmed; nothing in the
-# environment can replace the trust root or disable verification.
-if grep -qi 'REPLACE' "$(dirname "$0")/trusted-update-key.pub" 2>/dev/null; then
-  echo "NOTE: trusted-update-key.pub is still the release placeholder; signed updates are refused until the vendor public key from Settings > Data > Activation is provisioned:"
-  echo "  sudo bash $(dirname "$0")/provision-vendor-key.sh --key-file vendor.pub --fingerprint <sha256-hex>"
+# Signed-update trust root: while the vendor key embedded at packaging
+# beside the verifier is absent or still the release placeholder, updates
+# stay refused fail-closed; nothing in the environment can replace the
+# trust root or disable verification. The vendor key entered in
+# Settings > Data > Activation stays sealed in the database and is never
+# written to a server file.
+if [[ ! -f "$(dirname "$0")/trusted-update-key.pub" ]] || grep -qi 'REPLACE' "$(dirname "$0")/trusted-update-key.pub" 2>/dev/null; then
+  echo "NOTE: no real vendor public key is embedded beside the update verifier; signed updates are refused (fail-closed) until packaging embeds the real key and its fingerprint."
 fi
