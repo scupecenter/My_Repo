@@ -64,7 +64,8 @@ The document storage driver is decided in Settings, not in the server environmen
 
 ## Database backup (pgBackRest, optional, Q196)
 
-- `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
+- Backup activation and scheduling live in Settings > Backup: `install-ubuntu.sh` reads no backup environment choice, runs no backup sub-installer and neither enables nor disables a backup timer. The pgBackRest infra below is separate root provisioning, never invoked by `install-ubuntu.sh`.
+- `install-db-backup.sh` (run on its own by root only): installs pgbackrest, writes `/etc/pgbackrest/`
   (repositories, encrypted with one key per repository; the keys are created once and never regenerated), turns on WAL archiving
   (`archive_timeout` 5 minutes) with a PostgreSQL restart, creates the stanza `sham`, and installs the timers: nightly full backup at 02:00,
   a check every 15 minutes (System Log alert when a backup or the WAL archive is late), and, when configured, a pg_dump copy at 03:00,
@@ -183,7 +184,7 @@ On a test server (or the isolated copy), after `sudo bash pmis/tools/install/upd
   Keep a copy offline: without it the stored files cannot be read.
 - **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
-- **Backup of the stored files** (optional; `install-file-backup.sh`): installs restic, asks for the repository (another building: an absolute
+- **Backup of the stored files** (optional root provisioning; `install-file-backup.sh`, not run by `install-ubuntu.sh`): installs restic, asks for the repository (another building: an absolute
   path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
   (retention 14 daily, 8 weekly, 12 monthly).
 
@@ -232,8 +233,8 @@ The files in `LOG_ANCHOR_DIR` are the reference that shows a rewrite of the whol
 superuser rights (technical decision Q257, 2026-11-04). They are kept in two places the database cannot rewrite:
 
 - **The nightly file backup copies `LOG_ANCHOR_DIR`** in the same snapshot as the stored files (`infra/backup/files-backup.sh`, run by
-  `sham-files-backup.timer` after `install-file-backup.sh`). **Without the file backup nothing copies them off the server**: install it
-  (it is optional at install time) or copy the directory yourself every night.
+  `sham-files-backup.timer` after `install-file-backup.sh`). **Without the file backup nothing copies them off the server**: provision it
+  as root or copy the directory yourself every night.
 - **Every finished integrity check mails the chain head hash** to the System Admins (the P9 mail outbox, a mandatory system mail, outbox kind
   `integrity_head`; two mails a night per admin, one per chain). Keep these mails: the hash in the mail is the last line of the anchor file for
   that run.

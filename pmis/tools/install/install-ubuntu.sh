@@ -9,7 +9,7 @@
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
-#   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
+#   - optional: ClamAV virus scan of uploads (install-clamav.sh). Backup activation and scheduling are not done here: Settings > Backup owns them
 #   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; SHAM_DEMO=1 builds a demo on purpose)
 #
 # Every value (address, ports, database name, passwords) is asked here, on the server, and nothing secret is written to
@@ -62,8 +62,8 @@ die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 # every package, Node, npm and MinIO step below is served from the bundle and NO step falls
 # back to the network silently: a missing part aborts with the part named. The bundle is
 # verified (fingerprints, required parts, Ubuntu release and architecture) before any change.
-# Unset = the normal online install, unchanged. The sub-installers (ClamAV, file/db backup)
-# read the same variable from the environment this script exports.
+# Unset = the normal online install, unchanged. The ClamAV sub-installer
+# reads the same variable from the environment this script exports.
 OFFLINE_BUNDLE=${OFFLINE_BUNDLE:-}
 OFFLINE_APT_DONE=0
 if [[ -n $OFFLINE_BUNDLE ]]; then
@@ -870,8 +870,12 @@ if (( NEED_ADMIN )); then
   echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SYSTEM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
 fi
 
-# ---------------------------------------------------------------- optional: virus scan and backup of the stored files (owner answer Q134)
-# Each step asks once; an update keeps the answer (the settings it wrote stay in $SYSTEM_ENV_FILE_NAME and backup.env).
+# ---------------------------------------------------------------- optional: virus scan of uploads (owner answer Q134)
+# Backup is not activated or scheduled here and no environment variable
+# turns it on: destination, schedule hour, retention, test, run, delete
+# and the restore drill live in Settings > Backup, and the API scheduler
+# runs what an admin enabled there. An update neither enables nor
+# disables a backup timer an admin already has.
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
 # says so: SHAM_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in $SYSTEM_ENV_FILE_NAME (an earlier explicit choice, kept on every update).
 if grep -q '^MALWARE_SCAN=clamd' "$SYSTEM_ENV_FILE"; then CLAM_ON=1
@@ -881,64 +885,7 @@ elif [[ ${SHAM_VIRUS_SCAN:-${PMIS_VIRUS_SCAN-}} == off ]] || grep -q '^MALWARE_S
   echo "Virus scan of uploads: OFF by the owner's choice (SHAM_VIRUS_SCAN=off). Not recommended for production."
 else CLAM_ON=1; fi
 if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SYSTEM_DIR/tools/install/install-clamav.sh"; fi
-# BEGIN backup-default (tools/install/test-backup-default.sh extracts this block; keep the markers)
-# Backup is OFF by default (package 28 connector contract, 999950): the installer
-# never enables a backup and no environment variable activates one; schedule,
-# activation and delete live in Settings > Backup (sealed secret, pinned-https
-# upload). Only a backup already configured on this server stays on across an
-# update (an update never disables a working backup).
-DB_BACKUP_ENV=${DB_BACKUP_ENV:-$SYSTEM_PGBACKREST_DIR/db-backup.env}
-# backup_choice RECORDED_KEY EXPLICIT LABEL CONFIGURED: sets BACKUP_CHOICE_ON (1/0)
-backup_choice() {
-  local key=$1 explicit=$2 label=$3 configured=${4:-0}
-  # An explicit owner choice (on/off) wins and is recorded in the system
-  # environment file; a recorded choice is kept across updates and beats
-  # an already-configured backup. With no choice, only an already-configured
-  # backup stays on; schedule and activation live in Settings > Backup.
-  local recorded=''
-  if [[ -n ${SYSTEM_ENV_FILE-} && -f $SYSTEM_ENV_FILE ]]; then
-    recorded=$(sed -n "s/^$key=//p" "$SYSTEM_ENV_FILE" | tail -1)
-  fi
-  local choice=$recorded
-  if [[ $explicit == on || $explicit == off ]]; then
-    choice=$explicit
-    if [[ -n ${SYSTEM_ENV_FILE-} ]]; then
-      local tmp; tmp=$(mktemp)
-      if [[ -f $SYSTEM_ENV_FILE ]]; then grep -v "^$key=" "$SYSTEM_ENV_FILE" > "$tmp" || true; fi
-      printf '%s=%s\n' "$key" "$explicit" >> "$tmp"
-      cat "$tmp" > "$SYSTEM_ENV_FILE"; rm -f "$tmp"
-    fi
-  fi
-  if [[ $choice == on ]]; then
-    BACKUP_CHOICE_ON=1
-  elif [[ $choice == off ]]; then
-    BACKUP_CHOICE_ON=0
-    warn "$label: OFF (explicit owner choice, recorded; schedule and enable it in Settings > Backup). Not recommended for production."
-  elif [[ $configured == 1 ]]; then
-    BACKUP_CHOICE_ON=1
-  else
-    BACKUP_CHOICE_ON=0
-    warn "$label: OFF (default; schedule and enable it in Settings > Backup). Not recommended for production."
-  fi
-}
-FILES_BACKUP_CONFIGURED=0
-[[ -f ${CONF_DIR:-$SYSTEM_CONF_DIR}/backup.env ]] && FILES_BACKUP_CONFIGURED=1
-DB_BACKUP_CONFIGURED=0
-[[ -f $DB_BACKUP_ENV ]] && DB_BACKUP_CONFIGURED=1
-backup_choice BACKUP_FILES "${SHAM_BACKUP_FILES-}" "Nightly backup of the stored files" "$FILES_BACKUP_CONFIGURED"
-BACKUP_ON=$BACKUP_CHOICE_ON
-backup_choice BACKUP_DB "${SHAM_BACKUP_DB-}" "Database backup (pgBackRest)" "$DB_BACKUP_CONFIGURED"
-DBBACKUP_ON=$BACKUP_CHOICE_ON
-# END backup-default
-if (( BACKUP_ON )); then say "Setting up the nightly backup of the stored files"; bash "$SYSTEM_DIR/tools/install/install-file-backup.sh"
-else systemctl disable -q --now "$SYSTEM_FILES_BACKUP_UNIT.timer" 2>/dev/null || true; fi
-if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; bash "$SYSTEM_DIR/tools/install/install-db-backup.sh"
-else
-  for _t in basebackup check basebackup-weekly basebackup-monthly dump; do
-    systemctl disable -q --now "$SYSTEM_DB_JOB_PREFIX-$_t.timer" 2>/dev/null || true
-  done
-fi
-
+say "Backup: enable and schedule it in Settings > Backup (nothing is activated here)"
 # ---------------------------------------------------------------- web app
 say "Building the web app"
 cd "$WEB_DIR"
@@ -1130,7 +1077,7 @@ Documents:       $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MI
 Settings:        $SYSTEM_ENV_FILE (secrets; readable by root and the API service only)
 Upgrade later:   git pull, then run this script again and press Enter at each question
 Security:        $( [[ ${HARDENING:-on} != off ]] && echo "automatic security updates on, fail2ban watches SSH" || echo "host hardening skipped (HARDENING=off)" )
-Backup:          files $( (( BACKUP_ON )) && echo "on, nightly (restic)" || echo "OFF by default (enable in Settings > Backup)" ); database $( (( DBBACKUP_ON )) && echo "on (pgBackRest)" || echo "OFF by default (enable in Settings > Backup)" ); schedule and restore drill in Settings > Backup
+Backup:          enable, schedule and drill it in Settings > Backup (not activated by this script)
 EOF
 cat <<EOF
 
@@ -1142,8 +1089,6 @@ data and every user signs up for two-factor again. The values are in $SYSTEM_ENV
   - TOTP_ENC_KEY        encrypts the two-factor secrets
   - INTEGRATION_ENC_KEY encrypts the external-integration secrets
   - PMIS_CONTEXT_KEY    signs each database session
-When install-db-backup.sh ran, also copy the backup cipher keys in /etc/pgbackrest/conf.d/secret.conf; a backup
-cannot be read without them.
 Check the permissions of these files at any time:  sudo bash tools/install/check-secrets.sh
 Rotate the keys as docs/ops/key-rotation.md describes.
 EOF
