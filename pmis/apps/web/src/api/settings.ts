@@ -1345,12 +1345,19 @@ export const useSlackTest = () => {
     onSettled: () => refresh(qc, 'slack-messages'),
   });
 };
-interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string | null; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
+interface SlackConnectionTest { ok: boolean; mode: string; enabled: boolean; message_id: string | null; team: string | null; fingerprint?: string | null; activation_proof_expires_at?: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {
   const qc = useQueryClient();
   return useMutation<SlackConnectionTest, ApiError, { reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/slack/test-connection', { body }),
     onSettled: () => refresh(qc, 'slack-messages'),
+  });
+};
+export const useDeleteSlackConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<ExtIntegrationSetting & { deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: ({ reason }) => api.del('/settings/integrations/external/slack/connection', { query: { reason } }),
+    onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
 export const useSlackChannels = () => {

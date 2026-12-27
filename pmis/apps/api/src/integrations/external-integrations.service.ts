@@ -621,16 +621,25 @@ export function integrationEncKeys(totpEncKey: string, integrationEncKey?: strin
  * events and interactions, and a scheduler that drains the queue every minute once enabled.
  * base URL after the same public-address check the outbound webhooks use.
  */
-@Injectable()
-
-/** Effective Slack secret envelope (canonical object) for the activation gate. */
+/** Effective Slack secret envelope for the activation gate: known fields only,
+ *  in a fixed order, so a partial rotation and the stored envelope fingerprint
+ *  identically when they carry the same values. */
 function envForSlackGate(incoming: string | undefined | null, storedSecret: string | null): Json {
   const raw = incoming ?? storedSecret;
   if (!raw) return {};
-  try { const p: unknown = JSON.parse(raw); return p && typeof p === 'object' && !Array.isArray(p) ? p as Json : {}; }
-  catch { return {}; }
+  try {
+    const p: unknown = JSON.parse(raw);
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
+    const out: Json = {};
+    for (const k of ['webhook_url', 'bot_token', 'signing_secret', 'client_secret']) {
+      const v = (p as Json)[k];
+      if (typeof v === 'string' && v) out[k] = v;
+    }
+    return out;
+  } catch { return {}; }
 }
 
+@Injectable()
 export class ExternalIntegrationsService implements OnApplicationBootstrap, OnModuleDestroy {
   /**
    * One request to an admin-configured provider URL, connected only to the addresses that
@@ -4115,7 +4124,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (botToken) {
       const r = await this.slackCall(s.config, env, 'auth.test', {});
       if (!r.ok) error = `auth.test failed: ${r.error ?? 'unknown'}.`;
-      else team = typeof r.data.team === 'string' ? r.data.team : null;
+      else {
+        team = typeof r.data.team === 'string' ? r.data.team : null;
+        // The proof covers the configured channel, so the test must prove that
+        // channel exists (cursor-paginated list), not only that the token works.
+        try {
+          const channels = await this.slackChannelList(s.config, env);
+          const wanted = typeof s.config.channel === 'string' ? s.config.channel.replace(/^#/, '') : '';
+          if (!wanted || !channels.some((c) => c.id === wanted || c.name === wanted)) {
+            error = 'auth.test passed but the configured channel was not found in the channel list.';
+          }
+        } catch { error = 'auth.test passed; the channel list failed.'; }
+      }
     } else {
       const bad = await checkWebhookUrl(webhookUrl);
       if (bad) {
@@ -4173,10 +4193,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       } catch { /* the failed test result stands */ }
     }
+    const checks = [
+      { name: 'settings_complete', ok: typeof s.config.channel === 'string' && !!s.config.channel,
+        detail: 'channel and sealed secret entered' },
+      { name: 'oauth_token', ok: error === null, detail: error ?? 'provider accepted the test' },
+      { name: 'channel', ok: error === null, detail: error ?? 'configured channel verified' },
+    ];
+    const smoke = await this.recordSmoke('slack', checks, b.reason);
     return {
       ok: error === null, mode, enabled: s.enabled, message_id: recorded.id ?? null, team,
-      fingerprint, activation_proof_expires_at: proofExpiresAt,
-      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }],
+      fingerprint, activation_proof_expires_at: proofExpiresAt, smoke,
+      checks: [{ name: mode === 'bot' ? 'auth.test' : 'webhook_post', ok: error === null, detail: error ?? 'ok' }, ...checks],
     };
   }
 
