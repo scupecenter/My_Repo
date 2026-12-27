@@ -398,15 +398,19 @@ BEGIN
     'label_ar', 'صُعّد سجل جودة حرج إلى ضمان الجودة',
     'link', '/registers/quality',
     'occurrence_key', dedupe);
+  -- Marker first: updating the quality record below re-enters the
+  -- register trigger in this same transaction; the audit row must
+  -- already exist so the nested call sees the idempotency marker and
+  -- returns instead of escalating recursively.
+  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('qa_corrective_escalated', 'register_record', src.entity_id::text, subj,
+          'Critical NCR/Snag opened a Corrective WO and escalated to QA_ASSURANCE (migration 999713).');
   UPDATE public.register_records
      SET data = coalesce(data, '{}'::jsonb) || jsonb_build_object(
            'corrective_work_order_id', coalesce(wo.entity_id::text, ''),
            'qa_escalation_state', 'escalated:' || role_used),
          updated_at = now()
    WHERE id = src.id;
-  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-  VALUES ('qa_corrective_escalated', 'register_record', src.entity_id::text, subj,
-          'Critical NCR/Snag opened a Corrective WO and escalated to QA_ASSURANCE (migration 999713).');
   -- One emit, one dedupe: automation_emit_event keys the Outbox row
   -- by subject.occurrence_key when present (4297/99958), so dedupe is
   -- the canonical key and the 12711 manual door raised with the same

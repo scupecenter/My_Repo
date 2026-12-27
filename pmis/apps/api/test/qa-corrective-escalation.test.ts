@@ -155,7 +155,7 @@ describe('QA corrective escalation (999713)', () => {
             SET rules = jsonb_set(rules, '{corrective_escalation,escalate_to_committee}', 'false'::jsonb)
           WHERE register_key = 'quality'`);
       const snag = await insertQuality(site.id, 'snag', {
-        record_code: `${PREFIX}-SNG1`, severity: 'CRITICAL', description: 'Critical snag',
+        record_code: `${PREFIX}-SNG1`, severity: 'CRITICAL', stage: 'CW QC', description: 'Critical snag',
       });
       await approve(snag.id);
       expect((await workOrders(snag.entity_id)).length).toBe(1);
