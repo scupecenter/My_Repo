@@ -5,7 +5,7 @@ import { ProblemException } from "../common/problem";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
 import { DbDoorService } from "../platform/db-door";
 import {
-  feedConfigFingerprint, parseUpdateFeed, remoteUpdateVerdict,
+  feedConfigFingerprint, parseUpdateFeed, remoteUpdateVerdict, verifyCatalogSignature,
 } from "./updater-marketplace-remote.rules";
 
 /**
@@ -80,14 +80,77 @@ export class UpdaterMarketplaceRemoteService {
     return { ...remoteUpdateVerdict(String(raw.current_version ?? "0.0.0"), parsed.feed.version), feed: parsed.feed };
   }
 
-  /** Full delete: config wiped, back to OFF. */
-  async wipe(key: string): Promise<unknown> {
+  /** Screen read: both configs, OFF by default, no secret values. */
+  async config(): Promise<unknown> {
     await this.admin();
-    if (key !== "updater.feed") {
+    const feed = await this.settings("updater.feed");
+    const catalog = await this.settings("marketplace.remote_catalog");
+    return {
+      updater_feed: { enabled: feed.enabled === true, host: String(feed.host ?? ""),
+        feed_url: String(feed.feed_url ?? ""), support_centre_url: String(feed.support_centre_url ?? ""),
+        fingerprint: feedConfigFingerprint(feed) },
+      remote_catalog: { enabled: catalog.enabled === true, host: String(catalog.host ?? ""),
+        catalog_url: String(catalog.catalog_url ?? ""),
+        vendor_key_configured: String(catalog.vendor_public_key_pem ?? "").length > 0,
+        fingerprint: feedConfigFingerprint(catalog) },
+    };
+  }
+
+  /** Screen save (point 4): enabling probes the exact config in this save. */
+  async saveConfig(raw: { updater_feed?: Record<string, unknown>; remote_catalog?: Record<string, unknown>; reason?: string }): Promise<unknown> {
+    await this.admin();
+    const reason = String(raw?.reason ?? "").trim();
+    if (reason.length < 3) throw new ProblemException(422, "validation_failed", { detail: "a reason of at least 3 characters is required" });
+    const httpsOnHost = (url: string, host: string): boolean => {
+      try { const u = new URL(url); return u.protocol === "https:" && u.hostname === host; } catch { return false; }
+    };
+    if (raw.updater_feed) {
+      const f = raw.updater_feed;
+      const value = { enabled: f.enabled === true, host: String(f.host ?? "") || null,
+        feed_url: String(f.feed_url ?? "") || null, support_centre_url: String(f.support_centre_url ?? "") || null };
+      if (value.enabled) {
+        if (!value.host || !value.feed_url || !httpsOnHost(value.feed_url, value.host)) {
+          throw new ProblemException(422, "validation_failed", { detail: "updater.feed needs an https feed_url on the pinned host before it can be enabled" });
+        }
+        const parsed = parseUpdateFeed(await this.pinnedJson(value.feed_url) as Record<string, unknown>, value.host);
+        if (!parsed.ok) throw new ProblemException(422, "validation_failed", { detail: `updater.feed was not enabled: its connection test failed (${parsed.error}).` });
+      }
+      await this.door.queryRows(Prisma.sql`SELECT admin_save_setting('updater.feed'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+        ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`);
+    }
+    if (raw.remote_catalog) {
+      const c = raw.remote_catalog;
+      const current = await this.settings("marketplace.remote_catalog");
+      const vendorKey = String(c.vendor_public_key_pem ?? "") || String(current.vendor_public_key_pem ?? "");
+      const value = { enabled: c.enabled === true, host: String(c.host ?? "") || null,
+        catalog_url: String(c.catalog_url ?? "") || null,
+        ...(vendorKey ? { vendor_public_key_pem: vendorKey } : {}) };
+      if (value.enabled) {
+        if (!value.host || !value.catalog_url || !httpsOnHost(value.catalog_url, value.host) || !vendorKey) {
+          throw new ProblemException(422, "validation_failed", { detail: "marketplace.remote_catalog needs an https catalog_url on the pinned host and the vendor public key before it can be enabled" });
+        }
+        const fetched = await this.pinnedJson(value.catalog_url) as { catalog?: unknown; signature?: string };
+        if (!verifyCatalogSignature(JSON.stringify(fetched.catalog ?? []), String(fetched.signature ?? ""), vendorKey)) {
+          throw new ProblemException(422, "validation_failed", { detail: "marketplace.remote_catalog was not enabled: its signed catalog test failed." });
+        }
+      }
+      await this.door.queryRows(Prisma.sql`SELECT admin_save_setting('marketplace.remote_catalog'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+        ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`);
+    }
+    return this.config();
+  }
+
+  /** Full delete: only these two keys, config wiped, back to OFF (point 5). */
+  async wipe(key: string, reason = ""): Promise<unknown> {
+    await this.admin();
+    if (key !== "updater.feed" && key !== "marketplace.remote_catalog") {
       throw new ProblemException(422, "validation_failed", { detail: `unknown updater key ${key}` });
     }
+    const value = key === "updater.feed"
+      ? { enabled: false, host: null, feed_url: null, support_centre_url: null }
+      : { enabled: false, host: null, catalog_url: null };
     await this.door.queryRows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
-      ${JSON.stringify({ enabled: false })}::jsonb, 'updater/marketplace remote full delete'::text, NULL::text)`);
+      ${JSON.stringify(value)}::jsonb, ${reason.trim().length >= 3 ? reason.trim() : "updater/marketplace remote full delete"}::text, NULL::text)`);
     return { key, wiped: true, enabled: false };
   }
 }
