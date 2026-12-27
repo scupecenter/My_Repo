@@ -8,6 +8,7 @@
  * unlock.
  */
 import type { ConnectMobileSettings } from './settings.js';
+import { connectorMobileStatus } from './connector-status.js';
 
 export type ShellScreen =
   | 'signIn'
@@ -82,4 +83,36 @@ export function unlockMethods(settings: ConnectMobileSettings): ReadonlyArray<'b
 /** Idle lock: the session locks after the configured minutes; a locked session keeps its data and pending work. */
 export function idleLockAt(settings: ConnectMobileSettings, lastActiveAt: string): string {
   return new Date(Date.parse(lastActiveAt) + settings.auth.sessionIdleLockMinutes * 60_000).toISOString();
+}
+
+/**
+ * Connect screen model: the connector status strip (Teams, Zoom, Google
+ * Meet, extra messaging) the shell renders on the 'connect' screen. The
+ * states come from the server surface
+ * GET /settings/integrations/external/extra-messaging/packages; the shell
+ * only labels and gates them. Fail-closed: while Connect Mobile is off,
+ * kill-switched, or every connect feature (chat, meetings, video calls)
+ * is off, no connector may show enabled on the phone, whatever the
+ * server state says. Status only: no secret or activation proof field
+ * exists in the row shape.
+ */
+export function connectScreenModel(
+  settings: ConnectMobileSettings,
+  states: Record<string, { enabled?: unknown }>,
+  lang: 'ar' | 'en',
+): {
+  screen: Extract<ShellScreen, 'connect' | 'killed'>;
+  available: boolean;
+  connectors: ReturnType<typeof connectorMobileStatus>;
+} {
+  const available = settings.enabled && !settings.killSwitch
+    && (settings.connect.chatEnabled || settings.connect.meetingsEnabled
+      || settings.connect.videoCallsEnabled);
+  const connectors = connectorMobileStatus(states, lang)
+    .map((c) => (available ? c : { ...c, enabled: false }));
+  return {
+    screen: settings.enabled && !settings.killSwitch ? 'connect' : 'killed',
+    available,
+    connectors,
+  };
 }

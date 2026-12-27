@@ -28,7 +28,7 @@ export function VideoLinkScreen() {
         <input type="checkbox" data-testid="videolink-enabled" checked={cur.enabled} onChange={(e) => setDraft({ ...cur, enabled: e.target.checked })} />{t('videoLink.enabled')}
       </label>
       <label className="block text-sm">{t('videoLink.url')}
-        <input className="input mt-1 w-full" dir="ltr" data-testid="videolink-url" maxLength={500} placeholder="https://" value={cur.url} onChange={(e) => setDraft({ ...cur, url: e.target.value })} />
+        <input className="input mt-1 w-full" dir="ltr" data-testid="videolink-url" maxLength={500} value={cur.url} onChange={(e) => setDraft({ ...cur, url: e.target.value })} />
       </label>
       {invalid && <p className="text-sm text-late" role="alert" data-testid="videolink-invalid">{t('videoLink.invalid')}</p>}
       <button className="btn btn-accent" data-testid="videolink-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t('scopeMatch.save')}</button>
