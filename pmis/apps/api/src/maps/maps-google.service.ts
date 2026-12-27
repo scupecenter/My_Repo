@@ -246,6 +246,12 @@ export class MapsGoogleService {
     if (!b.key || !GOOGLE_KEY_RE.test(b.key)) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "A Google Maps API key." }]);
     }
+    // A stale If-Match is refused before the billed proof below: the proof
+    // spends against the monthly caps, so it must never run for a save the
+    // database door would refuse on version alone. The door repeats the check.
+    if (version !== null && version !== (await this.keyState(auth)).version) {
+      throw new ProblemException(412, "precondition_failed", { detail: "The resource changed since you read it. Reload and try again." });
+    }
     // Point 26 (test-before-activation): a key is stored only after Google has
     // accepted it for every configured service, so Google can never be switched
     // on with an unproven key. The test counts against the monthly caps like
@@ -299,7 +305,7 @@ export class MapsGoogleService {
         const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
         url.searchParams.set("latlng", "0,0");
         url.searchParams.set("key", key);
-        const r = await this.googleGet(url.toString());
+        const r = await this.googleGet(url.toString(), {}, () => this.spend(auth, "geocode", c, "geocoding"));
         if ("error" in r) return false;
         const status = typeof r.json.status === "string" ? r.json.status : "";
         return r.status === 200 && (status === "OK" || status === "ZERO_RESULTS");
@@ -348,7 +354,7 @@ export class MapsGoogleService {
   }
 
   /** One call to a fixed Google host: https only, no redirects, a timeout, the key never in a log or an error text. */
-  private async googleCall(method: "GET" | "POST", url: string, headers: Record<string, string>, body?: unknown): Promise<{ status: number; json: Record<string, unknown> } | { error: string }> {
+  private async googleCall(method: "GET" | "POST", url: string, headers: Record<string, string>, body?: unknown, onRetry?: () => Promise<void>): Promise<{ status: number; json: Record<string, unknown> } | { error: string }> {
     let host: string;
     try {
       host = new URL(url).hostname;
@@ -357,8 +363,11 @@ export class MapsGoogleService {
     }
     if (!GOOGLE_HOSTS.has(host)) return { error: "fixed hosts only" };
     // Point 46: bounded retry of a read on 429/5xx/network (maps-google-retry);
-    // a billed POST is never retried. Each attempt keeps the same timeout,
-    // fixed host and manual redirects; the key stays out of logs and errors.
+    // a billed POST is never retried. A retried read is a new billed Google
+    // call, so onRetry spends against the rate and monthly caps again before
+    // it runs; if the caps refuse, the first answer stands and no retry runs.
+    // Each attempt keeps the same timeout, fixed host and manual redirects;
+    // the key stays out of logs and errors.
     for (let attempt = 0; ; attempt++) {
       try {
         const res = await fetch(url, {
@@ -376,12 +385,14 @@ export class MapsGoogleService {
           json = {};
         }
         if (shouldRetryGoogle(method, res.status, attempt)) {
+          try { await onRetry?.(); } catch { return { status: res.status, json }; }
           await new Promise((r) => setTimeout(r, googleRetryDelayMs(attempt)));
           continue;
         }
         return { status: res.status, json };
       } catch (e) {
         if (shouldRetryGoogle(method, null, attempt)) {
+          try { await onRetry?.(); } catch { return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" }; }
           await new Promise((r) => setTimeout(r, googleRetryDelayMs(attempt)));
           continue;
         }
@@ -390,8 +401,8 @@ export class MapsGoogleService {
     }
   }
 
-  private googleGet(url: string, extraHeaders: Record<string, string> = {}) {
-    return this.googleCall("GET", url, extraHeaders);
+  private googleGet(url: string, extraHeaders: Record<string, string> = {}, onRetry?: () => Promise<void>) {
+    return this.googleCall("GET", url, extraHeaders, undefined, onRetry);
   }
 
   /** One POST to a fixed Google host (Places/Routes): the key in a header only. */
@@ -455,7 +466,7 @@ export class MapsGoogleService {
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
     url.searchParams.set("key", key);
     const region = this.region(c); if (withRegion && region) url.searchParams.set("region", region.toLowerCase());
-    const r = await this.googleGet(url.toString());
+    const r = await this.googleGet(url.toString(), {}, () => this.spend(auth, "geocode", c, "geocoding"));
     if ("error" in r || r.status !== 200) throw this.googleFail();
     const results = Array.isArray(r.json.results) ? r.json.results : [];
     return results.filter((item): item is Record<string, unknown> => !!item && typeof item === "object").slice(0, 5);
@@ -521,7 +532,7 @@ export class MapsGoogleService {
     await this.spend(auth, "geocode", c, "places");
     const url = new URL(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`);
     url.searchParams.set("sessionToken", session);
-    const r = await this.googleGet(url.toString(), { "x-goog-api-key": key, "x-goog-fieldmask": "id,displayName.text,formattedAddress,location" });
+    const r = await this.googleGet(url.toString(), { "x-goog-api-key": key, "x-goog-fieldmask": "id,displayName.text,formattedAddress,location" }, () => this.spend(auth, "geocode", c, "places"));
     if ("error" in r || r.status !== 200) throw this.googleFail();
     const loc = r.json.location as Record<string, unknown> | undefined;
     const name = (r.json.displayName as Record<string, unknown> | undefined)?.text;

@@ -352,6 +352,10 @@ describe('Google paid-door guards (unit)', () => {
     await expect(svc.saveKey(auth, '"0"', { key: 'REFUSED-FAKE-GOOGLE-KEY-000000000', reason: 'Rotate' }))
       .rejects.toSatisfy((e: unknown) => statusOf(e) === 422);
     const fn = fetchStub();
+    // A stale If-Match is refused before the billed proof: Google is not called.
+    await expect(svc.saveKey(auth, '"99"', { key: 'PROVEN-FAKE-GOOGLE-KEY-0000000000', reason: 'Rotate' }))
+      .rejects.toSatisfy((e: unknown) => statusOf(e) === 412);
+    expect(fn).not.toHaveBeenCalled();
     const saved = await svc.saveKey(auth, '"0"', { key: 'PROVEN-FAKE-GOOGLE-KEY-0000000000', reason: 'Rotate' });
     expect(saved).toBeTruthy();
     expect(fn.mock.calls.length).toBeGreaterThan(0); // the proof really called Google first
@@ -373,9 +377,11 @@ describe('Google paid-door guards (unit)', () => {
       if (calls === 1) return { status: 503, json: async () => ({}) };
       return { status: 200, json: async () => ({ status: 'OK', results: [{ formatted_address: 'Tripoli', geometry: { location: { lat: 32.9, lng: 13.2 } } }] }) };
     }));
-    const { svc } = fakeMaps();
+    const { svc, counts } = fakeMaps();
     expect((await svc.geocode(auth, { q: 'Tripoli' })).results).toHaveLength(1);
     expect(calls).toBe(2);
+    // The retry is a second billed call: it spends against the caps again.
+    expect([...counts.entries()].filter(([k]) => k.includes(':user:')).map(([, v]) => v)).toEqual([2]);
   });
 
   it('serves paid tiles with a private cache header, never public', async () => {
