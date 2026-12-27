@@ -11,15 +11,37 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../logs/context';
+import {
+  githubReleaseCall, parseReleaseResult, parseRepoEvent, pullAllPages,
+  releaseIdempotencyKey, repoCommentCall, repoFingerprint, repoProbeCall,
+  verifyRepoWebhook, type RepoProvider,
+} from './repo-providers';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
 
 type Json = Record<string, unknown>;
 
 const reason = z.string().trim().min(3).max(500);
 const saveRepoBody = z.object({
+  provider: z.enum(['github', 'gitlab', 'bitbucket']).optional(),
   full_name: z.string().trim().min(3).max(200),
   webhook_secret: z.string().min(16).max(200),
+  api_token: z.string().min(8).max(500).optional(),
+  clear_api_token: z.boolean().optional(),
   active: z.boolean().optional(),
   region_id: z.number().int().positive().nullable().optional(),
+  reason,
+}).strict();
+const testRepoBody = z.object({ reason }).strict();
+const commentRepoBody = z.object({
+  external_id: z.string().trim().min(1).max(50),
+  text: z.string().trim().min(1).max(5000),
+  reason,
+}).strict();
+const releaseRepoBody = z.object({
+  tag: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(200),
+  notes: z.string().max(20000).optional(),
+  prerelease: z.boolean().optional(),
   reason,
 }).strict();
 const deleteRepoBody = z.object({ reason }).strict();
@@ -98,9 +120,15 @@ export class GithubService {
     // Admin first, before validation: a non-admin gets 403 whatever the body holds (the door re-checks in the database).
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(saveRepoBody, raw);
+    const provider = b.provider ?? 'github';
     const fullName = b.full_name.trim().toLowerCase();
     const enc = encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
-    const payload: Json = { full_name: fullName, webhook_secret_enc: enc, active: b.active ?? true };
+    // OFF by default (point 2/4): activation needs a recorded test/ping for
+    // the exact fingerprint, enforced again in github_repo_save (999985).
+    const payload: Json = { provider, full_name: fullName, webhook_secret_enc: enc, active: b.active ?? false };
+    if (b.api_token) {
+      payload.api_token_enc = encryptSecret(this.encKey(), `repo-token:${provider}:${fullName}`, Buffer.from(b.api_token, 'utf8'));
+    } else if (b.clear_api_token) payload.api_token_enc = null;
     if (b.region_id !== undefined) payload.region_id = b.region_id;
     return this.door(Prisma.sql`SELECT github_repo_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
@@ -194,7 +222,7 @@ export class GithubService {
         await applyContext(tx, lookupCtx);
         const repoRows = await tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_full_name(${fullName}::text) AS r`);
         const r = repoRows[0]?.r as { id: string; full_name: string; active: boolean } | null;
-        if (!r || !r.active) return null;
+        if (!r || (!r.active && event !== 'ping')) return null;
         const rows = await tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT github_repo_secret(${r.id}::uuid) AS s`);
         return { repo: r, enc: rows[0]?.s ?? null };
       },
@@ -210,7 +238,8 @@ export class GithubService {
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
-    if (!this.verifySignature(secret, rawBody, signature)) {
+    if (!verifyRepoWebhook('github', secret.toString('utf8'), rawBody?.toString('utf8') ?? '',
+      { 'x-hub-signature-256': signature })) {
       // REP1-P-M4: no repo-existence oracle. A bad or missing signature answers the same 200 "ignored" as an
       // unknown repository; the mismatch is logged server-side and nothing is recorded or dispatched.
       this.log.warn('github webhook signature mismatch');
@@ -253,9 +282,188 @@ export class GithubService {
     }
   }
 
+
+  /** Admin read of one repository with its sealed token (server only). */
+  private async repoForTest(id: string): Promise<{ id: string; provider: RepoProvider; full_name: string; active: boolean; token: string | null }> {
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_test(${id}::uuid) AS r`);
+    const r = rows[0]?.r;
+    if (!r) throw problems.notFound();
+    const provider = (r.provider as RepoProvider) ?? 'github';
+    const fullName = String(r.full_name);
+    let token: string | null = null;
+    if (typeof r.api_token_enc === 'string' && r.api_token_enc) {
+      token = decryptSecret(this.encKey(), `repo-token:${provider}:${fullName}`, r.api_token_enc).toString('utf8');
+    }
+    return { id, provider, full_name: fullName, active: r.active === true, token };
+  }
+
+  /** One pinned-https call to a fixed official provider host; never a redirect, never the token in a log. */
+  private async providerCall(call: { method?: string; url: string; headers: Record<string, string>; body?: string }):
+    Promise<{ status: number; headers: Record<string, string>; body: string }> {
+    const resolved = await resolveWebhookUrl(call.url);
+    if ('error' in resolved) throw new ProblemException(422, 'validation_failed', { detail: 'The provider address is not a public https address.' });
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: call.method ?? 'GET', headers: call.headers, body: call.body,
+      timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+    });
+    return { status: res.status, headers: res.headers, body: res.body.toString('utf8') };
+  }
+
+  /**
+   * POST /settings/integrations/github/repos/:id/test (packages 11/32/52):
+   * probe the provider identity door with the sealed token through
+   * pinned-https and record the result for the exact fingerprint in the
+   * database; activation is refused without this fresh pass (999985).
+   */
+  async testRepo(id: string, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(testRepoBody, raw);
+    const repo = await this.repoForTest(id);
+    const fingerprint = repoFingerprint({ provider: repo.provider, repoFullName: repo.full_name, secretSealed: true });
+    let ok = false;
+    let detail = 'No API token is stored; receive a verified ping or store a token first.';
+    if (repo.token) {
+      try {
+        const res = await this.providerCall(repoProbeCall(repo.provider, repo.token));
+        ok = res.status >= 200 && res.status < 300;
+        detail = ok ? 'The provider accepted the sealed token.' : `The provider answered ${res.status}.`;
+      } catch (e) {
+        detail = e instanceof Error ? e.message.slice(0, 200) : 'The provider could not be reached.';
+      }
+    }
+    const recorded = await this.door(Prisma.sql`SELECT repo_record_test(${id}::uuid, ${fingerprint}::text, ${ok}::boolean, ${b.reason}::text) AS r`);
+    return { ok, provider: repo.provider, full_name: repo.full_name, fingerprint, detail, repo: recorded };
+  }
+
+  /** Write-back comment on the linked issue/PR (point 6), delivery recorded with dedupe. */
+  async commentRepo(id: string, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(commentRepoBody, raw);
+    const repo = await this.repoForTest(id);
+    if (!repo.active) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository is not active.' });
+    if (!repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'No API token is stored for this repository.' });
+    const res = await this.providerCall(repoCommentCall(repo.provider, repo.full_name, b.external_id, repo.token, b.text));
+    const ok = res.status >= 200 && res.status < 300;
+    await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${`comment:${repo.provider}:${repo.full_name}:${b.external_id}:${Date.now()}`}::text, ${'comment'}::text, ${`comment ${ok ? 'posted' : `refused ${res.status}`}`}::text, ${ok}::boolean) AS r`);
+    return { ok, status: res.status, provider: repo.provider, external_id: b.external_id };
+  }
+
+  /** Native GitHub Releases publishing (package 32), idempotent by repo+tag, delivery recorded. */
+  async publishRelease(id: string, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(releaseRepoBody, raw);
+    const repo = await this.repoForTest(id);
+    if (repo.provider !== 'github') throw new ProblemException(422, 'validation_failed', { detail: 'Release publishing is the GitHub carrier (package 32).' });
+    if (!repo.active || !repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository must be active with a stored API token.' });
+    const idempotencyKey = releaseIdempotencyKey(repo.full_name, b.tag);
+    const res = await this.providerCall(githubReleaseCall(repo.token, {
+      repoFullName: repo.full_name, tag: b.tag, name: b.name,
+      notes: b.notes ?? '', prerelease: b.prerelease ?? false, idempotencyKey,
+    }));
+    let payload: unknown = null;
+    try { payload = JSON.parse(res.body); } catch { payload = null; }
+    const out = parseReleaseResult(res.status, payload);
+    await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${idempotencyKey}::text, ${'release'}::text, ${`release ${b.tag} ${out.ok ? (out.alreadyExists ? 'already exists' : 'published') : `refused ${res.status}`}`}::text, ${out.ok}::boolean) AS r`);
+    return { ...out, status: res.status, tag: b.tag, idempotency_key: idempotencyKey };
+  }
+
+  /** API pull with full pagination, no 100 cap (point 6): every issue/PR page of the repository. */
+  async pullRepo(id: string): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const repo = await this.repoForTest(id);
+    if (!repo.active || !repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository must be active with a stored API token.' });
+    const first = repo.provider === 'github'
+      ? `https://api.github.com/repos/${repo.full_name}/issues?state=all&per_page=100`
+      : repo.provider === 'gitlab'
+        ? `https://gitlab.com/api/v4/projects/${encodeURIComponent(repo.full_name)}/issues?per_page=100`
+        : `https://api.bitbucket.org/2.0/repositories/${repo.full_name}/issues?pagelen=100`;
+    const auth = repo.provider === 'gitlab'
+      ? { 'private-token': repo.token } : { authorization: `Bearer ${repo.token}` };
+    const items = await pullAllPages<Json>(repo.provider, first, async (url) => {
+      const res = await this.providerCall({ url, headers: auth });
+      let body: unknown = null;
+      try { body = JSON.parse(res.body); } catch { body = null; }
+      const list = Array.isArray(body) ? body as Json[]
+        : Array.isArray((body as { values?: unknown })?.values) ? (body as { values: Json[] }).values : [];
+      return { headers: res.headers, body, items: list };
+    });
+    await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${`pull:${repo.provider}:${repo.full_name}:${Date.now()}`}::text, ${'pull'}::text, ${`pulled ${items.length} issue(s)`}::text, ${true}::boolean) AS r`);
+    return { ok: true, provider: repo.provider, full_name: repo.full_name, count: items.length, items };
+  }
+
+  /**
+   * POST /integrations/repos/:provider/webhook (packages 52, no session):
+   * GitLab/Bitbucket signed deliveries land on the same register as GitHub:
+   * signature verified with the sealed secret, deduped in github_events,
+   * pull-request/issue events linked to the local task/record by reference.
+   * Unknown, inactive or badly signed deliveries answer the same 200
+   * "ignored" (no repository-existence oracle).
+   */
+  async handleProviderWebhook(providerRaw: string, headers: Record<string, string | undefined>,
+    rawBody: Buffer | undefined, body: Record<string, unknown>, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`repo-webhook:ip:${ip ?? 'unknown'}`, WEBHOOK_LIMIT_PER_IP, WEBHOOK_WINDOW_MS);
+    if (wait) throw problems.rateLimited(wait);
+    if (providerRaw !== 'gitlab' && providerRaw !== 'bitbucket') return { ok: true, note: 'ignored' };
+    const provider = providerRaw as RepoProvider;
+    const eventName = headers['x-gitlab-event'] ?? headers['x-event-key'] ?? '';
+    const ev = parseRepoEvent(provider, eventName, body);
+    if (!ev.repoFullName) return { ok: true, note: 'ignored' };
+    const lookupCtx = jobContext('github_webhook_lookup');
+    const found = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, lookupCtx);
+      const repoRows = await tx.$queryRaw<{ r: Json | null }[]>(
+        Prisma.sql`SELECT github_repo_for_provider(${provider}::text, ${ev.repoFullName}::text) AS r`);
+      const r = repoRows[0]?.r as { id: string; full_name: string; active: boolean } | null;
+      if (!r || (!r.active && ev.kind !== 'ping')) return null;
+      const rows = await tx.$queryRaw<{ s: string | null }[]>(Prisma.sql`SELECT github_repo_secret(${r.id}::uuid) AS s`);
+      return { repo: r, enc: rows[0]?.s ?? null };
+    }, { maxWait: 10_000, timeout: 30_000 });
+    if (!found?.enc) return { ok: true, note: 'ignored' };
+    let secret: string;
+    try {
+      secret = decryptSecret(this.encKey(), found.repo.full_name, found.enc).toString('utf8');
+    } catch {
+      throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
+    }
+    if (!verifyRepoWebhook(provider, secret, rawBody?.toString('utf8') ?? '', headers)) {
+      this.log.warn(`${provider} webhook signature mismatch`);
+      return { ok: true, note: 'ignored' };
+    }
+    const ctx = jobContext('github_webhook');
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, ctx);
+      return this.db.runIn(tx, async () => {
+        const delivery = `${provider}:${ev.dedupeKey}`;
+        const seen = await this.db.tx.$queryRaw<{ github_event_seen: boolean }[]>(
+          Prisma.sql`SELECT github_event_seen(${delivery}::text, ${found.repo.id}::uuid, ${eventName || ev.kind}::text, ${ev.kind}::text, ${ev.externalId && /^\d+$/.test(ev.externalId) ? Number(ev.externalId) : null}::integer) AS github_event_seen`);
+        if (seen[0]?.github_event_seen) return { ok: true, note: 'duplicate delivery' };
+        let note = `ignored event ${ev.kind}`;
+        if (ev.kind === 'ping') {
+          await this.db.tx.$executeRaw(Prisma.sql`SELECT repo_ping_record(${found.repo.id}::uuid)`);
+          note = 'ping';
+        } else if ((ev.kind === 'pull_request' || ev.kind === 'issue') && ev.externalId && /^\d+$/.test(ev.externalId)) {
+          const text = ev.title ?? '';
+          const taskRef = TASK_REF.exec(text)?.[1] ?? null;
+          const recordMatch = RECORD_REF.exec(text);
+          const host = provider === 'gitlab' ? 'gitlab.com' : 'bitbucket.org';
+          const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({
+            repo_id: found.repo.id, pr_number: Number(ev.externalId), pr_title: text,
+            pr_url: `https://${host}/${found.repo.full_name}`, state: 'open',
+            task_id: taskRef, record_register: recordMatch?.[1] ?? null, record_id: recordMatch?.[2] ?? null,
+          })}::jsonb) AS r`);
+          note = `linked ${ev.kind} #${ev.externalId}` + (saved.task_id ? ` to task ${String(saved.task_id)}` : '');
+        }
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT github_event_mark(${delivery}::text, true, ${note}::text)`);
+        return { ok: true, note };
+      }, ctx);
+    }, { maxWait: 10_000, timeout: 30_000 });
+  }
+
   private async dispatch(event: string, delivery: string, repo: { id: string; full_name: string; active: boolean }, body: Record<string, unknown>, pr: Record<string, unknown> | undefined): Promise<Json> {
     let note = `ignored event ${event}`;
     if (event === 'ping') {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT repo_ping_record(${repo.id}::uuid)`);
       note = 'ping';
     } else if (event === 'pull_request' && pr && typeof pr.number === 'number') {
       const pull = body.pull_request as Record<string, unknown>;

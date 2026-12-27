@@ -252,9 +252,10 @@ export function parseReleaseResult(status: number, payload: unknown): {
 export function repoFingerprint(cfg: {
   provider: RepoProvider; repoFullName: string; secretSealed: boolean;
 }): string {
-  return createHash('sha256').update(JSON.stringify({
-    p: cfg.provider, r: cfg.repoFullName.toLowerCase(), s: cfg.secretSealed,
-  })).digest('hex');
+  // Canonical form shared with repo_config_fingerprint in migration 999985.
+  return createHash('sha256')
+    .update([cfg.provider, cfg.repoFullName.toLowerCase(), cfg.secretSealed ? '1' : '0'].join('|'))
+    .digest('hex');
 }
 
 /** Activation requires a verified ping/test for the exact fingerprint. */

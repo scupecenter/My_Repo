@@ -687,6 +687,133 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /settings/integrations/github/repos:
+    get:
+      tags: [settings]
+      operationId: listRepoProviders
+      summary: List GitHub/GitLab/Bitbucket repositories (packages 11/32/52)
+      responses:
+        '200': {description: Repositories with provider, active state and last test; secrets never returned.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveRepoProvider
+      summary: Save a repository OFF by default; activation needs a recorded test/ping for the exact fingerprint
+      x-db-path: github_repo_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, webhook_secret, reason]
+              properties:
+                provider: {type: string, enum: [github, gitlab, bitbucket]}
+                full_name: {type: string}
+                webhook_secret: {type: string}
+                api_token: {type: string}
+                clear_api_token: {type: boolean}
+                active: {type: boolean}
+                region_id: {type: integer, nullable: true}
+                reason: {type: string}
+      responses:
+        '201': {description: The saved repository.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/github/repos/{repo_id}:
+    delete:
+      tags: [settings]
+      operationId: deleteRepoProvider
+      summary: Complete delete of a repository with its links and events
+      x-db-path: github_repo_delete
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Deleted, with link/event counts.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/github/repos/{repo_id}/test:
+    post:
+      tags: [settings]
+      operationId: testRepoProvider
+      summary: Test Connection with the sealed token, recorded for the exact fingerprint
+      x-db-path: repo_record_test
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Test result with fingerprint.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/github/repos/{repo_id}/comment:
+    post:
+      tags: [settings]
+      operationId: commentRepoProvider
+      summary: Write-back comment on the linked issue/PR
+      x-db-path: repo_delivery_record
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Comment outcome.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/github/repos/{repo_id}/release:
+    post:
+      tags: [settings]
+      operationId: publishRepoRelease
+      summary: Native GitHub Releases publishing, idempotent by repository and tag
+      x-db-path: repo_delivery_record
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Release outcome.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/github/repos/{repo_id}/pull:
+    post:
+      tags: [settings]
+      operationId: pullRepoProvider
+      summary: API pull of every issue page, no 100 cap
+      x-db-path: repo_delivery_record
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Pulled issues with count.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/github/webhook:
+    post:
+      tags: [integrations]
+      operationId: githubWebhook
+      summary: Signed GitHub webhook; unknown, inactive or badly signed deliveries answer 200 ignored
+      x-db-path: github_event_seen
+      responses:
+        '200': {description: Ignored, duplicate, ping or linked note.}
+  /integrations/repos/{provider}/webhook:
+    post:
+      tags: [integrations]
+      operationId: repoProviderWebhook
+      summary: Signed GitLab/Bitbucket webhook on the same register; no repository-existence oracle
+      x-db-path: github_event_seen
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [gitlab, bitbucket]}}
+      responses:
+        '200': {description: Ignored, duplicate, ping or linked note.}
+  /integrations/github/links:
+    get:
+      tags: [integrations]
+      operationId: getGithubLinks
+      summary: PRs linked to a task or register record
+      parameters:
+      - {name: task_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: register, in: query, required: false, schema: {type: string}}
+      - {name: record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Linked pull requests.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs:
     get:
       tags: [notifications]

@@ -90,6 +90,16 @@ describe('github inbound (4263)', () => {
     expect((await v.call('post', '/settings/integrations/github/repos', { full_name: 'other/repo', webhook_secret: SECRET, reason: 'x' })).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/github/repos')).status).toBe(403);
     expect((await api.call('post', '/settings/integrations/github/repos', { full_name: 'bad name', webhook_secret: SECRET, reason: 'github test' })).status).toBe(422);
+    // Packages 11/32/52 gate: OFF by default; activation before a verified
+    // ping/test is refused, a signed ping records the test, then it activates.
+    expect((res.body as Record<string, unknown>).active).toBe(false);
+    expect((await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, region_id: 1, active: true, reason: 'github test' })).status).toBe(422);
+    const ping = await signed('ping', { repository: { full_name: REPO }, hook_id: 1 });
+    expect(ping.status).toBe(200);
+    expect(ping.body.note).toBe('ping');
+    const on = await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, region_id: 1, active: true, reason: 'github test' });
+    expect(on.status).toBe(201);
+    expect((on.body as Record<string, unknown>).active).toBe(true);
   });
 
   it('a signed PR-opened links the task; a redelivery is a duplicate; a bad signature is 200 ignored (REP1-P-M4)', async () => {
@@ -208,25 +218,31 @@ describe('github inbound (4263)', () => {
     const { api } = await adminApi(app, db);
     const list = await api.call('get', '/settings/integrations/github/repos');
     const row = (list.body.items as Record<string, unknown>[]).find((r) => r.full_name === REPO)!;
-    expect((await api.call('delete', `/settings/integrations/github/repos/${row.id}`, { reason: 'still linked' })).status).toBe(409);
+    const del = await api.call('delete', `/settings/integrations/github/repos/${row.id}`, { reason: 'complete delete' });
+    expect(del.status).toBe(200);
+    expect((del.body as Record<string, unknown>).links_deleted as number).toBeGreaterThan(0);
+    // re-register for the limiter test below: save off, verified ping, activate
+    await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, region_id: 1, reason: 'github test' });
+    await signed('ping', { repository: { full_name: REPO }, hook_id: 2 });
+    await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, region_id: 1, active: true, reason: 'github test' });
     const other = await api.call('post', '/settings/integrations/github/repos', { full_name: 'test-org/empty-repo', webhook_secret: SECRET, reason: 'github test' });
     expect(other.status).toBe(201);
     const otherId = (other.body as Record<string, unknown>).id as string;
     expect((await api.call('delete', `/settings/integrations/github/repos/${otherId}`, { reason: 'no longer needed' })).status).toBe(200);
   });
 
-  it('P-L28: the limiter sits before the signature check (a flood turns a bad-signature 401 into 429)', async () => {
+  it('P-L28: the limiter sits before the signature check (a flood turns a bad-signature 200 into 429)', async () => {
     const limiter = app.get(RateLimiter);
     await limiter.reset();
     try {
-      // before the flood, a bad signature on a known repository reaches verification and answers 401
-      expect((await signed('ping', { repository: { full_name: REPO } }, 'wrong-secret-0123456789')).status).toBe(401);
+      // before the flood, a bad signature on a known repository answers 200 ignored (REP1-P-M4)
+      expect((await signed('ping', { repository: { full_name: REPO } }, 'wrong-secret-0123456789')).status).toBe(200);
       // fill the per-IP window (120/minute) with unsigned noise: 1 above + 119 here = the limit
       for (let i = 0; i < 119; i++) {
         const noise = await signed('ping', { zen: 'noise' }, null);
         expect(noise.status).toBe(200);
       }
-      // the limiter answers before the signature is ever checked: not 401, but 429
+      // the limiter answers before the signature is ever checked: not 200, but 429
       const limited = await signed('ping', { repository: { full_name: REPO } }, 'wrong-secret-0123456789');
       expect(limited.status).toBe(429);
     } finally {

@@ -53,9 +53,56 @@ export class GithubAdminController {
     return this.svc.saveRepo(body);
   }
 
-  /** Deletes a repository (refused while PR links exist). */
+  /** Complete delete of a repository with its links and events (999985). */
   @Delete('repos/:id')
   deleteRepo(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.deleteRepo(id, body);
+  }
+
+  /** Test Connection: probe the provider identity with the sealed token, recorded for the exact fingerprint. */
+  @Post('repos/:id/test')
+  @HttpCode(200)
+  testRepo(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.testRepo(id, body);
+  }
+
+  /** Write-back comment on the linked issue/PR. */
+  @Post('repos/:id/comment')
+  @HttpCode(200)
+  commentRepo(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.commentRepo(id, body);
+  }
+
+  /** Native GitHub Releases publishing (package 32), idempotent by repository and tag. */
+  @Post('repos/:id/release')
+  @HttpCode(200)
+  publishRelease(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.publishRelease(id, body);
+  }
+
+  /** API pull of every issue page, no 100 cap. */
+  @Post('repos/:id/pull')
+  @HttpCode(200)
+  pullRepo(@Param('id') id: string) {
+    return this.svc.pullRepo(id);
+  }
+}
+
+/** GitLab/Bitbucket signed webhooks (package 52) on the same repository register as GitHub. */
+@Controller('integrations/repos')
+export class RepoProvidersController {
+  constructor(private readonly svc: GithubService) {}
+
+  @Public()
+  @Post(':provider/webhook')
+  @HttpCode(200)
+  webhook(
+    @Param('provider') provider: string,
+    @Req() req: Request & { rawBody?: Buffer },
+  ) {
+    const headers: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v[0] : v;
+    return this.svc.handleProviderWebhook(provider, headers, req.rawBody,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
   }
 }
