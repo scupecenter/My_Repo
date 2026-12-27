@@ -76,11 +76,12 @@ export function activationProofValid(key: Buffer, proof: unknown, kind: string, 
 export const proofFingerprint = (proof: Json): string =>
   createHash('sha256').update(String(proof.mac ?? '')).digest('hex').slice(0, 16);
 
-/** Follow native pagination inbound: cursor/next token/nextLink, deduped by
- *  id, loop-safe and page-capped; a repeated cursor stops instead of spinning. */
+/** Follow native pagination inbound to exhaustion: cursor/next token/
+ *  nextLink, deduped by id, loop-safe, NO page cap by default; a repeated
+ *  cursor stops (truncated) instead of spinning. */
 export async function collectPages<T extends Json>(
   fetchPage: (cursor: string | null) => Promise<{ items: T[]; next: string | null }>,
-  idOf: (item: T) => string, maxPages = 50,
+  idOf: (item: T) => string, maxPages = Number.POSITIVE_INFINITY,
 ): Promise<{ items: T[]; pages: number; truncated: boolean }> {
   const seen = new Set<string>(); const items: T[] = []; const cursors = new Set<string>();
   let cursor: string | null = null; let pages = 0;
@@ -156,4 +157,50 @@ export function connectorMobileStatus(states: Record<string, { enabled: boolean 
     key: p.key, label: lang === 'ar' ? p.labelAr : p.labelEn,
     enabled: states[p.key]?.enabled === true,
   }));
+}
+
+/** Slack inbound field mapping + conflict (package 5, point 6): the
+ * admin's custom map (target -> dot path in the Slack event) produces
+ * the local fields; when a mapped value disagrees with the native
+ * extraction the conflict policy decides — manual records the conflict
+ * and keeps the native value, external_wins takes the mapped value,
+ * local_wins keeps native silently. Never a silent merge. */
+export type SlackConflictPolicy = 'manual' | 'external_wins' | 'local_wins';
+const SLACK_MAP_TARGETS = new Set(['channel', 'entity_type', 'local_id', 'event_type', 'text', 'workspace_name']);
+export function validSlackFieldMap(map: unknown): map is Record<string, string> {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return false;
+  return Object.entries(map as Record<string, unknown>).every(([k, v]) =>
+    SLACK_MAP_TARGETS.has(k) && typeof v === 'string' && v.length <= 80
+    && v.split('.').every((seg) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(seg)
+      && !['__proto__', 'constructor', 'prototype'].includes(seg)));
+}
+function slackPathValue(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const seg of path.split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  return cur;
+}
+export function mapSlackInbound(
+  native: Record<string, string | null>,
+  source: Record<string, unknown>,
+  fieldMap: unknown,
+  policy: SlackConflictPolicy = 'manual',
+): { mapped: Record<string, string | null>; conflict: { field: string; native: string | null; mapped: string }[] } {
+  const map = validSlackFieldMap(fieldMap) ? fieldMap : {};
+  const mapped: Record<string, string | null> = { ...native };
+  const conflict: { field: string; native: string | null; mapped: string }[] = [];
+  for (const [target, path] of Object.entries(map)) {
+    const raw = slackPathValue(source, path);
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const value = raw.trim().slice(0, 2000);
+    const current = native[target] ?? null;
+    if (current !== null && current !== value) {
+      if (policy === 'manual') conflict.push({ field: target, native: current, mapped: value });
+      if (policy !== 'external_wins') continue;
+    }
+    mapped[target] = value;
+  }
+  return { mapped, conflict };
 }

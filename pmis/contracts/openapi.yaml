@@ -4542,13 +4542,19 @@ paths:
       operationId: deleteSlackConnection
       summary: Delete the Slack connection (full-delete lifecycle, audited)
       description: |
-        Package 5 completion. System Admin. Disabled, config emptied and the sealed
-        secret wiped in one audited save; message log/history stay as records and
-        nothing can send or receive until settings are re-entered and tested again.
-        Enabling Slack (or changing channel/base URL/secret while on) requires a
-        successful Test Connection of exactly those values within 10 minutes; the
-        test result carries a non-secret fingerprint and proof expiry. The channel
-        list follows Slack cursor pagination inbound, deduped by channel id.
+        Package 5 completion. System Admin. The ext row itself (config, sealed
+        secret, test proof) and every pending/dead Slack row on the one
+        automation_event_outbox are deleted in one audited door; nothing can
+        send or receive until settings are re-entered and tested again.
+        Enabling Slack (or changing channel/base URL/workspace/OAuth client
+        data/scopes/field map/secret while on) requires a successful Test
+        Connection of exactly those values within 10 minutes; the test result
+        carries a non-secret fingerprint and proof expiry. OAuth starts on a
+        configured draft (Draft -> Connect -> Test -> Enable). The channel
+        list follows Slack cursor pagination inbound to exhaustion, deduped
+        by channel id. Inbound events map through config.slack_field_map with
+        config.slack_conflict_policy and ride automation_event_outbox; the
+        parallel slack_messages queue no longer exists.
       parameters:
         - name: reason
           in: query
@@ -4643,6 +4649,46 @@ paths:
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/slack/catalog:
+    get:
+      tags: [settings]
+      operationId: slackCatalog
+      summary: Slack catalog surface (tab 2, package 5)
+      description: Tab 2 (Messaging & notifications) entry, OFF by default, settings key integrations.connector.slack, sealed secret fields, native features, cursor pagination and live enabled/has_secret state; never a secret. Cache-Control no-store.
+      responses:
+        '200': {description: The catalog surface., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/slack/report-center:
+    get:
+      tags: [settings]
+      operationId: slackReportCenter
+      summary: Report Center row for Slack
+      description: Live enabled/has_secret/channel state with pending and dead-letter counts from automation_event_outbox; no secret material. Cache-Control no-store.
+      responses:
+        '200': {description: The report rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/slack/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: slackMobileSummary
+      summary: Connect mobile summary for Slack
+      description: Enabled state with ar/en labels for the Connect mobile surface; never a secret. Cache-Control no-store.
+      responses:
+        '200': {description: The mobile summary., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/slack/relations:
+    get:
+      tags: [settings]
+      operationId: slackRelations
+      summary: Relations map for Slack
+      description: Connector to tab/package/ext kind, inbound field-map/conflict config points and the automation_event_outbox delivery relation. Cache-Control no-store.
+      responses:
+        '200': {description: The relations map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /integrations/slack/events:

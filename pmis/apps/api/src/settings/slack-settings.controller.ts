@@ -42,11 +42,37 @@ export class SlackSettingsController {
     return this.svc.slackDispatch(body);
   }
 
-  /** Full-delete lifecycle: config emptied, sealed secret wiped, switched off (audited). */
+  /** Full-delete lifecycle: ext row and pending/dead outbox rows deleted (audited). */
   @Delete('connection')
   @HttpCode(200)
   deleteConnection(@Query('reason') reason: string | undefined) {
     return this.svc.slackDeleteConnection({ reason });
+  }
+
+  /** Catalog surface: Slack in tab 2, OFF by default. */
+  @Get('catalog')
+  @Header('Cache-Control', 'no-store')
+  catalog() {
+    return this.svc.slackCatalog();
+  }
+
+  /** Report Center row: live state + dead-letter count, no secrets. */
+  @Get('report-center')
+  @Header('Cache-Control', 'no-store')
+  reportCenter() {
+    return this.svc.slackReportCenter();
+  }
+
+  @Get('mobile-summary')
+  @Header('Cache-Control', 'no-store')
+  mobileSummary() {
+    return this.svc.slackMobileSummary();
+  }
+
+  @Get('relations')
+  @Header('Cache-Control', 'no-store')
+  relations() {
+    return this.svc.slackRelations();
   }
 
   @Get('messages')

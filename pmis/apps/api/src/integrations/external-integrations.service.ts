@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
-import { activationProof, activationProofValid, collectPages, nextCursorOf, proofFingerprint, ACTIVATION_PROOF_TTL_MS } from './framework/connector-package';
+import { activationProof, activationProofValid, collectPages, connectorMobileStatus, connectorPackage, connectorReportRows, mapSlackInbound, nextCursorOf, proofFingerprint, validSlackFieldMap, ACTIVATION_PROOF_TTL_MS, type SlackConflictPolicy } from './framework/connector-package';
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
@@ -177,6 +177,10 @@ const configSchema = z.object({
   // (default /epm) and its switch (on unless turned off, like actions).
   commands_enabled: z.boolean().optional(),
   command_name: z.string().trim().regex(/^\/[a-z0-9_-]{1,32}$/).optional(),
+  slack_field_map: z.record(z.string(), z.string()).optional()
+    .refine((m) => m === undefined || validSlackFieldMap(m),
+      { message: 'Slack field map targets are channel/entity_type/local_id/event_type/text/workspace_name with plain dot paths.' }),
+  slack_conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
   site_hostname: z.string().trim().regex(/^[A-Za-z0-9.-]+$/).max(253).optional(),
   site_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]*$/).max(500).optional(),
   drive_id: z.string().trim().min(1).max(512).optional(),
@@ -637,6 +641,29 @@ function envForSlackGate(incoming: string | undefined | null, storedSecret: stri
     }
     return out;
   } catch { return {}; }
+}
+
+/** The exact Slack configuration the Test fingerprint binds (package 5):
+ * channel, base URL, workspace and EVERY OAuth field (client id,
+ * redirect URI, scopes, bot user) plus the inbound switches, field map
+ * and conflict policy. Changing any of them after the test invalidates
+ * the proof; the secret envelope (webhook/bot/signing/client secret)
+ * is bound separately by envForSlackGate. */
+export function slackGateConfig(config: Json): Json {
+  const pick = (k: string) => config[k] ?? null;
+  return {
+    channel: pick('channel'), base_url: pick('base_url'),
+    workspace_name: pick('workspace_name'), team_id: pick('team_id'),
+    bot_user_id: pick('bot_user_id'),
+    oauth_client_id: pick('oauth_client_id'),
+    oauth_redirect_uri: pick('oauth_redirect_uri'),
+    oauth_scopes: pick('oauth_scopes'),
+    events_enabled: pick('events_enabled'), actions_enabled: pick('actions_enabled'),
+    commands_enabled: pick('commands_enabled'), command_name: pick('command_name'),
+    thread_replies_enabled: pick('thread_replies_enabled'),
+    slack_field_map: pick('slack_field_map'),
+    slack_conflict_policy: pick('slack_conflict_policy'),
+  };
 }
 
 @Injectable()
@@ -1191,8 +1218,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // carried over, a stale/mismatched one is dropped, never client-supplied.
       const stored = await this.setting('slack');
       const effectiveSecret = b.clear_secret ? '' : JSON.stringify(envForSlackGate(secretToStore, stored.secret));
-      const gateConfig: Json = { channel: b.config.channel ?? null, base_url: b.config.base_url ?? null };
-      const storedGateConfig: Json = { channel: stored.config.channel ?? null, base_url: stored.config.base_url ?? null };
+      const gateConfig: Json = slackGateConfig(b.config as Json);
+      const storedGateConfig: Json = slackGateConfig(stored.config);
       const proof = stored.config[SLACK_ACTIVATION_PROOF_KEY];
       const proofValid = effectiveSecret !== ''
         && activationProofValid(this.encKey(), proof, 'slack', gateConfig, effectiveSecret);
@@ -4010,7 +4037,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw new ProblemException(403, 'action_forbidden', { detail: `The provider refused the channel list: ${r.error ?? 'unknown'}.` });
       }
       return { items: Array.isArray(r.data.channels) ? (r.data.channels as Json[]) : [], next: nextCursorOf('cursor', r.data) };
-    }, (c) => String(c.id ?? ''), 500);
+    }, (c) => String(c.id ?? ''));
     // Never present a truncated list as complete: the channel proof and the
     // admin list both fail closed instead of silently dropping channels.
     if (truncated) {
@@ -4157,7 +4184,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const fresh = await this.setting('slack');
         const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
         const proof = activationProof(this.encKey(), 'slack',
-          { channel: fresh.config.channel ?? null, base_url: fresh.config.base_url ?? null },
+          slackGateConfig(fresh.config),
           JSON.stringify(envForSlackGate(null, fresh.secret)), exp);
         await this.door(Prisma.sql`SELECT ext_setting_save('slack'::text, ${fresh.enabled}::boolean,
           ${JSON.stringify({ ...withoutSlackActivationProof(fresh.config), [SLACK_ACTIVATION_PROOF_KEY]: proof })}::jsonb,
@@ -4194,23 +4221,76 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
-  /** Full-delete lifecycle (package 5): disabled, config emptied and the sealed secret
-   *  wiped in one audited save; message log/history stay as records, nothing can send
-   *  or receive until an admin re-enters settings and tests again. */
+  /** Full-delete lifecycle (package 5, point 5): the ext row itself
+   *  (config, sealed secret, test proof) and every pending/dead Slack
+   *  outbox row are deleted in one audited door; nothing can send or
+   *  receive until an admin re-enters settings and tests again. */
   async slackDeleteConnection(raw: unknown): Promise<Json> {
     const b = parse(z.object({ reason }).strict(), raw);
-    const saved = await this.door(Prisma.sql`SELECT ext_setting_save('slack'::text, false::boolean,
-      '{}'::jsonb, ${null}::text, true::boolean, ${b.reason}::text) AS r`);
-    return { ...saved, kind: 'slack', enabled: false, config: {}, has_secret: false, deleted: true };
+    return this.door(Prisma.sql`SELECT slack_connection_delete(${b.reason}::text) AS r`);
+  }
+
+  /** Catalog surface (points 1-2): Slack in tab 2, OFF by default. */
+  async slackCatalog(): Promise<Json> {
+    const s = await this.setting('slack');
+    const entry = connectorPackage('slack');
+    return { surface: 'catalog', tab: 2, tab_key: 'messaging_notifications',
+      label_en: 'Messaging & notifications', label_ar: 'المراسلة والإشعارات',
+      connector: { id: 'slack', package: 5, tab: 2, default_enabled: false,
+        settings_key: 'integrations.connector.slack',
+        screen: '/settings/security/integrations',
+        label_en: entry?.labelEn ?? 'Slack', label_ar: entry?.labelAr ?? 'سلاك',
+        secret_fields: entry?.secretFields ?? [], native_features: entry?.nativeFeatures ?? [],
+        pagination: entry?.pagination ?? 'cursor', hosts: entry?.hosts ?? [] },
+      enabled: s.enabled, has_secret: Boolean(s.secret),
+      channel: typeof s.config.channel === 'string' ? s.config.channel : null,
+      outbox: 'automation_event_outbox' };
+  }
+
+  /** Report Center surface (point 9): Slack row with live state and
+   *  dead-letter count from the one outbox; no secret material. */
+  async slackReportCenter(): Promise<Json> {
+    const s = await this.setting('slack');
+    let dead = 0; let pending = 0;
+    try {
+      const log = await this.slackMessages();
+      const items = Array.isArray(log.items) ? (log.items as Json[]) : [];
+      dead = items.filter((i) => i.dead_letter === true).length;
+      pending = items.filter((i) => i.outbox_status === 'pending').length;
+    } catch { /* log unavailable pre-migration: state row still reports */ }
+    const rows = connectorReportRows({ slack: { enabled: s.enabled, deadLetters: dead } })
+      .filter((r) => r.key === 'slack')
+      .map((r) => ({ ...r, tab: 2, has_secret: Boolean(s.secret),
+        channel: typeof s.config.channel === 'string' ? s.config.channel : null,
+        pending, outbox: 'automation_event_outbox' }));
+    return { surface: 'report_center', rows };
+  }
+
+  /** Mobile + relations surfaces (point 9). */
+  async slackMobileSummary(): Promise<Json> {
+    const s = await this.setting('slack');
+    return { surface: 'connectmobile', tab: 2,
+      items: connectorMobileStatus({ slack: { enabled: s.enabled } }, 'en')
+        .filter((i) => i.key === 'slack'),
+      items_ar: connectorMobileStatus({ slack: { enabled: s.enabled } }, 'ar')
+        .filter((i) => i.key === 'slack') };
+  }
+
+  async slackRelations(): Promise<Json> {
+    return { surface: 'relations', relations: [{
+      connector: 'slack', tab: 2, package: 5, ext_kind: 'slack',
+      inbound: { field_map: 'config.slack_field_map',
+        conflict_policy: 'config.slack_conflict_policy', pagination: 'cursor' },
+      delivery: { outbox: 'automation_event_outbox', log: 'automation_event_outbox' },
+    }] };
   }
 
   /** Admin OAuth start: a signed, expiring, single-use state; the authorize URL goes to the browser. */
   async slackOauthStart(raw: unknown): Promise<Json> {
     const b = parse(reasonBody, raw);
     const s = await this.setting('slack');
-    if (!s.enabled) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off. Save the data, enable it, then connect OAuth.' });
-    }
+    // Draft -> Connect -> Test -> Enable: OAuth starts on a configured
+    // draft; activation still needs the fingerprint Test afterwards.
     const clientId = typeof s.config.oauth_client_id === 'string' ? s.config.oauth_client_id : '';
     const redirectUri = typeof s.config.oauth_redirect_uri === 'string' ? s.config.oauth_redirect_uri : '';
     if (!clientId) throw problems.validation([{ path: '/config/oauth_client_id', code: 'invalid', message: 'An OAuth client ID is required.' }]);
@@ -4258,8 +4338,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.unauthenticated('The OAuth state does not match.');
     }
     const s = await this.setting('slack', true);
-    if (!s.enabled || !s.secret) {
-      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat is off.' });
+    if (!s.secret) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Channel chat has no sealed secret envelope.' });
     }
     const env = this.secretEnvelope(s.secret);
     const clientId = typeof s.config.oauth_client_id === 'string' ? s.config.oauth_client_id : '';
@@ -4400,14 +4480,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { challenge: body.challenge };
     }
     const inner = (body.event as Json) ?? {};
-    const payload = {
+    const native = {
       channel: typeof inner.channel === 'string' ? inner.channel : null,
       workspace_name: typeof body.team_domain === 'string' ? body.team_domain : null,
       entity_type: typeof inner.entity_type === 'string' ? inner.entity_type : null,
       local_id: typeof inner.local_id === 'string' ? inner.local_id : null,
       event_type: typeof inner.type === 'string' ? inner.type : typeof body.type === 'string' ? body.type : 'event',
-      title: '',
       text: typeof inner.text === 'string' ? inner.text : '',
+    };
+    const { mapped, conflict } = mapSlackInbound(native, body,
+      config.slack_field_map,
+      (typeof config.slack_conflict_policy === 'string'
+        ? config.slack_conflict_policy : 'manual') as SlackConflictPolicy);
+    const payload = {
+      ...mapped,
+      title: '',
+      mapped, conflict: conflict.length ? conflict : null,
       // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
       payload: body,
