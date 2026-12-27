@@ -2348,7 +2348,7 @@
     "expires_at": "ينتهي",
     "activate": "تفعيل",
     "key": "مفتاح الترخيص",
-    "key_ph": "SHAM-XXXX-XXXX-XXXX-XXXX",
+    "key_ph": "ALM-XXXX-XXXX-XXXX-XXXX",
     "revoke": "إلغاء",
     "revoke_note": "الإلغاء يحتاج إعادة مصادقة جديدة (step-up). وتبقى البصمة مسجلة كملغاة.",
     "setup_title": "معالج الإعداد",

@@ -2348,7 +2348,7 @@
     "expires_at": "Expires",
     "activate": "Activate",
     "key": "License key",
-    "key_ph": "SHAM-XXXX-XXXX-XXXX-XXXX",
+    "key_ph": "ALM-XXXX-XXXX-XXXX-XXXX",
     "revoke": "Revoke",
     "revoke_note": "Revoking needs a fresh re-authentication (step-up). The fingerprint stays recorded as revoked.",
     "setup_title": "Setup wizard",

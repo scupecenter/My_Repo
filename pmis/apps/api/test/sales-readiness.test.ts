@@ -153,17 +153,17 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(svc).toContain('createHash("sha256")');
     expect(svc).toContain("license_activate(");
     expect(svc).toContain('createHash("sha256").update(b.key, "utf8")');
-    expect(schema).toContain("SHAM-");
+    expect(schema).toContain("ALM-");
     const parsed = activateLicenseSchema.safeParse({
-      key: "sham-ab12-cd34-ef56-gh78",
+      key: "alm-ab12-cd34-ef56-gh78",
       issued_to: "Acme",
       expires_at: null,
       reason: "Activation at install.",
     });
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.key).toBe("SHAM-AB12-CD34-EF56-GH78");
+    if (parsed.success) expect(parsed.data.key).toBe("ALM-AB12-CD34-EF56-GH78");
     expect(activateLicenseSchema.safeParse({ key: "not-a-key", issued_to: "Acme", reason: "x".repeat(10) }).success).toBe(false);
-    const key = "SHAM-AB12-CD34-EF56-GH78";
+    const key = "ALM-AB12-CD34-EF56-GH78";
     const fp = createHash("sha256").update(key, "utf8").digest("hex");
     expect(fp).toHaveLength(64);
     expect(fp).not.toContain("SHAM");
@@ -460,7 +460,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(openapi).toContain("/sales-readiness/license/expiry-job");
     expect(schemaDts).toContain("SalesLicenseVerifyResult");
     // Verify schema: key, document, or both; never empty, never a secret stored.
-    expect(verifyLicenseSchema.safeParse({ key: "SHAM-AAAA-BBBB-CCCC-DDDD" }).success).toBe(true);
+    expect(verifyLicenseSchema.safeParse({ key: "ALM-AAAA-BBBB-CCCC-DDDD" }).success).toBe(true);
     expect(verifyLicenseSchema.safeParse({ document: { payload: {}, signature: "x" } }).success).toBe(true);
     expect(verifyLicenseSchema.safeParse({}).success).toBe(false);
     expect(verifyLicenseSchema.safeParse({ key: "not-a-key" }).success).toBe(false);
