@@ -497,7 +497,7 @@ describe('jira sync (9625)', () => {
       webhookEvent: 'jira:issue_updated', timestamp: Date.now(),
       user: { displayName: 'Jira User' },
       issue: {
-        id: `10009-${TAG}`, key: `OPS-${TAG.slice(-4)}`,
+        id: `10009-${TAG}`, key: `OPS-${TAG.slice(-4)}6`,
         fields: {
           summary: 'Native webhook issue', updated: '2026-12-23T00:00:00.000+0000',
           issuetype: { name: 'Task' }, status: { name: 'Done' }, project: { key: 'OPS' },

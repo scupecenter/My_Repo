@@ -294,11 +294,22 @@ BEGIN
           v_payload)
   ON CONFLICT (dedup_key) DO NOTHING RETURNING * INTO ev;
   IF ev.id IS NULL THEN RETURN jsonb_build_object('duplicate', true); END IF;
+  -- Identity precedence: the immutable external_id wins; the human key is
+  -- only a fallback. An OR match can pick a different link that happens to
+  -- carry the key and then collide with UNIQUE(system, external_id).
   SELECT * INTO link FROM public.sync_links
-   WHERE system = 'jira' AND (external_id = btrim(COALESCE(p_json->>'external_id', ''))
-      OR (NULLIF(btrim(COALESCE(p_json->>'external_key', '')), '') IS NOT NULL
-          AND external_key = btrim(p_json->>'external_key')))
+   WHERE system = 'jira'
+     AND NULLIF(btrim(COALESCE(p_json->>'external_id', '')), '') IS NOT NULL
+     AND external_id = btrim(p_json->>'external_id')
    FOR UPDATE;
+  IF NOT FOUND THEN
+    SELECT * INTO link FROM public.sync_links
+     WHERE system = 'jira'
+       AND NULLIF(btrim(COALESCE(p_json->>'external_key', '')), '') IS NOT NULL
+       AND external_key = btrim(p_json->>'external_key')
+     ORDER BY updated_at DESC
+     FOR UPDATE;
+  END IF;
   IF FOUND THEN v_existed := true; END IF;
   IF NOT FOUND AND NULLIF(btrim(COALESCE(p_json->>'local_id', '')), '') IS NOT NULL
      AND NULLIF(p_json->>'entity_type', '') IS NOT NULL THEN
@@ -393,8 +404,10 @@ BEGIN
             (e->>'jira_updated_at')::timestamptz,
             NULLIF(e->>'external_id', ''),
             (SELECT l.id FROM public.sync_links l WHERE l.system = 'jira'
-              AND (l.external_key = e->>'issue_key'
-                   OR (NULLIF(e->>'external_id', '') IS NOT NULL AND l.external_id = e->>'external_id'))
+              AND ((NULLIF(e->>'external_id', '') IS NOT NULL AND l.external_id = e->>'external_id')
+                   OR l.external_key = e->>'issue_key')
+              ORDER BY (NULLIF(e->>'external_id', '') IS NOT NULL
+                        AND l.external_id = e->>'external_id') DESC, l.updated_at DESC
               LIMIT 1))
     ON CONFLICT (issue_key) DO UPDATE SET
       project_key = EXCLUDED.project_key, summary = EXCLUDED.summary, status = EXCLUDED.status,

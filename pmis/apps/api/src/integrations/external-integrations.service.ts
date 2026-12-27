@@ -3735,6 +3735,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const payload = {
       system: 'jira', event_type: parsed.event_type,
       external_id: parsed.external_id, external_key: parsed.external_key,
+      project_key: parsed.project_key,
       entity_type: parsed.entity_type,
       external_version: parsed.updated,
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
