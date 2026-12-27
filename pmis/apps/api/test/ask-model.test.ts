@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { callModel } from '../src/ask/ask-model';
+import { checkAiEndpoint } from '../src/ai/ai.client';
 
 describe('Ask model outbound SSRF guard', () => {
   it('refuses a non-https, private, metadata, credentialled or non-443 endpoint before any request', async () => {
@@ -25,5 +26,13 @@ describe('Ask model host allowlist from Settings (item 253)', () => {
     }
     // allowlisted: the gate passes and the connection itself fails (nothing listens), never a gate refusal
     await expect(callModel('https://127.0.0.1:8443/ask', payload, ['127.0.0.1'])).rejects.not.toThrow(/not allowed/);
+  });
+
+  it('the live AI endpoint guard honours the same Settings list for an external private host, exact match only', async () => {
+    await expect(checkAiEndpoint('external', 'https://127.0.0.1:8443/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('external', 'https://127.0.0.1:8443/v1', ['127.0.0.1'])).resolves.toBeNull();
+    await expect(checkAiEndpoint('external', 'https://127.0.0.2:8443/v1', ['127.0.0.1'])).resolves.toBe('address not allowed');
+    // https is still mandatory for an allowlisted external host
+    await expect(checkAiEndpoint('external', 'http://127.0.0.1:8443/v1', ['127.0.0.1'])).resolves.toBe('https only');
   });
 });

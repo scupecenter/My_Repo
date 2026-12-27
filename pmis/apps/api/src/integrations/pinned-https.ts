@@ -116,7 +116,7 @@ export function normalizeHostAllowlist(value: unknown): string[] {
   const out = value
     .filter((v): v is string => typeof v === 'string')
     .map((v) => v.trim().toLowerCase().replace(/\.$/, ''))
-    .filter((v) => v !== '' && !/[\s/:@#?\[\]]/.test(v));
+    .filter((v) => v !== '' && !/[\s/:@#?[\]]/.test(v));
   return [...new Set(out)].slice(0, 50);
 }
 

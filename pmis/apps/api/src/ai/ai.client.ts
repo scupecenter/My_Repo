@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { isBlockedAddress } from "../integrations/pinned-https";
+import { hostAllowlisted, isBlockedAddress } from "../integrations/pinned-https";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -32,7 +32,7 @@ export function providerModel(p: AiProviderCfg): string {
 }
 
 /** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
-export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string): Promise<string | null> {
+export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string, allowlist: readonly string[] = []): Promise<string | null> {
   let u: URL;
   try {
     u = new URL(endpointUrl);
@@ -43,6 +43,10 @@ export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string)
   const host = u.hostname.replace(/^\[|\]$/g, "");
   if (kind === "external") {
     if (u.protocol !== "https:") return "https only";
+    // Item 253: an exact host a System Admin allowlisted in Settings
+    // (security.ask_model_host_allowlist, default empty/OFF) may be private;
+    // https stays mandatory and no suffix/wildcard ever matches.
+    if (hostAllowlisted(host, allowlist)) return null;
     if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
     if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
     try {
@@ -119,7 +123,7 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
 }
 /** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
-export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
+export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number; allowlist?: readonly string[] }
 
 /** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
 async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
@@ -163,8 +167,8 @@ export interface AiEmbedReply { vector: number[]; requestBytes: number; response
  * One embeddings call against one provider (9735, provider-compatible /embeddings, the same de facto standard as chat). The
  * reply is one vector; no streaming. Throws Error with a short code on any failure.
  */
-export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string, allowlist: readonly string[] = []): Promise<AiEmbedReply> {
+  const bad = await checkAiEndpoint(kind, p.endpoint_url, allowlist);
   if (bad) throw new Error(`endpoint: ${bad}`);
   const body = JSON.stringify({ model, input });
   const ac = new AbortController();
@@ -193,7 +197,7 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
  * failure.
  */
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url, opts.allowlist ?? []);
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature);
   const body = shape.body;
