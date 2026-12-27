@@ -101,6 +101,15 @@ export function InboundMessaging() {
         {s.enabled ? t("inboundmsg.on") : t("inboundmsg.off")}
         {" · "}{s.test_matches ? t("inboundmsg.test_ok") : t("inboundmsg.test_needed")}
       </p>
+      <div className="text-sm" data-testid="inboundmsg-webhooks">
+        <p className="font-semibold">{t("inboundmsg.webhooks")}</p>
+        <ul className="font-mono text-xs">
+          <li>POST /notifications/inbound/whatsapp</li>
+          <li>POST /notifications/inbound/telegram</li>
+          <li>POST /notifications/inbound/sms</li>
+        </ul>
+        <p className="text-xs text-mute">{t("inboundmsg.webhooks_note")}</p>
+      </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} data-testid="inboundmsg-enabled" />
         {t("inboundmsg.enabled")}

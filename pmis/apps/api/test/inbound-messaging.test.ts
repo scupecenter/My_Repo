@@ -270,3 +270,38 @@ describe("inbound messaging 45 union repairs", () => {
     expect(parsed.messages[0]?.ref).toBe("T-5");
   });
 });
+
+describe("inbound messaging 45 surface sync", () => {
+  const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
+  it("DB triggers guard the settings door and terminal message states", () => {
+    const sql = read("../prisma/migrations/999764_inbound_messaging/migration.sql");
+    const mirror = read("../../../db/sql/999764_inbound_messaging.sql");
+    expect(mirror).toBe(sql);
+    expect(sql).toContain("CREATE TRIGGER inbound_settings_guard");
+    expect(sql).toContain("CREATE TRIGGER inbound_messages_guard");
+    expect(sql).toContain("inbound_settings_guard_fn");
+    expect(sql).toContain("inbound_messages_guard_fn");
+  });
+  it("settings registry declares web, mobile and report consumers", () => {
+    const sql = read("../prisma/migrations/999764_inbound_messaging/migration.sql");
+    expect(sql).toContain('"surface":"mobile"');
+    expect(sql).toContain('"surface":"report"');
+    expect(sql).toContain('"surface":"web"');
+  });
+  it("relations-map carries the inbound FKs", () => {
+    const map = read("../../../docs/reference/relations-map.md");
+    expect(map).toContain("`inbound_messages` (register_record_id)");
+    expect(map).toContain("`inbound_messages` (mapped_user_id)");
+  });
+  it("settings screen shows the webhook callback paths in both languages", () => {
+    const screen = read("../../web/src/pages/settings/InboundMessaging.tsx");
+    expect(screen).toContain("/notifications/inbound/whatsapp");
+    expect(screen).toContain("/notifications/inbound/telegram");
+    expect(screen).toContain("/notifications/inbound/sms");
+    for (const lang of ["en", "ar"]) {
+      const i18n = JSON.parse(read(`../../web/src/i18n/${lang}.json`)) as Record<string, string>;
+      expect(i18n["inboundmsg.webhooks"]).toBeTruthy();
+      expect(i18n["inboundmsg.webhooks_note"]).toBeTruthy();
+    }
+  });
+});

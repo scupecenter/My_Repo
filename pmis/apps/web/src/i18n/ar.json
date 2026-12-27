@@ -1,6 +1,8 @@
 {
   "inboundmsg.ref_fields": "حقول ربط المرجع (Field Mapping)",
   "inboundmsg.ref_fields_note": "أسماء حقول بيانات السجل، شاملة الحقول المخصصة، التي قد تحمل مرجع التذكرة أو التصريح. مرجع على سجلين مختلفين يُرفض كغامض ولا يُطبق أبدًا.",
+  "inboundmsg.webhooks": "مسارات استدعاء Webhook",
+  "inboundmsg.webhooks_note": "سجّل هذه المسارات على عنوان HTTPS العام لديك لدى WhatsApp وTelegram؛ وبوابات SMS ترسل إلى مسار SMS مع ترويسة سر البوابة المختوم.",
   "inboundmsg.title": "الوارد WhatsApp وTelegram وSMS وSMPP",
   "inboundmsg.note": "متوقف افتراضيًا. الردود والأوامر وحالات التسليم موقّعة ومتحقق منها ومربوطة بالتذكرة أو التصريح أو السجل المحلي.",
   "inboundmsg.test": "اختبار الاتصال",

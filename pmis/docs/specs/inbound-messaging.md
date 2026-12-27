@@ -66,3 +66,15 @@ Telegram webhook registration (pinned-https, best-effort), then wipes
 config and every sealed secret; recorded inbound messages stay as the
 read-only delivery history. SMPP rebind backs off exponentially
 (60s doubling, 15-minute cap).
+
+Surface sync: OpenAPI carries every inbound door; the Web screen (above)
+shows the webhook callback paths to register on the public HTTPS address;
+applied ACK/DONE/STATUS and APPROVE/REJECT land on the same register
+record, so the Mobile inbox/approvals and the Report Center register
+reports read the outcome with no second copy (declared as mobile/report
+consumers in the settings registry); relations-map carries the
+`inbound_messages` FKs. DB triggers guard the settings row (no plaintext
+secret key, no enabling without a stored successful test) and recorded
+messages (identity immutable, attempts monotonic, applied/dlq terminal).
+Cursor pagination has no total cap: page size is bounded (50 on screen,
+200 maximum) and `next_cursor` walks the whole history.

@@ -41,7 +41,7 @@ DO $$ BEGIN
        '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id","whatsapp_phone_number_id","allow_inbound_decisions","ref_fields","sender_map","last_test"]}'::jsonb,
        '{"control":"json","section":"notifications/inbound","label_en":"Inbound WhatsApp/Telegram/SMS/SMPP","label_ar":"الوارد WhatsApp وTelegram وSMS وSMPP","order":766}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-       '[{"surface":"web","route":"/settings/security/integrations","en":"Inbound messaging settings","ar":"إعدادات الرسائل الواردة"}]'::jsonb)
+       '[{"surface":"web","route":"/settings/security/integrations","en":"Inbound messaging settings","ar":"إعدادات الرسائل الواردة"},{"surface":"mobile","route":"/approvals","en":"Inbound ACK/APPROVE applied on the same register record the mobile inbox and approvals read","ar":"تطبيق ACK/APPROVE الوارد على سجل السجل نفسه الذي يقرأه صندوق واعتمادات الموبايل"},{"surface":"report","route":"/reports/center","en":"Report Center register reports read the records inbound commands applied on","ar":"تقارير مركز التقارير تقرأ السجلات التي طبقت عليها الأوامر الواردة"}]'::jsonb)
     ON CONFLICT (key) DO UPDATE SET group_name = EXCLUDED.group_name, kind = EXCLUDED.kind,
       default_value = EXCLUDED.default_value, owner_door = EXCLUDED.owner_door, screen = EXCLUDED.screen,
       description = EXCLUDED.description, source = EXCLUDED.source, scopes = EXCLUDED.scopes,
@@ -413,6 +413,56 @@ BEGIN
      LIMIT least(greatest(coalesce(p_limit, 50), 1), 200)) m), '[]'::jsonb);
 END $$;
 
+
+-- DB-level guards (triggers): the settings row can never carry a plaintext
+-- secret key or flip enabled on without a stored successful Test
+-- Connection, even through a door other than inbound_config_save; a
+-- recorded inbound message keeps its identity, its attempt count never
+-- goes backwards, and a terminal applied/dlq outcome never moves (the FK
+-- ON DELETE SET NULL updates still pass: they touch other columns).
+CREATE OR REPLACE FUNCTION public.inbound_settings_guard_fn() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.key <> 'notifications.inbound' THEN RETURN NEW; END IF;
+  IF NEW.value ?| ARRAY['whatsapp_app_secret','whatsapp_verify_token','whatsapp_access_token',
+                        'telegram_secret_token','telegram_bot_token','sms_secret','smpp_password'] THEN
+    RAISE EXCEPTION 'inbound secrets are sealed in inbound_secrets, never in settings';
+  END IF;
+  IF coalesce((NEW.value ->> 'enabled')::boolean, false)
+     AND (TG_OP = 'INSERT' OR coalesce((OLD.value ->> 'enabled')::boolean, false) IS NOT TRUE)
+     AND coalesce((NEW.value -> 'last_test' ->> 'ok')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'enabling inbound messaging requires a successful Test Connection first';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS inbound_settings_guard ON public.settings;
+CREATE TRIGGER inbound_settings_guard
+  BEFORE INSERT OR UPDATE ON public.settings
+  FOR EACH ROW EXECUTE FUNCTION public.inbound_settings_guard_fn();
+
+CREATE OR REPLACE FUNCTION public.inbound_messages_guard_fn() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.channel <> OLD.channel OR NEW.provider_message_id <> OLD.provider_message_id
+     OR NEW.sender <> OLD.sender OR NEW.body <> OLD.body OR NEW.command <> OLD.command
+     OR NEW.ref IS DISTINCT FROM OLD.ref OR NEW.created_at <> OLD.created_at THEN
+    RAISE EXCEPTION 'a recorded inbound message identity is immutable';
+  END IF;
+  IF NEW.attempts < OLD.attempts THEN
+    RAISE EXCEPTION 'inbound message attempts never go backwards';
+  END IF;
+  IF OLD.apply_state IN ('applied','dlq')
+     AND (NEW.apply_state <> OLD.apply_state OR NEW.attempts <> OLD.attempts
+          OR NEW.applied_at IS DISTINCT FROM OLD.applied_at) THEN
+    RAISE EXCEPTION 'a terminal inbound outcome (applied/dlq) never moves';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS inbound_messages_guard ON public.inbound_messages;
+CREATE TRIGGER inbound_messages_guard
+  BEFORE UPDATE ON public.inbound_messages
+  FOR EACH ROW EXECUTE FUNCTION public.inbound_messages_guard_fn();
+
 DO $$
 DECLARE f text;
 BEGIN
@@ -423,6 +473,7 @@ BEGIN
     'public.inbound_test_result_save(text,boolean)',
     'public.inbound_wipe(text)', 'public.inbound_message_record(jsonb)',
     'public.inbound_apply_result(uuid,boolean,text)',
+    'public.inbound_settings_guard_fn()', 'public.inbound_messages_guard_fn()',
     'public.inbound_messages_list(int,timestamptz,uuid)'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
       EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

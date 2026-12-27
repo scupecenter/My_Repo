@@ -1,6 +1,8 @@
 {
   "inboundmsg.ref_fields": "Reference field mapping",
   "inboundmsg.ref_fields_note": "Register data field names, custom fields included, that may carry the ticket/permit reference. A reference carried by two different records is refused as ambiguous and never applied.",
+  "inboundmsg.webhooks": "Webhook callback paths",
+  "inboundmsg.webhooks_note": "Register these paths on your public HTTPS address with WhatsApp and Telegram; SMS gateways post to the SMS path with the sealed gateway secret header.",
   "inboundmsg.title": "Inbound WhatsApp, Telegram, SMS and SMPP",
   "inboundmsg.note": "Off by default. Replies, commands and delivery statuses are signature-verified and linked to the local ticket, permit or register.",
   "inboundmsg.test": "Test connection",
