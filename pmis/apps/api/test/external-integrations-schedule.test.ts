@@ -41,6 +41,17 @@ describe('project schedule sync integration (9622)', () => {
       { enabled: true, config: {}, secret: SECRET, reason })).status).toBe(422);
     expect((await api.call('put', '/settings/integrations/external/schedule',
       { enabled: true, config: { schedule_provider: 'p6' }, secret: SECRET, reason })).status).toBe(422);
+    // Activation gate: enabling without a fresh successful test is refused.
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: false, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason })).status).toBe(200);
+    const tested = await api.call('post', '/settings/integrations/external/schedule/test-connection', { reason });
+    expect(tested.status).toBe(200);
+    expect(tested.body.ok).toBe(true);
+    expect(tested.body.mode).toBe('file');
+    expect(tested.body.activation_proof_expires_at).toBeTruthy();
+    expect(JSON.stringify(tested.body)).not.toContain(SECRET);
     const saved = await api.call('put', '/settings/integrations/external/schedule',
       { enabled: true, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason });
     expect(saved.status).toBe(200);
@@ -119,6 +130,12 @@ describe('project schedule sync integration (9622)', () => {
 
   it('MS Project independently: preview classifies, conflicting apply refused whole, no partial', async () => {
     const { api } = await adminApi(app, db);
+    // Changing the connection while enabled needs a fresh test of the new values first.
+    expect((await api.call('put', '/settings/integrations/external/schedule',
+      { enabled: true, config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason })).status).toBe(422);
+    const draftTest = await api.call('post', '/settings/integrations/external/schedule/test-connection',
+      { config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason });
+    expect(draftTest.body.ok).toBe(true);
     expect((await api.call('put', '/settings/integrations/external/schedule',
       { enabled: true, config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason })).status).toBe(200);
     const file = { template: 'schedule-import', version: 1, provider: 'ms_project', project_key: 'SHAM_MSP',

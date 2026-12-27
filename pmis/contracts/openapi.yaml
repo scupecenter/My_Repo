@@ -3720,6 +3720,34 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/test-connection:
+    post:
+      tags: [settings]
+      operationId: scheduleTestConnection
+      summary: Test the schedule connection before activation (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones: with a provider API base_url one pinned-https GET of test_path (default /) with the sealed secret as bearer, redirects never followed; without one, the file-mode connection (provider, project, format and secret present and consistent). The secret is never returned; a provider failure answers 200 with ok false and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested provider, project, format, API address and secret for 10 minutes and answers activation_proof_expires_at; enabling schedule without such a fresh proof is refused. Missing provider, project key or secret is 422. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, minLength: 1, maxLength: 4000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok true or false with the reason).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/schedule/links:
     post:
       tags: [settings]

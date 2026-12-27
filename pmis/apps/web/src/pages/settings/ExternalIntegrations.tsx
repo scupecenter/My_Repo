@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useImportSchedule, useExportSchedule, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useScheduleTestConnection, useImportSchedule, useExportSchedule, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -831,6 +831,9 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
   const saveLink = useSaveScheduleLink();
   const imp = useImportSchedule();
   const exp = useExportSchedule();
+  const testConn = useScheduleTestConnection();
+  const [testOpen, setTestOpen] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
   const [entity, setEntity] = useState('task');
   const [localId, setLocalId] = useState('');
   const [extId, setExtId] = useState('');
@@ -878,7 +881,15 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
         <button className="btn btn-secondary" onClick={() => { setImportMode('preview'); setImportOpen(true); }}>{t('ui.preview')}</button>
         <button className="btn btn-secondary" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import')}</button>
         <button className="btn btn-secondary" onClick={() => setExportOpen(true)}>{t('extint.export')}</button>
+        <button className="btn btn-secondary" disabled={testConn.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
       </div>
+      {testResult && <p className="mt-2 text-sm" role="status" data-testid="extint-schedule-test-result">{testResult}</p>}
+      {testConn.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(testConn.error, t)}</p>}
+      <FormDialog open={testOpen} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-schedule-test" onSubmit={async (reason) => {
+        const r = await testConn.mutateAsync({ reason });
+        setTestResult(r.ok ? t('extint.test_ok') : `${t('extint.test_failed')} · ${r.error ?? ''}`);
+        setTestOpen(false);
+      }} />
       {imp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(imp.error, t)}</p>}
       {exp.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(exp.error, t)}</p>}
       {importResult && (

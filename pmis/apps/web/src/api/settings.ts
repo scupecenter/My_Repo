@@ -1331,6 +1331,9 @@ export const useSetPmiCommunications = () => {
 /** Project schedule sync (migration 9622): links, import, export, runs. */
 type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
 type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
+export const useScheduleTestConnection = () => useMutation<{ ok: boolean; mode: string; provider: string; project_key: string; status?: number | null; error?: string | null; tested_at: string; activation_proof_expires_at?: string }, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/schedule/test-connection', { body }),
+});
 export const useScheduleLinks = () => useQuery({ queryKey: ['schedule-links'], queryFn: () => api.get<{ items: ScheduleLink[]; runs: ScheduleRun[] }>('/settings/integrations/external/schedule/links') });
 export const useSaveScheduleLink = () => {
   const qc = useQueryClient();

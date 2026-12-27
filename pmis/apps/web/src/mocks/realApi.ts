@@ -2050,6 +2050,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
   // Project schedule sync (migration 9622, item 83).
+  ['post', '/settings/integrations/external/schedule/test-connection'],
   ['post', '/settings/integrations/external/schedule/links'],
   ['get', '/settings/integrations/external/schedule/links'],
   ['get', '/settings/integrations/external/schedule/import-template'],

@@ -173,6 +173,57 @@ const releaseItemBody = z.object({
   status: z.enum(['included', 'done', 'deferred', 'removed']).default('included'),
   reason,
 }).strict();
+
+/** Activation proof (point 36): a successful connection test leaves this
+ *  server-only entry in the stored config. It is an HMAC (keyed with the
+ *  secret-sealing key) over the kind and the exact connection fingerprint
+ *  that was tested, with a short expiry, so saveSetting can refuse enabling
+ *  a connection that was never tested, was tested with different values, or
+ *  was tested too long ago. The client can neither supply it (configSchema
+ *  is strict) nor read it (settings responses strip it); changing any tested
+ *  value invalidates it because the HMAC no longer matches. */
+export const EXT_ACTIVATION_PROOF_KEY = '_activation_proof';
+export const EXT_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+
+function extProofMac(key: Buffer, kind: string, fingerprint: string, exp: number): string {
+  return createHmac('sha256', key)
+    .update(['ext-activation-proof-v1', kind, fingerprint, String(exp)].join('\n'))
+    .digest('hex');
+}
+
+export function extActivationProof(key: Buffer, kind: string, fingerprint: string, exp: number): Json {
+  return { v: 1, exp, mac: extProofMac(key, kind, fingerprint, exp) };
+}
+
+export function extActivationProofValid(key: Buffer, proof: unknown, kind: string, fingerprint: string,
+  now: number = Date.now()): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (exp <= now || exp - now > EXT_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
+  const expected = Buffer.from(extProofMac(key, kind, fingerprint, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export function withoutExtActivationProof(config: Json): Json {
+  if (!(EXT_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [EXT_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+/** The exact schedule connection a test proves: provider, project, format, API base and secret. */
+export function scheduleFingerprint(config: Json, secret: string | null): string {
+  return JSON.stringify([
+    typeof config.schedule_provider === 'string' ? config.schedule_provider : '',
+    typeof config.project_key === 'string' ? config.project_key : '',
+    typeof config.file_format === 'string' ? config.file_format : '',
+    typeof config.base_url === 'string' ? config.base_url.replace(/\/+$/, '') : '',
+    typeof config.test_path === 'string' ? config.test_path : '',
+    secret ?? '',
+  ]);
+}
+
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
 const scheduleLinkBody = z.object({
   entity_type: z.enum(['task', 'site']),
@@ -560,7 +611,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Settings (System Admin) ----
   async listSettings(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const items = Array.isArray(r.items) ? (r.items as Json[]) : [];
+    return { ...r, items: items.map((i) => ({ ...i, config: withoutExtActivationProof((i.config as Json) ?? {}) })) };
   }
 
   /**
@@ -726,9 +779,28 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     }
+    // Schedule activation gate (point 36): enabling, or changing the tested
+    // connection while enabled, needs a fresh successful test of exactly
+    // these values. Saving other fields of an already-enabled, unchanged
+    // connection needs no retest. Delete (disabled, empty config, cleared
+    // secret) drops the proof with the config.
+    let configToStore: Json = { ...(b.config as Json) };
+    if (kind === 'schedule') {
+      const stored = await this.setting('schedule');
+      const effectiveSecret = b.clear_secret ? null : (secretToStore ?? stored.secret);
+      const fingerprint = scheduleFingerprint(b.config as Json, effectiveSecret);
+      const storedFingerprint = scheduleFingerprint(stored.config, stored.secret);
+      const proof = stored.config[EXT_ACTIVATION_PROOF_KEY];
+      const proofValid = extActivationProofValid(this.encKey(), proof, 'schedule', fingerprint);
+      if (b.enabled && !(stored.enabled && fingerprint === storedFingerprint) && !proofValid) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Test the schedule connection successfully before enabling it; the test must match the provider, project, format, API address and secret being saved.' }]);
+      }
+      if (proofValid) configToStore[EXT_ACTIVATION_PROOF_KEY] = proof;
+    }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
-      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+      ${JSON.stringify(configToStore)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
     if (kind === 'zoom') {
       // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
       // never keeps working from memory; a full delete also wipes the stored OAuth token and
@@ -738,7 +810,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return saved;
+    return { ...saved, config: withoutExtActivationProof((saved.config as Json) ?? {}) };
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -2854,6 +2926,69 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { provider, projectKey, config: s.config, secret: s.secret };
   }
 
+  /**
+   * Connection test before and after activation (point 36): tests the draft
+   * config/secret from the screen when given, else the stored ones. With a
+   * provider API base_url it makes one pinned-https GET (test_path, default
+   * /) with the sealed secret as bearer; without one it proves the file-mode
+   * connection (provider, project, format and secret all present and
+   * consistent), which is the whole connection in file mode. A success
+   * stores the activation proof; a failure revokes any earlier proof for
+   * that exact connection. The secret is never returned.
+   */
+  async scheduleTestConnection(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(z.object({
+      config: configSchema.optional(),
+      secret: z.string().min(1).max(4000).optional(),
+      reason,
+    }).strict(), raw);
+    const stored = await this.setting('schedule');
+    const config: Json = { ...((b.config as Json | undefined) ?? withoutExtActivationProof(stored.config)) };
+    const secret = b.secret ?? stored.secret;
+    const provider = typeof config.schedule_provider === 'string' ? config.schedule_provider : '';
+    const projectKey = typeof config.project_key === 'string' ? config.project_key : '';
+    const format = typeof config.file_format === 'string' ? config.file_format : '';
+    const missing: { path: string; code: string; message: string }[] = [];
+    if (provider !== 'ms_project' && provider !== 'p6') missing.push({ path: '/config/schedule_provider', code: 'invalid', message: 'A schedule provider (ms_project or p6) is required to test.' });
+    if (!/^[A-Z][A-Z0-9_]{1,19}$/.test(projectKey)) missing.push({ path: '/config/project_key', code: 'invalid', message: 'A project key is required to test.' });
+    if ((provider === 'p6' && format === 'mpp') || (provider === 'ms_project' && format === 'xer')) {
+      missing.push({ path: '/config/file_format', code: 'invalid', message: 'The file format does not belong to the chosen schedule provider (MS Project: mpp/xml, P6: xer/xml).' });
+    }
+    if (!secret) missing.push({ path: '/secret', code: 'invalid', message: 'A provider secret is required to test.' });
+    if (missing.length) throw problems.validation(missing);
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url.replace(/\/+$/, '') : '';
+    const mode = baseUrl ? 'api' : 'file';
+    let ok = true;
+    let error: string | null = null;
+    let status: number | null = null;
+    if (baseUrl) {
+      const testPath = typeof config.test_path === 'string' && config.test_path ? config.test_path : '/';
+      try {
+        const res = await this.pinnedFetch(`${baseUrl}${testPath}`, {
+          headers: { Authorization: `Bearer ${secret}` },
+        });
+        status = res.status;
+        ok = res.ok;
+        if (!ok) error = `The schedule provider answered HTTP ${res.status}.`;
+      } catch (e) {
+        ok = false;
+        error = e instanceof Error ? e.message : 'The schedule provider could not be reached.';
+      }
+    }
+    const fingerprint = scheduleFingerprint(config, secret);
+    const exp = Date.now() + EXT_ACTIVATION_PROOF_TTL_MS;
+    const storedConfig: Json = { ...withoutExtActivationProof(stored.config) };
+    if (ok) storedConfig[EXT_ACTIVATION_PROOF_KEY] = extActivationProof(this.encKey(), 'schedule', fingerprint, exp);
+    await this.door(Prisma.sql`SELECT ext_setting_save('schedule'::text, ${stored.enabled}::boolean,
+      ${JSON.stringify(storedConfig)}::jsonb, ${null}::text, ${false}::boolean, ${b.reason}::text) AS r`);
+    return {
+      ok, mode, provider, project_key: projectKey, status, error,
+      tested_at: new Date().toISOString(),
+      ...(ok ? { activation_proof_expires_at: new Date(exp).toISOString() } : {}),
+    };
+  }
+
   async saveScheduleLink(raw: unknown): Promise<Json> {
     const b = parse(scheduleLinkBody, raw);
     const { provider, projectKey } = await this.scheduleSetting();
@@ -2968,21 +3103,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { ...run, ...marked, payload };
     }
     const url = baseUrl.replace(/\/$/, '');
-    const bad = await checkWebhookUrl(url);
-    let error: string | null = bad ? `provider URL refused: ${bad}` : null;
-    if (!error) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(30_000),
-          redirect: 'error',
-        });
-        if (!res.ok) error = `provider answered ${res.status}`;
-      } catch {
-        error = 'provider request failed';
-      }
+    let error: string | null = null;
+    try {
+      // Pinned https only: resolve once, refuse any non-public answer, connect
+      // only to the validated addresses, never follow a redirect with the secret.
+      const res = await this.pinnedFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) error = `provider answered ${res.status}`;
+    } catch (e) {
+      error = e instanceof Error ? e.message : 'provider request failed';
     }
     const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'exported'}::text, NULL::jsonb) AS r`);

@@ -195,6 +195,12 @@ export class GoogleMeetWebhookController {
 export class ScheduleSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
+  @Post('test-connection')
+  @HttpCode(200)
+  testConnection(@Body() body: unknown) {
+    return this.svc.scheduleTestConnection(body);
+  }
+
   @Post('links')
   @HttpCode(200)
   saveLink(@Body() body: unknown) {
