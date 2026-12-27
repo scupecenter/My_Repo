@@ -5,7 +5,7 @@ import {
   mailProviderFingerprint, mailSecretHash, parseMailDeliveryEvents,
   verifyMailDeliverySignature, mailFieldMapping, MAIL_FIELD_MAPPING,
 } from '../src/mail/mail-delivery-events';
-import { buildEmailApiListRequest, buildEmailApiRequest, emailApiSend } from '../src/mail/email-api';
+import { mailApiErrorForStatus, mailApiListCall, mailApiSendCall, type MailApiConfig } from '../src/mail/mail-api';
 import { transportAllowlistProblem, MAIL_TRANSPORT_ALLOWLIST, CALENDAR_TRANSPORT_ALLOWLIST } from '../src/integrations/allowlist-pinned';
 
 /** Package 7: Resend/SendGrid/Mailgun signed delivery events (mock payloads, no network). */
@@ -88,7 +88,7 @@ describe('mail delivery events', () => {
 });
 
 describe('package 7 repair gaps', () => {
-  const cfg = { provider: 'resend' as const, apiKey: 'k', fromAddress: 'a@example.com', timeoutMs: 1000 };
+  const cfg: MailApiConfig = { provider: 'resend', apiKey: 'k', fromAddress: 'a@example.com', fromName: '', domain: '', apiBase: '', timeoutMs: 1000 };
   it('fingerprint changes when the API key rotates or the from name changes', () => {
     const base = { provider: 'resend' as const, fromAddress: 'a@example.com', secretSealed: true };
     const fp1 = mailProviderFingerprint({ ...base, secretHash: mailSecretHash('key-1') });
@@ -109,33 +109,50 @@ describe('package 7 repair gaps', () => {
     const [renamed] = applyMailFieldMapping([ok!], { delivered: 'confirmed' });
     expect(renamed).toMatchObject({ localOutcome: 'confirmed', conflict: false });
   });
-  it('send carries idempotency per provider and reads the SendGrid message id header', async () => {
-    const r = buildEmailApiRequest(cfg, { to: 'b@example.com', subject: 's', text: 't', idempotencyKey: 'mail-1' });
+  it('send carries idempotency and main attachments per provider', () => {
+    const att = [{ name: 'report.pdf', contentType: 'application/pdf', contentBase64: Buffer.from('pdf').toString('base64') }];
+    const r = mailApiSendCall(cfg, { to: 'b@example.com', subject: 's', text: 't', idempotencyKey: 'mail-1', attachments: att });
     expect(r.headers['idempotency-key']).toBe('mail-1');
-    const sg = buildEmailApiRequest({ ...cfg, provider: 'sendgrid' },
-      { to: 'b@example.com', subject: 's', text: 't', idempotencyKey: 'mail-1' });
+    expect(r.body).toContain('report.pdf');
+    const sg = mailApiSendCall({ ...cfg, provider: 'sendgrid' },
+      { to: 'b@example.com', subject: 's', text: 't', idempotencyKey: 'mail-1', attachments: att });
     expect(sg.body).toContain('idempotency_key');
-    const mg = buildEmailApiRequest({ ...cfg, provider: 'mailgun', domain: 'mg.example.com' },
-      { to: 'b@example.com', subject: 's', text: 't', idempotencyKey: 'mail-1' });
-    expect(mg.body).toContain('v%3Aidempotency_key=mail-1');
-    const sent = await emailApiSend({ ...cfg, provider: 'sendgrid' },
-      { to: 'b@example.com', subject: 's', text: 't' },
-      async () => ({ status: 202, text: async () => '', headers: { 'x-message-id': 'sg-123' } }));
-    expect(sent.messageId).toBe('sg-123');
+    expect(sg.body).toContain('report.pdf');
+    const mg = mailApiSendCall({ ...cfg, provider: 'mailgun', domain: 'mg.example.com' },
+      { to: 'b@example.com', subject: 's', text: 't', idempotencyKey: 'mail-1', attachments: att });
+    expect(Buffer.isBuffer(mg.body)).toBe(true);
+    expect((mg.body as Buffer).toString('utf8')).toContain('v:idempotency_key');
+    expect((mg.body as Buffer).toString('utf8')).toContain('filename="report.pdf"');
   });
   it('native list requests paginate per provider protocol', () => {
-    expect(buildEmailApiListRequest(cfg, { limit: 10, cursor: 'dom1' }).url)
-      .toBe('https://api.resend.com/domains?limit=10&after=dom1');
-    expect(buildEmailApiListRequest({ ...cfg, provider: 'sendgrid' }, { limit: 10, cursor: '20' }).url)
+    const r = mailApiListCall(cfg, { limit: 10, cursor: 'dom1' });
+    expect(`${r.base}${r.path}`).toBe('https://api.resend.com/domains?limit=10&after=dom1');
+    expect(mailApiListCall({ ...cfg, provider: 'sendgrid' }, { limit: 10, cursor: '20' }).path)
       .toContain('/v3/suppression/bounces?limit=10&offset=20');
-    expect(buildEmailApiListRequest({ ...cfg, provider: 'mailgun', apiHost: 'api.eu.mailgun.net' },
-      { limit: 10, cursor: '20' }).url).toBe('https://api.eu.mailgun.net/v3/domains?limit=10&skip=20');
+    const mg = mailApiListCall({ ...cfg, provider: 'mailgun', apiBase: 'https://api.eu.mailgun.net' },
+      { limit: 10, cursor: '20' });
+    expect(`${mg.base}${mg.path}`).toBe('https://api.eu.mailgun.net/v3/domains?limit=10&skip=20');
   });
-  it('408 and 429 are retryable, other 4xx permanent (retry/back-off/dead-letter door)', async () => {
+  it('408 and 429 are retryable, other 4xx permanent (retry/back-off/dead-letter door)', () => {
     for (const [status, permanent] of [[408, false], [429, false], [500, false], [422, true]] as const) {
-      await expect(emailApiSend(cfg, { to: 'b@example.com', subject: 's', text: 't' },
-        async () => ({ status, text: async () => '' })))
-        .rejects.toMatchObject({ permanent });
+      expect(mailApiErrorForStatus(cfg, { status, headers: {} }).permanent).toBe(permanent);
     }
+    expect(mailApiErrorForStatus(cfg, { status: 429, headers: { 'retry-after': '5' } }).retryAfterMs).toBe(5000);
+  });
+  it('fingerprint changes with webhook secret or field mapping (every door re-locks)', () => {
+    const base = { provider: 'resend' as const, fromAddress: 'a@example.com', secretSealed: true, secretHash: mailSecretHash('k') };
+    const fp1 = mailProviderFingerprint(base);
+    expect(mailProviderFingerprint({ ...base, webhookSecretHash: mailSecretHash('wh') })).not.toBe(fp1);
+    expect(mailProviderFingerprint({ ...base, fieldMapping: { delivered: 'confirmed' } })).not.toBe(fp1);
+  });
+  it('custom fields carry the idempotency key for the FK link', () => {
+    const [sg] = parseMailDeliveryEvents('sendgrid', [
+      { event: 'bounce', sg_message_id: 's1', sg_event_id: 'e1', email: 'y@example.com', timestamp: 5, idempotency_key: '00000000-0000-4000-8000-000000000001' }]);
+    expect(sg).toMatchObject({ suppress: true, customFields: { idempotency_key: '00000000-0000-4000-8000-000000000001' } });
+    const [mg] = parseMailDeliveryEvents('mailgun', {
+      'event-data': { event: 'failed', recipient: 'z@example.com', timestamp: 5, id: 'ev1',
+        'delivery-status': { severity: 'permanent' }, message: { headers: { 'message-id': 'm1' } },
+        'user-variables': { idempotency_key: '00000000-0000-4000-8000-000000000002' } } });
+    expect(mg?.customFields.idempotency_key).toBe('00000000-0000-4000-8000-000000000002');
   });
 });

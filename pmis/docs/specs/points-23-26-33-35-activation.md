@@ -23,7 +23,7 @@ activation is immediate; nothing needs a server environment edit or code.
 - Added: Resend, SendGrid and Mailgun providers in the same sealed store and
   the same settings screen (`provider`, `from_name`, `api_domain`); the test
   mail and every queued mail use the chosen provider protocol
-  (`src/mail/email-api.ts`). Permanent 4xx (except 429) rejects, 429/5xx/
+  (`src/mail/mail-api.ts` (the one provider module; union with main kept main's attachments and official-host door)). Permanent 4xx (except 429) rejects, 429/5xx/
   network retries through the existing outbox back-off and dead-letter.
 
 ## 25 Calendar sync Google / Outlook
@@ -88,7 +88,7 @@ activation is immediate; nothing needs a server environment edit or code.
 
 ## Acceptance proof (Cold Start / Live Test Connection / Round-Trip)
 - Closed registry of all 29 connectors (`src/integrations/framework/connector-acceptance.ts`):
-  the 11 external kinds, the generic framework connection, mail SMTP/Resend/SendGrid/Mailgun,
+  the 13 external kinds, the generic framework connection, mail SMTP/Resend/SendGrid/Mailgun,
   Web Push, WhatsApp/SMS/Telegram/custom channels, outbound webhooks, inbound sources, AI,
   Google Maps, GitHub, email-in, the external-monitor heartbeat and Report Center external sources.
 - Per connector: the Settings screen, the IT-supplied data (screen only, sealed secret, no

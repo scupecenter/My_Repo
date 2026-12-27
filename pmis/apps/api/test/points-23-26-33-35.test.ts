@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateVapidKeys, isVapidPrivateKey, isVapidPublicKey, vapidKeysUsable } from '../src/common/vapid-keys';
-import { buildEmailApiRequest, emailApiSend, EmailApiError } from '../src/mail/email-api';
+import { mailApiErrorForStatus, mailApiHostProblem, mailApiSendCall, MailApiError, type MailApiConfig } from '../src/mail/mail-api';
 import {
   buildTokenRefreshRequest,
   calendarListUrl,
@@ -13,7 +13,7 @@ import {
   type CanonicalEvent,
 } from '../src/calendar/calendar-sync';
 import { circuitState, deadLetterReplayable, retryDelayMs, summarizeJobs, type JobRow } from '../src/jobs/job-monitor';
-import { CONNECTOR_TEMPLATES, connectorHealthWord, evaluateSmokeGate, templateByKey } from '../src/integrations/framework/connector-templates';
+import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, healthStatus } from '../src/integrations/framework/connector-templates';
 import { buildHeartbeatPing, heartbeatAlert, heartbeatDue, restoreTestAlert, restoreTestDue } from '../src/health/heartbeat';
 
 /** Points 23-26 and 33-35: VAPID generation, email API providers, calendar sync, job monitor, templates/smoke gate, heartbeat/restore. */
@@ -36,29 +36,30 @@ describe('vapid generation (23)', () => {
 
 describe('email api providers (24)', () => {
   const msg = { to: 'a@example.test', subject: 'Hi', text: 'Body' };
-  it('builds the Resend, SendGrid and Mailgun requests', () => {
-    const r = buildEmailApiRequest({ provider: 'resend', apiKey: 're_x', fromAddress: 'noreply@example.test', timeoutMs: 1000 }, msg);
-    expect(r.url).toBe('https://api.resend.com/emails');
+  const base = { fromName: '', domain: '', apiBase: '', timeoutMs: 1000 };
+  it('builds the Resend, SendGrid and Mailgun requests in the one mail-api module', () => {
+    const r = mailApiSendCall({ ...base, provider: 'resend', apiKey: 're_x', fromAddress: 'noreply@example.test' }, msg);
+    expect(`${r.base}${r.path}`).toBe('https://api.resend.com/emails');
     expect(r.headers.authorization).toBe('Bearer re_x');
-    const s = buildEmailApiRequest({ provider: 'sendgrid', apiKey: 'SG.x', fromAddress: 'noreply@example.test', fromName: 'Sham', timeoutMs: 1000 }, msg);
-    expect(s.url).toBe('https://api.sendgrid.com/v3/mail/send');
-    expect(JSON.parse(s.body).from).toEqual({ email: 'noreply@example.test', name: 'Sham' });
-    const m = buildEmailApiRequest({ provider: 'mailgun', apiKey: 'key-x', fromAddress: 'noreply@example.test', domain: 'mg.example.test', timeoutMs: 1000 }, msg);
-    expect(m.url).toBe('https://api.mailgun.net/v3/mg.example.test/messages');
+    const s = mailApiSendCall({ ...base, provider: 'sendgrid', apiKey: 'SG.x', fromAddress: 'noreply@example.test', fromName: 'Sham' }, msg);
+    expect(`${s.base}${s.path}`).toBe('https://api.sendgrid.com/v3/mail/send');
+    expect(JSON.parse(s.body as string).from).toEqual({ email: 'noreply@example.test', name: 'Sham' });
+    const m = mailApiSendCall({ ...base, provider: 'mailgun', apiKey: 'key-x', fromAddress: 'noreply@example.test', domain: 'mg.example.test' }, msg);
+    expect(`${m.base}${m.path}`).toBe('https://api.mailgun.net/v3/mg.example.test/messages');
     expect(m.headers.authorization?.startsWith('Basic ')).toBe(true);
     expect(m.body).toContain('to=a%40example.test');
   });
-  it('classifies permanent and retryable provider answers without leaking the key', async () => {
-    const cfg = { provider: 'resend' as const, apiKey: 're_secret', fromAddress: 'noreply@example.test', timeoutMs: 1000 };
-    await expect(emailApiSend(cfg, msg, async () => ({ status: 422, text: async () => 'bad' }))).rejects.toMatchObject({ permanent: true, status: 422 });
-    await expect(emailApiSend(cfg, msg, async () => ({ status: 429, text: async () => 'slow' }))).rejects.toMatchObject({ permanent: false });
-    const ok = await emailApiSend(cfg, msg, async () => ({ status: 200, text: async () => '{"id":"em_1"}' }));
-    expect(ok.messageId).toBe('em_1');
+  it('classifies permanent and retryable provider answers without leaking the key', () => {
+    const cfg: MailApiConfig = { ...base, provider: 'resend', apiKey: 're_secret', fromAddress: 'noreply@example.test' };
+    expect(mailApiErrorForStatus(cfg, { status: 422, headers: {} })).toMatchObject({ permanent: true, status: 422 });
+    expect(mailApiErrorForStatus(cfg, { status: 429, headers: { 'retry-after': '30' } }))
+      .toMatchObject({ permanent: false, retryAfterMs: 30_000 });
+    expect(mailApiHostProblem({ ...cfg, apiBase: 'https://evil.example.test' })).toContain('refused');
     try {
-      buildEmailApiRequest(cfg, { ...msg, to: 'bad\naddress' });
+      mailApiSendCall(cfg, { ...msg, to: 'bad\naddress' });
       expect.unreachable();
     } catch (e) {
-      expect(e).toBeInstanceOf(EmailApiError);
+      expect(e).toBeInstanceOf(MailApiError);
       expect((e as Error).message).not.toContain('re_secret');
     }
   });
@@ -149,30 +150,29 @@ describe('job monitor (26, 33)', () => {
 });
 
 describe('templates and smoke gate (33)', () => {
-  it('ships templates for every connector in scope', () => {
-    for (const key of ['web_push_vapid', 'email_resend', 'email_sendgrid', 'email_mailgun', 'calendar_google', 'calendar_outlook', 'heartbeat_monitor']) {
-      expect(templateByKey(key), key).not.toBeNull();
+  it('ships unified-catalog templates for the mail API providers beside the rest', () => {
+    for (const key of ['email_resend', 'email_sendgrid', 'email_mailgun', 'smtp', 'calendar_sync', 'push']) {
+      expect(connectorTemplate(key), key).not.toBeNull();
     }
-    expect(CONNECTOR_TEMPLATES.length).toBe(7);
+    expect(CONNECTOR_TEMPLATES.length).toBeGreaterThanOrEqual(20);
+    expect(connectorTemplate('email_mailgun')?.required_config).toContain('domain');
   });
-  it('blocks enabling until test, scopes and webhook pass; warns on near expiry', () => {
-    const now = new Date('2026-12-22T10:00:00Z');
-    const blocked = evaluateSmokeGate({
-      configured: true, enabled: false, lastTestStatus: 'auth_failed', lastTestAt: null,
-      scopesGranted: [], scopesRequired: ['mail.send'], secretExpiresAt: '2026-12-25T10:00:00Z',
-      webhookRegistered: false, webhookRequired: true, now,
-    });
-    expect(blocked.canEnable).toBe(false);
-    expect(blocked.blockers).toContain('connection_test_not_passed');
-    expect(blocked.warnings).toContain('secret_expires_within_14_days');
-    const ok = evaluateSmokeGate({
-      configured: true, enabled: true, lastTestStatus: 'ok', lastTestAt: '2026-12-22T09:00:00Z',
-      scopesGranted: ['mail.send'], scopesRequired: ['mail.send'], secretExpiresAt: null,
-      webhookRegistered: true, webhookRequired: true, now,
-    });
-    expect(ok).toMatchObject({ canEnable: true, healthy: true, blockers: [] });
-    expect(connectorHealthWord([ok, blocked])).toBe('degraded');
-    expect(connectorHealthWord([])).toBe('idle');
+  it('blocks enabling until every smoke check ran and passed', () => {
+    const template = connectorTemplate('email_sendgrid')!;
+    const blocked = evaluateSmokeGate(template, [
+      { name: 'settings_complete', ok: true, detail: '' },
+      { name: 'connection', ok: false, detail: 'auth_failed' },
+    ]);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.failed_checks).toContain('connection');
+    expect(blocked.missing_checks).toContain('webhook_signature');
+    const ok = evaluateSmokeGate(template,
+      template.smoke_checks.map((name) => ({ name, ok: true, detail: '' })));
+    expect(ok).toMatchObject({ ok: true, missing_checks: [], failed_checks: [] });
+    expect(healthStatus({ enabled: true, lastTestStatus: 'ok', smokeStatus: 'passed',
+      lastErrorAt: null, lastSuccessAt: '2026-12-22T09:00:00Z', expiry: 'ok' })).toBe('healthy');
+    expect(healthStatus({ enabled: false, lastTestStatus: null, smokeStatus: null,
+      lastErrorAt: null, lastSuccessAt: null, expiry: 'unknown' })).toBe('disabled');
   });
 });
 

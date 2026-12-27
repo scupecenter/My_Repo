@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'mail_delivery') base = await this.mailDeliveryRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -658,6 +659,28 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /**
+   * Package 7 mail delivery: provider feedback applied to mail_outbox,
+   * counts by provider/kind/outcome through the mail_delivery_report door
+   * (mail_can_read; no recipient or secret material in the report).
+   */
+  private async mailDeliveryRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'kind', label_en: 'Event', label_ar: 'الحدث', kind: 'text' },
+      { code: 'state', label_en: 'Local outcome', label_ar: 'النتيجة المحلية', kind: 'text' },
+      { code: 'events', label_en: 'Events', label_ar: 'الأحداث', kind: 'number' },
+      { code: 'suppressed', label_en: 'Suppressed', label_ar: 'المكبوحة', kind: 'number' },
+      { code: 'conflicts', label_en: 'Conflicts', label_ar: 'التعارضات', kind: 'number' },
+      { code: 'linked', label_en: 'Linked to mail', label_ar: 'المرتبطة ببريد', kind: 'number' },
+      { code: 'created_at', label_en: 'Last event', label_ar: 'آخر حدث', kind: 'date' },
+    ];
+    const rows = await this.door.queryRows<{ r: Item[] }[]>(Prisma.sql`
+      SELECT mail_delivery_report(${p.from ?? null}::date, ${p.to ?? null}::date) AS r`);
+    const items = rows[0]?.r ?? [];
+    return this.finish(def, p, by, columns, items.slice(0, MAX_ROWS), items.length > MAX_ROWS);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

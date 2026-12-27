@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { JobMonitorService } from '../src/jobs/job-monitor.service';
 import { PushService } from '../src/push/push.service';
 
-/** Points 23 and 26 completion (migration 99983): subscription actions, job monitor controls and bulk retry. */
+/** Points 23 and 26 completion (migration 99968): subscription actions, job monitor controls and bulk retry. */
 
 function fakeDb(answers: Record<string, unknown>[]) {
   const calls: string[] = [];
@@ -61,7 +61,7 @@ describe('job monitor service (26)', () => {
 describe('push subscription actions (23)', () => {
   it('removing a subscription needs an id and a reason', async () => {
     const svc = Object.create(PushService.prototype) as PushService;
-    await expect(svc.adminSubscriptionAction({} as never, { action: 'remove' }))
+    await expect(svc.adminDeleteSubscription({} as never, 'not-a-uuid', { reason: 'operator remove' }))
       .rejects.toMatchObject({ code: 'validation_failed' });
   });
 });

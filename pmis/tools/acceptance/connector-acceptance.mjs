@@ -29,7 +29,7 @@ import { createInterface } from 'node:readline';
 
 export const CONNECTOR_KEYS = [
   'ext_scim', 'ext_esign', 'ext_erp', 'ext_jira', 'ext_release', 'ext_teams',
-  'ext_slack', 'ext_zoom', 'ext_google_meet', 'ext_google_calendar',
+  'ext_slack', 'ext_zoom', 'ext_google_meet', 'ext_sharepoint', 'ext_onedrive', 'ext_google_calendar',
   'ext_outlook_calendar', 'framework_connection', 'mail_smtp', 'mail_resend',
   'mail_sendgrid', 'mail_mailgun', 'web_push', 'channel_whatsapp',
   'channel_sms', 'channel_telegram', 'channel_custom', 'outbound_webhook',

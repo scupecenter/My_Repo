@@ -42,12 +42,12 @@ describe('connector acceptance registry', () => {
     }
     const templates = read('apps/api/src/integrations/framework/connector-templates.ts');
     for (const provider of templates.match(/provider: '([a-z_]+)'/g)?.map((s) => s.slice(11, -1)) ?? []) {
-      const alias: Record<string, string> = { heartbeat: 'external_monitor' };
+      const alias: Record<string, string> = { heartbeat: 'external_monitor', microsoft_teams: 'ext_teams', sharepoint: 'ext_sharepoint' };
       const covered = keys.has(alias[provider] ?? '') || [...keys].some((k) => k.endsWith(provider) || k.includes(provider));
       expect(covered, `template provider ${provider} not in acceptance registry`).toBe(true);
     }
-    expect(CONNECTOR_ACCEPTANCE.length).toBe(29);
-    expect(new Set(CONNECTOR_ACCEPTANCE.map((c) => c.key)).size).toBe(29);
+    expect(CONNECTOR_ACCEPTANCE.length).toBe(31);
+    expect(new Set(CONNECTOR_ACCEPTANCE.map((c) => c.key)).size).toBe(31);
   });
 
   it('every connector is screen-only: IT data, cold start, live test and round-trip are named', () => {

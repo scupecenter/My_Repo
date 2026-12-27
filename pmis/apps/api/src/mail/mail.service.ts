@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -15,15 +15,16 @@ import { gated } from '../jobs/job-gate';
 import { SmtpError, smtpSend } from './smtp';
 import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
-import { emailApiFromTransport, getTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
-import { emailApiList, emailApiSend, EmailApiError, type EmailApiConfig } from './email-api';
-import { allowlistPinnedFetch, MAIL_TRANSPORT_ALLOWLIST } from '../integrations/allowlist-pinned';
+import { getTransport, mailApiFromTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
+import { MailApiError, mailApiList, mailApiSend, mailApiTest, type MailApiConfig } from './mail-api';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import {
   applyMailFieldMapping, mailActivationVerdict, mailProviderFingerprint,
   mailSecretHash, parseMailDeliveryEvents, verifyMailDeliverySignature,
   type MailDeliveryProvider,
 } from './mail-delivery-events';
+import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
+import { redactString } from '../common/redact';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -36,6 +37,8 @@ export interface MailMessage {
   sensitive?: boolean;
   /** A mail with a key already queued is not queued again (the call answers null). */
   dedupKey?: string;
+  /** Real attachments, stored with the queued mail (mail_outbox_attachments, 9704) and sent as MIME/provider attachments by the worker. */
+  attachments?: { name: string; contentType: string; contentBase64: string }[];
 }
 
 const MAIL_EVERY_MS = 60_000;
@@ -73,8 +76,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    // Package 7 repair: Settings is the only mail configuration source; no env fallback.
+  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {
+    // Package 7: Settings is the only mail configuration source; zero env fallback.
     this.cfg = { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
@@ -83,28 +86,34 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /**
-   * The config a send actually uses: the enabled stored SMTP settings only
-   * (package 7 repair, zero env dependence). Read at send/status/test time,
-   * so activating in Settings needs no restart.
+   * TEST2-20261218-28 (P01): the config a send actually uses — the enabled
+   * stored SMTP settings when complete, else the server environment. Read at
+   * send/status/test time, so activating in Settings needs no restart.
    */
   async effectiveCfg(): Promise<MailConfig> {
-    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? this.cfg; // cfg is the disabled default, never env
+    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? this.cfg;
   }
 
-  /** Point 24: the enabled email API provider (Resend/SendGrid/Mailgun), when the admin chose one over SMTP. */
-  async effectiveApi(): Promise<EmailApiConfig | null> {
-    return emailApiFromTransport(await runtimeTransport(this.db, this.config, 'smtp'));
+  /** The mail channel in force: a stored API provider (Resend/SendGrid/
+   * Mailgun) wins over SMTP; else stored SMTP; else off (zero env). */
+  async effectiveMail(): Promise<{ smtp: MailConfig; api: MailApiConfig | null }> {
+    const rt = await runtimeTransport(this.db, this.config, 'smtp');
+    const api = mailApiFromTransport(rt);
+    return { smtp: smtpFromTransport(rt) ?? this.cfg, api };
+  }
+
+  async effectiveCfg(): Promise<MailConfig> { return (await this.effectiveMail()).smtp; }
+  async effectiveApi(): Promise<MailApiConfig | null> { return (await this.effectiveMail()).api; }
+
+  /** Short identity for mail_stats/test mail (never the API key). */
+  apiFingerprint(api: MailApiConfig): string {
+    return createHash('sha256').update([api.provider, api.fromAddress, api.fromName, api.domain, api.apiBase].join('|')).digest('hex').slice(0, 32);
   }
 
   /** Identifies the settings a test mail was sent with (host, port, TLS mode, sender, whether it authenticates); never a secret. */
   fingerprint(cfg: MailConfig = this.cfg): string {
     if (!cfg.enabled) return 'disabled';
     return createHash('sha256').update([cfg.host, cfg.port, cfg.tls, cfg.fromAddress, cfg.user ?? '', cfg.rejectUnauthorized].join('|')).digest('hex').slice(0, 32);
-  }
-
-  /** Point 24: the same identity for an email API provider (never the API key). */
-  apiFingerprint(api: EmailApiConfig): string {
-    return createHash('sha256').update([api.provider, api.fromAddress, api.fromName ?? '', api.domain ?? '', api.apiHost ?? ''].join('|')).digest('hex').slice(0, 32);
   }
 
   onApplicationBootstrap(): void {
@@ -133,9 +142,21 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   async sendToAddress(address: string, msg: MailMessage): Promise<string | null> {
+    if (msg.attachments && msg.attachments.length > 0) {
+      const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
+        SELECT mail_send_to_address_attachments(${msg.kind}::text, ${address}::text, ${msg.subject}::text, ${msg.text}::text, ${msg.dedupKey ?? null}::text, ${msg.sensitive === true}::boolean, ${JSON.stringify(msg.attachments.map((a) => ({ name: a.name, content_type: a.contentType, content_base64: a.contentBase64 })))}::jsonb)::text AS id`);
+      return r[0]?.id ?? null;
+    }
     const r = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`
       SELECT mail_send_to_address(${msg.kind}::text, ${address}::text, ${msg.subject}::text, ${msg.text}::text, ${msg.dedupKey ?? null}::text, ${msg.sensitive === true}::boolean)::text AS id`);
     return r[0]?.id ?? null;
+  }
+
+  /** Attachments queued with one mail; a read failure fails the attempt (retry), never a silent send without them. */
+  private async attachmentsOf(mailId: string): Promise<{ name: string; contentType: string; contentBase64: string }[]> {
+    const rows = await this.db.client.$queryRaw<{ a: { name: string; content_type: string; content_base64: string }[] }[]>(
+      Prisma.sql`SELECT mail_outbox_attachments(${mailId}::uuid) AS a`);
+    return (rows[0]?.a ?? []).map((a) => ({ name: a.name, contentType: a.content_type, contentBase64: a.content_base64 }));
   }
 
   // ------------------------------------------------------------------ the worker
@@ -163,32 +184,51 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     }
     if (claimed.length === 0) return out;
     out.claimed = claimed.length;
-    const cfg = await this.effectiveCfg();
-    const api = await this.effectiveApi();
+    const { smtp: cfg, api } = await this.effectiveMail();
     const run = await this.runs.start('mail_send');
     for (const m of claimed) {
       const r = await this.deliver(m, cfg, api);
       try {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mail_send'));
-          await tx.$queryRaw(Prisma.sql`SELECT mail_mark(${m.id}::uuid, ${r.outcome}::text, ${r.error}::text, ${r.messageId}::text)`);
+          // 99985: a suppressed address is marked suppressed, never sent or retried.
+          if (r.outcome === 'suppressed') {
+            await tx.$queryRaw(Prisma.sql`SELECT mail_mark_suppressed(${m.id}::uuid)`);
+          } else {
+            await tx.$queryRaw(Prisma.sql`SELECT mail_mark(${m.id}::uuid, ${r.outcome}::text, ${r.error}::text, ${r.messageId}::text)`);
+          }
         });
       } catch (e) {
         this.log.warn(`mail mark failed: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
       }
       if (r.outcome === 'sent') out.sent++;
-      else if (r.outcome === 'logged') out.logged++;
+      else if (r.outcome === 'logged' || r.outcome === 'suppressed') out.logged++;
       else out.failed++;
     }
     await this.runs.finish(run, out.failed > 0 && out.sent === 0 && out.logged === 0 ? 'failed' : 'ok', out.claimed, out.failed > 0 ? `${out.failed} mail(s) not delivered` : null,
-      { sent: out.sent, failed: out.failed, logged: out.logged, smtp: cfg.enabled });
+      { sent: out.sent, failed: out.failed, logged: out.logged, smtp: cfg.enabled || Boolean(api) });
     return out;
   }
 
   /** One attempt. Never throws; the outcome goes to mail_mark. */
-  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg, api: EmailApiConfig | null = null): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected'; error: string | null; messageId: string | null }> {
+  private async deliver(m: { id: string; kind: string; to_address: string; subject: string; body_text: string }, cfg: MailConfig = this.cfg, api: MailApiConfig | null = null): Promise<{ outcome: 'sent' | 'logged' | 'failed' | 'rejected' | 'suppressed'; error: string | null; messageId: string | null }> {
+    // 03: claim-time unified suppression (enqueue trigger is the first line).
+    if (this.selfHealing && !m.kind.startsWith('security_alert')
+        && await this.selfHealing.isSuppressed('mail_send', 'email', m.to_address)) {
+      return { outcome: 'suppressed', error: 'suppressed', messageId: null };
+    }
+    // 99985 suppression before sending: checked at claim time as well as at
+    // enqueue (trigger), so an address suppressed while queued never sends.
+    // A missing door (migration not yet applied) fails open to today's
+    // behaviour only until 99985 lands; the enqueue trigger then covers it.
+    const suppressed = await this.db.client.$queryRaw<{ ok: boolean }[]>(
+      Prisma.sql`SELECT mail_is_suppressed(${m.to_address}::text) AS ok`).then((r) => r[0]?.ok === true).catch(() => false);
+    if (suppressed) {
+      this.log.warn(`mail suppressed (suppression list): ${m.kind} to ${maskAddress(m.to_address)}`);
+      return { outcome: 'suppressed', error: 'suppressed: address on the suppression list', messageId: null };
+    }
     if (!cfg.enabled && !api) {
-      this.log.log(`mail not sent (SMTP not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
+      this.log.log(`mail not sent (mail not configured): ${m.kind} to ${maskAddress(m.to_address)}`);
       return { outcome: 'logged', error: null, messageId: null };
     }
     try {
@@ -199,31 +239,40 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       const foot = await this.db.client.$queryRaw<{ f: string }[]>(Prisma.sql`SELECT client_branding_email_footer() AS f`);
       const footer = foot[0]?.f?.trim() ?? '';
       const text = footer && !rendered.trimEnd().endsWith(footer) ? `${rendered.trimEnd()}\n\n--\n${footer}\n` : rendered;
+      const attachments = await this.attachmentsOf(m.id);
       if (api) {
-        const suppressed = await this.db.client.$transaction(async (tx) => {
+        // Provider-feedback suppression (999988), fail closed: a check that
+        // cannot run throws into the retry/back-off path, never a send.
+        const providerSuppressed = await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mail_send'));
           const rows = await tx.$queryRaw<{ s: boolean }[]>(Prisma.sql`SELECT mail_suppressed(${api.provider}::text, ${m.to_address}::text) AS s`);
           return rows[0]?.s === true;
         });
-        // Fail closed: a suppression check that cannot run must not send;
-        // the throw lands in the retry/back-off path (mail_mark), not a send.
-        if (suppressed) return { outcome: 'rejected', error: 'recipient suppressed by provider feedback', messageId: null };
-        const r = await emailApiSend(api, { to: m.to_address, subject: m.subject, text, kind: m.kind,
-          idempotencyKey: m.id, tags: [m.kind] });
+        if (providerSuppressed) return { outcome: 'suppressed', error: 'suppressed: recipient suppressed by provider feedback', messageId: null };
+        const r = await mailApiSend(api, { to: m.to_address, subject: m.subject, text, kind: m.kind,
+          attachments, idempotencyKey: m.id, tags: [m.kind] });
         return { outcome: 'sent', error: null, messageId: r.messageId };
       }
-      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
-      const permanent = (e instanceof SmtpError && e.permanent) || (e instanceof EmailApiError && e.permanent);
-      return { outcome: permanent ? 'rejected' : 'failed', error: this.scrub(msg, cfg, api), messageId: null };
+      const smtpPermanent = e instanceof SmtpError && e.permanent;
+      const permanent = smtpPermanent || (e instanceof MailApiError && e.permanent);
+      // 03: a permanent SMTP rejection feeds the unified suppression list
+      // (the #4375 mail-bounce webhook remains the provider-feedback door).
+      if (smtpPermanent && this.selfHealing) {
+        await this.selfHealing.recordSendFailure('mail_send', 'email', m.to_address,
+          'hard_bounce', 'smtp', this.scrub(msg, cfg), m.id);
+      }
+      const retryAfter = e instanceof MailApiError && e.retryAfterMs ? ` retry_after_ms=${e.retryAfterMs}` : '';
+      return { outcome: permanent ? 'rejected' : 'failed', error: this.scrub(msg + retryAfter, cfg, api), messageId: null };
     }
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
-  private scrub(s: string, cfg: MailConfig = this.cfg, api: EmailApiConfig | null = null): string {
-    let out = s.slice(0, 300);
+  private scrub(s: string, cfg: MailConfig = this.cfg, api: MailApiConfig | null = null): string {
+    let out = redactString(s).slice(0, 300);
     for (const secret of [cfg.pass, cfg.user, this.cfg.pass, this.cfg.user, api?.apiKey]) if (secret && secret.length >= 3) out = out.split(secret).join('***');
     return out;
   }
@@ -236,18 +285,17 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   async status() {
     await this.requireOps();
-    const cfg = await this.effectiveCfg();
-    const api = await this.effectiveApi();
+    const { smtp: cfg, api } = await this.effectiveMail();
     const s = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${api ? this.apiFingerprint(api) : this.fingerprint(cfg)}::text) AS j`))[0]!.j;
     const n = (k: string): number => Number(s[k] ?? 0);
     const verifiedAt = (s.verified_at as string | null) ?? null;
     return {
-      enabled: cfg.enabled || !!api,
-      provider: api ? api.provider : 'smtp',
+      enabled: cfg.enabled || Boolean(api),
+      provider: api ? api.provider : cfg.enabled ? 'smtp' : null,
       // the channel is described as working only after a test mail went out with these settings (owner answer Q167)
       state: !cfg.enabled && !api ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
       settings: api
-        ? { host: api.provider, port: 443, tls: 'tls', from: api.fromAddress, auth: true, verify_certificate: true }
+        ? { host: api.apiBase || api.provider, port: 443, tls: 'tls', from: api.fromAddress, auth: true, verify_certificate: true }
         : cfg.enabled
           ? { host: cfg.host, port: cfg.port, tls: cfg.tls, from: cfg.fromHeader, auth: !!cfg.user, verify_certificate: cfg.rejectUnauthorized }
           : null,
@@ -261,9 +309,37 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   /** The sealed SMTP store (migration 12225, gate lifted 9982): entered and switched on in Settings, read at send time. */
   transport() { return getTransport(this.db, 'smtp'); }
+  /** Webhook-secret hash + field mapping in the activation fingerprint:
+   * changing either re-locks activation until a fresh Test Connection. */
+  private async ancillaryFingerprint(provider: MailDeliveryProvider):
+    Promise<{ webhookSecretHash: string; fieldMapping: Record<string, string> }> {
+    const rows = await this.db.tx.$queryRaw<{ j: { webhook_secret_enc?: string | null; mapping?: Record<string, string> } | null }[]>(
+      Prisma.sql`SELECT mail_delivery_config_for(${provider}::text) AS j`).catch(() => []);
+    const enc = rows[0]?.j?.webhook_secret_enc;
+    let webhookSecretHash = '';
+    if (enc) {
+      const key = parseEncKey(this.config.totpEncKey);
+      if (key) {
+        try { webhookSecretHash = mailSecretHash(decryptSecret(key, `mail-webhook:${provider}`, enc).toString('utf8')); }
+        catch { webhookSecretHash = 'unreadable'; }
+      }
+    }
+    return { webhookSecretHash, fieldMapping: rows[0]?.j?.mapping ?? {} };
+  }
+
+  /** Ancillary config (webhook secret, field mapping) changes only in draft:
+   * an enabled provider must be switched off, edited, re-tested, re-enabled. */
+  private async requireProviderOff(provider: MailDeliveryProvider): Promise<void> {
+    const api = await this.effectiveApi();
+    if (api && api.provider === provider) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: 'Switch this mail provider off before changing its webhook secret or field mapping, then run Test Connection and switch it on again.',
+      });
+    }
+  }
 
   /**
-   * Save transport with the package 7 gate: enabling an email API provider
+   * Save transport with the package 7 gate: enabling a mail API provider
    * (Resend/SendGrid/Mailgun) requires a fresh recorded Test Connection for
    * the exact fingerprint (999988); any edit re-locks activation.
    */
@@ -273,7 +349,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (b.enabled === true && (provider === 'resend' || provider === 'sendgrid' || provider === 'mailgun')) {
       if (b.clear_secret === true && !b.secret) {
         throw new ProblemException(422, 'validation_failed', {
-          detail: 'An enabled email API provider needs its sealed API key; clearing the secret switches it off.',
+          detail: 'An enabled mail API provider needs its sealed API key; clearing the secret switches it off.',
         });
       }
       const current = await getTransport(this.db, 'smtp').catch(() => null);
@@ -293,9 +369,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       const fingerprint = mailProviderFingerprint({
         provider, fromAddress: String(b.config?.from ?? ''),
         fromName: String(b.config?.from_name ?? ''),
-        domain: String(b.config?.api_domain ?? ''), apiBase: String(b.config?.api_host ?? ''),
+        domain: String(b.config?.domain ?? b.config?.api_domain ?? ''), apiBase: String(b.config?.api_base ?? (b.config?.api_host === 'api.eu.mailgun.net' ? 'https://api.eu.mailgun.net' : '')),
         secretSealed: Boolean(b.secret) || (current as { has_secret?: unknown } | null)?.has_secret === true,
         secretHash: b.secret ? mailSecretHash(String(b.secret)) : keptHash,
+        ...(await this.ancillaryFingerprint(provider)),
       });
       const rows = await this.db.tx.$queryRaw<{ j: { fingerprint?: string; ok?: boolean; at?: string } | null }[]>(
         Prisma.sql`SELECT mail_provider_last_test(${provider}::text) AS j`);
@@ -307,7 +384,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       });
       if (!verdict.allowed) {
         throw new ProblemException(422, 'validation_failed', {
-          detail: 'Run Test Connection on this exact email provider configuration and let it pass before enabling.',
+          detail: 'Run Test Connection on this exact mail provider configuration and let it pass before enabling.',
         });
       }
     }
@@ -317,6 +394,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   /** Store the sealed webhook secret (Resend whsec / SendGrid public key / Mailgun signing key), write-only. */
   async saveWebhookSecret(raw: unknown) {
     const b = parse(webhookSecretBody, raw);
+    await this.requireProviderOff(b.provider);
     const key = parseEncKey(this.config.totpEncKey);
     if (!key) throw new ProblemException(500, 'internal_error', { detail: 'The encryption key is not configured.' });
     const enc = encryptSecret(key, `mail-webhook:${b.provider}`, Buffer.from(b.webhook_secret, 'utf8'));
@@ -326,7 +404,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /**
-   * Test Connection for the exact saved email API configuration: probe the
+   * Test Connection for the exact saved mail API configuration: probe the
    * provider identity door with the sealed key and record the result for
    * the fingerprint in the database (999988).
    */
@@ -350,27 +428,20 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const fingerprint = mailProviderFingerprint({
       provider: b.provider, fromAddress: String(cfg.from ?? ''),
       fromName: String(cfg.from_name ?? ''),
-      domain: String(cfg.api_domain ?? ''), apiBase: String(cfg.api_host ?? ''),
+      domain: String(cfg.domain ?? cfg.api_domain ?? ''), apiBase: String(cfg.api_base ?? (cfg.api_host === 'api.eu.mailgun.net' ? 'https://api.eu.mailgun.net' : '')),
       secretSealed: Boolean(apiKey), secretHash: mailSecretHash(apiKey),
+      ...(await this.ancillaryFingerprint(b.provider)),
     });
     let ok = false;
     let detail = 'Save the provider configuration off first, with its API key.';
     if (cfg.provider === b.provider && apiKey) {
-      const domain = String(cfg.api_domain ?? '');
-      const probe = b.provider === 'resend'
-        ? { url: 'https://api.resend.com/domains', headers: { authorization: `Bearer ${apiKey}` } }
-        : b.provider === 'sendgrid'
-          ? { url: 'https://api.sendgrid.com/v3/user/profile', headers: { authorization: `Bearer ${apiKey}` } }
-          : { url: `https://${cfg.api_host === 'api.eu.mailgun.net' ? 'api.eu.mailgun.net' : 'api.mailgun.net'}/v3/domains/${encodeURIComponent(domain)}`,
-              headers: { authorization: `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}` } };
-      try {
-        const res = await allowlistPinnedFetch(probe.url,
-          { headers: probe.headers, timeoutMs: 15_000 }, MAIL_TRANSPORT_ALLOWLIST);
-        ok = res.ok;
-        detail = ok ? 'The provider accepted the sealed API key.' : `The provider answered ${res.status}.`;
-      } catch (e) {
-        detail = e instanceof Error ? e.message.slice(0, 200) : 'The provider could not be reached.';
-      }
+      const probe = await mailApiTest({
+        provider: b.provider, apiKey, fromAddress: String(cfg.from ?? ''),
+        fromName: String(cfg.from_name ?? ''), domain,
+        apiBase: String(cfg.api_base ?? (cfg.api_host === 'api.eu.mailgun.net' ? 'https://api.eu.mailgun.net' : '')),
+        timeoutMs: 15_000,
+      });
+      ok = probe.ok; detail = probe.detail;
     }
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT mail_provider_record_test(${b.provider}::text, ${fingerprint}::text, ${ok}::boolean, ${b.reason}::text) AS j`);
@@ -439,6 +510,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   /** Save the custom provider-event Field Mapping (admin.settings, audited; 999989). */
   async saveFieldMapping(raw: unknown) {
     const b = parse(fieldMappingBody, raw);
+    await this.requireProviderOff(b.provider);
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT mail_field_mapping_save(${b.provider}::text, ${JSON.stringify(b.mapping)}::jsonb, ${b.reason}::text) AS j`);
     return rows[0]!.j;
@@ -472,20 +544,19 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     }
     const api = await this.effectiveApi();
     if (!api || api.provider !== provider) {
-      throw new ProblemException(422, 'mail_not_configured', { detail: 'That email API provider is not the enabled saved provider.' });
+      throw new ProblemException(422, 'mail_not_configured', { detail: 'That mail API provider is not the enabled saved provider.' });
     }
-    return emailApiList(api, { limit: parseLimit(q.limit), cursor: oneParam(q, 'cursor') ?? undefined });
+    return mailApiList(api, { limit: parseLimit(q.limit), cursor: oneParam(q, 'cursor') ?? undefined });
   }
+
 
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
-    const cfg = await this.effectiveCfg();
-    const api = await this.effectiveApi();
-    if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or email API settings in Settings, run Test Connection, and switch the channel on.' });
+    const { smtp: cfg, api } = await this.effectiveMail();
+    if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or mail API provider settings in Settings and switch the channel on, run Test Connection, and switch the channel on.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const via = api ? `${api.provider} API (from ${api.fromAddress})` : `${cfg.host}:${cfg.port} (${cfg.tls})`;
-    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${via}\nTime: ${new Date().toISOString()}`;
+    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${api ? this.apiFingerprint(api) : this.fingerprint(cfg)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);
@@ -493,8 +564,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!m) throw new ProblemException(409, 'invalid_transition', { detail: 'The test mail could not be taken from the queue.' });
     const r = await this.deliver(m, cfg, api);
     // a failed test is final (no retry): the admin sees the error now
-    const st = (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
-    return { mail_id: id, outcome: st === 'sent' ? 'sent' : 'failed', error: r.error, to: maskAddress(m.to_address) };
+    const st = r.outcome === 'suppressed'
+      ? (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark_suppressed(${id}::uuid) AS s`))[0]?.s
+      : (await this.db.tx.$queryRaw<{ s: string }[]>(Prisma.sql`SELECT mail_mark(${id}::uuid, ${r.outcome === 'failed' ? 'rejected' : r.outcome}::text, ${r.error}::text, ${r.messageId}::text) AS s`))[0]?.s;
+    return { mail_id: id, outcome: st === 'sent' ? 'sent' : st === 'suppressed' ? 'suppressed' : 'failed', error: r.error, to: maskAddress(m.to_address) };
   }
 
   async outbox(q: Query) {
@@ -539,8 +612,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   /** For the health check: words only. */
   async healthWord(): Promise<'ok' | 'disabled' | 'unverified' | 'failing'> {
-    const cfg = await this.effectiveCfg();
-    const api = await this.effectiveApi();
+    const { smtp: cfg, api } = await this.effectiveMail();
     if (!cfg.enabled && !api) return 'disabled';
     const s = (await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT mail_stats(${api ? this.apiFingerprint(api) : this.fingerprint(cfg)}::text) AS j`))[0]!.j;
     if (Number(s.dead_24h ?? 0) > 0) return 'failing';

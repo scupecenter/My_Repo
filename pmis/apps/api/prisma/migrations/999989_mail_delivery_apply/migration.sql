@@ -17,7 +17,8 @@ ALTER TABLE public.mail_delivery_events
   ADD COLUMN IF NOT EXISTS mail_id uuid REFERENCES public.mail_outbox(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS local_outcome text NOT NULL DEFAULT 'recorded',
   ADD COLUMN IF NOT EXISTS conflict boolean NOT NULL DEFAULT false,
-  ADD COLUMN IF NOT EXISTS applied_at timestamptz;
+  ADD COLUMN IF NOT EXISTS applied_at timestamptz,
+  ADD COLUMN IF NOT EXISTS custom_fields jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS mail_delivery_events_page
   ON public.mail_delivery_events (created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS mail_delivery_events_mail
@@ -29,7 +30,11 @@ CREATE OR REPLACE FUNCTION public.mail_delivery_apply() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE m record;
 BEGIN
-  IF NEW.message_id IS NOT NULL THEN
+  IF NEW.custom_fields->>'idempotency_key' ~ '^[0-9a-fA-F-]{36}$' THEN
+    SELECT id, status INTO m FROM public.mail_outbox
+     WHERE id = (NEW.custom_fields->>'idempotency_key')::uuid;
+  END IF;
+  IF m.id IS NULL AND NEW.message_id IS NOT NULL THEN
     SELECT id, status INTO m FROM public.mail_outbox
      WHERE message_id = NEW.message_id
         OR message_id = '<' || NEW.message_id || '>'
@@ -67,13 +72,16 @@ BEGIN
     RAISE EXCEPTION 'mail delivery record: signed webhook context required' USING ERRCODE='insufficient_privilege'; END IF;
   IF prov NOT IN ('resend','sendgrid','mailgun') OR NULLIF(p_json->>'dedupe_key','') IS NULL THEN
     RAISE EXCEPTION 'wf:validation_failed:{}'; END IF;
-  INSERT INTO public.mail_delivery_events(provider,kind,message_id,recipient,dedupe_key,suppress,retryable,provider_at,local_outcome,conflict)
+  INSERT INTO public.mail_delivery_events(provider,kind,message_id,recipient,dedupe_key,suppress,retryable,provider_at,local_outcome,conflict,custom_fields)
   VALUES(prov,left(coalesce(p_json->>'kind','unknown'),50),left(p_json->>'message_id',500),recip,
     p_json->>'dedupe_key',coalesce((p_json->>'suppress')::boolean,false),
     coalesce((p_json->>'retryable')::boolean,false),
     CASE WHEN p_json->>'at' ~ '^[0-9]+$' THEN to_timestamp((p_json->>'at')::bigint) END,
     left(coalesce(p_json->>'localOutcome',p_json->>'local_outcome','recorded'),50),
-    coalesce((p_json->>'conflict')::boolean,false))
+    coalesce((p_json->>'conflict')::boolean,false),
+    CASE WHEN jsonb_typeof(p_json->'customFields')='object' THEN p_json->'customFields'
+         WHEN jsonb_typeof(p_json->'custom_fields')='object' THEN p_json->'custom_fields'
+         ELSE '{}'::jsonb END)
   ON CONFLICT(dedupe_key) DO NOTHING;
   GET DIAGNOSTICS n=ROW_COUNT;
   RETURN jsonb_build_object('recorded',n>0,'duplicate',n=0,'suppressed',
@@ -177,6 +185,75 @@ BEGIN
     'suppressions_deleted',n,'transport_cleared',cleared);
 END $$;
 
+-- Fingerprint with webhook-secret hash + field mapping (canonical form in
+-- mail-delivery-events.ts): ancillary edits re-lock activation.
+CREATE OR REPLACE FUNCTION public.mail_provider_fingerprint(p_provider text,p_from text,p_from_name text,p_domain text,p_api_base text,p_secret_sealed boolean,p_secret_hash text,p_webhook_hash text,p_mapping jsonb)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,public AS $$
+  SELECT encode(sha256(convert_to(concat_ws('|',coalesce(p_provider,''),lower(coalesce(p_from,'')),
+    coalesce(p_from_name,''),coalesce(p_domain,''),coalesce(p_api_base,''),
+    CASE WHEN coalesce(p_secret_sealed,false) THEN '1' ELSE '0' END,
+    coalesce(p_secret_hash,''),coalesce(p_webhook_hash,''),
+    coalesce(p_mapping,'{}'::jsonb)::text),'UTF8')),'hex') $$;
+
+-- Admin door for the fingerprint inputs (sealed webhook secret stays sealed;
+-- the API unseals in-server only and hashes it, never returns it).
+CREATE OR REPLACE FUNCTION public.mail_delivery_config_for(p_provider text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN jsonb_build_object(
+    'webhook_secret_enc',(SELECT value->p_provider->>'secret_enc' FROM public.settings WHERE key='mail.delivery'),
+    'mapping',coalesce((SELECT value->p_provider FROM public.settings WHERE key='mail.delivery.mapping'),'{}'::jsonb));
+END $$;
+
+-- Report Center source (package 7): delivery outcomes by provider/kind,
+-- counts only, no recipient or secret material. RBAC: mail_can_read.
+CREATE OR REPLACE FUNCTION public.mail_delivery_report(p_from date,p_to date) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  IF NOT public.mail_can_read() THEN
+    RAISE EXCEPTION 'mail delivery report: System Admin or view on admin.system_log required'
+      USING ERRCODE='insufficient_privilege'; END IF;
+  RETURN (SELECT coalesce(jsonb_agg(x ORDER BY x_provider,x_kind),'[]'::jsonb) FROM (
+    SELECT jsonb_build_object('provider',provider,'kind',kind,'state',local_outcome,
+      'events',count(*),'suppressed',count(*) FILTER (WHERE suppress),
+      'conflicts',count(*) FILTER (WHERE conflict),
+      'linked',count(mail_id),'created_at',max(created_at)) AS x,
+      provider AS x_provider, kind AS x_kind
+    FROM public.mail_delivery_events
+    WHERE (p_from IS NULL OR created_at::date >= p_from)
+      AND (p_to IS NULL OR created_at::date <= p_to)
+    GROUP BY provider,kind,local_outcome) s);
+END $$;
+
+-- Settings registry declarations (OFF by default; screen /settings/alerts/mail).
+DO $$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('mail.delivery','mail','object','{}'::jsonb,'mail_webhook_secret_save','/settings/alerts/mail',
+       'Sealed Resend/SendGrid/Mailgun webhook secrets (package 7). Off by default; write-only, never returned.',
+       'package 7 (999989): declared with its doors',now(),ARRAY['global'],'{}'::jsonb,
+       '{"control":"json","section":"alerts/mail","label_en":"Mail provider delivery","label_ar":"تسليم مزود البريد","order":104}'::jsonb,
+       '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+       '[{"surface":"web","route":"/admin/settings/alerts/mail","en":"Mail settings screen","ar":"شاشة إعدادات البريد"},{"surface":"mobile","en":"Mail provider status","ar":"حالة مزود البريد"},{"surface":"report","en":"Mail delivery report","ar":"تقرير تسليم البريد"}]'::jsonb),
+      ('mail.delivery.test','mail','object','{}'::jsonb,'mail_provider_record_test','/settings/alerts/mail',
+       'Last recorded Test Connection per mail provider, bound to the configuration fingerprint (package 7).',
+       'package 7 (999989): declared with its doors',now(),ARRAY['global'],'{}'::jsonb,
+       '{"control":"json","section":"alerts/mail","label_en":"Mail provider test","label_ar":"اختبار مزود البريد","order":105}'::jsonb,
+       '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+       '[{"surface":"web","route":"/admin/settings/alerts/mail","en":"Mail settings screen","ar":"شاشة إعدادات البريد"}]'::jsonb),
+      ('mail.delivery.mapping','mail','object','{}'::jsonb,'mail_field_mapping_save','/settings/alerts/mail',
+       'Custom provider-event field mapping per mail provider (package 7); hard signals can never be mapped away from suppression.',
+       'package 7 (999989): declared with its doors',now(),ARRAY['global'],'{}'::jsonb,
+       '{"control":"json","section":"alerts/mail","label_en":"Mail field mapping","label_ar":"خريطة حقول البريد","order":106}'::jsonb,
+       '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+       '[{"surface":"web","route":"/admin/settings/alerts/mail","en":"Mail settings screen","ar":"شاشة إعدادات البريد"}]'::jsonb)
+    ON CONFLICT(key) DO NOTHING;
+  END IF;
+END $$;
+
+
 ALTER TABLE public.mail_delivery_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mail_delivery_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.mail_suppressions ENABLE ROW LEVEL SECURITY;
@@ -186,6 +263,8 @@ DO $$ DECLARE f text; BEGIN
     'mail_delivery_events_page(jsonb)','mail_field_mapping_save(text,jsonb,text)',
     'mail_field_mapping_for(text)',
     'mail_provider_fingerprint(text,text,text,text,text,boolean,text)',
+    'mail_provider_fingerprint(text,text,text,text,text,boolean,text,text,jsonb)',
+    'mail_delivery_config_for(text)','mail_delivery_report(date,date)',
     'mail_provider_delete(text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);

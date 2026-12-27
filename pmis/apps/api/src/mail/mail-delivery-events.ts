@@ -33,6 +33,9 @@ export interface MailDeliveryEvent {
   conflict: boolean;
   /** Retryable provider feedback (deferred / soft bounce). */
   retryable: boolean;
+  /** Provider custom fields (SendGrid custom_args, Mailgun user variables,
+   * Resend tags) carrying our idempotency key; never secret material. */
+  customFields: Record<string, string>;
 }
 
 const KIND: Record<string, MailDeliveryKind> = {
@@ -61,14 +64,14 @@ const LOCAL_OUTCOME: Record<MailDeliveryKind, string> = {
 };
 function finish(provider: MailDeliveryProvider, kind: MailDeliveryKind,
   messageId: string | null, recipient: string | null, at: number | null,
-  eventId: string | null = null): MailDeliveryEvent {
+  eventId: string | null = null, customFields: Record<string, string> = {}): MailDeliveryEvent {
   const dedupeKey = createHash('sha256')
     .update([provider, kind, eventId ?? messageId ?? '', recipient ?? '', at ?? ''].join('|')).digest('hex');
   return {
     provider, kind, messageId, recipient, at, dedupeKey,
-    suppress: kind === 'hard_bounce' || kind === 'complaint' || kind === 'unsubscribed',
+    suppress: kind === 'hard_bounce' || kind === 'complaint' || kind === 'unsubscribed' || kind === 'dropped',
     retryable: kind === 'deferred' || kind === 'soft_bounce',
-    localOutcome: LOCAL_OUTCOME[kind], conflict: false,
+    localOutcome: LOCAL_OUTCOME[kind], conflict: false, customFields,
   };
 }
 
@@ -97,16 +100,21 @@ export function parseMailDeliveryEvents(
     if (!Array.isArray(payload)) return [];
     return payload.map((e) => {
       const o = (e ?? {}) as Record<string, unknown>;
+      const custom: Record<string, string> = {};
+      if (str(o.idempotency_key)) custom.idempotency_key = str(o.idempotency_key)!;
       return finish(provider, KIND[String(o.event ?? '')] ?? 'unknown',
-        str(o.sg_message_id), str(o.email), num(o.timestamp), str(o.sg_event_id));
+        str(o.sg_message_id), str(o.email), num(o.timestamp), str(o.sg_event_id), custom);
     });
   }
   const o = (payload ?? {}) as Record<string, unknown>;
   if (provider === 'resend') {
     const data = (o.data ?? {}) as Record<string, unknown>;
     const to = Array.isArray(data.to) ? str(data.to[0]) : str(data.to);
+    const custom: Record<string, string> = {};
+    const tags = (data.tags ?? {}) as Record<string, unknown>;
+    if (str(tags.kind)) custom.kind = str(tags.kind)!;
     return [finish(provider, KIND[String(o.type ?? '')] ?? 'unknown',
-      str(data.email_id), to, num(Date.parse(String(o.created_at ?? '')) / 1000), str(o.id) ?? str(data.id))];
+      str(data.email_id), to, num(Date.parse(String(o.created_at ?? '')) / 1000), str(o.id) ?? str(data.id), custom)];
   }
   const ev = (o['event-data'] ?? o) as Record<string, unknown>;
   const msg = (ev.message ?? {}) as Record<string, unknown>;
@@ -114,8 +122,11 @@ export function parseMailDeliveryEvents(
   const delivery = (ev['delivery-status'] ?? {}) as Record<string, unknown>;
   let kind = KIND[String(ev.event ?? '')] ?? 'unknown';
   if (kind === 'hard_bounce' && String(delivery.severity ?? '') === 'temporary') kind = 'soft_bounce';
+  const vars = (ev['user-variables'] ?? {}) as Record<string, unknown>;
+  const custom: Record<string, string> = {};
+  if (str(vars.idempotency_key)) custom.idempotency_key = str(vars.idempotency_key)!;
   return [finish(provider, kind, str(headers['message-id']),
-    str(ev.recipient), num(ev.timestamp), str(ev.id))];
+    str(ev.recipient), num(ev.timestamp), str(ev.id), custom)];
 }
 
 function safeEqualHex(a: string, b: string): boolean {
@@ -183,13 +194,15 @@ export function verifyMailDeliverySignature(
 export function mailProviderFingerprint(cfg: {
   provider: MailDeliveryProvider; fromAddress: string; fromName?: string; domain?: string;
   apiBase?: string; secretSealed: boolean; secretHash?: string;
+  webhookSecretHash?: string; fieldMapping?: Record<string, string>;
 }): string {
   // Canonical form shared with mail_provider_fingerprint (999989). The secret
   // enters only as its sha256, so rotating the API key changes the
   // fingerprint and re-locks activation until a fresh Test Connection.
   return createHash('sha256').update([cfg.provider, cfg.fromAddress.toLowerCase(),
     cfg.fromName ?? '', cfg.domain ?? '', cfg.apiBase ?? '',
-    cfg.secretSealed ? '1' : '0', cfg.secretHash ?? ''].join('|')).digest('hex');
+    cfg.secretSealed ? '1' : '0', cfg.secretHash ?? '', cfg.webhookSecretHash ?? '',
+    JSON.stringify(Object.entries(cfg.fieldMapping ?? {}).sort())].join('|')).digest('hex');
 }
 export function mailSecretHash(secret: string | null | undefined): string {
   return secret ? createHash('sha256').update(secret).digest('hex') : '';

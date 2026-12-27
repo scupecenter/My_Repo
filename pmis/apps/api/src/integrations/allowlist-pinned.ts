@@ -1,4 +1,4 @@
-import { requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
 
 /**
  * Package 7 repair — transport allowlist + pinned proof.
@@ -38,7 +38,7 @@ export interface PinnedTransportResult { status: number; ok: boolean; text: stri
  * the host is not allowlisted; the proof fields name the pinned host/count. */
 export async function allowlistPinnedFetch(
   url: string,
-  init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {},
+  init: { method?: string; headers?: Record<string, string>; body?: string | Buffer; timeoutMs?: number } = {},
   allowlist: readonly string[] = TRANSPORT_ALLOWLIST,
 ): Promise<PinnedTransportResult> {
   const problem = transportAllowlistProblem(url, allowlist);

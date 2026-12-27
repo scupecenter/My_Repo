@@ -269,3 +269,11 @@ export function useSaveMailFieldMapping() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-delivery-events'] }),
   });
 }
+export function useMailProviderResources(provider: MailApiProvider, enabled: boolean) {
+  return useQuery({
+    queryKey: ['mail-provider-resources', provider],
+    queryFn: () => api.get<{ provider: string; items: unknown[]; next_cursor: string | null }>(
+      `/admin/mail/provider/resources?provider=${provider}&limit=50`),
+    enabled,
+  });
+}

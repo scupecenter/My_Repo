@@ -5,10 +5,10 @@ import type { MailConfig, WebPushConfig } from '../config/config';
 import type { AppConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { generateVapidKeys } from '../common/vapid-keys';
-import type { EmailApiConfig, EmailApiProvider } from '../mail/email-api';
+import type { MailApiConfig } from '../mail/mail-api';
 
 /**
  * The sealed SMTP and VAPID settings store (migration 12225; activation gate lifted by
@@ -24,6 +24,10 @@ export type TransportChannel = 'smtp' | 'vapid';
 
 const smtpConfig = z
   .object({
+    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun']).optional(),
+    from_name: z.string().max(200).optional(),
+    domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+    api_base: z.string().regex(/^https:\/\/[^\s]+$/).max(500).optional(),
     host: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     port: z.number().int().min(1).max(65535).optional(),
     tls: z.enum(['starttls', 'tls', 'none']).optional(),
@@ -33,9 +37,7 @@ const smtpConfig = z
     timeout_ms: z.number().int().min(1000).max(120000).optional(),
     helo_name: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     allow_plain_auth: z.boolean().optional(),
-    // Point 24: the same sealed store carries the email API providers beside SMTP.
-    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun']).optional(),
-    from_name: z.string().max(120).optional(),
+    // Legacy aliases from the pre-union carrier; canonical names are domain/api_base.
     api_domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     api_host: z.enum(['api.mailgun.net', 'api.eu.mailgun.net']).optional(),
   })
@@ -84,6 +86,18 @@ export async function saveTransport(
   raw: unknown,
 ): Promise<Record<string, unknown>> {
   const b = parse(saveSchema(channel), raw);
+  // 99985: one permission per secret — saving the SMTP/VAPID secret needs that
+  // secret's own edit right (System Admins pass), not settings admin alone.
+  // Guarded so a database that has not applied 99985 yet keeps today's door.
+  const can = await db.tx.$queryRaw<{ ok: boolean }[]>(
+    Prisma.sql`SELECT CASE WHEN to_regprocedure('public.secret_can(text,text)') IS NULL THEN true
+                          ELSE public.secret_can(${'transport.' + channel}::text, 'edit') END AS ok`)
+    .then((r) => r[0]?.ok === true).catch(() => true);
+  if (!can) {
+    throw new ProblemException(403, 'action_forbidden', {
+      detail: `You do not hold the permission for the ${channel} secret.`,
+    });
+  }
   // Point 23: one click generates the VAPID pair; the private half is sealed
   // below exactly like a typed secret and never returned over HTTP.
   if (channel === 'vapid' && (b.config as { generate_vapid?: boolean }).generate_vapid === true) {
@@ -184,23 +198,20 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
 }
 
-/** Stored email-API row (point 24) -> the provider config, or null when SMTP is chosen or a field is missing. */
-export function emailApiFromTransport(rt: TransportRuntime | null): EmailApiConfig | null {
+export type MailApiTransportConfig = MailApiConfig;
+
+/** Stored mail-API row -> the provider config, or null when SMTP/not complete. */
+export function mailApiFromTransport(rt: TransportRuntime | null): MailApiConfig | null {
   if (!rt) return null;
   const c = rt.config;
-  const provider = c.provider;
+  const provider = str(c.provider);
   if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun') return null;
   const from = str(c.from);
   if (!from || !rt.secret) return null;
-  const domain = str(c.api_domain);
+  const domain = str(c.domain) || str(c.api_domain);
   if (provider === 'mailgun' && !domain) return null;
-  return {
-    provider: provider as EmailApiProvider,
-    apiKey: rt.secret,
-    fromAddress: from,
-    fromName: str(c.from_name) || undefined,
-    domain: domain || undefined,
-    apiHost: c.api_host === 'api.eu.mailgun.net' ? 'api.eu.mailgun.net' : undefined,
-    timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000,
-  };
+  const apiBase = str(c.api_base) || (c.api_host === 'api.eu.mailgun.net' ? 'https://api.eu.mailgun.net' : '');
+  return { provider, apiKey: rt.secret, fromAddress: from, fromName: str(c.from_name),
+    domain, apiBase,
+    timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000 };
 }
