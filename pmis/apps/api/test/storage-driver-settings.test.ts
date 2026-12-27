@@ -177,7 +177,7 @@ describe('withdraw and mark-applied', () => {
     expect(rows[0]).toMatchObject({ entity_id: localId, actor_id: admin2.user.id });
     const done = await admin.api.call('get', '/settings/storage-driver/requests?status=applied');
     expect(done.body).toHaveLength(1);
-    expect(done.body[0]).toMatchObject({ id, status: 'applied', applier_name: expect.any(String) });
+    expect(done.body[0]).toMatchObject({ id: localId, status: 'applied', applier_name: expect.any(String) });
     // Marking applied records the install step; the running API still reads the driver it started with.
     expect((await admin.api.call('get', '/settings/storage-driver')).body.driver).toBe('local');
   });
@@ -189,6 +189,10 @@ describe('points 27/204/50/59 (unit + migration evidence)', () => {
     expect(liveMatchesStorageRequest(liveS3, { requested_driver: 's3', endpoint: 'https://minio.example:9000/', bucket: 'files', region: 'us-east-1', local_dir: null })).toBe(true);
     expect(liveMatchesStorageRequest({ ...liveS3, driver: 'local' }, { requested_driver: 's3', endpoint: liveS3.endpoint, bucket: 'files', region: 'us-east-1', local_dir: null })).toBe(false);
     expect(liveMatchesStorageRequest(liveS3, { requested_driver: 's3', endpoint: liveS3.endpoint, bucket: 'other', region: 'us-east-1', local_dir: null })).toBe(false);
+    // An omitted region is the start-up default; an omitted local directory keeps the live one.
+    expect(liveMatchesStorageRequest(liveS3, { requested_driver: 's3', endpoint: liveS3.endpoint, bucket: 'files', region: null, local_dir: null })).toBe(true);
+    expect(liveMatchesStorageRequest({ ...liveS3, driver: 'local' }, { requested_driver: 'local', endpoint: null, bucket: null, region: null, local_dir: null })).toBe(true);
+    expect(liveMatchesStorageRequest({ ...liveS3, driver: 'local' }, { requested_driver: 'local', endpoint: null, bucket: null, region: null, local_dir: '/elsewhere' })).toBe(false);
   });
   it('points 204/50/59: both new tables are data-reset KEEP, FORCE RLS, reset-role readable', async () => {
     const plan = await q<{ p: boolean }>(db, `SELECT position('download_links' IN pg_get_functiondef('public.data_reset_plan()'::regprocedure)) > 0
