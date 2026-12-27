@@ -42,6 +42,12 @@ export class GoogleMeetSettingsController {
     return this.svc.googleMeetOauthStart(body);
   }
 
+  @Post('watch')
+  @HttpCode(200)
+  watch(@Body() body: unknown) {
+    return this.svc.googleMeetWatch(body);
+  }
+
   @Post('sync')
   @HttpCode(200)
   sync(@Body() body: unknown) {

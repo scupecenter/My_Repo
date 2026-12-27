@@ -1,1 +1,2 @@
 - Teams/Zoom/Google Meet/extra messaging (packages 2/3/4/51): unified catalogue OFF by default, native pagination followed inbound, Test Connection fingerprint proof before chat activation, full-delete lifecycle, cursor delivery log, FORCE RLS (999989). Sealed secrets only, no env.
+- Audit completion (9999891): catalogue tab 2 settings_registry seeds OFF ar/en, Teams webhook-only fingerprint gate closed, full row delete, Google Meet Watch/Push, extra-messaging webhooks, delivery/DLQ/log on the one automation_event_outbox, Report Center connector panel.

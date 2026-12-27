@@ -91,3 +91,55 @@ export function parseGoogleMeetEvent(event: Json): { event_id: string; meet_code
     join_url: joinUrl,
   };
 }
+
+/** Calendar Watch (push notifications): events.watch on the configured
+ *  calendar, delivered to the admin-entered https webhook address with a
+ *  channel token the push door verifies. Renewal is by expiration. */
+export function googleMeetWatchRequest(
+  config: Json, channelId: string, channelToken: string,
+): { method: 'POST'; url: string; body: string } | null {
+  const address = typeof config.webhook_notification_url === 'string'
+    ? config.webhook_notification_url.trim() : '';
+  if (!/^https:\/\/[^/\s]+/.test(address) || !channelId || !channelToken) return null;
+  const cal = encodeURIComponent(String(config.calendar_id ?? 'primary'));
+  return {
+    method: 'POST',
+    url: `${GOOGLE_MEET_HOSTS.calendar}/calendars/${cal}/events/watch`,
+    body: JSON.stringify({
+      id: channelId, type: 'web_hook', address, token: channelToken,
+      params: { ttl: '604800' },
+    }),
+  };
+}
+export function googleMeetWatchStopRequest(
+  resourceId: string, channelId: string,
+): { method: 'POST'; url: string; body: string } | null {
+  if (!resourceId || !channelId) return null;
+  return {
+    method: 'POST', url: `${GOOGLE_MEET_HOSTS.calendar}/channels/stop`,
+    body: JSON.stringify({ id: channelId, resourceId }),
+  };
+}
+/** One Google push notification (headers only; the body is empty by design):
+ *  identity for dedupe on the automation outbox, state for the sync trigger. */
+export function googleMeetPushNotification(headers: Record<string, string | undefined>): {
+  channelId: string; resourceId: string; messageNumber: string;
+  resourceState: string; channelToken: string; dedupe: string;
+} | null {
+  const channelId = headers['x-goog-channel-id'] ?? '';
+  const resourceId = headers['x-goog-resource-id'] ?? '';
+  const messageNumber = headers['x-goog-message-number'] ?? '';
+  if (!channelId || !resourceId || !messageNumber) return null;
+  return {
+    channelId, resourceId, messageNumber,
+    resourceState: headers['x-goog-resource-state'] ?? '',
+    channelToken: headers['x-goog-channel-token'] ?? '',
+    dedupe: `google_meet:push:${resourceId}:${messageNumber}`.slice(0, 200),
+  };
+}
+/** Renew a watch channel before it expires (24h margin); no watch = start. */
+export function googleMeetWatchRenewalDue(
+  expirationMs: number | null, now = Date.now(),
+): boolean {
+  return expirationMs === null || expirationMs - now < 24 * 3600 * 1000;
+}

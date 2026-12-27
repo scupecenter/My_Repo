@@ -5,7 +5,13 @@ import {
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest,
   extraMessagingTestRequest, nextCursorOf, redactForLog, retryDecision, withoutActivationProof,
   applyFieldMapping, conflictDecision, conflictPolicyOf, externalMessageId, inboundDedupeKey,
+  CONNECTOR_CATALOG_TAB, CONNECTOR_PACKAGES, EXTRA_MESSAGING_SPECS,
+  connectorDeliveryDedupe, connectorDeliveryStatus,
 } from '../src/integrations/framework/connector-package';
+import {
+  googleMeetPushNotification, googleMeetWatchRenewalDue, googleMeetWatchRequest,
+  googleMeetWatchStopRequest,
+} from '../src/integrations/google-meet';
 const key = Buffer.alloc(32, 3);
 describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => {
   it('catalogue OFF by default with native pagination styles', () => {
@@ -55,7 +61,14 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
       { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' });
     expect(viber!.url).toContain('get_account_info');
     expect(extraMessagingListRequest(
-      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' }, null)).toBeNull();
+      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' }, null)!.url)
+      .toContain('get_online');
+    expect(extraMessagingListRequest(
+      { messaging_provider: 'signal', server_url: 'https://signal.example.com', sender: '+1', channel: 'g1' },
+      {}, null)!.url).toContain('/v1/groups/');
+    expect(extraMessagingListRequest(
+      { messaging_provider: 'jitsi', server_url: 'https://meet.example.com', room_id: 'r1' },
+      {}, null)).toBeNull(); // webhook inbound
     const page = extraMessagingPage('webex', { items: [{ id: '1' }] },
       '<https://webexapis.com/v1/messages?cursor=2>; rel="next"');
     expect(page.next).toContain('cursor=2');
@@ -101,6 +114,50 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
       .toBe('extra_messaging:discord:m1');
     expect(inboundDedupeKey('local_wins', 'extra_messaging:discord:m1', 'hashB'))
       .toBe('extra_messaging:discord:m1');
+  });
+  it('catalogue tab 2, settings/report keys and one outbox for every package', () => {
+    expect(CONNECTOR_CATALOG_TAB).toMatchObject({ tab: 2, key: 'messaging', defaultEnabled: false });
+    expect(CONNECTOR_CATALOG_TAB.labelAr.length).toBeGreaterThan(0);
+    for (const p of CONNECTOR_PACKAGES) {
+      expect(p.tab).toBe(2);
+      expect(p.defaultEnabled).toBe(false);
+      expect(p.settingsKey).toMatch(/^integrations\./);
+      expect(p.reportKey).toMatch(/^connector_/);
+      expect(p.outbox).toBe('automation_event_outbox');
+      expect(p.labelAr.length).toBeGreaterThan(0);
+      expect(p.labelEn.length).toBeGreaterThan(0);
+    }
+    for (const spec of Object.values(EXTRA_MESSAGING_SPECS)) {
+      expect(spec.pagination).not.toBe('none');
+      expect(spec.host).toBeTruthy();
+      expect(spec.labelAr.length).toBeGreaterThan(0);
+    }
+    expect(connectorDeliveryStatus({ http: 200, attempt: 1 })).toBe('done');
+    expect(connectorDeliveryStatus({ http: 503, attempt: 1 })).toBe('pending');
+    expect(connectorDeliveryStatus({ http: 503, attempt: 5 })).toBe('dead');
+    expect(connectorDeliveryStatus({ http: 400, attempt: 1 })).toBe('dead');
+    expect(connectorDeliveryDedupe('zoom', 'queue_processed', 'q1'))
+      .toBe('zoom:queue_processed:q1');
+    const rows = connectorReportRows({});
+    expect(rows.every((r) => r.tab === 2 && r.outbox === 'automation_event_outbox')).toBe(true);
+  });
+  it('Google Meet Watch/Push builders, dedupe and renewal', () => {
+    const w = googleMeetWatchRequest(
+      { calendar_id: 'primary', webhook_notification_url: 'https://example.com/api/integrations/google-meet/push' },
+      'chan1', 'tok');
+    expect(w!.url).toContain('/events/watch');
+    expect(JSON.parse(w!.body)).toMatchObject({ id: 'chan1', type: 'web_hook', token: 'tok' });
+    expect(googleMeetWatchRequest({ calendar_id: 'primary' }, 'c', 't')).toBeNull();
+    expect(googleMeetWatchStopRequest('res1', 'chan1')!.url).toContain('/channels/stop');
+    const push = googleMeetPushNotification({
+      'x-goog-channel-id': 'chan1', 'x-goog-resource-id': 'res1',
+      'x-goog-message-number': '7', 'x-goog-resource-state': 'exists',
+      'x-goog-channel-token': 'tok',
+    });
+    expect(push!.dedupe).toBe('google_meet:push:res1:7');
+    expect(googleMeetPushNotification({})).toBeNull();
+    expect(googleMeetWatchRenewalDue(null)).toBe(true);
+    expect(googleMeetWatchRenewalDue(Date.now() + 48 * 3600 * 1000)).toBe(false);
   });
   it('retry/DLQ classification and log redaction carry no secret', () => {
     expect(retryDecision({ http: 429, attempt: 1, retryAfterSeconds: 7 }))

@@ -17,7 +17,7 @@ import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
-import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
+import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetPushNotification, googleMeetSendUpdates, googleMeetTokenBody, googleMeetWatchRenewalDue, googleMeetWatchRequest, googleMeetWatchStopRequest, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
@@ -31,6 +31,7 @@ import {
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest, extraMessagingSpec,
   extraMessagingTestRequest, externalMessageId, inboundDedupeKey, nextCursorOf, proofFingerprint, redactForLog, retryDecision,
   connectorReportRows, withoutActivationProof, applyFieldMapping, conflictDecision, conflictPolicyOf, canonicalConfig,
+  CONNECTOR_CATALOG_TAB, connectorDeliveryDedupe, connectorDeliveryStatus,
 } from './framework/connector-package'; // packages 2/3/4/51
 
 type Json = Record<string, unknown>;
@@ -212,6 +213,7 @@ const configSchema = z.object({
   secret_expires_at: z.string().trim().max(40).optional(),
   webhook_notification_url: httpsUrl.optional(),
   sync_attendance: z.boolean().optional(),
+  watch_enabled: z.boolean().optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
   // Extra messaging (package 51): one provider per connection, data only.
   messaging_provider: z.enum(['discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal']).optional(),
@@ -966,9 +968,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     } catch { /* the failed test result stands */ }
   }
 
-  /** Full-delete lifecycle for packages 2/3/4/51: disabled, config emptied,
-   *  sealed secret wiped, proof gone; Zoom OAuth state cleared too. History
-   *  rows stay as records; nothing can send/sync until re-entered + tested. */
+  /** Full-delete lifecycle for packages 2/3/4/51: the connection row itself
+   *  is deleted (never emptied), with its subscriptions, links, tests, queue,
+   *  OAuth state and automation-outbox rows, in one audited DB door. */
   async deleteConnection(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     if (!['teams', 'zoom', 'google_meet', 'extra_messaging'].includes(kind)) {
@@ -977,14 +979,53 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const b = parse(reasonBody, raw);
     await this.listSettings();
-    const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, false::boolean,
-      '{}'::jsonb, ${null}::text, true::boolean, ${b.reason}::text) AS r`);
-    if (kind === 'zoom') {
-      this.zoomTokenCache = null;
-      await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`).catch(() => undefined);
+    if (kind === 'google_meet') {
+      // Stop the Calendar watch channel first (best effort; the row delete
+      // below is the lifecycle gate and removes the stored channel).
+      await this.googleMeetWatchStop(b.reason).catch(() => undefined);
     }
+    const saved = await this.door(Prisma.sql`SELECT connector_connection_delete(${kind}::text, ${b.reason}::text) AS r`);
+    if (kind === 'zoom') this.zoomTokenCache = null;
     if (kind === 'teams') this.teamsTokenCache.clear();
+    if (kind === 'google_meet') this.meetTokenCache = null;
     return { ...saved, kind, enabled: false, config: {}, has_secret: false, deleted: true };
+  }
+
+  /** Delivery/DLQ log on the ONE automation_event_outbox (no parallel queue):
+   *  dedupe identity, retry backoff and dead-letter status are recorded by
+   *  the connector_outbox_record door; a log failure is surfaced in the log,
+   *  never silently swallowed, and never masks the provider result. */
+  private async recordConnectorDelivery(
+    kind: string, event: string, subject: Json, dedupeId: string,
+    http: number | null, attempt = 1, error: string | null = null,
+    retryAfterSeconds: number | null = null,
+  ): Promise<void> {
+    const status = connectorDeliveryStatus({ http, attempt, retryAfterSeconds });
+    const delay = status === 'pending'
+      ? retryDecision({ http, attempt, retryAfterSeconds }).delaySeconds : 0;
+    await this.door(Prisma.sql`SELECT connector_outbox_record(${kind}::text, ${event}::text,
+      ${JSON.stringify(redactForLog(subject))}::jsonb,
+      ${connectorDeliveryDedupe(kind, event, dedupeId)}::text, ${status}::text,
+      ${attempt}::int, ${delay}::int, ${error}::text) AS r`)
+      .catch((e: unknown) => this.log.warn(
+        `connector outbox record failed ${kind}/${event}: ${e instanceof Error ? e.message : 'error'}`));
+  }
+
+  /** Report Center rows for packages 2/3/4/51, read from the automation
+   *  outbox (dead letters, pending, last test) by the report door. */
+  async connectorReport(): Promise<Json> {
+    const listed = await this.listSettings();
+    const items = Array.isArray(listed.items) ? listed.items as Json[] : [];
+    const states: Record<string, { enabled: boolean }> = {};
+    for (const i of items) states[String(i.kind)] = { enabled: i.enabled === true };
+    const live = await this.door(Prisma.sql`SELECT connector_report_json() AS r`)
+      .catch(() => ({}) as Json);
+    const liveRows = Array.isArray(live.rows) ? live.rows as Json[] : [];
+    const byKey = new Map(liveRows.map((r) => [String(r.key), r]));
+    return {
+      tab: CONNECTOR_CATALOG_TAB,
+      rows: connectorReportRows(states).map((r) => ({ ...r, ...(byKey.get(String(r.key)) ?? {}) })),
+    };
   }
 
   /** Catalogue + mobile status for packages 2/3/4/51 (status only). */
@@ -993,11 +1034,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const items = Array.isArray(listed.items) ? listed.items as Json[] : [];
     const states: Record<string, { enabled: boolean }> = {};
     for (const i of items) states[String(i.kind)] = { enabled: i.enabled === true };
+    const report = await this.connectorReport().catch(() => null);
     return {
+      tab: CONNECTOR_CATALOG_TAB,
       packages: ['teams', 'zoom', 'google_meet', 'extra_messaging']
         .map((k) => ({ ...connectorPackage(k), enabled: states[k]?.enabled === true })),
       mobile: connectorMobileStatus(states, lang),
-      report: connectorReportRows(states),
+      report: (report?.rows as Json[] | undefined) ?? connectorReportRows(states),
     };
   }
 
@@ -1150,7 +1193,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
       : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const)
       : kind === 'extra_messaging' ? (['bot_token', 'auth_token'] as const) : null;
-    const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
+    const activating = b.enabled;
     if (envelopeFields && (b.secret || activating)) {
       const existing = await this.setting(kind);
       const existingEnv = existing.secret ? this.secretEnvelope(existing.secret) : {};
@@ -1177,6 +1220,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           }
         }
         secretToStore = JSON.stringify(env);
+      }
+      if (kind === 'teams' && b.enabled && !b.config.graph_enabled
+        && !(typeof env.webhook_url === 'string' && env.webhook_url)) {
+        throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid',
+          message: 'webhook_url is required to enable Teams webhook mode.' }]);
       }
       if (kind === 'teams' && b.config.graph_enabled) {
         // Graph activation is data-only: every required field is named, nothing is
@@ -1264,11 +1312,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // Test Connection of exactly this config + sealed secret envelope. The
     // proof lives server-only in the stored config; an unchanged already-on
     // save needs no new test. Save off, test, then activate within 10 minutes.
-    // Teams webhook-only mode (no Graph) keeps its prior activation: the
-    // incoming-webhook URL is itself the credential and the test door probes
-    // it; Graph activation is the fingerprint-gated door.
-    const gated = kind === 'teams' ? b.config.graph_enabled === true
-      : ['zoom', 'google_meet', 'extra_messaging'].includes(kind);
+    // Every activation door is fingerprint-gated, Teams webhook-only
+    // included: the incoming-webhook URL is a credential, so enabling it
+    // (or changing config/secret while on) needs a recent successful Test
+    // Connection of exactly this config + sealed envelope. No bypass.
+    const gated = ['teams', 'zoom', 'google_meet', 'extra_messaging'].includes(kind);
     if (b.enabled && gated) {
       const stored = await this.setting(kind);
       const effectiveSecret = b.clear_secret ? '' : (secretToStore ?? stored.secret ?? '');
@@ -1950,6 +1998,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
     } catch (e) {
       this.log.warn(`teams subscription renewal failed: ${e instanceof Error ? e.message : 'error'}`);
+    }
+    // Google Meet Calendar watch channels are renewed before expiry.
+    try {
+      const s = await this.setting('google_meet', true);
+      if (s.enabled && s.secret && s.config.watch_enabled === true) {
+        await this.googleMeetWatchEnsure('Automatic Meet watch renewal (connector_maintenance).', true);
+      }
+    } catch (e) {
+      this.log.warn(`google meet watch renewal failed: ${e instanceof Error ? e.message : 'error'}`);
     }
   }
 
@@ -3223,11 +3280,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
         await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'processed'}::text,
           ${q.kind === 'decision_link' ? 'decision linked to its Connect/Zoom meeting through the framework' : 'Zoom meeting created'}::text) AS r`, job);
+        await this.recordConnectorDelivery('zoom', 'queue_processed',
+          { queue_id: String(q.id), kind: String(q.kind ?? '') }, String(q.id), 200);
         processed += 1;
       } catch (e) {
         // Transient failure: the mark requeues with backoff (5 attempts), never drops the row.
         const marked = await this.doorZoom(Prisma.sql`SELECT zoom_queue_mark(${String(q.id)}::uuid, ${'failed'}::text,
           ${`processing failed; retry scheduled: ${e instanceof Error ? e.message : 'unknown'}`.slice(0, 500)}::text) AS r`, job);
+        await this.recordConnectorDelivery('zoom', 'queue_processed',
+          { queue_id: String(q.id), kind: String(q.kind ?? '') }, String(q.id),
+          marked.retry_scheduled === true ? 503 : 400,
+          marked.retry_scheduled === true ? 1 : 5,
+          e instanceof Error ? e.message.slice(0, 300) : 'zoom queue failed');
         if (marked.retry_scheduled === true) retried += 1; else failed += 1;
       }
     }
@@ -3305,6 +3369,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         payload: { event },
       })}::jsonb, ${'Zoom participant webhook.'}::text) AS r`, 'zoom_inbound');
     }
+    await this.recordConnectorDelivery('zoom', 'webhook_received',
+      { event_type: event || 'unknown', zoom_meeting_ref: ref },
+      createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'), 200);
     return recorded;
   }
 
@@ -3389,7 +3456,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const link = (begun.link as Json) ?? {};
     const meeting = (begun.meeting as Json) ?? {};
     const participants = (begun.participants as Json[]) ?? [];
-    const mark = (payload: Json) => this.door(Prisma.sql`SELECT google_meet_meeting_mark(${meetingId}::uuid, ${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    const mark = async (payload: Json) => {
+      const r = await this.door(Prisma.sql`SELECT google_meet_meeting_mark(${meetingId}::uuid, ${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+      await this.recordConnectorDelivery('google_meet', `meeting_${mode}`,
+        { meeting_id: meetingId, status: String(payload.status ?? '') },
+        `${meetingId}:${mode}:${String(payload.status ?? '')}:${Date.now()}`,
+        payload.status === 'failed' ? 502 : 200, 1,
+        typeof payload.error === 'string' ? payload.error : null);
+      return r;
+    };
     try {
       const token = await this.googleMeetToken(s.config, env);
       const send = googleMeetSendUpdates(s.config);
@@ -3561,7 +3636,121 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       imported += 1;
     }
     const list = await this.door(Prisma.sql`SELECT google_meet_imported_json() AS r`);
+    await this.recordConnectorDelivery('google_meet', 'sync_completed',
+      { imported, skipped, scanned: items.length }, `sync:${Date.now()}`, 200);
     return { ok: true, imported, skipped, conflict_policy: meetPolicy, scanned: items.length, items: list.items ?? [] };
+  }
+
+
+  /** Calendar Watch/Push (package 4): start/renew the events.watch channel
+   *  on the configured calendar; the channel token is derived from the
+   *  sealed envelope (never stored in plain config), the channel row lives
+   *  in google_meet_watch_channels (FORCE RLS, deleted with the connection). */
+  async googleMeetWatchEnsure(reasonText: string, job = false): Promise<Json> {
+    const s = job ? await this.setting('google_meet', true) : await this.setting('google_meet');
+    if (!s.enabled || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'Google Meet is off. A System Admin enables it in Settings first.' });
+    }
+    const env = this.secretEnvelope(s.secret);
+    const existing = await this.door(Prisma.sql`SELECT google_meet_watch_json() AS r`)
+      .catch(() => ({}) as Json);
+    const exp = typeof existing.expiration_ms === 'number' ? existing.expiration_ms : null;
+    if (existing.channel_id && !googleMeetWatchRenewalDue(exp)) {
+      return { ok: true, renewed: false, channel_id: existing.channel_id,
+        resource_id: existing.resource_id ?? null, expiration_ms: exp };
+    }
+    const channelId = randomUUID();
+    const channelToken = createHmac('sha256', String(env.client_secret ?? ''))
+      .update(`google-meet-watch:${channelId}`).digest('hex');
+    const req = googleMeetWatchRequest(s.config, channelId, channelToken);
+    if (!req) {
+      throw problems.validation([{ path: '/config/webhook_notification_url', code: 'invalid',
+        message: 'An https webhook notification URL is required for Google Meet Watch/Push.' }]);
+    }
+    const token = await this.googleMeetToken(s.config, env);
+    const res = await this.pinnedFetch(req.url, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: req.body,
+    });
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof body.resourceId !== 'string') {
+      await this.recordConnectorDelivery('google_meet', 'watch_start',
+        { calendar_id: String(s.config.calendar_id ?? 'primary') }, channelId,
+        res.status, 1, `watch answered ${res.status}`);
+      throw new ProblemException(502, 'service_unavailable',
+        { detail: `Google Calendar watch answered ${res.status}.` });
+    }
+    const expirationMs = typeof body.expiration === 'string' || typeof body.expiration === 'number'
+      ? Number(body.expiration) : null;
+    const saved = await this.door(Prisma.sql`SELECT google_meet_watch_save(${channelId}::text,
+      ${String(body.resourceId)}::text, ${expirationMs}::bigint, ${reasonText}::text) AS r`);
+    await this.recordConnectorDelivery('google_meet', 'watch_start',
+      { channel_id: channelId, resource_id: String(body.resourceId) }, channelId, 200);
+    return { ok: true, renewed: true, channel_id: channelId,
+      resource_id: String(body.resourceId), expiration_ms: expirationMs, saved };
+  }
+
+  async googleMeetWatch(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.googleMeetWatchEnsure(b.reason);
+  }
+
+  async googleMeetWatchStop(reasonText: string): Promise<Json> {
+    const existing = await this.door(Prisma.sql`SELECT google_meet_watch_json() AS r`)
+      .catch(() => ({}) as Json);
+    if (!existing.channel_id || !existing.resource_id) return { ok: true, stopped: false };
+    const s = await this.setting('google_meet', true).catch(() => null);
+    if (s?.secret) {
+      const env = this.secretEnvelope(s.secret);
+      const req = googleMeetWatchStopRequest(String(existing.resource_id), String(existing.channel_id));
+      if (req) {
+        const token = await this.googleMeetToken(s.config, env).catch(() => '');
+        if (token) {
+          await this.pinnedFetch(req.url, {
+            method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: req.body,
+          }).catch(() => undefined);
+        }
+      }
+    }
+    await this.door(Prisma.sql`SELECT google_meet_watch_delete(${reasonText}::text) AS r`)
+      .catch(() => undefined);
+    return { ok: true, stopped: true };
+  }
+
+  /** Google push door: verify the channel token against the sealed
+   *  envelope, dedupe on resource+message number in the automation outbox,
+   *  then run the bounded import sync (mapping/conflict inside googleMeetSync). */
+  async googleMeetPush(headers: Record<string, string | undefined>, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`google-meet-push:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const push = googleMeetPushNotification(headers);
+    if (!push) throw problems.validation([{ path: '/headers', code: 'invalid',
+      message: 'Google push headers are required.' }]);
+    const s = await this.setting('google_meet', true);
+    if (!s.enabled || !s.secret) throw problems.unauthenticated('Google Meet is off.');
+    const env = this.secretEnvelope(s.secret);
+    const expected = createHmac('sha256', String(env.client_secret ?? ''))
+      .update(`google-meet-watch:${push.channelId}`).digest('hex');
+    const given = push.channelToken;
+    if (given.length !== expected.length
+      || !timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {
+      throw problems.unauthenticated('The Google push channel token does not match.');
+    }
+    const recorded = await this.doorJob(Prisma.sql`SELECT connector_outbox_record(${'google_meet'}::text,
+      ${'push_received'}::text,
+      ${JSON.stringify({ channel_id: push.channelId, resource_id: push.resourceId,
+        message_number: push.messageNumber, resource_state: push.resourceState })}::jsonb,
+      ${push.dedupe}::text, ${'done'}::text, ${1}::int, ${0}::int, ${null}::text) AS r`,
+      'google_meet_push');
+    if (recorded.duplicate === true) return { ok: true, duplicate: true };
+    if (push.resourceState !== 'sync') {
+      await this.googleMeetSync({ reason: 'Google Meet push notification.' }).catch((e: unknown) => {
+        this.log.warn(`google meet push sync failed: ${e instanceof Error ? e.message : 'error'}`);
+      });
+    }
+    return { ok: true, duplicate: false, resource_state: push.resourceState };
   }
 
   async googleMeetImported(): Promise<Json> {
@@ -3647,6 +3836,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!res.ok) {
       const retry = retryDecision({ http: res.status, attempt: 1,
         retryAfterSeconds: Number(res.headers?.['retry-after']) || null });
+      await this.recordConnectorDelivery('extra_messaging', 'message_send',
+        { provider: spec.provider, http: res.status }, `${spec.provider}:${Date.now()}`,
+        res.status, 1, `${spec.labelEn} answered ${res.status}`,
+        Number(res.headers?.['retry-after']) || null);
       this.log.warn(`extra messaging send failed ${JSON.stringify(redactForLog(
         { provider: spec.provider, http: res.status, retry: retry.action }))}`);
       throw new ProblemException(502, 'service_unavailable',
@@ -3658,6 +3851,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw new ProblemException(502, 'service_unavailable',
         { detail: `Viber status ${String(body.status ?? 'unknown')}.` });
     }
+    await this.recordConnectorDelivery('extra_messaging', 'message_send',
+      { provider: spec.provider }, `${spec.provider}:${Date.now()}`, res.status);
     return { ok: true, provider: spec.provider,
       external_id: typeof body.id === 'string' ? body.id
         : typeof body.message_token === 'string' ? body.message_token : null,
@@ -3678,7 +3873,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const spec = extraMessagingSpec(s.config.messaging_provider)!;
     if (!extraMessagingListRequest(s.config, env, null)) {
       return { ok: false, provider: spec.provider, items: [], pages: 0,
-        detail: `${spec.labelEn} has no inbound list API in this connector; sending is native.` };
+        detail: `${spec.labelEn} inbound arrives through the signed webhook door; sending is native.` };
     }
     let pageNo = 0;
     const { items, pages, truncated } = await collectPages(async (cursor) => {
@@ -3723,6 +3918,64 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     return { ok: true, provider: spec.provider, items, pages, truncated, applied, skipped,
       conflict_policy: conflictPolicyOf(s.config) };
+  }
+
+
+  /** Inbound webhook door (package 51): Discord/Mattermost/Rocket.Chat/
+   *  Webex/Jitsi/Viber/Signal events land here instead of polling-only.
+   *  Signature/token is verified against the sealed envelope where the
+   *  provider signs (Webex/Viber HMAC, Mattermost/Rocket.Chat/Jitsi/Signal
+   *  shared token header, Discord interaction token header); the event is
+   *  field-mapped, conflict-policy deduped and applied through the ONE
+   *  automation_event_outbox. */
+  async extraMessagingWebhook(
+    providerRaw: string, signature: string | undefined,
+    rawBody: Buffer | undefined, body: Json, ip: string | null,
+  ): Promise<Json> {
+    const wait = await this.limiter.hit(`ext-webhook:extra:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const spec = extraMessagingSpec(providerRaw);
+    if (!spec) throw problems.validation([{ path: '/provider', code: 'invalid',
+      message: 'Unknown extra messaging provider.' }]);
+    const { s, env } = await this.extraMessagingSetting();
+    if (!s.enabled) throw problems.unauthenticated('Extra messaging is off.');
+    if (extraMessagingSpec(s.config.messaging_provider)?.provider !== spec.provider) {
+      throw problems.unauthenticated('This provider is not the configured extra messaging provider.');
+    }
+    const secret = String(env.auth_token ?? env.bot_token ?? '');
+    const raw = rawBody ?? Buffer.from(JSON.stringify(body));
+    const given = (signature ?? '').replace(/^sha256=/, '').trim();
+    let verified = false;
+    if (secret && given) {
+      const hmac = createHmac('sha256', secret).update(raw).digest('hex');
+      verified = (given.length === hmac.length
+        && timingSafeEqual(Buffer.from(given), Buffer.from(hmac)))
+        || (given.length === secret.length
+          && timingSafeEqual(Buffer.from(given), Buffer.from(secret)));
+    }
+    // Providers with no signing secret configured (Jitsi/Signal self-hosted)
+    // must carry the shared token in config; without any secret the door is
+    // closed, never open.
+    if (!verified) throw problems.unauthenticated('The webhook signature does not match.');
+    const item = applyFieldMapping(body, s.config.field_mapping);
+    const mid = externalMessageId(item)
+      ?? createHash('sha256').update(raw).digest('hex').slice(0, 32);
+    const subject = redactForLog({ provider: spec.provider, message_id: mid,
+      channel_id: item.channel_id ?? item.room_id ?? s.config.channel_id ?? null,
+      text: typeof item.text === 'string' ? item.text.slice(0, 2000)
+        : typeof item.content === 'string' ? item.content.slice(0, 2000) : null,
+      conflict_policy: conflictPolicyOf(s.config) });
+    const dedupe = inboundDedupeKey(conflictPolicyOf(s.config),
+      `extra_messaging:${spec.provider}:${mid}`,
+      createHash('sha256').update(JSON.stringify(subject)).digest('hex').slice(0, 16));
+    const emitted = await this.doorJob(Prisma.sql`SELECT public.automation_emit_event(
+      ${'extra_messaging'}::text, ${'message_received'}::text,
+      ${JSON.stringify(subject)}::jsonb, ${dedupe.slice(0, 200)}::text) AS r`,
+      'extra_messaging_inbound');
+    await this.recordConnectorDelivery('extra_messaging', 'webhook_received',
+      { provider: spec.provider, message_id: mid }, mid, 200);
+    return { ok: true, provider: spec.provider,
+      duplicate: emitted.duplicate === true || emitted.status === 'duplicate' };
   }
 
   /** Tests the Jira connection for real before activation: the draft config/secret from the

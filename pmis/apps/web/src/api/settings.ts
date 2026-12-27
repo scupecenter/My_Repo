@@ -1087,6 +1087,15 @@ export const useConnectorPackages = (lang: 'ar' | 'en' = 'en') => useQuery({
   queryFn: () => api.get<{ packages: Record<string, unknown>[]; mobile: { key: string; label: string; enabled: boolean }[] }>(
     '/settings/integrations/external/extra-messaging/packages', { query: { lang } }),
 });
+export type ConnectorReportRow = { key: string; label_en: string; label_ar: string; enabled: boolean; dead_letters: number; pending?: number; done?: number; tab?: number };
+export const useConnectorReport = () => useQuery({
+  queryKey: ['connector-report'], retry: false,
+  queryFn: () => api.get<{ rows: ConnectorReportRow[] }>(
+    '/settings/integrations/external/extra-messaging/report'),
+});
+export const useGoogleMeetWatch = () => useMutation<{ ok: boolean; renewed: boolean; channel_id: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/google-meet/watch', { body }),
+});
 export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/teams/test-connection', { body }),
 });

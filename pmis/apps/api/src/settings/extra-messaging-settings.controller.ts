@@ -33,6 +33,12 @@ export class ExtraMessagingSettingsController {
     return this.svc.deleteConnection('extra_messaging', { reason });
   }
 
+  @Get('report')
+  @Header('Cache-Control', 'no-store')
+  report() {
+    return this.svc.connectorReport();
+  }
+
   @Get('packages')
   @Header('Cache-Control', 'no-store')
   packages(@Query('lang') lang?: string) {

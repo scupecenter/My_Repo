@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, useExtraMessagingTest, useExtraMessagingMessages, useExtraMessagingNotify, useDeleteExtraMessagingConnection, useConnectorPackages, useDeleteConnectorConnection, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, useExtraMessagingTest, useExtraMessagingMessages, useExtraMessagingNotify, useDeleteExtraMessagingConnection, useConnectorPackages, useDeleteConnectorConnection, useGoogleMeetWatch, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -131,6 +131,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'organizer_email', label: 'extint.organizer_email', type: 'text' },
     { key: 'timezone', label: 'extint.timezone', type: 'text' },
     { key: 'sync_attendance', label: 'extint.sync_attendance', type: 'bool' },
+    { key: 'watch_enabled', label: 'extint.watch_enabled', type: 'bool' },
+    { key: 'webhook_notification_url', label: 'extint.webhook_notification_url', type: 'text' },
     { key: 'import_window_days', label: 'extint.import_window_days', type: 'number' },
     { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
     { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
@@ -1302,6 +1304,7 @@ function GoogleMeetActivity() {
   const test = useGoogleMeetTest();
   const oauth = useGoogleMeetOauthStart();
   const sync = useGoogleMeetSync();
+  const watch = useGoogleMeetWatch();
   const imported = useGoogleMeetImported();
   const [reasonOpen, setReasonOpen] = useState(false);
   const [result, setResult] = useState<string>('');
@@ -1317,6 +1320,9 @@ function GoogleMeetActivity() {
         <button className="btn" data-testid="extint-google-meet-sync" disabled={sync.isPending}
           onClick={() => sync.mutate({ reason: 'Import/sync Google Meet links and attendance from settings.' },
             { onSuccess: (r) => setResult(`${t('extint.meet_imported')}: ${r.imported}/${r.scanned}`), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_sync')}</button>
+        <button className="btn" data-testid="extint-google-meet-watch" disabled={watch.isPending}
+          onClick={() => watch.mutate({ reason: 'Start/renew Google Meet Calendar Watch from settings.' },
+            { onSuccess: (r) => setResult(`${t('extint.meet_watch')}: ${r.channel_id}`), onError: (e) => setResult(errText(e, t)) })}>{t('extint.meet_watch')}</button>
         {result && <span className="text-sm" role="status">{result}</span>}
       </div>
       {(imported.data?.items.length ?? 0) > 0 && (

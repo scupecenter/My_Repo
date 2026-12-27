@@ -313,6 +313,39 @@ export class GoogleMeetWebhookController {
     @Query('state') state: string | undefined, @Query('redirect_uri') redirectUri: string | undefined) {
     return this.svc.googleMeetOauthCallback({ code, state, redirect_uri: redirectUri }, req.ip ?? null);
   }
+
+  /** Calendar Watch push notifications (public, channel-token verified). */
+  @Public()
+  @Post('push')
+  @HttpCode(200)
+  push(@Req() req: RawRequest,
+    @Headers('x-goog-channel-id') channelId: string | undefined,
+    @Headers('x-goog-resource-id') resourceId: string | undefined,
+    @Headers('x-goog-message-number') messageNumber: string | undefined,
+    @Headers('x-goog-resource-state') resourceState: string | undefined,
+    @Headers('x-goog-channel-token') channelToken: string | undefined) {
+    return this.svc.googleMeetPush({
+      'x-goog-channel-id': channelId, 'x-goog-resource-id': resourceId,
+      'x-goog-message-number': messageNumber, 'x-goog-resource-state': resourceState,
+      'x-goog-channel-token': channelToken,
+    }, req.ip ?? null);
+  }
+}
+
+/** Extra messaging inbound webhooks (package 51, public, signature verified). */
+@Controller('integrations/extra-messaging')
+export class ExtraMessagingWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post(':provider/webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest, @Param('provider') provider: string,
+    @Headers('x-signature') signature: string | undefined,
+    @Headers('x-webhook-token') token: string | undefined) {
+    return this.svc.extraMessagingWebhook(provider, signature ?? token, req.rawBody,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
 }
 
 /** Release management and the release hub (FT-43). */

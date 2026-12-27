@@ -4497,6 +4497,50 @@ paths:
       responses:
         '200': {description: Catalogue and mobile status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/extra-messaging/report:
+    get:
+      tags: [settings]
+      operationId: connectorReport
+      summary: Report Center rows for packages 2/3/4/51 (tab 2, automation outbox dead letters, no secrets)
+      responses:
+        '200': {description: Connector report rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/google-meet/watch:
+    post:
+      tags: [settings]
+      operationId: googleMeetWatch
+      summary: Start/renew Google Calendar Watch channel for Meet push notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}
+      responses:
+        '200': {description: Watch channel., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/google-meet/push:
+    post:
+      tags: [settings]
+      operationId: googleMeetPush
+      summary: Google Calendar push notification (channel-token verified, deduped on automation outbox)
+      responses:
+        '200': {description: Accepted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/extra-messaging/{provider}/webhook:
+    post:
+      tags: [settings]
+      operationId: extraMessagingWebhook
+      summary: Extra messaging inbound webhook (Discord/Mattermost/Rocket.Chat/Webex/Jitsi/Viber/Signal, signature verified)
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string, enum: [discord, mattermost, rocket_chat, webex, jitsi, viber, signal]}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Accepted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/integrations/external/teams/connection:
     delete:
       tags: [settings]

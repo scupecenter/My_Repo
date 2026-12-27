@@ -15,6 +15,7 @@ import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
+import { useConnectorReport } from '@/api/settings';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -39,6 +40,34 @@ export function reportCsv(run: ReportRun, lang: string, view: View = 'table'): s
     lines.push(run.columns.map((c, i) => csvCell(i === 0 ? `total ${(run.totals?.count ?? run.rows.length)}` : (run.totals?.sums?.[c.code] ?? ''))).join(','));
   }
   return `\uFEFF${stamp}${[head, ...lines].join('\n')}\n`;
+}
+
+
+/** Connector report (packages 2/3/4/51): Teams, Zoom, Google Meet and
+ *  extra messaging status + dead letters from the one automation outbox,
+ *  in Report Center. No secret material. */
+export function ConnectorReportPanel() {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const report = useConnectorReport();
+  if (!report.data?.rows.length) return null;
+  return (
+    <section className="card space-y-2 p-4 print:hidden" data-testid="rc-connector-report">
+      <h2 className="font-semibold">{t('extint.connector_report')}</h2>
+      <table className="w-full text-sm">
+        <tbody>
+          {report.data.rows.map((r) => (
+            <tr key={r.key} className="border-t border-line" data-testid={`rc-connector-${r.key}`}>
+              <td className="p-2">{ar ? r.label_ar : r.label_en}</td>
+              <td className="p-2">{r.enabled ? (ar ? 'مفعّل' : 'Enabled') : (ar ? 'معطّل' : 'Off')}</td>
+              <td className="p-2">{t('extint.connector_pending')}: {r.pending ?? 0}</td>
+              <td className="p-2">{t('extint.connector_dead_letters')}: {r.dead_letters}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 }
 
 /**
@@ -119,6 +148,7 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
+      <ConnectorReportPanel />
       <PmiReportingPanel />
       <ReportExternalSourcesPanel />
       {!!allItems.length && (

@@ -12,30 +12,43 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  */
 export type PaginationStyle =
   | 'nextLink' | 'next_page_token' | 'nextPageToken'
-  | 'before_cursor' | 'page' | 'offset' | 'link_header' | 'none';
+  | 'before_cursor' | 'page' | 'offset' | 'link_header' | 'webhook' | 'none';
+/** Unified catalogue tab 2 (messaging & meetings) of the 9-tab framework:
+ *  every package below lives in this one tab, OFF by default, ar/en. */
+export const CONNECTOR_CATALOG_TAB = {
+  tab: 2, key: 'messaging', labelEn: 'Messaging & meetings',
+  labelAr: 'المراسلة والاجتماعات', defaultEnabled: false,
+} as const;
 export interface ConnectorPackageEntry {
   key: string; packageNo: number; labelEn: string; labelAr: string;
   defaultEnabled: false; secretFields: string[]; nativeFeatures: string[];
   pagination: PaginationStyle; hosts: string[];
+  tab: 2; tabKey: 'messaging'; settingsKey: string; reportKey: string;
+  outbox: 'automation_event_outbox'; direction: 'two_way';
+  conflictPolicy: 'manual'; fieldMapping: true;
 }
 export const CONNECTOR_PACKAGES: ConnectorPackageEntry[] = [
   { key: 'teams', packageNo: 2, labelEn: 'Microsoft Teams', labelAr: 'مايكروسوفت تيمز', defaultEnabled: false,
     secretFields: ['webhook_url', 'security_token', 'client_secret'],
     nativeFeatures: ['channel_message', 'online_meeting', 'recording', 'transcript', 'attendance', 'subscriptions'],
     pagination: 'nextLink',
-    hosts: ['graph.microsoft.com', 'graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn', 'login.microsoftonline.com', 'login.microsoftonline.us', 'login.partner.microsoftonline.cn'] },
+    hosts: ['graph.microsoft.com', 'graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn', 'login.microsoftonline.com', 'login.microsoftonline.us', 'login.partner.microsoftonline.cn'],
+    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.teams', reportKey: 'connector_teams', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
   { key: 'zoom', packageNo: 3, labelEn: 'Zoom', labelAr: 'زووم', defaultEnabled: false,
     secretFields: ['client_secret', 'webhook_secret_token'],
     nativeFeatures: ['meeting_create', 'meeting_cancel', 'invites', 'recording', 'transcript', 'attendance', 'webhook'],
-    pagination: 'next_page_token', hosts: ['api.zoom.us', 'zoom.us'] },
+    pagination: 'next_page_token', hosts: ['api.zoom.us', 'zoom.us'],
+    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.zoom', reportKey: 'connector_zoom', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
   { key: 'google_meet', packageNo: 4, labelEn: 'Google Meet', labelAr: 'جوجل ميت', defaultEnabled: false,
     secretFields: ['client_secret', 'refresh_token'],
-    nativeFeatures: ['conference_create', 'conference_update', 'conference_cancel', 'import', 'attendance'],
-    pagination: 'nextPageToken', hosts: ['www.googleapis.com', 'oauth2.googleapis.com', 'meet.googleapis.com'] },
+    nativeFeatures: ['conference_create', 'conference_update', 'conference_cancel', 'import', 'attendance', 'watch', 'push'],
+    pagination: 'nextPageToken', hosts: ['www.googleapis.com', 'oauth2.googleapis.com', 'meet.googleapis.com'],
+    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.google_meet', reportKey: 'connector_google_meet', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
   { key: 'extra_messaging', packageNo: 51, labelEn: 'Extra messaging channels', labelAr: 'قنوات مراسلة إضافية', defaultEnabled: false,
     secretFields: ['bot_token', 'auth_token'],
     nativeFeatures: ['discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal'],
-    pagination: 'before_cursor', hosts: ['discord.com', 'webexapis.com', 'chatapi.viber.com'] },
+    pagination: 'before_cursor', hosts: ['discord.com', 'webexapis.com', 'chatapi.viber.com'],
+    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.extra_messaging', reportKey: 'connector_extra_messaging', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
 ];
 export const connectorPackage = (key: string): ConnectorPackageEntry | null =>
   CONNECTOR_PACKAGES.find((p) => p.key === key) ?? null;
@@ -54,17 +67,17 @@ export const EXTRA_MESSAGING_SPECS: Record<ExtraMessagingProvider, ExtraMessagin
   discord: { provider: 'discord', labelEn: 'Discord', labelAr: 'ديسكورد',
     configFields: ['channel_id'], secretFields: ['bot_token'], pagination: 'before_cursor', host: 'discord.com' },
   mattermost: { provider: 'mattermost', labelEn: 'Mattermost', labelAr: 'ماتيرموست',
-    configFields: ['server_url', 'channel_id'], secretFields: ['bot_token'], pagination: 'page', host: null },
+    configFields: ['server_url', 'channel_id'], secretFields: ['bot_token'], pagination: 'page', host: 'admin_server_url' },
   rocket_chat: { provider: 'rocket_chat', labelEn: 'Rocket.Chat', labelAr: 'روكيت تشات',
-    configFields: ['server_url', 'room_id', 'sender'], secretFields: ['auth_token'], pagination: 'offset', host: null },
+    configFields: ['server_url', 'room_id', 'sender'], secretFields: ['auth_token'], pagination: 'offset', host: 'admin_server_url' },
   webex: { provider: 'webex', labelEn: 'Webex', labelAr: 'ويبكس',
     configFields: ['room_id'], secretFields: ['bot_token'], pagination: 'link_header', host: 'webexapis.com' },
   jitsi: { provider: 'jitsi', labelEn: 'Jitsi Meet', labelAr: 'جيتسي ميت',
-    configFields: ['server_url', 'room_id'], secretFields: [], pagination: 'none', host: null },
+    configFields: ['server_url', 'room_id'], secretFields: [], pagination: 'webhook', host: 'admin_server_url' },
   viber: { provider: 'viber', labelEn: 'Viber', labelAr: 'فايبر',
-    configFields: ['channel', 'sender'], secretFields: ['auth_token'], pagination: 'none', host: 'chatapi.viber.com' },
+    configFields: ['channel', 'sender'], secretFields: ['auth_token'], pagination: 'offset', host: 'chatapi.viber.com' },
   signal: { provider: 'signal', labelEn: 'Signal', labelAr: 'سيجنال',
-    configFields: ['server_url', 'sender', 'channel'], secretFields: [], pagination: 'none', host: null },
+    configFields: ['server_url', 'sender', 'channel'], secretFields: [], pagination: 'offset', host: 'admin_server_url' },
 };
 export const extraMessagingSpec = (v: unknown): ExtraMessagingSpec | null =>
   typeof v === 'string' && v in EXTRA_MESSAGING_SPECS
@@ -170,7 +183,13 @@ export function extraMessagingListRequest(
     case 'webex': return { method: 'GET', headers: { ...json, Authorization: `Bearer ${str(env.bot_token)}` },
       url: cursor && /^https:\/\/webexapis\.com\//.test(cursor) ? cursor
         : `https://webexapis.com/v1/messages?roomId=${encodeURIComponent(str(config.room_id))}&max=100` };
-    default: return null;
+    case 'viber': return { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Viber-Auth-Token': str(env.auth_token) },
+      url: 'https://chatapi.viber.com/pa/get_online',
+      body: JSON.stringify({ ids: [str(config.channel)] }) };
+    case 'signal': return { method: 'GET', headers: json,
+      url: `${trimSlash(str(config.server_url))}/v1/groups/${encodeURIComponent(str(config.sender))}` };
+    case 'jitsi': return null; // inbound is the signed webhook door (pagination 'webhook')
   }
 }
 /** Items + next cursor of one inbound list page, per provider shape. The
@@ -205,9 +224,32 @@ export function extraMessagingPage(
     const next = m?.[1];
     return { items, next: next && /^https:\/\/webexapis\.com\//.test(next) ? next : null };
   }
+  if (provider === 'signal') {
+    const items = arr(body);
+    return { items, next: null };
+  }
+  if (provider === 'viber') {
+    return { items: arr(b.users), next: null };
+  }
+  if (provider === 'jitsi') {
+    const items = arr(b.events).length ? arr(b.events) : (Object.keys(b).length ? [b] : []);
+    const next = typeof b.next_cursor === 'string' && b.next_cursor ? b.next_cursor : null;
+    return { items, next };
+  }
   return { items: [], next: null };
 }
 
+/** Delivery log on the ONE automation_event_outbox: dedupe identity and the
+ *  pending/done/dead status derived from the shared retry/DLQ decision. */
+export const connectorDeliveryDedupe = (kind: string, event: string, id: string): string =>
+  `${kind}:${event}:${id}`.slice(0, 200);
+export function connectorDeliveryStatus(input: {
+  http: number | null; attempt: number; maxAttempts?: number; retryAfterSeconds?: number | null;
+}): 'done' | 'pending' | 'dead' {
+  if (input.http !== null && input.http >= 200 && input.http < 300) return 'done';
+  const d = retryDecision(input);
+  return d.action === 'retry' ? 'pending' : 'dead';
+}
 export const canonicalConfig = (v: unknown): string => canonical(v);
 const canonical = (v: unknown): string => {
   if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
@@ -368,6 +410,8 @@ export function connectorReportRows(
     last_test_ok: states[p.key]?.lastTestOk ?? null,
     dead_letters: states[p.key]?.deadLetters ?? 0,
     pagination: p.pagination, native_features: p.nativeFeatures.join(','),
+    tab: p.tab, tab_key: p.tabKey, settings_key: p.settingsKey,
+    report_key: p.reportKey, outbox: p.outbox,
   }));
 }
 /** Mobile surface: status only, ar/en labels, never a secret or proof. */
