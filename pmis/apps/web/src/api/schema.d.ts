@@ -3074,27 +3074,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/test-connection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test the schedule connection before activation (reason, audited)
-         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones. A success stores a server-only activation proof for 10 minutes; enabling schedule without such a fresh proof is refused. `reason` 3 to 1000 characters.
-         */
-        post: operations["scheduleTestConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/external/schedule/links": {
     "/settings/integrations/external/jira/sync-runs": {
         parameters: {
             query?: never;
@@ -3103,16 +3082,6 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The schedule links and runs
-         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
-         */
-        get: operations["listScheduleLinks"];
-        put?: never;
-        /**
-         * Link a local row to a schedule task (reason, audited)
-         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
-         */
-        post: operations["saveScheduleLink"];
          * The Jira sync runs and whether a tick is due
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
          */
@@ -3129,27 +3098,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/import-template": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The system-generated schedule import template
-         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns the `schedule-import` template (version 1) the import verifies: identity, the configured provider (`ms_project`/`p6`, null until configured) and project_key, the providers list, field structure and field map, modes `preview`/`apply` with confirmation required for apply, and an empty tasks list to fill.
-         */
-        get: operations["getScheduleImportTemplate"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/external/schedule/import": {
     "/settings/integrations/external/jira/test-connection": {
         parameters: {
             query?: never;
@@ -3160,10 +3108,6 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Import a provider schedule (reason, audited)
-         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
-         */
-        post: operations["importSchedule"];
          * Test the Jira connection before activation (reason, audited)
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, against the Jira project endpoint over pinned https with the public-address check. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested base_url, project_key and secret for 10 minutes and answers activation_proof_expires_at; enabling Jira without such a fresh proof is refused. Missing base_url, project_key or secret is 422. `reason` 3 to 1000 characters.
          */
@@ -3174,7 +3118,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/export": {
     "/settings/integrations/external/jira/connection": {
         parameters: {
             query?: never;
@@ -3184,12 +3127,6 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Export the linked schedule (reason, audited)
-         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
-         */
-        post: operations["exportSchedule"];
-        delete?: never;
         post?: never;
         /**
          * Delete the Jira connection and wipe its secret (reason, audited)
@@ -3201,7 +3138,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/import-file": {
     "/settings/integrations/external/jira/import-template": {
         parameters: {
             query?: never;
@@ -3209,12 +3145,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /**
-         * Import a native schedule file MPP/XER/XML (reason, audited)
-         */
-        post: operations["importScheduleFile"];
         /**
          * The system-generated Jira import template
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns template jira-import version 1 with the exact row structure and required/optional fields the import accepts.
@@ -3228,7 +3158,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/sync": {
     "/settings/integrations/external/jira/imports": {
         parameters: {
             query?: never;
@@ -3239,9 +3168,6 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Paginated inbound sync from the provider API, applied locally (reason, audited)
-         */
-        post: operations["syncSchedule"];
          * Import Jira links from the system template (reason, audited)
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Only template jira-import version 1 is accepted; a wrong identity or version is refused whole (422). Valid rows are imported through the link door; refused rows return with row number and reason, never a silent partial. `reason` 3 to 1000 characters.
          */
@@ -3252,7 +3178,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/links/{id}": {
     "/settings/integrations/external/jira/webhook-registrations": {
         parameters: {
             query?: never;
@@ -3260,13 +3185,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete one schedule link completely (reason, audited)
-         */
-        delete: operations["deleteScheduleLink"];
         /**
          * List dynamic webhooks registered at Jira (REST API v3)
          * @description System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Lists the app's dynamic webhook registrations at the configured Jira (GET /rest/api/3/webhook over pinned https); 502 when Jira refuses.
@@ -3284,7 +3202,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule": {
     "/settings/integrations/external/jira/webhook-registrations/{id}": {
         parameters: {
             query?: never;
@@ -3296,9 +3213,6 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete the schedule integration completely (reason, audited)
-         */
-        delete: operations["deleteSchedule"];
          * Delete one dynamic webhook registration at Jira (reason, audited)
          * @description System Admin (403 `action_forbidden` otherwise). Deletes the registration at Jira (DELETE /rest/api/3/webhook/{id}); a non-numeric id is 422 and a Jira refusal is 502. `reason` 3 to 1000 characters.
          */
@@ -3308,7 +3222,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/integrations/schedule/webhook": {
     "/integrations/jira/webhook": {
         parameters: {
             query?: never;
@@ -3319,9 +3232,6 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Inbound schedule webhook (HMAC-signed, deduped)
-         */
-        post: operations["scheduleWebhook"];
          * Native Jira webhook delivery (public, X-Hub-Signature verified)
          * @description Public. A Jira dynamic-webhook delivery (webhookEvent, issue, changelog, comment) signed with X-Hub-Signature sha256 HMAC over the raw body with the sealed webhook secret, and X-Atlassian-Webhook-Identifier. Refused 401 when Jira or config webhook_enabled is off, no webhook secret is stored, or the signature does not match; 422 when the payload carries no issue identity or belongs to another project. The issue type and status translate through issue_type_map/status_map into the policy-aware sync inbound door; replay of the same signed bytes is a duplicate, never applied twice. Events outside config webhook_events are acknowledged and ignored.
          */
@@ -54813,7 +54723,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    scheduleTestConnection: {
     "/sites/{id}/what-if/scenarios": {
         parameters: {
             query?: never;
@@ -54821,36 +54730,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    config?: {
-                        [key: string]: unknown;
-                    };
-                    secret?: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The test result (ok true or false with the reason). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-
-    exportSchedule: {
         /**
          * Saved What-If scenarios of a site
          * @description Saved What-If scenarios for the site with their adjustments and events (migration 9700).
@@ -54875,33 +54754,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Exported (or the payload for file download). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-            502: components["responses"]["InternalServerError"];
-        };
-    };
-
-    importScheduleFile: {
         /**
          * Compare a scenario against the current plan, stage by stage
          * @description Compares the saved scenario against the current plan stage by stage; insight adapters are fed server-side and raw inputs are never returned.
@@ -54922,37 +54774,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    format: "mpp" | "xml" | "xer";
-                    content_base64?: string;
-                    content?: string;
-                    mode?: "preview" | "apply";
-                    confirm?: boolean;
-                    file_ref?: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-
-    syncSchedule: {
         /**
          * One A/B comparison card for two saved scenarios (server deltas)
          * @description One A/B comparison card for two saved scenarios with server-computed finish-shift, moved and stale deltas.
@@ -54973,31 +54794,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-
-    deleteScheduleLink: {
         get?: never;
         put?: never;
         /**
@@ -55018,31 +54814,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-
-    deleteSchedule: {
         get?: never;
         put?: never;
         /**
@@ -55063,30 +54834,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-
-    scheduleWebhook: {
         get?: never;
         put?: never;
         /**
@@ -55107,29 +54854,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-
-    getScheduleImportTemplate: {
         get?: never;
         put?: never;
         /**
@@ -55150,130 +54874,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
-        responses: {
-            /** @description The schedule import template. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-
-    importSchedule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    tasks: {
-                        [key: string]: unknown;
-                    }[];
-                    file_ref?: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Imported. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-
-    listScheduleLinks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The schedule links and runs. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-
-    saveScheduleLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    entity_type: "task" | "site";
-                    local_id: string;
-                    external_id: string;
-                    wbs?: string;
-                    /** @enum {string} */
-                    direction?: "two_way" | "inbound" | "outbound";
-                    predecessors?: string[];
-                    /** Format: date */
-                    planned_start?: string;
-                    /** Format: date */
-                    planned_finish?: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-
         /**
          * What-If completion settings
          * @description The What-If completion settings, off by default.
@@ -55285,6 +54885,187 @@ export interface paths {
          */
         put: operations["save_what_if_completion_settings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the schedule connection before activation (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones. A success stores a server-only activation proof for 10 minutes; enabling schedule without such a fresh proof is refused. `reason` 3 to 1000 characters.
+         */
+        post: operations["scheduleTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The schedule links and runs
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+         */
+        get: operations["listScheduleLinks"];
+        put?: never;
+        /**
+         * Link a local row to a schedule task (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+         */
+        post: operations["saveScheduleLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The system-generated schedule import template
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns the `schedule-import` template (version 1) the import verifies: identity, the configured provider (`ms_project`/`p6`, null until configured) and project_key, the providers list, field structure and field map, modes `preview`/`apply` with confirmation required for apply, and an empty tasks list to fill.
+         */
+        get: operations["getScheduleImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a provider schedule (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
+         */
+        post: operations["importSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the linked schedule (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
+         */
+        post: operations["exportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/import-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a native schedule file MPP/XER/XML (reason, audited)
+         */
+        post: operations["importScheduleFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Paginated inbound sync from the provider API, applied locally (reason, audited)
+         */
+        post: operations["syncSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/schedule/links/{id}
+    "/settings/integrations/external/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the schedule integration completely (reason, audited)
+         */
+        delete: operations["deleteSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/schedule/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inbound schedule webhook (HMAC-signed, deduped)
+         */
+        post: operations["scheduleWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -181095,6 +180876,353 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    scheduleTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok true or false with the reason). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Exported (or the payload for file download). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["InternalServerError"];
+        };
+    };
+    importScheduleFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    format: "mpp" | "xml" | "xer";
+                    content_base64?: string;
+                    content?: string;
+                    mode?: "preview" | "apply";
+                    confirm?: boolean;
+                    file_ref?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteScheduleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    scheduleWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getScheduleImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule import template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    importSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tasks: {
+                        [key: string]: unknown;
+                    }[];
+                    file_ref?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScheduleLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The schedule links and runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveScheduleLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    entity_type: "task" | "site";
+                    local_id: string;
+                    external_id: string;
+                    wbs?: string;
+                    /** @enum {string} */
+                    direction?: "two_way" | "inbound" | "outbound";
+                    predecessors?: string[];
+                    /** Format: date */
+                    planned_start?: string;
+                    /** Format: date */
+                    planned_finish?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

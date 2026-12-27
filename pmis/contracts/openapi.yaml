@@ -4,8 +4,8 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9622 (2026-12-11): Project schedule sync as an external integration kind (migration 9622, mirror db/sql/9622_external_integrations_schedule.sql). Additive, off by default. Settings > Security > Integrations: kind schedule joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config schedule_provider ms_project/p6, project_key, base_url, file_format, direction, sync_interval_minutes, evm_in_export; secret provider API token stored encrypted, never returned). POST /settings/integrations/external/schedule/links, GET .../links, GET .../import-template (the system-generated schedule-import template: identity, structure and field map), POST .../import (upserts links, writes linked tasks' planned dates only, never actuals), POST .../export (posts to the provider API when configured, else returns the payload for file download; payload carries pmo_evm_status per linked site unless evm_in_export is off, item 83). Tables schedule_links, schedule_runs; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
+    - 0.15.9622 (2026-12-11): Project schedule sync as an external integration kind (migration 9622, mirror db/sql/9622_external_integrations_schedule.sql). Additive, off by default. Settings > Security > Integrations: kind schedule joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config schedule_provider ms_project/p6, project_key, base_url, file_format, direction, sync_interval_minutes, evm_in_export; secret provider API token stored encrypted, never returned). POST /settings/integrations/external/schedule/links, GET .../links, GET .../import-template (the system-generated schedule-import template: identity, structure and field map), POST .../import (upserts links, writes linked tasks' planned dates only, never actuals), POST .../export (posts to the provider API when configured, else returns the payload for file download; payload carries pmo_evm_status per linked site unless evm_in_export is off, item 83). Tables schedule_links, schedule_runs; guarded triggers, RLS definer-only, data-reset KEEP.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
     - 0.15.999686 (2026-12-25, migration 999686, mirror `db/sql/999686_public_share_links.sql`): public share links on the one dashboard_share_links engine (Master item 179). Public is OFF by default (share_links.public_enabled=false, allowed_targets=[dashboard], kill switch); target_kind dashboard/report/report_pack/board_pack, stored scrubbed read-only snapshot, 256-bit token stored as SHA-256 hash only, mandatory expiry (max_ttl_days default 30), passcode for sensitive targets, max_views, per-IP/token rate limit, FORCE RLS, revoke on project close/report deletion/creator withdrawal, expiry warning + stop on the hourly tick, immutable audit + Outbox. New paths: GET/PUT /dashboard/share-links/settings, POST /dashboard/share-links/kill-switch, GET/POST /public/share/{token} (noindex/nofollow, strict CSP/X-Frame-Options; 410 expired/revoked, 403 kill switch, 404 guessed/swapped target, 429 rate limit). Contacts/prices are dropped from snapshots unless an admin and the link both allow them. Additive.
@@ -4170,13 +4170,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/test-connection:
-    post:
-      tags: [settings]
-      operationId: scheduleTestConnection
-      summary: Test the schedule connection before activation (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones: with a provider API base_url one pinned-https GET of test_path (default /) with the sealed secret as bearer, redirects never followed; without one, the file-mode connection (provider, project, format and secret present and consistent). The secret is never returned; a provider failure answers 200 with ok false and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested provider, project, format, API address and secret for 10 minutes and answers activation_proof_expires_at; enabling schedule without such a fresh proof is refused. Missing provider, project key or secret is 422. `reason` 3 to 1000 characters.
   /settings/integrations/external/jira/sync-runs:
     post:
       tags: [settings]
@@ -4192,13 +4185,10 @@ paths:
               type: object
               required: [reason]
               properties:
-                config: {type: object, additionalProperties: true}
-                secret: {type: string, minLength: 1, maxLength: 4000}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
         '200':
-          description: The test result (ok true or false with the reason).
           description: Synced.
           content:
             application/json:
@@ -4206,13 +4196,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/links:
-    post:
-      tags: [settings]
-      operationId: saveScheduleLink
-      summary: Link a local row to a schedule task (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
     get:
       tags: [settings]
       operationId: listJiraSyncRuns
@@ -4240,16 +4223,6 @@ paths:
           application/json:
             schema:
               type: object
-              required: [entity_type, local_id, external_id, reason]
-              properties:
-                entity_type: {type: string, enum: [task, site]}
-                local_id: {type: string, minLength: 1, maxLength: 200}
-                external_id: {type: string, minLength: 1, maxLength: 512}
-                wbs: {type: string, maxLength: 100}
-                direction: {type: string, enum: [two_way, inbound, outbound]}
-                predecessors: {type: array, items: {type: string}, maxItems: 200}
-                planned_start: {type: string, format: date}
-                planned_finish: {type: string, format: date}
               required: [reason]
               properties:
                 config: {type: object, additionalProperties: true}
@@ -4258,27 +4231,12 @@ paths:
               additionalProperties: false
       responses:
         '200':
-          description: Saved.
           description: The test result (ok true or false with the reason).
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    get:
-      tags: [settings]
-      operationId: listScheduleLinks
-      summary: The schedule links and runs
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated with limit/offset; response carries total, runs_total and next_offset.
-      parameters:
-        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
-        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
-      responses:
-        '200':
-          description: The schedule links and runs.
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/jira/connection:
     delete:
@@ -4297,16 +4255,6 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/integrations/external/schedule/import-template:
-    get:
-      tags: [settings]
-      operationId: getScheduleImportTemplate
-      summary: The system-generated schedule import template
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns the `schedule-import` template (version 1) the import verifies: identity, the configured provider (`ms_project`/`p6`, null until configured) and project_key, the providers list, field structure and field map, modes `preview`/`apply` with confirmation required for apply, and an empty tasks list to fill.
-      responses:
-        '200':
-          description: The schedule import template.
         '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/jira/import-template:
     get:
@@ -4323,13 +4271,6 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/integrations/external/schedule/import:
-    post:
-      tags: [settings]
-      operationId: importSchedule
-      summary: Import a provider schedule (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
   /settings/integrations/external/jira/imports:
     post:
       tags: [settings]
@@ -4343,10 +4284,6 @@ paths:
           application/json:
             schema:
               type: object
-              required: [tasks, reason]
-              properties:
-                tasks: {type: array, items: {type: object, additionalProperties: true}, maxItems: 5000}
-                file_ref: {type: string, maxLength: 1000}
               required: [template, version, rows, reason]
               properties:
                 template: {type: string, enum: [jira-import]}
@@ -4356,7 +4293,6 @@ paths:
               additionalProperties: false
       responses:
         '200':
-          description: Imported.
           description: Imported and rejected counts with per-row errors.
           content:
             application/json:
@@ -4364,26 +4300,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/export:
-    post:
-      tags: [settings]
-      operationId: exportSchedule
-      summary: Export the linked schedule (reason, audited)
-      description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: Exported (or the payload for file download).
   /settings/integrations/external/jira/webhook-registrations:
     get:
       tags: [settings]
@@ -4400,42 +4316,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/InternalServerError'}
-  /settings/integrations/external/schedule/import-file:
-    post:
-      tags: [settings]
-      operationId: importScheduleFile
-      summary: Import a native schedule file MPP/XER/XML (reason, audited)
-      description: |
-        0.15.9622. System Admin. Parses the native provider format (Primavera P6 XER or P6 XML, Microsoft Project XML, binary MPP14 record tables), applies the configured custom field map and conflict policy, then the same preview/confirm/apply path as the JSON import. MPP12 and older are refused by name (422), nothing applied. Binary MPP14 export patches the admin template in config.mpp_template_base64 and returns file.content_base64; without a template it is refused by name, XML is never labelled as MPP.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [format, reason]
-              properties:
-                format: {type: string, enum: [mpp, xml, xer]}
-                content_base64: {type: string}
-                content: {type: string}
-                mode: {type: string, enum: [preview, apply]}
-                confirm: {type: boolean}
-                file_ref: {type: string, maxLength: 1000}
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200': {description: Imported or previewed., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/sync:
-    post:
-      tags: [settings]
-      operationId: syncSchedule
-      summary: Paginated inbound sync from the provider API, applied locally (reason, audited)
-      description: |
-        0.15.9622. System Admin. Pulls the provider native activity/task list page by page (pinned https, retry with backoff, dead-letter run on failure) and applies it locally through the import path. The scheduled schedule_sync job runs the same pass on the configured interval.
     post:
       tags: [settings]
       operationId: createJiraWebhookRegistration
@@ -4453,63 +4333,6 @@ paths:
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
-        '200': {description: Synced., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/schedule/links/{id}:
-    delete:
-      tags: [settings]
-      operationId: deleteScheduleLink
-      summary: Delete one schedule link completely (reason, audited)
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /settings/integrations/external/schedule:
-    delete:
-      tags: [settings]
-      operationId: deleteSchedule
-      summary: Delete the schedule integration completely (reason, audited)
-      description: |
-        0.15.9622. System Admin. Disables the kind, clears the sealed secret and config, and removes every link and run row.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /integrations/schedule/webhook:
-    post:
-      tags: [settings]
-      operationId: scheduleWebhook
-      summary: Inbound schedule webhook (HMAC-signed, deduped)
-      description: |
-        0.15.9622. Public; X-Signature sha256=HMAC-SHA256 of the raw body with the sealed webhook secret, X-Delivery-Id dedupes. Applies tasks locally; delete propagation only when enabled in Settings.
-      parameters:
-        - {name: x-signature, in: header, required: true, schema: {type: string}}
-        - {name: x-delivery-id, in: header, required: false, schema: {type: string}}
         '201':
           description: Registered at Jira.
           content:
@@ -4553,8 +4376,6 @@ paths:
           application/json:
             schema: {type: object, additionalProperties: true}
       responses:
-        '200': {description: Applied or duplicate., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '200':
           description: Applied, duplicate, conflict or ignored per the conflict policy.
           content:
@@ -74444,6 +74265,267 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /settings/integrations/external/schedule/test-connection:
+    post:
+      tags: [settings]
+      operationId: scheduleTestConnection
+      summary: Test the schedule connection before activation (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones: with a provider API base_url one pinned-https GET of test_path (default /) with the sealed secret as bearer, redirects never followed; without one, the file-mode connection (provider, project, format and secret present and consistent). The secret is never returned; a provider failure answers 200 with ok false and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested provider, project, format, API address and secret for 10 minutes and answers activation_proof_expires_at; enabling schedule without such a fresh proof is refused. Missing provider, project key or secret is 422. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, minLength: 1, maxLength: 4000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok true or false with the reason).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/links:
+    post:
+      tags: [settings]
+      operationId: saveScheduleLink
+      summary: Link a local row to a schedule task (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). The local row must exist (task -> task_instances, site -> sites); 404 `not_found` otherwise. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, external_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, site]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                external_id: {type: string, minLength: 1, maxLength: 512}
+                wbs: {type: string, maxLength: 100}
+                direction: {type: string, enum: [two_way, inbound, outbound]}
+                predecessors: {type: array, items: {type: string}, maxItems: 200}
+                planned_start: {type: string, format: date}
+                planned_finish: {type: string, format: date}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listScheduleLinks
+      summary: The schedule links and runs
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated with limit/offset; response carries total, runs_total and next_offset.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The schedule links and runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/schedule/import-template:
+    get:
+      tags: [settings]
+      operationId: getScheduleImportTemplate
+      summary: The system-generated schedule import template
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Returns the `schedule-import` template (version 1) the import verifies: identity, the configured provider (`ms_project`/`p6`, null until configured) and project_key, the providers list, field structure and field map, modes `preview`/`apply` with confirmation required for apply, and an empty tasks list to fill.
+      responses:
+        '200':
+          description: The schedule import template.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/schedule/import:
+    post:
+      tags: [settings]
+      operationId: importSchedule
+      summary: Import a provider schedule (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). Links are upserted and the linked tasks' planned dates are written; actuals are never written. One bad task is counted as an error and never aborts the run. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tasks, reason]
+              properties:
+                tasks: {type: array, items: {type: object, additionalProperties: true}, maxItems: 5000}
+                file_ref: {type: string, maxLength: 1000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Imported.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/export:
+    post:
+      tags: [settings]
+      operationId: exportSchedule
+      summary: Export the linked schedule (reason, audited)
+      description: |
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). Posts the payload to the configured provider API when one is set, otherwise returns the payload for file download. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Exported (or the payload for file download).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '502': {$ref: '#/components/responses/InternalServerError'}
+  /settings/integrations/external/schedule/import-file:
+    post:
+      tags: [settings]
+      operationId: importScheduleFile
+      summary: Import a native schedule file MPP/XER/XML (reason, audited)
+      description: |
+        0.15.9622. System Admin. Parses the native provider format (Primavera P6 XER or P6 XML, Microsoft Project XML, binary MPP14 record tables), applies the configured custom field map and conflict policy, then the same preview/confirm/apply path as the JSON import. MPP12 and older are refused by name (422), nothing applied. Binary MPP14 export patches the admin template in config.mpp_template_base64 and returns file.content_base64; without a template it is refused by name, XML is never labelled as MPP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, reason]
+              properties:
+                format: {type: string, enum: [mpp, xml, xer]}
+                content_base64: {type: string}
+                content: {type: string}
+                mode: {type: string, enum: [preview, apply]}
+                confirm: {type: boolean}
+                file_ref: {type: string, maxLength: 1000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Imported or previewed., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/sync:
+    post:
+      tags: [settings]
+      operationId: syncSchedule
+      summary: Paginated inbound sync from the provider API, applied locally (reason, audited)
+      description: |
+        0.15.9622. System Admin. Pulls the provider native activity/task list page by page (pinned https, retry with backoff, dead-letter run on failure) and applies it locally through the import path. The scheduled schedule_sync job runs the same pass on the configured interval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Synced., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/links/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteScheduleLink
+      summary: Delete one schedule link completely (reason, audited)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/schedule:
+    delete:
+      tags: [settings]
+      operationId: deleteSchedule
+      summary: Delete the schedule integration completely (reason, audited)
+      description: |
+        0.15.9622. System Admin. Disables the kind, clears the sealed secret and config, and removes every link and run row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/schedule/webhook:
+    post:
+      tags: [settings]
+      operationId: scheduleWebhook
+      summary: Inbound schedule webhook (HMAC-signed, deduped)
+      description: |
+        0.15.9622. Public; X-Signature sha256=HMAC-SHA256 of the raw body with the sealed webhook secret, X-Delivery-Id dedupes. Applies tasks locally; delete propagation only when enabled in Settings.
+      parameters:
+        - {name: x-signature, in: header, required: true, schema: {type: string}}
+        - {name: x-delivery-id, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Applied or duplicate., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     cookieAuth:
