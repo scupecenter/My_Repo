@@ -33,6 +33,10 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  tab?: string;
+  label_en?: string;
+  label_ar?: string;
+  default_enabled?: boolean;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -217,14 +221,14 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     expiry_fields: [], smoke_checks: ['settings_complete'],
   }),
   T({
-    key: 'smtp', provider: 'smtp-email', display_name: 'Email sending (SMTP / API)', auth_type: 'api_key',
+    key: 'smtp', provider: 'smtp-email', display_name: 'Email sending (SMTP / API)', auth_type: 'api_key', tab: 'mail', label_en: 'Email sending (SMTP / API)', label_ar: 'إرسال البريد', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: {},
     required_config: ['from_address'], secret_fields: ['api_key_or_password'], scopes: [], webhook_events: [],
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
-    key: 'mail_graph_ews_imap', provider: 'mail_graph', display_name: 'Microsoft Graph / EWS / IMAP mail', auth_type: 'oauth2',
+    key: 'mail_graph_ews_imap', provider: 'mail_graph', display_name: 'Microsoft Graph / EWS / IMAP mail', auth_type: 'oauth2', tab: 'mail', label_en: 'Microsoft Graph / EWS / IMAP mail', label_ar: 'بريد جراف وإكستشينج وIMAP', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { cloud: 'global', direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15 },
     required_config: ['tenant_id', 'client_id'], secret_fields: ['refresh_token'],
@@ -236,7 +240,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
-    key: 'gmail', provider: 'gmail', display_name: 'Gmail API', auth_type: 'oauth2',
+    key: 'gmail', provider: 'gmail', display_name: 'Gmail API', auth_type: 'oauth2', tab: 'mail', label_en: 'Gmail API', label_ar: 'جيميل', default_enabled: false,
     deployment_modes: ['cloud'],
     config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, label_id: 'INBOX' },
     required_config: ['client_id'], secret_fields: ['client_secret', 'refresh_token'],
