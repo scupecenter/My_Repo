@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createDecipheriv, createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Packages 29/44/56 (carrier #4463): OSS/NMS + Telemetry, SNMP/Syslog
@@ -74,11 +74,11 @@ export function clearOnRestore(a: OmAlarmEnvelope): boolean {
 export interface BatchResult { alarms: OmAlarmEnvelope[]; rejected: { row: number; error: string }[] }
 
 /** JSON endpoint/parser: a batch of native alarm objects, foreign rows refused. */
-export function parseJsonAlarms(rows: unknown, regionId: number): BatchResult {
+export function parseJsonAlarms(rows: unknown, regionId: number, mapping?: FieldMapping | null): BatchResult {
   const list = Array.isArray(rows) ? rows : [rows];
   const alarms: OmAlarmEnvelope[] = []; const rejected: BatchResult["rejected"] = [];
   list.slice(0, 1000).forEach((r, i) => {
-    const o = (r ?? {}) as Record<string, unknown>;
+    const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
     if (o["@type"] === "Alarm" || o.alarmedObject) { alarms.push(parseTmf642Alarm(o, regionId)); return; }
     const ref = text(o.source_ref, 200); const started = iso(o.started_at);
     if (!ref || !started || (o.severity !== undefined && !SEVERITIES.includes(String(o.severity)))) {
@@ -95,7 +95,7 @@ export function parseJsonAlarms(rows: unknown, regionId: number): BatchResult {
 }
 
 /** CSV endpoint/parser: header row, quoted cells, same envelope and refusals. */
-export function parseCsvAlarms(csv: string, regionId: number): BatchResult {
+export function parseCsvAlarms(csv: string, regionId: number, mapping?: FieldMapping | null): BatchResult {
   const lines = csv.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { alarms: [], rejected: [{ row: 1, error: "header plus at least one row required" }] };
   const head = splitCsv(lines[0] ?? "");
@@ -104,7 +104,7 @@ export function parseCsvAlarms(csv: string, regionId: number): BatchResult {
     return Object.fromEntries(head.map((h, i) => [h.trim(), cells[i]?.trim()]));
   });
   const shaped = rows.map((r) => ({ ...r, planned: r.planned === "true" }));
-  return parseJsonAlarms(shaped, regionId);
+  return parseJsonAlarms(shaped, regionId, mapping);
 }
 
 function splitCsv(line: string): string[] {
@@ -234,4 +234,339 @@ export function configFingerprint(config: Record<string, unknown>): string {
 /** Retry/backoff schedule shared by the bridge doors (seconds, capped). */
 export function backoffSeconds(attempt: number): number {
   return Math.min(3600, 5 * 2 ** Math.max(0, attempt - 1));
+}
+
+
+/* ---- Repair (packages 29/44/56): field mapping, telemetry, SNMP wire,
+ * MQTT consumer framing and delivery verdicts. Pure layer, unit-tested. ---- */
+
+/** Field Mapping (Settings `field_mapping`): source path -> envelope field,
+ * plus optional severity value translation. Applied before validation, so a
+ * vendor payload shape never needs code: the admin maps it on the screen. */
+export interface FieldMapping {
+  fields?: Record<string, string>;
+  severity_values?: Record<string, string>;
+}
+const MAPPABLE = ["source_ref", "site_code", "severity", "alarm_code", "started_at",
+  "restored_at", "planned", "metric_code", "value", "unit", "recorded_at", "dedupe_key"];
+function pathGet(o: Record<string, unknown>, path: string): unknown {
+  let cur: unknown = o;
+  for (const part of path.split(".")) {
+    if (!cur || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+export function applyFieldMapping(
+  row: Record<string, unknown>, mapping?: FieldMapping | null,
+): Record<string, unknown> {
+  if (!mapping?.fields && !mapping?.severity_values) return row;
+  const out: Record<string, unknown> = { ...row };
+  for (const [target, source] of Object.entries(mapping.fields ?? {})) {
+    if (!MAPPABLE.includes(target) || typeof source !== "string" || !source) continue;
+    const v = pathGet(row, source);
+    if (v !== undefined) out[target] = v;
+  }
+  const sev = typeof out.severity === "string" ? out.severity : null;
+  if (sev && mapping.severity_values?.[sev]) out.severity = mapping.severity_values[sev];
+  else if (sev && mapping.severity_values?.[sev.toLowerCase()]) {
+    out.severity = mapping.severity_values[sev.toLowerCase()];
+  }
+  return out;
+}
+
+export interface TelemetryReading {
+  region_id: number; dedupe_key: string; metric_code: string; value: number;
+  unit: string; source_type: "telemetry" | "oss" | "nms";
+  site_id: string | null; asset_id: string | null; recorded_at: string;
+}
+/** Telemetry ingest (package 29): catalog metrics only, field-mapped,
+ * dedupe derived from source+metric+instant when the vendor sends none. */
+export function parseTelemetryReadings(
+  rows: unknown, regionId: number, mapping?: FieldMapping | null,
+): { readings: TelemetryReading[]; rejected: { row: number; error: string }[] } {
+  const list = Array.isArray(rows) ? rows : [rows];
+  const readings: TelemetryReading[] = []; const rejected: { row: number; error: string }[] = [];
+  list.slice(0, 1000).forEach((r, i) => {
+    const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
+    const metric = OM_METRICS_CATALOG.find((m) => m.code === o.metric_code);
+    const value = typeof o.value === "number" ? o.value : Number(o.value);
+    const at = iso(o.recorded_at) ?? iso(o.started_at);
+    if (!metric || !Number.isFinite(value) || !at) {
+      rejected.push({ row: i + 1, error: "catalog metric_code, numeric value and ISO recorded_at are required" });
+      return;
+    }
+    const sourceRef = text(o.source_ref, 120) ?? text(o.site_code, 60) ?? "telemetry";
+    readings.push({
+      region_id: regionId,
+      dedupe_key: (text(o.dedupe_key, 300) ?? `telemetry:${sourceRef}:${metric.code}:${at}`).slice(0, 300),
+      metric_code: metric.code, value,
+      unit: text(o.unit, 20) ?? metric.unit,
+      source_type: o.source_type === "oss" || o.source_type === "nms" ? o.source_type : "telemetry",
+      site_id: text(o.site_id, 60), asset_id: text(o.asset_id, 60), recorded_at: at,
+    });
+  });
+  return { readings, rejected };
+}
+
+/** Delivery / dead-letter verdict for the bridge + consumer ledger. */
+export function deliveryVerdict(
+  attempts: number, maxAttempts: number,
+): { state: "retry" | "dead"; backoffSeconds: number } {
+  const max = Math.min(20, Math.max(1, Math.floor(maxAttempts) || 5));
+  return attempts >= max
+    ? { state: "dead", backoffSeconds: 0 }
+    : { state: "retry", backoffSeconds: backoffSeconds(attempts) };
+}
+
+/* ---- SNMP wire (BER): v1/v2c trap + GET response, v3 USM auth/priv ---- */
+function berLen(n: number): Buffer {
+  if (n < 128) return Buffer.from([n]);
+  const bytes: number[] = [];
+  let v = n;
+  while (v > 0) { bytes.unshift(v & 0xff); v >>= 8; }
+  return Buffer.from([0x80 | bytes.length, ...bytes]);
+}
+function berTlv(tag: number, body: Buffer): Buffer {
+  return Buffer.concat([Buffer.from([tag]), berLen(body.length), body]);
+}
+function berInt(n: number): Buffer {
+  const bytes: number[] = [];
+  let v = n;
+  do { bytes.unshift(v & 0xff); v >>= 8; } while (v > 0);
+  if ((bytes[0] ?? 0) & 0x80) bytes.unshift(0);
+  return berTlv(0x02, Buffer.from(bytes));
+}
+function berOid(oid: string): Buffer {
+  const parts = oid.split(".").map(Number);
+  const out: number[] = [(parts[0] ?? 0) * 40 + (parts[1] ?? 0)];
+  for (const part of parts.slice(2)) {
+    const enc: number[] = [part & 0x7f];
+    let v = part >> 7;
+    while (v > 0) { enc.unshift((v & 0x7f) | 0x80); v >>= 7; }
+    out.push(...enc);
+  }
+  return berTlv(0x06, Buffer.from(out));
+}
+interface BerNode { tag: number; body: Buffer; children: BerNode[]; raw: Buffer }
+function berParse(buf: Buffer, offset = 0): { node: BerNode; next: number } {
+  const tag = buf[offset] ?? 0;
+  let lenByte = buf[offset + 1] ?? 0;
+  let pos = offset + 2;
+  let len = lenByte;
+  if (lenByte & 0x80) {
+    const n = lenByte & 0x7f;
+    len = 0;
+    for (let i = 0; i < n; i++) len = len * 256 + (buf[pos++] ?? 0);
+  }
+  const body = buf.subarray(pos, pos + len);
+  const children: BerNode[] = [];
+  if (tag === 0x30 || tag === 0xa0 || tag === 0xa1 || tag === 0xa2 || tag === 0xa4 || tag === 0xa7) {
+    let p = 0;
+    while (p < body.length) {
+      const r = berParse(body, p);
+      children.push(r.node);
+      p = r.next;
+    }
+  }
+  return { node: { tag, body, children, raw: buf.subarray(offset, pos + len) }, next: pos + len };
+}
+function berIntVal(node: BerNode): number {
+  let v = 0;
+  for (const b of node.body) v = v * 256 + b;
+  return v;
+}
+function berOidVal(node: BerNode): string {
+  const first = node.body[0] ?? 0;
+  const parts = [Math.floor(first / 40), first % 40];
+  let v = 0;
+  for (const b of node.body.subarray(1)) {
+    v = v * 128 + (b & 0x7f);
+    if (!(b & 0x80)) { parts.push(v); v = 0; }
+  }
+  return parts.join(".");
+}
+function berValue(node: BerNode): string {
+  if (node.tag === 0x02 || node.tag === 0x41 || node.tag === 0x42 || node.tag === 0x43) {
+    return String(berIntVal(node));
+  }
+  if (node.tag === 0x06) return berOidVal(node);
+  if (node.tag === 0x40) return [...node.body].join(".");
+  return node.body.toString("utf8");
+}
+function varbindsOf(pdu: BerNode): { oid: string; value: string }[] {
+  const list = pdu.children[pdu.children.length - 1];
+  if (!list) return [];
+  return list.children.map((vb) => ({
+    oid: vb.children[0] ? berOidVal(vb.children[0]) : "",
+    value: vb.children[1] ? berValue(vb.children[1]) : "",
+  })).filter((v) => v.oid);
+}
+
+/** SNMP v2c GET request (polling) for one OID. */
+export function snmpGetPacket(community: string, oid: string, requestId: number): Buffer {
+  const varbind = berTlv(0x30, Buffer.concat([berOid(oid), Buffer.from([0x05, 0x00])]));
+  const pdu = berTlv(0xa0, Buffer.concat([
+    berInt(requestId), berInt(0), berInt(0), berTlv(0x30, varbind),
+  ]));
+  return berTlv(0x30, Buffer.concat([berInt(1), berTlv(0x04, Buffer.from(community)), pdu]));
+}
+
+export interface SnmpDecoded {
+  version: number; community: string | null; user: string | null;
+  pduType: number; varbinds: { oid: string; value: string }[];
+  enterprise: string; genericTrap: number; specificTrap: number; agentAddress: string;
+}
+export interface SnmpV3Creds {
+  user: string; authProtocol?: "md5" | "sha1" | "sha256";
+  authKey?: string; privProtocol?: "aes128" | "des"; privKey?: string;
+}
+function usmPasswordToKey(password: string, protocol: string): Buffer {
+  const hash = protocol === "md5" ? "md5" : protocol === "sha256" ? "sha256" : "sha1";
+  const pw = Buffer.from(password, "utf8");
+  const buf = Buffer.alloc(1024 * 1024);
+  for (let i = 0; i < buf.length; i++) buf[i] = pw[i % pw.length] ?? 0;
+  return createHash(hash).update(buf).digest();
+}
+function usmLocalize(password: string, engineId: Buffer, protocol: string): Buffer {
+  const hash = protocol === "md5" ? "md5" : protocol === "sha256" ? "sha256" : "sha1";
+  const ku = usmPasswordToKey(password, protocol);
+  return createHash(hash).update(Buffer.concat([ku, engineId, ku])).digest();
+}
+/** Decode one SNMP message: v1/v2c trap/response, v3 USM (auth verified,
+ * AES-128/DES priv decrypted with the sealed keys). Throws on a bad
+ * community/user/auth so the listener drops forged traps. */
+export function decodeSnmpMessage(
+  buf: Buffer, opts: { community?: string; v3?: SnmpV3Creds | null } = {},
+): SnmpDecoded {
+  const { node: msg } = berParse(buf);
+  if (msg.tag !== 0x30 || msg.children.length < 3) throw new Error("not an SNMP message");
+  const version = berIntVal(msg.children[0] as BerNode);
+  if (version === 0 || version === 1) {
+    const community = (msg.children[1] as BerNode).body.toString("utf8");
+    if (opts.community && community !== opts.community) throw new Error("SNMP community refused");
+    const pdu = msg.children[2] as BerNode;
+    if (pdu.tag === 0xa4) { // v1 trap
+      return {
+        version, community, user: null, pduType: pdu.tag, varbinds: varbindsOf(pdu),
+        enterprise: pdu.children[0] ? berOidVal(pdu.children[0]) : "",
+        agentAddress: pdu.children[1] ? berValue(pdu.children[1]) : "",
+        genericTrap: pdu.children[2] ? berIntVal(pdu.children[2]) : 6,
+        specificTrap: pdu.children[3] ? berIntVal(pdu.children[3]) : 0,
+      };
+    }
+    const vbs = varbindsOf(pdu);
+    const trapOid = vbs.find((v) => v.oid === "1.3.6.1.6.3.1.1.4.1.0")?.value ?? "";
+    return {
+      version, community, user: null, pduType: pdu.tag, varbinds: vbs,
+      enterprise: trapOid, genericTrap: trapOid ? 6 : 0, specificTrap: 0, agentAddress: "",
+    };
+  }
+  if (version !== 3) throw new Error(`unsupported SNMP version ${version}`);
+  // v3: headerData SEQ, securityParameters OCTET STRING (USM SEQ), scopedPDU/encrypted
+  const secParams = berParse((msg.children[2] as BerNode).body).node;
+  const engineId = (secParams.children[0] as BerNode).body;
+  const user = (secParams.children[3] as BerNode).body.toString("utf8");
+  const authParams = (secParams.children[4] as BerNode).body;
+  const privParams = (secParams.children[5] as BerNode).body;
+  const creds = opts.v3;
+  if (!creds || creds.user !== user) throw new Error("SNMPv3 user refused");
+  const flags = (msg.children[1] as BerNode).children[2]?.body[0] ?? 0;
+  const authFlag = (flags & 0x01) !== 0;
+  const privFlag = (flags & 0x02) !== 0;
+  if (authFlag) {
+    if (!creds.authKey) throw new Error("SNMPv3 auth key not configured");
+    const protocol = creds.authProtocol ?? "sha1";
+    const kul = usmLocalize(creds.authKey, engineId, protocol);
+    const zeroed = Buffer.from(buf);
+    const at = zeroed.indexOf(authParams);
+    if (at < 0) throw new Error("SNMPv3 auth params not found");
+    zeroed.fill(0, at, at + authParams.length);
+    const mac = createHmac(protocol === "md5" ? "md5" : protocol === "sha256" ? "sha256" : "sha1",
+      kul.subarray(0, protocol === "md5" ? 16 : 20)).update(zeroed).digest();
+    const expected = mac.subarray(0, authParams.length);
+    if (expected.length !== authParams.length || !timingSafeEqual(expected, authParams)) {
+      throw new Error("SNMPv3 authentication failed");
+    }
+  }
+  let scoped = msg.children[3] as BerNode;
+  if (privFlag) {
+    if (!creds.privKey) throw new Error("SNMPv3 priv key not configured");
+    const protocol = creds.authProtocol ?? "sha1";
+    const kul = usmLocalize(creds.privKey, engineId, protocol);
+    const boots = berIntVal(secParams.children[1] as BerNode);
+    const time = berIntVal(secParams.children[2] as BerNode);
+    let plain: Buffer;
+    if ((creds.privProtocol ?? "aes128") === "des") {
+      const iv = Buffer.alloc(8);
+      for (let i = 0; i < 8; i++) iv[i] = (kul[8 + i] ?? 0) ^ (privParams[i] ?? 0);
+      const d = createDecipheriv("des-cbc", kul.subarray(0, 8), iv);
+      d.setAutoPadding(false);
+      plain = Buffer.concat([d.update(scoped.body), d.final()]);
+    } else {
+      const iv = Buffer.alloc(16);
+      iv.writeUInt32BE(boots, 0); iv.writeUInt32BE(time, 4);
+      privParams.copy(iv, 8, 0, 8);
+      const d = createDecipheriv("aes-128-cfb", kul.subarray(0, 16), iv);
+      plain = Buffer.concat([d.update(scoped.body), d.final()]);
+    }
+    scoped = berParse(plain).node;
+  }
+  const pdu = scoped.children[2] as BerNode;
+  const vbs = varbindsOf(pdu);
+  const trapOid = vbs.find((v) => v.oid === "1.3.6.1.6.3.1.1.4.1.0")?.value ?? "";
+  return {
+    version, community: null, user, pduType: pdu.tag, varbinds: vbs,
+    enterprise: trapOid, genericTrap: trapOid ? 6 : 0, specificTrap: 0, agentAddress: "",
+  };
+}
+
+/* ---- MQTT consumer framing (package 56 inbound side) ---- */
+function mqttRemainingLength(n: number): Buffer {
+  const out: number[] = [];
+  let v = n;
+  do { let b = v % 128; v = Math.floor(v / 128); if (v > 0) b |= 0x80; out.push(b); } while (v > 0);
+  return Buffer.from(out);
+}
+function mqttField(v: string): Buffer {
+  const b = Buffer.from(v, "utf8");
+  return Buffer.concat([Buffer.from([b.length >> 8, b.length & 0xff]), b]);
+}
+export function mqttSubscribePacket(topic: string, packetId: number, qos: 0 | 1 = 1): Buffer {
+  const body = Buffer.concat([
+    Buffer.from([packetId >> 8, packetId & 0xff]), mqttField(topic), Buffer.from([qos]),
+  ]);
+  return Buffer.concat([Buffer.from([0x82]), mqttRemainingLength(body.length), body]);
+}
+export function mqttPubackPacket(packetId: number): Buffer {
+  return Buffer.from([0x40, 0x02, packetId >> 8, packetId & 0xff]);
+}
+export interface MqttPacket {
+  type: number; topic: string | null; payload: string; packetId: number; qos: number;
+  consumed: number;
+}
+/** Parse one MQTT packet from a stream buffer; null = need more bytes. */
+export function parseMqttPacket(buf: Buffer): MqttPacket | null {
+  if (buf.length < 2) return null;
+  let len = 0; let mult = 1; let pos = 1;
+  for (;;) {
+    const b = buf[pos++];
+    if (b === undefined) return null;
+    len += (b & 0x7f) * mult; mult *= 128;
+    if (!(b & 0x80)) break;
+    if (pos > 5) throw new Error("bad MQTT remaining length");
+  }
+  if (buf.length < pos + len) return null;
+  const type = (buf[0] ?? 0) >> 4;
+  const qos = ((buf[0] ?? 0) >> 1) & 0x03;
+  const body = buf.subarray(pos, pos + len);
+  let topic: string | null = null; let packetId = 0; let payload = "";
+  if (type === 3) { // PUBLISH
+    const tlen = ((body[0] ?? 0) << 8) | (body[1] ?? 0);
+    topic = body.subarray(2, 2 + tlen).toString("utf8");
+    let off = 2 + tlen;
+    if (qos > 0) { packetId = ((body[off] ?? 0) << 8) | (body[off + 1] ?? 0); off += 2; }
+    payload = body.subarray(off).toString("utf8");
+  }
+  return { type, topic, payload, packetId, qos, consumed: pos + len };
 }

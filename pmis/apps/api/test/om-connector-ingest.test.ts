@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createHmac } from "node:crypto";
+import { createCipheriv, createHash, createHmac } from "node:crypto";
 import {
-  OM_METRICS_CATALOG, clearOnRestore, configFingerprint, dedupeKeyOf, kafkaProducePayload,
-  machineAuthOk, mqttConnectPacket, mqttPublishPacket, parseCsvAlarms, parseJsonAlarms, parseSyslog,
-  parseTmf642Alarm, rateVerdict, snmpTrapToAlarm, stormVerdict, unmappedResolution,
+  OM_METRICS_CATALOG, applyFieldMapping, clearOnRestore, configFingerprint, decodeSnmpMessage,
+  dedupeKeyOf, deliveryVerdict, kafkaProducePayload, machineAuthOk, mqttConnectPacket,
+  mqttPublishPacket, mqttSubscribePacket, parseCsvAlarms, parseJsonAlarms, parseMqttPacket,
+  parseSyslog, parseTelemetryReadings, parseTmf642Alarm, rateVerdict, snmpGetPacket,
+  snmpTrapToAlarm, stormVerdict, unmappedResolution,
 } from "../src/om/om-connector-ingest.rules";
 
 /** Packages 29/44/56 acceptance (pure layer; DB doors run in CI exact-head). */
@@ -78,5 +80,85 @@ describe("om connector ingest 29/44/56", () => {
     const fp = configFingerprint({ enabled: true, host: "oss.example" });
     expect(fp).toMatch(/^[0-9a-f]{64}$/);
     expect(configFingerprint({ host: "oss.example", enabled: true })).toBe(fp);
+  });
+
+  it("field mapping translates vendor rows before validation (package 29)", () => {
+    const mapping = {
+      fields: { source_ref: "alarm.id", severity: "alarm.sev", started_at: "alarm.when", site_code: "site" },
+      severity_values: { MAJ: "high" },
+    };
+    const out = parseJsonAlarms(
+      [{ alarm: { id: "v1", sev: "MAJ", when: "2026-12-27T10:00:00Z" }, site: "S9" }], 1, mapping);
+    expect(out.alarms[0]).toMatchObject({ source_ref: "v1", severity: "high", site_code: "S9" });
+    expect(applyFieldMapping({ a: 1 }, { fields: { evil: "a" } })).toEqual({ a: 1 });
+  });
+
+  it("telemetry ingest accepts catalog metrics only, dedupe derived (package 29)", () => {
+    const out = parseTelemetryReadings([
+      { metric_code: "battery_pct", value: 55, recorded_at: "2026-12-27T10:00:00Z", site_code: "S1" },
+      { metric_code: "made_up", value: 1, recorded_at: "2026-12-27T10:00:00Z" },
+    ], 2);
+    expect(out.readings).toHaveLength(1);
+    expect(out.readings[0]).toMatchObject({ metric_code: "battery_pct", unit: "%" });
+    expect(out.readings[0]?.dedupe_key).toContain("battery_pct");
+    expect(out.rejected).toHaveLength(1);
+  });
+
+  it("delivery verdict retries with backoff then dead-letters (package 56)", () => {
+    expect(deliveryVerdict(1, 5)).toEqual({ state: "retry", backoffSeconds: 5 });
+    expect(deliveryVerdict(5, 5).state).toBe("dead");
+  });
+
+  it("SNMP polling packet decodes; a wrong community is refused (package 44)", () => {
+    const pkt = snmpGetPacket("sealed-community", "1.3.6.1.2.1.1.5.0", 7);
+    const decoded = decodeSnmpMessage(pkt, { community: "sealed-community" });
+    expect(decoded.version).toBe(1);
+    expect(decoded.varbinds[0]?.oid).toBe("1.3.6.1.2.1.1.5.0");
+    expect(() => decodeSnmpMessage(pkt, { community: "wrong" })).toThrow(/community/);
+  });
+
+  it("SNMPv3 trap: USM auth verified and AES priv decrypted; wrong key refused", () => {
+    const len = (n: number) => (n < 128 ? Buffer.from([n]) : Buffer.from([0x81, n]));
+    const tlv = (t: number, b: Buffer) => Buffer.concat([Buffer.from([t]), len(b.length), b]);
+    const int = (n: number) => tlv(2, Buffer.from([n]));
+    const oct = (v: string | Buffer) => tlv(4, Buffer.isBuffer(v) ? v : Buffer.from(v));
+    const oid = (o: string) => {
+      const p = o.split(".").map(Number); const out = [(p[0] ?? 0) * 40 + (p[1] ?? 0)];
+      for (const x of p.slice(2)) { const e = [x & 0x7f]; let v = x >> 7; while (v) { e.unshift((v & 0x7f) | 0x80); v >>= 7; } out.push(...e); }
+      return tlv(6, Buffer.from(out));
+    };
+    const kul = (pw: string, eid: Buffer) => {
+      const buf = Buffer.alloc(1048576); const p = Buffer.from(pw);
+      for (let i = 0; i < buf.length; i++) buf[i] = p[i % p.length] ?? 0;
+      const ku = createHash("sha1").update(buf).digest();
+      return createHash("sha1").update(Buffer.concat([ku, eid, ku])).digest();
+    };
+    const engineId = Buffer.from("8000000001020304", "hex");
+    const vb = tlv(0x30, Buffer.concat([oid("1.3.6.1.6.3.1.1.4.1.0"), oid("1.3.6.1.4.1.9.0.1")]));
+    const pdu = tlv(0xa7, Buffer.concat([int(5), int(0), int(0), tlv(0x30, vb)]));
+    const scoped = tlv(0x30, Buffer.concat([oct(engineId), oct(""), pdu]));
+    const salt = Buffer.from("0102030405060708", "hex");
+    const iv = Buffer.alloc(16); iv.writeUInt32BE(1, 0); iv.writeUInt32BE(100, 4); salt.copy(iv, 8);
+    const cipher = createCipheriv("aes-128-cfb", kul("privpass123", engineId).subarray(0, 16), iv);
+    const enc = Buffer.concat([cipher.update(scoped), cipher.final()]);
+    const header = tlv(0x30, Buffer.concat([int(1), int(127), oct(Buffer.from([0x03])), int(3)]));
+    const build = (auth: Buffer) => tlv(0x30, Buffer.concat([
+      int(3), header,
+      oct(tlv(0x30, Buffer.concat([oct(engineId), int(1), int(100), oct("nocuser"), oct(auth), oct(salt)]))),
+      oct(enc),
+    ]));
+    const mac = createHmac("sha1", kul("authpass123", engineId).subarray(0, 20))
+      .update(build(Buffer.alloc(12))).digest().subarray(0, 12);
+    const msg = build(mac);
+    const creds = { user: "nocuser", authProtocol: "sha1" as const, authKey: "authpass123", privProtocol: "aes128" as const, privKey: "privpass123" };
+    expect(decodeSnmpMessage(msg, { v3: creds }).enterprise).toBe("1.3.6.1.4.1.9.0.1");
+    expect(() => decodeSnmpMessage(msg, { v3: { ...creds, authKey: "wrong" } })).toThrow(/authentication/);
+  });
+
+  it("MQTT consumer framing: subscribe packet + publish parse (package 56)", () => {
+    expect(mqttSubscribePacket("om/alarms", 7)[0]).toBe(0x82);
+    const pkt = parseMqttPacket(mqttPublishPacket("om/alarms", "{\"a\":1}", 1, 9));
+    expect(pkt).toMatchObject({ type: 3, topic: "om/alarms", payload: "{\"a\":1}", packetId: 9 });
+    expect(parseMqttPacket(Buffer.from([0x32, 0x05, 0x00]))).toBeNull();
   });
 });

@@ -1148,6 +1148,55 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses: { '200': { description: Bridge payload } }
+  /om/operations/connector/config:
+    get:
+      operationId: omConnectorConfig
+      summary: Connector configs, secret presence only (never values), tested state
+      responses: { '200': { description: Configs with fingerprints } }
+    put:
+      operationId: omConnectorSaveConfig
+      summary: Save/enable a connector; secrets write-only and sealed; enabling probes the exact config and stores its tested fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Saved configs } }
+  /om/operations/connector/wipe:
+    post:
+      operationId: omConnectorWipe
+      summary: Full delete of one connector config and its sealed secrets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Wiped } }
+  /om/operations/connector/telemetry:
+    post:
+      operationId: omConnectorTelemetry
+      summary: Telemetry readings (catalog metrics, field mapping, machine HMAC) into om_telemetry_readings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Ingested and rejected readings } }
+  /om/operations/connector/deliveries:
+    get:
+      operationId: omConnectorDeliveries
+      summary: Bridge delivery ledger including dead-letters
+      responses: { '200': { description: Deliveries } }
+  /om/operations/connector/deliveries/requeue:
+    post:
+      operationId: omConnectorDeliveryRequeue
+      summary: Requeue one dead-letter delivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { id: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Requeued delivery } }
   /om/operations/board:
     get:
       tags: [registers]

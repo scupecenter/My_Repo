@@ -80,6 +80,171 @@ DO $$ DECLARE f text; BEGIN
   END LOOP;
 END $$;
 
+
+-- Repair (packages 29/44/56): sealed secrets only (plaintext stripped),
+-- Test fingerprint stored by the API and enforced at every runtime gate,
+-- field mapping + listener/polling/consumer config in Settings, and the
+-- bridge/consumer delivery ledger with retry + dead-letter. The ledger is
+-- delivery state for the external bridge only; system events still travel
+-- automation_event_outbox alone (its drain must never mark a bridge
+-- delivery done without publishing it).
+UPDATE public.settings
+   SET value = value - 'machine_secret' - 'mqtt_password' - 'community'
+             - 'auth_key' - 'priv_key' - 'api_key' - 'secret',
+       updated_at = now()
+ WHERE key IN ('om.oss_ingestion', 'om.snmp_syslog', 'om.kafka_mqtt_bridge')
+   AND value ?| ARRAY['machine_secret','mqtt_password','community','auth_key','priv_key','api_key','secret'];
+
+UPDATE public.settings
+   SET value = '{"region_id":null,"field_mapping":{},"base_url":null}'::jsonb || value, updated_at = now()
+ WHERE key = 'om.oss_ingestion';
+UPDATE public.settings
+   SET value = '{"region_id":null,"trap_port":162,"syslog_tcp_port":null,"poll_interval_seconds":300,"poll_agents":[],"poll_oids":["1.3.6.1.2.1.1.3.0","1.3.6.1.2.1.1.5.0"],"snmp_user":null,"auth_protocol":"sha1","priv_protocol":"aes128"}'::jsonb || value,
+       updated_at = now()
+ WHERE key = 'om.snmp_syslog';
+UPDATE public.settings
+   SET value = '{"region_id":null,"consume_enabled":false,"consume_topic":null,"consumer_group":"om-bridge","delivery_max_attempts":5,"mqtt_host":null,"mqtt_port":1883,"mqtt_username":null,"bridge_url":null}'::jsonb || value,
+       updated_at = now()
+ WHERE key = 'om.kafka_mqtt_bridge';
+
+CREATE TABLE IF NOT EXISTS public.om_connector_deliveries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  dedupe_key text NOT NULL UNIQUE CHECK (char_length(dedupe_key) BETWEEN 1 AND 300),
+  direction text NOT NULL CHECK (direction IN ('publish','consume')),
+  protocol text NOT NULL CHECK (protocol IN ('kafka','mqtt')),
+  topic text NOT NULL CHECK (char_length(topic) BETWEEN 1 AND 300),
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','delivered','dead')),
+  attempts int NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  max_attempts int NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
+  next_attempt_at timestamptz(6) NOT NULL DEFAULT now(),
+  last_error text,
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  updated_at timestamptz(6) NOT NULL DEFAULT now(),
+  delivered_at timestamptz(6)
+);
+CREATE INDEX IF NOT EXISTS om_connector_deliveries_due_idx
+  ON public.om_connector_deliveries (status, next_attempt_at, created_at);
+DO $$ BEGIN
+  ALTER TABLE public.om_connector_deliveries ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE public.om_connector_deliveries FORCE ROW LEVEL SECURITY;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                 AND tablename = 'om_connector_deliveries'
+                 AND policyname = 'om_connector_deliveries_door') THEN
+    CREATE POLICY om_connector_deliveries_door ON public.om_connector_deliveries
+      FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+  ALTER TABLE public.om_connector_deliveries OWNER TO pmis_definer;
+  REVOKE ALL ON public.om_connector_deliveries FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.om_connector_deliveries FROM pmis_app;
+  END IF;
+  GRANT SELECT, INSERT, UPDATE ON public.om_connector_deliveries TO pmis_definer;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_connector_delivery_enqueue(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.om_connector_deliveries%ROWTYPE;
+BEGIN
+  INSERT INTO public.om_connector_deliveries
+    (dedupe_key, direction, protocol, topic, payload, max_attempts)
+  VALUES (p ->> 'dedupe_key', coalesce(p ->> 'direction', 'publish'),
+          p ->> 'protocol', p ->> 'topic', coalesce(p -> 'payload', '{}'::jsonb),
+          least(20, greatest(1, coalesce((p ->> 'max_attempts')::int, 5))))
+  ON CONFLICT (dedupe_key) DO UPDATE SET updated_at = now()
+  RETURNING * INTO r;
+  RETURN to_jsonb(r);
+END $$;
+
+-- Claim due deliveries (attempt counted at claim; SKIP LOCKED = one worker).
+CREATE OR REPLACE FUNCTION public.om_connector_delivery_claim(p_limit int) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE rows jsonb;
+BEGIN
+  WITH due AS (
+    SELECT id FROM public.om_connector_deliveries
+     WHERE status = 'pending' AND next_attempt_at <= now()
+     ORDER BY created_at LIMIT least(100, greatest(1, coalesce(p_limit, 20)))
+     FOR UPDATE SKIP LOCKED),
+  claimed AS (
+    UPDATE public.om_connector_deliveries d
+       SET attempts = d.attempts + 1, updated_at = now(),
+           next_attempt_at = now() + interval '5 minutes'
+      FROM due WHERE d.id = due.id
+    RETURNING d.*)
+  SELECT coalesce(jsonb_agg(to_jsonb(claimed)), '[]'::jsonb) INTO rows FROM claimed;
+  RETURN rows;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_connector_delivery_finish(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.om_connector_deliveries%ROWTYPE; v_dead boolean;
+BEGIN
+  SELECT * INTO r FROM public.om_connector_deliveries WHERE id = (p ->> 'id')::uuid FOR UPDATE;
+  IF r.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'delivery_not_found'); END IF;
+  IF coalesce((p ->> 'ok')::boolean, false) THEN
+    UPDATE public.om_connector_deliveries
+       SET status = 'delivered', delivered_at = now(), last_error = NULL, updated_at = now()
+     WHERE id = r.id RETURNING * INTO r;
+  ELSE
+    v_dead := r.attempts >= r.max_attempts;
+    UPDATE public.om_connector_deliveries
+       SET status = CASE WHEN v_dead THEN 'dead' ELSE 'pending' END,
+           last_error = left(coalesce(p ->> 'error', 'delivery failed'), 500),
+           next_attempt_at = now() + make_interval(secs =>
+             least(3600, 5 * power(2, greatest(0, r.attempts - 1)))::int),
+           updated_at = now()
+     WHERE id = r.id RETURNING * INTO r;
+    IF v_dead THEN
+      INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+      VALUES ('om-connector-dead:' || r.id::text, 'om_connector', 'om.connector.dead_letter',
+              jsonb_build_object('delivery_id', r.id, 'topic', r.topic, 'protocol', r.protocol,
+                                 'attempts', r.attempts, 'can_execute', false),
+              'om_connector_deliveries:' || r.id::text)
+      ON CONFLICT (dedupe_key) DO NOTHING;
+    END IF;
+  END IF;
+  RETURN to_jsonb(r) || jsonb_build_object('ok', true);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_connector_delivery_list() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  RETURN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC) FROM (
+    SELECT id, dedupe_key, direction, protocol, topic, status, attempts, max_attempts,
+           next_attempt_at, last_error, created_at, delivered_at
+      FROM public.om_connector_deliveries ORDER BY created_at DESC LIMIT 200) x), '[]'::jsonb);
+END $$;
+
+-- Dead-letter replay: a human requeues; attempts restart, history in audit.
+CREATE OR REPLACE FUNCTION public.om_connector_delivery_requeue(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.om_connector_deliveries%ROWTYPE;
+BEGIN
+  UPDATE public.om_connector_deliveries
+     SET status = 'pending', attempts = 0, next_attempt_at = now(), updated_at = now()
+   WHERE id = (p ->> 'id')::uuid AND status = 'dead'
+  RETURNING * INTO r;
+  IF r.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'dead_letter_not_found'); END IF;
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('om_connector_dead_letter_requeue', 'om_connector_deliveries', r.id::text,
+          jsonb_build_object('topic', r.topic, 'protocol', r.protocol), 'dead-letter replay from Settings')
+  ON CONFLICT DO NOTHING;
+  RETURN to_jsonb(r) || jsonb_build_object('ok', true);
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['om_connector_delivery_enqueue(jsonb)',
+    'om_connector_delivery_claim(int)', 'om_connector_delivery_finish(jsonb)',
+    'om_connector_delivery_list()', 'om_connector_delivery_requeue(jsonb)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('migration', 'migration', '999760',
   jsonb_build_object('packages', jsonb_build_array(29, 44, 56), 'note', 'OSS/NMS, SNMP/Syslog, Kafka/MQTT over om_noc_events; off by default.'),
