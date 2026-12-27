@@ -39,8 +39,8 @@ export class CallsSettingsController {
 
   /** Call-invitation delivery log (99956): pending/sent/retrying/dead-letter rows, IDs-only payloads. */
   @Get('settings/calls-deliveries')
-  deliveryLog(@Query('limit') limit?: string): Promise<Record<string, unknown>> {
-    return this.calls.deliveryLog(limit);
+  deliveryLog(@Query('limit') limit?: string, @Query('cursor') cursor?: string): Promise<Record<string, unknown>> {
+    return this.calls.deliveryLog(limit, cursor);
   }
 
   /** Live test against the configured LiveKit server (99953); records connector health, audited. */

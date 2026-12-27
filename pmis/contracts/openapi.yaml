@@ -14953,6 +14953,10 @@ paths:
           in: query
           required: false
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
       responses:
         '200':
           description: The delivery log.
@@ -84085,8 +84089,9 @@ components:
       type: object
       additionalProperties: false
       description: '99956. Call-invitation delivery counts and newest rows; IDs-only payloads.'
-      required: [counts, rows]
+      required: [counts, rows, next_cursor]
       properties:
+        next_cursor: { type: ['string', 'null'] }
         counts:
           type: object
           additionalProperties: { type: integer }

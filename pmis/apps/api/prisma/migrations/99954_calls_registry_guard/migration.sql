@@ -22,3 +22,37 @@ SELECT 'calls_registry_guard_applied', 'setting', 'calls.features',
         jsonb_build_object('guard', 99954),
         'Migration 99954: settings-registry declaration for the 8064 calls.features key bound after the registry exists.'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'calls_registry_guard_applied');
+
+-- Activation gate at every write door: calls.features cannot be enabled
+-- without a fresh successful test of the current server, and changing the
+-- server/mode/secret while enabled disables calls atomically until retested.
+CREATE OR REPLACE FUNCTION public.calls_activation_gate() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE c public.connect_calls_config%ROWTYPE;
+BEGIN
+  IF NEW.key = 'calls.features' AND coalesce((NEW.value ->> 'enabled')::boolean, false) THEN
+    SELECT * INTO c FROM public.connect_calls_config WHERE id = 1;
+    IF c.id IS NULL OR c.last_test_ok IS DISTINCT FROM true OR c.last_test_at IS NULL
+       OR c.last_test_at < now() - interval '10 minutes' THEN
+      RAISE EXCEPTION 'test the call server connection successfully before enabling calls' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS calls_activation_gate ON public.settings;
+CREATE TRIGGER calls_activation_gate BEFORE INSERT OR UPDATE OF value ON public.settings
+  FOR EACH ROW EXECUTE FUNCTION public.calls_activation_gate();
+CREATE OR REPLACE FUNCTION public.calls_config_change_disables() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.mode IS DISTINCT FROM OLD.mode OR NEW.url IS DISTINCT FROM OLD.url
+     OR NEW.api_key IS DISTINCT FROM OLD.api_key OR NEW.secret_enc IS DISTINCT FROM OLD.secret_enc THEN
+    UPDATE public.settings
+       SET value = jsonb_set(coalesce(value, '{}'::jsonb), ARRAY['enabled'], 'false'::jsonb), updated_at = now()
+     WHERE key = 'calls.features' AND coalesce((value ->> 'enabled')::boolean, false);
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS calls_config_change_disables ON public.connect_calls_config;
+CREATE TRIGGER calls_config_change_disables AFTER UPDATE ON public.connect_calls_config
+  FOR EACH ROW EXECUTE FUNCTION public.calls_config_change_disables();

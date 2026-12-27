@@ -204,7 +204,7 @@ export class CallsService {
         channels: typeof b.value.channels === 'boolean' ? b.value.channels : cur.channels !== false,
         meetings: typeof b.value.meetings === 'boolean' ? b.value.meetings : cur.meetings !== false,
       };
-      if (clean.enabled && !cur.enabled) {
+      if (clean.enabled) {
         const cfg = await this.configState();
         const gate = callsActivationError(cfg.health as { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown } | null);
         if (gate) throw problems.validation([{ path: '/value/enabled', code: 'invalid', message: gate }]);
@@ -380,11 +380,13 @@ export class CallsService {
   }
 
   /** The call-invitation delivery log (99956): admin.settings only, IDs-only payloads, newest first. */
-  async deliveryLog(limitRaw: string | undefined): Promise<Record<string, unknown>> {
+  async deliveryLog(limitRaw: string | undefined, cursorRaw?: string): Promise<Record<string, unknown>> {
     const limit = Math.min(200, Math.max(1, Number(limitRaw ?? 50) || 50));
+    const cursor = cursorRaw && /^\d{4}-\d{2}-\d{2}T[^|]{1,40}\|[0-9a-fA-F-]{36}$/.test(cursorRaw) ? cursorRaw : null;
+    if (cursorRaw && !cursor) throw problems.validation([{ path: '/cursor', code: 'invalid', message: 'The delivery-log cursor is invalid.' }]);
     try {
       return await this.door.rawDoorR<Record<string, unknown>>(
-        Prisma.sql`SELECT calls_delivery_log(${limit}::int) AS r`);
+        Prisma.sql`SELECT calls_delivery_log(${limit}::int, ${cursor}::text) AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }

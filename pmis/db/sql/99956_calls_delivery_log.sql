@@ -127,27 +127,38 @@ BEGIN
 END $$;
 
 -- The delivery log for the settings screen: counts by status plus the newest rows, IDs only.
-CREATE OR REPLACE FUNCTION public.calls_delivery_log(p_limit integer DEFAULT 50) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.calls_delivery_log(p_limit integer DEFAULT 50, p_cursor text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT (coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
           AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings reads the call delivery log.'));
   END IF;
-  RETURN jsonb_build_object(
-    'counts', coalesce((SELECT jsonb_object_agg(status, n) FROM (
-        SELECT status, count(*)::int AS n FROM public.connect_call_deliveries GROUP BY status) s), '{}'::jsonb),
-    'rows', coalesce((SELECT jsonb_agg(row ORDER BY created_at DESC) FROM (
-        SELECT jsonb_build_object(
-                 'id', d.id, 'call_id', d.call_id,
-                 'recipient', coalesce(public.wfe_user_ref(d.recipient_id), 'null'::jsonb),
-                 'channel', d.channel, 'status', d.status, 'attempts', d.attempts,
-                 'payload', d.payload, 'last_error', d.last_error,
-                 'next_attempt_at', d.next_attempt_at, 'created_at', d.created_at, 'sent_at', d.sent_at) AS row,
-               d.created_at
-          FROM public.connect_call_deliveries d
-         ORDER BY d.created_at DESC
-         LIMIT greatest(1, least(coalesce(p_limit, 50), 200))) r), '[]'::jsonb));
+  RETURN (
+    WITH page AS (
+      SELECT d.*, row_number() OVER (ORDER BY d.created_at DESC, d.id DESC) AS rn
+        FROM public.connect_call_deliveries d
+       WHERE p_cursor IS NULL OR (d.created_at, d.id) < (split_part(p_cursor, '|', 1)::timestamptz, split_part(p_cursor, '|', 2)::uuid)
+       ORDER BY d.created_at DESC, d.id DESC
+       LIMIT greatest(1, least(coalesce(p_limit, 50), 200)) + 1
+    )
+    SELECT jsonb_build_object(
+      'counts', coalesce((SELECT jsonb_object_agg(status, n) FROM (
+          SELECT status, count(*)::int AS n FROM public.connect_call_deliveries GROUP BY status) s), '{}'::jsonb),
+      'rows', coalesce((SELECT jsonb_agg(row ORDER BY created_at DESC, id DESC) FROM (
+          SELECT jsonb_build_object(
+                   'id', d.id, 'call_id', d.call_id,
+                   'recipient', coalesce(public.wfe_user_ref(d.recipient_id), 'null'::jsonb),
+                   'channel', d.channel, 'status', d.status, 'attempts', d.attempts,
+                   'payload', d.payload, 'last_error', d.last_error,
+                   'next_attempt_at', d.next_attempt_at, 'created_at', d.created_at, 'sent_at', d.sent_at) AS row,
+                 d.created_at, d.id
+            FROM page d WHERE d.rn <= greatest(1, least(coalesce(p_limit, 50), 200))) r), '[]'::jsonb),
+      'next_cursor', CASE WHEN EXISTS (SELECT 1 FROM page WHERE rn > greatest(1, least(coalesce(p_limit, 50), 200)))
+        THEN (SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || id::text
+                FROM page WHERE rn = greatest(1, least(coalesce(p_limit, 50), 200)))
+        ELSE NULL END)
+  );
 END $$;
 
 -- call_start (99953 body) plus the invitation enqueue on a newly started call.
@@ -189,7 +200,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['call_delivery_enqueue(uuid)', 'call_delivery_drain(integer)',
-    'calls_delivery_log(integer)', 'call_start(text,uuid)'] LOOP
+    'calls_delivery_log(integer,text)', 'call_start(text,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
