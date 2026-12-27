@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { speechEndpoint, transcriptionForm, ttsBody, parseTranscription, translatePrompt, providerAttemptEndpoints, transcriptSegments } from '../src/ai/ai-speech';
+import { speechEndpoint, transcriptionForm, ttsBody, parseTranscription, translatePrompt, providerAttemptEndpoints, transcriptSegments, geminiTranscribeBody, geminiSpeechBody, parseGeminiAudio } from '../src/ai/ai-speech';
 
 describe('AI speech + live translation (package 43)', () => {
   it('endpoints derive from the configured provider base, never a fixed host', () => {
@@ -49,5 +49,26 @@ describe('AI speech + live translation (package 43)', () => {
     expect(segs).toHaveLength(3);
     expect(segs.every((s) => s.text.length <= 5000 && s.speaker && s.start_s >= 0)).toBe(true);
     expect(transcriptSegments('  hello  ')).toEqual([{ speaker: 'AI transcription', start_s: 0, text: 'hello' }]);
+  });
+});
+
+describe('native speech shapes (package 38)', () => {
+  it('Gemini/Vertex transcribe carries inline audio and a transcript-only ask', () => {
+    const b = geminiTranscribeBody({ bytes: Buffer.from('abc'), contentType: 'audio/wav', language: 'ar' }) as any;
+    expect(b.contents[0].parts[0].text).toContain('language: ar');
+    expect(b.contents[0].parts[1].inline_data).toEqual({ mime_type: 'audio/wav', data: Buffer.from('abc').toString('base64') });
+    const t = geminiTranscribeBody({ bytes: Buffer.from('abc'), contentType: 'bad type', translate: true }) as any;
+    expect(t.contents[0].parts[0].text).toContain('translate it to English');
+    expect(t.contents[0].parts[1].inline_data.mime_type).toBe('audio/webm');
+  });
+  it('Gemini/Vertex TTS asks for AUDIO modality and parses inline audio strictly', () => {
+    const b = geminiSpeechBody({ text: 'مرحبا', voice: 'Kore' }) as any;
+    expect(b.generationConfig.responseModalities).toEqual(['AUDIO']);
+    expect(b.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Kore');
+    const ok = parseGeminiAudio(JSON.stringify({ candidates: [{ content: { parts: [
+      { inlineData: { data: Buffer.from('pcm').toString('base64'), mimeType: 'audio/L16' } }] } }] }));
+    expect(ok?.audio.toString()).toBe('pcm'); expect(ok?.contentType).toBe('audio/L16');
+    expect(parseGeminiAudio('{"candidates":[]}')).toBeNull();
+    expect(parseGeminiAudio('not json')).toBeNull();
   });
 });

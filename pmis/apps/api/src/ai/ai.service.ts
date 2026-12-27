@@ -1,4 +1,5 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
@@ -26,7 +27,7 @@ import {
 } from "./ai-platform";
 import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
 import { SyslogService } from "../db/syslog.service";
-import { aiProviderStyleOf } from "./ai-providers";
+import { aiProviderStyleOf, validDiscoveryFieldMap } from "./ai-providers";
 import { visualSettingsBody } from "./ai-visual";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { candidateGate81 } from "./ai-registry81.rules";
@@ -77,6 +78,9 @@ const providerBody = z.object({
   vertex_location: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
   embeddings_endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/).optional(),
   embeddings_key_fallback: z.boolean().optional(),
+  discovery_field_map: z.record(z.enum(["id", "name", "owner", "context_tokens", "capabilities", "status"]),
+    z.string().min(1).max(80).regex(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/))
+    .refine((m) => validDiscoveryFieldMap(m), { message: "Discovery field paths are plain dot paths." }).optional(),
   speech_model: z.string().max(120).optional(),
   tts_model: z.string().max(120).optional(),
   tts_voice: z.string().max(60).optional(),
@@ -216,6 +220,7 @@ const putBody = configBody.extend({
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
   semantic: z.unknown().optional(), visual: z.unknown().optional(), write: z.unknown().optional(),
   has_embeddings_key: z.unknown().optional(), embeddings_key_source: z.unknown().optional(),
+  provider_fingerprints: z.unknown().optional(),
 }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
@@ -246,7 +251,28 @@ export interface AiState extends Record<string, unknown> {
   version?: number; has_key?: { local: boolean; external: boolean };
   has_embeddings_key?: { local: boolean; external: boolean };
   embeddings_key_source?: Record<AiProviderKind, "dedicated" | "provider_fallback" | "provider" | "none">;
+  provider_fingerprints?: Record<AiProviderKind, string>;
 }
+
+/** The imposed test fingerprint of one saved provider: SHA-256 of its canonical
+ * saved configuration plus sealed-key presence (never the value). A test or
+ * discovery must present exactly this fingerprint, so it can only ever probe
+ * the saved configuration the admin is looking at — a stale screen, a draft,
+ * or a config changed since the screen loaded is refused before any network
+ * call. */
+export function aiProviderFingerprint(kind: AiProviderKind, p: Record<string, unknown> | undefined,
+  hasKey: boolean, hasEmbeddingsKey: boolean): string {
+  const fields = ["endpoint_url", "models", "default_model", "timeout_ms", "embeddings_model", "style",
+    "region", "access_key_id", "vertex_project", "vertex_location", "embeddings_endpoint_url",
+    "embeddings_key_fallback", "discovery_field_map", "speech_model", "tts_model", "tts_voice", "local_fallbacks"];
+  const canonical: Record<string, unknown> = { kind, has_key: hasKey, has_embeddings_key: hasEmbeddingsKey };
+  for (const f of fields) canonical[f] = p?.[f] ?? null;
+  return createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
+}
+const fingerprintBody = z.object({
+  provider: z.enum(["local", "external"]),
+  fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+}).strict();
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661). The configuration is the guarded setting ai.config (access off by
@@ -299,6 +325,10 @@ export class AiService {
       }
       st.has_embeddings_key = has;
       st.embeddings_key_source = source;
+      st.provider_fingerprints = {
+        local: aiProviderFingerprint("local", cfg.providers.local as unknown as Record<string, unknown>, Boolean(st.has_key?.local), has.local),
+        external: aiProviderFingerprint("external", cfg.providers.external as unknown as Record<string, unknown>, Boolean(st.has_key?.external), has.external),
+      };
     } catch { /* pre-12411 database: the slot does not exist yet */ }
     return st;
   }
@@ -326,8 +356,8 @@ export class AiService {
     }
     const parsed = parse(putBody, input);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined, has_embeddings_key: undefined, embeddings_key_source: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write', 'has_embeddings_key', 'embeddings_key_source'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined, has_embeddings_key: undefined, embeddings_key_source: undefined, provider_fingerprints: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write', 'has_embeddings_key', 'embeddings_key_source', 'provider_fingerprints'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -384,6 +414,7 @@ export class AiService {
         vertex_location: p.vertex_location ?? c?.vertex_location ?? "",
         embeddings_endpoint_url: p.embeddings_endpoint_url ?? c?.embeddings_endpoint_url ?? "",
         embeddings_key_fallback: p.embeddings_key_fallback ?? c?.embeddings_key_fallback ?? true,
+        discovery_field_map: p.discovery_field_map ?? c?.discovery_field_map ?? {},
         speech_model: p.speech_model ?? c?.speech_model ?? "",
         tts_model: p.tts_model ?? c?.tts_model ?? "",
         tts_voice: p.tts_voice ?? c?.tts_voice ?? "",
@@ -459,13 +490,28 @@ export class AiService {
     return this.state();
   }
 
+  /** Imposed fingerprint gate for every probe door (test/discovery/embeddings/
+   * speech): the presented fingerprint must equal the saved provider's. */
+  private requireFingerprint(kind: AiProviderKind, cfg: AiConfig,
+    keys: Record<AiProviderKind, string | null>, embeddingsKeys: Record<AiProviderKind, string | null>,
+    presented: string): string {
+    const expected = aiProviderFingerprint(kind, cfg.providers[kind] as unknown as Record<string, unknown>,
+      Boolean(keys[kind]), Boolean(embeddingsKeys[kind]));
+    const a = Buffer.from(expected); const b = Buffer.from(presented);
+    if (a.length !== b.length || !timingSafeEqual(a, b))
+      throw problems.validation([{ path: "/fingerprint", code: "invalid",
+        message: "The saved provider configuration changed since this screen loaded. Reload, save, then test." }]);
+    return expected;
+  }
+
   /** 12411: one fixed embeddings ping against the saved provider (admin + step-up, external lock
    * and the hard cost cap bind it like the connection test). Reports dimensions only, no vector. */
-  async testEmbeddings(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; model: string; source: string; dimensions: number; ms: number }> {
-    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+  async testEmbeddings(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; model: string; source: string; dimensions: number; ms: number; fingerprint: string }> {
+    const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     const { cfg, keys, embeddingsKeys } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
     const p = cfg.providers[b.provider];
     const model = p?.embeddings_model ?? "";
     if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and an embeddings model first." }]);
@@ -474,31 +520,43 @@ export class AiService {
     const started = Date.now();
     const reply = await callEmbeddings(b.provider, p, model, keys[b.provider], "ping", embeddingsKeys[b.provider]);
     const source = embeddingsKeys[b.provider] ? "dedicated" : p.embeddings_endpoint_url ? "provider_fallback" : "provider";
-    return { ok: true, provider: b.provider, model, source, dimensions: reply.vector.length, ms: Date.now() - started };
+    return { ok: true, provider: b.provider, model, source, dimensions: reply.vector.length, ms: Date.now() - started, fingerprint };
   }
 
   /** 12411: the saved provider's own model list, live from its discovery door (admin + step-up,
    * external lock applies). Names only; saving them stays the admin's explicit config save. */
-  async discoverModels(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; models: string[]; ms: number }> {
-    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+  async discoverModels(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
+    const { cfg, keys, embeddingsKeys } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
     const p = cfg.providers[b.provider];
     if (!p?.endpoint_url) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint first." }]);
     if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
     const started = Date.now();
     const r = await discoverProviderModels(b.provider, p, keys[b.provider]);
-    return { ok: true, provider: b.provider, style: r.style, models: r.models, ms: Date.now() - started };
+    // Inbound applied locally: the field-mapped catalogue is upserted through
+    // its definer door (FK to the provider catalogue, stale-marking the models
+    // the provider no longer lists, conflicts reported above, never merged).
+    // Saving the chosen models into the config stays the admin's explicit save.
+    let applied: unknown = null;
+    try {
+      applied = await this.one(Prisma.sql`SELECT admin_apply_ai_discovered_models(${b.provider}::text, ${r.style}::text, ${JSON.stringify(r.catalogue)}::jsonb) AS r`);
+    } catch { applied = { applied: false, reason: "catalogue door unavailable" }; }
+    return { ok: true, provider: b.provider, style: r.style, models: r.models, catalogue: r.catalogue,
+      conflicts: r.conflicts, pages: r.pages, truncated: r.truncated, applied, fingerprint,
+      ms: Date.now() - started };
   }
 
   /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
    * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off. */
-  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
-    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number; fingerprint: string }> {
+    const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
+    const { cfg, keys, embeddingsKeys } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
     const p = cfg.providers[b.provider];
     const model = providerModel(p);
     if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
@@ -508,7 +566,7 @@ export class AiService {
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
     await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
-    return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started };
+    return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started, fingerprint };
   }
 
 
@@ -625,10 +683,11 @@ export class AiService {
 
   /** Package 43: speech Test Connection (admin + step-up) on the saved configuration. */
   async testSpeech(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys } = await this.connection();
+    const { cfg, keys, embeddingsKeys } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
     const p = cfg.providers[b.provider];
     if (!p?.endpoint_url || !p.speech_model)
       throw problems.validation([{ path: `/providers/${b.provider}/speech_model`, code: "invalid", message: "Save an endpoint and a speech model first." }]);
@@ -648,7 +707,7 @@ export class AiService {
         if (/empty reply/.test(e.message)) return null; // door answered, silence has no text
         throw e;
       });
-    return { ok: true, provider: b.provider, model: p.speech_model, ms: Date.now() - started };
+    return { ok: true, provider: b.provider, model: p.speech_model, ms: Date.now() - started, fingerprint };
   }
 
   /** Packages 13/38: delete the complete AI configuration from the screen

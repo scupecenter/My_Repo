@@ -37,16 +37,16 @@ export const useClearAiEmbeddingsKey = () => {
   });
 };
 interface AiEmbeddingsTestResult { ok: true; provider: 'local' | 'external'; model: string; source: string; dimensions: number; ms: number }
-export const useTestAiEmbeddings = () => useMutation<AiEmbeddingsTestResult, ApiError, { provider: 'local' | 'external' }>({
+export const useTestAiEmbeddings = () => useMutation<AiEmbeddingsTestResult, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
   mutationFn: (body) => api.post('/settings/ai/embeddings/test', { body }),
 });
 export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
-export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
+export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
 });
 /** 12411: the saved provider's own model list (discovery), when it offers one. */
-interface AiDiscoverResult { ok: true; provider: 'local' | 'external'; style: string; models: string[]; ms: number }
-export const useDiscoverAiModels = () => useMutation<AiDiscoverResult, ApiError, { provider: 'local' | 'external' }>({
+interface AiDiscoverResult { ok: true; provider: 'local' | 'external'; style: string; models: string[]; catalogue: { id: string; name: string; owner: string; context_tokens: number | null; capabilities: string[]; status: string }[]; conflicts: { id: string; field: string; kept: string; rejected: string }[]; pages: number; truncated: boolean; applied: unknown; fingerprint: string; ms: number }
+export const useDiscoverAiModels = () => useMutation<AiDiscoverResult, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
   mutationFn: (body) => api.post('/settings/ai/discover-models', { body }),
 });
 export const useDeleteAiConfig = () => {
@@ -55,7 +55,7 @@ export const useDeleteAiConfig = () => {
     mutationFn: (body) => api.post('/settings/ai/delete-config', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
-export const useTestAiSpeech = () => useMutation<{ ok: true; provider: 'local' | 'external'; model: string; ms: number }, ApiError, { provider: 'local' | 'external' }>({
+export const useTestAiSpeech = () => useMutation<{ ok: true; provider: 'local' | 'external'; model: string; ms: number }, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
   mutationFn: (body) => api.post('/settings/ai/speech/test', { body }),
 });
 export const useAiTranscribe = () => useMutation<{ text: string; language: string | null; meeting_id: string | null; voice_note_id: string | null; persisted: { voice_note: unknown; meeting_artifact: unknown; voice_note_truncated: boolean } }, ApiError, { audio_base64: string; file_name?: string; content_type?: string; language?: string; translate?: boolean; meeting_id?: string; voice_note_id?: string; consent_all_participants?: boolean }>({

@@ -26,7 +26,7 @@ BEGIN
   IF position('"vertex_project"' in def) = 0 THEN
     patched := replace(def,
       '"timeout_ms": 30000, "embeddings_model": ""}',
-      '"timeout_ms": 30000, "embeddings_model": "", "style": "", "region": "", "access_key_id": "", "vertex_project": "", "vertex_location": "", "embeddings_endpoint_url": "", "embeddings_key_fallback": true}');
+      '"timeout_ms": 30000, "embeddings_model": "", "style": "", "region": "", "access_key_id": "", "vertex_project": "", "vertex_location": "", "embeddings_endpoint_url": "", "embeddings_key_fallback": true, "discovery_field_map": {}}');
     IF patched = def THEN
       RAISE EXCEPTION '12411: ai_cfg provider-defaults anchor not found';
     END IF;
@@ -37,7 +37,7 @@ BEGIN
   IF position('embeddings_endpoint_url' in def) = 0 THEN
     patched := replace(def,
       'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model''))',
-      'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model'', ''style'', ''region'', ''access_key_id'', ''vertex_project'', ''vertex_location'', ''embeddings_endpoint_url'', ''embeddings_key_fallback''))');
+      'EXISTS (SELECT 1 FROM jsonb_object_keys(p) x WHERE x NOT IN (''endpoint_url'', ''models'', ''default_model'', ''timeout_ms'', ''embeddings_model'', ''style'', ''region'', ''access_key_id'', ''vertex_project'', ''vertex_location'', ''embeddings_endpoint_url'', ''embeddings_key_fallback'', ''discovery_field_map''))');
     IF patched = def THEN
       RAISE EXCEPTION '12411: admin_set_ai_config provider-keys anchor not found';
     END IF;
@@ -53,7 +53,11 @@ BEGIN
       || ' OR (p ? ''embeddings_endpoint_url'' AND (jsonb_typeof(p -> ''embeddings_endpoint_url'') <> ''string'' OR char_length(p ->> ''embeddings_endpoint_url'') > 200'
       || ' OR ((p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') !~ ''^https?://[A-Za-z0-9._:-]+(/[A-Za-z0-9._~/-]*)?$'')'
       || ' OR (prov = ''external'' AND (p ->> ''embeddings_endpoint_url'') <> '''' AND (p ->> ''embeddings_endpoint_url'') NOT LIKE ''https://%''))'
-      || ') OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')');
+      || ') OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')'
+      || ' OR (p ? ''discovery_field_map'' AND (jsonb_typeof(p -> ''discovery_field_map'') <> ''object'''
+      || ' OR EXISTS (SELECT 1 FROM jsonb_each(p -> ''discovery_field_map'') e WHERE e.key NOT IN (''id'', ''name'', ''owner'', ''context_tokens'', ''capabilities'', ''status'')'
+      || ' OR jsonb_typeof(e.value) <> ''string'' OR char_length(e.value #>> ''{}'') > 80'
+      || ' OR (e.value #>> ''{}'') !~ ''^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$'')))');
     IF patched = def THEN
       RAISE EXCEPTION '12411: admin_set_ai_config embeddings_model anchor not found';
     END IF;
@@ -102,15 +106,15 @@ BEGIN
   END LOOP;
   def := pg_get_functiondef('public.ai_cfg()'::regprocedure);
   IF position('"speech_model"' in def) = 0 THEN
-    patched := replace(def, '"embeddings_key_fallback": true}',
-      '"embeddings_key_fallback": true, "speech_model": "", "tts_model": "", "tts_voice": "", "local_fallbacks": []}');
+    patched := replace(def, '"discovery_field_map": {}}',
+      '"discovery_field_map": {}, "speech_model": "", "tts_model": "", "tts_voice": "", "local_fallbacks": []}');
     IF patched = def THEN RAISE EXCEPTION '12743 late binding: ai_cfg anchor not found'; END IF;
     EXECUTE patched;
   END IF;
   def := pg_get_functiondef('public.admin_set_ai_config(jsonb, text, integer)'::regprocedure);
   IF position('speech_model' in def) = 0 THEN
-    patched := replace(def, '''embeddings_key_fallback''))',
-      '''embeddings_key_fallback'', ''speech_model'', ''tts_model'', ''tts_voice'', ''local_fallbacks''))');
+    patched := replace(def, '''discovery_field_map''))',
+      '''discovery_field_map'', ''speech_model'', ''tts_model'', ''tts_voice'', ''local_fallbacks''))');
     IF patched = def THEN RAISE EXCEPTION '12743 late binding: provider-keys anchor not found'; END IF;
     def := patched;
     patched := replace(def,

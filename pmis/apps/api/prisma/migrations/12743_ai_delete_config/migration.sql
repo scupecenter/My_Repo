@@ -19,6 +19,11 @@ BEGIN
     DELETE FROM public.ai_embeddings_key;
   EXCEPTION WHEN undefined_table THEN NULL;
   END;
+  BEGIN
+    DELETE FROM public.ai_discovered_model;
+    DELETE FROM public.ai_provider_catalogue;
+  EXCEPTION WHEN undefined_table THEN NULL;
+  END;
   UPDATE public.settings
      SET value = jsonb_build_object(
        'access', 'off', 'provider', 'local', 'external_allowed', false, 'fallback', false,
@@ -78,8 +83,8 @@ BEGIN
 
   def := pg_get_functiondef('public.ai_cfg()'::regprocedure);
   IF position('"speech_model"' in def) = 0 THEN
-    patched := replace(def, '"embeddings_key_fallback": true}',
-      '"embeddings_key_fallback": true, "speech_model": "", "tts_model": "", "tts_voice": "", "local_fallbacks": []}');
+    patched := replace(def, '"discovery_field_map": {}}',
+      '"discovery_field_map": {}, "speech_model": "", "tts_model": "", "tts_voice": "", "local_fallbacks": []}');
     IF patched = def THEN
       RAISE EXCEPTION '12743: ai_cfg provider-defaults anchor not found';
     END IF;
@@ -88,8 +93,8 @@ BEGIN
 
   def := pg_get_functiondef('public.admin_set_ai_config(jsonb, text, integer)'::regprocedure);
   IF position('speech_model' in def) = 0 THEN
-    patched := replace(def, '''embeddings_key_fallback''))',
-      '''embeddings_key_fallback'', ''speech_model'', ''tts_model'', ''tts_voice'', ''local_fallbacks''))');
+    patched := replace(def, '''discovery_field_map''))',
+      '''discovery_field_map'', ''speech_model'', ''tts_model'', ''tts_voice'', ''local_fallbacks''))');
     IF patched = def THEN
       RAISE EXCEPTION '12743: admin_set_ai_config provider-keys anchor not found';
     END IF;

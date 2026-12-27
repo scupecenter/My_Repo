@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
-import { parseTranscription, speechEndpoint, transcriptionForm, ttsBody } from "./ai-speech";
+import { geminiSpeechBody, geminiTranscribeBody, parseGeminiAudio, parseTranscription, speechEndpoint, transcriptionForm, ttsBody } from "./ai-speech";
 import {
-  aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryModels, discoverySupported,
-  embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,
-  streamPiece, vertexTarget, type AiProviderStyle,
+  aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryCatalogue, discoveryNextCursor,
+  discoverySupported, embeddingsVector, mergeDiscoveryPage, resolveChatRequest, resolveDiscoveryRequest,
+  resolveEmbeddingsRequest, streamPiece, vertexAccessToken, vertexTarget, type AiDiscoveredModel, type AiDiscoveryConflict,
+  type AiProviderStyle,
 } from "./ai-providers";
 export type { AiProviderStyle } from "./ai-providers";
 
@@ -32,6 +33,7 @@ export interface AiProviderCfg {
    * Secrets never live here: they stay in the encrypted write-only key slot. */
   style?: string; region?: string; access_key_id?: string;
   vertex_project?: string; vertex_location?: string; embeddings_endpoint_url?: string; embeddings_key_fallback?: boolean;
+  discovery_field_map?: Record<string, string>;
   /** Package 43 speech models of this provider (empty = not configured). */
   speech_model?: string; tts_model?: string; tts_voice?: string;
   /** Package 13: extra local provider endpoints tried in order after the main local one. */
@@ -178,12 +180,12 @@ async function pinnedOAuthFetch(url: string, init: { method?: string; headers?: 
   }
 }
 
-async function readPinnedText(stream: Readable, onActivity?: () => void): Promise<string> {
+async function readPinnedText(stream: Readable, onActivity?: () => void, maxChars = MAX_STREAM_LINE_CHARS): Promise<string> {
   let text = "";
   for await (const chunk of stream) {
     onActivity?.();
     text += chunk.toString("utf8");
-    if (text.length > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
+    if (text.length > maxChars) throw new Error("bad stream");
   }
   return text;
 }
@@ -344,22 +346,49 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
  * as a call. The service additionally holds the external lock, so nothing leaves the network while
  * external_allowed is off. Returns the names only; saving them stays the admin's explicit config save.
  */
-export async function discoverProviderModels(kind: AiProviderKind, p: AiProviderCfg, apiKey: string | null): Promise<{ style: AiProviderStyle; models: string[]; attempts: number }> {
+export async function discoverProviderModels(kind: AiProviderKind, p: AiProviderCfg, apiKey: string | null): Promise<{
+  style: AiProviderStyle; models: string[]; catalogue: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[];
+  pages: number; truncated: boolean; attempts: number;
+}> {
   if (!discoverySupported(p)) throw new Error("endpoint: not configured");
   const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "discovery");
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = await resolveDiscoveryRequest(p, apiKey, p.timeout_ms, pinnedOAuthFetch as typeof fetch);
-  const { value: models, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
-    const stream = await requestPinned(kind, shape.method, shape.url, shape.headers, undefined, remainingMs);
-    try {
-      const models = discoveryModels(shape.style, JSON.parse(await readPinnedText(stream)));
-      if (models.length === 0) throw new Error("empty reply");
-      return models;
-    } finally {
-      stream.destroy();
-    }
-  });
-  return { style: shape.style, models, attempts };
+  // Native pagination to the last page (Anthropic after_id, Gemini/Vertex
+  // pageToken, Azure/compatible same-origin nextLink; Bedrock unpaginated),
+  // bounded: 20 pages / 500 models inside the provider timeout budget. A
+  // repeated cursor is a provider loop and fails closed; hitting a bound is
+  // reported as truncated, never silently presented as the whole catalogue.
+  const deadline = Date.now() + Math.max(1, p.timeout_ms);
+  const merged: { models: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[] } = { models: [], conflicts: [] };
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
+  let style: AiProviderStyle = aiProviderStyleOf(p);
+  let pages = 0; let attempts = 0; let truncated = false;
+  for (;;) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error("timeout");
+    const shape = await resolveDiscoveryRequest(p, apiKey, remaining, pinnedOAuthFetch as typeof fetch, new Date(), cursor);
+    style = shape.style;
+    const page = await withAiRetry(remaining, async (_attempt, remainingMs) => {
+      const stream = await requestPinned(kind, shape.method, shape.url, shape.headers, undefined, remainingMs);
+      try {
+        return JSON.parse(await readPinnedText(stream, undefined, 4 * 1024 * 1024)) as unknown;
+      } finally {
+        stream.destroy();
+      }
+    });
+    attempts += page.attempts; pages += 1;
+    mergeDiscoveryPage(merged, discoveryCatalogue(style, page.value, p.discovery_field_map));
+    const next = discoveryNextCursor(style, page.value);
+    if (!next) break;
+    if (seenCursors.has(next)) throw new Error("discovery: pagination cursor repeated");
+    seenCursors.add(next);
+    if (pages >= 20 || merged.models.length >= 500) { truncated = true; break; }
+    cursor = next;
+  }
+  if (merged.models.length === 0) throw new Error("empty reply");
+  return { style, models: merged.models.map((m) => m.id), catalogue: merged.models,
+    conflicts: merged.conflicts, pages, truncated, attempts };
 }
 
 /**
@@ -407,17 +436,39 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
 export async function callTranscribe(kind: AiProviderKind, p: AiProviderCfg, model: string,
   apiKey: string | null, input: { bytes: Buffer; fileName: string; contentType: string; language?: string; translate?: boolean },
 ): Promise<{ text: string; language: string | null; attempts: number; dedupeKey: string }> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "chat");
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const form = transcriptionForm({ model, language: input.language, fileName: input.fileName, contentType: input.contentType, bytes: input.bytes });
+  const style = aiProviderStyleOf(p);
+  if (style === "anthropic" || style === "bedrock")
+    throw new Error(`speech unsupported for ${style}: configure a speech-capable provider (compatible, Azure, Gemini or Vertex)`);
   const dedupeKey = randomUUID();
-  const headers: Record<string, string> = { "content-type": form.contentType, ...dedupeHeaders("openai_compatible", dedupeKey) };
-  if (apiKey) headers.authorization = `Bearer ${apiKey}`;
-  const url = speechEndpoint(p.endpoint_url, input.translate ? "translations" : "transcriptions");
+  let url: string; let headers: Record<string, string>; let body: string | Buffer; let native = false;
+  if (style === "gemini" || style === "vertex") {
+    native = true;
+    const token = style === "vertex" ? await vertexAccessToken(apiKey, p.timeout_ms, pinnedOAuthFetch as typeof fetch) : apiKey;
+    const base = style === "vertex"
+      ? `${vertexTarget(p)?.base ?? ""}/publishers/google/models`
+      : `${p.endpoint_url.trim().replace(/\/+$/, "")}/models`;
+    if (style === "vertex" && !vertexTarget(p)) throw new Error("vertex: set the Google Cloud project in the provider settings");
+    url = `${base}/${encodeURIComponent(model)}:generateContent`;
+    headers = { "content-type": "application/json",
+      ...(style === "vertex" ? { authorization: `Bearer ${token}` } : token ? { "x-goog-api-key": token } : {}) };
+    body = JSON.stringify(geminiTranscribeBody(input));
+  } else {
+    const form = transcriptionForm({ model, language: input.language, fileName: input.fileName, contentType: input.contentType, bytes: input.bytes });
+    url = speechEndpoint(p.endpoint_url, input.translate ? "translations" : "transcriptions")
+      + (style === "azure_openai" ? "?api-version=2024-10-21" : "");
+    headers = { "content-type": form.contentType, ...dedupeHeaders(style, dedupeKey),
+      ...(apiKey ? (style === "azure_openai" ? { "api-key": apiKey } : { authorization: `Bearer ${apiKey}` }) : {}) };
+    body = form.body;
+  }
   const { value, attempts } = await withAiRetry(p.timeout_ms, async (_a, remainingMs) => {
-    const stream = await requestPinned(kind, "POST", url, headers, form.body, remainingMs);
+    const stream = await requestPinned(kind, "POST", url, headers, body, remainingMs);
     try {
-      const parsed = parseTranscription(await readPinnedText(stream));
+      const text = await readPinnedText(stream, undefined, 4 * 1024 * 1024);
+      const parsed = native
+        ? (() => { const t = chatReplyText(style, JSON.parse(text)).trim(); return t ? { text: t.slice(0, 100000), language: null } : null; })()
+        : parseTranscription(text);
       if (!parsed) throw new Error("empty reply");
       return parsed;
     } finally { stream.destroy(); }
@@ -429,14 +480,32 @@ export async function callTranscribe(kind: AiProviderKind, p: AiProviderCfg, mod
 export async function callSpeech(kind: AiProviderKind, p: AiProviderCfg, model: string,
   apiKey: string | null, input: { text: string; voice?: string },
 ): Promise<{ audio: Buffer; contentType: string; attempts: number; dedupeKey: string }> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "chat");
   if (bad) throw new Error(`endpoint: ${bad}`);
+  const style = aiProviderStyleOf(p);
+  if (style === "anthropic" || style === "bedrock")
+    throw new Error(`speech unsupported for ${style}: configure a speech-capable provider (compatible, Azure, Gemini or Vertex)`);
   const dedupeKey = randomUUID();
-  const headers: Record<string, string> = { "content-type": "application/json", ...dedupeHeaders("openai_compatible", dedupeKey) };
-  if (apiKey) headers.authorization = `Bearer ${apiKey}`;
-  const body = JSON.stringify(ttsBody({ model, voice: input.voice || p.tts_voice || "alloy", text: input.text }));
+  let url: string; let headers: Record<string, string>; let body: string; let native = false;
+  if (style === "gemini" || style === "vertex") {
+    native = true;
+    const token = style === "vertex" ? await vertexAccessToken(apiKey, p.timeout_ms, pinnedOAuthFetch as typeof fetch) : apiKey;
+    const base = style === "vertex"
+      ? `${vertexTarget(p)?.base ?? ""}/publishers/google/models`
+      : `${p.endpoint_url.trim().replace(/\/+$/, "")}/models`;
+    if (style === "vertex" && !vertexTarget(p)) throw new Error("vertex: set the Google Cloud project in the provider settings");
+    url = `${base}/${encodeURIComponent(model)}:generateContent`;
+    headers = { "content-type": "application/json",
+      ...(style === "vertex" ? { authorization: `Bearer ${token}` } : token ? { "x-goog-api-key": token } : {}) };
+    body = JSON.stringify(geminiSpeechBody({ text: input.text, voice: input.voice || p.tts_voice }));
+  } else {
+    url = speechEndpoint(p.endpoint_url, "speech") + (style === "azure_openai" ? "?api-version=2024-10-21" : "");
+    headers = { "content-type": "application/json", ...dedupeHeaders(style, dedupeKey),
+      ...(apiKey ? (style === "azure_openai" ? { "api-key": apiKey } : { authorization: `Bearer ${apiKey}` }) : {}) };
+    body = JSON.stringify(ttsBody({ model, voice: input.voice || p.tts_voice || "alloy", text: input.text }));
+  }
   const { value, attempts } = await withAiRetry(p.timeout_ms, async (_a, remainingMs) => {
-    const stream = await requestPinned(kind, "POST", speechEndpoint(p.endpoint_url, "speech"), headers, body, remainingMs);
+    const stream = await requestPinned(kind, "POST", url, headers, body, remainingMs);
     try {
       const chunks: Buffer[] = []; let total = 0;
       for await (const chunk of stream) {
@@ -444,10 +513,15 @@ export async function callSpeech(kind: AiProviderKind, p: AiProviderCfg, model: 
         if (total > 16 * 1024 * 1024) throw new Error("reply too large");
         chunks.push(chunk as Buffer);
       }
-      const audio = Buffer.concat(chunks);
-      if (!audio.length) throw new Error("empty reply");
-      return audio;
+      const raw = Buffer.concat(chunks);
+      if (!raw.length) throw new Error("empty reply");
+      if (native) {
+        const parsed = parseGeminiAudio(raw.toString("utf8"));
+        if (!parsed) throw new Error("empty reply");
+        return parsed;
+      }
+      return { audio: raw, contentType: "audio/mpeg" };
     } finally { stream.destroy(); }
   });
-  return { audio: value, contentType: "audio/mpeg", attempts, dedupeKey };
+  return { audio: value.audio, contentType: value.contentType, attempts, dedupeKey };
 }

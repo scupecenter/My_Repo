@@ -48,6 +48,11 @@ export interface AiProviderAdapterCfg {
    * key never travels to another origin, and the dedicated embeddings key never travels anywhere
    * except the embeddings endpoint. */
   embeddings_key_fallback?: boolean;
+  /** Admin custom field mapping for model discovery: target field -> dot path in the
+   * provider's model object (e.g. {name: "display_name", context_tokens: "limits.context"}).
+   * Identity is never remapped: an id path naming a different value is a reported
+   * conflict and the native id wins. */
+  discovery_field_map?: Record<string, string>;
 }
 
 /** Where an embeddings call's key comes from, for the settings state the admin reads:
@@ -490,25 +495,29 @@ export function discoverySupported(p: AiProviderAdapterCfg): boolean {
  * and Anthropic list /models, Azure lists the resource models, Gemini lists models, Bedrock lists
  * foundation models on the control-plane host, Vertex lists the publisher models of the project.
  */
-export function discoveryRequest(p: AiProviderAdapterCfg, apiKey: string | null, now: Date = new Date()): AiWireRequest {
+export function discoveryRequest(p: AiProviderAdapterCfg, apiKey: string | null, now: Date = new Date(), cursor?: string): AiWireRequest {
   const style = aiProviderStyleOf(p);
   const base = trimBase(p.endpoint_url);
   if (style === "anthropic")
-    return { style, method: "GET", stream: false, url: `${base}/models?limit=100`, body: "",
+    return { style, method: "GET", stream: false, body: "",
+      url: `${base}/models?limit=100${cursor ? `&after_id=${encodeURIComponent(cursor)}` : ""}`,
       headers: { "anthropic-version": "2023-06-01", ...(apiKey ? { "x-api-key": apiKey } : {}) } };
   if (style === "azure_openai") {
     const origin = new URL(base).origin;
-    return { style, method: "GET", stream: false, url: `${origin}/openai/models?api-version=${AZURE_API_VERSION}`, body: "",
+    return { style, method: "GET", stream: false, body: "",
+      url: cursor ? sameOriginNextLink(cursor, origin) : `${origin}/openai/models?api-version=${AZURE_API_VERSION}`,
       headers: { ...(apiKey ? { "api-key": apiKey } : {}) } };
   }
   if (style === "gemini")
-    return { style, method: "GET", stream: false, url: `${base}/models?pageSize=200`, body: "",
+    return { style, method: "GET", stream: false, body: "",
+      url: `${base}/models?pageSize=200${cursor ? `&pageToken=${encodeURIComponent(cursor)}` : ""}`,
       headers: { ...(apiKey ? { "x-goog-api-key": apiKey } : {}) } };
   if (style === "vertex") {
     const target = vertexTarget(p);
     if (!target) throw new Error("vertex: set the Google Cloud project in the provider settings");
     if (!apiKey || parseServiceAccount(apiKey)) throw new Error("vertex: oauth token required");
-    return { style, method: "GET", stream: false, url: `${target.base}/publishers/google/models`, body: "",
+    return { style, method: "GET", stream: false, body: "",
+      url: `${target.base}/publishers/google/models?pageSize=100${cursor ? `&pageToken=${encodeURIComponent(cursor)}` : ""}`,
       headers: { authorization: `Bearer ${apiKey.trim()}` } };
   }
   if (style === "bedrock") {
@@ -516,43 +525,164 @@ export function discoveryRequest(p: AiProviderAdapterCfg, apiKey: string | null,
     const region = bedrockRegion(p);
     if (!creds) throw new Error("bedrock: set the access key id in the settings and the secret access key in the key slot");
     if (!region) throw new Error("bedrock: set the AWS region in the provider settings");
+    // ListFoundationModels is one unpaginated control-plane reply (no cursor in its contract).
     const url = `https://bedrock.${region}.amazonaws.com/foundation-models`;
     const headers = signSigV4({ method: "GET", url, headers: { accept: "application/json" }, body: "" }, creds, region, "bedrock", now);
     return { style, method: "GET", url, headers, body: "", stream: false };
   }
-  return { style, method: "GET", stream: false, url: `${base}/models`, body: "",
+  return { style, method: "GET", stream: false, body: "",
+    url: cursor ? sameOriginNextLink(cursor, new URL(base).origin) : `${base}/models`,
     headers: { ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}), ...(style === "openrouter" ? { "x-title": "Sham EPM" } : {}) } };
+}
+
+/** A provider-supplied next link is followed only on the configured origin: a reply can
+ * never steer the sealed key to another host (pinned-https re-checks the address too). */
+function sameOriginNextLink(cursor: string, origin: string): string {
+  let u: URL;
+  try { u = new URL(cursor); } catch { throw new Error("discovery: bad pagination cursor"); }
+  if (u.origin !== origin || (u.protocol !== "https:" && u.protocol !== "http:"))
+    throw new Error("discovery: pagination cursor leaves the provider origin");
+  return u.toString();
+}
+
+/** The next-page cursor of a discovery reply, per native contract: Anthropic
+ * has_more/last_id, Gemini and Vertex nextPageToken, Azure/compatible nextLink-style
+ * links. Null = last page. Bedrock's list is unpaginated by contract. */
+export function discoveryNextCursor(style: AiProviderStyle, json: unknown): string | null {
+  const j = (json ?? {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 2000) : null);
+  if (style === "anthropic") return j.has_more === true ? str(j.last_id) : null;
+  if (style === "gemini" || style === "vertex") return str(j.nextPageToken);
+  if (style === "bedrock") return null;
+  return str(j.nextLink) ?? str(j.next_link) ?? str(j.next) ?? str(j.nextPageToken) ?? str(j.next_token);
 }
 
 /** discoveryRequest with the Vertex OAuth exchange done first when needed. */
 export async function resolveDiscoveryRequest(p: AiProviderAdapterCfg, apiKey: string | null, timeoutMs: number,
-  fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<AiWireRequest> {
+  fetchImpl: typeof fetch = fetch, now: Date = new Date(), cursor?: string): Promise<AiWireRequest> {
   if (aiProviderStyleOf(p) === "vertex")
-    return discoveryRequest(p, await vertexAccessToken(apiKey, timeoutMs, fetchImpl, now), now);
-  return discoveryRequest(p, apiKey, now);
+    return discoveryRequest(p, await vertexAccessToken(apiKey, timeoutMs, fetchImpl, now), now, cursor);
+  return discoveryRequest(p, apiKey, now, cursor);
 }
 
-/** The model names of a discovery reply: deduplicated, bounded, in the provider's own order. Gemini
- * entries that cannot generate content are dropped when the reply says so. */
+/** One discovered model, field-mapped from the provider's native object. */
+export interface AiDiscoveredModel {
+  id: string; name: string; owner: string; context_tokens: number | null;
+  capabilities: string[]; status: string;
+}
+export interface AiDiscoveryConflict { id: string; field: string; kept: string; rejected: string }
+
+const DISCOVERY_MAP_TARGETS = new Set(["id", "name", "owner", "context_tokens", "capabilities", "status"]);
+/** A custom mapping path is a plain dot path of identifier segments only: no
+ * prototype walks, no brackets, no secret-shaped targets. */
+export function validDiscoveryFieldMap(map: unknown): map is Record<string, string> {
+  if (!map || typeof map !== "object" || Array.isArray(map)) return false;
+  return Object.entries(map as Record<string, unknown>).every(([k, v]) =>
+    DISCOVERY_MAP_TARGETS.has(k) && typeof v === "string" && v.length <= 80
+    && v.split(".").every((seg) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(seg)
+      && !["__proto__", "constructor", "prototype"].includes(seg)));
+}
+function pathValue(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const seg of path.split(".")) {
+    if (!cur || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  return cur;
+}
+const asText = (v: unknown, max = 200): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const asTokens = (v: unknown): number | null =>
+  (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), 100_000_000) : null);
+const asCaps = (v: unknown): string[] =>
+  (Array.isArray(v) ? [...new Set(v.map((x) => asText(x, 60)).filter(Boolean))].slice(0, 20) : []);
+
+/** The structured catalogue of one discovery page: native fields mapped per style
+ * (Gemini displayName/inputTokenLimit/supportedGenerationMethods, Bedrock
+ * modelName/providerName/modalities/lifecycle, Vertex displayName/versionId/
+ * launchStage, Anthropic display_name, Azure status/capabilities, compatible
+ * owned_by/context_length/architecture), then the admin's custom mapping over
+ * display fields. A custom id naming another value, and a duplicate id whose
+ * mapped fields disagree, are conflicts: the first/native value is kept and the
+ * disagreement is reported, never silently merged. */
+export function discoveryCatalogue(style: AiProviderStyle, json: unknown,
+  fieldMap?: Record<string, string>): { models: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[] } {
+  const j = (json ?? {}) as Record<string, unknown>;
+  const list = (v: unknown): Record<string, unknown>[] =>
+    (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object") : []);
+  const rows: Record<string, unknown>[] =
+    style === "gemini" || style === "vertex" ? (list(j.models).length ? list(j.models) : list(j.publisherModels))
+    : style === "bedrock" ? list(j.modelSummaries)
+    : list(j.data);
+  const map = validDiscoveryFieldMap(fieldMap) ? fieldMap : {};
+  const models: AiDiscoveredModel[] = [];
+  const conflicts: AiDiscoveryConflict[] = [];
+  for (const m of rows) {
+    if (!m || typeof m !== "object") continue;
+    if (style === "gemini" && Array.isArray(m.supportedGenerationMethods)
+      && !(m.supportedGenerationMethods as unknown[]).includes("generateContent")) continue;
+    if (style === "bedrock" && Array.isArray(m.outputModalities)
+      && !(m.outputModalities as unknown[]).includes("TEXT")) continue;
+    const nativeId = style === "gemini" ? asText(m.name).replace(/^models\//, "")
+      : style === "vertex" ? (asText(m.name).split("/").pop() ?? "")
+      : style === "bedrock" ? asText(m.modelId) : asText(m.id);
+    if (!nativeId || nativeId.length > 200) continue;
+    const model: AiDiscoveredModel = {
+      id: nativeId,
+      name: asText(m.display_name ?? m.displayName ?? m.modelName ?? (style === "gemini" || style === "vertex" ? "" : m.name)) || nativeId,
+      owner: asText(m.owned_by ?? m.providerName ?? m.publisher ?? m.owner),
+      context_tokens: asTokens(m.context_length ?? m.context_window ?? m.inputTokenLimit ?? m.max_input_tokens ?? m.context_tokens),
+      capabilities: asCaps(m.supportedGenerationMethods ?? m.outputModalities ?? m.capabilities
+        ?? pathValue(m, "architecture.input_modalities") ?? m.supportedActions),
+      status: asText(m.status ?? m.lifecycle_status ?? pathValue(m, "modelLifecycle.status") ?? m.launchStage, 60),
+    };
+    if (style === "vertex" && model.name.includes("/")) model.name = nativeId;
+    for (const [target, path] of Object.entries(map)) {
+      const v = pathValue(m, path);
+      if (v === undefined) continue;
+      if (target === "id") {
+        const mapped = asText(v);
+        if (mapped && mapped !== nativeId)
+          conflicts.push({ id: nativeId, field: "id", kept: nativeId, rejected: mapped.slice(0, 200) });
+      } else if (target === "context_tokens") {
+        const t = asTokens(v); if (t !== null) model.context_tokens = t;
+      } else if (target === "capabilities") {
+        const c = asCaps(v); if (c.length) model.capabilities = c;
+      } else {
+        const t = asText(v, target === "status" ? 60 : 200);
+        if (t) (model as unknown as Record<string, unknown>)[target] = t;
+      }
+    }
+    const prior = models.find((x) => x.id === model.id);
+    if (prior) {
+      for (const f of ["name", "owner", "status"] as const)
+        if (prior[f] && model[f] && prior[f] !== model[f])
+          conflicts.push({ id: model.id, field: f, kept: prior[f], rejected: model[f] });
+      if (prior.context_tokens !== null && model.context_tokens !== null && prior.context_tokens !== model.context_tokens)
+        conflicts.push({ id: model.id, field: "context_tokens", kept: String(prior.context_tokens), rejected: String(model.context_tokens) });
+      continue;
+    }
+    models.push(model);
+    if (models.length >= 500) break;
+  }
+  return { models, conflicts: conflicts.slice(0, 100) };
+}
+
+/** Merge one more discovery page into the catalogue: first occurrence wins,
+ * disagreeing duplicates become conflicts (same rule as within a page). */
+export function mergeDiscoveryPage(into: { models: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[] },
+  page: { models: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[] }): void {
+  into.conflicts.push(...page.conflicts);
+  for (const model of page.models) {
+    const prior = into.models.find((x) => x.id === model.id);
+    if (!prior) { if (into.models.length < 500) into.models.push(model); continue; }
+    for (const f of ["name", "owner", "status"] as const)
+      if (prior[f] && model[f] && prior[f] !== model[f])
+        into.conflicts.push({ id: model.id, field: f, kept: prior[f], rejected: model[f] });
+  }
+  into.conflicts = into.conflicts.slice(0, 100);
+}
+
+/** The model names of a discovery reply: deduplicated, bounded, in the provider's own order. */
 export function discoveryModels(style: AiProviderStyle, json: unknown): string[] {
-  const j = json as {
-    data?: { id?: unknown }[];
-    models?: { name?: unknown; supportedGenerationMethods?: unknown }[];
-    modelSummaries?: { modelId?: unknown; outputModalities?: unknown }[];
-    publisherModels?: { name?: unknown }[];
-  };
-  let names: string[];
-  if (style === "gemini")
-    names = (j.models ?? [])
-      .filter((m) => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes("generateContent"))
-      .map((m) => String(m.name ?? "").replace(/^models\//, ""));
-  else if (style === "bedrock")
-    names = (j.modelSummaries ?? [])
-      .filter((m) => !Array.isArray(m.outputModalities) || m.outputModalities.includes("TEXT"))
-      .map((m) => String(m.modelId ?? ""));
-  else if (style === "vertex")
-    names = (j.publisherModels ?? []).map((m) => String(m.name ?? "").split("/").pop() ?? "");
-  else
-    names = (j.data ?? []).map((m) => String(m.id ?? ""));
-  return [...new Set(names.map((n) => n.trim()).filter((n) => n.length >= 1 && n.length <= 200))].slice(0, 500);
+  return discoveryCatalogue(style, json).models.map((m) => m.id);
 }

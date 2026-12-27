@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callEmbeddings, callModel, checkAiEndpoint, dedupeHeaders, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
 import { resolvePinnedUrl, retryAfterOf } from '../src/integrations/pinned-https';
 import {
-  AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryModels,
+  AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryCatalogue,
+  discoveryModels, discoveryNextCursor, validDiscoveryFieldMap,
   discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken, vertexTarget,
 } from '../src/ai/ai-providers';
 
@@ -283,7 +284,8 @@ describe('model discovery', () => {
   it('compatible/OpenRouter and Anthropic list /models with their own auth', async () => {
     const seen = await fakeProvider(() => jsonRes({ data: [{ id: 'a/model' }, { id: 'b/model' }, { id: 'a/model' }] }));
     const found = await discoverProviderModels('local', cfg({ style: 'openrouter' }), 'sk-or');
-    expect(found).toEqual({ style: 'openrouter', models: ['a/model', 'b/model'] });
+    expect(found.style).toBe('openrouter'); expect(found.models).toEqual(['a/model', 'b/model']);
+    expect(found.pages).toBe(1); expect(found.truncated).toBe(false); expect(found.catalogue).toHaveLength(2);
     expect(seen[0]!.url).toBe(`http://127.0.0.1:${port}/v1/models`);
     const anthropic = discoveryRequest(cfg({ endpoint_url: 'https://api.anthropic.com/v1' }), 'k');
     expect(anthropic.url).toBe('https://api.anthropic.com/v1/models?limit=100');
@@ -448,5 +450,54 @@ describe('endpoint pinning and bounded retry (item 21)', () => {
     const reply = await callEmbeddings('local', cfg({ style: 'openai_compatible', embeddings_model: 'e1' }), 'e1', 'sk-fake', 'ping');
     expect(reply.attempts).toBe(2);
     expect(seen.map((s) => s.init.headers['idempotency-key'])).toEqual([reply.dedupeKey, reply.dedupeKey]);
+  });
+});
+
+describe('discovery pagination, field mapping and conflicts (package 38)', () => {
+  it('native cursors: Anthropic after_id, Gemini/Vertex pageToken, same-origin nextLink only', () => {
+    expect(discoveryNextCursor('anthropic', { has_more: true, last_id: 'm9' })).toBe('m9');
+    expect(discoveryNextCursor('anthropic', { has_more: false, last_id: 'm9' })).toBeNull();
+    expect(discoveryNextCursor('gemini', { nextPageToken: 'tok' })).toBe('tok');
+    expect(discoveryNextCursor('vertex', { nextPageToken: 'tok2' })).toBe('tok2');
+    expect(discoveryNextCursor('bedrock', { nextPageToken: 'tok' })).toBeNull();
+    const a = discoveryRequest(cfg({ endpoint_url: 'https://api.anthropic.com/v1' }), 'k', new Date(), 'm9');
+    expect(a.url).toBe('https://api.anthropic.com/v1/models?limit=100&after_id=m9');
+    const g = discoveryRequest(cfg({ endpoint_url: 'https://generativelanguage.googleapis.com/v1beta' }), 'k', new Date(), 't o k');
+    expect(g.url).toContain('pageToken=t%20o%20k');
+    expect(() => discoveryRequest(cfg({ style: 'openai_compatible' }), 'k', new Date(),
+      'https://evil.example/models')).toThrow(/leaves the provider origin/);
+  });
+  it('follows every page to the last, dedupes and reports conflicts', async () => {
+    const seen = await fakeProvider((url) => url.includes('after_id=m2')
+      ? jsonRes({ data: [{ id: 'm2', display_name: 'Two (renamed)' }, { id: 'm3', display_name: 'Three' }], has_more: false, last_id: 'm3' })
+      : jsonRes({ data: [{ id: 'm1', display_name: 'One' }, { id: 'm2', display_name: 'Two' }], has_more: true, last_id: 'm2' }));
+    const found = await discoverProviderModels('local', cfg({ style: 'anthropic' }), 'k');
+    expect(found.models).toEqual(['m1', 'm2', 'm3']);
+    expect(found.pages).toBe(2); expect(found.truncated).toBe(false);
+    expect(seen).toHaveLength(2);
+    expect(found.conflicts).toEqual([{ id: 'm2', field: 'name', kept: 'Two', rejected: 'Two (renamed)' }]);
+    expect(found.catalogue[0]).toMatchObject({ id: 'm1', name: 'One' });
+  });
+  it('a repeated cursor fails closed instead of looping', async () => {
+    await fakeProvider(() => jsonRes({ data: [{ id: 'm1' }], has_more: true, last_id: 'm1' }));
+    await expect(discoverProviderModels('local', cfg({ style: 'anthropic' }), 'k'))
+      .rejects.toThrow(/cursor repeated/);
+  });
+  it('native field mapping per style, custom mapping over display fields, id never remapped', () => {
+    const gem = discoveryCatalogue('gemini', { models: [{ name: 'models/g-x', displayName: 'G X',
+      inputTokenLimit: 1048576, supportedGenerationMethods: ['generateContent'] }] });
+    expect(gem.models[0]).toEqual({ id: 'g-x', name: 'G X', owner: '', context_tokens: 1048576,
+      capabilities: ['generateContent'], status: '' });
+    const bed = discoveryCatalogue('bedrock', { modelSummaries: [{ modelId: 'a.b', modelName: 'B',
+      providerName: 'Anthropic', outputModalities: ['TEXT'], modelLifecycle: { status: 'ACTIVE' } }] });
+    expect(bed.models[0]).toMatchObject({ id: 'a.b', name: 'B', owner: 'Anthropic', status: 'ACTIVE' });
+    const custom = discoveryCatalogue('openai_compatible',
+      { data: [{ id: 'real-id', label: 'Label', limits: { ctx: 8192 }, alias: 'other-id' }] },
+      { name: 'label', context_tokens: 'limits.ctx', id: 'alias' });
+    expect(custom.models[0]).toMatchObject({ id: 'real-id', name: 'Label', context_tokens: 8192 });
+    expect(custom.conflicts).toEqual([{ id: 'real-id', field: 'id', kept: 'real-id', rejected: 'other-id' }]);
+    expect(validDiscoveryFieldMap({ name: '__proto__.x' })).toBe(false);
+    expect(validDiscoveryFieldMap({ secret: 'api_key' })).toBe(false);
+    expect(validDiscoveryFieldMap({ name: 'display_name' })).toBe(true);
   });
 });

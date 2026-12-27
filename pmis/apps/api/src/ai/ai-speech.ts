@@ -79,3 +79,50 @@ export function transcriptSegments(text: string): { speaker: string; start_s: nu
     out.push({ speaker: "AI transcription", start_s: out.length, text: clean.slice(i, i + 5000) });
   return out;
 }
+
+/** Package 38 native speech shapes: Gemini/Vertex transcribe and synthesize
+ * through generateContent (inline audio in, inline audio out); Azure keeps the
+ * audio doors with api-key + api-version in the client. Anthropic and Bedrock
+ * have no speech door in their native contracts: the client refuses clearly
+ * and the service fallback tries the other provider, never a Bearer shape
+ * sent to the wrong host. */
+export function geminiTranscribeBody(input: {
+  bytes: Buffer; contentType: string; language?: string; translate?: boolean;
+}): Record<string, unknown> {
+  const mime = /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(input.contentType.trim()) ? input.contentType.trim() : "audio/webm";
+  const ask = input.translate
+    ? "Transcribe this audio and translate it to English. Answer with the English translation only."
+    : `Transcribe this audio${input.language ? ` (language: ${input.language.replace(/[^a-zA-Z-]/g, "").slice(0, 10)})` : ""}. Answer with the transcript only.`;
+  return { contents: [{ role: "user", parts: [
+    { text: ask },
+    { inline_data: { mime_type: mime, data: input.bytes.toString("base64") } },
+  ] }] };
+}
+
+export function geminiSpeechBody(input: { text: string; voice?: string }): Record<string, unknown> {
+  const voice = (input.voice ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 60) || "Kore";
+  return {
+    contents: [{ role: "user", parts: [{ text: input.text.slice(0, 4000) }] }],
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+    },
+  };
+}
+
+/** Inline audio of a Gemini/Vertex TTS reply (base64 + mime), or null. */
+export function parseGeminiAudio(text: string): { audio: Buffer; contentType: string } | null {
+  try {
+    const j = JSON.parse(text) as { candidates?: { content?: { parts?: { inlineData?: { data?: unknown; mimeType?: unknown }; inline_data?: { data?: unknown; mime_type?: unknown } }[] } }[] };
+    for (const part of j.candidates?.[0]?.content?.parts ?? []) {
+      const inline = part.inlineData ?? part.inline_data;
+      const data = inline?.data;
+      if (typeof data !== "string" || !data) continue;
+      const mime = (part.inlineData?.mimeType ?? part.inline_data?.mime_type) as unknown;
+      const audio = Buffer.from(data, "base64");
+      if (!audio.length || audio.length > 16 * 1024 * 1024) return null;
+      return { audio, contentType: typeof mime === "string" && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mime) ? mime : "audio/wav" };
+    }
+    return null;
+  } catch { return null; }
+}
