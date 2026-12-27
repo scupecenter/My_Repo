@@ -54,6 +54,9 @@ describe('weather package 12 sync', () => {
     expect(c!.auth_type).toBe('none');
     expect(c!.secret_fields).toEqual([]);
     expect(c!.config_defaults).toMatchObject({ enabled: false, provider: 'open_meteo' });
+    expect(c).toMatchObject({ catalog_id: 'weather', package_no: 12, tab: 7,
+      tab_key: 'location_data', default_enabled: false });
+    expect(c!.display_name_ar).toBeTruthy();
     expect(c!.smoke_checks).toContain('connection');
   });
   it('rejects NaN, fractional and unknown-provider configuration', () => {
@@ -99,6 +102,21 @@ describe('weather package 12 sync', () => {
   });
   it('no env, no internal name leaves to the provider, DNS failures retry', () => {
     const svc = readFileSync(join(__dirname, '..', 'src', 'weather', 'weather.service.ts'), 'utf8');
+    // Every activation export has a production caller in the service/schema.
+    for (const name of ['weatherCatalogEntry', 'WEATHER_DEFAULTS', 'weatherConflictDecision',
+      'WEATHER_FIELD_MAP', 'WEATHER_CONFLICT_POLICY', 'weatherActivationVerdict',
+      'weatherDeletePlan', 'validateWeatherFieldMapping', 'weather_existing_provider',
+      "connectorTemplate(\"weather\")", "templateById(\"weather\")"]) {
+      expect(svc).toContain(name);
+    }
+    const schema = readFileSync(join(__dirname, '..', 'src', 'weather', 'weather.schema.ts'), 'utf8');
+    expect(schema).toContain('WEATHER_LOCAL_FIELDS');
+    const completion = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '9999895_weather_audit_completion', 'migration.sql'), 'utf8');
+    const completionMirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
+      '9999895_weather_audit_completion.sql'), 'utf8');
+    expect(completionMirror).toBe(completion);
+    expect(completion).toContain('weather_existing_provider');
     expect(svc).not.toContain('process.env');
     expect(svc).not.toContain('Sham');
     expect(svc).toContain('host not found');

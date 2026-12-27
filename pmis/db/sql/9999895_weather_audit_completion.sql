@@ -104,6 +104,13 @@ BEGIN
 END
 $$;
 
+-- Cached provider of one site, for the refresh job's conflict decision
+-- (site_weather itself has no direct grant; definer doors only).
+CREATE OR REPLACE FUNCTION public.weather_existing_provider(p_site uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT provider FROM public.site_weather WHERE site_id = p_site
+$$;
+
 -- Store obeys the conflict policy: manual never overwrites the other
 -- provider's row; the conflict lands pending on the one outbox.
 CREATE OR REPLACE FUNCTION public.weather_store(p_site uuid, p_provider text, p_lat numeric, p_lon numeric, p_forecast jsonb) RETURNS void
@@ -240,6 +247,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['weather_config_fingerprint(jsonb)', 'weather_config_json()',
       'weather_delivery_record(text,uuid,text,text,integer,text)',
+      'weather_existing_provider(uuid)',
       'admin_save_weather_config(jsonb,text,integer)',
       'admin_delete_weather_config(text,integer)',
       'weather_store(uuid,text,numeric,numeric,jsonb)'] LOOP

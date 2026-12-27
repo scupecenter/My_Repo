@@ -99,6 +99,8 @@ describe('weather settings', () => {
     expect(sw).not.toBeChecked();
     expect(screen.getByTestId('weather-save')).toBeDisabled();
     expect(screen.getByTestId('weather-provider-note')).toHaveTextContent(/non-commercial/i);
+    expect(screen.getByTestId('weather-conflict-policy')).toBeInTheDocument();
+    expect(screen.getByTestId('weather-map-tmax')).toBeInTheDocument();
     await u.click(sw);
     await pickSelect(u, screen.getByTestId('weather-provider'), 'met_no');
     expect(screen.getByTestId('weather-provider-note')).not.toHaveTextContent(/non-commercial/i);

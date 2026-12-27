@@ -129,3 +129,31 @@ export function parseWeatherForecast(raw: unknown): WeatherForecast {
     offset: num(o.offset) ?? 0,
   };
 }
+
+/** Transport the shell injects (its authenticated API client); no provider host is ever called from the phone. */
+export interface WeatherMobileTransport {
+  get(path: string): Promise<unknown>;
+}
+
+export interface WeatherMobileView {
+  tab: typeof WEATHER_CATALOG_TAB;
+  labels: typeof WEATHER_LABELS;
+  forecast: WeatherForecast;
+  credit: { en: string; ar: string };
+}
+
+/**
+ * The mobile weather screen's one load: build the paginated forecast path,
+ * read it through the shell transport, parse fail-closed, and hand the
+ * screen its catalogue tab, bilingual labels and provider credit.
+ */
+export async function loadWeatherForecast(
+  transport: WeatherMobileTransport,
+  opts: { siteIds?: string[]; limit?: number; offset?: number } = {},
+): Promise<WeatherMobileView> {
+  const forecast = parseWeatherForecast(await transport.get(weatherForecastPath(opts)));
+  const credit = forecast.provider === 'met_no'
+    ? { en: WEATHER_LABELS.en.credit_met_no, ar: WEATHER_LABELS.ar.credit_met_no }
+    : { en: WEATHER_LABELS.en.credit_open_meteo, ar: WEATHER_LABELS.ar.credit_open_meteo };
+  return { tab: WEATHER_CATALOG_TAB, labels: WEATHER_LABELS, forecast, credit };
+}

@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { WEATHER_LOCAL_FIELDS } from "./weather-activation";
 
 /** Admin custom field mapping + conflict policy (package 12 completion). */
-const weatherMappingSchema = z.record(
-  z.enum(["date", "cond", "tmax", "tmin", "rain_mm", "rain_prob", "wind_kmh", "gust_kmh"]),
+const weatherMappingSchema = z.partialRecord(
+  z.enum(WEATHER_LOCAL_FIELDS),
   z.string().regex(/^[a-z][a-z0-9_]{0,60}$/),
 ).optional();
 const weatherConflictSchema = z.enum(["provider_wins", "keep_last_good", "manual"]).optional();

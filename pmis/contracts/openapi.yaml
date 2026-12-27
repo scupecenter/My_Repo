@@ -42035,6 +42035,11 @@ paths:
                 rain_mm: {type: integer, minimum: 1, maximum: 500}
                 wind_kmh: {type: integer, minimum: 10, maximum: 300}
                 heat_c: {type: integer, minimum: 20, maximum: 60}
+                field_mapping:
+                  type: object
+                  propertyNames: {type: string, enum: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh]}
+                  additionalProperties: {type: string, pattern: '^[a-z][a-z0-9_]{0,60}$'}
+                conflict_policy: {type: string, enum: [provider_wins, keep_last_good, manual]}
       responses:
         '200':
           description: Test result with configuration fingerprint.
@@ -95419,6 +95424,12 @@ components:
         rain_mm: { type: integer, minimum: 1, maximum: 500 }
         wind_kmh: { type: integer, minimum: 10, maximum: 300 }
         heat_c: { type: integer, minimum: 20, maximum: 60 }
+        field_mapping:
+          type: object
+          description: 'Admin custom field mapping (package 12): a local forecast field published also under the admin target name; part of the Test fingerprint.'
+          propertyNames: { type: string, enum: [date, cond, tmax, tmin, rain_mm, rain_prob, wind_kmh, gust_kmh] }
+          additionalProperties: { type: string, pattern: '^[a-z][a-z0-9_]{0,60}$' }
+        conflict_policy: { type: string, enum: [provider_wins, keep_last_good, manual], description: 'Provider conflict policy (package 12); part of the Test fingerprint.' }
     WeatherConfig:
       description: '0.15.2770. The setting weather.config (off by default).'
       allOf:

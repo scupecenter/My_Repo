@@ -11125,7 +11125,21 @@
     "test": "Test connection",
     "test_ok": "Test connection passed for this exact configuration. You can now enable it.",
     "test_failed": "Test connection failed. Enabling stays locked until a test passes.",
-    "delete": "Delete weather configuration"
+    "delete": "Delete weather configuration",
+    "conflict_policy": "When the source changes or fails",
+    "cp_keep_last_good": "Keep the last good forecast",
+    "cp_provider_wins": "The chosen source always wins",
+    "cp_manual": "Ask an admin before replacing another source's forecast",
+    "field_mapping": "Custom field names (optional)",
+    "field_mapping_hint": "Publish a forecast field under your own name as well. Leave empty to publish only the standard name. Changing this needs a new Test Connection before enabling.",
+    "fm_date": "Date",
+    "fm_cond": "Condition",
+    "fm_tmax": "High (C)",
+    "fm_tmin": "Low (C)",
+    "fm_rain_mm": "Rain (mm)",
+    "fm_rain_prob": "Rain chance (%)",
+    "fm_wind_kmh": "Wind (km/h)",
+    "fm_gust_kmh": "Gusts (km/h)"
   },
   "warrantyMonths": {
     "title": "Default warranty months",

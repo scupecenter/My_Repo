@@ -11,6 +11,7 @@ import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 import { Select } from '@/components/ui/Select';
 
+const MAP_FIELDS = ["date", "cond", "tmax", "tmin", "rain_mm", "rain_prob", "wind_kmh", "gust_kmh"] as const;
 const NUM: { key: "days" | "refresh_minutes" | "rain_mm" | "wind_kmh" | "heat_c"; min: number; max: number; step: number }[] = [
   { key: "days", min: 1, max: 7, step: 1 },
   { key: "refresh_minutes", min: 60, max: 1440, step: 30 },
@@ -38,8 +39,9 @@ export function WeatherSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="weather-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="weather-settings-loading" />;
   const s = q.data;
-  const v: WeatherConfigInput = draft ?? { enabled: s.enabled, provider: s.provider, days: s.days, refresh_minutes: s.refresh_minutes, rain_mm: s.rain_mm, wind_kmh: s.wind_kmh, heat_c: s.heat_c };
-  const bad = NUM.some((n) => !Number.isInteger(v[n.key]) || v[n.key] < n.min || v[n.key] > n.max);
+  const v: WeatherConfigInput = draft ?? { enabled: s.enabled, provider: s.provider, days: s.days, refresh_minutes: s.refresh_minutes, rain_mm: s.rain_mm, wind_kmh: s.wind_kmh, heat_c: s.heat_c, field_mapping: s.field_mapping ?? {}, conflict_policy: s.conflict_policy ?? "keep_last_good" };
+  const badMap = Object.values(v.field_mapping ?? {}).some((target) => !/^[a-z][a-z0-9_]{0,60}$/.test(target) || /secret|token|password|api_key/.test(target));
+  const bad = badMap || NUM.some((n) => !Number.isInteger(v[n.key]) || v[n.key] < n.min || v[n.key] > n.max);
   return (
     <div className="space-y-4" data-testid="page-weather-settings" data-catalog-tab="7" data-catalog-tab-key="location_data" data-default-enabled="false">
       <section className="card space-y-3 p-4">
@@ -71,6 +73,29 @@ export function WeatherSettings() {
           ))}
         </div>
         {bad && <p role="alert" className="text-xs text-lateInk" data-testid="weather-invalid">{t("weatherSettings.invalid")}</p>}
+        <label className="block text-sm">
+          <span className="font-semibold">{t("weatherSettings.conflict_policy")}</span>
+          <Select className="input mt-1 w-full max-w-xl" data-testid="weather-conflict-policy" value={v.conflict_policy ?? "keep_last_good"} onChange={(e) => setDraft({ ...v, conflict_policy: e.target.value as WeatherConfigInput["conflict_policy"] })} {...fieldAria(errs, '/conflict_policy')}>
+            <option value="keep_last_good">{t("weatherSettings.cp_keep_last_good")}</option>
+            <option value="provider_wins">{t("weatherSettings.cp_provider_wins")}</option>
+            <option value="manual">{t("weatherSettings.cp_manual")}</option>
+          </Select>
+          <FieldErr errs={errs} path="/conflict_policy" />
+        </label>
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{t("weatherSettings.field_mapping")}</p>
+          <p className="text-xs text-mute">{t("weatherSettings.field_mapping_hint")}</p>
+          <div className="flex flex-wrap gap-4">
+            {MAP_FIELDS.map((f) => (
+              <label key={f} className="block text-sm">
+                <span className="font-semibold">{t(`weatherSettings.fm_${f}`)}</span>
+                <input type="text" dir="ltr" className="input mt-1 w-36" data-testid={`weather-map-${f}`} value={v.field_mapping?.[f] ?? ""}
+                  onChange={(e) => { const field_mapping = { ...(v.field_mapping ?? {}) }; if (e.target.value) field_mapping[f] = e.target.value; else delete field_mapping[f]; setDraft({ ...v, field_mapping }); }} {...fieldAria(errs, '/field_mapping')} />
+              </label>
+            ))}
+          </div>
+          <FieldErr errs={errs} path="/field_mapping" />
+        </div>
       </section>
       {s.updated_by && <p className="text-xs text-mute">{t("tstd.settings_updated", { name: s.updated_by.display_name, at: s.updated_at ?? "" })}</p>}
       <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t("ui.guard_settings")}

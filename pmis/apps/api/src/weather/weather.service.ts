@@ -12,7 +12,15 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, PROVIDER_HOSTS, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherDeleteSchema, weatherForecastQuerySchema, weatherTestSchema } from "./weather.schema";
-import { applyWeatherFieldMapping, weatherConfigProblems, weatherDeliveryKey, weatherFingerprint, weatherRetryDelayMs, type WeatherGateConfig } from "./weather-activation";
+import {
+  applyWeatherFieldMapping, validateWeatherFieldMapping, weatherActivationVerdict,
+  weatherCatalogEntry, weatherConfigProblems, weatherConflictDecision, weatherDeletePlan,
+  weatherDeliveryKey, weatherFingerprint, weatherRetryDelayMs,
+  WEATHER_CATALOG, WEATHER_CONFLICT_POLICY, WEATHER_DEFAULTS, WEATHER_FIELD_MAP, WEATHER_LOCAL_FIELDS,
+  type WeatherConflictPolicy, type WeatherCustomFieldMapping, type WeatherGateConfig,
+} from "./weather-activation";
+import { connectorTemplate } from "../integrations/framework/connector-templates";
+import { templateById } from "../integrations/framework/activation";
 import { problems } from "../common/problem";
 import { requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf } from "../integrations/pinned-https";
 
@@ -26,8 +34,8 @@ const MAX_BODY_BYTES = 1_000_000;
 const USER_AGENT = "Telecom-ALM-weather-overlay/1.0 (site planning; non-personal)";
 
 interface ConfigJson {
-  field_mapping?: Record<string, string>;
-  conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
+  field_mapping?: WeatherCustomFieldMapping;
+  conflict_policy?: WeatherConflictPolicy;
   enabled: boolean;
   provider: Provider;
   days: number;
@@ -85,7 +93,18 @@ export class WeatherService extends TickingJobService {
   async putConfig(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
-    const { reason, ...cfg } = parse(weatherConfigPutSchema, raw);
+    const { reason, ...input } = parse(weatherConfigPutSchema, raw);
+    const mapping = validateWeatherFieldMapping(input.field_mapping);
+    if (!mapping.ok) {
+      throw problems.validation(mapping.errors.map((code) => ({ path: "/field_mapping", code, message: code })));
+    }
+    const cfg: WeatherGateConfig = {
+      ...input, field_mapping: mapping.mapping,
+      conflict_policy: input.conflict_policy ?? WEATHER_DEFAULTS.conflict_policy ?? "keep_last_good",
+    };
+    this.assertCatalogue(cfg);
+    const bad = weatherConfigProblems(cfg);
+    if (bad.length) throw problems.validation(bad.map((code) => ({ path: "/enabled", code, message: code })));
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`
       SELECT admin_save_weather_config(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
@@ -107,14 +126,18 @@ export class WeatherService extends TickingJobService {
       rain_mm: body.rain_mm,
       wind_kmh: body.wind_kmh,
       heat_c: body.heat_c,
-      field_mapping: body.field_mapping ?? {},
-      conflict_policy: body.conflict_policy ?? "keep_last_good",
+      field_mapping: validateWeatherFieldMapping(body.field_mapping).mapping,
+      conflict_policy: body.conflict_policy ?? WEATHER_DEFAULTS.conflict_policy ?? "keep_last_good",
     };
+    this.assertCatalogue(cfg);
     const bad = weatherConfigProblems(cfg);
     if (bad.length) throw problems.validation(bad.map((code) => ({ path: "/enabled", code, message: code })));
     const days = await this.fetchDays(cfg.provider, 32.8872, 13.1913, cfg.days);
-    const ok = days !== null;
     const fingerprint = weatherFingerprint(cfg);
+    const verdict = weatherActivationVerdict({
+      cfg, testedFingerprint: days !== null ? fingerprint : null, testOk: days !== null,
+    });
+    const ok = verdict.allowed;
     // Recorded in the database (999989): admin_save_weather_config refuses
     // enabling this exact configuration without this fresh successful row.
     const r = await this.db.tx.$queryRaw<{ j: { at: string } }[]>(Prisma.sql`
@@ -132,9 +155,15 @@ export class WeatherService extends TickingJobService {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
     const { reason } = parse(weatherDeleteSchema, raw);
+    const plan = weatherDeletePlan();
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`
       SELECT admin_delete_weather_config(${reason}::text, ${version}::int) AS j`);
-    return this.dto(r[0]!.j);
+    const out = await this.dto(r[0]!.j);
+    if (out.enabled) {
+      throw problems.validation([{ path: "/enabled", code: "weather_delete_incomplete", message: plan[0]! }]);
+    }
+    this.log.log(`weather delete executed: ${plan.join("; ")}`);
+    return out;
   }
 
   /** GET /weather/forecast?site_ids=&limit=&offset= (package 12 pagination) */
@@ -198,12 +227,52 @@ export class WeatherService extends TickingJobService {
   }
 
   /**
+   * Catalogue gate: the weather entry in the package catalogue, both unified
+   * connector catalogues and the provider field map must agree (tab 7, OFF
+   * by default, no secret, pinned official host, every local field mapped
+   * for the chosen provider) before a save or a test may proceed.
+   */
+  private assertCatalogue(cfg: WeatherGateConfig): void {
+    const entry = weatherCatalogEntry("weather");
+    const tpl = connectorTemplate("weather");
+    const act = templateById("weather");
+    const mapped = WEATHER_LOCAL_FIELDS.every((f) => WEATHER_FIELD_MAP[f][cfg.provider]);
+    if (!entry || WEATHER_CATALOG.length !== 1 || entry !== WEATHER_CATALOG[0]
+        || entry.defaultEnabled || entry.secretFields.length
+        || !(entry.hosts as readonly string[]).includes(PROVIDER_HOSTS[cfg.provider])
+        || !tpl || tpl.catalog_id !== entry.catalogId || tpl.package_no !== entry.packageNo
+        || tpl.tab !== entry.tab || tpl.tab_key !== entry.tabKey
+        || !tpl.display_name_ar || tpl.default_enabled !== false || tpl.secret_fields.length
+        || !act || act.authType !== "none" || act.secretFields.length || !mapped) {
+      throw problems.validation([{
+        path: "/provider", code: "weather_catalogue_mismatch",
+        message: "Weather catalogue entry is missing or inconsistent.",
+      }]);
+    }
+  }
+
+  /** Cached provider of one site through the definer door; null on any failure (weather_store still guards). */
+  private async existingProvider(siteId: string): Promise<string | null> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("weather_refresh"));
+        const r = await tx.$queryRaw<{ p: string | null }[]>(
+          Prisma.sql`SELECT weather_existing_provider(${siteId}::uuid) AS p`);
+        return r[0]?.p ?? null;
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Delivery log / DLQ on the ONE automation_event_outbox (package 12
    * completion): a failed site lands dead with its dedupe key, a stored
-   * site lands done; never a parallel queue, never coordinates or secrets.
+   * site lands done, a manual conflict lands pending for an admin; never a
+   * parallel queue, never coordinates or secrets.
    */
   private async recordDelivery(siteId: string, provider: Provider,
-    status: "done" | "dead", attempts: number, error: string | null): Promise<void> {
+    status: "done" | "dead" | "pending", attempts: number, error: string | null): Promise<void> {
     try {
       const day = new Date().toISOString().slice(0, 10);
       await this.db.client.$transaction(async (tx) => {
@@ -247,19 +316,35 @@ export class WeatherService extends TickingJobService {
       if (!days) {
         out.failed++;
         deadLetter.push(s.site_id);
+        const keep = weatherConflictDecision({
+          policy: due.config.conflict_policy ?? WEATHER_DEFAULTS.conflict_policy ?? "keep_last_good",
+          existingProvider: null, provider: due.config.provider, fetchOk: false,
+        });
         await this.recordDelivery(s.site_id, due.config.provider, "dead", MAX_ATTEMPTS,
-          "fetch failed after retries");
+          `fetch failed after retries; ${keep.reason}`);
         this.log.warn(`weather fetch dead-lettered after retries: site ${s.site_id} provider ${due.config.provider}`);
       } else {
         try {
-          const mapped = applyWeatherFieldMapping(
-            days as unknown as Record<string, unknown>[], due.config.field_mapping);
-          await this.db.client.$transaction(async (tx) => {
-            await applyContext(tx, jobContext("weather_refresh"));
-            await tx.$queryRaw(Prisma.sql`SELECT weather_store(${s.site_id}::uuid, ${due.config.provider}::text, ${s.latitude}::numeric, ${s.longitude}::numeric, ${JSON.stringify(mapped)}::jsonb)`);
+          const existingProvider = await this.existingProvider(s.site_id);
+          const decision = weatherConflictDecision({
+            policy: due.config.conflict_policy ?? WEATHER_DEFAULTS.conflict_policy ?? "keep_last_good",
+            existingProvider, provider: due.config.provider, fetchOk: true,
           });
-          await this.recordDelivery(s.site_id, due.config.provider, "done", 1, null);
-          out.stored++;
+          if (decision.action === "conflict") {
+            out.failed++;
+            await this.recordDelivery(s.site_id, due.config.provider, "pending", 0,
+              `${WEATHER_CONFLICT_POLICY}; ${decision.reason}; cached row belongs to ${existingProvider}`);
+            this.log.warn(`weather manual conflict pending for admin: site ${s.site_id} provider ${due.config.provider}`);
+          } else {
+            const mapped = applyWeatherFieldMapping(
+              days as unknown as Record<string, unknown>[], due.config.field_mapping);
+            await this.db.client.$transaction(async (tx) => {
+              await applyContext(tx, jobContext("weather_refresh"));
+              await tx.$queryRaw(Prisma.sql`SELECT weather_store(${s.site_id}::uuid, ${due.config.provider}::text, ${s.latitude}::numeric, ${s.longitude}::numeric, ${JSON.stringify(mapped)}::jsonb)`);
+            });
+            await this.recordDelivery(s.site_id, due.config.provider, "done", 1, null);
+            out.stored++;
+          }
         } catch (e) {
           out.failed++;
           deadLetter.push(s.site_id);

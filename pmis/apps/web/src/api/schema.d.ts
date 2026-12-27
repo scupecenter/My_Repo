@@ -75890,6 +75890,15 @@ export interface components {
             rain_mm: number;
             wind_kmh: number;
             heat_c: number;
+            /** @description Admin custom field mapping (package 12): a local forecast field published also under the admin target name; part of the Test fingerprint. */
+            field_mapping?: {
+                [key: string]: string;
+            };
+            /**
+             * @description Provider conflict policy (package 12); part of the Test fingerprint.
+             * @enum {string}
+             */
+            conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
         };
         /** @description 0.15.2770. The setting weather.config (off by default). */
         WeatherConfig: components["schemas"]["WeatherConfigInput"] & {
@@ -140558,6 +140567,11 @@ export interface operations {
                     rain_mm: number;
                     wind_kmh: number;
                     heat_c: number;
+                    field_mapping?: {
+                        [key: string]: string;
+                    };
+                    /** @enum {string} */
+                    conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
                 };
             };
         };
