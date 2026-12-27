@@ -8,6 +8,7 @@ import {
   chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall,
   oneSignalSendCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult,
 } from '../src/push/expo-onesignal';
+import { CONNECTOR_TEMPLATES } from '../src/integrations/framework/connector-templates';
 
 /** Packages 8/23/60: Web Push, FCM/APNs outcomes, Expo/OneSignal (mock payloads). */
 describe('push packages', () => {
@@ -102,6 +103,15 @@ describe('push packages', () => {
     expect(paginatePush(rows, 2)).toEqual({ items: rows.slice(0, 2), next_cursor: '2' });
     expect(paginatePush(rows, 2, '2')).toEqual({ items: rows.slice(2), next_cursor: null });
     expect(paginatePush(rows, 2, 'missing')).toEqual({ items: [], next_cursor: null });
+  });
+  it('registered in the central catalogue, OFF, sealed secrets, test smoke check', () => {
+    for (const k of ['push', 'fcm_apns', 'expo_onesignal']) {
+      const t = CONNECTOR_TEMPLATES.find((x) => x.key === k)!;
+      expect(t).toBeDefined();
+      expect(t.secret_fields.length).toBeGreaterThan(0);
+      expect(t.smoke_checks).toContain('test_connection');
+    }
+    expect(CONNECTOR_TEMPLATES.find((x) => x.key === 'fcm_apns')!.config_defaults.enabled).toBe(false);
   });
   it('fingerprint covers mapping, policy and sealed-secret rotation, never the secret', () => {
     const a = pushProviderFingerprint('expo', '', 'sealed-a', { type: 'kind' }, 'newest_wins');

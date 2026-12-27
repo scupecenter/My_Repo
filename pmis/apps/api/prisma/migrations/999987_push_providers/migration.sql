@@ -58,10 +58,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS push_subscriptions_owner_change ON public.push_subscriptions;
-CREATE TRIGGER push_subscriptions_owner_change
-  BEFORE UPDATE OF user_id ON public.push_subscriptions
-  FOR EACH ROW EXECUTE FUNCTION public.push_subscriptions_owner_change();
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='push_subscriptions_owner_change'
+                   AND tgrelid='public.push_subscriptions'::regclass AND NOT tgisinternal) THEN
+    EXECUTE 'CREATE TRIGGER push_subscriptions_owner_change BEFORE UPDATE OF user_id '
+      || 'ON public.push_subscriptions FOR EACH ROW '
+      || 'EXECUTE FUNCTION public.push_subscriptions_owner_change()';
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.push_emit_delivered(p_sub uuid, p_provider text, p_up_to timestamptz)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
@@ -414,6 +418,107 @@ BEGIN
   END IF;
 END $$;
 
+-- Package 23 (FCM/APNs): fingerprint-bound Test Connection gate. The fingerprint
+-- covers the exact mobile.features ids/sandbox/project plus a hash of the sealed
+-- key, computed inside the database; rotating a key or changing an id invalidates
+-- an earlier test. Activation (mobile_push_activation_check, called by the
+-- settings save door) requires a fresh (24h) matching successful test; the sender
+-- use-gate (mobile_push_test_state) requires a matching successful test.
+CREATE OR REPLACE FUNCTION public.mobile_push_fingerprint(p_provider text, p_cfg jsonb)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+  SELECT encode(sha256(convert_to(concat_ws('|', p_provider,
+    CASE WHEN p_provider='apns' THEN concat_ws('|',
+      coalesce(p_cfg->>'push_apns_team_id',''), coalesce(p_cfg->>'push_apns_key_id',''),
+      coalesce(p_cfg->>'push_apns_sandbox','false'),
+      coalesce(p_cfg->'settings'->'distribution'->>'bundleId',''))
+    ELSE coalesce(p_cfg->>'push_fcm_project_id','') END,
+    coalesce((SELECT encode(sha256(convert_to(sealed,'UTF8')),'hex')
+              FROM public.connect_mobile_push_secrets WHERE provider=p_provider),'')),
+    'UTF8')),'hex') $$;
+
+CREATE OR REPLACE FUNCTION public.mobile_push_record_test(p_provider text,p_ok boolean,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE cfg jsonb; rec jsonb; fp text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider NOT IN ('apns','fcm') THEN RAISE EXCEPTION 'wf:validation_failed:{}'; END IF;
+  SELECT value INTO cfg FROM public.settings WHERE key='mobile.features';
+  fp:=public.mobile_push_fingerprint(p_provider, coalesce(cfg,'{}'::jsonb));
+  rec:=jsonb_build_object('fingerprint',fp,'ok',coalesce(p_ok,false),
+    'at',to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'));
+  INSERT INTO public.settings(key,value,description,updated_at,updated_by)
+  VALUES('push.mobile.test',jsonb_build_object(p_provider,rec),
+    'Package 23: last FCM/APNs Test Connection per provider.',now(),public.app_actor())
+  ON CONFLICT(key) DO UPDATE SET value=jsonb_set(public.settings.value,ARRAY[p_provider],rec,true),
+    updated_at=clock_timestamp(),updated_by=public.app_actor();
+  PERFORM public.log_audit_write('mobile_push_test','setting','push.mobile.test',NULL,
+    jsonb_build_object('provider',p_provider,'ok',coalesce(p_ok,false),'fingerprint',fp),btrim(p_reason));
+  RETURN rec;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mobile_push_test_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE cfg jsonb; t jsonb; out jsonb:='{}'::jsonb; p text; rec jsonb; fp text;
+BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key='mobile.features';
+  SELECT value INTO t FROM public.settings WHERE key='push.mobile.test';
+  FOREACH p IN ARRAY ARRAY['apns','fcm'] LOOP
+    rec:=coalesce(t->p,'{}'::jsonb);
+    fp:=public.mobile_push_fingerprint(p, coalesce(cfg,'{}'::jsonb));
+    out:=out||jsonb_build_object(p,jsonb_build_object(
+      'ok',coalesce((rec->>'ok')::boolean,false),
+      'fingerprint',rec->>'fingerprint','current_fingerprint',fp,
+      'matches',(rec->>'fingerprint') IS NOT DISTINCT FROM fp,
+      'at',rec->>'at',
+      'fresh',coalesce((rec->>'at')::timestamptz,'-infinity'::timestamptz) > now()-interval '24 hours'));
+  END LOOP;
+  RETURN out;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mobile_push_activation_check(p_value jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE cur jsonb; nxt jsonb; t jsonb; p text; en text; rec jsonb; fp text; curfp text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT value INTO cur FROM public.settings WHERE key='mobile.features';
+  cur:=coalesce(cur,'{}'::jsonb);
+  -- The save value may be partial: overlay it on the stored features.
+  nxt:=cur||coalesce(p_value,'{}'::jsonb);
+  SELECT value INTO t FROM public.settings WHERE key='push.mobile.test';
+  FOREACH p IN ARRAY ARRAY['apns','fcm'] LOOP
+    en:='push_'||p||'_enabled';
+    IF coalesce((nxt->>en)::boolean,false) THEN
+      fp:=public.mobile_push_fingerprint(p,nxt);
+      curfp:=public.mobile_push_fingerprint(p,cur);
+      IF (NOT coalesce((cur->>en)::boolean,false) OR curfp IS DISTINCT FROM fp)
+         AND EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider=p) THEN
+        rec:=coalesce(t->p,'{}'::jsonb);
+        IF coalesce((rec->>'ok')::boolean,false) IS NOT TRUE
+           OR (rec->>'fingerprint') IS DISTINCT FROM fp
+           OR coalesce((rec->>'at')::timestamptz,'-infinity'::timestamptz) <= now()-interval '24 hours' THEN
+          RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/%","code":"test_connection_required","message":"Save off, run Test Connection on this exact FCM/APNs configuration, then enable."}]}', en;
+        END IF;
+      END IF;
+    END IF;
+  END LOOP;
+  RETURN jsonb_build_object('ok',true);
+END $$;
+
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('push.providers','{}'::jsonb,'Packages 60: Expo/OneSignal push provider configuration, OFF by default.',now()),
+  ('push.providers.test','{}'::jsonb,'Packages 60: last Expo/OneSignal Test Connection per provider.',now()),
+  ('push.vapid.test','{}'::jsonb,'Package 8: last VAPID Test Connection.',now()),
+  ('push.mobile.test','{}'::jsonb,'Package 23: last FCM/APNs Test Connection per provider.',now())
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('push.providers','push','object','{}'::jsonb,'push_provider_save','/settings/alerts/web-push','Expo/OneSignal provider configuration with sealed secrets, OFF by default; enabling requires a fresh fingerprint-bound Test Connection.','packages 8/23/60 (999987)',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"alerts/web-push","label_en":"Mobile push providers","label_ar":"مزودو إشعارات الجوال","order":60}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/admin/settings/alerts/web-push","en":"Web push settings screen","ar":"شاشة إعدادات دفع الويب"}]'::jsonb),
+  ('push.providers.test','push','object','{}'::jsonb,'push_provider_record_test','/settings/alerts/web-push','Last Expo/OneSignal Test Connection fingerprint per provider.','packages 8/23/60 (999987)',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"alerts/web-push","label_en":"Provider test state","label_ar":"حالة اختبار المزود","order":61}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/admin/settings/alerts/web-push","en":"Web push settings screen","ar":"شاشة إعدادات دفع الويب"}]'::jsonb),
+  ('push.vapid.test','push','object','{}'::jsonb,'push_vapid_record_test','/settings/alerts/web-push','Last VAPID Test Connection fingerprint.','packages 8/23/60 (999987)',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"alerts/web-push","label_en":"VAPID test state","label_ar":"حالة اختبار VAPID","order":62}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/admin/settings/alerts/web-push","en":"Web push settings screen","ar":"شاشة إعدادات دفع الويب"}]'::jsonb),
+  ('push.mobile.test','push','object','{}'::jsonb,'mobile_push_record_test','/settings/connect/mobile','Last FCM/APNs Test Connection fingerprint per provider.','packages 8/23/60 (999987)',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"connect/mobile","label_en":"FCM/APNs test state","label_ar":"حالة اختبار FCM/APNs","order":63}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/admin/settings/connect/mobile","en":"Connect Mobile settings screen","ar":"شاشة إعدادات Connect Mobile"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'push_subscriptions_owner_change()','push_emit_delivered(uuid,text,timestamptz)',
@@ -428,7 +533,9 @@ DO $$ DECLARE f text; BEGIN
     'push_expo_receipt_store(uuid,text)','push_expo_receipts_due(integer)',
     'push_expo_receipt_mark(uuid,text)','push_due(integer)',
     'push_mark(uuid,timestamptz,text,text,integer)',
-    'push_provider_subscriptions_json(text,integer,uuid)'] LOOP
+    'push_provider_subscriptions_json(text,integer,uuid)',
+    'mobile_push_fingerprint(text,jsonb)','mobile_push_record_test(text,boolean,text)',
+    'mobile_push_test_state()','mobile_push_activation_check(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer',f);

@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { applyTheme } from '@/i18n';
 import { siteIdOf, siteMeta } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, readSelectOptions } from '@/test/utils';
 import { Site } from './Site';
 import { Warehouse } from './Warehouse';
 
@@ -45,7 +45,7 @@ describe('P7 in the Warehouse screen', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-dispatch'));
     await screen.findByTestId(`wh-dispatch-${siteMeta(0).code}`);
-    await u.selectOptions(screen.getByTestId('wh-dispatch-filter'), 'short');
+    await pickSelect(u, screen.getByTestId('wh-dispatch-filter'), 'short');
     await waitFor(() => expect(screen.queryByTestId(`wh-dispatch-${siteMeta(0).code}`)).not.toBeInTheDocument());
     expect(screen.getByTestId(`wh-dispatch-${siteMeta(1).code}`)).toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe('P7 in the Warehouse screen', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-gaps'));
     await u.click(await screen.findByTestId('wh-vendor-edit-7'));
-    const opts = within(await screen.findByTestId('wh-vendor-select')).getAllByRole('option').map((o) => o.textContent);
+    const opts = (await readSelectOptions(u, await screen.findByTestId('wh-vendor-select'))).map((o) => o.label);
     expect(opts).toEqual(['Not set', 'Cambium', 'Intracom']);
   });
 
@@ -89,7 +89,7 @@ describe('P7 in the Warehouse screen', () => {
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('wh-tab-gaps'));
     await u.click(await screen.findByTestId('wh-vendor-edit-7'));
-    await u.selectOptions(screen.getByTestId('wh-vendor-select'), 'Intracom');
+    await pickSelect(u, screen.getByTestId('wh-vendor-select'), 'Intracom');
     await u.click(screen.getByTestId('wh-vendor-panel-submit'));
     expect(await screen.findByTestId('wh-vendor-panel-reason-error')).toBeInTheDocument();
     await u.type(screen.getByTestId('wh-vendor-panel-reason'), 'owner confirmed');
@@ -106,7 +106,7 @@ describe('P7 in the Warehouse screen', () => {
     expect(screen.getByTestId('wh-f-rule-status-0')).toHaveValue('pending_configuration');
     await u.clear(screen.getByTestId('wh-f-rule-qty-0'));
     await u.type(screen.getByTestId('wh-f-rule-qty-0'), '3');
-    await u.selectOptions(screen.getByTestId('wh-f-rule-status-0'), 'confirmed');
+    await pickSelect(u, screen.getByTestId('wh-f-rule-status-0'), 'confirmed');
     await u.type(screen.getByTestId('wh-dialog-reason'), 'owner gave it');
     await u.click(screen.getByTestId('wh-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('wh-dialog')).not.toBeInTheDocument());

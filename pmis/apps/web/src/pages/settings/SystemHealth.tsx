@@ -76,6 +76,7 @@ export function SystemHealth() {
         {last.size === 0 ? <p className="text-sm text-mute" data-testid="health-jobs-empty">{t('health.jobs_empty')}</p> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="health-jobs">
+              <caption className="sr-only">{t('health.title')}</caption>
               <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('health.job')}</th><th className="p-1 text-start">{t('health.outcome')}</th><th className="p-1 text-start">{t('health.started')}</th></tr></thead>
               <tbody>
                 {[...last.values()].map((j) => (

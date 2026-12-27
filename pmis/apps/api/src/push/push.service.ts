@@ -13,7 +13,8 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
-import { resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
+import { pinnedLookup, resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
+import { Agent as HttpsAgent } from 'node:https';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushProviderFingerprint } from './push-delivery';
@@ -78,7 +79,17 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Optional() private readonly selfHealing?: SelfHealingService,
   ) {
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
+    this.send = async (sub, payload) => {
+      // Pin the connection to the addresses validated for this endpoint
+      // (DNS-rebinding/SSRF, point 7); TLS SNI/cert stay on the hostname.
+      const resolved = await resolveWebhookUrl(sub.endpoint);
+      if ('error' in resolved) throw Object.assign(new Error(`push endpoint refused: ${resolved.error}`), { statusCode: 410 });
+      const agent = new HttpsAgent({ lookup: pinnedLookup(resolved.target.addresses) as never });
+      try {
+        return await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', agent,
+          vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
+      } finally { agent.destroy(); }
+    };
   }
 
   get enabled(): boolean { return this.effective.enabled; }

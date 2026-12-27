@@ -20,7 +20,7 @@ const sub = (n: string) => ({ endpoint: ep(n), keys: { p256dh: 'BPublicKeyForTes
 
 beforeAll(async () => {
   off = await startApp();
-  app = await startApp({ webPush: { enabled: true, publicKey: 'BTestPublicKey', privateKey: 'test-private', subject: 'mailto:ops@example.test' } });
+  app = await startApp();
   db = await superDb();
   admin = await plainAdmin(app, db);
   a = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
@@ -42,7 +42,14 @@ describe('web push', () => {
   });
 
   it('keeps browsers per person, refuses bad input and shows the admin counts to a System Admin only', async () => {
-    expect((await a.api.call('get', '/me/push')).body).toMatchObject({ enabled: true, public_key: 'BTestPublicKey' });
+    // Package 8: generate + sealed save + fingerprint test + enable, no env.
+    const gen = await admin.api.call('post', '/admin/web-push/generate',
+      { subject: 'mailto:ops@example.test', reason: 'web push package test' });
+    expect(gen.status).toBe(200);
+    expect(gen.body.enabled).toBe(true);
+    expect((await a.api.call('get', '/me/push')).body).toMatchObject({ enabled: true, public_key: gen.body.public_key });
+    for (const bad of ['https://127.0.0.1/x', 'https://[::ffff:127.0.0.1]/x', 'https://localhost/x', 'https://10.0.0.5/x'])
+      expect((await a.api.call('post', '/me/push/subscribe', { endpoint: bad, keys: sub('y').keys })).status, bad).toBe(422);
     expect((await a.api.call('post', '/me/push/subscribe', { endpoint: 'http://insecure.example.test/x', keys: sub('y').keys })).status).toBe(422);
     expect((await a.api.call('post', '/me/push/subscribe', sub('a1'))).status).toBe(200);
     expect((await a.api.call('get', `/me/push?endpoint=${encodeURIComponent(ep('a1'))}`)).body).toMatchObject({ count: 1, this_browser: true });

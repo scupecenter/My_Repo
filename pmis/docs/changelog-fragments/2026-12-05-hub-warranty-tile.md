@@ -1,6 +1,6 @@
-## 2026-12-05: بطاقة الضمان وفترة العيوب في بطاقات المراكز
+## 2026-12-05: warranty and defects-period card in hub cards
 
-**إضافة**
-- بطاقة جديدة في بطاقات المراكز تعرض ما انتهى أو ينتهي قريبا من تواريخ الضمان وفترة العيوب، وتقرأ رادار الانتهاء (نفس إجابة شريط التنبيهات).
-- تظهر البطاقة فقط إذا كان للسجل تواريخ تحت المراقبة. لا تغيير في الصلاحيات ولا في البيانات.
-- يحل محل الطلب #2774 (نصفه الآخر موجود في main).
+**Addition**
+- A new card in the hub cards showing warranty and defects-period dates that have ended or end soon, reading the expiry radar (the same answer as the alerts bar).
+- The card appears only if the register has dates under watch. No change to permissions or data.
+- Replaces request #2774 (its other half is in main).

@@ -39,7 +39,13 @@ function sectionTable(s: PmoSitePackageData['sections'][number]): string {
   const head = s.columns.map((c) => `<th>${escapeHtml(c.label_en)} / ${escapeHtml(c.label_ar)}</th>`).join('');
   const body = s.rows.map((r) => `<tr>${s.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('');
   const note = s.capped ? `<p>Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).</p>` : '';
-  return `<h2>${escapeHtml(s.label_en)} / ${escapeHtml(s.label_ar)}</h2>${note}<table><thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${s.columns.length}">No records.</td></tr>`}</tbody></table>`;
+  // The requester's saved print widths (already resolved and clamped to
+  // 40..600 by resolvePrintColumns) size the printed columns; with no saved
+  // print layout there is no colgroup and the page is exactly as before.
+  const colgroup = s.columns.some((c) => typeof c.width === 'number' && Number.isFinite(c.width))
+    ? `<colgroup>${s.columns.map((c) => (typeof c.width === 'number' && Number.isFinite(c.width) ? `<col style="width:${Math.round(c.width)}px">` : '<col>')).join('')}</colgroup>`
+    : '';
+  return `<h2>${escapeHtml(s.label_en)} / ${escapeHtml(s.label_ar)}</h2>${note}<table>${colgroup}<thead><tr>${head}</tr></thead><tbody>${body || `<tr><td colspan="${s.columns.length}">No records.</td></tr>`}</tbody></table>`;
 }
 
 /** The site package as one HTML page: cover, contents, one table per section. The PDF and the Word document render this same page. */
@@ -75,7 +81,13 @@ export async function sitePackageXlsx(data: PmoSitePackageData, includeCover = t
     if (s.capped) {
       rows.push({ cells: [{ value: `Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`, style: { font: { bold: true } } }] });
     }
-    sheets.push({ name: sitePackageSheetName(s.label_en, s.key, used), protection: false, rows });
+    // The same resolved print widths as the PDF page, in spreadsheet units
+    // (about 7 pixels per unit): the exported columns match the printed
+    // ones in selection, order and width, only the file format differs.
+    const columns = s.columns.some((c) => typeof c.width === 'number' && Number.isFinite(c.width))
+      ? s.columns.map((c) => (typeof c.width === 'number' && Number.isFinite(c.width) ? { width: Math.min(255, Math.max(1, Math.round(c.width / 7))) } : {}))
+      : undefined;
+    sheets.push({ name: sitePackageSheetName(s.label_en, s.key, used), protection: false, rows, ...(columns ? { columns } : {}) });
   }
   if (!sheets.length) sheets.push({ name: 'Cover', protection: false, rows: [] });
   return writeExcelWorkbook({ protection: { structure: false, sheets: false }, sheets });

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { api, API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { O } from '@/mocks/orgState';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { Messages } from './Messages';
 import { ConnectExternalAccept } from './ConnectExternalAccept';
 import { ConnectExternalSettings } from './settings/ConnectExternalSettings';
@@ -80,7 +80,7 @@ describe('connect external channels (8078)', () => {
     renderApp(<Routes><Route path="/settings" element={<ConnectExternalSettings />} /></Routes>, { route: '/settings' });
     const page = await screen.findByTestId('page-connect-external-settings');
     await u.click(within(page).getByTestId('ext-set-enabled'));
-    await u.selectOptions(within(page).getByTestId('ext-set-digest'), 'daily');
+    await pickSelect(u, within(page).getByTestId('ext-set-digest'), 'daily');
     await u.click(within(page).getByTestId('ext-set-save'));
     const dialog = await screen.findByTestId('ext-set-dialog');
     await u.type(within(dialog).getByTestId('ext-set-dialog-reason'), 'Turning it on for the test');

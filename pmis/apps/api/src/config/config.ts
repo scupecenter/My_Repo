@@ -59,8 +59,8 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
-  // Push provider secrets (packages 8/23/60) are NEVER read from the environment:
-  // VAPID, FCM/APNs and Expo/OneSignal keys live only sealed in Settings (OFF by default).
+  // Push secrets (packages 8/23/60) live only sealed in Settings, OFF by default:
+  // no VAPID/APNS/FCM environment fallback exists.
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -114,6 +114,13 @@ export interface MailConfig {
   heloName: string;
 }
 
+interface MobilePushConfig {
+  /** APNs .p8 private key (PEM), environment fallback only. */
+  apnsPrivateKey: string;
+  /** FCM service-account JSON, environment fallback only. */
+  fcmServiceAccountJson: string;
+}
+
 export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
@@ -143,6 +150,8 @@ export interface AppConfig {
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
   webPush: WebPushConfig;
+  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
+  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -174,8 +183,9 @@ function parseFrom(v: string): { address: string; header: string } | null {
   return ADDR_RE.test(t) ? { address: t, header: t } : null;
 }
 
-/** No environment VAPID fallback (package 8): boot is always OFF; the sealed Settings row is read at send time. */
-function webPushFrom(): WebPushConfig {
+/** Web Push is on only when the public key, the private key and the contact subject (mailto: or https:) are all set. A half-set configuration stays off. */
+function webPushFrom(_v: z.infer<typeof schema>): WebPushConfig {
+  // Sealed Settings row only (package 8); the environment never enables Web Push.
   return { enabled: false, publicKey: '', privateKey: '', subject: '' };
 }
 
@@ -276,7 +286,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     mail: mailFrom(v),
-    webPush: webPushFrom(),
+    webPush: webPushFrom(v),
+    mobilePush: { apnsPrivateKey: '', fcmServiceAccountJson: '' },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };

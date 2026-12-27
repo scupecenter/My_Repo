@@ -610,6 +610,11 @@ export class ConnectMobileService {
           push_fcm_project_id: b.value.settings.notifications.fcmProjectId,
         }
       : b.value;
+    // Activation gate (package 23 point 4): enabling APNs/FCM, or changing
+    // their ids/sandbox/project while on, requires a fresh recorded Test
+    // Connection whose fingerprint matches the exact configuration.
+    await this.call<Record<string, unknown>>(
+      Prisma.sql`SELECT mobile_push_activation_check(${JSON.stringify(value)}::jsonb) AS r`);
     try {
       const rows = await this.db.rows<{ r: Record<string, unknown> }>(
         Prisma.sql`SELECT admin_set_mobile_features(${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
@@ -1321,6 +1326,16 @@ export class ConnectMobileService {
     const r = await this.call<{ items: { platform: 'ios' | 'android'; push_token: string }[] }>(
       Prisma.sql`SELECT mobile_my_push_devices_for_test() AS r`);
     const out = await this.push.sendTest(r.items ?? []);
+    // Record the fingerprint-bound result per provider (package 23 point 4);
+    // the database computes the fingerprint from the stored config + sealed key.
+    for (const provider of ['apns', 'fcm'] as const) {
+      const res = out[provider];
+      if (res.devices > 0 && (res.sent > 0 || res.failed > 0)) {
+        await this.call<Record<string, unknown>>(
+          Prisma.sql`SELECT mobile_push_record_test(${provider}::text, ${res.sent > 0 && res.failed === 0}::boolean, ${'Test Connection from Settings'}::text) AS r`)
+          .catch(() => null);
+      }
+    }
     const sent = out.apns.sent + out.fcm.sent;
     if (sent > 0) {
       // Item 115: one push.alerted per admin session for the test

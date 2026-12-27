@@ -42,7 +42,8 @@ export function PmoGovernancePanel() {
               overload_pct: Number(v.overload_pct), contractor_share_cap_pct: Number(v.contractor_share_cap_pct),
               succession_cover_min: Math.trunc(Number(v.succession_cover_min)) },
             reprioritization: { require_human_approval: "require_human_approval" in v, min_score_delta: Number(v.min_score_delta) },
-            business_case: { leakage_warn_pct: Number(v.leakage_warn_pct), pir_due_days: Math.trunc(Number(v.pir_due_days)) } } }); }}>
+            business_case: { leakage_warn_pct: Number(v.leakage_warn_pct), pir_due_days: Math.trunc(Number(v.pir_due_days)) },
+            authority_matrix: JSON.parse(v.authority_matrix || "{\"enabled\":false,\"rows\":[]}") } }); }}>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={s.enabled} data-testid="pmo-gov-enabled" />{t("pmoGovernance.enabled")}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="readiness_require_all" defaultChecked={s.readiness_require_all} />{t("pmoGovernance.readiness_require_all")}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="require_human_approval" defaultChecked={s.reprioritization?.require_human_approval} />{t("pmoGovernance.require_human_approval")}</label>
@@ -56,6 +57,10 @@ export function PmoGovernancePanel() {
         {num("min_score_delta", t("pmoGovernance.min_score_delta"), s.reprioritization?.min_score_delta)}
         {num("leakage_warn_pct", t("pmoGovernance.leakage_warn"), s.business_case?.leakage_warn_pct)}
         {num("pir_due_days", t("pmoGovernance.pir_due_days"), s.business_case?.pir_due_days)}
+        <label className="block text-sm sm:col-span-3">{t("pmoGovernance.authority_matrix")}
+          <textarea name="authority_matrix" dir="ltr" rows={8} className="input mt-1 block w-full font-mono text-xs"
+            data-testid="pmo-gov-authority-matrix"
+            defaultValue={JSON.stringify(s.authority_matrix ?? { enabled: false, rows: [] }, null, 2)} /></label>
         <label className="block text-sm">{t("pmoGovernance.reason")}
           <input name="reason" required minLength={3} className="input mt-1 block w-full" data-testid="pmo-gov-reason" /></label>
         <button type="submit" className="btn btn-accent self-end" data-testid="pmo-gov-save" disabled={saveSettings.isPending}>{t("pmoGovernance.save")}</button>

@@ -62,6 +62,7 @@ async function issueBatch(who: Actor, rows: number): Promise<{ id: string; tag: 
   const dl = await downloadTemplate(who.api, 'TPL-ISSUES');
   const file = await fillTemplate(dl.buffer, Array.from({ length: rows }, () => ({
     'Site ID': issueSite.code, 'Pending Issue': `Async issue ${TAG}-${++n}`, 'Issue Raised Date': day('2026-01-05'), 'Issue Status': 'Open', 'Issue Owner (Sham)': who.user.email,
+    'Project': 'P1', 'Plan Item': 'PLAN-1', 'Unified PMO Request': 'REQ-1', 'Responsible': who.user.email, 'Due Date': day('2027-01-01'),
   })));
   const up = await uploadFile(who.api, file);
   expect(up.status).toBe(202);

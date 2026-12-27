@@ -43,6 +43,7 @@ import { siteSignature } from '@/lib/recordMemory';
 import { SiteNewRecord } from '@/components/SiteNewRecord';
 import { SitePhaseTabs } from '@/components/SitePhaseTabs';
 import { DataGapsChip, LocksChip } from '@/components/WorkflowLocks';
+import { HealthChip } from '@/components/HealthChip';
 import { Pipeline } from '@/components/Pipeline';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { DocumentsPanel, ExportMenu, LinkedRecordsPanel } from '@/components/RecordTools';
@@ -76,6 +77,7 @@ export function Site() {
   const view = sp.get('view') ?? '';
   const site = useSite(siteId), regions = useRegions();
   const uiCpm = useUiFeatures().cpm;
+  const uiWhatIf = useUiFeatures().whatif;
   const s = site.data;
   // W1 (2026-11-23): one phase row, its phases taken from the site's published workflow version (streams and views, in their configured order);
   // old `stream=` and `view=` links open the matching phase
@@ -161,6 +163,7 @@ export function Site() {
             <LocksChip siteId={s.id} locked={s.workflow_locks !== false} canManage={!!s.workflow_locks_info?.can_manage} />
             <DataGapsChip count={s.data_gaps ?? 0} items={s.data_gap_items} />
             <SiteNewRecord siteId={s.id} siteCode={s.site_code} />
+            <HealthChip siteId={s.id} />
             <FollowButton target={{ kind: 'site', id: s.id }} entityId={s.id} />
             <SiteQrButton site={{ id: s.id, site_code: s.site_code, name: s.name, name_ar: s.name_ar }} />
             <RecordPin rec={{ kind: 'site', id: s.id, code: s.site_code, name: s.name, path: `/sites/${s.id}` }} signature={siteSignature(s)} />
@@ -168,7 +171,7 @@ export function Site() {
             <span className={`chip ${TONE[s.overall_status]}`} data-testid="site-status">{t(`status.${s.overall_status}`)}</span>
           </div>
           <SiteSummaryStrip site={s} />
-          <SiteGantt site={s} cpm={uiCpm} />
+          <SiteGantt site={s} cpm={uiCpm} whatif={uiWhatIf} />
           <SitePendingChanges siteId={s.id} />
           {/* DS-10: identity, edit and details sit in one header row instead of three wide stacked cards (each hides itself when it has nothing to show) */}
           <div className="mt-3 grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] [&>section]:mt-0" data-testid="site-header-row">
