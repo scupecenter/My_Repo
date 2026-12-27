@@ -7,9 +7,13 @@
  *   row) -> target, with optional transform, default and FK entity.
  * - FK: a mapped value that names another entity is resolved through the
  *   caller's resolver (external id -> local id, backed by
- *   intfw_inbound_links); an unresolved required FK rejects the row, an
- *   unresolved optional FK maps to null with a warning. Never a raw
- *   external id written into a local foreign key.
+ *   intfw_inbound_links); an unresolved FK in a batch application asks the
+ *   database door to create that local entity (intfw-create placeholder,
+ *   replaced by the real local id in intfw_inbound_apply) instead of
+ *   rejecting the row. Never a raw external id in a local foreign key.
+ * - Unmatched main row: no local_id/link is not a rejection either; the
+ *   database door creates the new local entity (register record in entry
+ *   state, or a site through the site-creation path) and links it.
  * - Conflict: manual (queue, apply nothing), external_wins, local_wins,
  *   newest_wins (provider/local timestamps; a tie or missing stamp is a
  *   manual conflict, never a guess).
@@ -52,6 +56,10 @@ export interface InboundRowResult {
   local_id: string | null;
   external_version: string | null;
   status: 'applied' | 'conflict' | 'skipped' | 'rejected';
+  /** Policy the database door re-checks against the stored link snapshot. */
+  conflict_policy: InboundConflictPolicy;
+  /** True when the database door created the local entity for this row. */
+  created?: boolean;
   mapped: Record<string, unknown>;
   warnings: string[];
   error?: string;
@@ -96,10 +104,16 @@ function transformValue(transform: InboundTransform | undefined, value: unknown)
  * name never assigns onto a plain object (prototype-injection safe), and
  * forbidden targets reject the row.
  */
+/** Placeholder the database door replaces with a created local id. */
+export const INBOUND_CREATE_PREFIX = 'intfw-create:';
+export const inboundCreatePlaceholder = (entity: string, externalId: string): string =>
+  `${INBOUND_CREATE_PREFIX}${entity}:${externalId}`;
+
 export function mapInboundRow(
   fieldMap: readonly InboundFieldMapEntry[],
   row: Record<string, unknown>,
   resolveFk: (entity: string, externalId: string) => string | null,
+  options: { createUnmatchedFk?: boolean } = {},
 ): { mapped: Record<string, unknown>; warnings: string[]; error?: string } {
   const entries = new Map<string, unknown>();
   const warnings: string[] = [];
@@ -116,6 +130,11 @@ export function mapInboundRow(
     if (e.fk_entity) {
       const localId = resolveFk(e.fk_entity, String(value));
       if (!localId) {
+        if (options.createUnmatchedFk) {
+          warnings.push(`unmatched ${e.fk_entity} reference "${String(value)}" creates a new local entity`);
+          entries.set(e.target, inboundCreatePlaceholder(e.fk_entity, String(value)));
+          continue;
+        }
         if (e.required) {
           return { mapped: {}, warnings, error: `unresolved ${e.fk_entity} reference "${String(value)}"` };
         }
@@ -165,8 +184,10 @@ export function applyInboundRows(
     const base = {
       entity_type: input.entity_type, external_id: input.external_id,
       local_id: input.local_id ?? null, external_version: input.external_version ?? null,
+      conflict_policy: policy,
     };
-    const { mapped, warnings, error } = mapInboundRow(fieldMap, input.row, resolveFk);
+    const { mapped, warnings, error } = mapInboundRow(fieldMap, input.row, resolveFk,
+      { createUnmatchedFk: true });
     if (error) return { ...base, status: 'rejected' as const, mapped: {}, warnings, error };
     return { ...base, status: inboundConflictDecision(policy, input, mapped), mapped, warnings };
   });

@@ -703,13 +703,174 @@ ALTER TABLE public.intfw_inbound_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.intfw_inbound_links FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.intfw_inbound_links FROM PUBLIC;
 
+
+-- Create the local entity for an unmatched inbound row (never a fake apply
+-- and never a silent reject): a register record in entry state under its
+-- real register definition (FK register_key, site/region composite FK,
+-- cleaned data, approval levels, step + audit), or a site through the same
+-- clean/insert/task/applicability path as site creation. Missing FK data
+-- (unknown register, site-scoped record without a site, site without
+-- region/scenario) raises intfw_inbound_conflict for the caller to report
+-- as a per-row conflict. The link row is written here so FK stubs and the
+-- main row share one external -> local identity.
+CREATE OR REPLACE FUNCTION public.intfw_inbound_create_local(
+  p_connection_id uuid, p_key text, p_entity_type text, p_external_id text,
+  p_mapped jsonb, p_context jsonb, p_reason text) RETURNS text
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_existing text; v_local text; d public.register_definitions%ROWTYPE;
+  v_data jsonb; v_site uuid; v_region int; v_clean jsonb; v_errs jsonb;
+  wf uuid; cid uuid; sid uuid; first_seq int; actor uuid := public.app_actor();
+BEGIN
+  SELECT local_id INTO v_existing FROM public.intfw_inbound_links
+   WHERE connection_id = p_connection_id AND entity_type = p_entity_type
+     AND external_id = p_external_id;
+  IF COALESCE(v_existing, '') <> '' THEN RETURN v_existing; END IF;
+  IF p_entity_type = 'site' THEN
+    v_clean := public.site_new_clean(jsonb_strip_nulls(jsonb_build_object(
+      'site_code', COALESCE(NULLIF(p_mapped->>'site_code', ''), p_external_id),
+      'name', COALESCE(NULLIF(p_mapped->>'name', ''), p_external_id),
+      'name_ar', p_mapped->>'name_ar', 'region_id', p_mapped->>'region_id',
+      'region', p_mapped->>'region', 'cluster_code', p_mapped->>'cluster_code',
+      'delivery_scenario', p_mapped->>'delivery_scenario',
+      'site_scenario', p_mapped->>'site_scenario', 'site_type', p_mapped->>'site_type',
+      'project_phase', p_mapped->>'project_phase', 'delivery_batch', p_mapped->>'delivery_batch',
+      'cw_delivery_model', p_mapped->>'cw_delivery_model', 'sub_region', p_mapped->>'sub_region',
+      'latitude', p_mapped->>'latitude', 'longitude', p_mapped->>'longitude',
+      'address', p_mapped->>'address', 'rf_survey_date', p_mapped->>'rf_survey_date',
+      'overall_status', p_mapped->>'overall_status',
+      'scope_tower_erection', p_mapped->>'scope_tower_erection',
+      'scope_site_adaption', p_mapped->>'scope_site_adaption',
+      'scope_gecol_power', p_mapped->>'scope_gecol_power',
+      'scope_hlc_fiber', p_mapped->>'scope_hlc_fiber',
+      'scope_te_full', p_mapped->>'scope_te_full',
+      'scope_te_ip_router_only', p_mapped->>'scope_te_ip_router_only',
+      'owner_site_id', p_mapped->>'owner_site_id')));
+    v_errs := COALESCE(v_clean->'errors', '[]'::jsonb);
+    IF jsonb_array_length(v_errs) > 0 THEN
+      RAISE EXCEPTION 'intfw_inbound_conflict: site % cannot be created: %',
+        p_external_id, COALESCE(v_errs->0->>'message', 'a required site field is missing');
+    END IF;
+    v_clean := v_clean->'clean';
+    wf := public.active_workflow_id();
+    IF wf IS NULL OR NOT public.wf_is_published(wf) THEN
+      RAISE EXCEPTION 'intfw_inbound_conflict: no published workflow version for a new site';
+    END IF;
+    IF v_clean->>'cluster_code' IS NOT NULL THEN
+      SELECT id INTO cid FROM public.clusters WHERE upper(cluster_code) = upper(v_clean->>'cluster_code');
+      IF cid IS NULL THEN
+        INSERT INTO public.clusters (cluster_code, region_id, is_global)
+        VALUES (v_clean->>'cluster_code', (v_clean->>'region_id')::int, false) RETURNING id INTO cid;
+      END IF;
+    END IF;
+    INSERT INTO public.sites (site_code, owner_site_id, name, name_ar, region_id,
+      workflow_version_id, sub_region, cluster_id, latitude, longitude, address,
+      site_type, site_scenario, project_phase, delivery_batch, delivery_scenario,
+      cw_delivery_model, rf_survey_date, scope_tower_erection, scope_site_adaption,
+      scope_gecol_power, scope_hlc_fiber, scope_te_full, scope_te_ip_router_only,
+      overall_status, updated_at)
+    VALUES (v_clean->>'site_code', v_clean->>'owner_site_id', v_clean->>'name',
+      v_clean->>'name_ar', (v_clean->>'region_id')::int, wf, v_clean->>'sub_region', cid,
+      (v_clean->>'latitude')::numeric, (v_clean->>'longitude')::numeric, v_clean->>'address',
+      v_clean->>'site_type', v_clean->>'site_scenario', v_clean->>'project_phase',
+      v_clean->>'delivery_batch', (v_clean->>'delivery_scenario')::"DeliveryScenario",
+      v_clean->>'cw_delivery_model', (v_clean->>'rf_survey_date')::date,
+      COALESCE((v_clean->>'scope_tower_erection')::"ScopeFlag", 'na'),
+      COALESCE((v_clean->>'scope_site_adaption')::"ScopeFlag", 'na'),
+      COALESCE((v_clean->>'scope_gecol_power')::"ScopeFlag", 'na'),
+      COALESCE((v_clean->>'scope_hlc_fiber')::"ScopeFlag", 'na'),
+      COALESCE((v_clean->>'scope_te_full')::"ScopeFlag", 'na'),
+      COALESCE((v_clean->>'scope_te_ip_router_only')::"ScopeFlag", 'na'),
+      'not_started', clock_timestamp())
+    RETURNING id INTO sid;
+    INSERT INTO public.task_instances (site_id, region_id, task_def_id, state,
+      levels_required, sla_rule_id, updated_at)
+    SELECT s2.id, s2.region_id, td.id, 'locked',
+      COALESCE(td.approval_levels, st.approval_levels),
+      public.sla_rule_for(td.id, s2.delivery_scenario, s2.region_id, current_date), now()
+    FROM public.sites s2
+    JOIN public.task_definitions td ON td.workflow_id = wf AND td.is_active
+    JOIN public.stage_definitions st ON st.id = td.stage_id AND st.is_active
+    WHERE s2.id = sid;
+    SELECT min(st.seq) INTO first_seq FROM public.stage_definitions st
+     WHERE st.workflow_id = wf AND st.is_active;
+    FOR v_local IN SELECT ti.id::text FROM public.task_instances ti
+      JOIN public.task_definitions td ON td.id = ti.task_def_id
+      JOIN public.stage_definitions st ON st.id = td.stage_id
+      WHERE ti.site_id = sid AND st.seq = first_seq
+        AND NOT EXISTS (SELECT 1 FROM public.task_predecessors p WHERE p.task_def_id = td.id)
+      ORDER BY td.sort_order, td.code LOOP
+      PERFORM public.wf_open_locked(v_local::uuid, 'site created by connector inbound');
+    END LOOP;
+    PERFORM public.wf_apply_applicability_core(sid, 'site created by connector inbound ' || p_key);
+    IF v_clean->>'overall_status' = 'cancelled' THEN
+      UPDATE public.sites SET overall_status = 'cancelled', updated_at = clock_timestamp() WHERE id = sid;
+    END IF;
+    PERFORM public.log_audit_write('site_create', 'site', sid::text, NULL,
+      jsonb_build_object('site_code', v_clean->>'site_code', 'name', v_clean->>'name',
+        'region_id', (v_clean->>'region_id')::int, 'connector', p_key,
+        'external_id', p_external_id),
+      'created by connector inbound: ' || btrim(p_reason), sid, (v_clean->>'region_id')::int);
+    PERFORM public.calc_refresh_site(sid);
+    v_local := sid::text;
+  ELSE
+    SELECT * INTO d FROM public.register_definitions WHERE register_key = p_entity_type;
+    IF NOT FOUND OR NOT d.is_active OR NOT d.enabled THEN
+      RAISE EXCEPTION 'intfw_inbound_conflict: % is not an enabled register; no local entity can be created',
+        p_entity_type;
+    END IF;
+    IF d.site_scoped THEN
+      IF COALESCE(NULLIF(p_mapped->>'site_id', ''), NULLIF(p_context->>'site_id', ''), '')
+           !~ '^[0-9a-fA-F-]{36}$' THEN
+        RAISE EXCEPTION 'intfw_inbound_conflict: % is site-scoped and the mapped row carries no site_id FK',
+          p_entity_type;
+      END IF;
+      v_site := COALESCE(NULLIF(p_mapped->>'site_id', ''), p_context->>'site_id')::uuid;
+      SELECT region_id INTO v_region FROM public.sites WHERE id = v_site;
+      IF v_region IS NULL THEN
+        RAISE EXCEPTION 'intfw_inbound_conflict: site_id % does not exist', v_site;
+      END IF;
+    END IF;
+    SELECT COALESCE(jsonb_object_agg(k, v), '{}'::jsonb) INTO v_data
+    FROM jsonb_each(COALESCE(p_mapped, '{}'::jsonb)) AS e(k, v)
+    WHERE EXISTS (SELECT 1 FROM public.register_fields f
+      WHERE f.register_key = p_entity_type AND f.code = e.k AND f.is_active AND NOT f.derived);
+    v_data := public.reg_clean_data(p_entity_type, v_data);
+    INSERT INTO public.register_records (entity_id, register_key, record_type,
+      site_id, region_id, is_global, levels_required, data, custom,
+      external_party_id, created_by, level_opened_at)
+    VALUES (gen_random_uuid(), p_entity_type,
+      CASE WHEN COALESCE(p_mapped->>'record_type', '') = ANY (d.record_types)
+           THEN p_mapped->>'record_type' END,
+      v_site, v_region, NOT d.site_scoped, d.approval_levels,
+      public.reg_merge_data('{}'::jsonb, v_data), '{}'::jsonb,
+      CASE WHEN COALESCE(p_mapped->>'external_party_id', '') ~ '^[0-9a-fA-F-]{36}$'
+           THEN (p_mapped->>'external_party_id')::uuid END,
+      actor, now())
+    RETURNING id::text INTO v_local;
+    PERFORM public.reg_step(v_local::uuid, 1, 'create', actor,
+      'created by connector inbound ' || p_key || ' external ' || p_external_id,
+      NULL, 'entry', false, false);
+    PERFORM public.reg_audit('register_record_create', v_local::uuid, NULL,
+      public.reg_snap(v_local::uuid), btrim(p_reason));
+  END IF;
+  INSERT INTO public.intfw_inbound_links
+    (connection_id, entity_type, external_id, local_id, mapped)
+  VALUES (p_connection_id, p_entity_type, p_external_id, v_local,
+          public.intfw_redact_secrets(COALESCE(p_mapped, '{}'::jsonb)))
+  ON CONFLICT (connection_id, entity_type, external_id) DO UPDATE SET
+    local_id = EXCLUDED.local_id, mapped = EXCLUDED.mapped, updated_at = now();
+  RETURN v_local;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.intfw_inbound_apply(p_key text, p_rows jsonb,
   p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.intfw_connections%ROWTYPE; r jsonb;
   v_applied int := 0; v_conflict int := 0; v_skipped int := 0; v_rejected int := 0;
-  v_inserted int := 0; v_status text; v_local int := 0; v_local_updated int := 0;
-  v_mapped jsonb;
+  v_created int := 0; v_status text; v_local int := 0; v_local_updated int := 0;
+  v_mapped jsonb; v_local_id text; v_created_flag boolean; v_items jsonb := '[]'::jsonb;
+  v_link public.intfw_inbound_links%ROWTYPE; k text; val jsonb;
+  v_fk_entity text; v_fk_external text; v_fk_local text; v_error text;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -726,66 +887,125 @@ BEGIN
   END IF;
   FOR r IN SELECT value FROM jsonb_array_elements(COALESCE(p_rows, '[]'::jsonb)) LOOP
     v_status := COALESCE(r->>'status', 'rejected');
+    v_local_id := NULLIF(r->>'local_id', ''); v_created_flag := false; v_error := NULL;
     IF v_status = 'applied' THEN
-      -- Actual local entity update (not only a link row): entity_type is a
-      -- register key and local_id its register_records id/entity_id, or
-      -- entity_type='site' with local_id=sites.id (name/overall_status
-      -- whitelist). No matching local row = rejected, never a fake apply.
-      v_mapped := public.intfw_redact_secrets(COALESCE(r->'mapped', '{}'::jsonb));
-      v_local := 0;
-      IF COALESCE(r->>'local_id', '') <> '' AND (r->>'entity_type') = 'site' THEN
-        UPDATE public.sites SET
-          name = COALESCE(NULLIF(v_mapped->>'name', ''), name),
-          overall_status = COALESCE(NULLIF(v_mapped->>'overall_status', ''), overall_status)
-        WHERE id::text = r->>'local_id';
-        GET DIAGNOSTICS v_local = ROW_COUNT;
-      ELSIF COALESCE(r->>'local_id', '') <> '' THEN
-        UPDATE public.register_records
-        SET data = COALESCE(data, '{}'::jsonb) || v_mapped
-        WHERE register_key = r->>'entity_type' AND is_current AND state <> 'voided'
-          AND (id::text = r->>'local_id' OR entity_id::text = r->>'local_id');
-        GET DIAGNOSTICS v_local = ROW_COUNT;
-      END IF;
-      IF v_local = 0 THEN
-        v_rejected := v_rejected + 1;
-        CONTINUE;
-      END IF;
-      v_local_updated := v_local_updated + v_local;
-      INSERT INTO public.intfw_inbound_links
-        (connection_id, entity_type, external_id, local_id, external_version, mapped)
-      VALUES (cur.id, r->>'entity_type', r->>'external_id', r->>'local_id',
-              r->>'external_version', v_mapped)
-      ON CONFLICT (connection_id, entity_type, external_id) DO UPDATE SET
-        local_id = COALESCE(EXCLUDED.local_id, public.intfw_inbound_links.local_id),
-        external_version = EXCLUDED.external_version,
-        mapped = EXCLUDED.mapped, updated_at = now();
-      INSERT INTO public.automation_event_outbox
-        (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
-      VALUES ('connector', 'connector_inbound_applied',
-        jsonb_build_object('connection_key', p_key, 'entity_type', r->>'entity_type',
-          'external_id', r->>'external_id', 'local_id', r->>'local_id',
-          'external_version', r->>'external_version', 'mapped', v_mapped, 'local_updated', v_local),
-        'connector:' || p_key,
-        'connector-inbound:' || p_key || ':' || (r->>'entity_type') || ':' || (r->>'external_id')
-          || ':' || COALESCE(r->>'external_version', ''),
-        'pending', 0, now())
-      ON CONFLICT (dedupe_key) DO NOTHING;
-      GET DIAGNOSTICS v_inserted = ROW_COUNT;
-      v_applied := v_applied + 1;
+      BEGIN
+        v_mapped := public.intfw_redact_secrets(COALESCE(r->'mapped', '{}'::jsonb));
+        -- FK placeholders from the field map: an unresolved FK creates (or
+        -- reuses) its local entity and the real local id is written, never
+        -- the external id and never a rejection for being unmatched.
+        FOR k, val IN SELECT * FROM jsonb_each(v_mapped) LOOP
+          IF jsonb_typeof(val) = 'string' AND (val #>> '{}') ~ '^intfw-create:[a-z][a-z0-9_]*:.+$' THEN
+            v_fk_entity := split_part(val #>> '{}', ':', 2);
+            v_fk_external := substring(val #>> '{}' FROM length('intfw-create:') + length(v_fk_entity) + 2);
+            SELECT local_id INTO v_fk_local FROM public.intfw_inbound_links
+             WHERE connection_id = cur.id AND entity_type = v_fk_entity
+               AND external_id = v_fk_external;
+            IF COALESCE(v_fk_local, '') = '' THEN
+              v_fk_local := public.intfw_inbound_create_local(cur.id, p_key, v_fk_entity,
+                v_fk_external,
+                jsonb_strip_nulls(jsonb_build_object(
+                  'external_id', v_fk_external, 'record_code', v_fk_external,
+                  'title', v_fk_external, 'name', v_fk_external,
+                  'site_code', v_fk_external,
+                  'site_id', v_mapped->>'site_id', 'region_id', v_mapped->>'region_id')),
+                v_mapped, p_reason);
+              v_created := v_created + 1;
+            END IF;
+            v_mapped := jsonb_set(v_mapped, ARRAY[k], to_jsonb(v_fk_local));
+          END IF;
+        END LOOP;
+        SELECT * INTO v_link FROM public.intfw_inbound_links
+         WHERE connection_id = cur.id AND entity_type = r->>'entity_type'
+           AND external_id = r->>'external_id';
+        IF v_local_id IS NULL THEN v_local_id := v_link.local_id; END IF;
+        -- DB-side conflict guard (stale snapshot / duplicate in one batch):
+        -- manual policy never overwrites a linked local entity silently.
+        IF v_link.id IS NOT NULL AND COALESCE(v_link.local_id, '') <> ''
+           AND v_link.mapped <> v_mapped
+           AND COALESCE(r->>'conflict_policy', 'manual') = 'manual' THEN
+          v_status := 'conflict'; v_conflict := v_conflict + 1;
+        ELSE
+          v_local := 0;
+          IF COALESCE(v_local_id, '') <> '' AND (r->>'entity_type') = 'site' THEN
+            UPDATE public.sites SET
+              name = COALESCE(NULLIF(v_mapped->>'name', ''), name),
+              overall_status = COALESCE(NULLIF(v_mapped->>'overall_status', ''), overall_status)
+            WHERE id::text = v_local_id;
+            GET DIAGNOSTICS v_local = ROW_COUNT;
+          ELSIF COALESCE(v_local_id, '') <> '' THEN
+            UPDATE public.register_records
+            SET data = COALESCE(data, '{}'::jsonb) || v_mapped, updated_at = now()
+            WHERE id = (SELECT id FROM public.register_records
+              WHERE register_key = r->>'entity_type' AND state <> 'voided'
+                AND (is_current OR state IN ('entry', 'in_review', 'in_approval'))
+                AND (id::text = v_local_id OR entity_id::text = v_local_id)
+              ORDER BY is_current DESC, version_no DESC LIMIT 1);
+            GET DIAGNOSTICS v_local = ROW_COUNT;
+          END IF;
+          IF v_local = 0 THEN
+            -- Unmatched (or its local row is gone): create the new local
+            -- entity instead of rejecting the row.
+            v_local_id := public.intfw_inbound_create_local(cur.id, p_key,
+              r->>'entity_type', r->>'external_id', v_mapped, v_mapped, p_reason);
+            v_created := v_created + 1; v_created_flag := true; v_local := 1;
+          END IF;
+          v_local_updated := v_local_updated + v_local;
+          INSERT INTO public.intfw_inbound_links
+            (connection_id, entity_type, external_id, local_id, external_version, mapped)
+          VALUES (cur.id, r->>'entity_type', r->>'external_id', v_local_id,
+                  r->>'external_version', v_mapped)
+          ON CONFLICT (connection_id, entity_type, external_id) DO UPDATE SET
+            local_id = EXCLUDED.local_id,
+            external_version = EXCLUDED.external_version,
+            mapped = EXCLUDED.mapped, updated_at = now();
+          INSERT INTO public.automation_event_outbox
+            (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+          VALUES ('connector', 'connector_inbound_applied',
+            jsonb_build_object('connection_key', p_key, 'entity_type', r->>'entity_type',
+              'external_id', r->>'external_id', 'local_id', v_local_id,
+              'created', v_created_flag,
+              'external_version', r->>'external_version', 'mapped', v_mapped,
+              'local_updated', v_local),
+            'connector:' || p_key,
+            'connector-inbound:' || p_key || ':' || (r->>'entity_type') || ':' || (r->>'external_id')
+              || ':' || COALESCE(r->>'external_version', ''),
+            'pending', 0, now())
+          ON CONFLICT (dedupe_key) DO NOTHING;
+          v_applied := v_applied + 1;
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        -- FK/unique/check/clean failures are a reported conflict for this
+        -- row only; the rest of the batch still applies.
+        v_error := left(SQLERRM, 500);
+        IF v_error LIKE 'intfw_inbound_conflict:%'
+           OR SQLSTATE IN ('23503', '23505', '23514', '22P02') THEN
+          v_status := 'conflict'; v_conflict := v_conflict + 1;
+        ELSE
+          v_status := 'rejected'; v_rejected := v_rejected + 1;
+        END IF;
+      END;
     ELSIF v_status = 'conflict' THEN v_conflict := v_conflict + 1;
     ELSIF v_status = 'skipped' THEN v_skipped := v_skipped + 1;
     ELSE v_rejected := v_rejected + 1;
     END IF;
+    v_items := v_items || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+      'entity_type', r->>'entity_type', 'external_id', r->>'external_id',
+      'status', v_status, 'local_id', v_local_id, 'created', v_created_flag,
+      'error', v_error)));
   END LOOP;
   INSERT INTO public.intfw_events (connection_id, event_type, status, detail)
   VALUES (cur.id, 'inbound_applied', 'recorded',
-    jsonb_build_object('key', p_key, 'applied', v_applied, 'conflict', v_conflict,
-      'skipped', v_skipped, 'rejected', v_rejected, 'table', 'automation_event_outbox'));
+    jsonb_build_object('key', p_key, 'applied', v_applied, 'created', v_created,
+      'conflict', v_conflict, 'skipped', v_skipped, 'rejected', v_rejected,
+      'table', 'automation_event_outbox'));
   PERFORM public.ext_audit('intfw_inbound_apply', 'intfw_connection', cur.key, NULL,
-    jsonb_build_object('applied', v_applied, 'conflict', v_conflict,
-      'skipped', v_skipped, 'rejected', v_rejected), btrim(p_reason));
-  RETURN jsonb_build_object('key', p_key, 'applied', v_applied, 'conflict', v_conflict,
-    'skipped', v_skipped, 'rejected', v_rejected, 'local_updated', v_local_updated,
+    jsonb_build_object('applied', v_applied, 'created', v_created,
+      'conflict', v_conflict, 'skipped', v_skipped, 'rejected', v_rejected),
+    btrim(p_reason));
+  RETURN jsonb_build_object('key', p_key, 'applied', v_applied, 'created', v_created,
+    'local_created', v_created, 'conflict', v_conflict, 'skipped', v_skipped,
+    'rejected', v_rejected, 'local_updated', v_local_updated, 'items', v_items,
     'table', 'automation_event_outbox');
 END $$;
 
@@ -799,7 +1019,8 @@ BEGIN
   IF cur.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'entity_type', entity_type, 'external_id', external_id, 'local_id', local_id,
-      'external_version', external_version, 'mapped', mapped) ORDER BY entity_type, external_id),
+      'external_version', external_version, 'mapped', mapped,
+      'created_at', created_at, 'updated_at', updated_at) ORDER BY entity_type, external_id),
     '[]'::jsonb) INTO v_items
   FROM public.intfw_inbound_links WHERE connection_id = cur.id;
   RETURN jsonb_build_object('key', p_key, 'items', v_items);
@@ -825,6 +1046,7 @@ BEGIN
       'intfw_test_record_auto(text,text,text)',
       'intfw_enable_with_ext(text,text)',
       'intfw_inbound_apply(text,jsonb,text)',
+      'intfw_inbound_create_local(uuid,text,text,text,jsonb,jsonb,text)',
       'intfw_inbound_links_json(text)', 'intfw_redact_secrets(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);

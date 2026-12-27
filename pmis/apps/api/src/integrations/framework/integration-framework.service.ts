@@ -336,9 +336,10 @@ export class IntegrationFrameworkService {
    * transforms, defaults), FK values resolve external -> local id
    * against intfw_inbound_links, and the configured conflict_policy
    * (manual / external_wins / local_wins / newest_wins) decides each
-   * linked row. Applied rows persist through intfw_inbound_apply and
-   * emit on automation_event_outbox; conflicts/rejections are reported,
-   * never silently written. The connector must be enabled (tested).
+   * linked row. An unmatched row (no link/local_id) and an unmatched FK
+   * create their new local entity in intfw_inbound_apply instead of being
+   * rejected; FK/check failures there are per-row conflicts. Applied rows
+   * emit on automation_event_outbox. The connector must be enabled.
    */
   async inboundApply(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
@@ -367,7 +368,9 @@ export class IntegrationFrameworkService {
       ? cfg.conflict_policy : 'manual') as InboundConflictPolicy;
     const links = await this.door(Prisma.sql`SELECT intfw_inbound_links_json(${key}::text) AS j`);
     const fk = new Map<string, string>();
+    const linkByKey = new Map<string, Json>();
     for (const l of ((links.items as Json[] | undefined) ?? [])) {
+      linkByKey.set(`${String(l.entity_type)}:${String(l.external_id)}`, l);
       if (typeof l.local_id === 'string' && l.local_id) {
         fk.set(`${String(l.entity_type)}:${String(l.external_id)}`, l.local_id);
       }
@@ -376,11 +379,37 @@ export class IntegrationFrameworkService {
     for (const r of b.rows) {
       if (r.local_id) fk.set(`${r.entity_type}:${r.external_id}`, r.local_id);
     }
-    const results = applyInboundRows(fieldMap, policy, b.rows,
+    // A linked row decides conflict against its stored snapshot even when
+    // the caller sent no local_id/local: unmatched stays unmatched and the
+    // database door creates the new local entity for it.
+    const enriched = b.rows.map((r) => {
+      const link = linkByKey.get(`${r.entity_type}:${r.external_id}`);
+      if (!link) return r;
+      return {
+        ...r,
+        local_id: r.local_id ?? (typeof link.local_id === 'string' ? link.local_id : null),
+        local: r.local ?? ((link.mapped as Record<string, unknown> | undefined) ?? null),
+        local_updated_at: r.local_updated_at
+          ?? (typeof link.updated_at === 'string' ? link.updated_at : null),
+      };
+    });
+    const results = applyInboundRows(fieldMap, policy, enriched,
       (entity, externalId) => fk.get(`${entity}:${externalId}`) ?? null);
     const persisted = await this.door(Prisma.sql`SELECT intfw_inbound_apply(${key}::text,
       ${JSON.stringify(results)}::jsonb, ${b.reason}::text) AS j`);
-    return { source: key, conflict_policy: policy, ...persisted, items: results };
+    const persistedItems = Array.isArray(persisted.items) ? persisted.items as Json[] : [];
+    const items = results.map((r, i) => {
+      const p = persistedItems[i];
+      if (!p) return r;
+      return {
+        ...r,
+        status: typeof p.status === 'string' ? p.status : r.status,
+        local_id: typeof p.local_id === 'string' ? p.local_id : r.local_id,
+        created: p.created === true,
+        ...(typeof p.error === 'string' && p.error ? { error: p.error } : {}),
+      };
+    });
+    return { source: key, conflict_policy: policy, ...persisted, items };
   }
 
   /** Mobile summary surface (point 9): per-tab connector state for the

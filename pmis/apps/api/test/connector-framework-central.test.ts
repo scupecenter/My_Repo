@@ -294,12 +294,25 @@ describe('package 1 completion (inbound local entity, redaction, surfaces, isola
     expect(JSON.stringify(out)).not.toContain('Bearer abc');
     expect(outboxEvent('k', 'evt', { secret: 's' }, 'd').subject.secret).toBe('[redacted]');
   });
-  it('inbound updates the actual local entity in the DB door, rejects unlinked', () => {
+  it('inbound creates a new local entity when unmatched, with FK/conflict handling', () => {
     expect(migration).toContain('UPDATE public.register_records');
     expect(migration).toContain('UPDATE public.sites');
-    expect(migration).toContain('local_updated');
+    expect(migration).toContain('intfw_inbound_create_local');
+    expect(migration).toContain('INSERT INTO public.register_records');
+    expect(migration).toContain('INSERT INTO public.sites');
+    expect(migration).toContain('intfw_inbound_conflict');
+    expect(migration).toContain("'local_created', v_created");
     expect(migration).toContain('intfw_redact_secrets');
     expect(service).toContain('redactDeliverySubject(b.subject)');
+    expect(service).toContain('linkByKey');
+    // Unmatched FK in a batch application creates instead of rejecting.
+    const fieldMap = [{ source: 'project.id', target: 'project_id', required: true, fk_entity: 'project' }];
+    const r = applyInboundRows(fieldMap, 'manual',
+      [{ entity_type: 'task', external_id: 'T-9', row: { project: { id: 'P-9' } } }],
+      () => null);
+    expect(r[0]!.status).toBe('applied');
+    expect(r[0]!.mapped.project_id).toBe('intfw-create:project:P-9');
+    expect(r[0]!.conflict_policy).toBe('manual');
   });
   it('mobile/report/relations surfaces are wired, isolation positive/negative', () => {
     const mobile = readFileSync(join(root, 'apps', 'connectmobile', 'src', 'connector-framework.ts'), 'utf8');
