@@ -231,7 +231,10 @@ async function readStream(body: AsyncIterable<Uint8Array>, onToken: ((token: str
     totalBytes += value.byteLength;
     if (totalBytes > MAX_STREAM_TOTAL_BYTES) throw new Error("bad stream");
     buf += dec.decode(value, { stream: true });
-    if (buf.length > MAX_STREAM_LINE_CHARS && buf.indexOf("\n") < 0) throw new Error("bad stream");
+    // One line is capped whether or not its newline eventually arrives: a multi-megabyte
+    // single line must not be buffered whole before the cap is judged.
+    const firstNl = buf.indexOf("\n");
+    if ((firstNl < 0 && buf.length > MAX_STREAM_LINE_CHARS) || firstNl > MAX_STREAM_LINE_CHARS) throw new Error("bad stream");
     let nl: number;
     while ((nl = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, nl).trim();
@@ -285,7 +288,10 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
         text += dec.decode();
         const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
         const vector = parsed.data?.[0]?.embedding;
-        if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
+        // Finite, bounded-dimension numbers only: JSON 1e999 parses to Infinity and a
+        // hostile/broken provider must not store a non-finite or unbounded vector.
+        if (!Array.isArray(vector) || vector.length === 0 || vector.length > 16384
+          || !vector.every((x) => typeof x === "number" && Number.isFinite(x))) throw new Error("empty reply");
         return { vector, responseBytes: Buffer.byteLength(text) };
       } finally {
         stream.destroy();

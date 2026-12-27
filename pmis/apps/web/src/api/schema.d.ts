@@ -125287,8 +125287,8 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Connection OK. */
-            201: {
+            /** @description Connection OK (chat and, when configured, embeddings tested; fingerprint binds the tested endpoint/models). */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -125301,6 +125301,8 @@ export interface operations {
                         style: "openai_compatible" | "anthropic" | "azure_openai";
                         model: string;
                         ms: number;
+                        fingerprint: string;
+                        embeddings_tested: boolean;
                     };
                 };
             };

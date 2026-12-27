@@ -72,3 +72,30 @@ a forbidden address for the external kind, allows loopback/unique-local for loca
 reserved/documentation/link-local for local; redirect refused for chat and embeddings
 with the target never hit; endless stream line refused. Web `AiSettings.test.tsx`: set key, clear it with a
 reason, `has_key` off and the saved-key state gone.
+
+## Package 25 audit repairs (independent review)
+
+- The connection test takes its fingerprint before every gate (a refused test audit row is
+  bound to the exact endpoint/models it refused), refuses a registry-blocked/deprecated/
+  unapproved chat or embeddings model at the test door exactly as at the call door, prices
+  and hard-cost-gates the embeddings ping too, and runs chat + embeddings inside one shared
+  20s deadline in the request transaction (two fresh budgets could outlive it).
+- Embeddings ride every chat door: capability registry, `semantic_index` switch (OFF by
+  default), `ai.view`, capability switch (`can_execute=false`, HITL), model registry,
+  platform `local_only`, external lock, hard cost ceilings, pinned endpoint, bounded retry
+  with the attempt count stamped in the durable `ai_calls` trace on success and failure.
+  A non-finite (`1e999`) or over-dimension vector is refused; one stream line is capped
+  whether or not its newline arrives.
+- No DLQ/outbox for model calls, by proof not by omission: calls are synchronous inside the
+  request transaction, bounded retry (3 attempts, transient only, never after a streamed
+  token, never a redirect) runs inside the provider budget, the exhausted failure is durable
+  in `ai_calls` (chat and embeddings, with attempts) or the connection-test audit, and
+  `keep_text=false` forbids storing the prompt a replay would need. The single automation
+  outbox stays the only outbox; no second queue is created.
+- Meeting summary: only a transcript/notes artifact is summarized; one stored summary per
+  source artifact (repeat calls return the existing row, `force:true` regenerates); the
+  transcript rides the prompt as untrusted content between markers it cannot forge. The
+  artifacts list returns summary provenance (`artifact_id`, `ai_written`, `ai_call_id`) for
+  summary/decisions rows only, so dedupe reads what the door stored.
+- Field mapping: `POST /settings/ai/test` answers 200 with `fingerprint` and
+  `embeddings_tested` in OpenAPI, the generated schema, the web type and the mock alike.

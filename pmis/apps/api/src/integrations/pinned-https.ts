@@ -169,7 +169,7 @@ export async function resolvePublicUrl(raw: string, schemes: readonly string[]):
 /**
  * The one-resolution pinning door every outbound caller shares (webhooks, link previews, the AI
  * provider client): the host is resolved exactly once, EVERY answer must satisfy the address rule
- * (public: no blocked address; private: loopback/private/reserved only, for a local model server),
+ * (public: no blocked address; private: loopback/private only, for a local model server),
  * and the caller must connect through a requestPinned* function with the returned addresses, never
  * re-resolve by name. Checking first and connecting by name afterwards would leave a DNS-rebinding
  * window between the two resolutions; pinning the validated addresses closes it.

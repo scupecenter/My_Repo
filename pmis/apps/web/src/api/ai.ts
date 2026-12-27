@@ -22,7 +22,7 @@ export const useClearAiKey = () => {
     mutationFn: (body) => api.post('/settings/ai/key/clear', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
-export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number; fingerprint: string; embeddings_tested: boolean }
 export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
 });

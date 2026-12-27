@@ -483,6 +483,17 @@ describe('the client against a fake model server', () => {
     expect(hit).toBe(false);
     await new Promise((r) => server.close(r));
   });
+  it('refuses a non-finite embeddings vector and an over-long stream line that does end', async () => {
+    const bad = createServer((req, res) => { req.resume(); req.on('end', () => {
+      if ((req.url ?? '').endsWith('/embeddings')) { res.setHeader('content-type', 'application/json'); res.end('{"data":[{"embedding":[0.1,1e999]}]}'); return; }
+      res.setHeader('content-type', 'text/event-stream'); res.end('data: ' + 'a'.repeat(1_100_000) + '\n\ndata: [DONE]\n\n');
+    }); });
+    await new Promise<void>((r) => bad.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(bad.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000, embeddings_model: 'm' };
+    await expect(callEmbeddings('local', p, 'm', null, 'hi')).rejects.toThrow('empty reply');
+    await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow('bad stream');
+    await new Promise((r) => bad.close(r));
+  });
   it('refuses a stream line that never ends', async () => {
     const endless = createServer((req, res) => { req.resume(); req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.write('data: ' + 'a'.repeat(1_100_000)); res.end(); }); });
     await new Promise<void>((r) => endless.listen(0, '127.0.0.1', r));

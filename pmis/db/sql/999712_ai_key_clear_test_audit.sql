@@ -94,3 +94,21 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('ai_key_clear_test_audit_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'ai.config', 'doors', jsonb_build_array('admin_clear_ai_key', 'admin_ai_test_audit')),
         'Clear a provider key and audit the AI connection test (migration 999712). No new table, key or grant.');
+
+-- Package 25 meeting summary dedupe: the artifacts list must carry the summary
+-- provenance (source artifact_id, ai_written, ai_call_id) the summary door stores,
+-- or a repeat summary call cannot find its existing row and stacks duplicates.
+-- Provenance is returned for summary/decisions rows only; a transcript's consent
+-- record stays out of the list. Same participant gate, pg_temp dropped.
+CREATE OR REPLACE FUNCTION public.meeting_artifacts_list(p_meeting uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE f jsonb := public.connect_adv_require('meeting_artifacts');
+BEGIN
+  IF NOT public.meeting_is_participant(p_meeting) THEN
+    RAISE EXCEPTION 'not a participant of this meeting' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(x ORDER BY x.created_at) FROM (
+    SELECT id, meeting_id, kind, body, storage_key, language, segments, redacted_at, created_by, created_at,
+      CASE WHEN kind IN ('summary', 'decisions') THEN consent ELSE '{}'::jsonb END AS consent,
+      (created_at + ((f ->> 'artifact_retention_days')::int || ' days')::interval) AS retain_until
+    FROM public.connect_meeting_artifacts WHERE meeting_id = p_meeting) x), '[]'::jsonb);
+END $$;

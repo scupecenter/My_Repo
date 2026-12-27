@@ -30760,7 +30760,7 @@ paths:
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
       responses:
-        '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer } } } } } }
+        '200': { description: Connection OK (chat and, when configured, embeddings tested; fingerprint binds the tested endpoint/models)., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms, fingerprint, embeddings_tested], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, embeddings_tested: { type: boolean } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }

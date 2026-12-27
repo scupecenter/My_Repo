@@ -54,7 +54,7 @@ const transcriptBody = z.object({
   }).strict()).min(1).max(2000),
 }).strict();
 const redactBody = z.object({ terms: z.array(z.string().trim().min(1).max(200)).min(1).max(100) }).strict();
-const summaryBody = z.object({ artifact_id: uuidSchema }).strict();
+const summaryBody = z.object({ artifact_id: uuidSchema, force: z.boolean().optional() }).strict();
 const extractBody = z.object({ artifact_id: uuidSchema }).strict();
 const confirmBody = z.object({
   title: z.string().trim().min(1).max(500).optional(), owner_id: uuidSchema.nullish(),
@@ -266,12 +266,25 @@ export class ConnectAdvancedService {
   async meetingSummary(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(summaryBody, raw);
     const list = await this.artifacts(meetingId);
-    const items = list.items as { id: string; kind: string; body: string }[];
+    const items = list.items as { id: string; kind: string; body: string; consent?: Record<string, unknown> }[];
     const src = items.find((x) => x.id === b.artifact_id);
     if (!src) return this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
       'summary'::text, ''::text, NULL::text, ''::text, '{}'::jsonb) AS r`)
       .then(() => ({ written: false, reason: 'unknown_artifact' }));
+    // Only a transcript or notes artifact is summarized: summarizing a summary, a
+    // decisions artifact or a recording row would fabricate a second-generation record.
+    if (src.kind !== 'transcript' && src.kind !== 'notes')
+      return { written: false, reason: 'unsupported_artifact_kind', ai_written: false };
     if (!src.body?.trim()) return { written: false, reason: 'empty_artifact', ai_written: false };
+    // Dedupe: one stored summary per source artifact. A repeat call returns the existing
+    // row instead of paying for another model call and stacking duplicate artifacts;
+    // force:true is the explicit human regeneration door.
+    if (!b.force) {
+      const existing = items.find((x) => x.kind === 'summary' && x.consent?.artifact_id === b.artifact_id);
+      if (existing) return { id: existing.id, meeting_id: meetingId, kind: 'summary', written: false,
+        deduped: true, ai_written: existing.consent?.ai_written === true,
+        ai_call_id: typeof existing.consent?.ai_call_id === 'string' ? existing.consent.ai_call_id : null };
+    }
     let aiSummary: ReturnType<typeof parseMeetingSummary> = null;
     let aiCallId: string | null = null;
     let aiReason = 'ai_unavailable';

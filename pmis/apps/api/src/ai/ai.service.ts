@@ -235,6 +235,7 @@ function testAuditCode(e: unknown): string {
     const path = e.opts.errors?.[0]?.path ?? "";
     if (path === "/external_allowed") return "external_locked";
     if (path.startsWith("/providers/")) return "not_configured";
+    if (/model registry/.test(e.opts.detail ?? "")) return "model_registry_refused";
     return e.code;
   }
   const msg = e instanceof Error ? e.message : "";
@@ -500,19 +501,34 @@ export class AiService {
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
       if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+      // The fingerprint is taken before every gate, so even a refused test audit row is
+      // bound to the exact endpoint/chat-model/embeddings-model it refused.
+      fingerprint = aiConnectionFingerprint(b.provider, p);
+      const embeddingsModel = (p.embeddings_model ?? "").trim();
+      // A registry-blocked/deprecated/unapproved model is refused at the test door exactly
+      // as at the call door: a successful ping must never activate a model calls refuse.
+      const gov = await this.governanceSettings();
+      for (const m of embeddingsModel ? [model, embeddingsModel] : [model]) {
+        const refused = registryRefusal(gov, m, b.provider);
+        if (refused) throw new ProblemException(403, "action_forbidden", { detail: refused });
+      }
       // The hard daily cost cap binds the connection ping too (99987): a configured cap is never
       // bypassed by testing, and an external ping with a cap but no price is refused like any
-      // call. The refusal is audited like every other outcome, so the gate sits inside the try.
-      await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
-      fingerprint = aiConnectionFingerprint(b.provider, p);
-      const bounded = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
+      // call. The embeddings ping is priced and gated too, before any call leaves. The refusal
+      // is audited like every other outcome, so the gate sits inside the try.
+      const platform = await this.platformSettings();
+      await this.hardCostGateAll(platform, gov,
+        (embeddingsModel ? [model, embeddingsModel] : [model]).map((m) => ({ kind: b.provider, model: m })), 64, 64);
+      // Chat and embeddings share ONE deadline inside the request transaction: two fresh
+      // budgets could outlive it and roll back a test that succeeded outside it.
+      const deadline = Date.now() + AI_CALL_BUDGET_MS;
+      const bounded = boundedProvider(p, deadline);
       if (!bounded) throw new Error("timeout budget spent");
       await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");
       // Package 25: a configured embeddings model is tested too, through the same pinned
       // endpoint and sealed key; chat-only success never activates an untested embeddings model.
-      const embeddingsModel = (p.embeddings_model ?? "").trim();
       if (embeddingsModel) {
-        const boundedEmb = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
+        const boundedEmb = boundedProvider(p, deadline);
         if (!boundedEmb) throw new Error("timeout budget spent");
         await callEmbeddings(b.provider, boundedEmb, embeddingsModel, keys[b.provider], "OK");
       }
@@ -893,13 +909,20 @@ export class AiService {
     if (embRefusal) throw new ProblemException(403, "action_forbidden", { detail: embRefusal });
     await this.assertFeatureOn("semantic_index");
     const { cfg, keys } = await this.connection();
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    // The capability switch binds embeddings exactly as chat (can_execute stays false, HITL).
+    const capRefused = capabilityRefusal(gov, "semantic_index");
+    if (capRefused) throw new ProblemException(403, "action_forbidden", { detail: capRefused });
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;
-    const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
     const platform = await this.platformSettings();
-    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    // Platform local_only removes the external provider from the embeddings order too,
+    // fallback included, before any key is used.
+    const order: AiProviderKind[] = (cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary])
+      .filter((kind) => kind !== "external" || platform.privacy_mode !== "local_only");
     await this.hardCostGateAll(platform, gov,
       order.filter((kind) => cfg.providers[kind]?.endpoint_url && cfg.providers[kind]?.embeddings_model
+        && !registryRefusal(gov, cfg.providers[kind].embeddings_model ?? "", kind)
         && (kind !== "external" || cfg.external_allowed))
         .map((kind) => ({ kind, model: cfg.providers[kind].embeddings_model ?? "" })),
       Buffer.byteLength(clean), 0);
@@ -908,6 +931,7 @@ export class AiService {
     // unscoped) and the hard can_execute=false.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false })}::jsonb)`);
     let lastCode = "error";
+    let lastAttempts = 0;
     const deadline = Date.now() + AI_CALL_BUDGET_MS;
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
@@ -916,6 +940,8 @@ export class AiService {
       const p = cfg.providers[kind];
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      const refused = registryRefusal(gov, model, kind);
+      if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       attemptPrices.push(this.costPer1k(gov, platform, kind, model));
       lastKind = kind;
@@ -924,13 +950,19 @@ export class AiService {
         const bounded = boundedProvider(p, deadline);
         if (!bounded) { lastCode = "timeout budget spent"; break; }
         const reply = await callEmbeddings(kind, bounded, model, keys[kind], clean);
+        lastAttempts = reply.attempts;
+        // Bounded-retry attempts ride the durable ai_calls trace, success and failure,
+        // exactly as chat; the synchronous call keeps no prompt outbox/DLQ (keep_text=false).
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: reply.attempts })}::jsonb)`);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
       } catch (e) {
+        lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: lastAttempts })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
