@@ -280,7 +280,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **m365_file_links**: `m365_decision_queue` (link_id)
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
-- **mail_outbox**: `mail_outbox_attachments` (mail_id)
+- **mail_outbox**: `mail_delivery_events` (mail_id), `mail_outbox_attachments` (mail_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)
 - **marketplace_releases**: `connect_mobile_build_files` (release_id), `marketplace_requests` (release_id)
 - **master_columns**: `master_header_aliases` (letter), `template_task_fields` (master_col)
