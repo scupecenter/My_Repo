@@ -21274,5 +21274,14 @@
     "kind_pmo_risk_medium": "Risk medium",
     "kind_pmo_risk_high": "Risk high",
     "kind_pmo_risk_critical": "Risk critical"
+  },
+  "activation": {
+    "pay_disputes_title": "Payment disputes (Stripe / PayPal)",
+    "pay_disputes_note": "List disputes from the provider (cursor-paged, no 100 cap), then submit evidence or accept a dispute against the invoice above. Admin, step-up, confirm and reason are enforced by the server.",
+    "pay_dispute_evidence": "Evidence text",
+    "pay_disputes_list": "List disputes",
+    "pay_disputes_next": "Next page",
+    "pay_dispute_submit_evidence": "Submit evidence",
+    "pay_dispute_accept": "Accept dispute"
   }
 }

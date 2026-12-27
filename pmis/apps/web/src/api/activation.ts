@@ -70,6 +70,17 @@ export const useCancelPayment = () => useMutation<
   mutationFn: (body) => api.post('/settings/payment/cancel', { body }),
 });
 
+export type PaymentDispute = { id: string; state: string; amount_minor: number | null; currency: string; reason: string; charge_ref: string };
+export const useListDisputes = () => useMutation<
+  { provider: string; environment: string; items: PaymentDispute[]; next_cursor: string | null }, ApiError,
+  { provider: string; environment?: string; limit?: number; cursor?: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/disputes/list', { body }),
+});
+export const useDisputeAction = () => useMutation<
+  { invoice_id: string; dispute_id: string; dispute_state: string; duplicate: boolean }, ApiError,
+  { invoice_id: string; dispute_id: string; action: 'accept' | 'evidence'; evidence_text: string; confirm: true; reason: string }>({
+  mutationFn: (body) => api.post('/settings/payment/disputes/action', { body }),
+});
 export type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };
 export const useLicenseKey = () =>
   useQuery({ queryKey: ['activation-license-key'], retry: false, queryFn: () => api.get<LicenseKeySettings>('/settings/license-key') });

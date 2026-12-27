@@ -36341,6 +36341,30 @@ paths:
                   duplicate: { type: boolean }
         '400': {$ref: '#/components/responses/BadRequest'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/payment/disputes/list:
+    post:
+      tags: [settings]
+      operationId: listPaymentDisputes
+      summary: List native Stripe/PayPal disputes, cursor-paged with no 100 cap (package 41; admin, reason)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [provider, reason], properties: {provider: {type: string, enum: [stripe, paypal, generic]}, environment: {type: string, enum: [test, production]}, limit: {type: integer, minimum: 1, maximum: 100, default: 50}, cursor: {type: string, maxLength: 500}, reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
+      responses:
+        '200': {description: Dispute items and next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment/disputes/action:
+    post:
+      tags: [settings]
+      operationId: paymentDisputeAction
+      summary: Accept a dispute or submit evidence (package 41; admin, step-up, confirm, reason, idempotent)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [invoice_id, dispute_id, action, confirm, reason], properties: {invoice_id: {type: string, format: uuid}, dispute_id: {type: string, maxLength: 200}, action: {type: string, enum: [accept, evidence]}, evidence_text: {type: string, maxLength: 10000}, confirm: {type: boolean, enum: [true]}, reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
+      responses:
+        '200': {description: The recorded dispute state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/payment/refund:
     post:
       tags: [settings]

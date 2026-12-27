@@ -21408,5 +21408,14 @@
     "kind_pmo_risk_medium": "خطر متوسط",
     "kind_pmo_risk_high": "خطر مرتفع",
     "kind_pmo_risk_critical": "خطر حرج"
+  },
+  "activation": {
+    "pay_disputes_title": "نزاعات الدفع (Stripe / PayPal)",
+    "pay_disputes_note": "اعرض النزاعات من المزود (تصفح بالمؤشر، بلا سقف 100)، ثم قدّم الأدلة أو اقبل النزاع على الفاتورة أعلاه. يفرض الخادم صلاحية المدير والتحقق الإضافي والتأكيد والسبب.",
+    "pay_dispute_evidence": "نص الأدلة",
+    "pay_disputes_list": "عرض النزاعات",
+    "pay_disputes_next": "الصفحة التالية",
+    "pay_dispute_submit_evidence": "تقديم الأدلة",
+    "pay_dispute_accept": "قبول النزاع"
   }
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useCancelPayment, useCheckout, useLanguages, useRefundPayment, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
+  useCancelPayment, useCheckout, useDisputeAction, useListDisputes, type PaymentDispute, useLanguages, useRefundPayment, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
   useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSaveVoiceMeeting, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useTestVoiceMeeting, useVoiceMeetingSettings, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
@@ -34,6 +34,10 @@ function PaymentSection() {
   const settlement = useSettlementStatus(); const refund = useRefundPayment(); const cancel = useCancelPayment();
   const [refundAmount, setRefundAmount] = useState('');
   const rotate = useRotatePaymentSecret(); const revoke = useRevokePaymentSecret();
+  const listDisputes = useListDisputes(); const disputeAction = useDisputeAction();
+  const [disputes, setDisputes] = useState<PaymentDispute[]>([]);
+  const [disputeCursor, setDisputeCursor] = useState<string | null>(null);
+  const [evidenceText, setEvidenceText] = useState('');
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [reason, setReason] = useState(''); const [result, setResult] = useState<string | null>(null);
@@ -203,6 +207,45 @@ function PaymentSection() {
           onClick={() => cancel.mutate({ invoice_id: invoiceId, confirm: true, reason },
             { onSuccess: (r) => setResult(r.settlement_state), onError: err })}>
           {t('activation.pay_cancel')}</button>
+      </div>
+      <div className="space-y-2 border-t border-line pt-3" data-testid="pay-disputes">
+        <h4 className="font-semibold">{t('activation.pay_disputes_title')}</h4>
+        <p className="text-sm text-mute">{t('activation.pay_disputes_note')}</p>
+        <label className="block text-sm">{t('activation.pay_dispute_evidence')}
+          <textarea className="input mt-1 w-full" rows={3} data-testid="pay-dispute-evidence" value={evidenceText}
+            onChange={(e) => setEvidenceText(e.target.value)} /></label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" data-testid="pay-disputes-list"
+            disabled={listDisputes.isPending || f.provider === 'generic' || reason.trim().length < 3}
+            onClick={() => listDisputes.mutate({ provider: f.provider, environment: f.environment, limit: 50, reason },
+              { onSuccess: (r) => { setDisputes(r.items); setDisputeCursor(r.next_cursor); }, onError: err })}>
+            {t('activation.pay_disputes_list')}</button>
+          {disputeCursor && (
+            <button type="button" className="btn" data-testid="pay-disputes-next"
+              disabled={listDisputes.isPending || reason.trim().length < 3}
+              onClick={() => listDisputes.mutate({ provider: f.provider, environment: f.environment, limit: 50, cursor: disputeCursor, reason },
+                { onSuccess: (r) => { setDisputes([...disputes, ...r.items]); setDisputeCursor(r.next_cursor); }, onError: err })}>
+              {t('activation.pay_disputes_next')}</button>
+          )}
+        </div>
+        {disputes.map((d) => (
+          <div key={d.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`pay-dispute-${d.id}`}>
+            <span className="font-mono" dir="ltr">{d.id}</span>
+            <span>{d.state}</span>
+            {d.amount_minor !== null && <span>{d.amount_minor} {d.currency}</span>}
+            {d.reason && <span className="text-mute">{d.reason}</span>}
+            <button type="button" className="btn" data-testid={`pay-dispute-${d.id}-evidence`}
+              disabled={disputeAction.isPending || !invoiceId || evidenceText.trim().length < 3 || reason.trim().length < 3}
+              onClick={() => disputeAction.mutate({ invoice_id: invoiceId, dispute_id: d.id, action: 'evidence', evidence_text: evidenceText, confirm: true, reason },
+                { onSuccess: (r) => setResult(`${r.dispute_id}: ${r.dispute_state}`), onError: err })}>
+              {t('activation.pay_dispute_submit_evidence')}</button>
+            <button type="button" className="btn" data-testid={`pay-dispute-${d.id}-accept`}
+              disabled={disputeAction.isPending || !invoiceId || reason.trim().length < 3}
+              onClick={() => disputeAction.mutate({ invoice_id: invoiceId, dispute_id: d.id, action: 'accept', evidence_text: evidenceText, confirm: true, reason },
+                { onSuccess: (r) => setResult(`${r.dispute_id}: ${r.dispute_state}`), onError: err })}>
+              {t('activation.pay_dispute_accept')}</button>
+          </div>
+        ))}
       </div>
     </div>
   );
