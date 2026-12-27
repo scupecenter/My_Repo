@@ -1663,7 +1663,7 @@ export const settingsHandlers = [
     const g = guard(); if (g) return g;
     const c = aiConfig();
     if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
-    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length }, semantic: { settings: { sources: aiSemantic().sources, embedding_dim: aiSemantic().embedding_dim, chunk_chars: aiSemantic().chunk_chars, chunk_overlap: aiSemantic().chunk_overlap, max_candidates: aiSemantic().max_candidates }, version: aiSemantic().version, sources: aiSemanticState() }, visual: { settings: aiVisual().settings, version: aiVisual().version, counts: {} } };
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, provider_presets: [{ key: 'ollama', kind: 'local', style: 'openai_compatible', endpoint_url: 'http://localhost:11434/v1' }, { key: 'custom_local', kind: 'local', style: 'openai_compatible', endpoint_url: '' }, { key: 'openai', kind: 'external', style: 'openai_compatible', endpoint_url: 'https://api.openai.com/v1' }, { key: 'custom', kind: 'external', style: 'openai_compatible', endpoint_url: '' }], usage: { today: aiCalls().length, mine_today: aiCalls().length }, semantic: { settings: { sources: aiSemantic().sources, embedding_dim: aiSemantic().embedding_dim, chunk_chars: aiSemantic().chunk_chars, chunk_overlap: aiSemantic().chunk_overlap, max_candidates: aiSemantic().max_candidates }, version: aiSemantic().version, sources: aiSemanticState() }, visual: { settings: aiVisual().settings, version: aiVisual().version, counts: {} } };
     return HttpResponse.json(j, tag(c.version));
   }),
   http.put(`${B}/settings/ai`, async ({ request }) => {
@@ -1671,14 +1671,14 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
     const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'memory', 'ask', 'governance', 'reason'];
     const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'];
-    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model'].includes(k))
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query', 'speech', 'live_translation'];
+    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms', 'embeddings_model', 'style', 'region', 'access_key_id', 'vertex_project', 'vertex_location', 'embeddings_endpoint_url', 'embeddings_key_fallback', 'discovery_field_map', 'speech_model', 'tts_model', 'tts_voice', 'local_fallbacks'].includes(k))
       || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
       || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
       || (kind === 'external' && String(p.endpoint_url) !== '' && !String(p.endpoint_url).startsWith('https://'))
-      || !Array.isArray(p.models) || p.models.length > 20 || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
+      || !Array.isArray(p.models) || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
       || typeof p.default_model !== 'string' || (String(p.default_model) !== '' && !(p.models as string[]).includes(String(p.default_model)))
-      || typeof p.embeddings_model !== 'string' || (p.embeddings_model as string).length > 120
+      || (p.embeddings_model !== undefined && (typeof p.embeddings_model !== 'string' || (p.embeddings_model as string).length > 120))
       || typeof p.timeout_ms !== 'number' || p.timeout_ms < 3000 || p.timeout_ms > 120000;
     if (!['off', 'read', 'read_write'].includes(String(b.access)) || !['local', 'external'].includes(String(b.provider))
       || !b.providers || typeof b.providers !== 'object' || Object.keys(b.providers).some((k) => !['local', 'external'].includes(k))

@@ -319,8 +319,8 @@ BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
   IF p_provider IS NULL OR p_provider NOT IN ('local', 'external')
-     OR jsonb_typeof(p_models) <> 'array' OR jsonb_array_length(p_models) > 500 THEN
-    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external and the catalogue holds at most 500 models.');
+     OR jsonb_typeof(p_models) <> 'array' THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external and the catalogue is an array.');
   END IF;
   INSERT INTO public.ai_provider_catalogue (provider, style, updated_by, updated_at)
   VALUES (p_provider, coalesce(p_style, ''), public.app_actor(), clock_timestamp())
@@ -381,5 +381,89 @@ BEGIN
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
   IF app_roles IS NOT NULL THEN
     EXECUTE format('REVOKE ALL ON public.ai_provider_catalogue, public.ai_discovered_model FROM %s', app_roles);
+  END IF;
+END $$;
+
+-- Provider test record (packages 13/38/43): the durable proof behind the
+-- activation gate. One row per (provider, door) holding the exact saved-
+-- configuration fingerprint the successful probe ran against and when; the
+-- API refuses to switch AI on unless a recent row matches the fingerprint
+-- of the configuration being saved. FK to the catalogue parent (cascade on
+-- the complete delete), FORCE RLS, definer-only policy, app role holds
+-- nothing; a trigger stamps tested_at. No secret, no payload.
+CREATE TABLE IF NOT EXISTS public.ai_provider_test (
+  provider    text NOT NULL REFERENCES public.ai_provider_catalogue (provider) ON DELETE CASCADE,
+  door        text NOT NULL CHECK (door IN ('chat', 'embeddings', 'speech', 'discovery')),
+  fingerprint text NOT NULL CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
+  tested_by   uuid,
+  tested_at   timestamptz(6) NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, door)
+);
+COMMENT ON TABLE public.ai_provider_test IS 'AI providers (12411, packages 13/38/43): last successful Test Connection per provider door, bound to the exact saved-configuration fingerprint; the activation gate reads it.';
+ALTER TABLE public.ai_provider_test ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_provider_test FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_provider_test' AND policyname = 'ai_provider_test_door') THEN
+    CREATE POLICY ai_provider_test_door ON public.ai_provider_test FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.ai_provider_test_stamp() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  NEW.tested_at := clock_timestamp();
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS ai_provider_test_stamp_trg ON public.ai_provider_test;
+CREATE TRIGGER ai_provider_test_stamp_trg
+  BEFORE INSERT OR UPDATE ON public.ai_provider_test
+  FOR EACH ROW EXECUTE FUNCTION public.ai_provider_test_stamp();
+CREATE OR REPLACE FUNCTION public.admin_record_ai_provider_test(p_provider text, p_door text, p_fingerprint text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('ai', true);
+  IF p_provider IS NULL OR p_provider NOT IN ('local', 'external')
+     OR p_door IS NULL OR p_door NOT IN ('chat', 'embeddings', 'speech', 'discovery')
+     OR p_fingerprint IS NULL OR p_fingerprint !~ '^[0-9a-f]{64}$' THEN
+    PERFORM public.wfe_err1('/provider', 'invalid', 'A provider, a test door and a fingerprint.');
+  END IF;
+  INSERT INTO public.ai_provider_catalogue (provider) VALUES (p_provider) ON CONFLICT (provider) DO NOTHING;
+  INSERT INTO public.ai_provider_test (provider, door, fingerprint, tested_by)
+  VALUES (p_provider, p_door, p_fingerprint, public.app_actor())
+  ON CONFLICT (provider, door) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, tested_by = EXCLUDED.tested_by;
+  PERFORM public.log_audit_write('ai_provider_test_ok', 'setting', 'ai.config', NULL,
+    jsonb_build_object('provider', p_provider, 'door', p_door, 'fingerprint', p_fingerprint), 'connection test');
+  RETURN jsonb_build_object('recorded', true, 'provider', p_provider, 'door', p_door);
+END $$;
+CREATE OR REPLACE FUNCTION public.ai_provider_test_ok(p_provider text, p_door text, p_fingerprint text)
+RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN EXISTS (SELECT 1 FROM public.ai_provider_test t
+    WHERE t.provider = p_provider AND t.door = p_door AND t.fingerprint = p_fingerprint
+      AND t.tested_at > clock_timestamp() - interval '24 hours');
+END $$;
+ALTER TABLE public.ai_provider_test OWNER TO pmis_definer;
+REVOKE ALL ON public.ai_provider_test FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.ai_provider_test TO pmis_definer;
+GRANT SELECT, UPDATE ON public.ai_provider_test TO pmis_reset_owner;
+DO $$
+DECLARE f text; app_roles text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['admin_record_ai_provider_test(text,text,text)', 'ai_provider_test_ok(text,text,text)', 'ai_provider_test_stamp()'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.admin_record_ai_provider_test(text, text, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.ai_provider_test_ok(text, text, text) TO pmis_app;
+  END IF;
+  SELECT string_agg(rolname, ', ' ORDER BY rolname) INTO app_roles
+    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+  IF app_roles IS NOT NULL THEN
+    EXECUTE format('REVOKE ALL ON public.ai_provider_test FROM %s', app_roles);
   END IF;
 END $$;

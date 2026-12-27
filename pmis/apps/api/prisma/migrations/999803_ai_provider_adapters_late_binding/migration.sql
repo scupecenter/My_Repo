@@ -133,3 +133,20 @@ BEGIN
     EXECUTE patched;
   END IF;
 END $$;
+
+-- Packages 13/38: no arbitrary model-list ceiling. Discovery follows native
+-- pagination to the last page, so the saved model list may hold every model
+-- the provider offers; the old 20-name cap in admin_set_ai_config is removed
+-- on its fixed anchor, idempotently.
+DO $$
+DECLARE def text; patched text;
+BEGIN
+  def := pg_get_functiondef('public.admin_set_ai_config(jsonb, text, integer)'::regprocedure);
+  IF position('jsonb_array_length(p -> ''models'') > 20' in def) > 0 THEN
+    patched := replace(def, 'jsonb_array_length(p -> ''models'') > 20', 'false');
+    patched := replace(patched, 'models (at most 20 names)', 'models (every discovered name)');
+    patched := replace(patched, 'models (at most 20 names of 1..120 chars)', 'models (names of 1..120 chars)');
+    IF patched = def THEN RAISE EXCEPTION '999803: models ceiling anchor not found'; END IF;
+    EXECUTE patched;
+  END IF;
+END $$;

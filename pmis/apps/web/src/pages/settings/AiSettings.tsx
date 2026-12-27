@@ -12,34 +12,8 @@ import { AiActionsGovernanceSettings } from '../ai/AiActionsGovernanceSettings';
 import { Select } from '@/components/ui/Select';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query', 'speech', 'live_translation'] as const;
-/** Ready-made connections (item 20): picking one fills the endpoint and the wire style (plus the
- * Bedrock region / Vertex location defaults); the admin adds the sealed key, tests the connection
- * and discovers or picks the model. Mirrors AI_PROVIDER_PRESETS on the server, plus a custom
- * OpenAI-compatible profile whose endpoint the admin types. */
-interface AiPreset { key: string; endpoint: string; style: string; region?: string; vertex_location?: string }
-const PRESETS: Record<AiProviderKind, AiPreset[]> = {
-  local: [
-    { key: 'ollama', endpoint: 'http://localhost:11434/v1', style: 'openai_compatible' },
-    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1', style: 'openai_compatible' },
-    { key: 'vllm', endpoint: 'http://localhost:8000/v1', style: 'openai_compatible' },
-    { key: 'custom_local', endpoint: '', style: 'openai_compatible' },
-  ],
-  external: [
-    { key: 'openai', endpoint: 'https://api.openai.com/v1', style: 'openai_compatible' },
-    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1', style: 'anthropic' },
-    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT', style: 'azure_openai' },
-    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta', style: 'gemini' },
-    { key: 'gemini_compatible', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', style: 'openai_compatible' },
-    { key: 'openrouter', endpoint: 'https://openrouter.ai/api/v1', style: 'openrouter' },
-    { key: 'groq', endpoint: 'https://api.groq.com/openai/v1', style: 'openai_compatible' },
-    { key: 'mistral', endpoint: 'https://api.mistral.ai/v1', style: 'openai_compatible' },
-    { key: 'deepseek', endpoint: 'https://api.deepseek.com/v1', style: 'openai_compatible' },
-    { key: 'together', endpoint: 'https://api.together.xyz/v1', style: 'openai_compatible' },
-    { key: 'bedrock', endpoint: 'https://bedrock-runtime.us-east-1.amazonaws.com', style: 'bedrock', region: 'us-east-1' },
-    { key: 'vertex', endpoint: 'https://us-central1-aiplatform.googleapis.com', style: 'vertex', vertex_location: 'us-central1' },
-    { key: 'custom', endpoint: '', style: 'openai_compatible' },
-  ],
-};
+// Ready-made connections come from the one server catalogue (AiState.provider_presets);
+// the screen renders that list, never a second copy.
 const AI_STYLES = ['', 'openai_compatible', 'openrouter', 'anthropic', 'azure_openai', 'gemini', 'bedrock', 'vertex'] as const;
 const trimCfg = (c: AiConfig): AiConfig => ({
   ...c,
@@ -320,9 +294,9 @@ export function AiSettings() {
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid={`aiset-prov-${kind}`}>
         <legend className="px-1 text-sm font-medium">{t(`aiset.prov_${kind}`)}</legend>
         <label className="block space-y-1 text-sm"><span>{t('aiset.preset')}</span>
-          <Select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint, style: pr.style, ...(pr.region ? { region: pr.region } : {}), ...(pr.vertex_location ? { vertex_location: pr.vertex_location } : {}) }); }}>
+          <Select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = (q.data?.provider_presets ?? []).find((x) => x.kind === kind && x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint_url, style: pr.style, ...(pr.region ? { region: pr.region } : {}), ...(pr.vertex_location ? { vertex_location: pr.vertex_location } : {}) }); }}>
             <option value="">{t('aiset.preset_pick')}</option>
-            {PRESETS[kind].map((pr) => <option key={pr.key} value={pr.key}>{t(`aiset.preset_${pr.key}`)}</option>)}
+            {(q.data?.provider_presets ?? []).filter((pr) => pr.kind === kind).map((pr) => <option key={pr.key} value={pr.key}>{t(`aiset.preset_${pr.key}`)}</option>)}
           </Select>
         </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.endpoint')}</span>
@@ -389,7 +363,7 @@ export function AiSettings() {
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
           {cur.has_key?.[kind] && <button type="button" className="btn" data-testid={`aiset-key-clear-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('provider'); setClearOpen(true); }}>{t('aiset.key_clear')}</button>}
           <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => testConn.mutate({ provider: kind, fingerprint: q.data?.provider_fingerprints?.[kind] ?? '' }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
-          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => discover.mutate({ provider: kind, fingerprint: q.data?.provider_fingerprints?.[kind] ?? '' }, { onSuccess: (r) => { const models = r.models.slice(0, 20); setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
+          <button type="button" className="btn" data-testid={`aiset-discover-${kind}`} disabled={discover.isPending || providerDirty} title={providerDirty ? t('aiset.save_before_test') : undefined} onClick={() => discover.mutate({ provider: kind, fingerprint: q.data?.provider_fingerprints?.[kind] ?? '' }, { onSuccess: (r) => { const models = r.models; setP(kind, { models, default_model: models.includes(p.default_model) ? p.default_model : (models[0] ?? '') }); toast(t('aiset.discover_ok', { count: models.length })); }, onError: (e) => toast(errText(e, t)) })}>{t('aiset.discover')}</button>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-embkey-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyMode('embeddings'); setKeyOpen(true); }}>{cur.has_embeddings_key?.[kind] ? t('aiset.embkey_replace') : t('aiset.embkey_set')}</button>

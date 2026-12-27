@@ -37,6 +37,10 @@ export interface ConnectorTemplate {
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
 
+// AI Core / AI Providers / voice-translation have no template here on purpose:
+// Settings > AI is their one catalogue and sealed-secret surface (see
+// AI_PROVIDER_PRESETS); a generic template would duplicate the secret and
+// bypass the fingerprint-gated Test Connection.
 export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'teams', provider: 'microsoft_teams', display_name: 'Microsoft Teams', auth_type: 'oauth2',
@@ -178,27 +182,6 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     config_defaults: { scope: 'dms_and_groups' },
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
-  }),
-  T({
-    key: 'ai_assistant', provider: 'ai-assistant', display_name: 'AI assistant', auth_type: 'api_key',
-    deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { base_url: 'https://openrouter.ai' },
-    required_config: ['model'], secret_fields: ['api_key'], scopes: [], webhook_events: [],
-    expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
-  }),
-  T({
-    key: 'ai_providers', provider: 'ai-providers', display_name: 'AI providers', auth_type: 'api_key',
-    deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { base_url: 'https://api.openai.com' },
-    required_config: ['model'], secret_fields: ['api_key'], scopes: [], webhook_events: [],
-    expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
-  }),
-  T({
-    key: 'voice_translation', provider: 'voice-translation', display_name: 'Meeting voice and translation', auth_type: 'api_key',
-    deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: {},
-    required_config: ['model'], secret_fields: ['api_key'], scopes: [], webhook_events: [],
-    expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'sharepoint', provider: 'sharepoint-onedrive', display_name: 'SharePoint / OneDrive', auth_type: 'oauth2',

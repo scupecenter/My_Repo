@@ -7,6 +7,7 @@ import {
   usePresenceOf, useRespondMeeting, useSetMeetingMinutes, type MeetingUpsert,
 } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
+import { useAiTranscribe } from '@/api/ai';
 import { useTeamsMeetingAction, useTeamsMeetingLink } from '@/api/settings';
 import type { MeetingSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -68,6 +69,8 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const linkTask = useLinkDecisionTask();
   const [minutes, setMinutesDraft] = useState<string | null>(null);
   const [decision, setDecision] = useState('');
+  const aiTranscribe = useAiTranscribe();
+  const [speechConsent, setSpeechConsent] = useState(false);
   const [taskId, setTaskId] = useState<Record<string, string>>({});
   const m = q.data;
   const ids = (m?.participants ?? []).map((p) => p.user.id);
@@ -124,6 +127,28 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
                 onClick={() => teamsAction.mutate({ action: 'cancel', reason: 'Cancel the Teams meeting from Connect.' }, { onError: (e) => toast(errText(e, t)) })}>{t('extint.teams_cancel')}</button>
             </div>
           )}
+        </div>
+      )}
+      {!cancelled && mine !== 'none' && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="meet-ai-transcribe">
+          <label className="flex items-center gap-1 text-sm">
+            <input type="checkbox" data-testid="meet-speech-consent" checked={speechConsent} onChange={(e) => setSpeechConsent(e.target.checked)} />
+            {t('aiset.speech_consent')}
+          </label>
+          <label className="btn cursor-pointer text-sm">
+            {t('aiset.speech_save_meeting')}
+            <input type="file" accept="audio/*" className="hidden" data-testid="meet-speech-file" disabled={!speechConsent || aiTranscribe.isPending}
+              onChange={(e) => {
+                const file = e.target.files?.[0]; if (!file) return;
+                void file.arrayBuffer().then((buf) => {
+                  const bytes = new Uint8Array(buf); let bin = '';
+                  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                  aiTranscribe.mutate(
+                    { audio_base64: btoa(bin), file_name: file.name, content_type: file.type || 'audio/webm', meeting_id: id, consent_all_participants: speechConsent },
+                    { onSuccess: () => toast(t('aiset.speech_saved')), onError: (err) => toast(errText(err, t)) });
+                });
+              }} />
+          </label>
         </div>
       )}
       {m.join_url && safeHref(m.join_url) && (

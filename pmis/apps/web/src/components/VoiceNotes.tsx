@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAddVoiceNote, useSetTranscript, useVoiceNotes, useWithdrawVoiceNote, voiceAudioUrl, type VoiceNote, type VoiceNotes as VoiceNotesData, type VoiceTarget } from '@/api/voice';
 import { errText, FormDialog } from './FormDialog';
+import { useAiTranscribe } from '@/api/ai';
 import { useToast } from './Toast';
 
 const fmt = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
@@ -130,6 +131,7 @@ function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; tr
   const { t } = useTranslation();
   const toast = useToast();
   const setT = useSetTranscript();
+  const aiTranscribe = useAiTranscribe();
   const wd = useWithdrawVoiceNote();
   const [edit, setEdit] = useState(false);
   const [text, setText] = useState(n.transcript ?? '');
@@ -152,6 +154,21 @@ function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; tr
       )}
       <div className="mt-1 flex gap-3 text-xs">
         {canEdit && transcriptOn && !edit && <button type="button" className="underline" data-testid={`voice-transcript-edit-${n.id}`} onClick={() => setEdit(true)}>{n.transcript ? t('voice.edit_transcript') : t('voice.add_transcript')}</button>}
+        {canEdit && transcriptOn && !edit && (
+          <button type="button" className="underline" data-testid={`voice-ai-transcribe-${n.id}`} disabled={aiTranscribe.isPending}
+            onClick={() => {
+              void fetch(voiceAudioUrl(n.id), { credentials: 'include' })
+                .then((r) => { if (!r.ok) throw new Error('audio'); return r.arrayBuffer(); })
+                .then((buf) => {
+                  const bytes = new Uint8Array(buf); let bin = '';
+                  for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                  aiTranscribe.mutate(
+                    { audio_base64: btoa(bin), file_name: 'note', content_type: n.mime_type, voice_note_id: n.id },
+                    { onSuccess: () => toast(t('aiset.speech_saved')), onError: (e) => toast(errText(e, t)) });
+                })
+                .catch(() => toast(t('aiset.speech_failed')));
+            }}>{t('aiset.speech_save_note')}</button>
+        )}
         {n.mine && <button type="button" className="underline" data-testid={`voice-withdraw-${n.id}`} onClick={() => setAsk(true)}>{t('voice.withdraw')}</button>}
       </div>
       {ask && (

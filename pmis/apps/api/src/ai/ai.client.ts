@@ -354,16 +354,16 @@ export async function discoverProviderModels(kind: AiProviderKind, p: AiProvider
   const bad = await checkAiEndpoint(kind, p.endpoint_url) ?? await checkDerivedHost(kind, p, "discovery");
   if (bad) throw new Error(`endpoint: ${bad}`);
   // Native pagination to the last page (Anthropic after_id, Gemini/Vertex
-  // pageToken, Azure/compatible same-origin nextLink; Bedrock unpaginated),
-  // bounded: 20 pages / 500 models inside the provider timeout budget. A
-  // repeated cursor is a provider loop and fails closed; hitting a bound is
-  // reported as truncated, never silently presented as the whole catalogue.
+  // pageToken, Azure/compatible same-origin nextLink; Bedrock unpaginated)
+  // with no arbitrary page/model ceiling: every page the provider offers is
+  // followed inside the provider timeout budget the admin configured. A
+  // repeated cursor is a provider loop and fails closed.
   const deadline = Date.now() + Math.max(1, p.timeout_ms);
   const merged: { models: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[] } = { models: [], conflicts: [] };
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
   let style: AiProviderStyle = aiProviderStyleOf(p);
-  let pages = 0; let attempts = 0; let truncated = false;
+  let pages = 0; let attempts = 0; const truncated = false;
   for (;;) {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new Error("timeout");
@@ -383,7 +383,6 @@ export async function discoverProviderModels(kind: AiProviderKind, p: AiProvider
     if (!next) break;
     if (seenCursors.has(next)) throw new Error("discovery: pagination cursor repeated");
     seenCursors.add(next);
-    if (pages >= 20 || merged.models.length >= 500) { truncated = true; break; }
     cursor = next;
   }
   if (merged.models.length === 0) throw new Error("empty reply");

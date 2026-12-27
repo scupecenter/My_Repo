@@ -60593,15 +60593,45 @@ export interface components {
         AiProviderCfg: {
             /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
             endpoint_url: string;
-            /** @description The model list of this provider. */
+            /** @description The full model list of this provider (discovery follows native pagination to the last page; no item cap). */
             models: string[];
             /** @description Empty or one of models; the model a call uses (else the first of the list). */
             default_model: string;
             timeout_ms: number;
+            /** @description Embeddings model; empty = the provider default. */
+            embeddings_model?: string;
+            /**
+             * @description Native provider style; empty = inferred from the endpoint.
+             * @enum {string}
+             */
+            style?: "" | "openai_compatible" | "openrouter" | "anthropic" | "azure_openai" | "gemini" | "bedrock" | "vertex";
+            /** @description Bedrock region (SigV4). */
+            region?: string;
+            /** @description Bedrock access key id; the secret stays in the sealed key slot. */
+            access_key_id?: string;
+            /** @description Vertex project; the service-account JSON stays in the sealed key slot. */
+            vertex_project?: string;
+            /** @description Vertex location. */
+            vertex_location?: string;
             /** @description Separate embeddings endpoint (0.15.12411), e.g. Voyage AI beside Anthropic; empty = embeddings go to the provider endpoint. */
             embeddings_endpoint_url?: string;
             /** @description Explicit fallback (0.15.12411, default on): with no dedicated embeddings key, the provider key is sent only to a same-origin embeddings endpoint, never to another origin. */
             embeddings_key_fallback?: boolean;
+            /** @description Custom field mapping for discovered models (display name, capabilities and custom fields); the native id is never replaced. */
+            discovery_field_map?: {
+                [key: string]: string;
+            };
+            /** @description Transcription model; empty = provider default. */
+            speech_model?: string;
+            /** @description Text-to-speech model; empty = provider default. */
+            tts_model?: string;
+            /** @description Text-to-speech voice. */
+            tts_voice?: string;
+            /** @description Extra local fallback endpoints tried in order. */
+            local_fallbacks?: {
+                endpoint_url: string;
+                default_model: string;
+            }[];
         };
         AiConfig: {
             /**
@@ -60632,6 +60662,24 @@ export interface components {
                 ask?: boolean;
                 /** @description PDF reading in /ai/doc-reading, up to 50 pages with file and page citations (0.15.9733; needs doc_reading on too; default off). */
                 doc_pdf?: boolean;
+                /** @description Ask memory (default off). */
+                ask_memory?: boolean;
+                /** @description Semantic index over embeddings (default off; enabling needs a fresh embeddings test for the saved fingerprint). */
+                semantic_index?: boolean;
+                /** @description Visual inspection drafts for human decision (default off). */
+                visual_inspection?: boolean;
+                /** @description Report Center summary (default off). */
+                report_summary?: boolean;
+                /** @description Report Center anomaly notes (default off). */
+                report_anomaly?: boolean;
+                /** @description Report Center variance notes (default off). */
+                report_variance?: boolean;
+                /** @description Report Center natural-language query (default off). */
+                report_nl_query?: boolean;
+                /** @description Transcription and text-to-speech (default off; enabling needs a fresh speech test for the saved fingerprint). */
+                speech?: boolean;
+                /** @description Live translation (default off). */
+                live_translation?: boolean;
             };
             per_user_daily: number;
             global_daily: number;
@@ -60930,6 +60978,22 @@ export interface components {
                 /** @enum {string} */
                 external?: "dedicated" | "provider_fallback" | "provider" | "none";
             };
+            /** @description SHA-256 fingerprint of each saved provider configuration including a hash of the sealed key ciphertext (never the secret); every test door requires it and activation requires a fresh successful test for it. */
+            provider_fingerprints?: {
+                local?: string;
+                external?: string;
+            };
+            /** @description The one server provider preset catalogue; clients render it, never copy it. */
+            provider_presets?: {
+                key: string;
+                /** @enum {string} */
+                kind: "local" | "external";
+                /** @enum {string} */
+                style: "openai_compatible" | "openrouter" | "anthropic" | "azure_openai" | "gemini" | "bedrock" | "vertex";
+                endpoint_url: string;
+                region?: string;
+                vertex_location?: string;
+            }[];
         };
         AiCallRow: {
             /** Format: uuid */
@@ -125468,6 +125532,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     provider: "local" | "external";
+                    /** @description Imposed saved-provider fingerprint from AiState.provider_fingerprints; a mismatch is refused before any network call. */
+                    fingerprint: string;
                 };
             };
         };
@@ -125483,9 +125549,10 @@ export interface operations {
                         /** @enum {string} */
                         provider: "local" | "external";
                         /** @enum {string} */
-                        style: "openai_compatible" | "anthropic" | "azure_openai";
+                        style: "openai_compatible" | "openrouter" | "anthropic" | "azure_openai" | "gemini" | "bedrock" | "vertex";
                         model: string;
                         ms: number;
+                        fingerprint: string;
                     };
                 };
             };
@@ -125506,6 +125573,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     provider: "local" | "external";
+                    /** @description Imposed saved-provider fingerprint from AiState.provider_fingerprints; a mismatch is refused before any network call. */
+                    fingerprint: string;
                 };
             };
         };
@@ -125517,7 +125586,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        ok: boolean;
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        /** @enum {string} */
+                        style: "openai_compatible" | "openrouter" | "anthropic" | "azure_openai" | "gemini" | "bedrock" | "vertex";
+                        models: string[];
+                        catalogue: {
+                            [key: string]: unknown;
+                        }[];
+                        conflicts: {
+                            [key: string]: unknown;
+                        }[];
+                        pages: number;
+                        truncated: boolean;
+                        applied?: {
+                            [key: string]: unknown;
+                        } | null;
+                        fingerprint: string;
+                        ms: number;
                     };
                 };
             };
@@ -125602,6 +125689,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     provider: "local" | "external";
+                    /** @description Imposed saved-provider fingerprint from AiState.provider_fingerprints; a mismatch is refused before any network call. */
+                    fingerprint: string;
                 };
             };
         };
@@ -125621,6 +125710,7 @@ export interface operations {
                         source: "dedicated" | "provider_fallback" | "provider" | "none";
                         dimensions: number;
                         ms: number;
+                        fingerprint: string;
                     };
                 };
             };
@@ -125639,7 +125729,16 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    audio_base64: string;
+                    file_name?: string;
+                    content_type?: string;
+                    language?: string;
+                    translate?: boolean;
+                    /** Format: uuid */
+                    meeting_id?: string;
+                    /** Format: uuid */
+                    voice_note_id?: string;
+                    consent_all_participants?: boolean;
                 };
             };
         };
@@ -125651,11 +125750,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        text: string;
+                        language: string | null;
+                        model: string;
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        attempts: number;
+                        /** Format: uuid */
+                        ai_call_id: string;
+                        /** Format: uuid */
+                        meeting_id: string | null;
+                        /** Format: uuid */
+                        voice_note_id: string | null;
+                        persisted: {
+                            voice_note?: {
+                                [key: string]: unknown;
+                            } | null;
+                            meeting_artifact?: {
+                                [key: string]: unknown;
+                            } | null;
+                            voice_note_truncated?: boolean;
+                        };
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     aiSpeechSynthesize: {
@@ -125668,7 +125789,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    text: string;
+                    voice?: string;
                 };
             };
         };
@@ -125680,11 +125802,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        audio_base64: string;
+                        content_type: string;
+                        model: string;
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        attempts: number;
+                        /** Format: uuid */
+                        ai_call_id: string;
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     aiTranslateLive: {
@@ -125697,7 +125828,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    text: string;
+                    target_language: string;
                 };
             };
         };
@@ -125709,11 +125841,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        text: string;
+                        target_language: string;
+                        /** Format: uuid */
+                        ai_call_id: string;
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     aiSpeechTest: {
@@ -125726,7 +125863,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    [key: string]: unknown;
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    fingerprint: string;
                 };
             };
         };
@@ -125738,11 +125877,18 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        ok: boolean;
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        model: string;
+                        ms: number;
+                        fingerprint: string;
                     };
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     aiDeleteConfig: {
@@ -125764,12 +125910,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["AiState"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getAiAnalytics: {

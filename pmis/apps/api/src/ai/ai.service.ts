@@ -27,7 +27,7 @@ import {
 } from "./ai-platform";
 import { aiCostSpentThisMonth, aiCostSpentToday, aiPlatformCallerContext, hardCostRefusal, settledCallCost, worstCaseCallEstimate } from "./ai-platform-context";
 import { SyslogService } from "../db/syslog.service";
-import { aiProviderStyleOf, validDiscoveryFieldMap } from "./ai-providers";
+import { AI_PROVIDER_PRESETS, aiProviderStyleOf, clearVertexTokenCache, validDiscoveryFieldMap } from "./ai-providers";
 import { visualSettingsBody } from "./ai-visual";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { candidateGate81 } from "./ai-registry81.rules";
@@ -60,7 +60,7 @@ export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
   endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/),
-  models: z.array(z.string().min(1).max(120)).max(20),
+  models: z.array(z.string().min(1).max(120)), // no arbitrary ceiling: discovery may list every model
   default_model: z.string().max(120),
   timeout_ms: z.number().int().min(3000).max(120000),
   // 9735: the embeddings model of this provider (empty/absent = embeddings not configured). Optional on
@@ -220,7 +220,7 @@ const putBody = configBody.extend({
   updated_at: z.unknown().optional(), updated_by: z.unknown().optional(),
   semantic: z.unknown().optional(), visual: z.unknown().optional(), write: z.unknown().optional(),
   has_embeddings_key: z.unknown().optional(), embeddings_key_source: z.unknown().optional(),
-  provider_fingerprints: z.unknown().optional(),
+  provider_fingerprints: z.unknown().optional(), provider_presets: z.unknown().optional(),
 }).strict();
 /** 9735: the semantic settings door (sources each off on their own, chunking knobs); saved through admin_set_ai_semantic. */
 const semanticBody = z.object({
@@ -252,6 +252,8 @@ export interface AiState extends Record<string, unknown> {
   has_embeddings_key?: { local: boolean; external: boolean };
   embeddings_key_source?: Record<AiProviderKind, "dedicated" | "provider_fallback" | "provider" | "none">;
   provider_fingerprints?: Record<AiProviderKind, string>;
+  /** The one provider preset catalogue (AI_PROVIDER_PRESETS), served to the screen. */
+  provider_presets?: readonly { key: string; kind: AiProviderKind; style: string; endpoint_url: string; region?: string; vertex_location?: string }[];
 }
 
 /** The imposed test fingerprint of one saved provider: SHA-256 of its canonical
@@ -261,14 +263,19 @@ export interface AiState extends Record<string, unknown> {
  * or a config changed since the screen loaded is refused before any network
  * call. */
 export function aiProviderFingerprint(kind: AiProviderKind, p: Record<string, unknown> | undefined,
-  hasKey: boolean, hasEmbeddingsKey: boolean): string {
+  hasKey: boolean, hasEmbeddingsKey: boolean, keyEncHash = "", embeddingsKeyEncHash = ""): string {
   const fields = ["endpoint_url", "models", "default_model", "timeout_ms", "embeddings_model", "style",
     "region", "access_key_id", "vertex_project", "vertex_location", "embeddings_endpoint_url",
     "embeddings_key_fallback", "discovery_field_map", "speech_model", "tts_model", "tts_voice", "local_fallbacks"];
-  const canonical: Record<string, unknown> = { kind, has_key: hasKey, has_embeddings_key: hasEmbeddingsKey };
+  // The sealed ciphertext hashes (never the values) bind the fingerprint to the exact
+  // keys sealed: replacing a key changes the ciphertext and invalidates a prior test.
+  const canonical: Record<string, unknown> = { kind, has_key: hasKey, has_embeddings_key: hasEmbeddingsKey,
+    key_enc_sha256: keyEncHash, embeddings_key_enc_sha256: embeddingsKeyEncHash };
   for (const f of fields) canonical[f] = p?.[f] ?? null;
   return createHash("sha256").update(JSON.stringify(canonical), "utf8").digest("hex");
 }
+export const encHash = (enc: string | null | undefined): string =>
+  enc ? createHash("sha256").update(enc, "utf8").digest("hex") : "";
 const fingerprintBody = z.object({
   provider: z.enum(["local", "external"]),
   fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
@@ -311,13 +318,17 @@ export class AiService {
     const st = await this.one<AiState>(Prisma.sql`SELECT ai_state() AS r`);
     // 12411: the embeddings key slot presence and the source an embeddings call would use,
     // read from the same sealed door (presence only; the value never leaves the API).
+    st.provider_presets = AI_PROVIDER_PRESETS;
     try {
       const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
       const has = { local: false, external: false };
+      const keyHash = { local: "", external: "" }; const embHash = { local: "", external: "" };
       const source = {} as Record<AiProviderKind, "dedicated" | "provider_fallback" | "provider" | "none">;
       for (const kind of ["local", "external"] as const) {
         const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_embeddings_key_enc(${kind}::text) AS r`);
-        has[kind] = Boolean(enc[0]?.r);
+        has[kind] = Boolean(enc[0]?.r); embHash[kind] = encHash(enc[0]?.r);
+        const kenc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_key_enc(${kind}::text) AS r`);
+        keyHash[kind] = encHash(kenc[0]?.r);
         const p = cfg.providers[kind];
         source[kind] = has[kind] ? "dedicated"
           : p?.embeddings_endpoint_url ? (p.embeddings_key_fallback !== false && st.has_key?.[kind] ? "provider_fallback" : "none")
@@ -326,8 +337,8 @@ export class AiService {
       st.has_embeddings_key = has;
       st.embeddings_key_source = source;
       st.provider_fingerprints = {
-        local: aiProviderFingerprint("local", cfg.providers.local as unknown as Record<string, unknown>, Boolean(st.has_key?.local), has.local),
-        external: aiProviderFingerprint("external", cfg.providers.external as unknown as Record<string, unknown>, Boolean(st.has_key?.external), has.external),
+        local: aiProviderFingerprint("local", cfg.providers.local as unknown as Record<string, unknown>, Boolean(st.has_key?.local), has.local, keyHash.local, embHash.local),
+        external: aiProviderFingerprint("external", cfg.providers.external as unknown as Record<string, unknown>, Boolean(st.has_key?.external), has.external, keyHash.external, embHash.external),
       };
     } catch { /* pre-12411 database: the slot does not exist yet */ }
     return st;
@@ -356,8 +367,8 @@ export class AiService {
     }
     const parsed = parse(putBody, input);
     const { reason, ...rest } = parsed;
-    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined, has_embeddings_key: undefined, embeddings_key_source: undefined, provider_fingerprints: undefined };
-    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write', 'has_embeddings_key', 'embeddings_key_source', 'provider_fingerprints'] as const) delete body[k];
+    const body = { ...rest, usage: undefined, enabled: undefined, has_key: undefined, version: undefined, can_edit: undefined, updated_at: undefined, updated_by: undefined, semantic: undefined, visual: undefined, write: undefined, has_embeddings_key: undefined, embeddings_key_source: undefined, provider_fingerprints: undefined, provider_presets: undefined };
+    for (const k of ['usage', 'enabled', 'has_key', 'version', 'can_edit', 'updated_at', 'updated_by', 'semantic', 'visual', 'write', 'has_embeddings_key', 'embeddings_key_source', 'provider_fingerprints', 'provider_presets'] as const) delete body[k];
     await this.access.requireAdmin("ai", "edit");
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
@@ -429,6 +440,29 @@ export class AiService {
       governance,
       memory: body.memory ?? { ...AI_MEMORY_DEFAULTS, ...(cur.memory ?? {}) },
     };
+    // Activation gate (packages 13/38/43): switching AI on (or saving while on)
+    // needs a recent successful Test Connection for the exact fingerprint of
+    // every provider/door this save would use — chat for the active provider
+    // (and the fallback provider while fallback would reach it), speech while
+    // the speech feature is on, embeddings while semantic_index is on. Any
+    // provider/key change since the test changes the fingerprint and the
+    // save is refused until the admin tests the saved configuration again.
+    if (body.access !== "off") {
+      const { keys, embeddingsKeys, keyHashes, embeddingsKeyHashes } = await this.connection();
+      const fpOf = (kind: AiProviderKind) => aiProviderFingerprint(kind,
+        providers[kind] as unknown as Record<string, unknown>,
+        Boolean(keys[kind]), Boolean(embeddingsKeys[kind]), keyHashes[kind], embeddingsKeyHashes[kind]);
+      const need: { kind: AiProviderKind; door: string }[] = [{ kind: body.provider, door: "chat" }];
+      const other: AiProviderKind = body.provider === "local" ? "external" : "local";
+      if (body.fallback && providers[other].endpoint_url && (other !== "external" || body.external_allowed))
+        need.push({ kind: other, door: "chat" });
+      if (features.speech) need.push({ kind: body.provider, door: "speech" });
+      if (features.semantic_index) need.push({ kind: body.provider, door: "embeddings" });
+      for (const n of need) {
+        if (!(await this.providerTestOk(n.kind, n.door, fpOf(n.kind))))
+          throw new ProblemException(422, "validation_failed", { detail: `Test the ${n.kind} provider (${n.door}) successfully on the saved configuration before switching AI on; the configuration or key changed since the last successful test, or no test has run yet.` });
+      }
+    }
     return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
@@ -457,7 +491,9 @@ export class AiService {
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     const key = this.encKey();
-    return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
+    const r = await this.one<AiState>(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
+    clearVertexTokenCache(); // a replaced sealed key must never ride a cached token
+    return r;
   }
 
   /** 12411: delete the sealed provider key of one provider (admin + step-up, audited without the
@@ -468,6 +504,7 @@ export class AiService {
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     await this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
+    clearVertexTokenCache();
     return this.state();
   }
 
@@ -494,14 +531,38 @@ export class AiService {
    * speech): the presented fingerprint must equal the saved provider's. */
   private requireFingerprint(kind: AiProviderKind, cfg: AiConfig,
     keys: Record<AiProviderKind, string | null>, embeddingsKeys: Record<AiProviderKind, string | null>,
-    presented: string): string {
+    presented: string, keyHashes?: Record<AiProviderKind, string>, embeddingsKeyHashes?: Record<AiProviderKind, string>): string {
     const expected = aiProviderFingerprint(kind, cfg.providers[kind] as unknown as Record<string, unknown>,
-      Boolean(keys[kind]), Boolean(embeddingsKeys[kind]));
+      Boolean(keys[kind]), Boolean(embeddingsKeys[kind]), keyHashes?.[kind] ?? "", embeddingsKeyHashes?.[kind] ?? "");
     const a = Buffer.from(expected); const b = Buffer.from(presented);
     if (a.length !== b.length || !timingSafeEqual(a, b))
       throw problems.validation([{ path: "/fingerprint", code: "invalid",
         message: "The saved provider configuration changed since this screen loaded. Reload, save, then test." }]);
     return expected;
+  }
+
+  /** Record one successful probe against its exact fingerprint (the activation
+   * gate reads it back; any later config/key change changes the fingerprint). */
+  private async recordProviderTest(kind: AiProviderKind, door: string, fingerprint: string): Promise<void> {
+    await this.one(Prisma.sql`SELECT admin_record_ai_provider_test(${kind}::text, ${door}::text, ${fingerprint}::text) AS r`);
+  }
+  private async providerTestOk(kind: AiProviderKind, door: string, fingerprint: string): Promise<boolean> {
+    try {
+      return await this.one<boolean>(Prisma.sql`SELECT ai_provider_test_ok(${kind}::text, ${door}::text, ${fingerprint}::text) AS r`);
+    } catch { return false; }
+  }
+  /** Dead-letter: an exhausted provider call is emitted once to the sole
+   * automation_event_outbox (dedupe = the call dedupe key / call id), with
+   * counts and the error code only — never prompt text, never a secret. */
+  private async deadLetter(feature: string, kind: string, model: string, attempts: number,
+    errorCode: string, callId: string, dedupeKey: string | null): Promise<void> {
+    const dedupe = dedupeKey || callId;
+    try {
+      await this.one(Prisma.sql`SELECT automation_emit_event('ai'::text, 'provider_dead_letter'::text,
+        ${JSON.stringify({ occurrence_key: `ai-dead:${dedupe}`, feature, provider: kind, model,
+          attempts, error_code: errorCode.slice(0, 60), ai_call_id: callId, can_execute: false })}::jsonb,
+        ${`ai-dead:${dedupe}`}::text) AS r`);
+    } catch { /* outbox intake off / not yet migrated: the ai_calls error row stays the log */ }
   }
 
   /** 12411: one fixed embeddings ping against the saved provider (admin + step-up, external lock
@@ -510,8 +571,8 @@ export class AiService {
     const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys, embeddingsKeys } = await this.connection();
-    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
+    const { cfg, keys, embeddingsKeys, keyHashes, embeddingsKeyHashes } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint, keyHashes, embeddingsKeyHashes);
     const p = cfg.providers[b.provider];
     const model = p?.embeddings_model ?? "";
     if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and an embeddings model first." }]);
@@ -519,6 +580,7 @@ export class AiService {
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 0);
     const started = Date.now();
     const reply = await callEmbeddings(b.provider, p, model, keys[b.provider], "ping", embeddingsKeys[b.provider]);
+    await this.recordProviderTest(b.provider, "embeddings", fingerprint);
     const source = embeddingsKeys[b.provider] ? "dedicated" : p.embeddings_endpoint_url ? "provider_fallback" : "provider";
     return { ok: true, provider: b.provider, model, source, dimensions: reply.vector.length, ms: Date.now() - started, fingerprint };
   }
@@ -529,8 +591,8 @@ export class AiService {
     const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys, embeddingsKeys } = await this.connection();
-    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
+    const { cfg, keys, embeddingsKeys, keyHashes, embeddingsKeyHashes } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint, keyHashes, embeddingsKeyHashes);
     const p = cfg.providers[b.provider];
     if (!p?.endpoint_url) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint first." }]);
     if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
@@ -544,6 +606,7 @@ export class AiService {
     try {
       applied = await this.one(Prisma.sql`SELECT admin_apply_ai_discovered_models(${b.provider}::text, ${r.style}::text, ${JSON.stringify(r.catalogue)}::jsonb) AS r`);
     } catch { applied = { applied: false, reason: "catalogue door unavailable" }; }
+    await this.recordProviderTest(b.provider, "discovery", fingerprint);
     return { ok: true, provider: b.provider, style: r.style, models: r.models, catalogue: r.catalogue,
       conflicts: r.conflicts, pages: r.pages, truncated: r.truncated, applied, fingerprint,
       ms: Date.now() - started };
@@ -555,8 +618,8 @@ export class AiService {
     const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys, embeddingsKeys } = await this.connection();
-    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
+    const { cfg, keys, embeddingsKeys, keyHashes, embeddingsKeyHashes } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint, keyHashes, embeddingsKeyHashes);
     const p = cfg.providers[b.provider];
     const model = providerModel(p);
     if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
@@ -566,6 +629,7 @@ export class AiService {
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
     await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
+    await this.recordProviderTest(b.provider, "chat", fingerprint);
     return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started, fingerprint };
   }
 
@@ -619,6 +683,8 @@ export class AiService {
     }
     if (!r) {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
+      await this.deadLetter("speech", kind, model, (lastErr as { attempts?: number })?.attempts ?? 1,
+        lastErr instanceof Error ? lastErr.message : "speech_failed", callId, (lastErr as { dedupeKey?: string })?.dedupeKey ?? null);
       throw lastErr instanceof Error ? lastErr : new ProblemException(502, "internal_error", { detail: "The speech model could not be reached." });
     }
     // Persist/link through the owning doors (FK + participant/target checks
@@ -664,6 +730,8 @@ export class AiService {
     }
     if (!r) {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
+      await this.deadLetter("speech", kind, model, (lastErr as { attempts?: number })?.attempts ?? 1,
+        lastErr instanceof Error ? lastErr.message : "speech_failed", callId, (lastErr as { dedupeKey?: string })?.dedupeKey ?? null);
       throw lastErr instanceof Error ? lastErr : new ProblemException(502, "internal_error", { detail: "The speech model could not be reached." });
     }
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${usedKind}::text, ${usedModel}::text, 'ok'::text, ${r.audio.length}::int, ${null}::text, ${null}::text)`);
@@ -686,8 +754,8 @@ export class AiService {
     const b = parse(fingerprintBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
-    const { cfg, keys, embeddingsKeys } = await this.connection();
-    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint);
+    const { cfg, keys, embeddingsKeys, keyHashes, embeddingsKeyHashes } = await this.connection();
+    const fingerprint = this.requireFingerprint(b.provider, cfg, keys, embeddingsKeys, b.fingerprint, keyHashes, embeddingsKeyHashes);
     const p = cfg.providers[b.provider];
     if (!p?.endpoint_url || !p.speech_model)
       throw problems.validation([{ path: `/providers/${b.provider}/speech_model`, code: "invalid", message: "Save an endpoint and a speech model first." }]);
@@ -707,6 +775,7 @@ export class AiService {
         if (/empty reply/.test(e.message)) return null; // door answered, silence has no text
         throw e;
       });
+    await this.recordProviderTest(b.provider, "speech", fingerprint);
     return { ok: true, provider: b.provider, model: p.speech_model, ms: Date.now() - started, fingerprint };
   }
 
@@ -717,6 +786,7 @@ export class AiService {
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     await this.one(Prisma.sql`SELECT admin_delete_ai_config(${b.reason}::text) AS r`);
+    clearVertexTokenCache();
     return this.state();
   }
 
@@ -996,19 +1066,22 @@ export class AiService {
   }
 
   /** The current configuration and the decrypted provider keys, for a call. Never exposed over HTTP. */
-  private async connection(): Promise<{ cfg: AiConfig; keys: Record<AiProviderKind, string | null>; embeddingsKeys: Record<AiProviderKind, string | null> }> {
+  private async connection(): Promise<{ cfg: AiConfig; keys: Record<AiProviderKind, string | null>; embeddingsKeys: Record<AiProviderKind, string | null>; keyHashes: Record<AiProviderKind, string>; embeddingsKeyHashes: Record<AiProviderKind, string> }> {
     const cfg = await this.one<AiConfig>(Prisma.sql`SELECT ai_cfg() AS r`);
     const keys = { local: null as string | null, external: null as string | null };
     const embeddingsKeys = { local: null as string | null, external: null as string | null };
+    const keyHashes = { local: "", external: "" }; const embeddingsKeyHashes = { local: "", external: "" };
     for (const kind of ["local", "external"] as const) {
       const enc = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_key_enc(${kind}::text) AS r`);
       keys[kind] = enc[0]?.r ? decryptSecret(this.encKey(), "ai_provider", enc[0].r).toString("utf8") : null;
+      keyHashes[kind] = encHash(enc[0]?.r);
       try {
         const emb = await this.db.tx.$queryRaw<{ r: string | null }[]>(Prisma.sql`SELECT ai_embeddings_key_enc(${kind}::text) AS r`);
         embeddingsKeys[kind] = emb[0]?.r ? decryptSecret(this.encKey(), "ai_embeddings_key", emb[0].r).toString("utf8") : null;
+        embeddingsKeyHashes[kind] = encHash(emb[0]?.r);
       } catch { embeddingsKeys[kind] = null; }
     }
-    return { cfg, keys, embeddingsKeys };
+    return { cfg, keys, embeddingsKeys, keyHashes, embeddingsKeyHashes };
   }
 
   /**
@@ -1134,6 +1207,7 @@ export class AiService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: lastAttempts, dedupe_key: lastDedupeKey })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
+    await this.deadLetter("semantic_index", lastKind, lastModel, lastAttempts, lastCode, callId, lastDedupeKey);
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
   }
 
@@ -1326,6 +1400,7 @@ export class AiService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: lastAttempts, dedupe_key: lastDedupeKey })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
+    await this.deadLetter(feature, lastKind, lastModel, lastAttempts, lastCode, callId, lastDedupeKey);
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

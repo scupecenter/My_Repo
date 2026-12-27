@@ -72,3 +72,19 @@ describe('native speech shapes (package 38)', () => {
     expect(parseGeminiAudio('not json')).toBeNull();
   });
 });
+
+describe('activation fingerprint, DLQ and complete delete (packages 13/38/43)', () => {
+  it('the saved-provider fingerprint binds the sealed key ciphertext, never the value', async () => {
+    const { aiProviderFingerprint, encHash } = await import('../src/ai/ai.service');
+    const p = { endpoint_url: 'https://api.example.test/v1', models: ['m1'], default_model: 'm1', timeout_ms: 30000 };
+    const a = aiProviderFingerprint('external', p, true, false, encHash('ciphertext-one'), '');
+    const same = aiProviderFingerprint('external', p, true, false, encHash('ciphertext-one'), '');
+    const replacedKey = aiProviderFingerprint('external', p, true, false, encHash('ciphertext-two'), '');
+    const changedEndpoint = aiProviderFingerprint('external', { ...p, endpoint_url: 'https://other.example.test/v1' }, true, false, encHash('ciphertext-one'), '');
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(same).toBe(a);
+    expect(replacedKey).not.toBe(a);
+    expect(changedEndpoint).not.toBe(a);
+    expect(encHash('')).toBe('');
+  });
+});

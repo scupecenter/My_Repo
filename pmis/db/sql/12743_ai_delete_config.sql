@@ -24,13 +24,18 @@ BEGIN
     DELETE FROM public.ai_provider_catalogue;
   EXCEPTION WHEN undefined_table THEN NULL;
   END;
+  BEGIN
+    DELETE FROM public.ai_write_keys;
+  EXCEPTION WHEN undefined_table THEN NULL;
+  END;
   UPDATE public.settings
      SET value = jsonb_build_object(
        'access', 'off', 'provider', 'local', 'external_allowed', false, 'fallback', false,
        'providers', jsonb_build_object(
          'local', jsonb_build_object('endpoint_url', '', 'models', '[]'::jsonb, 'default_model', '', 'timeout_ms', 30000),
          'external', jsonb_build_object('endpoint_url', '', 'models', '[]'::jsonb, 'default_model', '', 'timeout_ms', 30000)),
-       'features', '{}'::jsonb, 'per_user_daily', 50, 'global_daily', 500,
+       'features', '{"draft_text":false,"summarize":false,"nl_search":false,"data_quality":false,"doc_reading":false,"doc_pdf":false,"ask":false,"ask_memory":false,"semantic_index":false,"visual_inspection":false,"report_summary":false,"report_anomaly":false,"report_variance":false,"report_nl_query":false,"speech":false,"live_translation":false}'::jsonb,
+       'per_user_daily', 50, 'global_daily', 500,
        'keep_text', false, 'redact', '[]'::jsonb, 'retention_days', 365),
          version = version + 1, updated_at = now(), updated_by = public.app_actor()
    WHERE key = 'ai.config';

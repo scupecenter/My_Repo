@@ -616,6 +616,8 @@ export interface AiState extends AiConfig {
   /** 12411: the independent embeddings key slot and the source an embeddings call would use. */
   has_embeddings_key?: { local: boolean; external: boolean };
   provider_fingerprints?: { local: string; external: string };
+  /** The one provider preset catalogue, served by the API (never copied in the web). */
+  provider_presets?: { key: string; kind: AiProviderKind; style: string; endpoint_url: string; region?: string; vertex_location?: string }[];
   embeddings_key_source?: { local: 'dedicated' | 'provider_fallback' | 'provider' | 'none'; external: 'dedicated' | 'provider_fallback' | 'provider' | 'none' };
   usage: { today: number; mine_today: number };
   semantic?: AiSemanticState | null;

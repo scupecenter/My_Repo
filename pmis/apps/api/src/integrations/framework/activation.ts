@@ -55,9 +55,13 @@ export interface ConnectorTemplate {
 }
 
 /**
- * The fourteen connectors (points 13-26) as ready-made connection
- * templates. Each connector's own carrier adds its feature logic; the
- * activation contract above is shared by all of them.
+ * Ready-made connection templates. AI Core, AI Providers and voice /
+ * transcription / translation are deliberately absent: they are configured
+ * once in Settings > AI from the one server provider catalogue
+ * (AI_PROVIDER_PRESETS) with sealed keys and fingerprint-gated tests, never
+ * as a second generic connector with a duplicate secret. Each remaining
+ * connector's own carrier adds its feature logic; the activation contract
+ * above is shared by all of them.
  */
 export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
   {
@@ -103,24 +107,6 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     authType: 'none', hostingModes: ['embedded'], defaultHostingMode: 'embedded',
     baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
     requiredScopes: [], requiredFields: [], secretFields: [], webhook: null,
-  },
-  {
-    id: 'ai-assistant', provider: 'ai-assistant', displayName: 'AI assistant',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://openrouter.ai', testPath: '/api/v1/models', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['model'], secretFields: ['api_key'], webhook: null,
-  },
-  {
-    id: 'ai-providers', provider: 'ai-providers', displayName: 'AI providers',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: 'https://api.openai.com', testPath: '/v1/models', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['model'], secretFields: ['api_key'], webhook: null,
-  },
-  {
-    id: 'voice-translation', provider: 'voice-translation', displayName: 'Meeting voice and translation',
-    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
-    baseUrl: null, testPath: '/', testMethod: 'GET', authHeader: null,
-    requiredScopes: [], requiredFields: ['model'], secretFields: ['api_key'], webhook: null,
   },
   {
     id: 'sharepoint-onedrive', provider: 'sharepoint-onedrive', displayName: 'SharePoint / OneDrive',

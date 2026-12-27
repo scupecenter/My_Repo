@@ -108,7 +108,8 @@ export function aiProviderStyleOf(p: AiProviderAdapterCfg): AiProviderStyle {
 
 /** Ready-made connections for Settings > AI: picking one fills the endpoint and the wire style (and the
  * region/project placeholders the admin edits); model names come from discovery or by hand, and the
- * secret goes to the encrypted key slot. The web presets mirror this catalogue. */
+ * secret goes to the encrypted key slot. This is the one catalogue: AiService.state serves it
+ * as provider_presets and the settings screen renders that, never a second copy. */
 export interface AiProviderPreset {
   key: string; kind: "local" | "external"; style: AiProviderStyle; endpoint_url: string;
   region?: string; vertex_location?: string;
@@ -129,6 +130,8 @@ export const AI_PROVIDER_PRESETS: readonly AiProviderPreset[] = [
   { key: "gemini_compatible", kind: "external", style: "openai_compatible", endpoint_url: "https://generativelanguage.googleapis.com/v1beta/openai" },
   { key: "bedrock", kind: "external", style: "bedrock", endpoint_url: "https://bedrock-runtime.us-east-1.amazonaws.com", region: "us-east-1" },
   { key: "vertex", kind: "external", style: "vertex", endpoint_url: "https://us-central1-aiplatform.googleapis.com", vertex_location: "us-central1" },
+  { key: "custom_local", kind: "local", style: "openai_compatible", endpoint_url: "" },
+  { key: "custom", kind: "external", style: "openai_compatible", endpoint_url: "" },
 ];
 
 const AZURE_API_VERSION = "2024-10-21";
@@ -662,9 +665,8 @@ export function discoveryCatalogue(style: AiProviderStyle, json: unknown,
       continue;
     }
     models.push(model);
-    if (models.length >= 500) break;
   }
-  return { models, conflicts: conflicts.slice(0, 100) };
+  return { models, conflicts };
 }
 
 /** Merge one more discovery page into the catalogue: first occurrence wins,
@@ -674,12 +676,11 @@ export function mergeDiscoveryPage(into: { models: AiDiscoveredModel[]; conflict
   into.conflicts.push(...page.conflicts);
   for (const model of page.models) {
     const prior = into.models.find((x) => x.id === model.id);
-    if (!prior) { if (into.models.length < 500) into.models.push(model); continue; }
+    if (!prior) { into.models.push(model); continue; }
     for (const f of ["name", "owner", "status"] as const)
       if (prior[f] && model[f] && prior[f] !== model[f])
         into.conflicts.push({ id: model.id, field: f, kept: prior[f], rejected: model[f] });
   }
-  into.conflicts = into.conflicts.slice(0, 100);
 }
 
 /** The model names of a discovery reply: deduplicated, bounded, in the provider's own order. */

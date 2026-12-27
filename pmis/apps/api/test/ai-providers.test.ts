@@ -5,7 +5,7 @@ import { callEmbeddings, callModel, checkAiEndpoint, dedupeHeaders, discoverProv
 import { resolvePinnedUrl, retryAfterOf } from '../src/integrations/pinned-https';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryCatalogue,
-  discoveryModels, discoveryNextCursor, validDiscoveryFieldMap,
+  discoveryModels, discoveryNextCursor, mergeDiscoveryPage, validDiscoveryFieldMap,
   discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken, vertexTarget,
 } from '../src/ai/ai-providers';
 
@@ -71,11 +71,12 @@ afterEach(async () => {
 describe('provider presets and style detection', () => {
   it('the catalogue covers local, compatible, OpenRouter, Anthropic, Azure, Gemini, Bedrock and Vertex', () => {
     const keys = AI_PROVIDER_PRESETS.map((p) => p.key);
-    for (const k of ['ollama', 'lmstudio', 'vllm', 'openai', 'openrouter', 'groq', 'mistral', 'deepseek', 'together', 'anthropic', 'azure', 'gemini', 'gemini_compatible', 'bedrock', 'vertex'])
+    for (const k of ['ollama', 'lmstudio', 'vllm', 'custom_local', 'openai', 'openrouter', 'groq', 'mistral', 'deepseek', 'together', 'anthropic', 'azure', 'gemini', 'gemini_compatible', 'bedrock', 'vertex', 'custom'])
       expect(keys).toContain(k);
     for (const p of AI_PROVIDER_PRESETS) {
       expect(aiProviderStyleOf({ endpoint_url: p.endpoint_url, style: p.style })).toBe(p.style);
-      if (p.kind === 'external') expect(p.endpoint_url.startsWith('https://')).toBe(true);
+      if (p.kind === 'external' && p.key !== 'custom') expect(p.endpoint_url.startsWith('https://')).toBe(true);
+      if (p.key === 'custom' || p.key === 'custom_local') expect(p.endpoint_url).toBe('');
     }
   });
   it('style is detected from the host, and the explicit admin style wins', () => {
@@ -499,5 +500,30 @@ describe('discovery pagination, field mapping and conflicts (package 38)', () =>
     expect(validDiscoveryFieldMap({ name: '__proto__.x' })).toBe(false);
     expect(validDiscoveryFieldMap({ secret: 'api_key' })).toBe(false);
     expect(validDiscoveryFieldMap({ name: 'display_name' })).toBe(true);
+  });
+
+  it('pagination has no page or model cap: 25 pages and 750 models all arrive', async () => {
+    await fakeProvider((url) => {
+      const after = new URL(url).searchParams.get('after_id');
+      const page = after ? Number(after.slice(1)) / 30 : 0;
+      const data = Array.from({ length: 30 }, (_, i) => ({ id: `m${page * 30 + i + 1}` }));
+      return jsonRes({ data, has_more: page < 24, last_id: data[data.length - 1]!.id });
+    });
+    const found = await discoverProviderModels('local', cfg({ style: 'anthropic' }), 'k');
+    expect(found.pages).toBe(25);
+    expect(found.models).toHaveLength(750);
+    expect(found.models[749]).toBe('m750');
+    expect(found.truncated).toBe(false);
+  });
+  it('conflicts are reported in full beyond 100 and merge keeps every model beyond 500', () => {
+    const into = { models: [] as { id: string; name: string; owner: string; context_tokens: number | null; capabilities: string[]; status: string }[],
+      conflicts: [] as { id: string; field: string; kept: string; rejected: string }[] };
+    const page = { models: Array.from({ length: 600 }, (_, i) => ({ id: `x${i}`, name: `X${i}`, owner: '', context_tokens: null, capabilities: [], status: '' })),
+      conflicts: Array.from({ length: 150 }, (_, i) => ({ id: `x${i}`, field: 'name', kept: 'a', rejected: 'b' })) };
+    mergeDiscoveryPage(into, page);
+    expect(into.models).toHaveLength(600);
+    expect(into.conflicts).toHaveLength(150);
+    const dup = discoveryCatalogue('openai_compatible', { data: Array.from({ length: 600 }, (_, i) => ({ id: `d${i}` })) });
+    expect(dup.models).toHaveLength(600);
   });
 });
