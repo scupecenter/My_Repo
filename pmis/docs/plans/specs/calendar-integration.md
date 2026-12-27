@@ -72,7 +72,7 @@ scoped to the mailbox by an Application Access Policy.
 - Inbound: the audited admin/automation endpoint `POST
   /settings/integrations/external/calendar/pull` (time_min/time_max) pulls provider
   events and matches them: Google via
-  `extendedProperties.private.sham_entity_type` / `sham_local_id`, Outlook (app-only, `/users/{outlook_user_id}/calendars/{id}/events`) by
+  `extendedProperties.private.alm_entity_type` / `alm_local_id`, Outlook (app-only, `/users/{outlook_user_id}/calendars/{id}/events`) by
   `external_event_id`. There is no inbound webhook in v1 (provider push channels
   need registration; pull is the inbound path).
 - Busy times: `GET /settings/integrations/external/calendar/freebusy` returns busy

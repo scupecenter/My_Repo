@@ -31,37 +31,6 @@ export const CALENDAR_SYNC_ENDPOINTS = {
   webhook: '/integrations/calendar/webhook',
 } as const;
 
-export const CALENDAR_SYNC_ROUTE_ID = 'calendar-sync';
-export const CALENDAR_SYNC_PERMISSION_KEY = 'admin.settings';
-
-export const CALENDAR_SYNC_LABELS = {
-  en: {
-    title: 'Calendar sync', off: 'Off', on: 'On', google: 'Google Calendar',
-    outlook: 'Outlook Calendar', connect: 'Connect', disconnect: 'Disconnect',
-    syncNow: 'Sync now', events: 'Upcoming events', report: 'Sync report',
-    links: 'Shared links', pull: 'Pull now', testConnection: 'Test connection',
-    deleteAll: 'Delete calendar connection',
-  },
-  ar: {
-    title: 'مزامنة التقويم', off: 'مطفأ', on: 'مفعّل', google: 'تقويم Google',
-    outlook: 'تقويم Outlook', connect: 'ربط', disconnect: 'قطع الاتصال',
-    syncNow: 'مزامنة الآن', events: 'الأحداث القادمة', report: 'تقرير المزامنة',
-    links: 'روابط التقويم المشترك', pull: 'سحب الآن', testConnection: 'اختبار الاتصال',
-    deleteAll: 'حذف اتصال التقويم',
-  },
-} as const;
-
-export type CalendarSyncLanguage = keyof typeof CALENDAR_SYNC_LABELS;
-
-/** The one mobile surface descriptor the shell registers: route, permission
- *  and labels in both languages; the builders below are its only requests. */
-export const CALENDAR_SYNC_SURFACE = {
-  route_id: CALENDAR_SYNC_ROUTE_ID,
-  permission_key: CALENDAR_SYNC_PERMISSION_KEY,
-  labels: CALENDAR_SYNC_LABELS as Record<CalendarSyncLanguage, Record<string, string>>,
-  endpoints: CALENDAR_SYNC_ENDPOINTS,
-} as const;
-
 export interface CalendarSyncState {
   enabled: boolean;
   providers: { provider: 'google' | 'outlook'; configured: boolean }[];
@@ -118,10 +87,6 @@ export function buildCalendarEventsRequest(): CalendarSyncRequest {
 export function buildCalendarPullRequest(reason: string): CalendarSyncRequest {
   if (reason.trim().length < 3) throw new Error('calendar pull refused: reason_required');
   return { method: 'POST', path: CALENDAR_SYNC_ENDPOINTS.pull, body: { reason: reason.trim() } };
-}
-
-export function buildCalendarReportRequest(): CalendarSyncRequest {
-  return { method: 'POST', path: CALENDAR_SYNC_ENDPOINTS.report, body: {} };
 }
 
 /** Full delete: config, sealed secret, links, connections, channels, outbox. */

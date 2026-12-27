@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CALENDAR_SYNC_ENDPOINTS, CALENDAR_SYNC_LABELS, CALENDAR_SYNC_SURFACE,
+  CALENDAR_SYNC_ENDPOINTS,
   buildCalendarConnectRequest, buildCalendarDeleteRequest,
   buildCalendarDisconnectRequest, buildCalendarEventsRequest,
-  buildCalendarPullRequest, buildCalendarReportRequest,
+  buildCalendarPullRequest,
   buildCalendarSyncRequest, calendarSyncEnabled, evaluateCalendarConnect,
   type CalendarSyncState,
 } from './calendar-sync.js';
@@ -30,7 +30,6 @@ test('calendar mobile: request builders carry no secret', () => {
   assert.equal(connect.path, '/me/calendar-sync/auth/google');
   assert.equal(buildCalendarSyncRequest(ON, 'c1').path, '/me/calendar-sync/connections/c1/sync');
   assert.equal(buildCalendarPullRequest('pull the shared calendar').body?.reason, 'pull the shared calendar');
-  assert.equal(buildCalendarReportRequest().path, '/reports/ready/calendar_sync/run');
   assert.equal(buildCalendarDeleteRequest('remove it all').method, 'DELETE');
   assert.throws(() => buildCalendarDeleteRequest('x'), /reason_required/);
   for (const req of [connect, buildCalendarPullRequest('reason here')]) {
@@ -39,9 +38,5 @@ test('calendar mobile: request builders carry no secret', () => {
   assert.equal(buildCalendarDisconnectRequest('c1').method, 'DELETE');
   assert.equal(buildCalendarDisconnectRequest('c1').path, '/me/calendar-sync/connections/c1');
   assert.equal(buildCalendarEventsRequest().path, '/me/calendar-sync/events');
-  assert.equal(CALENDAR_SYNC_SURFACE.route_id, 'calendar-sync');
-  assert.equal(CALENDAR_SYNC_SURFACE.permission_key, 'admin.settings');
-  assert.equal(CALENDAR_SYNC_SURFACE.labels.en.title, 'Calendar sync');
   assert.equal(CALENDAR_SYNC_ENDPOINTS.webhook, '/integrations/calendar/webhook');
-  assert.ok(CALENDAR_SYNC_LABELS.ar.title.length > 0);
 });

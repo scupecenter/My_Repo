@@ -4870,7 +4870,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const deterministicId = provider === 'google' && !externalId ? calendarGoogleEventId(linkId) : null;
     const body = provider === 'google'
       ? { ...(deterministicId ? { id: deterministicId } : {}), summary: ev.title, start: googleTime(start), end: googleTime(end),
-          extendedProperties: { private: { sham_entity_type: ev.entity_type, sham_local_id: ev.local_id } } }
+          extendedProperties: { private: { alm_entity_type: ev.entity_type, alm_local_id: ev.local_id } } }
       : { transactionId: linkId, subject: ev.title,
           start: start ? { dateTime: start, timeZone: tz ?? 'UTC' } : undefined,
           end: end ? { dateTime: end, timeZone: tz ?? 'UTC' } : undefined };
@@ -4958,8 +4958,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           end: (calendarMappedField(e, config.field_map_end as string | undefined,
             typeof end.dateTime === 'string' ? end.dateTime : typeof end.date === 'string' ? end.date : null) as string | null),
           event_type: 'update',
-          entity_type: typeof priv.sham_entity_type === 'string' ? priv.sham_entity_type : null,
-          local_id: typeof priv.sham_local_id === 'string' ? priv.sham_local_id : null,
+          entity_type: typeof priv.alm_entity_type === 'string' ? priv.alm_entity_type : null,
+          local_id: typeof priv.alm_local_id === 'string' ? priv.alm_local_id : null,
           external_version: typeof e.etag === 'string' ? e.etag : null,
           payload: { id: e.id, etag: e.etag ?? null },
         };
