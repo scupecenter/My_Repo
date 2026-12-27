@@ -422,6 +422,45 @@ BEGIN
 END;
 $$;
 
+-- Point 9 surfaces (Report Center + Mobile + Web links): the link JSON now
+-- carries the provider identity and sync state every surface renders, and
+-- the Report Center reads through one admin-gated definer door (the tables
+-- stay FORCE RLS with no policy; no secret material is ever returned).
+CREATE OR REPLACE FUNCTION public.github_link_json(p public.github_links)
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('id', p.id, 'repo_id', p.repo_id,
+    'provider', (SELECT r.provider FROM public.github_repos r WHERE r.id = p.repo_id),
+    'repo_full_name', (SELECT r.full_name FROM public.github_repos r WHERE r.id = p.repo_id),
+    'external_kind', p.external_kind, 'pr_number', p.pr_number, 'pr_title', p.pr_title,
+    'pr_url', p.pr_url, 'state', p.state, 'ci_status', p.ci_status,
+    'external_state', p.external_state, 'sync_status', p.sync_status,
+    'task_id', p.task_id, 'record_register', p.record_register, 'record_id', p.record_id,
+    'first_seen_at', p.first_seen_at, 'last_seen_at', p.last_seen_at)
+$$;
+
+CREATE OR REPLACE FUNCTION public.repo_links_report(
+  p_region integer, p_from date, p_to date, p_limit integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view')
+          OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'wf:action_forbidden:{"detail":"Only a System Admin reads the repository links report."}';
+  END IF;
+  RETURN (SELECT COALESCE(jsonb_agg(row_to_json(x) ORDER BY x.last_seen_at DESC), '[]'::jsonb)
+    FROM (SELECT r.provider, r.full_name AS repo_full_name, l.external_kind,
+            l.pr_number, l.pr_title, l.pr_url, l.state, l.ci_status,
+            l.sync_status, r.region_id, l.last_seen_at
+          FROM public.github_links l
+          JOIN public.github_repos r ON r.id = l.repo_id
+          WHERE (p_region IS NULL OR r.region_id = p_region)
+            AND (p_from IS NULL OR l.last_seen_at::date >= p_from)
+            AND (p_to IS NULL OR l.last_seen_at::date <= p_to)
+          ORDER BY l.last_seen_at DESC
+          LIMIT LEAST(GREATEST(COALESCE(p_limit, 5001), 1), 5001)) x);
+END;
+$$;
+
 DO $$
 DECLARE f text;
 BEGIN
@@ -431,7 +470,8 @@ BEGIN
       'repo_dead_letter_requeue(uuid,text,text)', 'github_repo_for_test(uuid)',
       'repo_delivery_record_payload(uuid,text,text,text,boolean,jsonb)',
       'repo_delivery_done(uuid,text)', 'github_link_upsert(jsonb)',
-      'github_link_ci(uuid,integer,text)'] LOOP
+      'github_link_ci(uuid,integer,text)', 'github_link_json(github_links)',
+      'repo_links_report(integer,date,date,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

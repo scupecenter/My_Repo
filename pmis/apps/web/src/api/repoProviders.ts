@@ -58,3 +58,21 @@ export const useRequeueDeadLetter = () =>
   useRepoMutation((v: { id: string; delivery_id: string; reason: string }) =>
     api.post(`/settings/integrations/github/repos/${v.id}/dead-letters/requeue`,
       { body: { delivery_id: v.delivery_id, reason: v.reason } }));
+
+/** One linked pull/merge request or issue (GET /integrations/github/links). */
+export interface RepoLink {
+  id: string; provider: RepoProvider; repo_full_name: string;
+  external_kind: "pull_request" | "issue"; pr_number: number; pr_title: string;
+  pr_url: string; state: "open" | "closed" | "merged";
+  ci_status: "pending" | "success" | "failure" | "unknown";
+  external_state: string | null; sync_status: "applied" | "conflict" | "skipped";
+  task_id: string | null; record_register: string | null; record_id: string | null;
+  first_seen_at: string; last_seen_at: string;
+}
+/** The links of one task or register record, scope-checked server-side. */
+export const useRepoLinks = (q: { task_id: string } | { register: string; record_id: string } | null) =>
+  useQuery({
+    enabled: !!q,
+    queryKey: [...KEY, "links", q],
+    queryFn: () => api.get<{ items: RepoLink[] }>("/integrations/github/links", { query: q ?? {} }),
+  });

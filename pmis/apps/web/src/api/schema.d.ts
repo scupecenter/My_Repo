@@ -56083,7 +56083,7 @@ export interface components {
                 /** @enum {string} */
                 definition_kind?: "ready";
                 /** @enum {string} */
-                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
+                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack" | "repo_links";
                 definition_version?: number;
             }[];
         };

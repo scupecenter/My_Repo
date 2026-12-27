@@ -112,6 +112,14 @@ export const OUT_OF_SCOPE_NOTICES: OutOfScopeNotice[] = [
     alternativeRoute: '/connectmobile/admin',
   },
   {
+    surface: 'connectmobile.repo-settings',
+    notDoneAr: 'إعدادات مستودعات GitHub وGitLab وBitbucket وأسرارها لا تُحرر من الموبايل؛ الروابط وحالتها فقط تظهر هنا',
+    notDoneEn: 'GitHub, GitLab and Bitbucket repository settings and secrets are not edited on mobile; only links and their status show here',
+    alternativeAr: 'أكمل الإعداد على الويب من إعدادات التكاملات الخارجية',
+    alternativeEn: 'Finish setup on web in Settings, External integrations',
+    alternativeRoute: '/admin/settings/all',
+  },
+  {
     surface: 'connectmobile.reports',
     notDoneAr: 'اعتماد تقرير لا يعتمد تعديل البيانات',
     notDoneEn: 'Approving a report does not approve data edits',

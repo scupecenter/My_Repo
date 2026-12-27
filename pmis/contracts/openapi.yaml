@@ -3758,7 +3758,7 @@ paths:
       tags: [reports]
       operationId: runReport
       summary: Run a ready report (0.15.10810)
-      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
+      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named. The repository links report (`repo_links`, packages 11/32/52) reads the one GitHub/GitLab/Bitbucket link register through an admin-gated door; System Admin only (403 `action_forbidden` otherwise, and not offered in the library), grouped by state, no secret material.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -19312,7 +19312,7 @@ paths:
       operationId: getGithubLinks
       summary: The PRs linked to a task or a register record
       description: |
-        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise.
+        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise. Each link carries `provider` (github/gitlab/bitbucket), `repo_full_name`, `external_kind`, `external_state` and `sync_status` (packages 11/32/52 surfaces: Web, Mobile, Report Center); no secret material is ever returned.
       parameters:
       - {name: task_id, in: query, required: false, schema: {type: string, format: uuid}}
       - {name: register, in: query, required: false, schema: {type: string}}
@@ -75781,7 +75781,7 @@ components:
               group_by: {type: string, enum: [state, region, record_type, site_code]}
               default_view: {type: string, enum: [table, grouped, chart, cards]}
               definition_kind: {type: string, enum: [ready]}
-              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack]}
+              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack, repo_links]}
               definition_version: {type: integer, minimum: 1}
     ReportAskPresence:
       type: object
