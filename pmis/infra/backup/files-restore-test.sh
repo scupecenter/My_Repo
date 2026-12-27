@@ -14,6 +14,9 @@ export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
 LATE_HOURS=${FILES_BACKUP_LATE_HOURS:-30}
 SAMPLE=${FILES_RESTORE_TEST_SAMPLE:-20}
 
+# Point 28 (restore-test half): one run at a time, like db-restore-test.sh.
+exec 9>"${FILES_RESTORE_TEST_LOCK:-${FILES_RESTORE_TEST_TMP:-/var/tmp}/files-restore-test.lock}"
+if ! flock -n 9; then echo "files-restore-test: another run is already in progress" >&2; exit 1; fi
 WORK=$(mktemp -d "${FILES_RESTORE_TEST_TMP:-/var/tmp}/files-restore-test.XXXXXX")
 RUN_ID=''
 trap 'rm -rf "$WORK"' EXIT

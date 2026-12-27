@@ -22,4 +22,6 @@ run env SNAP_AGE_H=2 && ok "a fresh snapshot with matching sizes passes" || bad 
 run env SNAP_AGE_H=72 && bad "an old snapshot passed" || ok "an old snapshot fails"
 run env SIZE_SKEW=1 && bad "a size mismatch passed" || ok "a size mismatch fails"
 run env CHECK_FAIL=1 && bad "a failing check passed" || ok "a failing repository check fails"
+# Point 28: while another run holds the lock, a second run refuses at once.
+( flock -x 9; run env SNAP_AGE_H=2 && bad "a second run passed while the lock was held" || ok "a second run refuses while the lock is held" ) 9>"$T/files-restore-test.lock"
 echo "files-restore-test: all checks passed"
