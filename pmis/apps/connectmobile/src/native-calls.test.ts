@@ -1,17 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  NATIVE_CALL_FRAMEWORK, NATIVE_CALL_RING_TIMEOUT_SECONDS, callKitProviderConfig,
-  connectionServiceAccount, describeNativeCall, nativeCallConnected, nativeCallEffect,
+  NATIVE_CALL_RING_TIMEOUT_SECONDS, describeNativeCall, nativeCallConnected, nativeCallEffect,
   nativeCallTransition, nativeCallUuid, parseNativeCallWake,
 } from './native-calls.js';
 
 const CALL = '123e4567-e89b-42d3-a456-426614174000';
-
-test('native calls: iOS is CallKit and Android is ConnectionService, no second wrapper', () => {
-  assert.match(NATIVE_CALL_FRAMEWORK.ios, /CallKit/);
-  assert.match(NATIVE_CALL_FRAMEWORK.android, /ConnectionService/);
-});
 
 test('native calls: the wake is IDs only; content smuggling is refused whole', () => {
   assert.deepEqual(
@@ -40,16 +34,6 @@ test('native calls: the descriptor never names the caller from the wake', () => 
   assert.equal(d.displayName, 'Connect call');
   assert.equal(d.route, `connect/calls/${CALL}`);
   assert.equal(describeNativeCall({ callId: CALL, surface: 'meeting', video: true, callerName: '  Alice  ' }).displayName, 'Alice');
-});
-
-test('native calls: CallKit and ConnectionService configs follow the video switch', () => {
-  assert.equal(callKitProviderConfig(true).supportsVideo, true);
-  assert.equal(callKitProviderConfig(false).supportsVideo, false);
-  assert.equal(callKitProviderConfig(true).includesCallsInRecents, false);
-  assert.equal(callKitProviderConfig(true).maximumCallGroups, 1);
-  assert.equal(connectionServiceAccount(true).videoState, 'bidirectional');
-  assert.equal(connectionServiceAccount(false).videoState, 'audio_only');
-  assert.ok(connectionServiceAccount(false).capabilities.includes('self_managed'));
 });
 
 test('native calls: one state machine; ended accepts nothing', () => {

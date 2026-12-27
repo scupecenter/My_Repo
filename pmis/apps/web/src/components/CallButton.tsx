@@ -1,7 +1,11 @@
 import { Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { useCallsFeatures, useLiveCall, useStartCall, type CallKind } from '@/api/calls';
+import { useConnectMobileFeatures } from '@/api/connectMobile';
+import { callsSurfaceOn, mayJoinCall } from '../../../connectmobile/src/calls';
+import type { ConnectMobileSettings } from '../../../connectmobile/src/settings';
 import { errText } from './FormDialog';
 
 /**
@@ -13,9 +17,14 @@ export function CallButton({ kind, refId, testid }: { kind: CallKind; refId: str
   const { t } = useTranslation();
   const nav = useNavigate();
   const features = useCallsFeatures();
+  const mobile = useConnectMobileFeatures();
   const live = useLiveCall(kind, refId);
   const start = useStartCall();
-  const on = features.data?.enabled === true && features.data?.[kind === 'direct' ? 'direct' : kind === 'channel' ? 'channels' : 'meetings'] === true;
+  const serverOn = features.data?.enabled === true && features.data?.[kind === 'direct' ? 'direct' : kind === 'channel' ? 'channels' : 'meetings'] === true;
+  // On the phone the Connect Mobile call switches gate the surface too (OFF by default).
+  const mobileSettings = mobile.data?.settings as unknown as ConnectMobileSettings | undefined;
+  const on = serverOn && (!Capacitor.isNativePlatform()
+    || (mobileSettings !== undefined && callsSurfaceOn(mobileSettings) && mayJoinCall(mobileSettings, navigator.onLine).ok));
   if (!on) return null;
   const liveId = live.data?.id ?? null;
   const go = (id: string) => nav(`/connect/calls/${id}`);

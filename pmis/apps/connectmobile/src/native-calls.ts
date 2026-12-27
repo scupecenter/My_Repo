@@ -27,14 +27,6 @@
  */
 import { callRouteFor, type CallSurface } from './calls.js';
 
-export type NativeCallPlatform = 'ios' | 'android';
-
-/** The system call-UI framework each platform must use; there is no second wrapper. */
-export const NATIVE_CALL_FRAMEWORK: Record<NativeCallPlatform, string> = {
-  ios: 'CallKit (CXProvider + CXCallController, PushKit VoIP)',
-  android: 'ConnectionService (TelecomManager, self-managed Connection)',
-};
-
 export type NativeCallState =
   | 'ringing' // reported to the system UI, not yet answered
   | 'connecting' // answered/started, media joining
@@ -116,40 +108,6 @@ export function describeNativeCall(input: {
     video: input.video === true,
     displayName: name ? name.slice(0, 120) : 'Connect call',
     route: callRouteFor(input.callId),
-  };
-}
-
-/** iOS CXProviderConfiguration the plugin must install (video follows the switch). */
-export function callKitProviderConfig(video: boolean): {
-  supportsVideo: boolean;
-  maximumCallGroups: number;
-  maximumCallsPerCallGroup: number;
-  supportedHandleTypes: string[];
-  includesCallsInRecents: boolean;
-} {
-  return {
-    supportsVideo: video === true,
-    maximumCallGroups: 1,
-    maximumCallsPerCallGroup: 1,
-    supportedHandleTypes: ['generic'],
-    // A work call is not a phone-book entry: never write it to Recents.
-    includesCallsInRecents: false,
-  };
-}
-
-/** Android PhoneAccount capabilities the plugin must register (self-managed). */
-export function connectionServiceAccount(video: boolean): {
-  capabilities: string[];
-  videoState: 'bidirectional' | 'audio_only';
-  supportsHold: boolean;
-  supportsMute: boolean;
-} {
-  return {
-    // CAPABILITY_SELF_MANAGED | CAPABILITY_SUPPORT_HOLD | CAPABILITY_MUTE
-    capabilities: ['self_managed', 'support_hold', 'mute'],
-    videoState: video === true ? 'bidirectional' : 'audio_only',
-    supportsHold: true,
-    supportsMute: true,
   };
 }
 

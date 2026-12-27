@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { CallEgress, CallState, CallToken, CallsConfig, CallsConfigTest, CallsDeliveryLog, CallsFeatures, CallsFeaturesState } from './types';
+import { callTokenRetryDelayMs, shouldRetryTokenFetch } from '../../../connectmobile/src/calls';
 
 export type CallKind = 'direct' | 'channel' | 'meeting';
 
@@ -30,16 +31,7 @@ export function useEndCall() {
   });
 }
 
-/** Mint the room token (membership proof and audit happen server-side). */
-const CALL_TOKEN_MAX_ATTEMPTS = 3;
-
-/** Transient token-fetch failures retry (network, 408, 429, 5xx); refusals (401/403/404/409) never do. Same policy as the Connect Mobile calls contract. */
-function shouldRetryTokenFetch(attempt: number, status: number | null): boolean {
-  if (attempt >= CALL_TOKEN_MAX_ATTEMPTS) return false;
-  if (status === null) return true;
-  return status === 408 || status === 429 || status >= 500;
-}
-
+/** Mint the room token (membership proof and audit happen server-side); transient failures retry per the Connect Mobile calls contract. */
 export async function getCallToken(id: string): Promise<CallToken> {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -47,7 +39,7 @@ export async function getCallToken(id: string): Promise<CallToken> {
     } catch (e) {
       const status = e instanceof ApiError ? e.status : null;
       if (!shouldRetryTokenFetch(attempt, status)) throw e;
-      await new Promise((resolve) => setTimeout(resolve, Math.min(400 * 2 ** (attempt - 1), 2000)));
+      await new Promise((resolve) => setTimeout(resolve, callTokenRetryDelayMs(attempt)));
     }
   }
 }

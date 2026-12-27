@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Room, RoomEvent, Track } from 'livekit-client';
+import { Capacitor } from '@capacitor/core';
 import { getCallToken, useCall, useCallEgress, useCallsFeatures, useEndCall } from '@/api/calls';
+import { useConnectMobileFeatures } from '@/api/connectMobile';
+import { recordingControlOn, screenShareOn, tokenRules, videoCallsOn } from '../../../connectmobile/src/calls';
+import type { ConnectMobileSettings } from '../../../connectmobile/src/settings';
 import { useMe } from '@/api/hooks';
 import { QueryFallback } from '@/components/States';
 import { errText } from '@/components/FormDialog';
@@ -24,6 +28,7 @@ export function CallPage() {
   const me = useMe(true);
   const call = useCall(callId);
   const features = useCallsFeatures();
+  const mobile = useConnectMobileFeatures();
   const end = useEndCall();
   const egress = useCallEgress();
   const [state, setState] = useState<'connecting' | 'live' | 'error'>('connecting');
@@ -33,7 +38,13 @@ export function CallPage() {
   const [shareOn, setShareOn] = useState(false);
   const [room] = useState(() => new Room());
   const tilesRef = useRef<HTMLDivElement>(null);
-  const videoAllowed = features.data?.video !== false;
+  const mobileSettings = mobile.data?.settings as unknown as ConnectMobileSettings | undefined;
+  const native = Capacitor.isNativePlatform();
+  // Token rules: memory-only, server TTL honoured; video follows the switches.
+  const videoAllowed = tokenRules(features.data?.video !== false).videoAllowed
+    && (!native || (mobileSettings !== undefined && videoCallsOn(mobileSettings)));
+  const shareAllowed = features.data?.screen_share === true
+    && (!native || (mobileSettings !== undefined && screenShareOn(mobileSettings, true)));
   const mine = call.data && me.data ? call.data.started_by.id === me.data.user.id : false;
   // Native call UI (CallKit / ConnectionService) through lib/nativeCalls:
   // a no-op on the web, the system call surface on the phone. One stable
@@ -166,12 +177,14 @@ export function CallPage() {
             {camOn ? <Video size={14} aria-hidden /> : <VideoOff size={14} aria-hidden />}{t(camOn ? 'calls.cam_off' : 'calls.cam_on')}
           </button>
         )}
-        {features.data?.screen_share && (
+        {shareAllowed && (
           <button type="button" className="btn" data-testid="call-share" disabled={state !== 'live'} onClick={() => void toggleShare()}>
             <MonitorUp size={14} aria-hidden />{t(shareOn ? 'calls.share_off' : 'calls.share_on')}
           </button>
         )}
-        {mine && features.data?.recording && c.live && (
+        {c.live && (native
+          ? mobileSettings !== undefined && recordingControlOn(mobileSettings, features.data?.recording === true, mine)
+          : mine && features.data?.recording) && (
           <button type="button" className="btn" data-testid="call-record" disabled={egress.isPending}
             onClick={() => egress.mutate({ id: c.id, action: c.egress_active ? 'stop' : 'start' })}>
             {c.egress_active ? <Square size={14} aria-hidden /> : <Circle size={14} aria-hidden />}

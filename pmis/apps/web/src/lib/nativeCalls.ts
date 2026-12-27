@@ -1,4 +1,11 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import {
+  NATIVE_CALL_RING_TIMEOUT_SECONDS, describeNativeCall, nativeCallConnected, nativeCallEffect,
+  nativeCallTransition, nativeCallUuid, parseNativeCallWake,
+  type NativeCallAction, type NativeCallState,
+} from '../../../connectmobile/src/native-calls';
+
+export { nativeCallUuid };
 
 /**
  * Native call UI bridge (packages 35 LiveKit / 42 TURN, point 9): the
@@ -40,17 +47,6 @@ export interface NativeCallsPlugin {
   ): Promise<{ remove: () => Promise<void> }>;
 }
 
-/** The stable system-call UUID for one ledger call (same derivation as
- * apps/connectmobile/src/native-calls.ts, so a replayed wake and the call
- * screen report the same system call instead of ringing twice). */
-export function nativeCallUuid(callId: string): string {
-  const hex = callId.replace(/-/g, '').toLowerCase().split('');
-  hex[12] = '5';
-  hex[16] = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
-  const h = hex.join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
 const NativeCalls = registerPlugin<NativeCallsPlugin>('NativeCalls');
 
 export type NativeCallResult = { supported: true } | { supported: false; reason: string };
@@ -67,6 +63,14 @@ function plugin(): NativeCallsPlugin | null {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Per-system-call state, driven by the one connectmobile state machine. */
+const nativeStates = new Map<string, NativeCallState>();
+const ringTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function clearRingTimer(uuid: string): void {
+  const t = ringTimers.get(uuid);
+  if (t) { clearTimeout(t); ringTimers.delete(uuid); }
+}
 
 async function call(fn: (p: NativeCallsPlugin) => Promise<void>): Promise<NativeCallResult> {
   const p = plugin();
@@ -85,7 +89,13 @@ export function reportIncomingNativeCall(opts: {
   if (!UUID_RE.test(opts.callId) || !UUID_RE.test(opts.uuid)) {
     return Promise.resolve({ supported: false, reason: 'bad-id' });
   }
-  return call((p) => p.reportIncomingCall({ ...opts, displayName: opts.displayName.slice(0, 120) || 'Connect call' }));
+  const descriptor = describeNativeCall({ callId: opts.callId, surface: 'direct', video: opts.video, callerName: opts.displayName });
+  nativeStates.set(opts.uuid, 'ringing');
+  clearRingTimer(opts.uuid);
+  ringTimers.set(opts.uuid, setTimeout(() => {
+    if (nativeStates.get(opts.uuid) === 'ringing') void endNativeCall(opts.uuid, 'timeout');
+  }, NATIVE_CALL_RING_TIMEOUT_SECONDS * 1000));
+  return call((p) => p.reportIncomingCall({ ...opts, displayName: descriptor.displayName }));
 }
 
 export function startOutgoingNativeCall(opts: {
@@ -94,10 +104,19 @@ export function startOutgoingNativeCall(opts: {
   if (!UUID_RE.test(opts.callId) || !UUID_RE.test(opts.uuid)) {
     return Promise.resolve({ supported: false, reason: 'bad-id' });
   }
-  return call((p) => p.startOutgoingCall({ ...opts, displayName: opts.displayName.slice(0, 120) || 'Connect call' }));
+  const descriptor = describeNativeCall({ callId: opts.callId, surface: 'direct', video: opts.video, callerName: opts.displayName });
+  nativeStates.set(opts.uuid, 'connecting');
+  return call((p) => p.startOutgoingCall({ ...opts, displayName: descriptor.displayName }));
 }
 
 export function reportNativeCallConnected(uuid: string): Promise<NativeCallResult> {
+  const cur = nativeStates.get(uuid);
+  if (cur) {
+    const next = nativeCallConnected(cur);
+    if (!next.ok) return Promise.resolve({ supported: false, reason: next.reason });
+    nativeStates.set(uuid, next.state);
+    clearRingTimer(uuid);
+  }
   return call((p) => p.reportConnected({ uuid }));
 }
 
@@ -105,6 +124,8 @@ export function endNativeCall(
   uuid: string,
   reason: 'declined' | 'ended' | 'timeout' | 'remote' | 'failed',
 ): Promise<NativeCallResult> {
+  nativeStates.set(uuid, 'ended');
+  clearRingTimer(uuid);
   return call((p) => p.endCall({ uuid, reason }));
 }
 
@@ -122,7 +143,16 @@ export async function onNativeCallAction(
 ): Promise<{ supported: boolean; remove: () => Promise<void> }> {
   const p = plugin();
   if (!p) return { supported: false, remove: async () => undefined };
-  const handle = await p.addListener('nativeCallAction', cb);
+  const handle = await p.addListener('nativeCallAction', (e) => {
+    const cur = nativeStates.get(e.uuid);
+    if (cur) {
+      const next = nativeCallTransition(cur, e.action as NativeCallAction);
+      if (!next.ok) return;
+      nativeStates.set(e.uuid, next.state);
+      if (nativeCallEffect(e.action as NativeCallAction) === 'end_ledger_call') clearRingTimer(e.uuid);
+    }
+    cb(e);
+  });
   return { supported: true, remove: () => handle.remove() };
 }
 
@@ -136,7 +166,8 @@ export async function onNativeCallWake(
   const p = plugin();
   if (!p) return { supported: false, remove: async () => undefined };
   const handle = await p.addListener('nativeCallWake', (e) => {
-    if (UUID_RE.test(e.call_id) && e.route_id === `connect/calls/${e.call_id}`) cb(e.call_id);
+    const wake = parseNativeCallWake({ type: 'call_incoming', call_id: e.call_id, route_id: e.route_id });
+    if (wake) cb(wake.call_id);
   });
   return { supported: true, remove: () => handle.remove() };
 }
