@@ -10,6 +10,7 @@ import { fieldErrors } from "@/lib/fields";
 import { UnsavedGuard } from "@/lib/unsavedGuard";
 import { FieldErr } from "./Calendar";
 import { Select } from '@/components/ui/Select';
+import { WeatherMobilePanel } from '@/components/mobile/WeatherMobilePanel';
 
 const MAP_FIELDS = ["date", "cond", "tmax", "tmin", "rain_mm", "rain_prob", "wind_kmh", "gust_kmh"] as const;
 const NUM: { key: "days" | "refresh_minutes" | "rain_mm" | "wind_kmh" | "heat_c"; min: number; max: number; step: number }[] = [
@@ -109,6 +110,7 @@ export function WeatherSettings() {
         </button>
         <button type="button" className="btn" data-testid="weather-delete" disabled={del.isPending} onClick={() => setDelOpen(true)}>{t("weatherSettings.delete")}</button>
       </div>
+      <WeatherMobilePanel />
       {test.data && <p className="text-xs text-mute" data-testid="weather-test-result">{t(test.data.ok ? "weatherSettings.test_ok" : "weatherSettings.test_failed")}</p>}
       {delOpen && (
         <FormDialog open onClose={() => setDelOpen(false)} testid="weather-delete-dialog" title={t("weatherSettings.delete")} busy={del.isPending} error={del.isError ? errText(del.error, t) : null}
