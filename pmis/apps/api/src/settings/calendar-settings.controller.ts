@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 /** Calendar sync settings (System Admin; migration 9993): links, push, pull, busy times. */

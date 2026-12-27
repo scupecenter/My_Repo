@@ -10,7 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, type CalendarOAuthClient } from '../config/config';
 import { makeVault } from '../integrations/framework/secret-vault';
 import { integrationEncKeys } from '../integrations/external-integrations.service';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
