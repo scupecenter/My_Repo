@@ -1,7 +1,8 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection, useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult, useScheduleLinks, useSaveScheduleLink, useScheduleTestConnection, useImportSchedule, useExportSchedule, useImportScheduleFile, useSyncSchedule, useDeleteScheduleLink, useDeleteSchedule } from '@/api/settings';
+import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult, useScheduleLinks, useSaveScheduleLink, useScheduleTestConnection, useImportSchedule, useExportSchedule, useImportScheduleFile, useSyncSchedule, useDeleteScheduleLink, useDeleteSchedule } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -230,11 +231,11 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
   jira: ['api_token', 'webhook_secret'],
+  schedule: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
-  schedule: ['api_token', 'webhook_secret'],
 };
 
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
@@ -1336,41 +1337,71 @@ function GoogleMeetActivity() {
   );
 }
 
-function TextField({ label, value, onChange, required, type, wide }: { label: string; value: string; onChange: (v: string) => void; required?: boolean; type?: string; wide?: boolean }) {
-  const { t } = useTranslation();
+function ErpActivity() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const status = useErpSyncStatus();
+  const test = useErpSyncTest();
+  const run = useErpSyncRun();
+  const deleteConnection = useDeleteErpConnection();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const s = status.data;
   return (
-    <label className={wide ? 'block text-sm sm:col-span-2' : 'block text-sm'}>
-      <span className="mb-1 block font-medium">{t(label)}</span>
-      <input className="input w-full" type={type} value={value} onChange={(e) => onChange(e.target.value)} required={required} />
-    </label>
-  );
-}
-
-function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
-  const { t } = useTranslation();
-  return (
-    <label className="block text-sm">
-      <span className="mb-1 block font-medium">{t(label)}</span>
-      <select className="input w-full" value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-      </select>
-    </label>
-  );
-}
-
-const DIRECTION_OPTIONS = [
-  { value: 'two_way', label: 'extint.dir_two_way' },
-  { value: 'inbound', label: 'extint.dir_inbound' },
-  { value: 'outbound', label: 'extint.dir_outbound' },
-];
-
-function LinksSection({ empty, children }: { empty: boolean; children: ReactNode }) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <h4 className="mt-4 font-semibold">{t('extint.links')}</h4>
-      {empty ? <p className="text-sm text-mute">{t('extint.empty_links')}</p> : <ul className="mt-2 divide-y divide-border">{children}</ul>}
-    </>
+    <div className="rounded border border-border p-3" data-testid="extint-activity-erp">
+      <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
+      {s && (
+        <p className="mt-1 text-sm text-mute">
+          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
+        </p>
+      )}
+      {s?.health && (
+        <p className="mt-1 text-sm text-mute" data-testid="erp-health">
+          {t('extint.erp_health')}: {t(`extint.health_${s.health.state}`)} · {s.protocol ?? ''} · {t('extint.sync_mode')}: {s.sync_mode ?? 'full'}
+          {' · '}{t('extint.erp_last_sync')}: {s.health.last_sync_at ? fmtDateTime(s.health.last_sync_at, i18n.language) : '—'}
+          {' · '}{t('extint.erp_last_success')}: {s.health.last_success_at ? fmtDateTime(s.health.last_success_at, i18n.language) : '—'}
+          {s.health.last_error ? ` · ${t('extint.erp_last_error')}: ${s.health.last_error}` : ''}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button className="btn" data-testid="erp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, {
+          onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
+          onError: () => toast(t('extint.erp_test_fail')),
+        })}>{t('extint.erp_test')}</button>
+        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
+        <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
+      </div>
+      {test.data && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-preview-result">
+          {test.data.provider} · {test.data.provider_pack} · {test.data.company_field} · {test.data.company_mismatch ? t('extint.erp_test_fail') : t('ui.preview')}: {test.data.preview?.previewed ?? 0} · {t('registers.duplicate')}: {test.data.preview?.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {test.data.preview?.conflicts ?? 0}
+        </p>
+      )}
+      {test.data?.probe && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-probe-result">
+          {test.data.protocol} · {test.data.probe.status} · {test.data.probe.detail}
+        </p>
+      )}
+      {test.data?.sample && (
+        <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
+          {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}
+        </p>
+      )}
+      {run.data && (
+        <p className="mt-2 text-sm" role="status">
+          {t('extint.erp_run_done', { fetched: run.data.fetched, stored: run.data.stored, skipped: run.data.skipped, conflicts: run.data.conflicts, pushed: run.data.pushed })}
+        </p>
+      )}
+      {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
+        await run.mutateAsync({ reason, confirm: true });
+        setReasonOpen(false);
+      }} />
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {
+        await deleteConnection.mutateAsync({ reason });
+        toast(t('extint.erp_connection_deleted'));
+        setDeleteOpen(false);
+      }} />
+    </div>
   );
 }
 
@@ -1547,83 +1578,19 @@ function ScheduleActivity({ ar, item }: { ar: boolean; item?: ExtIntegrationSett
           ))}
         </ul>
       )}
-function ErpActivity() {
-  const { t, i18n } = useTranslation();
-  const toast = useToast();
-  const status = useErpSyncStatus();
-  const test = useErpSyncTest();
-  const run = useErpSyncRun();
-  const deleteConnection = useDeleteErpConnection();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const s = status.data;
-  return (
-    <div className="rounded border border-border p-3" data-testid="extint-activity-erp">
-      <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
-      {s && (
-        <p className="mt-1 text-sm text-mute">
-          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
-        </p>
-      )}
-      {s?.health && (
-        <p className="mt-1 text-sm text-mute" data-testid="erp-health">
-          {t('extint.erp_health')}: {t(`extint.health_${s.health.state}`)} · {s.protocol ?? ''} · {t('extint.sync_mode')}: {s.sync_mode ?? 'full'}
-          {' · '}{t('extint.erp_last_sync')}: {s.health.last_sync_at ? fmtDateTime(s.health.last_sync_at, i18n.language) : '—'}
-          {' · '}{t('extint.erp_last_success')}: {s.health.last_success_at ? fmtDateTime(s.health.last_success_at, i18n.language) : '—'}
-          {s.health.last_error ? ` · ${t('extint.erp_last_error')}: ${s.health.last_error}` : ''}
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button className="btn" data-testid="erp-test" disabled={test.isPending} onClick={() => test.mutate(undefined, {
-          onSuccess: (r) => toast(r.ok ? t('extint.erp_test_ok', { count: r.items }) : t('extint.erp_test_fail')),
-          onError: () => toast(t('extint.erp_test_fail')),
-        })}>{t('extint.erp_test')}</button>
-        <button className="btn btn-primary" data-testid="erp-run" disabled={run.isPending || !status.data?.enabled} onClick={() => setReasonOpen(true)}>{t('extint.erp_run')}</button>
-        <button className="btn" data-testid="erp-delete-connection" disabled={deleteConnection.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.erp_delete_connection')}</button>
-      </div>
-      {test.data && (
-        <p className="mt-2 text-sm" role="status" data-testid="erp-preview-result">
-          {test.data.provider} · {test.data.provider_pack} · {test.data.company_field} · {test.data.company_mismatch ? t('extint.erp_test_fail') : t('ui.preview')}: {test.data.preview?.previewed ?? 0} · {t('registers.duplicate')}: {test.data.preview?.duplicates ?? 0} · {t('tmap.review_status_conflict')}: {test.data.preview?.conflicts ?? 0}
-        </p>
-      )}
-      {test.data?.probe && (
-        <p className="mt-2 text-sm" role="status" data-testid="erp-probe-result">
-          {test.data.protocol} · {test.data.probe.status} · {test.data.probe.detail}
-        </p>
-      )}
-      {test.data?.sample && (
-        <p className="mt-2 text-sm" role="status" data-testid="erp-test-sample">
-          {t('extint.erp_test_sample', { code: test.data.sample.item_code, name: test.data.sample.name, quantity: test.data.sample.quantity_on_hand ?? '—', unit: test.data.sample.unit ?? '' })}
-        </p>
-      )}
-      {run.data && (
-        <p className="mt-2 text-sm" role="status">
-          {t('extint.erp_run_done', { fetched: run.data.fetched, stored: run.data.stored, skipped: run.data.skipped, conflicts: run.data.conflicts, pushed: run.data.pushed })}
-        </p>
-      )}
-      {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
-      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
-        await run.mutateAsync({ reason, confirm: true });
-        setReasonOpen(false);
-      }} />
-      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.erp_delete_connection')} testid="extint-erp-delete" onSubmit={async (reason) => {
-        await deleteConnection.mutateAsync({ reason });
-        toast(t('extint.erp_connection_deleted'));
-        setDeleteOpen(false);
-      }} />
     </div>
   );
 }
 
-function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
-  if (kind === 'teams') return <TeamsActivity ar={ar} />;
+
+function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {  if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
-  if (kind === 'schedule') return <ScheduleActivity ar={ar} item={item} />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
+  if (kind === 'schedule') return <ScheduleActivity ar={ar} item={item} />;
   // __MORE_ACTIVITIES__
   return null;
 }

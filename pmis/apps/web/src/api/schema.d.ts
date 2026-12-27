@@ -55033,7 +55033,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/integrations/external/schedule/links/{id}
+    "/settings/integrations/external/schedule/links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one schedule link completely (reason, audited)
+         */
+        delete: operations["deleteScheduleLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/schedule": {
         parameters: {
             query?: never;
@@ -180913,6 +180931,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+
     exportSchedule: {
         parameters: {
             query?: never;
@@ -180945,6 +180964,7 @@ export interface operations {
             502: components["responses"]["InternalServerError"];
         };
     };
+
     importScheduleFile: {
         parameters: {
             query?: never;
@@ -180981,6 +181001,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+
     syncSchedule: {
         parameters: {
             query?: never;
@@ -181011,6 +181032,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+
     deleteScheduleLink: {
         parameters: {
             query?: never;
@@ -181041,6 +181063,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+
     deleteSchedule: {
         parameters: {
             query?: never;
@@ -181070,6 +181093,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+
     scheduleWebhook: {
         parameters: {
             query?: never;
@@ -181098,6 +181122,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+
     getScheduleImportTemplate: {
         parameters: {
             query?: never;
@@ -181122,6 +181147,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+
     importSchedule: {
         parameters: {
             query?: never;
@@ -181157,6 +181183,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+
     listScheduleLinks: {
         parameters: {
             query?: never;
@@ -181181,6 +181208,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+
     saveScheduleLink: {
         parameters: {
             query?: never;
@@ -181225,6 +181253,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];
