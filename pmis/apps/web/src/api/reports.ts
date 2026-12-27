@@ -198,6 +198,8 @@ export const useCustomDrill = () => useMutation<ReportCustomDrill, ApiError,
 export interface BoardPackSettings {
   enabled: boolean; max_sections: number;
   require_decisions_section: boolean; require_exceptions_section: boolean;
+  cadence?: 'weekly' | 'monthly'; day_of_month?: number; hour_utc?: number;
+  format?: 'markdown' | 'html'; sections?: string[]; recipients?: string[];
   version: number; can_edit: boolean;
 }
 export const useBoardPackSettings = () => useQuery({ queryKey: ['report-board-pack-settings'], retry: false, queryFn: () => api.get<BoardPackSettings>('/reports/board-pack/settings') });

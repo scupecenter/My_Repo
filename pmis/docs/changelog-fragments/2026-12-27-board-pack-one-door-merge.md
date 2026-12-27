@@ -1,0 +1,1 @@
+- Board pack settings are one merged document (12732): the catalogue door (11619) and the scheduling door (11722) merge-save over `reports.board_pack`, so neither save wipes the other door's fields; `enabled` stays shared and off by default.

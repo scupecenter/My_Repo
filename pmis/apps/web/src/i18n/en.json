@@ -20133,7 +20133,10 @@
     "reason": "Reason",
     "save": "Save settings",
     "next_run": "Next scheduled run",
-    "compute_telecom": "Compute telecom metrics"
+    "compute_telecom": "Compute telecom metrics",
+    "max_sections": "Maximum sections",
+    "require_decisions_section": "Require decisions section",
+    "require_exceptions_section": "Require exceptions section"
   },
   "ask.chat_private_note": "Private to you. Nothing is posted to this chat unless you share it.",
   "ask.share_confirm": "Confirm share",

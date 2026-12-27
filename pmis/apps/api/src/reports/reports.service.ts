@@ -311,6 +311,12 @@ export class ReportsService {
     const b = parse(z.object({
       enabled: z.boolean(), max_sections: z.number().int().min(1).max(50),
       require_decisions_section: z.boolean(), require_exceptions_section: z.boolean(),
+      cadence: z.enum(['weekly', 'monthly']).optional(),
+      day_of_month: z.number().int().min(1).max(28).optional(),
+      hour_utc: z.number().int().min(0).max(23).optional(),
+      format: z.enum(['markdown', 'html']).optional(),
+      sections: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+      recipients: z.array(z.string().trim().min(1).max(200)).max(100).optional(),
       reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);
     const { reason, ...cfg } = b;

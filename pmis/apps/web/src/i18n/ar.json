@@ -20133,7 +20133,10 @@
     "reason": "السبب",
     "save": "حفظ الإعدادات",
     "next_run": "التشغيل المجدول التالي",
-    "compute_telecom": "حساب مؤشرات الاتصالات"
+    "compute_telecom": "حساب مؤشرات الاتصالات",
+    "max_sections": "الحد الأقصى للأقسام",
+    "require_decisions_section": "اشتراط قسم القرارات",
+    "require_exceptions_section": "اشتراط قسم الاستثناءات"
   },
   "ask.chat_private_note": "خاص بك. لا يُنشر شيء في هذه المحادثة إلا إذا شاركته.",
   "ask.share_confirm": "تأكيد المشاركة",
