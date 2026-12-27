@@ -318,8 +318,10 @@ describe('SSO settings (9632)', () => {
     }, { 'If-Match': `"${got.body.version}"` });
     expect(noTenant.status).toBe(422);
     expect(JSON.stringify(noTenant.body)).toContain('activation refused');
+    await seedSsoTest('oidc');
     const expired = await api.call('put', '/settings/sso', {
-      ...writable(got.body), oidc_client_secret_expires_at: '2020-01-01', reason: 'oidc expired secret test',
+      ...writable(got.body), enabled: true, oidc_enabled: true, tenant_id: TENANT,
+      oidc_client_secret_expires_at: '2020-01-01', reason: 'oidc expired secret test',
     }, { 'If-Match': `"${got.body.version}"` });
     expect(expired.status).toBe(422);
     expect(JSON.stringify(expired.body)).toContain('/oidc_client_secret_expires_at');
@@ -415,7 +417,7 @@ describe('SSO settings (9632)', () => {
     const saved = await api.call('put', '/settings/sso', {
       ...writable(offSave.body), enabled: true, oidc_enabled: true, reason: 'generic oidc and ldap ca test',
     }, { 'If-Match': `"${offSave.body.version}"` });
-    expect(saved.status).toBe(200);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.oidc_issuer_url).toBe('https://idp.example.invalid/realms/main');
     expect(saved.body.ldap_ca_certificate_set).toBe(true);
     expect(saved.body).not.toHaveProperty('ldap_ca_certificate');

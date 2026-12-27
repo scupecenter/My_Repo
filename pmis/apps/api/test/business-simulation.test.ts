@@ -271,7 +271,7 @@ describe('E2E business simulation (synthetic lifecycle, real doors)', () => {
     const evidence = JSON.parse(
       readFileSync(join(root, 'docs', 'acceptance', 'connector-acceptance.json'), 'utf8'),
     ) as { connectors: Array<{ id: string; status: string }> };
-    expect(evidence.connectors.length).toBe(14);
+    expect(evidence.connectors.length).toBe(16);
     expect(evidence.connectors.every((c) => c.status === 'not_ready')).toBe(true);
   });
 });

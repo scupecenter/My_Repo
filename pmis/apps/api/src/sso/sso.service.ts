@@ -536,7 +536,7 @@ export class SsoService {
   }
 
   private async lastSsoTest(protocol: string): Promise<{ fingerprint: string | null; ok: boolean }> {
-    const rows = await this.doorSvc.doorRows<{ r: { fingerprint?: string; ok?: boolean; at?: string } | null }[]>(Prisma.sql`SELECT sso_last_test(${protocol}::text) AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: { fingerprint?: string; ok?: boolean; at?: string } | null }>(Prisma.sql`SELECT sso_last_test(${protocol}::text) AS r`);
     const t = rows[0]?.r;
     const fresh = Boolean(t?.at && Date.now() - Date.parse(t.at) < 24 * 3600 * 1000);
     return { fingerprint: fresh ? (t?.fingerprint ?? null) : null, ok: t?.ok === true };
@@ -544,7 +544,7 @@ export class SsoService {
 
   // ---- RADIUS / TACACS+ (package 57) ----
   async aaaConfig(): Promise<Json> {
-    const rows = await this.doorSvc.doorRows<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_json() AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT aaa_config_json() AS r`);
     return { ...(rows[0]?.r ?? {}), catalog: AAA_CONNECTOR_REGISTRATION };
   }
 
@@ -559,7 +559,7 @@ export class SsoService {
     if (b.secret) payload.secret_enc = encryptSecret(this.encKey(), `aaa:${b.protocol}`, Buffer.from(b.secret, 'utf8'));
     else if (b.clear_secret) payload.secret_enc = null;
     if (b.enabled) {
-      const storedRows = await this.doorSvc.doorRows<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_for_test(${b.protocol}::text) AS r`);
+      const storedRows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT aaa_config_for_test(${b.protocol}::text) AS r`);
       const envelope = b.secret ? String(payload.secret_enc)
         : b.clear_secret ? null : (storedRows[0]?.r?.secret_enc as string | undefined) ?? null;
       const cfg: AaaConfig = {
@@ -578,7 +578,7 @@ export class SsoService {
         });
       }
     }
-    const rows = await this.doorSvc.doorRows<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT aaa_config_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
     return rows[0]?.r ?? {};
   }
 
@@ -586,7 +586,7 @@ export class SsoService {
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
     const b = parse(aaaDeleteBody, raw);
-    const rows = await this.doorSvc.doorRows<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_delete(${b.protocol}::text, ${b.reason}::text) AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT aaa_config_delete(${b.protocol}::text, ${b.reason}::text) AS r`);
     return rows[0]?.r ?? {};
   }
 
@@ -599,7 +599,7 @@ export class SsoService {
   async testAaa(auth: AuthContext, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(aaaTestBody, raw);
-    const rows = await this.doorSvc.doorRows<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_for_test(${b.protocol}::text) AS r`);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT aaa_config_for_test(${b.protocol}::text) AS r`);
     const stored = rows[0]?.r ?? {};
     const cfg: AaaConfig = {
       protocol: b.protocol, host: String(stored.host ?? ''),

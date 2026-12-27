@@ -91,7 +91,7 @@ const seedSsoTest = async (protocol: 'oidc' | 'saml' | 'ldap', override: Record<
 };
 
 /** Package 10 gate: create the IdP off, seed its recorded test pass, enable. */
-const createEnabledIdp = async (api: { call: (m: string, u: string, b?: unknown, h?: Record<string, string>) => Promise<{ status: number; body: Record<string, unknown> }> }, n: number, cert: string) => {
+const createEnabledIdp = async (api: Awaited<ReturnType<typeof adminApi>>['api'], n: number, cert: string) => {
   const created = await api.call('put', '/settings/integrations/saml/idps/new', { ...idpBody(n, cert), enabled: false });
   expect(created.status).toBe(200);
   const { createHash } = await import('node:crypto');
