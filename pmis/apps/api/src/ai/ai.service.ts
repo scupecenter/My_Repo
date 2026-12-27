@@ -12,6 +12,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { aiDedupeKey } from "./ai-provider-catalog";
 import { aiConnectionFingerprint, aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 import { runEvalCases } from "./ai-eval";
 import {
@@ -275,6 +276,19 @@ export class AiService {
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
     return rows[0]!.r;
+  }
+
+
+  /** Package 25 emit: every provider outcome (delivered/dlq) is logged and
+   * emitted on the one automation_event_outbox via ai_delivery_log_add,
+   * dedupe-keyed per call. Never breaks the call itself. */
+  private async emitDelivery(provider: string, operation: string, status: "delivered" | "dlq",
+    attempts: number, subject: string): Promise<void> {
+    try {
+      await this.one(Prisma.sql`SELECT ai_delivery_log_add(${provider}::text, ${operation}::text,
+        ${status}::text, ${attempts}::int, ${null}::int,
+        ${aiDedupeKey(provider, operation, subject)}::text) AS r`);
+    } catch { /* delivery log/emit never breaks the provider call */ }
   }
 
   /** The AI Ask settings in force, read on every call so a change takes effect without a deploy. */
@@ -544,11 +558,13 @@ export class AiService {
         await callEmbeddings(b.provider, boundedEmb, embeddingsModel, keys[b.provider], "OK");
       }
       const ms = Date.now() - started;
+      await this.emitDelivery(b.provider, "test", "delivered", 1, fingerprint);
       await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
       return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms, fingerprint, embeddings_tested: !!embeddingsModel };
     } catch (e) {
       const ms = Date.now() - started;
       const code = testAuditCode(e);
+      await this.emitDelivery(b.provider, "test", "dlq", 1, fingerprint || b.provider);
       await this.auditTestFailure(b.provider, code, ms, fingerprint);
       throw e;
     }
@@ -908,11 +924,13 @@ export class AiService {
         const bounded = boundedProvider(p, deadline);
         if (!bounded) { lastCode = "timeout budget spent"; break; }
         const reply = await callModel(kind, bounded, model, token, clean, {});
+        await this.emitDelivery(kind, "write", "delivered", reply.attempts, `${scope}:${model}`);
         return { text: reply.text, provider: kind, model };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }
     }
+    await this.emitDelivery(order[0] ?? cfg.provider, "write", "dlq", 1, `${scope}:${lastCode}`);
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 
@@ -987,6 +1005,7 @@ export class AiService {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: reply.attempts })}::jsonb)`);
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
+        await this.emitDelivery(kind, "embeddings", "delivered", reply.attempts, callId);
         return reply.vector;
       } catch (e) {
         lastAttempts = (e as { attempts?: number })?.attempts ?? 1;
@@ -996,6 +1015,7 @@ export class AiService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ portfolio_id: opts.portfolio_id ?? null, can_execute: false, attempts: lastAttempts })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
+    await this.emitDelivery(lastKind, "embeddings", "dlq", lastAttempts, callId);
     throw new ProblemException(502, 'internal_error', { detail: `The embeddings model could not be reached (${lastCode}).` });
   }
 
@@ -1160,6 +1180,7 @@ export class AiService {
         }
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${answerText}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, reply.responseBytes, attemptPrices));
+        await this.emitDelivery(kind, feature, "delivered", reply.attempts, callId);
         return {
           id: callId, text: answerText, trace,
           routing: { order, reason: decision.reason, rule_id: decision.rule_id, provider_used: kind },
@@ -1178,6 +1199,7 @@ export class AiService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, attempts: lastAttempts })}::jsonb)`);
     await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${null}::text, ${null}::text, 'error'::text, ${0}::int, ${lastCode}::text, ${null}::text)`);
     await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean) + imageBytes, 0, attemptPrices.length ? attemptPrices : [this.costPer1k(gov, platform, lastKind, lastModel)]));
+    await this.emitDelivery(lastKind, feature, "dlq", lastAttempts, callId);
     throw new ProblemException(502, 'internal_error', { detail: `The model could not be reached (${lastCode}).` });
   }
 }

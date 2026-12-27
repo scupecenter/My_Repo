@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'ai_providers') base = await this.aiProvidersRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +588,26 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+
+  /** AI providers usage/delivery (package 25): rows come from the one
+   * ai_provider_report_json door over ai_delivery_log; the emit side is
+   * ai_delivery_log_add (automation_event_outbox) wired in AiService. */
+  private async aiProvidersRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'delivered', label_en: 'Delivered', label_ar: 'تم التسليم', kind: 'number' },
+      { code: 'dlq', label_en: 'Dead letter', label_ar: 'الرسائل الميتة', kind: 'number' },
+    ];
+    const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(
+      Prisma.sql`SELECT ai_provider_report_json() AS r`);
+    const rows = (out[0]?.r.rows ?? []).slice(0, MAX_ROWS).map((r) => ({
+      provider: r.provider ?? '', delivered: r.delivered ?? 0, dlq: r.dlq ?? 0,
+      state: Number(r.dlq ?? 0) > 0 ? 'dlq' : 'delivered',
+    }));
+    return this.finish(def, p, by, columns, rows, false);
   }
 
   /**
