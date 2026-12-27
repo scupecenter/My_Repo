@@ -51,12 +51,16 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
   posts the native file (XER / P6 XML / Project XML) to the configured provider API
   when one is set, otherwise returns it for file download; retry with backoff,
   dead-letter run state and an idempotency key on every attempt.
-- Native files: `POST .../schedule/import-file` parses Primavera P6 XER, P6 XML and
-  Microsoft Project XML, and reads the MPP OLE2 container (embedded Project XML).
-  A binary MPP14 record stream without embedded XML, and binary MPP writing, have no
-  published layout and are refused/named, never guessed; Project XML is the native
-  MS Project exchange file. Custom `field_map` and `conflict_policy`
-  (manual/external_wins/local_wins) apply on every inbound path.
+- Native files: `POST .../schedule/import-file` parses Primavera P6 XER, P6 XML,
+  Microsoft Project XML and binary MPP14 (Project 2010+ record tables under
+  `   114/TBkndTask` + `TBkndCons`, offsets from the file's own Props field map;
+  MPP12 and older are refused by name). Binary MPP14 export patches an
+  admin-supplied template (`config.mpp_template_base64`, a near-empty .mpp saved
+  by the admin's licensed Microsoft Project, entered on the Settings screen):
+  unknown streams are preserved byte-for-byte, task/relation records are cloned
+  from the template prototypes; without a template MPP export is refused by
+  name and XML is never labelled as MPP. Custom `field_map` and
+  `conflict_policy` (manual/external_wins/local_wins) apply on every inbound path.
 - Delete: `DELETE .../schedule/links/{id}` removes one link; `DELETE
   .../schedule` disables the kind, clears the sealed secret/config and removes every
   link and run row. Links carry real FKs (`task_id`/`site_id`, ON DELETE CASCADE).

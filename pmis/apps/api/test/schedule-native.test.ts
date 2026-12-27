@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   applyFieldMap, conflictDecision, exportScheduleFile, parseProviderPage, parseScheduleFile,
-  readCfbStreams, scheduleDedupeKey, scheduleListPath, verifyScheduleWebhook,
+  readCfbStreams, writeCfb, scheduleDedupeKey, scheduleListPath, verifyScheduleWebhook,
   type ScheduleTask,
 } from '../src/integrations/schedule-native';
 
@@ -41,40 +41,77 @@ describe('schedule native formats (9622)', () => {
     expect(() => parseScheduleFile(Buffer.from('ERMHDR'), 'ms_project', 'xer')).toThrow(/Primavera P6/);
     expect(() => parseScheduleFile(Buffer.from('<!DOCTYPE x [<!ENTITY e "x">]><Project><Tasks/></Project>'),
       'ms_project', 'xml')).toThrow(/DOCTYPE/);
-    expect(() => exportScheduleFile(tasks, 'ms_project', 'mpp', 'SHAM_MSP')).toThrow(/Project XML/);
+    expect(() => exportScheduleFile(tasks, 'ms_project', 'mpp', 'SHAM_MSP')).toThrow(/template/);
     expect(() => parseScheduleFile(Buffer.from('junk'), 'ms_project', 'mpp')).toThrow(/OLE2/);
   });
 
-  it('parses the MPP compound-file container and an embedded Project XML stream', () => {
-    const xml = Buffer.from(exportScheduleFile(
-      [{ external_id: '11', wbs: 'W1', name: 'Design', planned_start: '2026-01-05', planned_finish: '2026-01-20', predecessors: [] }],
-      'ms_project', 'xml', 'SHAM_MSP').content);
-    const sec = 512;
-    const buf = Buffer.alloc(512 + sec * 4);
-    Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(buf, 0);
-    buf.writeUInt16LE(9, 30); buf.writeUInt16LE(6, 32);
-    buf.writeUInt32LE(1, 48); buf.writeUInt32LE(0, 56);
-    buf.writeUInt32LE(0xfffffffe, 60); buf.writeUInt32LE(0xfffffffe, 68);
-    for (let i = 0; i < 109; i += 1) buf.writeUInt32LE(0xffffffff, 76 + i * 4);
-    buf.writeUInt32LE(0, 76);
-    [0xfffffffd, 0xfffffffe, 3, 0xfffffffe].forEach((v, i) => buf.writeUInt32LE(v, 512 + i * 4));
-    for (let i = 4; i < 128; i += 1) buf.writeUInt32LE(0xffffffff, 512 + i * 4);
-    const dir = 512 + sec;
-    const entry = (off: number, name: string, type: number, start: number, size: number) => {
-      const n = Buffer.from(name, 'utf16le');
-      n.copy(buf, dir + off);
-      buf.writeUInt16LE(n.length + 2, dir + off + 64);
-      buf[dir + off + 66] = type;
-      buf.writeUInt32LE(start, dir + off + 116);
-      buf.writeBigUInt64LE(BigInt(size), dir + off + 120);
+
+  it('MPP14 binary round-trips through a Project template (no XML labelled as MPP)', () => {
+    // Synthetic MPP14 template with the native layout: Props field map
+    // (start 35 @64, finish 36 @68, outline 85 @40), TBkndTask prototype
+    // records, TBkndCons, Props14 and CompObj naming MSProject.MPP14.
+    const fieldMap = Buffer.alloc(28 * 3);
+    [[35, 64], [36, 68], [85, 40]].forEach(([id, off], i) => {
+      fieldMap.writeUInt16LE(off, i * 28 + 4);
+      fieldMap.writeUInt32LE(0x0b400000 + id, i * 28 + 12);
+    });
+    const propsEntry = (key: number, data: Buffer): Buffer => {
+      const head = Buffer.alloc(12);
+      head.writeUInt32LE(data.length, 0); head.writeUInt32LE(key, 4);
+      return Buffer.concat([head, data, ...(data.length % 2 ? [Buffer.alloc(1)] : [])]);
     };
-    entry(0, 'Root Entry', 5, 0xfffffffe, 0);
-    entry(128, 'ProjectXml', 2, 2, xml.length);
-    xml.copy(buf, 512 + sec * 2);
-    expect(readCfbStreams(buf).map((s) => s.name)).toEqual(['ProjectXml']);
-    const parsed = parseScheduleFile(buf, 'ms_project', 'mpp');
+    const count = (n: number): Buffer => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+    const propsBody = Buffer.concat([
+      propsEntry(131092, fieldMap), propsEntry(16777217, count(2)),
+      propsEntry(16777221, count(0)), propsEntry(16777220, count(0)), propsEntry(65537, count(0)),
+    ]);
+    const props = Buffer.concat([Buffer.alloc(16), propsBody]);
+    props.writeUInt32LE(props.length - 4, 0); props.writeUInt32LE(props.length - 4, 4);
+    const fixed = (records: Buffer[], itemSize: number): { meta: Buffer; data: Buffer } => {
+      const data = Buffer.concat(records);
+      const meta = Buffer.alloc(16 + records.length * itemSize);
+      meta.writeUInt32LE(0xfadfadba, 0); meta.writeUInt32LE(4, 4);
+      meta.writeUInt32LE(records.length, 8); meta.writeUInt32LE(data.length, 12);
+      let off = 0;
+      records.forEach((r, i) => { meta.writeUInt32LE(off, 16 + i * itemSize + 4); off += r.length; });
+      return { meta, data };
+    };
+    const summary = Buffer.alloc(206); summary.writeUInt32LE(0, 0);
+    const proto = Buffer.alloc(206); proto.writeUInt32LE(1, 0); proto.writeUInt32LE(1, 4);
+    const taskFixed = fixed([summary, proto], 47);
+    const varMeta = Buffer.alloc(24); varMeta.writeUInt32LE(0xfadfadba, 0);
+    const streams = new Map<string, Buffer>([
+      ['\x01CompObj', Buffer.from('Microsoft Project 16.0\0MSProject.MPP14\0', 'latin1')],
+      ['Props14', Buffer.alloc(492)],
+      ['   114/Props', props],
+      ['   114/TBkndTask/FixedMeta', taskFixed.meta],
+      ['   114/TBkndTask/FixedData', taskFixed.data],
+      ['   114/TBkndTask/VarMeta', varMeta],
+      ['   114/TBkndTask/Var2Data', Buffer.alloc(0)],
+      ['   114/TBkndCons/FixedMeta', fixed([], 10).meta],
+      ['   114/TBkndCons/FixedData', Buffer.alloc(0)],
+      ['   114/TBkndCons/VarMeta', varMeta],
+      ['   114/TBkndCons/Var2Data', Buffer.alloc(0)],
+      ['   214/Props', Buffer.alloc(16)],
+    ]);
+    const template = writeCfb(streams);
+    const msp: ScheduleTask[] = [
+      { external_id: '11', wbs: '1', name: 'Design', planned_start: '2026-01-05', planned_finish: '2026-01-20', predecessors: [] },
+      { external_id: '12', wbs: '1.1', name: 'Build', planned_start: '2026-01-21', planned_finish: '2026-02-10', predecessors: ['11'] },
+    ];
+    const file = exportScheduleFile(msp, 'ms_project', 'mpp', 'SHAM_MSP', template);
+    expect(file.filename).toBe('SHAM_MSP.mpp');
+    const bytes = Buffer.from(file.content_base64!, 'base64');
+    expect(bytes.subarray(0, 8)).toEqual(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+    expect(bytes.includes(Buffer.from('<Project'))).toBe(false);
+    const parsed = parseScheduleFile(bytes, 'ms_project', 'mpp');
     expect(parsed.format).toBe('mpp');
-    expect(parsed.tasks[0]?.external_id).toBe('11');
+    expect(parsed.tasks).toEqual(msp);
+    // Without the admin template, MPP export refuses by name.
+    expect(() => exportScheduleFile(msp, 'ms_project', 'mpp', 'SHAM_MSP')).toThrow(/template/);
+    // An MPP12 container is refused by name, never guessed.
+    const old = writeCfb(new Map([['\x01CompObj', Buffer.from('MSProject.MPP12\0', 'latin1')]]));
+    expect(() => parseScheduleFile(old, 'ms_project', 'mpp')).toThrow(/MPP12/);
   });
 
   it('custom field map lands mapped values and refuses a missing required source', () => {
