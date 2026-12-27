@@ -3139,6 +3139,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/pbx/calls/{id}/hangup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hang up a live native SIP call (BYE, reason, audited)
+         */
+        post: operations["pbxHangupCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/pbx/extensions": {
         parameters: {
             query?: never;
@@ -3244,7 +3263,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Pull PBX extensions, recordings and CDR (reason, audited)
+         * Sync PBX extensions, recordings and CDR (native SIP refresh or provider pull, reason, audited)
          */
         post: operations["pbxSync"];
         delete?: never;
@@ -92271,6 +92290,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxHangupCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     pbxListExtensions: {

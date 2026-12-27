@@ -18782,7 +18782,7 @@
     "push_path": "Push path",
     "kind_google_meet": "Video meetings",
     "kind_pbx": "PBX telephony",
-    "desc_pbx": "Click-to-call and inbound call events through your PBX. Enter the provider, API base URL, extension and routing, seal the API token and webhook secret, test, then activate.",
+    "desc_pbx": "Native SIP telephony through your PBX: REGISTER/OPTIONS/INVITE/ACK/BYE/CANCEL with digest auth and an inbound listener, or the provider HTTP API with click-to-call and signed inbound webhooks. Enter the provider, SIP domain/registrar, username, extension and routing (or the API base URL and paths), seal the SIP password (or the API token and webhook secret), test, then activate.",
     "pbx_provider": "PBX provider",
     "pbx_originate_path": "Originate path",
     "pbx_extension": "Default extension",
