@@ -32,3 +32,20 @@ describe('payment disputes (package 41)', () => {
     expect(() => disputeRequest('generic', 'accept', 'x', '')).toThrow();
   });
 });
+
+import { PAYMENT_PACKAGE, PAYMENT_NATIVE_PATHS, paymentConfigFingerprint, paymentDeliveryStatus } from "../src/settings/payment-package";
+describe("payment package audit completion", () => {
+  it("OFF, one outbox, native stripe/paypal paths", () => {
+    expect(PAYMENT_PACKAGE.defaultEnabled).toBe(false);
+    expect(PAYMENT_PACKAGE.outbox).toBe("automation_event_outbox");
+    expect(PAYMENT_NATIVE_PATHS.stripe.checkout).toBe("/v1/checkout/sessions");
+    expect(PAYMENT_NATIVE_PATHS.paypal.checkout).toBe("/v2/checkout/orders");
+  });
+  it("fingerprint binds config+secret and DLQ status", () => {
+    const a = paymentConfigFingerprint({ provider: "stripe", secret: "s1" });
+    expect(a).not.toBe(paymentConfigFingerprint({ provider: "stripe", secret: "s2" }));
+    expect(a).not.toContain("s1");
+    expect(paymentDeliveryStatus(429, 1)).toBe("pending");
+    expect(paymentDeliveryStatus(402, 1)).toBe("dead");
+  });
+});
