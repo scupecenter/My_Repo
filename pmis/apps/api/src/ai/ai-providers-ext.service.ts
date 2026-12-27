@@ -5,7 +5,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { parse } from "../common/zod";
 import { DbCallService } from "../db/db-call.service";
 import { z } from "zod";
-import { AI_PROVIDER_CATALOG, aiApplyMapping, aiConflictDecision, aiDedupeKey } from "./ai-provider-catalog";
+import { AI_PROVIDER_CATALOG, aiApplyMapping, aiConflictDecision } from "./ai-provider-catalog";
 
 const linkSchema = z.object({
   provider: z.string().trim().min(1).max(60),
@@ -17,7 +17,7 @@ const linkSchema = z.object({
 }).strict();
 
 /** AI provider surfaces (25): catalogue, Report Center rows, Connect Mobile summary,
- * inbound link apply (custom mapping + conflict, FK to sites), delivery log/DLQ. */
+ * inbound link apply (custom mapping + conflict, FK to sites). Delivery log/DLQ emit lives in AiService.emitDelivery. */
 @Injectable()
 export class AiProvidersExtService {
   constructor(private readonly dbCall: DbCallService, private readonly access: AccessService) {}
@@ -42,10 +42,5 @@ export class AiProvidersExtService {
     if (decision === "keep") return { decision, applied: false };
     return this.one(auth, Prisma.sql`SELECT ai_inbound_link_apply(${b.provider}::text, ${b.external_id}::text,
       ${b.site_id}::uuid, ${JSON.stringify(mapped)}::jsonb, ${decision}::text) AS r`);
-  }
-  async recordDelivery(auth: AuthContext, provider: string, operation: string, status: "delivered" | "dlq",
-    attempts: number, httpStatus: number | null, subject: string) {
-    return this.one(auth, Prisma.sql`SELECT ai_delivery_log_add(${provider}::text, ${operation}::text,
-      ${status}::text, ${attempts}::int, ${httpStatus}::int, ${aiDedupeKey(provider, operation, subject)}::text) AS r`);
   }
 }

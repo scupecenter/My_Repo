@@ -755,19 +755,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.encKeys()[0]!;
   }
 
-  /** Decrypt a stored integration secret through the active key, then the read-only fallbacks. */
-  private decryptStored(kind: ExtKind, enc: string): string {
-    let lastError: unknown = null;
-    for (const key of this.encKeys()) {
-      try {
-        return decryptSecret(key, `ext:${kind}`, enc).toString('utf8');
-      } catch (e) {
-        lastError = e;
-      }
-    }
-    throw lastError instanceof Error ? lastError : new Error('unreadable integration secret');
-  }
-
   private door(sql: Prisma.Sql): Promise<Json> {
     // Public endpoints run without a request transaction, so the door
     // runs in its own transaction there (see platform/db-door).
@@ -2455,24 +2442,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
     }
     return { s, webhookUrl, botToken };
-  }
-
-  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
-  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
-    try {
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
-      return res.ok ? null : `provider answered ${res.status}`;
-    } catch {
-      return 'provider request failed';
-    }
   }
 
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {

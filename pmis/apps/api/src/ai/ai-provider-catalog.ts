@@ -41,13 +41,3 @@ export function aiConflictDecision(policy: "manual" | "provider_wins" | "local_w
 export function aiDedupeKey(provider: string, operation: string, subject: string): string {
   return `ai:${provider}:${operation}:${createHash("sha256").update(subject).digest("hex").slice(0, 32)}`;
 }
-/** Follow a provider cursor/page-token to the end; no fixed page cap. */
-export async function aiNextPage<T>(fetchPage: (cursor: string | null) => Promise<{ items: T[]; next: string | null }>): Promise<T[]> {
-  const all: T[] = []; const seen = new Set<string>(); let cursor: string | null = null;
-  for (;;) {
-    const page = await fetchPage(cursor);
-    all.push(...page.items);
-    if (!page.next || seen.has(page.next)) return all;
-    seen.add(page.next); cursor = page.next;
-  }
-}

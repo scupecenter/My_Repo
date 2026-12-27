@@ -616,18 +616,6 @@ export class AiService {
   }
 
   /**
-   * The hard daily cost cap (99987), checked before a model call starts against the durable
-   * ai_calls cost ledger (never an in-process counter): spend + this call's estimate (request
-   * bytes + the response allowance) may not pass limits.max_cost_per_day. An external call with
-   * a cap set but no price configured is refused, because the cap could not be enforced.
-   * Returns the estimate, or 0 while no cap is configured.
-   */
-  private async hardCostGate(platform: AiPlatformSettings, gov: AiGovernance, kind: AiProviderKind, model: string,
-    requestBytes: number, responseAllowanceBytes: number): Promise<number> {
-    return this.hardCostGateAll(platform, gov, [{ kind, model }], requestBytes, responseAllowanceBytes);
-  }
-
-  /**
    * The same hard cap over every provider a call may actually reach, fallback included: an
    * external fallback with a cap set but no price is refused before the first attempt (never
    * discovered after the local attempt fails), and the estimate prices the worst case --
