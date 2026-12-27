@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Backup is ON by default and AUTO (update) never turns it off silently
-# (architectural audit item 9, 2026-12-21). Extracts the marked decision
-# block from install-ubuntu.sh and exercises it: default on, AUTO on,
-# explicit off recorded and warned, previous explicit off kept, and an
-# explicit choice always wins over an already-configured backup.
+# Backup is OFF by default (package 28, 999950): only an explicit on, a
+# recorded on, or an already-configured backup turns it on; an update never
+# disables a working backup. Extracts the marked decision block.
 set -euo pipefail
 cd "$(dirname "$0")"
 block=$(sed -n '/# BEGIN backup-default/,/# END backup-default/p' install-ubuntu.sh)
@@ -34,8 +32,8 @@ run_case() {
   echo "ok $name (files=$7 db=$8)"
   rm -rf "$tmp"
 }
-run_case "interactive default" 0 "" "" 0 0 1 1
-run_case "AUTO update default (was silently off)" 1 "" "" 0 0 1 1
+run_case "interactive default off" 0 "" "" 0 0 0 0
+run_case "AUTO update default off" 1 "" "" 0 0 0 0
 run_case "AUTO keeps configured backup" 1 "" "" 1 1 1 1
 run_case "explicit off is honoured and recorded" 1 off off 0 0 0 0 "" "BACKUP_FILES=off"
 run_case "explicit off beats configured backup" 1 off off 1 1 0 0 "" "BACKUP_DB=off"

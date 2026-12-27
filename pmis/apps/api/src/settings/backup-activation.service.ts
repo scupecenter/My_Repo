@@ -1,8 +1,11 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { spawn } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
+import { request as httpsRequest } from 'node:https';
+import { isIP } from 'node:net';
 import { createHash, createSign, randomUUID } from 'node:crypto';
-import { createReadStream, promises as fs } from 'node:fs';
+import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { Prisma } from '../generated/prisma/client';
@@ -24,6 +27,15 @@ const saveSchema = z.object({
   retention_copies: z.number().int().min(1).max(365).default(14),
   ...s3ConnectionFields,
   secret_key: z.string().max(10000).optional(),
+  // Connector contract (999950): field mapping (local -> provider, custom_*
+  // first-class) and the conflict policy for inbound destination objects.
+  backup_field_mapping: z.record(
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/)
+      .refine((v) => !['__proto__', 'constructor', 'prototype'].includes(v)),
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/)
+      .refine((v) => !['__proto__', 'constructor', 'prototype'].includes(v)),
+  ).refine((m) => Object.keys(m).length <= 100).optional(),
+  backup_conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
 }).strict();
 const testSchema = saveSchema.omit({ enabled: true, reason: true });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
@@ -124,12 +136,16 @@ interface ActivationJson {
   /** Read-only CREATEDB probe, merged in by get()/put(): whether a restore drill can run at all,
    * visible on the settings screen before any archive is uploaded. Never stored. */
   restore_drill_available: boolean; restore_drill_detail: string;
+  backup_field_mapping?: Record<string, string>;
+  backup_conflict_policy?: 'manual' | 'external_wins' | 'local_wins';
+  test_proof?: { fingerprint: string; expires_at: string; tested_at: string } | null;
 }
 interface RuntimeJson extends Omit<ActivationJson, 'has_secret' | 'version' | 'updated_at' | 'updated_by' | 'restore_drill_available' | 'restore_drill_detail'> { secret_enc: string }
 
 function run(cmd: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs = 30 * 60_000): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { env: { ...process.env, ...env } });
+    // Zero env inheritance: only a fixed PATH plus the explicit pg parts.
+    const child = spawn(cmd, args, { env: { PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', ...env } });
     let out = ''; let err = '';
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
     child.stdout.on('data', (d: Buffer) => { out = (out + d.toString()).slice(-200_000); });
@@ -186,20 +202,88 @@ export function driveJwt(email: string, privateKeyPem: string, nowSec = Math.flo
   const sig = createSign('RSA-SHA256').update(unsigned).sign(privateKeyPem, 'base64url');
   return `${unsigned}.${sig}`;
 }
+/** Pinned-HTTPS Drive transport: allowlisted Google hosts only, DNS resolved
+ * once, private/reserved addresses refused, connection made to the pinned IP
+ * with SNI + Host for the original name, redirects never followed. No bare
+ * fetch ever reaches Drive. */
+const DRIVE_HOSTS = new Set(['oauth2.googleapis.com', 'www.googleapis.com', 'upload.googleapis.com']);
+function isPrivateIp(ip: string): boolean {
+  if (ip.includes(':')) {
+    const v = ip.toLowerCase();
+    return v === '::1' || v.startsWith('fe80:') || v.startsWith('fc') || v.startsWith('fd')
+      || v.startsWith('::ffff:127.') || v.startsWith('::ffff:10.') || v.startsWith('::ffff:192.168.');
+  }
+  const [a, b] = ip.split('.').map(Number);
+  return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31)
+    || (a === 192 && b === 168) || (a === 169 && b === 254) || a >= 224;
+}
+export interface PinnedResponse {
+  ok: boolean; status: number;
+  headers: { get(name: string): string | null };
+  json(): Promise<unknown>; text(): Promise<string>;
+}
+export async function pinnedDriveFetch(
+  urlText: string,
+  init: { method?: string; headers?: Record<string, string>;
+          body?: string | URLSearchParams | NodeJS.ReadableStream;
+          sinkPath?: string } = {},
+): Promise<PinnedResponse> {
+  const url = new URL(urlText);
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:' || !(DRIVE_HOSTS.has(host) || host.endsWith('.googleapis.com'))) {
+    throw new Error(`Drive URL refused: ${host}`);
+  }
+  const addrs = await lookup(host, { all: true, verbatim: true });
+  const pinned = addrs.find((a) => !isPrivateIp(a.address));
+  if (!pinned || addrs.some((a) => isPrivateIp(a.address))) {
+    throw new Error(`Drive host ${host} resolved to a non-public address.`);
+  }
+  const bodyText = typeof init.body === 'string' ? init.body
+    : init.body instanceof URLSearchParams ? init.body.toString() : null;
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest({
+      host: pinned.address, family: pinned.family, port: 443,
+      servername: host, method: init.method ?? 'GET',
+      path: `${url.pathname}${url.search}`,
+      headers: { host, ...(init.headers ?? {}) },
+      timeout: 120_000,
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      const sink = init.sinkPath ? createWriteStream(init.sinkPath, { mode: 0o600 }) : null;
+      if (sink) res.pipe(sink); else res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({
+          ok: (res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300,
+          status: res.statusCode ?? 0,
+          headers: { get: (n: string) => {
+            const v = res.headers[n.toLowerCase()];
+            return Array.isArray(v) ? v[0] ?? null : v ?? null;
+          } },
+          json: async () => JSON.parse(text) as unknown,
+          text: async () => text,
+        });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('Drive request timed out.')));
+    req.on('error', reject);
+    if (bodyText !== null) req.end(bodyText);
+    else if (init.body) (init.body as NodeJS.ReadableStream).pipe(req);
+    else req.end();
+  });
+}
 async function driveToken(email: string, privateKeyPem: string): Promise<string> {
-  const r = await fetch('https://oauth2.googleapis.com/token', {
+  const r = await pinnedDriveFetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: driveJwt(email, privateKeyPem) }),
-    signal: AbortSignal.timeout(30_000),
   });
   const j = await r.json().catch(() => ({})) as { access_token?: string; error_description?: string };
   if (!r.ok || !j.access_token) throw new Error(`Drive sign-in failed: ${j.error_description ?? r.status}`);
   return j.access_token;
 }
-async function driveApi(token: string, path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`https://www.googleapis.com${path}`, {
+async function driveApi(token: string, path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<PinnedResponse> {
+  return pinnedDriveFetch(`https://www.googleapis.com${path}`, {
     ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
-    signal: AbortSignal.timeout(120_000),
   });
 }
 /** Real Drive round trip: folder readable, probe file created in it, read back, deleted. */
@@ -221,6 +305,42 @@ async function testDriveConnection(folderId: string, email: string, privateKeyPe
     await driveApi(token, `/drive/v3/files/${encodeURIComponent(uj.id)}`, { method: 'DELETE' }).catch(() => undefined);
     return { ok: true, detail: 'Connected: the Drive folder answered a write and delete round trip with the sealed service-account key, and pg_dump is available.' };
   } catch (e) { return { ok: false, detail: `Drive connection failed: ${(e as Error).message}` }; }
+}
+
+/** Configuration fingerprint: SHA-256 over the canonical config plus a hash
+ * of the sealed secret. Any edit changes it, invalidating the test proof. */
+export function backupConfigFingerprint(
+  cfg: { destination: string; schedule_hour: number; retention_copies: number;
+         endpoint: string; bucket: string; region: string; access_key: string;
+         backup_field_mapping?: Record<string, string>;
+         backup_conflict_policy?: string },
+  secret: string,
+): string {
+  const canonical = JSON.stringify({
+    destination: cfg.destination, schedule_hour: cfg.schedule_hour,
+    retention_copies: cfg.retention_copies, endpoint: cfg.endpoint,
+    bucket: cfg.bucket, region: cfg.region, access_key: cfg.access_key,
+    field_mapping: cfg.backup_field_mapping ?? {},
+    conflict_policy: cfg.backup_conflict_policy ?? 'manual',
+  });
+  const secretHash = createHash('sha256').update(secret).digest('hex');
+  return createHash('sha256')
+    .update(['backup-config-fingerprint-v1', canonical, secretHash].join('\n'))
+    .digest('hex');
+}
+
+/** Reverse field mapping for inbound destination objects (provider -> local). */
+export function backupReverseMapping(
+  mapping: Record<string, string> | undefined,
+  providerFields: Record<string, unknown>,
+): Record<string, unknown> {
+  const out = new Map<string, unknown>();
+  for (const [local, provider] of Object.entries(mapping ?? {})) {
+    if (['__proto__', 'constructor', 'prototype'].includes(local)
+      || ['__proto__', 'constructor', 'prototype'].includes(provider)) continue;
+    if (providerFields[provider] !== undefined) out.set(local, providerFields[provider]);
+  }
+  return Object.fromEntries(out);
 }
 
 /**
@@ -256,6 +376,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // The daily backup and the scheduled archiving share this one scheduler; each is
     // isolated, so a failure in one never stops the other.
     await this.tickBackup();
+    await this.tickWeeklyRestoreTest();
     await this.tickArchiving();
   }
 
@@ -268,6 +389,82 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       if (!backupDue({ enabled: cfg.enabled, scheduleHour: cfg.schedule_hour, lastRun: cfg.last_run, now: new Date() })) return;
       await this.executeBackup('scheduled daily backup', true);
     } catch (e) { this.log.warn(`scheduled backup check failed: ${(e as Error).message}`); }
+  }
+
+  /**
+   * Weekly automatic restore test (package 28, with #841): when activation is
+   * on and the last restore record is at least 7 days old, download the newest
+   * backup object from the destination and drill-restore it into a scratch
+   * database. One at a time (the restoring claim); failure is recorded as
+   * last_restore, never silent. The #841 systemd timers cover the infra
+   * restic/pgBackRest copies; this covers the Settings destination, so the
+   * two schedulers never test the same copy.
+   */
+  private async tickWeeklyRestoreTest(): Promise<void> {
+    try {
+      if (this.restoring || this.running) return;
+      const cfg = await this.runtime();
+      if (!cfg.enabled) return;
+      const lastAt = typeof cfg.last_restore?.at === 'string'
+        ? new Date(cfg.last_restore.at).getTime() : 0;
+      if (Date.now() - lastAt < 7 * 24 * 3600_000) return;
+      const tmp = join(tmpdir(), `sham-restore-${randomUUID()}.dump`);
+      try {
+        if (cfg.destination === 'local') {
+          const files = (await fs.readdir(this.localDir()).catch(() => [] as string[]))
+            .filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
+          const newest = files[files.length - 1];
+          if (!newest) return;
+          await fs.copyFile(join(this.localDir(), newest), tmp);
+        } else if (cfg.destination === 's3') {
+          const client = this.s3(cfg, this.secretOf(cfg));
+          try {
+            const keys: string[] = [];
+            let token: string | undefined;
+            do {
+              const listed = await client.send(new ListObjectsV2Command({
+                Bucket: cfg.bucket, Prefix: 'backups/', ContinuationToken: token,
+              }));
+              for (const o of listed.Contents ?? []) if (o.Key) keys.push(o.Key);
+              token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+            } while (token);
+            const newest = keys.sort()[keys.length - 1];
+            if (!newest) return;
+            const got = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: newest }));
+            if (!got.Body) return;
+            await new Promise<void>((resolve, reject) => {
+              const out = createWriteStream(tmp, { mode: 0o600 });
+              (got.Body as NodeJS.ReadableStream).pipe(out);
+              out.on('finish', resolve); out.on('error', reject);
+            });
+          } finally { client.destroy(); }
+        } else {
+          const token = await driveToken(cfg.access_key, this.secretOf(cfg));
+          const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
+          const listed = await driveApi(token,
+            `/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=1000&orderBy=name desc`);
+          const lj = (await listed.json().catch(() => ({}))) as {
+            files?: { id: string; name: string }[] };
+          const newest = (lj.files ?? []).find((f) => f.name.endsWith('.dump'));
+          if (!newest) return;
+          const dl = await pinnedDriveFetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(newest.id)}?alt=media`,
+            { headers: { authorization: `Bearer ${token}` }, sinkPath: tmp });
+          if (!dl.ok) throw new Error(`Drive download failed (HTTP ${dl.status}).`);
+        }
+        const size = (await fs.stat(tmp)).size;
+        if (size === 0) return;
+        this.restoring = true;
+        try {
+          await this.restoreRunInner({ path: tmp, size },
+            { reason: 'weekly automatic restore test', confirm: 'RESTORE' }, true);
+        } finally { this.restoring = false; }
+      } finally {
+        await fs.rm(tmp, { force: true }).catch(() => undefined);
+      }
+    } catch (e) {
+      this.log.warn(`weekly restore test failed: ${(e as Error).message}`);
+    }
   }
 
   /**
@@ -370,6 +567,21 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(testSchema, raw);
     const { cfg, secret } = await this.candidate(b);
+    const fingerprint = backupConfigFingerprint({
+      ...cfg,
+      backup_field_mapping: b.backup_field_mapping ?? cfg.backup_field_mapping,
+      backup_conflict_policy: b.backup_conflict_policy ?? cfg.backup_conflict_policy,
+    }, secret);
+    const proven = async <T extends { ok: boolean; detail: string }>(r: T) => {
+      if (r.ok) {
+        const expires = new Date(Date.now() + 10 * 60_000).toISOString();
+        await this.door.queryRows(Prisma.sql`
+          SELECT backup_connector_proof_save(${fingerprint}::text, ${expires}::timestamptz) AS j`)
+          .catch(() => undefined);
+        return { ...r, fingerprint, proof_expires_at: expires };
+      }
+      return { ...r, fingerprint };
+    };
     const scratch_database = await this.scratchCapability();
     const tool = await run('pg_dump', ['--version'], {}, 15_000).catch((e: Error) => ({ code: 1, out: '', err: e.message }));
     if (tool.code !== 0) return { ok: false, detail: 'pg_dump is not available on the server, so a backup cannot run.', scratch_database };
@@ -377,14 +589,14 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       if (!cfg.endpoint || !cfg.access_key || !secret) {
         throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to test.' }]);
       }
-      const r = await testDriveConnection(cfg.endpoint, cfg.access_key, secret);
+      const r = await proven(await testDriveConnection(cfg.endpoint, cfg.access_key, secret));
       return { ...r, scratch_database };
     }
     if (cfg.destination === 's3') {
       if (!cfg.endpoint || !cfg.bucket || !cfg.access_key || !secret) {
         throw problems.validation([{ path: '/', code: 'required', message: 'Endpoint, bucket, access key and secret key are all needed to test.' }]);
       }
-      const r = await testS3Connection({ endpoint: cfg.endpoint, bucket: cfg.bucket, region: cfg.region, accessKey: cfg.access_key, secretKey: secret });
+      const r = await proven(await testS3Connection({ endpoint: cfg.endpoint, bucket: cfg.bucket, region: cfg.region, accessKey: cfg.access_key, secretKey: secret }));
       return { ...r, scratch_database };
     }
     const dir = this.localDir();
@@ -394,9 +606,10 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       await fs.writeFile(probe, 'backup-activation-probe', { mode: 0o600 });
       const back = await fs.readFile(probe, 'utf8');
       await fs.rm(probe, { force: true });
-      return back === 'backup-activation-probe'
-        ? { ok: true, detail: 'Connected: the local backup folder answered a write, read and delete round trip, and pg_dump is available.', scratch_database }
-        : { ok: false, detail: 'The probe file did not read back as written.', scratch_database };
+      const r = await proven(back === 'backup-activation-probe'
+        ? { ok: true, detail: 'Connected: the local backup folder answered a write, read and delete round trip, and pg_dump is available.' }
+        : { ok: false, detail: 'The probe file did not read back as written.' });
+      return { ...r, scratch_database };
     } catch (e) { return { ok: false, detail: `Local backup folder failed: ${(e as Error).message}`, scratch_database }; }
   }
 
@@ -424,7 +637,12 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       SELECT admin_save_backup_activation(${b.enabled}::boolean, ${b.destination}::text, ${b.schedule_hour}::int,
         ${b.retention_copies}::int, ${b.endpoint}::text, ${b.bucket}::text, ${b.region}::text,
         ${b.access_key}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    return this.withDrillCapability(rows[0]!.j);
+    const mapped = await this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>(Prisma.sql`
+      SELECT backup_connector_config_save(${JSON.stringify({
+        field_mapping: b.backup_field_mapping ?? {},
+        conflict_policy: b.backup_conflict_policy ?? 'manual',
+      })}::jsonb, ${b.reason}::text) AS j`).catch(() => rows);
+    return this.withDrillCapability(mapped[0]!.j);
   }
 
   private async touch(kind: 'last_run' | 'last_restore', result: Record<string, unknown>): Promise<void> {
@@ -468,10 +686,10 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         });
         const uploadUrl = session.headers.get('location');
         if (!session.ok || !uploadUrl) throw new Error(`Drive refused the backup upload session (HTTP ${session.status}).`);
-        const up = await fetch(uploadUrl, {
+        const up = await pinnedDriveFetch(uploadUrl, {
           method: 'PUT', headers: { 'content-length': String(size) },
-          body: createReadStream(tmp) as never, duplex: 'half', signal: AbortSignal.timeout(30 * 60_000),
-        } as RequestInit);
+          body: createReadStream(tmp),
+        });
         const uj = (await up.json().catch(() => ({}))) as { id?: string; size?: string };
         if (!up.ok || !uj.id) throw new Error(`Drive backup upload failed (HTTP ${up.status}).`);
         if (uj.size !== undefined && Number(uj.size) !== size) throw new Error('Drive stored a different size than the dump that was sent.');
@@ -594,11 +812,11 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async restoreRunInner(file: RestoreUpload | undefined, raw: unknown) {
+  private async restoreRunInner(file: RestoreUpload | undefined, raw: unknown, system = false) {
     let b: { reason: string; confirm: 'RESTORE' };
     let tmp: string;
     try {
-      await this.access.requireAdmin('admin.settings', 'edit');
+      if (!system) await this.access.requireAdmin('admin.settings', 'edit');
       b = parse(z.object({ reason: z.string().trim().min(3).max(1000), confirm: z.literal('RESTORE') }).strict(), raw);
       tmp = this.archivePath(file);
     } catch (e) {
@@ -673,6 +891,111 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       this.restoring = false;
       if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
     }
+  }
+
+  /** Paged inbound mirror read (limit/offset, total; no 100-row ceiling). */
+  async listObjects(limit: number, offset: number) {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT backup_connector_objects_json(${limit}::int, ${offset}::int) AS j`);
+    return rows[0]!.j;
+  }
+
+  /**
+   * Inbound sync: walk every page of the destination listing (Drive
+   * pageToken, S3 continuation token, local directory), apply each backup
+   * object to the local mirror through the field mapping + conflict policy.
+   * No page-count or total-items ceiling.
+   */
+  async syncObjects(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(reasonSchema, raw ?? {});
+    const cfg = await this.runtime();
+    if (!cfg.enabled) throw problems.badRequest('Backup activation is off. Enable it in Settings first.');
+    const mapping = cfg.backup_field_mapping ?? {};
+    const policy = cfg.backup_conflict_policy ?? 'manual';
+    const counts = { pages: 0, seen: 0, created: 0, applied: 0, unchanged: 0, conflict: 0, skipped: 0 };
+    const apply = async (externalId: string, name: string,
+      size: number | null, fields: Record<string, unknown>,
+      updatedAt: string | null) => {
+      counts.seen += 1;
+      const rows = await this.door.queryRows<{ j: { outcome: string } }[]>(Prisma.sql`
+        SELECT backup_connector_object_apply(${JSON.stringify({
+          destination: cfg.destination, external_id: externalId, name,
+          size_bytes: size, checksum: null,
+          provider_fields: backupReverseMapping(mapping, fields),
+          conflict_policy: policy, provider_updated_at: updatedAt,
+        })}::jsonb) AS j`);
+      const outcome = rows[0]!.j.outcome;
+      if (outcome in counts) counts[outcome as keyof typeof counts] += 1;
+    };
+    if (cfg.destination === 'drive') {
+      const token = await driveToken(cfg.access_key, this.secretOf(cfg));
+      let pageToken: string | undefined;
+      const seenTokens = new Set<string>();
+      do {
+        if (pageToken) {
+          if (seenTokens.has(pageToken)) throw problems.badRequest('Drive repeated a pagination token.');
+          seenTokens.add(pageToken);
+        }
+        const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
+        const listed = await driveApi(token,
+          `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,size,modifiedTime)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+        const lj = (await listed.json().catch(() => ({}))) as {
+          files?: { id: string; name: string; size?: string; modifiedTime?: string }[];
+          nextPageToken?: string };
+        if (!listed.ok) throw problems.badRequest(`Drive listing failed (HTTP ${listed.status}).`);
+        counts.pages += 1;
+        for (const f of lj.files ?? []) {
+          await apply(f.id, f.name, f.size ? Number(f.size) : null,
+            { name: f.name, size: f.size ?? null, modifiedTime: f.modifiedTime ?? null },
+            f.modifiedTime ?? null);
+        }
+        pageToken = lj.nextPageToken;
+      } while (pageToken);
+    } else if (cfg.destination === 's3') {
+      const client = this.s3(cfg, this.secretOf(cfg));
+      try {
+        let token: string | undefined;
+        const seenTokens = new Set<string>();
+        do {
+          if (token) {
+            if (seenTokens.has(token)) throw problems.badRequest('S3 repeated a continuation token.');
+            seenTokens.add(token);
+          }
+          const listed = await client.send(new ListObjectsV2Command({
+            Bucket: cfg.bucket, Prefix: 'backups/', ContinuationToken: token,
+          }));
+          counts.pages += 1;
+          for (const o of listed.Contents ?? []) {
+            if (!o.Key) continue;
+            await apply(o.Key, o.Key, o.Size ?? null,
+              { key: o.Key, size: o.Size ?? null, etag: o.ETag ?? null },
+              o.LastModified?.toISOString() ?? null);
+          }
+          token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+        } while (token);
+      } finally { client.destroy(); }
+    } else {
+      counts.pages = 1;
+      const files = (await fs.readdir(this.localDir()).catch(() => [] as string[]))
+        .filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
+      for (const name of files) {
+        const st = await fs.stat(join(this.localDir(), name)).catch(() => null);
+        await apply(name, name, st?.size ?? null,
+          { name, size: st?.size ?? null }, st?.mtime.toISOString() ?? null);
+      }
+    }
+    return { destination: cfg.destination, ...counts, reason: b.reason };
+  }
+
+  /** Complete delete of the connector (config, sealed secret, proof, mirror). */
+  async deleteConnection(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(reasonSchema, raw ?? {});
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT backup_connection_delete(${b.reason}::text) AS j`);
+    return rows[0]!.j;
   }
 
   /** GET /settings/backup/archiving - the unified archiving/retention policies (12430). */

@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'backup') base = await this.backupRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -658,6 +659,28 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /** Backup/Restore/Drive report (package 28): activation + mirror state, no secret. */
+  private async backupRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const r = await this.door.queryRows<{ r: Record<string, unknown> }[]>`SELECT backup_report_json() AS r`;
+    const v = r[0]?.r ?? {};
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'text' },
+    ];
+    const rows: Item[] = [
+      { metric: 'enabled', value: String(v.enabled ?? false) },
+      { metric: 'destination', value: String(v.destination ?? 'local') },
+      { metric: 'schedule_hour', value: String(v.schedule_hour ?? '') },
+      { metric: 'retention_copies', value: String(v.retention_copies ?? '') },
+      { metric: 'has_secret', value: String(v.has_secret ?? false) },
+      { metric: 'objects_total', value: String(v.objects_total ?? 0) },
+      { metric: 'objects_conflict', value: String(v.objects_conflict ?? 0) },
+      { metric: 'last_run', value: v.last_run ? JSON.stringify(v.last_run) : '' },
+      { metric: 'last_restore', value: v.last_restore ? JSON.stringify(v.last_restore) : '' },
+    ];
+    return this.finish(def, p, by, columns, rows, false);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

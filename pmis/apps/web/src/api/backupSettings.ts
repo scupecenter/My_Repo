@@ -94,6 +94,20 @@ export const useRunBackup = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
   });
 };
+export const useSyncBackupObjects = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post("/settings/backup/activation/sync", { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
+  });
+};
+export const useDeleteBackupConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del("/settings/backup/activation", { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
+  });
+};
 const restoreForm = (file: File, fields: Record<string, string>) => {
   const fd = new FormData(); fd.append("file", file);
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);

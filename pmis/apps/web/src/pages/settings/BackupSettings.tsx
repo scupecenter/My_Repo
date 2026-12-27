@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
+import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSyncBackupObjects, useDeleteBackupConnection, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
 import { ApiError } from '@/api/client';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
@@ -248,6 +248,8 @@ function ActivationSection() {
   const save = useSaveBackupActivation();
   const test = useTestBackupActivation();
   const run = useRunBackup();
+  const sync = useSyncBackupObjects();
+  const del = useDeleteBackupConnection();
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [reason, setReason] = useState('');
@@ -316,6 +318,12 @@ function ActivationSection() {
         <button type="button" className="btn" data-testid="backup-act-run" disabled={run.isPending || reason.trim().length < 3}
           onClick={() => run.mutate({ reason }, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
           {t('backupSettings.act_run')}</button>
+        <button type="button" className="btn" data-testid="backup-act-sync" disabled={sync.isPending || reason.trim().length < 3}
+          onClick={() => sync.mutate({ reason }, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
+          {t('backupSettings.act_sync')}</button>
+        <button type="button" className="btn" data-testid="backup-act-delete" disabled={del.isPending || reason.trim().length < 3}
+          onClick={() => del.mutate({ reason }, { onSuccess: () => done('backupSettings.act_deleted'), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
+          {t('backupSettings.act_delete')}</button>
         <button type="button" className="btn" data-testid="backup-act-wipe" disabled={save.isPending || reason.trim().length < 3}
           onClick={() => save.mutate({ ...body, endpoint: '', bucket: '', access_key: '', clear_secret: true, enabled: false, reason, version: cur.version },
             { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => done('backupSettings.act_wiped') })}>

@@ -18441,7 +18441,7 @@ paths:
     get:
       tags: [settings]
       operationId: getBackupActivation
-      summary: Read the backup activation settings
+      summary: Read the backup activation settings (DELETE on this path deletes the connection completely, 999950)
       description: '0.15.12422. `admin.settings` view. Destination (local disk or S3/MinIO), daily hour, retention and the last run/restore records; the S3 secret is sealed in the database and never returned (`has_secret` only). ETag carries the version.'
       responses:
         '200':
@@ -18516,6 +18516,62 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/activation/sync:
+    post:
+      tags: [settings]
+      operationId: syncBackupActivationObjects
+      summary: Sync destination backup objects to the local mirror
+      description: '999950 (package 28). `admin.settings` edit; a reason is required. Walks every page of the destination listing (Drive pageToken, S3 continuation token, local directory; no page-count ceiling) and applies each object to the local mirror through the field mapping and conflict policy.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Sync counts by outcome.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/backup/activation/objects:
+    get:
+      tags: [settings]
+      operationId: listBackupActivationObjects
+      summary: List mirrored destination backup objects
+      description: '999950 (package 28). `admin.settings` view. Limit/offset paging over the whole mirror with total; no fixed 100-row ceiling.'
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: One page of mirrored objects with total.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/backup/activation/delete:
+    post:
+      tags: [settings]
+      operationId: deleteBackupActivationAlias
+      summary: Delete the backup connection completely (alias)
+      description: '999950 (package 28). Same door as DELETE /settings/backup/activation for clients that cannot send a DELETE body.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Deleted counts.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/backup/restore/test:
     post:
       tags: [settings]
@@ -62769,6 +62825,9 @@ components:
         last_restore: { type: [object, 'null'], additionalProperties: true }
         restore_drill_available: { type: boolean, description: 'Read-only probe merged into the read: whether the application database role may create the isolated scratch database a restore drill needs (PostgreSQL CREATEDB), so the screen shows it before any archive is uploaded. Never stored.' }
         restore_drill_detail: { type: string, description: 'The capability explanation, naming the remedy when CREATEDB is missing; the live database is never touched by the probe.' }
+        backup_field_mapping: { type: object, additionalProperties: { type: string }, description: 'Field mapping local -> provider, custom fields first-class (999950).' }
+        backup_conflict_policy: { type: string, enum: [manual, external_wins, local_wins], description: 'Inbound conflict policy (999950).' }
+        test_proof: { type: [object, 'null'], additionalProperties: true, description: 'Fresh-test proof: configuration fingerprint + expiry, never the secret (999950).' }
     BackupActivationSave:
       type: object
       required: [enabled, reason]
@@ -62784,6 +62843,8 @@ components:
         access_key: { type: string, maxLength: 200 }
         secret_key: { type: string, maxLength: 500, writeOnly: true }
         clear_secret: { type: boolean }
+        backup_field_mapping: { type: object, additionalProperties: { type: string } }
+        backup_conflict_policy: { type: string, enum: [manual, external_wins, local_wins], default: manual }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     BackupActivationTest:
       type: object

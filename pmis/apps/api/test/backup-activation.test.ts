@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupKeysToPrune, driveJwt, localDateKey, parseScratchCapability, pgParts, safeRestorePath, scratchCapabilityDetail } from '../src/settings/backup-activation.service';
+import { backupConfigFingerprint, backupKeysToPrune, backupReverseMapping, driveJwt, localDateKey, parseScratchCapability, pgParts, pinnedDriveFetch, safeRestorePath, scratchCapabilityDetail } from '../src/settings/backup-activation.service';
 import { s3Fingerprint } from '../src/documents/storage-runtime';
 
 /** Activation: pg_dump/pg_restore connection parts keep the password out of argv. */
@@ -196,5 +196,34 @@ describe('point 28: scheduled backup retry', () => {
     // retry still runs an hour later with its full budget.
     const manual = { at: at(4).toISOString(), ok: false, attempts: preservedBackupAttempts(null, at(4)) };
     expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: manual, now: at(5) })).toBe(true);
+  });
+});
+
+describe('backup connector contract (999950)', () => {
+  const cfg = {
+    destination: 'drive', schedule_hour: 2, retention_copies: 14,
+    endpoint: 'folder-1', bucket: '', region: 'us-east-1',
+    access_key: 'svc@example.iam.gserviceaccount.com',
+    backup_field_mapping: { name: 'name', custom_site: 'siteCode' },
+    backup_conflict_policy: 'manual',
+  };
+  it('fingerprint changes on any config or secret edit, never carries the secret', () => {
+    const a = backupConfigFingerprint(cfg, 'private-key');
+    expect(backupConfigFingerprint({ ...cfg }, 'private-key')).toBe(a);
+    expect(backupConfigFingerprint({ ...cfg, retention_copies: 7 }, 'private-key')).not.toBe(a);
+    expect(backupConfigFingerprint(cfg, 'other-key')).not.toBe(a);
+    expect(a).not.toContain('private-key');
+  });
+  it('reverse mapping covers custom fields and refuses prototype names', () => {
+    expect(backupReverseMapping(cfg.backup_field_mapping, { name: 'b.dump', siteCode: 'S1' }))
+      .toEqual({ name: 'b.dump', custom_site: 'S1' });
+    const evil = backupReverseMapping(
+      JSON.parse('{"__proto__":"x","name":"name"}') as Record<string, string>,
+      { x: 'polluted', name: 'b.dump' });
+    expect(evil).toEqual({ name: 'b.dump' });
+  });
+  it('pinned Drive fetch refuses non-Google and non-https hosts', async () => {
+    await expect(pinnedDriveFetch('https://evil.example.com/token')).rejects.toThrow(/refused/);
+    await expect(pinnedDriveFetch('http://www.googleapis.com/drive/v3/files')).rejects.toThrow(/refused/);
   });
 });

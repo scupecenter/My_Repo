@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { diskStorage } from "multer";
 import { randomUUID } from "node:crypto";
@@ -58,6 +58,24 @@ export class BackupSettingsController {
   @Post("activation/run")
   @HttpCode(200)
   runActivation(@Body() body: unknown) { return this.activation.runNow(body); }
+
+  @Post("activation/sync")
+  @HttpCode(200)
+  syncActivation(@Body() body: unknown) { return this.activation.syncObjects(body); }
+
+  @Get("activation/objects")
+  listActivationObjects(@Query("limit") limit?: string, @Query("offset") offset?: string) {
+    return this.activation.listObjects(
+      limit === undefined ? 100 : Number(limit),
+      offset === undefined ? 0 : Number(offset));
+  }
+
+  @Delete("activation")
+  deleteActivation(@Body() body: unknown) { return this.activation.deleteConnection(body); }
+
+  @Post("activation/delete")
+  @HttpCode(200)
+  deleteActivationAlias(@Body() body: unknown) { return this.activation.deleteConnection(body); }
 
   @Post("restore/test")
   @HttpCode(200)
