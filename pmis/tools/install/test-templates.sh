@@ -25,9 +25,9 @@ render_template "$T/minio.service.tpl" "$O/minio" CONF_DIR=/etc/example SYSTEM_D
 grep -q 'ExecStart=/usr/local/bin/minio server $MINIO_OPTS $MINIO_VOLUMES' "$O/minio" && ok "minio unit keeps systemd variables" || bad "minio unit"
 render_template "$T/api.service.tpl" "$O/api2" CONF_DIR=/etc/example SERVICE_USER=example SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_ENV_FILE_NAME=example.env API_AFTER= API_ROOT=/opt/a STORAGE_DIR=/s ANCHOR_DIR=/an PROVISION_DIR=/var/lib/example/backup-provision
 grep -q '^ReadWritePaths=-/s -/an -/var/lib/example/backup-provision$' "$O/api2" && ok "api unit provision dir" || bad "api unit provision dir"
-render_template "$T/backup-provision.service.tpl" "$O/bp" SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_LIB_DIR=/usr/local/lib/example SYSTEM_STATE_DIR=/var/lib/example SYSTEM_STANZA=example DB_PORT=5432 DB_NAME=example SERVICE_USER=example
+render_template "$T/backup-provision.service.tpl" "$O/bp" SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_LIB_DIR=/usr/local/lib/example SYSTEM_STATE_DIR=/var/lib/example PROVISION_DIR=/var/lib/example/backup-provision SYSTEM_STANZA=example DB_PORT=5432 DB_NAME=example SERVICE_USER=example
 grep -q '^ExecStart=/usr/bin/python3 /usr/local/lib/example/backup-provision.py --request-dir /var/lib/example/backup-provision' "$O/bp" && grep -q -- '--stanza example --db-port 5432 --db-name example --service-user example$' "$O/bp" && ok "backup provision service" || bad "backup provision service"
-render_template "$T/backup-provision.path.tpl" "$O/bpp" SYSTEM_DESCRIPTION=PMO/PMIS SYSTEM_STATE_DIR=/var/lib/example SYSTEM_SLUG=example
+render_template "$T/backup-provision.path.tpl" "$O/bpp" SYSTEM_DESCRIPTION=PMO/PMIS PROVISION_DIR=/var/lib/example/backup-provision SYSTEM_SLUG=example
 grep -q '^PathExists=/var/lib/example/backup-provision/request.json$' "$O/bpp" && grep -q '^Unit=example-backup-provision.service$' "$O/bpp" && ok "backup provision path" || bad "backup provision path"
 echo keep > "$O/keep"
 if render_template "$T/nginx-acme.conf.tpl" "$O/keep" HTTP_PORT=80 SERVER_NAME=a 2>/dev/null; then bad "missing value accepted"; else [[ $(cat "$O/keep") == keep ]] && ok "a missing value stops the render and leaves the destination alone" || bad "destination changed"; fi

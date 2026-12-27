@@ -127,7 +127,10 @@ describe('settings registry screens (9642)', () => {
     const r = await admin.api.call('get', '/settings/registry');
     const keys = r.body.items.map((i: RegItem) => i.key);
     for (const k of ['invitations.expiry_hours', 'dashboard.snapshot_catchup_days', 'knowledge.page_size',
-      'knowledge.only_approved', 'backup.drive_upload_enabled', 'backup.drive_keep_copies'])
+      'knowledge.only_approved'])
       expect(keys).toContain(k);
+    // The retired Drive system-values keys (999952) are gone from the registry.
+    for (const k of ['backup.drive_upload_enabled', 'backup.drive_keep_copies'])
+      expect(keys).not.toContain(k);
   });
 });

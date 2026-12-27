@@ -18,7 +18,8 @@ describe('Settings > Data > Backup', () => {
     expect(screen.getByTestId('backup-last')).toHaveTextContent('full');
     expect(screen.getByTestId('backup-drive-enabled')).toHaveTextContent(/Off|متوقف/);
     expect(screen.getByTestId('backup-prov-status')).toHaveTextContent(/Not provisioned|غير مجهَّز/);
-    expect(screen.getByTestId('backup-link-values')).toHaveAttribute('href', '/admin/settings/data/values');
+    // No system-values door: Drive is a destination of this screen only.
+    expect(screen.queryByTestId('backup-link-values')).not.toBeInTheDocument();
     expect(screen.getByTestId('backup-link-jobs')).toHaveAttribute('href', '/admin/logs/job-runs');
     expect(screen.getByTestId('backup-link-syslog')).toHaveAttribute('href', '/admin/logs/system');
     expect(screen.getByTestId('backup-link-reset')).toHaveAttribute('href', '/admin/settings/data/reset');
@@ -35,6 +36,7 @@ describe('Settings > Data > Backup', () => {
     expect(screen.getByTestId('backup-act-pitr_repo1')).toBeInTheDocument();
     expect(screen.getByTestId('backup-act-pitr_weekly_repo')).toBeInTheDocument();
     expect(screen.getByTestId('backup-act-pitr_monthly_repo')).toBeInTheDocument();
+    for (const n of [1, 2, 3, 4]) expect(screen.getByTestId(`backup-act-pitr_sftp_fingerprint_${n}`)).toBeInTheDocument();
     expect(screen.getByTestId('backup-files')).toBeInTheDocument();
     expect(screen.getByTestId('backup-act-files_enabled')).toBeInTheDocument();
     expect(screen.getByTestId('backup-act-files_repository')).toBeInTheDocument();

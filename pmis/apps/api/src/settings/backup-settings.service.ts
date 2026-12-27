@@ -7,14 +7,6 @@ import {
   type BackupSettingsResponse,
 } from "./backup-settings.schema";
 
-interface GroupJson {
-  group: string;
-  items: Record<string, unknown>[];
-  version: number;
-  updated_at: string | null;
-  updated_by: string | null;
-}
-
 interface JobRow {
   id: string;
   name: string;
@@ -34,10 +26,10 @@ interface SuccessJson {
 
 /**
  * Settings > Data > Backup: the read-only status of the screen backups
- * (pg_dump destination, pgBackRest point-in-time, restic stored files and
- * the optional Drive copy). It only reads what the screen saved:
- * - the Drive settings from system_values_json('backup') (migration 8860; off by default, 7 copies kept);
- * - the activation settings from backup_activation_json() (schedule hour,
+ * (pg_dump destination, pgBackRest point-in-time and restic stored files).
+ * It only reads what the screen saved:
+ * - the activation settings from backup_activation_json() (destination,
+ *   schedule hour,
  *   which copies are enabled, retention), so the status can never disagree
  *   with what the one API scheduler will run;
  * - the last successful backup from backup_last_success(), the one source
@@ -78,48 +70,50 @@ export class BackupSettingsService {
   async get(): Promise<BackupSettingsResponse> {
     await this.access.requireAdmin("admin.settings", "view");
 
-    const g = await this.door.queryRows<{ j: GroupJson }[]>`SELECT system_values_json('backup') AS j`;
-    const items = g[0]!.j.items;
-    const value = (key: string) => items.find((i) => i.key === key)?.value;
-    const drive = {
-      enabled: value("backup.drive_upload_enabled") === true,
-      keep_copies:
-        typeof value("backup.drive_keep_copies") === "number"
-          ? (value("backup.drive_keep_copies") as number)
-          : 7,
-      updated_at: g[0]!.j.updated_at,
-      updated_by: await this.updatedBy(g[0]!.j.updated_by),
-    };
-
     const act = await this.door.queryRows<{ j: {
-      enabled: boolean; schedule_hour: number; retention_copies: number;
+      enabled: boolean; destination: string; schedule_hour: number; retention_copies: number;
+      endpoint: string; access_key: string; has_secret: boolean;
+      version: number; updated_at: string | null; updated_by: string | null;
+      last_run: { at?: string; ok?: boolean; destination?: string; error?: string } | null;
       pitr_enabled: boolean; pitr_weekly_repo: string; pitr_monthly_repo: string;
       files_enabled: boolean;
     } }[]>`SELECT backup_activation_json() AS j`;
     const a = act[0]!.j;
+    // Drive is one destination of the screen activation, nothing else: the
+    // former system-values switch and its upload script are retired, so the
+    // status below can never disagree with what the scheduler will run.
+    const driveOn = a.enabled && a.destination === "drive";
+    const drive = {
+      enabled: driveOn,
+      keep_copies: a.retention_copies,
+      updated_at: a.updated_at,
+      updated_by: await this.updatedBy(a.updated_by),
+    };
     const hour = `${String(a.schedule_hour).padStart(2, "0")}:00`;
     const ok = await this.door.queryRows<{ j: SuccessJson | null }[]>`SELECT backup_last_success() AS j`;
     const last = ok[0]?.j ?? null;
     const lastAt = last ? new Date(last.at) : null;
     const baseJobs = await this.door.queryRows<JobRow[]>`SELECT j.id::text AS id, j.name, j.started_at, j.finished_at, j.outcome::text AS outcome, j.error
       FROM log_job_runs_read('{"name": "db_basebackup"}'::jsonb, 2) j ORDER BY j.started_at DESC, j.id DESC LIMIT 1`;
-    const driveJobs = await this.door.queryRows<JobRow[]>`SELECT j.id::text AS id, j.name, j.started_at, j.finished_at, j.outcome::text AS outcome, j.error
-      FROM log_job_runs_read('{"name": "db_drive_upload"}'::jsonb, 2) j ORDER BY j.started_at DESC, j.id DESC LIMIT 1`;
-    const driveLog = await this.door.queryRows<{ at: Date }[]>`SELECT l.at FROM system_log l
-      WHERE l.source = 'backup_drive' ORDER BY l.at DESC, l.id DESC LIMIT 1`;
-    const ever = await this.door.queryRows<{ ok: boolean }[]>`SELECT EXISTS (
-      SELECT 1 FROM log_job_runs_read('{"name": "db_drive_upload"}'::jsonb, 50) j WHERE j.outcome::text = 'ok') AS ok`;
+    const driveRun = a.last_run && a.last_run.destination === "drive" && a.last_run.at ? a.last_run : null;
+    const driveJob = driveRun ? {
+      name: "settings-backup",
+      started_at: driveRun.at!,
+      finished_at: driveRun.at!,
+      outcome: (driveRun.ok === true ? "ok" : "failed") as "ok" | "failed",
+      error: driveRun.ok === true ? null : (driveRun.error ?? "Drive backup failed."),
+    } : null;
+    const everSucceeded = driveRun?.ok === true;
+    const provisioning = driveOn && a.endpoint && a.access_key && a.has_secret
+      ? (driveJob?.outcome === "failed" ? "last_run_failed" : "configured")
+      : "never_run";
 
     const lastJob = this.run(baseJobs[0]);
-    const driveJob = this.run(driveJobs[0]);
-    const everSucceeded = ever[0]?.ok === true;
-    const provisioning =
-      everSucceeded ? "configured" : driveJob?.outcome === "failed" ? "last_run_failed" : "never_run";
 
     return parse(
       backupSettingsResponseSchema,
       {
-        version: g[0]!.j.version,
+        version: a.version,
         drive,
         base: {
           schedule: [
@@ -146,7 +140,7 @@ export class BackupSettingsService {
         },
         drive_copy: {
           last_job: driveJob,
-          last_log_at: driveLog[0] ? driveLog[0].at.toISOString() : null,
+          last_log_at: driveRun?.at ?? null,
           ever_succeeded: everSucceeded,
           provisioning,
           required: [

@@ -51,6 +51,3 @@ export function storageProtectionSettings(): StorageProtectionSettings {
   return current;
 }
 
-export function resetStorageProtectionSettings(): void {
-  current = { ...STORAGE_PROTECTION_DEFAULTS };
-}

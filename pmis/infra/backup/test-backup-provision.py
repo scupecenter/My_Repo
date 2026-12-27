@@ -34,11 +34,38 @@ def refused(req, msg):
 base = {"action": "provision", "request_id": "req-12345678",
         "repos": {"1": "/mnt/backup/pgbackrest"}}
 check(bp.validate_request(dict(base))["action"] == "provision", "posix repo accepted")
+FP = "SHA256:" + "A" * 43
 check(bp.validate_request({**base, "repos": {
     "1": "/mnt/a", "2": "sftp:backup@other.example:/srv/pg",
     "3": "s3:https://minio.example:9000/bucket-name"},
-    "s3_access_key": "ak", "s3_secret_key": "sk"})["action"] == "provision",
-    "sftp and s3 repos accepted")
+    "s3_access_key": "ak", "s3_secret_key": "sk",
+    "sftp_host_fingerprints": {"2": FP}})["action"] == "provision",
+    "sftp and s3 repos accepted with the sftp fingerprint")
+# The fingerprint is mandatory per SFTP repository/host: no trust on
+# first use, and one repository's fingerprint never covers another.
+refused({**base, "repos": {"1": "sftp:backup@other.example:/srv/pg"}},
+        "sftp without fingerprint refused")
+refused({**base, "repos": {"1": "sftp:backup@a.example:/srv/pg",
+                           "2": "sftp:backup@b.example:/srv/pg"},
+         "sftp_host_fingerprints": {"1": FP}},
+        "second sftp host without its own fingerprint refused")
+refused({**base, "repos": {"1": "sftp:backup@other.example:/srv/pg"},
+         "sftp_host_fingerprints": {"1": "not-a-fingerprint"}},
+        "malformed fingerprint refused")
+# A parent of a live/system directory is refused, as is a protected path
+# from the screen request and a parent of one.
+refused({**base, "repos": {"1": "/var/lib"}}, "parent of live data refused")
+refused({**base, "repos": {"1": "/var"}}, "parent of system tree refused")
+refused({**base, "repos": {"1": "/srv/files/repo"},
+         "protected_paths": ["/srv/files"]}, "inside a protected live path refused")
+refused({**base, "repos": {"1": "/srv"},
+         "protected_paths": ["/srv/files"]}, "parent of a protected live path refused")
+check(bp.validate_request({**base, "repos": {"1": "/mnt/backup/repo"},
+      "protected_paths": ["/srv/files"]})["action"] == "provision",
+      "repository beside live data accepted")
+refused({**base, "protected_paths": ["relative/path"]}, "relative protected path refused")
+check(bp.validate_request({"action": "purge", "request_id": "req-12345678"})["action"] == "purge",
+      "purge accepted")
 refused({**base, "repos": {"2": "/mnt/a"}}, "repository 1 is required")
 refused({**base, "repos": {"1": "/mnt/../etc"}}, "traversal refused")
 refused({**base, "repos": {"1": "/mnt/a; rm -rf /"}}, "shell metacharacters refused")

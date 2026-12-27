@@ -33,21 +33,6 @@ function attemptsOf(lastRun: BackupLastRun | null | undefined): number {
   return typeof a === 'number' && Number.isInteger(a) && a >= 0 ? a : 1;
 }
 
-export function backupDue(input: {
-  enabled: boolean;
-  scheduleHour: number;
-  lastRun: BackupLastRun | null | undefined;
-  now: Date;
-}): boolean {
-  if (!input.enabled || input.now.getHours() < input.scheduleHour) return false;
-  const lastAt = lastAtOf(input.lastRun);
-  if (!lastAt || localDateKey(lastAt) !== localDateKey(input.now)) return true;
-  if (input.lastRun?.ok === true) return false;
-  const attempts = attemptsOf(input.lastRun);
-  if (attempts >= BACKUP_MAX_ATTEMPTS_PER_DAY) return false;
-  return input.now.getTime() - lastAt.getTime() >= BACKUP_RETRY_AFTER_MS;
-}
-
 /** The attempt number a scheduled run starting now records in last_run. */
 export function nextBackupAttempt(lastRun: BackupLastRun | null | undefined, now: Date): number {
   const lastAt = lastAtOf(lastRun);

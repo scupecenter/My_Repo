@@ -18,6 +18,10 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=db-common.sh
 . "$HERE/db-common.sh"
+db_require PGBACKREST_CONFIG PGBACKREST_INCLUDE DB_BACKUP_STANZA DB_PORT DB_NAME || exit 2
+DB_BACKUP_REPOS=${DB_BACKUP_REPOS:-}
+DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}
+DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-}
 
 MODE=${1:-}
 case $MODE in

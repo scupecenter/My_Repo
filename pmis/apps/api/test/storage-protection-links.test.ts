@@ -4,7 +4,7 @@ import { mintDownloadLink, verifyDownloadLink } from '../src/documents/download-
 import { attachmentHeader } from '../src/documents/naming';
 import { purgeByRetention } from '../src/documents/storage-maintenance';
 import {
-  applyStorageProtectionSettings, resetStorageProtectionSettings, storageProtectionSettings,
+  applyStorageProtectionSettings, storageProtectionSettings,
   STORAGE_PROTECTION_DEFAULTS,
 } from '../src/documents/storage-protection';
 import type { MetaStore, ProtectedStorage } from '../src/documents/storage.service';
@@ -17,7 +17,7 @@ import type { MetaStore, ProtectedStorage } from '../src/documents/storage.servi
 const SECRET = 'a'.repeat(64);
 const FILE = '123e4567-e89b-12d3-a456-426614174000';
 
-afterEach(() => resetStorageProtectionSettings());
+afterEach(() => applyStorageProtectionSettings({}));
 
 describe('signed download links', () => {
   it('a minted link verifies for its file until expiry', () => {

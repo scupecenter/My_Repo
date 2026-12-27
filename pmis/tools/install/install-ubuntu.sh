@@ -799,6 +799,11 @@ case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
 service_dir "$ANCHOR_DIR" 700
+# The backup provisioning request folder is the fixed sibling of the
+# document store; the API derives the same place and no environment value
+# moves it. The path unit below watches exactly this folder.
+[[ $STORAGE_DIR == /* && $STORAGE_DIR != / ]] || die "The documents directory must be an absolute path below / (got: $STORAGE_DIR)"
+PROVISION_DIR="$(dirname "$STORAGE_DIR")/backup-provision"
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
@@ -818,7 +823,6 @@ $S3_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart $SYSTEM_API_UNIT
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
-BACKUP_PROVISION_DIR=$SYSTEM_STATE_DIR/backup-provision
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.
@@ -843,9 +847,9 @@ sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
-service_dir "$SYSTEM_STATE_DIR/backup-provision" 700
+service_dir "$PROVISION_DIR" 700
 render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNIT.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
-  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" PROVISION_DIR="$SYSTEM_STATE_DIR/backup-provision" || die "Could not write the API service."
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" PROVISION_DIR="$PROVISION_DIR" || die "Could not write the API service."
 systemctl daemon-reload
 systemctl enable -q $SYSTEM_API_UNIT
 systemctl restart $SYSTEM_API_UNIT
@@ -893,11 +897,11 @@ BACKUP_STANZA=$(sed -n 's/^DB_BACKUP_STANZA=//p' /etc/pgbackrest/provisioned.con
 [[ -n $BACKUP_STANZA ]] || BACKUP_STANZA=$(awk '/^\[[^]]+\]/{name=substr($0,2,length($0)-2); if (name != "global") {print name; exit}}' /etc/pgbackrest/pgbackrest.conf 2>/dev/null || true)
 [[ $BACKUP_STANZA =~ ^[A-Za-z0-9_]+$ ]] || BACKUP_STANZA=$SYSTEM_STANZA_DEFAULT
 render_template "$TEMPLATES/backup-provision.service.tpl" /etc/systemd/system/$SYSTEM_SLUG-backup-provision.service \
-  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR" \
+  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR" PROVISION_DIR="$PROVISION_DIR" \
   SYSTEM_STANZA="$BACKUP_STANZA" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" SERVICE_USER="$SERVICE_USER" \
   || die "Could not write the backup provisioning service."
 render_template "$TEMPLATES/backup-provision.path.tpl" /etc/systemd/system/$SYSTEM_SLUG-backup-provision.path \
-  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR" SYSTEM_SLUG="$SYSTEM_SLUG" \
+  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" PROVISION_DIR="$PROVISION_DIR" SYSTEM_SLUG="$SYSTEM_SLUG" \
   || die "Could not write the backup provisioning path unit."
 systemctl daemon-reload
 systemctl enable -q --now $SYSTEM_SLUG-backup-provision.path

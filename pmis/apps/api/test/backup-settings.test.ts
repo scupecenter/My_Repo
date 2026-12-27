@@ -5,8 +5,8 @@ import { backupSettingsResponseSchema } from '../src/settings/backup-settings.sc
 
 /**
  * Settings > Data > Backup: GET /settings/backup is a read-only status door over the screen
- * configuration (system_values_json('backup') 8860, backup_activation_json(), the System Log,
- * log_job_runs_read). The activation routes are the only write side: pg_dump destination,
+ * configuration (backup_activation_json(), the unified last success,
+ * log_job_runs_read for the pgBackRest job). The activation routes are the only write side: pg_dump destination,
  * pgBackRest point-in-time repositories and the restic stored-files repository are prepared,
  * activated and scheduled there (migration 999952), all gated on admin.settings edit. There is
  * no backup sub-installer, no server file an admin edits and no backup timer. Pure checks.
@@ -66,7 +66,7 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(ctl).toContain('@Post("activation/run")');
     expect(ctl).toContain('@Post("restore/test")');
     expect(ctl).toContain('@Post("restore/run")');
-    expect(ctl).not.toMatch(/@(Delete|Patch)\b/);
+    expect(ctl).not.toMatch(/@Patch\b/); // Delete is the activation connection delete only
     expect(ctl).toContain('etagHeader');
     expect(svc).toContain(`requireAdmin("admin.settings", "view")`);
     // Every activation write and the restore drill demand edit, never view alone.
@@ -87,15 +87,19 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(activation).toContain("confirm: z.literal('RESTORE')");
   });
 
-  it('reads only what exists: the backup system values, the unified last success and the two job runs', () => {
-    expect(svc).toContain(`system_values_json('backup')`);
+  it('reads only what exists: the screen activation, the unified last success and the base-backup job', () => {
+    // The retired Drive door (system-values switch + upload script job/log)
+    // is never read again; Drive is a destination of the activation.
+    expect(svc).not.toContain(`system_values_json('backup')`);
+    expect(svc).not.toContain('drive_upload_enabled');
+    expect(svc).not.toContain('db_drive_upload');
+    expect(svc).not.toContain(`l.source = 'backup_drive'`);
+    expect(svc).toContain('a.destination === "drive"');
     // One last-success source (12422): the page, the sales status and the missing-backup alert
     // share backup_last_success(), so a Settings backup is seen everywhere the server backup is.
     expect(svc).toContain('backup_last_success()');
     expect(svc).not.toContain(`l.context ->> 'event' = 'backup_ok'`);
-    expect(svc).toContain(`l.source = 'backup_drive'`);
     expect(svc).toContain('"db_basebackup"');
-    expect(svc).toContain('"db_drive_upload"');
     expect(svc).toContain('log_job_runs_read');
     expect(svc).toContain('backup_activation_json()');
     const provisionMigration = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '999952_backup_screen_provisioning', 'migration.sql'), 'utf8');
@@ -169,21 +173,30 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(helper).toContain('RETENTION = {"1": 14, "2": 14, "3": 8, "4": 12}');
     expect(helper).toContain("archive_timeout = '5min'");
     expect(helper).toContain('stanza-create');
+    // Per-repository SFTP fingerprints are mandatory and verified before
+    // known_hosts is written; the purge action removes keys and secrets.
+    expect(helper).toContain('sftp_host_fingerprints');
+    expect(helper).toContain('its own host key fingerprint is required');
+    expect(helper.indexOf('verified = [ln for ln in scanned')).toBeLessThan(helper.indexOf('self.write_file(known'));
+    expect(helper).toContain('def purge(self, req)');
+    expect(activation).toContain('pitr_sftp_host_fingerprints');
+    expect(activation).toContain('backup_activation_save_all');
+    expect(activation).not.toContain('BACKUP_PROVISION_DIR');
     expect(activation).toContain('screenBackupDue');
     expect(activation).toContain('provisionRequest');
     expect(activation).toContain('runFilesBackup');
     expect(backupSh).toContain('RPO 15 minutes');
     expect(backupSh).toContain('RTO 4 hours');
-    expect(checkSh).toContain('BACKUP_LATE_HOURS=${BACKUP_LATE_HOURS:-26}');
+    expect(checkSh).toContain('LATE_HOURS=26');
     expect(missing).toContain(`interval '24 hours'`);
     expect(jobs).toContain('BACKUP_CHECK_EVERY_MS = 6 * 60 * 60_000');
     expect(svc).toContain('missing_window_hours: 24');
     expect(svc).toContain('check_every_hours: 6');
   });
 
-  it('the Drive copy is off by default and the checklist names screen fields only, never a value or a key', () => {
-    expect(svc).toContain('enabled: value("backup.drive_upload_enabled") === true');
-    expect(svc).toContain('keep_copies');
+  it('the Drive destination is off by default and the checklist names screen fields only, never a value or a key', () => {
+    expect(svc).toContain('const driveOn = a.enabled && a.destination === "drive"');
+    expect(svc).toContain('keep_copies: a.retention_copies');
     expect(schema).toContain('provisioning: z.enum(["never_run", "configured", "last_run_failed"])');
     expect(schema).toContain('code: z.string(), screen: z.string()');
     expect(schema).not.toMatch(/secret|private_key|key_material|password|token/i);

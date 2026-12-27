@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# PMO/PMIS: restore the stored files from the restic repository (owner answer Q134). Part of the restore drill (infra/RUNBOOK.md, section
-# "Restore drill"); the drill record is in infra/restore-drill.md.
+# PMO/PMIS: EMERGENCY restore of the stored files from the restic repository (owner answer Q134).
+# A recovery door only: it never activates, prepares or schedules a backup; that happens only in
+# Settings > Backup. Part of the restore drill (infra/RUNBOOK.md, section "Restore drill").
 #
 # Usage:   files-restore.sh <repository> <snapshot-id|latest> <empty-target-directory>
 # Example: files-restore.sh /mnt/backup/files latest /var/restore/restored-files

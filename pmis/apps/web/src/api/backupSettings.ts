@@ -96,7 +96,7 @@ export const useSaveBackupActivation = () => {
   });
 };
 export const useTestBackupActivation = () =>
-  useMutation<{ ok: boolean; detail: string; scratch_database: { can_create: boolean; detail: string } }, ApiError, Omit<BackupActivationSave, "enabled" | "reason" | "version">>({
+  useMutation<{ ok: boolean; detail: string; scratch_database: { can_create: boolean; detail: string } }, ApiError, components["schemas"]["BackupActivationTest"]>({
     mutationFn: (body) => api.post("/settings/backup/activation/test", { body }),
   });
 export const useRunBackup = () => {

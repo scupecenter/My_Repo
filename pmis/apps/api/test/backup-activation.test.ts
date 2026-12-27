@@ -61,7 +61,7 @@ describe('restore drill scratch-database capability', () => {
 
   it('names the remedy when the permission is missing and never blames the live database', () => {
     expect(scratchCapabilityDetail(true)).toContain('may create the isolated scratch database');
-    expect(scratchCapabilityDetail(false)).toContain('CREATEDB');
+    expect(scratchCapabilityDetail(false)).toContain('may not create a database');
     expect(scratchCapabilityDetail(false)).toContain('live database was not touched');
   });
 });
@@ -89,7 +89,7 @@ describe('restore upload path guard', () => {
 import { BackupActivationService } from '../src/settings/backup-activation.service';
 import { BackupSettingsController } from '../src/settings/backup-settings.controller';
 import { RestoreDrillGuard } from '../src/settings/restore-drill.guard';
-import { backupDue, latestBackupRun, nextBackupAttempt, preservedBackupAttempts, screenBackupDue } from '../src/settings/backup-schedule';
+import { latestBackupRun, nextBackupAttempt, preservedBackupAttempts, screenBackupDue } from '../src/settings/backup-schedule';
 
 describe('restore drill availability on the activation read', () => {
   const stored = {
@@ -112,11 +112,11 @@ describe('restore drill availability on the activation read', () => {
     expect(ok.version).toBe(3);
     const missing = await serviceWith(false).get();
     expect(missing.restore_drill_available).toBe(false);
-    expect(missing.restore_drill_detail).toContain('CREATEDB');
+    expect(missing.restore_drill_detail).toContain('may not create a database');
   });
 
   it('assertRestoreDrillReady refuses a missing CREATEDB grant with the remedy text', async () => {
-    await expect(serviceWith(false).assertRestoreDrillReady()).rejects.toMatchObject({ opts: { detail: expect.stringContaining('CREATEDB') } });
+    await expect(serviceWith(false).assertRestoreDrillReady()).rejects.toMatchObject({ opts: { detail: expect.stringContaining('may not create a database') } });
     await expect(serviceWith(true).assertRestoreDrillReady()).resolves.toBeUndefined();
   });
 });
@@ -170,21 +170,21 @@ describe('drive destination activation (12434)', () => {
 describe('point 28: scheduled backup retry', () => {
   const at = (h: number, m = 0) => new Date(2026, 11, 27, h, m);
   it('is due at/after the hour, once a day on success', () => {
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: null, now: at(1) })).toBe(false);
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: null, now: at(2) })).toBe(true);
-    expect(backupDue({ enabled: false, scheduleHour: 2, lastRun: null, now: at(3) })).toBe(false);
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { at: at(2).toISOString(), ok: true, attempts: 1 }, now: at(9) })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [null], now: at(1) })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [null], now: at(2) })).toBe(true);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [], now: at(3) })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [{ at: at(2).toISOString(), ok: true, attempts: 1 }], now: at(9) })).toBe(false);
   });
   it('retries a failure after an hour, at most three attempts a day', () => {
     const failed = { at: at(2).toISOString(), ok: false, attempts: 1 };
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: failed, now: at(2, 30) })).toBe(false);
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: failed, now: at(3) })).toBe(true);
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { ...failed, attempts: 3 }, now: at(9) })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [failed], now: at(2, 30) })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [failed], now: at(3) })).toBe(true);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [{ ...failed, attempts: 3 }], now: at(9) })).toBe(false);
     expect(nextBackupAttempt(failed, at(3))).toBe(2);
     expect(nextBackupAttempt(failed, new Date(2026, 11, 28, 2))).toBe(1);
     // A malformed stored count never unlocks unbounded retries.
     expect(nextBackupAttempt({ ...failed, attempts: Number.NaN }, at(3))).toBe(2);
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { ...failed, attempts: -5 }, now: at(9) })).toBe(true);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [{ ...failed, attempts: -5 }], now: at(9) })).toBe(true);
     expect(nextBackupAttempt({ ...failed, attempts: -5 }, at(9))).toBe(2);
   });
   it('a manual run preserves the scheduled attempt count', () => {
@@ -195,7 +195,7 @@ describe('point 28: scheduled backup retry', () => {
     // After a manual failure with no scheduled attempt yet, the scheduled
     // retry still runs an hour later with its full budget.
     const manual = { at: at(4).toISOString(), ok: false, attempts: preservedBackupAttempts(null, at(4)) };
-    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: manual, now: at(5) })).toBe(true);
+    expect(screenBackupDue({ scheduleHour: 2, runs: [manual], now: at(5) })).toBe(true);
   });
 });
 
@@ -246,6 +246,11 @@ describe('screen provisioning values (999952)', () => {
     expect(unsafeLocalRepoPath('/')).toBe(true);
     expect(unsafeLocalRepoPath('/srv/files/repo', ['/srv/files'])).toBe(true);
     expect(unsafeLocalRepoPath('/mnt/backup/repo', ['/srv/files'])).toBe(false);
+    // A parent of a live directory is refused too: provisioning would
+    // change the ownership of everything below it.
+    expect(unsafeLocalRepoPath('/srv', ['/srv/files'])).toBe(true);
+    expect(unsafeLocalRepoPath('/var/lib', [])).toBe(true);
+    expect(unsafeLocalRepoPath('/var', [])).toBe(true);
     expect(unsafeLocalRepoPath('sftp:backup@other.example:/srv/pg')).toBe(false);
   });
 

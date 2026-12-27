@@ -1,7 +1,11 @@
+<!-- Installation names (service user, units, folders, settings file) are
+derived by the installer from the system identifier; below, <system-slug>
+stands for that derived name on this server. -->
+
 # Workspace: runbook
 
 This runbook covers the storage protection of uploaded files (owner answer Q134; ADR 0008, amendment 2026-11-02). Every command runs on the
-PMIS server as root unless it says otherwise. Secrets are read from `/etc/sham/sham.env`; backup secrets are sealed in Settings > Backup and never shown. Never paste
+PMIS server as root unless it says otherwise. Secrets are read from `/etc/<system-slug>/<system-slug>.env`; backup secrets are sealed in Settings > Backup and never shown. Never paste
 them into a ticket or a chat.
 
 Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-encrypt existing files, 5 key rotation, 6 restore drill,
@@ -21,7 +25,7 @@ Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-en
 Why restic for the backup: it encrypts the repository, deduplicates, and applies the retention policy in one command. rsync would copy the
 files without encryption or history, and the retention would be a script of our own.
 
-**The master key is the one thing that cannot be restored from the backup.** `FILE_ENC_KEY` lives in `sham.env`. Keep a copy in the
+**The master key is the one thing that cannot be restored from the backup.** `FILE_ENC_KEY` lives in `<system-slug>.env`. Keep a copy in the
 offline safe (sealed envelope, two people). The restic repository password (entered sealed in Settings > Backup) is kept there too. Without the master key
 the backed-up stored files are unreadable, and the backups of the database alone do not help.
 
@@ -37,7 +41,7 @@ sudo bash pmis/tools/install/install-clamav.sh
 ```
 
 What it does: installs `clamav-daemon` and `clamav-freshclam`, enables both, gives the API user the `clamav` group (to read the socket),
-writes `MALWARE_SCAN=clamd`, `CLAMD_SOCKET=/run/clamav/clamd.ctl` and `SCAN_FAILURE=fail_closed` to `sham.env`, and makes `sham-api`
+writes `MALWARE_SCAN=clamd`, `CLAMD_SOCKET=/run/clamav/clamd.ctl` and `SCAN_FAILURE=fail_closed` to `<system-slug>.env`, and makes `<system-slug>-api`
 start after `clamav-daemon`.
 
 Checks:
@@ -51,9 +55,9 @@ The first signature download can take several minutes; until clamd has loaded th
 The EICAR test (upload the standard EICAR test string as a PDF-named text file through the document slot) must answer 422 `file_rejected`
 with `reason: malware`, and the System Admins' inbox gets a `malware_upload` alert. Remove the test alert by acknowledging it in Logs > Security alerts (the acknowledgement keeps the record).
 
-To run uploads without a scanner (only with the owner's decision, Q195): set `SCAN_FAILURE=fail_open` in `sham.env`, then
-`sudo systemctl restart sham-api`. Files stored in that time are rescanned at 04:00; check them with
-`sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js rescan`.
+To run uploads without a scanner (only with the owner's decision, Q195): set `SCAN_FAILURE=fail_open` in `<system-slug>.env`, then
+`sudo systemctl restart <system-slug>-api`. Files stored in that time are rescanned at 04:00; check them with
+`sudo -u <system-slug> node /opt/<system-slug>/api/dist/documents/storage-cli.js rescan`.
 
 ## 3. Choose the backup target
 
@@ -73,7 +77,7 @@ server file to edit and no timer.
 
 **The integrity anchors travel with the files (Q257).** The same snapshot
 copies the document store and `LOG_ANCHOR_DIR` (the installer writes
-`/var/lib/sham/log-anchors`). These files hold the chain head hash of
+`/var/lib/<system-slug>/log-anchors`). These files hold the chain head hash of
 every integrity check; with the copy off the server and the mail of each
 head hash to the System Admins, the anchor exists in places the database
 cannot rewrite.
@@ -85,14 +89,14 @@ Files stored before migration 0048 are plain. Encrypt them once. The step is ide
 ```bash
 # 1. a database backup first (pg_dump of the pmis database, kept off this server)
 # 2. see how many files are still plain (writes nothing)
-sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js encrypt-legacy --dry-run
+sudo -u <system-slug> node /opt/<system-slug>/api/dist/documents/storage-cli.js encrypt-legacy --dry-run
 # 3. encrypt them (in place, one by one; a mismatch is reported and left as it is)
-sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js encrypt-legacy
+sudo -u <system-slug> node /opt/<system-slug>/api/dist/documents/storage-cli.js encrypt-legacy
 # 4. verify every stored file decrypts to the recorded SHA-256 and size
-sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js verify
+sudo -u <system-slug> node /opt/<system-slug>/api/dist/documents/storage-cli.js verify
 ```
 
-The command reads the environment of the API (`sham.env`) through the service unit. If you run it by hand, load the same variables first.
+The command reads the environment of the API (`<system-slug>.env`) through the service unit. If you run it by hand, load the same variables first.
 Step 3 prints `MISMATCH` for a file whose bytes differ from the SHA-256 recorded with the file; such a file is not touched. Investigate it
 before anything else (it may have been changed on disk). Run `verify` at the end: `bad` must be 0.
 
@@ -105,10 +109,10 @@ run step 3 again.
 Rotation changes the master key. It rewraps the data keys only; the stored bytes are not rewritten.
 
 1. Generate the new key: `openssl rand -hex 32`. Put the old key in the offline safe under its id.
-2. Edit `/etc/sham/sham.env`: set `FILE_ENC_KEY_ID=k2` (a new id), `FILE_ENC_KEY=<new key>`, and
+2. Edit `/etc/<system-slug>/<system-slug>.env`: set `FILE_ENC_KEY_ID=k2` (a new id), `FILE_ENC_KEY=<new key>`, and
    `FILE_ENC_OLD_KEYS=k1:<old key>` (add older ids with commas). The installer keeps these lines on update.
-3. `sudo systemctl restart sham-api`
-4. Rewrap: `sudo -u sham node /opt/sham/api/dist/documents/storage-cli.js rewrap` (repeats in batches until nothing is left).
+3. `sudo systemctl restart <system-slug>-api`
+4. Rewrap: `sudo -u <system-slug> node /opt/<system-slug>/api/dist/documents/storage-cli.js rewrap` (repeats in batches until nothing is left).
 5. `verify` (section 4, step 4). When `verify` is clean, the old key may be removed from `FILE_ENC_OLD_KEYS` only after a new backup has
    been taken (the backups still hold data keys wrapped with the old key).
 
@@ -125,7 +129,7 @@ a. Restore the newest snapshot into an empty directory with the restore
    password on standard input:
 
 ```bash
-printf '%s\n' '<repository password>' | sudo bash /opt/sham/pmis/infra/backup/files-restore.sh \
+printf '%s\n' '<repository password>' | sudo bash /opt/<system-slug>/pmis/infra/backup/files-restore.sh \
   /mnt/backup-b/gsdn-files latest /var/restore/gsdn-files
 ```
 
@@ -137,8 +141,8 @@ Admins received by mail for that check.
 ```bash
 b. Restore the database from the dump taken the same day (a scratch database, never the live one)
 c. Verify the restored files against the restored database, with the same FILE_ENC_KEY:
-sudo -u sham env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<scratch url> FILE_ENC_KEY=<key> \
-  FILE_ENC_KEY_ID=k1 node /opt/sham/api/dist/documents/storage-cli.js verify
+sudo -u <system-slug> env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<scratch url> FILE_ENC_KEY=<key> \
+  FILE_ENC_KEY_ID=k1 node /opt/<system-slug>/api/dist/documents/storage-cli.js verify
 ```
 
 Pass: `verify` prints `{"checked":N,"bad":0}` and the file count of the snapshot equals N plus the number of plain legacy files. Fail:
@@ -168,7 +172,7 @@ Preparation, activation and scheduling happen only in Settings > Backup.
 The installer places the dormant tools (the `pgbackrest`/`restic`
 packages, the root provisioning helper `infra/backup/backup-provision.py`
 with its systemd path unit, and the base-backup scripts in
-`/usr/local/lib/sham/`); saving the screen values prepares the server
+`/usr/local/lib/<system-slug>/`); saving the screen values prepares the server
 through that helper. There is no backup sub-installer, no server file an
 admin edits and no backup timer: the one API scheduler runs every enabled
 copy at the screen hour and asks for the late check every 15 minutes.
@@ -196,7 +200,11 @@ In Settings > Backup, enable **Point-in-time backup** and enter
 repository 1 (an absolute path on another disk of this server),
 repository 2 (the copy in another building: `sftp:user@host:/path` or
 `s3:https://host:port/bucket` with its keys on the same screen), and the
-optional weekly and monthly copies. Test, then save with a reason.
+optional weekly and monthly copies. Every SFTP repository needs its own
+host key fingerprint (SHA256:...) entered on the screen; without it the
+save is refused, and the helper writes known_hosts only after the
+scanned host key matches that repository's fingerprint. Test, then save
+with a reason.
 
 Saving prepares the server through the provisioning helper: it writes
 `/etc/pgbackrest/` (configuration and cipher keys, created once and never
@@ -206,15 +214,18 @@ regenerated), sets `wal_level`, `archive_mode`, `archive_timeout` and
 or upgrades the stanza and runs `check`. The outcome, including an SFTP
 repository's public key and host fingerprint, is shown back on the
 screen: install that public key for the SFTP user on the other building,
-then save again. Disabling the toggle, or deleting the connection, turns
-WAL archiving off again through the same helper.
+then save again. Disabling the toggle turns WAL archiving off again
+through the same helper (keys stay, so existing backups stay readable);
+deleting the connection purges the server side as well: pgBackRest
+configuration, secret file, SFTP private keys and known_hosts are
+removed, and the stored-files SFTP identity with them.
 
 ### 8.3 Daily use
 
 - Settings > Backup shows the schedule, the last runs and the preparation outcome.
 - Logs > Job runs (`db_basebackup`); Logs > System log, source `backup`, for alerts.
 - **Back up now** on the screen runs every enabled copy at once.
-- Backups and WAL ranges, read-only: `sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham info`.
+- Backups and WAL ranges, read-only: `sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=<system-slug> info`.
 
 ### 8.4 Key custody (Q198)
 
@@ -229,14 +240,19 @@ Rules: a copy in the offline safe on the day the screen is first saved; two name
 written in the operations record; a vault or KMS for production later (owner decision pending). Test the offline copy in the drill (8.7).
 A pgBackRest cipher key is not rotated in place: add a new repository with a new key, or keep the old key until its backups have expired.
 
-### 8.5 Point-in-time restore (into a scratch cluster, never the live one)
+### 8.5 Emergency point-in-time restore (into a scratch cluster, never the live one)
+
+`db-restore.sh` and `files-restore.sh` are emergency recovery doors only:
+they restore into a scratch target and never activate, prepare or
+schedule a backup. Activation and scheduling happen only in
+Settings > Backup, run by the one API scheduler.
 
 `db-restore.sh` restores into a new directory, starts a scratch server on another port, runs an optional verification SQL file and stops
 the server. It refuses port 5432 and the live port, the live data directory, and any non-empty target.
 
 ```bash
 sudo install -d -o postgres -g postgres /var/restore
-sudo -u postgres /usr/local/lib/sham/db-restore.sh \
+sudo -u postgres /usr/local/lib/<system-slug>/db-restore.sh \
   --pgdata /var/restore/pmis-pgdata --port 55433 \
   --target-time '2026-11-04 10:15:00+02' \
   --verify-sql /var/restore/verify.sql          # optional
@@ -314,9 +330,9 @@ manual, not scheduled.
 ## 9. Session context key rotation (migration 0069, P1-DB-03)
 
 
-The API signs the context of every database transaction with `PMIS_CONTEXT_KEY` (in `/etc/sham/sham.env`); the database holds the same key in
-`sham_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
-that has not expired. That lets you rotate without downtime. Rotate once a year, after anybody who could read `sham.env` leaves, and at once if the file
+The API signs the context of every database transaction with `PMIS_CONTEXT_KEY` (in `/etc/<system-slug>/<system-slug>.env`); the database holds the same key in
+`pmis_context_keys` and verifies each signature. Several keys can exist at the same time: the API signs with one, the database verifies with every key
+that has not expired. That lets you rotate without downtime. Rotate once a year, after anybody who could read `<system-slug>.env` leaves, and at once if the file
 
 may have leaked. **Never print the key, paste it into a ticket or put it in a log.** All commands read it from a variable.
 
@@ -325,10 +341,10 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
        NEW=$(openssl rand -hex 32)
        printf "SELECT app_ctx_key_install('%s', interval '1 hour');\n" "$NEW" | sudo -u postgres psql -d pmis -qAt >/dev/null
 
-2. Put the new key in `sham.env` and restart the API (the sed replaces the line without showing it):
+2. Put the new key in `<system-slug>.env` and restart the API (the sed replaces the line without showing it):
 
-       sudo sed -i "s/^PMIS_CONTEXT_KEY=.*/PMIS_CONTEXT_KEY=$NEW/" /etc/sham/sham.env
-       sudo systemctl restart sham-api
+       sudo sed -i "s/^PMIS_CONTEXT_KEY=.*/PMIS_CONTEXT_KEY=$NEW/" /etc/<system-slug>/<system-slug>.env
+       sudo systemctl restart <system-slug>-api
        unset NEW
 
 3. Check: sign in and open any list. A request fails with 500 and the System Log says "session context refused" if the two keys differ.
@@ -337,6 +353,6 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
    one), then review the Audit Log and the security log for the period (the chains in Logs → Integrity).
 
 
-A restore of the database from a backup made before the key existed has an empty `sham_context_keys`: run `install-ubuntu.sh` again (it loads the key from
-`sham.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `sham.env`.
+A restore of the database from a backup made before the key existed has an empty `pmis_context_keys`: run `install-ubuntu.sh` again (it loads the key from
+`<system-slug>.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `<system-slug>.env`.
 

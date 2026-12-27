@@ -34,7 +34,12 @@ BEGIN
     'pitr_monthly_repo', coalesce(v ->> 'pitr_monthly_repo', ''),
     'pitr_s3_access_key', coalesce(v ->> 'pitr_s3_access_key', ''),
     'pitr_has_s3_secret', coalesce(v ->> 'pitr_s3_secret_enc', '') <> '',
-    'pitr_sftp_host_fingerprint', coalesce(v ->> 'pitr_sftp_host_fingerprint', ''),
+    'pitr_sftp_host_fingerprints', CASE
+      WHEN jsonb_typeof(v -> 'pitr_sftp_host_fingerprints') = 'object'
+        THEN v -> 'pitr_sftp_host_fingerprints'
+      WHEN coalesce(v ->> 'pitr_sftp_host_fingerprint', '') <> ''
+        THEN jsonb_build_object('1', v ->> 'pitr_sftp_host_fingerprint')
+      ELSE '{}'::jsonb END,
     'pitr_provisioned', v -> 'pitr_provisioned',
     'last_pitr_run', v -> 'last_pitr_run',
     'files_enabled', coalesce((v ->> 'files_enabled')::boolean, false),
@@ -87,7 +92,9 @@ BEGIN
     'pitr_weekly_repo', coalesce(p_json ->> 'pitr_weekly_repo', ''),
     'pitr_monthly_repo', coalesce(p_json ->> 'pitr_monthly_repo', ''),
     'pitr_s3_access_key', coalesce(p_json ->> 'pitr_s3_access_key', ''),
-    'pitr_sftp_host_fingerprint', coalesce(p_json ->> 'pitr_sftp_host_fingerprint', ''),
+    'pitr_sftp_host_fingerprints', CASE
+      WHEN jsonb_typeof(p_json -> 'pitr_sftp_host_fingerprints') = 'object'
+        THEN p_json -> 'pitr_sftp_host_fingerprints' ELSE '{}'::jsonb END,
     'files_enabled', coalesce((p_json ->> 'files_enabled')::boolean, false),
     'files_repository', coalesce(p_json ->> 'files_repository', ''),
     'files_s3_access_key', coalesce(p_json ->> 'files_s3_access_key', ''),
@@ -245,4 +252,84 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.admin_save_backup_activation(boolean,text,int,int,text,text,text,text,text,boolean,text,integer) TO pmis_app';
   END IF;
+END $$;
+
+-- One atomic save of the whole Backup screen: destination, field
+-- mapping/conflict policy and provisioning values in one transaction.
+-- Any refusal rolls back all three; the screen is never half-saved.
+CREATE OR REPLACE FUNCTION public.backup_activation_save_all(
+  p_json jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE j jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  j := public.admin_save_backup_activation(
+    coalesce((p_json ->> 'enabled')::boolean, false),
+    coalesce(nullif(p_json ->> 'destination', ''), 'local'),
+    coalesce((p_json ->> 'schedule_hour')::int, 2),
+    coalesce((p_json ->> 'retention_copies')::int, 14),
+    coalesce(p_json ->> 'endpoint', ''), coalesce(p_json ->> 'bucket', ''),
+    coalesce(nullif(p_json ->> 'region', ''), 'us-east-1'),
+    coalesce(p_json ->> 'access_key', ''),
+    nullif(p_json ->> 'secret_enc', ''),
+    coalesce((p_json ->> 'clear_secret')::boolean, false),
+    p_reason, p_version);
+  PERFORM public.backup_connector_config_save(jsonb_build_object(
+    'field_mapping', coalesce(p_json -> 'field_mapping', '{}'::jsonb),
+    'conflict_policy', coalesce(nullif(p_json ->> 'conflict_policy', ''), 'manual')),
+    p_reason);
+  j := public.backup_provision_config_save(p_json, p_reason);
+  RETURN j;
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.backup_activation_save_all(jsonb,text,integer) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.backup_activation_save_all(jsonb,text,integer) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.backup_activation_save_all(jsonb,text,integer) TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.backup_activation_save_all(jsonb,text,integer) TO pmis_app';
+  END IF;
+END $$;
+
+-- The retired Drive door: the system-values switch and copy count of the
+-- former upload script (8860) drive nothing since Drive became a screen
+-- destination. Remove the dead keys from every layer and from the
+-- system-values catalogue, so no screen offers a switch that does nothing.
+SELECT set_config('app.region_ids', '*', true);
+DELETE FROM public.settings_scoped
+ WHERE key IN ('backup.drive_upload_enabled', 'backup.drive_keep_copies');
+DELETE FROM public.settings
+ WHERE key IN ('backup.drive_upload_enabled', 'backup.drive_keep_copies');
+DELETE FROM public.settings_registry
+ WHERE key IN ('backup.drive_upload_enabled', 'backup.drive_keep_copies');
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
+  IF position('"key": "backup.drive_upload_enabled"' IN def) = 0 THEN RETURN; END IF;
+  def := regexp_replace(def,
+    '\s*\{"group": "backup", "key": "backup\.drive_upload_enabled"[^}]*\},', '', 'g');
+  def := regexp_replace(def,
+    '\s*\{"group": "backup", "key": "backup\.drive_keep_copies"[^}]*\}', '', 'g');
+  -- The two rows were the last of the catalogue: drop a trailing comma
+  -- left before the closing bracket, if any.
+  def := regexp_replace(def, ',(\s*)\]''::jsonb', '\1]''::jsonb');
+  EXECUTE def;
+END $$;
+
+-- The setup wizard reads the live screen activation for its backup step,
+-- not the retired Drive system-values keys.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.setup_status()'::regprocedure);
+  IF position('backup.drive_upload_enabled' IN def) = 0 THEN RETURN; END IF;
+  def := replace(def,
+    '''backup_drive_upload_enabled'', (SELECT value FROM public.settings WHERE key = ''backup.drive_upload_enabled''),
+      ''backup_drive_keep_copies'', (SELECT value FROM public.settings WHERE key = ''backup.drive_keep_copies'')',
+    '''backup_destination'', (SELECT value ->> ''destination'' FROM public.settings WHERE key = ''backup.activation''),
+      ''backup_enabled'', (SELECT (value ->> ''enabled'')::boolean FROM public.settings WHERE key = ''backup.activation'')');
+  EXECUTE def;
 END $$;

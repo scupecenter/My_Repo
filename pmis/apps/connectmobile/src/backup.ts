@@ -18,7 +18,7 @@ export interface BackupActivationStatus {
   pitr_monthly_repo?: string;
   pitr_s3_access_key?: string;
   pitr_has_s3_secret?: boolean;
-  pitr_sftp_host_fingerprint?: string;
+  pitr_sftp_host_fingerprints?: Record<string, string>;
   pitr_provisioned?: Record<string, unknown> | null;
   last_pitr_run?: Record<string, unknown> | null;
   files_enabled?: boolean;

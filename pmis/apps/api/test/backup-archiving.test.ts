@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ARCHIVE_DEFAULTS, ARCHIVE_DOMAINS, archiveDue, type ArchiveRuntimePolicy } from '../src/settings/backup-activation.service';
+import { ARCHIVE_DOMAINS, archiveDue, type ArchiveRuntimePolicy } from '../src/settings/backup-activation.service';
 
 /**
  * Archiving/retention (12430): unified policies on the Backup screen. Static checks over the
@@ -23,12 +23,9 @@ const reservations = read('docs/reference/migration-reservations.md');
 describe('archiving and retention policies (12430)', () => {
   it('defaults are disabled with the retention floors the door enforces', () => {
     expect(ARCHIVE_DOMAINS).toEqual(['notifications', 'mail', 'audit']);
-    expect(ARCHIVE_DEFAULTS).toEqual({
-      notifications: { retention_days: 365, floor_days: 30 },
-      mail: { retention_days: 90, floor_days: 7 },
-      audit: { retention_days: 365, floor_days: 365 },
-    });
+    // Defaults and floors live only in the database door that enforces them.
     expect(sql).toContain("('notifications', 365), ('mail', 90), ('audit', 365)");
+    expect(sql).toContain("floor_days := CASE p_domain WHEN 'audit' THEN 365 WHEN 'mail' THEN 7 ELSE 30 END");
     expect(sql).toContain('enabled boolean NOT NULL DEFAULT false');
   });
 
@@ -96,7 +93,7 @@ describe('archiving and retention policies (12430)', () => {
     // The same floors, legal hold, batches and archive-only audit domain as 12430.
     expect(scheduledSql).toContain("log_legal_hold_active('audit_log')");
     expect(scheduledSql).toContain('LIMIT 5000');
-    expect(scheduledSql).toContain("to_jsonb(m) - 'body_text'");
+    expect(scheduledSql).toContain("to_jsonb(m) - 'subject'");
     expect(scheduledSql).not.toContain('DELETE FROM public.audit_log');
     // A scheduled failure is recorded, never raised into the tick.
     expect(scheduledSql).toContain('EXCEPTION WHEN OTHERS');
@@ -107,7 +104,7 @@ describe('archiving and retention policies (12430)', () => {
     expect(svc).toContain('system_archive_run');
     expect(svc).toContain('schedule_enabled');
     expect(screen).toContain('arc_schedule');
-    expect(contract).toContain('version: 0.15.12433');
+    expect(contract).toContain('version: 0.15.999997');
     expect(contract).toContain('schedule_enabled');
     expect(contract).toContain('schedule_hour');
   });

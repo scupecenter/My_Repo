@@ -111,7 +111,6 @@ export function BackupSettings() {
           {t('backupSettings.drive_enabled')}
           <span className={`chip ${s.drive.enabled ? 'bg-okSoft text-okText' : 'bg-card2 text-mute'}`} data-testid="backup-drive-enabled">{t(s.drive.enabled ? 'backupSettings.on' : 'backupSettings.off')}</span>
           <span>{t('backupSettings.drive_keep', { count: s.drive.keep_copies })}</span>
-          <Link to="/admin/settings/data/values" className="btn px-2 py-1 text-xs" data-testid="backup-link-values">{t('backupSettings.drive_edit')}</Link>
         </p>
         {s.drive.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: s.drive.updated_by.display_name, at: s.drive.updated_at ?? '' })}</p>}
         <div>
@@ -266,7 +265,10 @@ function ActivationSection() {
     pitr_repo1: cur.pitr_repo1 ?? '', pitr_repo2: cur.pitr_repo2 ?? '',
     pitr_weekly_repo: cur.pitr_weekly_repo ?? '', pitr_monthly_repo: cur.pitr_monthly_repo ?? '',
     pitr_s3_access_key: cur.pitr_s3_access_key ?? '', pitr_s3_secret_key: '',
-    pitr_sftp_host_fingerprint: cur.pitr_sftp_host_fingerprint ?? '',
+    pitr_sftp_fingerprint_1: cur.pitr_sftp_host_fingerprints?.['1'] ?? '',
+    pitr_sftp_fingerprint_2: cur.pitr_sftp_host_fingerprints?.['2'] ?? '',
+    pitr_sftp_fingerprint_3: cur.pitr_sftp_host_fingerprints?.['3'] ?? '',
+    pitr_sftp_fingerprint_4: cur.pitr_sftp_host_fingerprints?.['4'] ?? '',
     files_repository: cur.files_repository ?? '', files_password: '',
     files_s3_access_key: cur.files_s3_access_key ?? '', files_s3_secret_key: '',
     files_sftp_host_fingerprint: cur.files_sftp_host_fingerprint ?? '' };
@@ -280,12 +282,17 @@ function ActivationSection() {
     pitr_weekly_repo: f.pitr_weekly_repo, pitr_monthly_repo: f.pitr_monthly_repo,
     pitr_s3_access_key: f.pitr_s3_access_key,
     pitr_s3_secret_key: f.pitr_s3_secret_key || undefined,
-    pitr_sftp_host_fingerprint: f.pitr_sftp_host_fingerprint,
+    pitr_sftp_host_fingerprints: Object.fromEntries(
+      [['1', f.pitr_sftp_fingerprint_1], ['2', f.pitr_sftp_fingerprint_2],
+       ['3', f.pitr_sftp_fingerprint_3], ['4', f.pitr_sftp_fingerprint_4]]
+        .filter(([, v]) => v.trim() !== '')),
     files_enabled: files, files_repository: f.files_repository,
     files_password: f.files_password || undefined,
     files_s3_access_key: f.files_s3_access_key,
     files_s3_secret_key: f.files_s3_secret_key || undefined,
-    files_sftp_host_fingerprint: f.files_sftp_host_fingerprint };
+    files_sftp_host_fingerprint: f.files_sftp_host_fingerprint,
+    backup_field_mapping: cur.backup_field_mapping ?? {},
+    backup_conflict_policy: cur.backup_conflict_policy ?? 'manual' };
   const field = (k: string, label: string, type = 'text') => (
     <label className="block text-sm">{t(label)}
       <input className="input mt-1 w-full font-mono" dir="ltr" type={type} data-testid={`backup-act-${k}`} value={f[k]}
@@ -339,7 +346,10 @@ function ActivationSection() {
           {field('pitr_monthly_repo', 'backupSettings.pitr_monthly_repo')}
           {field('pitr_s3_access_key', 'backupSettings.pitr_s3_access_key')}
           {field('pitr_s3_secret_key', 'backupSettings.pitr_s3_secret_key', 'password')}
-          {field('pitr_sftp_host_fingerprint', 'backupSettings.pitr_sftp_host_fingerprint')}
+          {field('pitr_sftp_fingerprint_1', 'backupSettings.pitr_sftp_fingerprint_1')}
+          {field('pitr_sftp_fingerprint_2', 'backupSettings.pitr_sftp_fingerprint_2')}
+          {field('pitr_sftp_fingerprint_3', 'backupSettings.pitr_sftp_fingerprint_3')}
+          {field('pitr_sftp_fingerprint_4', 'backupSettings.pitr_sftp_fingerprint_4')}
         </div>
         {cur.pitr_has_s3_secret && <p className="text-xs text-mute">{t('backupSettings.storage_has_secret')}</p>}
         {cur.pitr_provisioned && <p className="text-xs" data-testid="backup-pitr-provisioned">{t('backupSettings.pitr_provisioned')}: {JSON.stringify(cur.pitr_provisioned)}</p>}
@@ -385,7 +395,7 @@ function ActivationSection() {
           onClick={() => del.mutate({ reason }, { onSuccess: () => done('backupSettings.act_deleted'), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
           {t('backupSettings.act_delete')}</button>
         <button type="button" className="btn" data-testid="backup-act-wipe" disabled={save.isPending || reason.trim().length < 3}
-          onClick={() => save.mutate({ ...body, endpoint: '', bucket: '', access_key: '', secret_key: undefined, clear_secret: true, enabled: false, pitr_enabled: false, pitr_repo1: '', pitr_repo2: '', pitr_weekly_repo: '', pitr_monthly_repo: '', pitr_s3_access_key: '', pitr_s3_secret_key: undefined, pitr_sftp_host_fingerprint: '', files_enabled: false, files_repository: '', files_password: undefined, files_s3_access_key: '', files_s3_secret_key: undefined, files_sftp_host_fingerprint: '', pitr_clear_s3_secret: true, files_clear_password: true, files_clear_s3_secret: true, reason, version: cur.version },
+          onClick={() => save.mutate({ ...body, endpoint: '', bucket: '', access_key: '', secret_key: undefined, clear_secret: true, enabled: false, pitr_enabled: false, pitr_repo1: '', pitr_repo2: '', pitr_weekly_repo: '', pitr_monthly_repo: '', pitr_s3_access_key: '', pitr_s3_secret_key: undefined, pitr_sftp_host_fingerprints: {}, files_enabled: false, files_repository: '', files_password: undefined, files_s3_access_key: '', files_s3_secret_key: undefined, files_sftp_host_fingerprint: '', pitr_clear_s3_secret: true, files_clear_password: true, files_clear_s3_secret: true, reason, version: cur.version },
             { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => done('backupSettings.act_wiped') })}>
           {t('backupSettings.act_wipe')}</button>
       </div>

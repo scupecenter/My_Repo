@@ -465,7 +465,7 @@ let backupActState = { enabled: false, destination: 'local' as string, schedule_
   last_run: null as Record<string, unknown> | null, last_restore: null as Record<string, unknown> | null,
   restore_drill_available: true, restore_drill_detail: 'The application database role may create the isolated scratch database the restore drill needs.',
   pitr_enabled: false, pitr_repo1: '', pitr_repo2: '', pitr_weekly_repo: '', pitr_monthly_repo: '',
-  pitr_s3_access_key: '', pitr_has_s3_secret: false, pitr_sftp_host_fingerprint: '',
+  pitr_s3_access_key: '', pitr_has_s3_secret: false, pitr_sftp_host_fingerprints: {} as Record<string, string>,
   pitr_provisioned: null as Record<string, unknown> | null, last_pitr_run: null as Record<string, unknown> | null,
   files_enabled: false, files_repository: '', files_s3_access_key: '',
   files_has_password: false, files_has_s3_secret: false, files_sftp_host_fingerprint: '',
@@ -6205,7 +6205,9 @@ const LINK_TRIGGERS: { id: string; register_key: string; field_code: string; sou
 const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; target_register: string; target_record: string; target_version: number; target_code: string | null; target_field: string; before: string | null; after: string; created_at: string; closed_at: string | null; new_record: string | null }[] = [
   { id: '00000000-0000-4000-8000-00000000b001', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a001', target_version: 1, target_code: 'PO-001', target_field: 'delivery_date', before: '2031-01-01', after: '2031-02-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
   { id: '00000000-0000-4000-8000-00000000b002', status: 'open', target_register: 'procurement', target_record: '00000000-0000-4000-8000-00000000a002', target_version: 1, target_code: 'PO-002', target_field: 'delivery_date', before: null, after: '2031-03-01', created_at: '2031-01-15T08:00:00Z', closed_at: null, new_record: null },
-  // ------------------------------------------------------------------ backup settings (audit P14 gap 12)
+];
+// Backup and storage-driver handlers, appended to the settings handlers.
+settingsHandlers.push(
   // ------------------------------------------------------------------ file storage driver (P15 gap #13, migration 9637)
   http.get(`${B}/settings/storage-driver`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(sdStatus); }),
   http.get(`${B}/settings/storage-driver/requests`, ({ request }) => {
@@ -6295,7 +6297,7 @@ const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; ta
       pitr_monthly_repo: String(b.pitr_monthly_repo ?? ''),
       pitr_s3_access_key: String(b.pitr_s3_access_key ?? ''),
       pitr_has_s3_secret: b.pitr_clear_s3_secret === true ? false : Boolean(b.pitr_s3_secret_key) || backupActState.pitr_has_s3_secret,
-      pitr_sftp_host_fingerprint: String(b.pitr_sftp_host_fingerprint ?? ''),
+      pitr_sftp_host_fingerprints: (b.pitr_sftp_host_fingerprints ?? {}) as Record<string, string>,
       pitr_provisioned: b.pitr_enabled === true ? { ok: true, provisioned: true } : backupActState.pitr_provisioned,
       files_enabled: b.files_enabled === true, files_repository: String(b.files_repository ?? ''),
       files_s3_access_key: String(b.files_s3_access_key ?? ''),
@@ -6344,7 +6346,7 @@ const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; ta
       schedule_enabled: false, schedule_hour: 3,
       legal_hold: false, version: row.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(row, tag(row.version)); }),
-];
+);
 const byIdSafe = (e: string) => { try { return byId(e); } catch { return null; } };
 function SEC_FILTER({ ev, q, from, to, out }: { ev: string[]; q: string; from: string | null; to: string | null; out: string | null }): SecurityLogEntry[] {
   return SEC_LOG.filter((e) => (!ev.length || ev.includes(e.event)) && (!out || e.outcome === out) && (!from || e.at >= from) && (!to || e.at <= to)

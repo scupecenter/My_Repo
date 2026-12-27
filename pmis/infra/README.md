@@ -19,7 +19,7 @@ The workflow is `.github/workflows/ci.yml` at the repository root. It runs on pu
 | `dependencies` (grype) | Scans `pmis`, fails on high or above. A second step checks the license of every production dependency against an allowlist (`docs/ops/licenses.md`) | `grype dir:pmis --fail-on high` and `bash tools/checks/check-licenses.sh` (after `npm ci --omit=dev` in `apps/api` and `apps/web`) |
 | `iac` (checkov 3.2.300) | Dockerfiles and workflows, report only (soft fail) | `checkov -d . --framework dockerfile github_actions --compact --soft-fail` |
 
-Backup is prepared, activated and scheduled only in Settings > Backup; the root provisioning helper is `infra/backup/backup-provision.py` (tests: `test-backup-provision.py`), the base-backup scripts are `infra/backup/db-*.sh` and `test-db-backup.sh`; the runbook is `infra/RUNBOOK.md` section 8.
+Backup is prepared, activated and scheduled only in Settings > Backup; `db-restore.sh` and `files-restore.sh` are emergency recovery doors into a scratch target and never activate or schedule anything; the root provisioning helper is `infra/backup/backup-provision.py` (tests: `test-backup-provision.py`), the base-backup scripts are `infra/backup/db-*.sh` and `test-db-backup.sh`; the runbook is `infra/RUNBOOK.md` section 8.
 The throw-away cluster test is not in CI (it needs root and a real PostgreSQL 16 cluster). Run it by hand on a server:
 `sudo bash pmis/infra/backup/test-db-backup.sh`. It creates cluster `pmisbk` on port 55440 and removes it afterwards; it never uses port 5432.
 

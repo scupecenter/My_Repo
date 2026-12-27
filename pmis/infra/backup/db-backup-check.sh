@@ -3,7 +3,7 @@
 # Run every 15 minutes by the one API scheduler through the provisioning
 # helper, as postgres. It checks:
 #   1. WAL archiving: archive_mode is on, a WAL segment was archived within WAL_LATE_SECONDS (default 1200 = 20 minutes), and the last
-#      archive attempt did not fail after the last success.
+#      archive attempt did not fail after the last success. Limits are fixed in this script.
 #   2. Each daily repository (DB_BACKUP_REPOS) has a full backup younger than BACKUP_LATE_HOURS (default 26), and pgBackRest reports the
 #      stanza healthy (status code 0).
 #   3. The weekly repository has a full backup younger than 8 days, the monthly one younger than 32 days (only when configured).
@@ -15,10 +15,24 @@ set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=db-common.sh
 . "$HERE/db-common.sh"
+db_require PGBACKREST_CONFIG PGBACKREST_INCLUDE DB_BACKUP_STANZA DB_BACKUP_REPOS DB_PORT DB_NAME DB_CHECK_STATE || exit 2
+DB_BACKUP_WEEKLY_REPO=${DB_BACKUP_WEEKLY_REPO:-}
+DB_BACKUP_MONTHLY_REPO=${DB_BACKUP_MONTHLY_REPO:-}
 
-WAL_LATE_SECONDS=${WAL_LATE_SECONDS:-1200}
-BACKUP_LATE_HOURS=${BACKUP_LATE_HOURS:-26}
-ALERT_REPEAT_SECONDS=${ALERT_REPEAT_SECONDS:-21600}
+# Fixed limits (the drill test may pass them explicitly; no environment door).
+WAL_LATE_SECONDS=1200
+BACKUP_LATE_HOURS=26
+ALERT_REPEAT_SECONDS=21600
+while (( $# )); do
+  case $1 in
+    --wal-late-seconds) WAL_LATE_SECONDS=${2:-}; shift 2 ;;
+    --late-hours) BACKUP_LATE_HOURS=${2:-}; shift 2 ;;
+    --alert-repeat-seconds) ALERT_REPEAT_SECONDS=${2:-}; shift 2 ;;
+    *) echo "usage: db-backup-check.sh [--wal-late-seconds N] [--late-hours N] [--alert-repeat-seconds N]" >&2; exit 2 ;;
+  esac
+done
+[[ $WAL_LATE_SECONDS =~ ^[0-9]+$ && $BACKUP_LATE_HOURS =~ ^[0-9]+$ && $ALERT_REPEAT_SECONDS =~ ^[0-9]+$ ]] \
+  || { echo "db-backup-check: limits must be numbers" >&2; exit 2; }
 PROBLEMS=()
 
 command -v python3 >/dev/null || { echo "db-backup-check: python3 is required" >&2; exit 2; }
@@ -47,7 +61,7 @@ SELECT current_setting('archive_mode'),
   (last_failed_time IS NOT NULL AND (last_archived_time IS NULL OR last_failed_time > last_archived_time))::int
 FROM pg_stat_archiver;
 SQL
-) || { echo "db-backup-check: cannot query PostgreSQL on port $SHAM_DB_PORT" >&2; exit 2; }
+) || { echo "db-backup-check: cannot query PostgreSQL on port $DB_PORT" >&2; exit 2; }
 IFS='|' read -r ARCH_MODE ARCH_AGE ARCH_FAILING <<<"$ARCH"
 case $ARCH_MODE in
   on|always) ;;

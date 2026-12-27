@@ -75215,7 +75215,7 @@ components:
     BackupSettings:
       type: object
       required: [version, drive, base, drive_copy, alerts]
-      description: 'Settings > Data > Backup status. Read-only: the screen schedule/retention/objectives, the unified last successful backup, the Drive copy state and its screen provisioning checklist, and the backup alert rules.'
+      description: 'Settings > Data > Backup status. Read-only: the screen schedule/retention/objectives, the unified last successful backup, the Drive destination state (derived from the screen activation only) and its screen provisioning checklist, and the backup alert rules.'
       properties:
         version: { type: integer }
         drive:
@@ -75387,7 +75387,7 @@ components:
         pitr_monthly_repo: { type: string }
         pitr_s3_access_key: { type: string }
         pitr_has_s3_secret: { type: boolean }
-        pitr_sftp_host_fingerprint: { type: string }
+        pitr_sftp_host_fingerprints: { type: object, additionalProperties: { type: string }, description: 'Mandatory SFTP host fingerprint per repository (keys 1-4); a repository without its own pinned fingerprint is refused.' }
         pitr_provisioned: { type: [object, 'null'], additionalProperties: true, description: 'Last provisioning outcome from the root helper, including SFTP public keys; never a secret.' }
         last_pitr_run: { type: [object, 'null'], additionalProperties: true }
         files_enabled: { type: boolean, description: 'Stored-files backup (restic) enabled on this screen (999952).' }
@@ -75414,7 +75414,7 @@ components:
         bucket: { type: string, maxLength: 63 }
         region: { type: string, maxLength: 50 }
         access_key: { type: string, maxLength: 200 }
-        secret_key: { type: string, maxLength: 500, writeOnly: true }
+        secret_key: { type: string, maxLength: 10000, writeOnly: true, description: 'Sealed secret: an S3 secret key, or the Drive service-account private key (PEM) when destination is drive.' }
         clear_secret: { type: boolean }
         pitr_enabled: { type: boolean, default: false }
         pitr_repo1: { type: string, maxLength: 500 }
@@ -75424,7 +75424,7 @@ components:
         pitr_s3_access_key: { type: string, maxLength: 200 }
         pitr_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
         pitr_clear_s3_secret: { type: boolean }
-        pitr_sftp_host_fingerprint: { type: string, maxLength: 100 }
+        pitr_sftp_host_fingerprints: { type: object, additionalProperties: { type: string, maxLength: 100 }, description: 'Mandatory SFTP host fingerprint per repository (keys 1-4).' }
         files_enabled: { type: boolean, default: false }
         files_repository: { type: string, maxLength: 500 }
         files_password: { type: string, maxLength: 500, writeOnly: true }
@@ -75448,7 +75448,7 @@ components:
         bucket: { type: string, maxLength: 63 }
         region: { type: string, maxLength: 50 }
         access_key: { type: string, maxLength: 200 }
-        secret_key: { type: string, maxLength: 500, writeOnly: true }
+        secret_key: { type: string, maxLength: 10000, writeOnly: true, description: 'Sealed secret: an S3 secret key, or the Drive service-account private key (PEM) when destination is drive.' }
         clear_secret: { type: boolean }
         pitr_enabled: { type: boolean, default: false }
         pitr_repo1: { type: string, maxLength: 500 }
@@ -75458,7 +75458,7 @@ components:
         pitr_s3_access_key: { type: string, maxLength: 200 }
         pitr_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
         pitr_clear_s3_secret: { type: boolean }
-        pitr_sftp_host_fingerprint: { type: string, maxLength: 100 }
+        pitr_sftp_host_fingerprints: { type: object, additionalProperties: { type: string, maxLength: 100 }, description: 'Mandatory SFTP host fingerprint per repository (keys 1-4).' }
         files_enabled: { type: boolean, default: false }
         files_repository: { type: string, maxLength: 500 }
         files_password: { type: string, maxLength: 500, writeOnly: true }
@@ -75467,6 +75467,8 @@ components:
         files_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
         files_clear_s3_secret: { type: boolean }
         files_sftp_host_fingerprint: { type: string, maxLength: 100 }
+        backup_field_mapping: { type: object, additionalProperties: { type: string }, description: 'Field mapping local -> provider, custom fields first-class (999950); part of the tested configuration fingerprint.' }
+        backup_conflict_policy: { type: string, enum: [manual, external_wins, local_wins], default: manual }
     ScratchDatabaseCapability:
       type: object
       required: [can_create, detail]

@@ -37,18 +37,39 @@ POSIX_RE = re.compile(r"^/[A-Za-z0-9._/-]+$")
 SFTP_RE = re.compile(r"^sftp:([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(/[A-Za-z0-9._/-]+)$")
 S3_RE = re.compile(r"^s3:(https?://[A-Za-z0-9.-]+(?::[0-9]+)?)/([a-z0-9][a-z0-9.-]{2,62})$")
 RETENTION = {"1": 14, "2": 14, "3": 8, "4": 12}
-ACTIONS = {"provision", "backup", "check", "disable"}
+ACTIONS = {"provision", "backup", "check", "disable", "purge"}
+FINGERPRINT_RE = re.compile(r"^SHA256:[A-Za-z0-9+/=]{20,80}$")
 UNSAFE_REPO_ROOTS = ("/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot",
                      "/dev", "/proc", "/sys", "/run", "/root",
                      "/var/lib/postgresql", "/etc/pgbackrest")
 
 
-def unsafe_local_path(spec):
-    """A repository is never a system directory: provisioning changes the
-    ownership of the repository directory to postgres."""
+def unsafe_local_path(spec, protected=()):
+    """A repository is never a system or live directory, and never a parent
+    of one: provisioning changes the ownership of the repository directory
+    to postgres, which must not reach live data in either direction."""
     path = os.path.normpath(spec)
-    return path == "/" or any(path == root or path.startswith(root + "/")
-                              for root in UNSAFE_REPO_ROOTS)
+    if path == "/":
+        return True
+    for root in list(UNSAFE_REPO_ROOTS) + [os.path.normpath(p) for p in protected]:
+        if path == root or path.startswith(root + "/") or root.startswith(path + "/"):
+            return True
+    return False
+
+
+def canonical_local_path(spec):
+    """Symlinks of the existing part resolved: a link into a live directory
+    cannot hide the real target from the checks above."""
+    existing = os.path.normpath(spec)
+    rest = []
+    while not os.path.lexists(existing):
+        parent = os.path.dirname(existing)
+        if parent == existing:
+            break
+        rest.append(os.path.basename(existing))
+        existing = parent
+    real = os.path.realpath(existing)
+    return os.path.join(real, *reversed(rest)) if rest else real
 
 
 def ssh_fingerprint(line):
@@ -77,17 +98,25 @@ def validate_request(req):
         raise ValueError("unknown action")
     allowed = {"action", "request_id"}
     if action == "provision":
-        allowed |= {"repos", "s3_access_key", "s3_secret_key", "sftp_host_fingerprint"}
+        allowed |= {"repos", "s3_access_key", "s3_secret_key",
+                    "sftp_host_fingerprints", "protected_paths"}
         repos = req.get("repos")
         if not isinstance(repos, dict) or not repos or set(repos) - set(RETENTION):
             raise ValueError("repos must name repositories 1-4")
         if "1" not in repos:
             raise ValueError("repository 1 is required")
+        protected = req.get("protected_paths", [])
+        if (not isinstance(protected, list) or len(protected) > 16
+                or any(not isinstance(p, str) or not POSIX_RE.match(p) or ".." in p
+                       for p in protected)):
+            raise ValueError("invalid protected paths")
         for spec in repos.values():
             if not isinstance(spec, str) or not valid_spec(spec):
                 raise ValueError("invalid repository specification")
-            if POSIX_RE.match(spec) and unsafe_local_path(spec):
-                raise ValueError("a repository cannot be a system directory")
+            if POSIX_RE.match(spec) and (
+                    unsafe_local_path(spec, protected)
+                    or unsafe_local_path(canonical_local_path(spec), protected)):
+                raise ValueError("a repository cannot be a system or live directory, or a parent of one")
         for key in ("s3_access_key", "s3_secret_key"):
             value = req.get(key, "")
             if not isinstance(value, str) or re.search(r"[\s\x00-\x1f]", value):
@@ -95,9 +124,18 @@ def validate_request(req):
         if any(S3_RE.match(s) for s in repos.values()) and not (
                 req.get("s3_access_key") and req.get("s3_secret_key")):
             raise ValueError("an S3 repository needs its access and secret keys from the screen")
-        fingerprint = req.get("sftp_host_fingerprint", "")
-        if fingerprint and not re.fullmatch(r"SHA256:[A-Za-z0-9+/=]{20,80}", fingerprint):
-            raise ValueError("invalid SFTP host fingerprint")
+        fingerprints = req.get("sftp_host_fingerprints", {})
+        if not isinstance(fingerprints, dict) or set(fingerprints) - set(RETENTION):
+            raise ValueError("invalid SFTP host fingerprints")
+        for number, spec in repos.items():
+            if SFTP_RE.match(spec):
+                # Mandatory, per repository/host: no trust on first use.
+                if not FINGERPRINT_RE.fullmatch(str(fingerprints.get(number, ""))):
+                    raise ValueError(
+                        f"repository {number} is SFTP: its own host key fingerprint is required")
+            elif number in fingerprints and not FINGERPRINT_RE.fullmatch(
+                    str(fingerprints[number])):
+                raise ValueError("invalid SFTP host fingerprint")
     if action == "backup":
         allowed |= {"modes"}
         modes = req.get("modes")
@@ -173,7 +211,7 @@ class Helper:
         return self.run(["pgbackrest", f"--config={self.cfg}",
                          f"--config-include-path={self.include}",
                          f"--stanza={self.a.stanza}", "--log-level-console=warn", *argv],
-                        as_postgres=True)
+                        as_postgres=True, timeout=600)
 
     def psql(self, sql):
         return self.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-qAt",
@@ -182,9 +220,11 @@ class Helper:
 
     @staticmethod
     def install_dir(path, mode, owner, group):
-        os.makedirs(path, exist_ok=True)
         if os.path.islink(path):
             raise ValueError(f"{path} is a symbolic link; refusing")
+        os.makedirs(path, exist_ok=True)
+        if os.path.islink(path) or not os.path.isdir(path):
+            raise ValueError(f"{path} is not a plain directory; refusing")
         os.chown(path, pwd.getpwnam(owner).pw_uid, pwd.getpwnam(group).pw_uid)
         os.chmod(path, mode)
 
@@ -228,23 +268,36 @@ class Helper:
 
     def prepare_repos(self, repos, req):
         public_keys, fingerprints = {}, {}
+        protected = req.get("protected_paths", [])
         for number, spec in sorted(repos.items()):
             sftp = SFTP_RE.match(spec)
             if POSIX_RE.match(spec):
-                parent = os.path.dirname(spec) or "/"
-                canonical = os.path.join(os.path.realpath(parent),
-                                         os.path.basename(spec))
-                if unsafe_local_path(canonical):
-                    raise ValueError("a repository cannot be a system directory")
-                os.makedirs(parent, exist_ok=True)
+                canonical = canonical_local_path(spec)
+                if unsafe_local_path(spec, protected) or unsafe_local_path(canonical, protected):
+                    raise ValueError("a repository cannot be a system or live directory, or a parent of one")
                 if os.path.islink(spec):
                     raise ValueError("a repository cannot be a symbolic link")
+                if os.path.isdir(spec) and os.listdir(spec):
+                    # A pre-existing non-empty directory is only ever the
+                    # repository this helper already provisioned (owned by
+                    # postgres); anything else is live data whose ownership
+                    # must not change.
+                    if os.stat(spec).st_uid != pwd.getpwnam("postgres").pw_uid:
+                        raise ValueError(
+                            "the repository directory already holds data owned by another user; refusing")
+                parent = os.path.dirname(spec) or "/"
+                os.makedirs(parent, mode=0o750, exist_ok=True)
+                if os.path.islink(parent):
+                    raise ValueError("the repository parent cannot be a symbolic link")
                 # Only the repository directory itself changes owner;
-                # pgBackRest creates everything below it as postgres.
+                # pgBackRest creates everything below it as postgres. The
+                # parent chain is created root-owned and never chowned.
                 self.install_dir(spec, 0o750, "postgres", "postgres")
             elif sftp:
                 self.install_dir("/var/lib/postgresql/.ssh", 0o750, "postgres", "postgres")
                 key = f"/var/lib/postgresql/.ssh/pgbackrest_repo{number}"
+                if os.path.islink(key) or os.path.islink(key + ".pub"):
+                    raise ValueError("the SFTP key cannot be a symbolic link")
                 if not os.path.exists(key):
                     code, out = self.run(["ssh-keygen", "-t", "ed25519", "-N", "",
                                           "-f", key, "-C", f"pgbackrest-repo{number}"])
@@ -257,24 +310,27 @@ class Helper:
                 with open(key + ".pub") as fh:
                     public_keys[number] = fh.read().strip()
                 host = sftp.group(2)
+                wanted = req["sftp_host_fingerprints"][number]
                 code, out = self.run(["ssh-keyscan", "-T", "10", host], timeout=30)
                 if code != 0 or not out.strip():
                     raise RuntimeError(f"could not read the SSH host key of {host}")
+                scanned = [ln for ln in out.strip().splitlines() if ln.strip()]
+                # Verify first: known_hosts is written only with the scanned
+                # line whose fingerprint matches this repository's screen
+                # value, never before the check and never for another host.
+                verified = [ln for ln in scanned if ssh_fingerprint(ln) == wanted]
+                if not verified:
+                    raise RuntimeError(
+                        f"the SFTP host key fingerprint of repository {number} does not match the screen value")
                 known = os.path.join("/var/lib/postgresql/.ssh", "known_hosts")
                 kept = []
-                if os.path.exists(known):
+                if os.path.exists(known) and not os.path.islink(known):
                     with open(known) as fh:
                         kept = [ln for ln in fh.read().splitlines()
                                 if ln and not ln.startswith(host + " ")]
-                self.write_file(known, "\n".join(kept + out.strip().splitlines()) + "\n",
+                self.write_file(known, "\n".join(kept + verified) + "\n",
                                 0o640, "postgres", "postgres")
-                scanned = [ln for ln in out.strip().splitlines() if ln.strip()]
-                found = [ssh_fingerprint(ln) for ln in scanned]
-                found = [fp for fp in found if fp]
-                wanted = req.get("sftp_host_fingerprint", "")
-                if wanted and wanted not in found:
-                    raise RuntimeError("the SFTP host key fingerprint does not match the screen value")
-                fingerprints[number] = wanted or (found[0] if found else "")
+                fingerprints[number] = wanted
         self.public_keys = public_keys
         self.host_fingerprints = fingerprints
         return public_keys, fingerprints
@@ -301,8 +357,8 @@ class Helper:
             f'DB_BACKUP_REPOS="{daily}"',
             f"DB_BACKUP_WEEKLY_REPO={'3' if '3' in repos else ''}",
             f"DB_BACKUP_MONTHLY_REPO={'4' if '4' in repos else ''}",
-            f"SHAM_DB_PORT={self.a.db_port}",
-            f"SHAM_DB_NAME={self.a.db_name}",
+            f"DB_PORT={self.a.db_port}",
+            f"DB_NAME={self.a.db_name}",
             "DB_LIVE_PGDATA=/var/lib/postgresql/16/main",
             f"DB_CHECK_STATE={self.a.check_state}", ""]) ,
             0o640, "root", "postgres")
@@ -345,8 +401,10 @@ class Helper:
     def backup(self, req):
         results = {}
         for mode in req["modes"]:
+            # A full copy may run for hours; 2 hours per mode, and the API
+            # wait covers every mode of the run.
             code, out = self.run(["/bin/bash", os.path.join(self.a.lib_dir, "db-backup.sh"), mode],
-                                 as_postgres=True)
+                                 as_postgres=True, timeout=2 * 3600)
             results[mode] = {"ok": code == 0, "detail": out.strip()[-500:]}
         if not all(r["ok"] for r in results.values()):
             raise RuntimeError("pgBackRest backup failed: " +
@@ -368,6 +426,36 @@ class Helper:
         if code != 0:
             raise RuntimeError(f"PostgreSQL restart failed: {out[-300:]}")
         return {"provisioned": False}
+
+    def purge(self, req):
+        """Complete delete: WAL archiving off, then the pgBackRest
+        configuration, its secret file (cipher and S3 keys), the SFTP
+        private keys and known_hosts, and the provisioned record are
+        removed. Repository data itself is never touched."""
+        self.disable(req)
+        removed = []
+        for path in (self.cfg, self.secret, self.state_conf):
+            try:
+                os.unlink(path)
+                removed.append(os.path.basename(path))
+            except FileNotFoundError:
+                pass
+        ssh_dir = "/var/lib/postgresql/.ssh"
+        for number in RETENTION:
+            for path in (os.path.join(ssh_dir, f"pgbackrest_repo{number}"),
+                         os.path.join(ssh_dir, f"pgbackrest_repo{number}.pub")):
+                try:
+                    os.unlink(path)
+                    removed.append(os.path.basename(path))
+                except FileNotFoundError:
+                    pass
+        known = os.path.join(ssh_dir, "known_hosts")
+        try:
+            os.unlink(known)
+            removed.append("known_hosts")
+        except FileNotFoundError:
+            pass
+        return {"provisioned": False, "purged": True, "removed": removed}
 
     def handle(self, req):
         validate_request(req)
