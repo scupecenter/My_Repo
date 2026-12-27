@@ -8,7 +8,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
-import { ClamdScanner } from '../documents/clamav';
+import { settingsScanner } from '../documents/clamav';
 import { makeVault } from '../integrations/framework/secret-vault';
 import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
@@ -169,15 +169,17 @@ export class SupportCentreService {
     if (containsEicar(content)) {
       throw problems.validation([{ path: '/attachment', code: 'infected', message: 'The attachment failed the virus scan (EICAR signature) and was not stored.' }]);
     }
-    // Fail closed always (folded from #4418): no scanner, scanner down, or an
-    // infected verdict refuse the upload; 'unscanned' is never stored.
+    // Fail closed always (folded from #4418): the Settings scanner
+    // (OCR/ClamAV + VirusTotal/ICAP, Test fingerprint enforced) off/down, or
+    // an infected verdict refuse the upload; 'unscanned' is never stored.
+    // The legacy MALWARE_SCAN/CLAMD_* environment activates nothing here.
     let verdict: { infected: boolean } | null = null;
-    if (this.config.scan.mode === 'clamd') {
-      const scanner = new ClamdScanner({ socket: this.config.scan.socket, host: this.config.scan.host, port: this.config.scan.port, timeoutMs: this.config.scan.timeoutMs });
+    const scanner = settingsScanner();
+    if (scanner) {
       try { verdict = await scanner.scan(content); } catch { verdict = null; }
     }
     let scanState: 'clean';
-    try { scanState = attachmentScanState(this.config.scan.mode, verdict); } catch (e) {
+    try { scanState = attachmentScanState(verdict ? 'clamd' : 'off', verdict); } catch (e) {
       const msg = e instanceof Error ? e.message : 'The attachment was refused.';
       if (verdict?.infected) throw problems.validation([{ path: '/attachment', code: 'infected', message: msg }]);
       throw new ProblemException(503, 'service_unavailable', { detail: msg });

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, paginateScanLog,
   parseIcapResponse, quotaVerdict, scanConfigFingerprint, scanGateVerdict,
-  validateIcapUrl, validateVirusTotalBase, virusTotalVerdict,
+  validateClamdEndpoint, validateFieldMapping, validateIcapUrl, validateScanConfig,
+  validateVirusTotalBase, virusTotalUploadBody, virusTotalVerdict,
 } from "../src/documents/scan-connectors.rules";
 
 /** Packages 30/58 acceptance (pure layer; socket/HTTP doors run in CI). */
@@ -52,14 +53,25 @@ describe("scan connectors 30/58", () => {
     expect(validateIcapUrl("icap://169.254.169.254:1344/").ok).toBe(false);
     expect(validateIcapUrl("https://scan.local/").ok).toBe(false);
     expect(validateIcapUrl("icap://user:pass@scan.local:1344/").ok).toBe(false);
+    expect(validateIcapUrl("icap://scan.local:1344/avscan\r\nX-Evil: 1").ok).toBe(false);
+    expect(validateIcapUrl("icap://[fe80::1]:1344/avscan").ok).toBe(false);
+    expect(validateIcapUrl("icap://127.0.0.1:1344/avscan").url).toBe("icap://127.0.0.1:1344/avscan");
+    expect(validateClamdEndpoint("127.0.0.1", 3310, 10000).ok).toBe(true);
+    expect(validateClamdEndpoint("169.254.169.254", 3310, 10000).ok).toBe(false);
+    expect(validateClamdEndpoint("clamd.local", 70000, 10000).ok).toBe(false);
+    expect(validateClamdEndpoint("clamd.local", 3310, 10).ok).toBe(false);
   });
   it("test fingerprint gate: enabled only after a passed test on exact config", () => {
-    const cfg = { enabled: true, daily_quota: 500, api_key_envelope: "v2:k1:abc", test_fingerprint: "", test_ok: false, quota_used: 9 };
+    const cfg = { enabled: true, daily_quota: 500, secret_set: true, secret_version: "a".repeat(64), test_fingerprint: "", test_ok: false, quota_used: 9 };
     const fp = scanConfigFingerprint(cfg);
     expect(scanGateVerdict({ ...cfg, test_fingerprint: fp, test_ok: true }).ok).toBe(true);
     expect(scanGateVerdict({ ...cfg, test_fingerprint: fp, test_ok: false }).ok).toBe(false);
     expect(scanGateVerdict({ ...cfg, daily_quota: 501, test_fingerprint: fp, test_ok: true }).ok).toBe(false);
-    expect(scanGateVerdict({ ...cfg, api_key_envelope: "v2:k1:xyz", test_fingerprint: fp, test_ok: true }).ok).toBe(false);
+    expect(scanGateVerdict({ ...cfg, secret_version: "b".repeat(64), test_fingerprint: fp, test_ok: true }).ok).toBe(false);
+    // a Test passed while OFF proves the same config once enabled (no activation deadlock)
+    const offFp = scanConfigFingerprint({ ...cfg, enabled: false });
+    expect(offFp).toBe(fp);
+    expect(scanGateVerdict({ ...cfg, enabled: true, test_fingerprint: offFp, test_ok: true }).ok).toBe(true);
     expect(scanGateVerdict({ ...cfg, enabled: false, test_fingerprint: fp, test_ok: true }).ok).toBe(false);
     // volatile quota/test fields never change the fingerprint
     expect(scanConfigFingerprint({ ...cfg, quota_used: 99, test_ok: true })).toBe(fp);
@@ -71,6 +83,29 @@ describe("scan connectors 30/58", () => {
     expect(page.next_cursor).toBe("1");
     expect(paginateScanLog(rows, 2, page.next_cursor).items.map((r) => r.id)).toEqual(["2", "3"]);
     expect(paginateScanLog(rows, 999, null).items).toHaveLength(5);
+    expect(paginateScanLog(rows, 2, "unknown-cursor")).toEqual({ items: [], next_cursor: null });
+  });
+  it("whole-config validation bounds every Settings field", () => {
+    expect(validateScanConfig("documents.virustotal_icap", { enabled: false, daily_quota: 500 }).ok).toBe(true);
+    expect(validateScanConfig("documents.virustotal_icap", { enabled: false, daily_quota: 0 }).ok).toBe(false);
+    expect(validateScanConfig("documents.virustotal_icap", { enabled: true, daily_quota: 500 }).ok).toBe(false);
+    expect(validateScanConfig("documents.scan_connectors", { enabled: true, clamav_enabled: false, ocr_enabled: false }).ok).toBe(false);
+    expect(validateScanConfig("documents.scan_connectors", { enabled: true, ocr_enabled: true, languages: ["fra"] }).ok).toBe(false);
+    expect(validateFieldMapping({ malicious: "bad", harmless: "bad" }).ok).toBe(false);
+    expect(validateFieldMapping({ icap_virus_header: "X-Virus-ID" }).ok).toBe(true);
+    expect(validateFieldMapping({ nope: "x" }).ok).toBe(false);
+  });
+  it("VirusTotal upload body carries the real bytes in one file part", () => {
+    const { body, contentType } = virusTotalUploadBody("a b.bin", Buffer.from("hello"), "BOUNDARY");
+    expect(contentType).toBe("multipart/form-data; boundary=BOUNDARY");
+    expect(body.toString("utf8")).toContain('filename="a_b.bin"');
+    expect(body.toString("utf8")).toContain("hello");
+    expect(body.toString("utf8").endsWith("--BOUNDARY--\r\n")).toBe(true);
+  });
+  it("ICAP infection headers map through the custom field mapping", () => {
+    expect(parseIcapResponse("ICAP/1.0 200 OK\r\nX-Custom-Virus: Eicar\r\n\r\n", "X-Custom-Virus").status).toBe("infected");
+    expect(parseIcapResponse("ICAP/1.0 200 OK\r\nX-Infection-Found: Type=0; Resolution=2\r\n\r\n").status).toBe("infected");
+    expect(parseIcapResponse("ICAP/1.0 200 OK\r\n\r\n").status).toBe("pending_rescan");
   });
   it("config fingerprint is stable and secret-free", () => {
     const fp = scanConfigFingerprint({ enabled: true, host: "clamd.local" });

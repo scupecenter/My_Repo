@@ -1,5 +1,5 @@
 import { ProblemException } from '../common/problem';
-import { ClamdScanner, ScannerUnavailable, type Scanner } from '../documents/clamav';
+import { settingsScanner, ScannerUnavailable, type Scanner } from '../documents/clamav';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
 /**
@@ -8,10 +8,12 @@ import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-secur
  * guard, the worker probe or any parser touches it. Previously only stored documents were scanned;
  * a workbook that was parsed and staged without ever being stored bypassed the scanner entirely.
  *
- * Scanner behaviour follows the Excel security settings: required + fail_closed refuses when clamd
- * is unreachable (and, in production, when no scanner is configured at all); fail_open lets the file
- * through flagged `pending_rescan` for the existing nightly rescan. Outside production a scanner
- * that is switched off is reported as `scanner_off`, matching document storage today.
+ * Scanner behaviour follows the Excel security settings: required + fail_closed refuses when the
+ * Settings scanner (OCR/ClamAV + VirusTotal/ICAP, package 30/58, Test fingerprint enforced) is
+ * unreachable (and, in production, when it is switched off); fail_open lets the file through
+ * flagged `pending_rescan` for the existing nightly rescan. Outside production a scanner that
+ * is switched off in Settings is reported as `scanner_off`. The legacy MALWARE_SCAN/CLAMD_*
+ * environment no longer activates or bypasses this gate.
  */
 type ScanStatus = 'clean' | 'pending_rescan' | 'not_required' | 'scanner_off';
 
@@ -89,26 +91,14 @@ function checkDirectionRateLimit(
   return limit - recent.length;
 }
 
-/** The existing clamd scanner, built from the same environment document storage reads. */
-function excelScannerFromEnv(env: NodeJS.ProcessEnv = process.env): Scanner | null {
-  if ((env.MALWARE_SCAN ?? 'off') !== 'clamd') return null;
-  const socket = env.CLAMD_SOCKET?.trim() ? env.CLAMD_SOCKET.trim() : undefined;
-  return new ClamdScanner({
-    socket,
-    host: env.CLAMD_HOST?.trim() ? env.CLAMD_HOST.trim() : '127.0.0.1',
-    port: Number(env.CLAMD_PORT) > 0 ? Number(env.CLAMD_PORT) : 3310,
-    timeoutMs: Number(env.CLAMD_TIMEOUT_MS) > 0 ? Number(env.CLAMD_TIMEOUT_MS) : 120_000,
-  });
-}
-
 /**
- * Rate limit first (cheap), then the virus scan. `scanner` is injectable for tests; by default the
- * clamd scanner from the environment is used, exactly as document storage builds it.
+ * Rate limit first (cheap), then the virus scan. `scanner` is injectable for tests; by default
+ * the one Settings scanner document storage registered is used.
  */
 export async function runExcelUploadGate(
   input: { userId: string; source: string; buffer: Buffer; skipRateLimit?: boolean },
   settings: ExcelSecuritySettings = excelSecuritySettings(),
-  scanner: Scanner | null = excelScannerFromEnv(),
+  scanner: Scanner | null = settingsScanner(),
 ): Promise<ExcelGateVerdict> {
   // skipRateLimit is only for a surface that already counts this upload in the database limiter
   // (Master import, 0913): one upload, one counter, never two.
@@ -116,12 +106,13 @@ export async function runExcelUploadGate(
   if (!settings.enabled || !settings.virus_scan_required) {
     return { scan_status: 'not_required', rate_remaining: rateRemaining };
   }
-  if (!scanner) {
+  const scannerOff = (): ExcelGateVerdict => {
     if (process.env.NODE_ENV === 'production' && settings.scan_failure === 'fail_closed') {
-      throw new ExcelGateError('malware_scan_unavailable', 'The virus scanner is not configured, and the Excel security settings require it. Enable the scanner or change Settings > Data > Imports > Excel security.');
+      throw new ExcelGateError('malware_scan_unavailable', 'The virus scanner is not configured, and the Excel security settings require it. Enable it in Settings > Scan connectors or change Settings > Data > Imports > Excel security.');
     }
     return { scan_status: settings.scan_failure === 'fail_open' ? 'pending_rescan' : 'scanner_off', rate_remaining: rateRemaining };
-  }
+  };
+  if (!scanner) return scannerOff();
   try {
     const verdict = await scanner.scan(input.buffer);
     if (verdict.infected) {
@@ -130,6 +121,7 @@ export async function runExcelUploadGate(
     return { scan_status: 'clean', rate_remaining: rateRemaining };
   } catch (e) {
     if (e instanceof ExcelGateError) throw e;
+    if (e instanceof ScannerUnavailable && e.message === 'settings-scanner-off') return scannerOff();
     if (e instanceof ScannerUnavailable && settings.scan_failure === 'fail_open') {
       return { scan_status: 'pending_rescan', rate_remaining: rateRemaining };
     }
@@ -155,7 +147,7 @@ export async function gateExcelUploadOrReject(
     const verdict = await runExcelUploadGate(
       { userId: gate.userId, source: gate.source, buffer, skipRateLimit: gate.skipRateLimit },
       deps.settings ?? excelSecuritySettings(),
-      deps.scanner === undefined ? excelScannerFromEnv() : deps.scanner,
+      deps.scanner === undefined ? settingsScanner() : deps.scanner,
     );
     onVerdict?.(verdict);
     return verdict;

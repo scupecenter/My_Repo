@@ -8,6 +8,11 @@ import { ScanConnectorsService } from "./scan-connectors.service";
 export class ScanConnectorsController {
   constructor(private readonly svc: ScanConnectorsService) {}
 
+  @Post("read")
+  read(@Auth() auth: AuthContext, @Body() body: { key?: string }) {
+    return this.svc.read(auth, String(body?.key ?? "documents.scan_connectors"));
+  }
+
   @Post("save")
   save(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.save(auth, body); }
 

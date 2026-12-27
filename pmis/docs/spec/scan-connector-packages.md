@@ -1,22 +1,42 @@
 # OCR/ClamAV + VirusTotal/ICAP (packages 30/58, migration 999761)
 
-Activation-only inside carrier #4510: catalog templates `ocr_clamav`,
-`virustotal_icap`; settings `documents.scan_connectors`,
-`documents.virustotal_icap` OFF by default; sealed VirusTotal API key,
-zero env/daemon in the activation path; Test Connection (clamd PING + OCR
-languages) bound to the config fingerprint; full delete wipes config and
-secret; unscanned files stay `pending_rescan` in download quarantine and
-are never clean until every enabled scanner passes; VirusTotal hash lookup
-through pinned-https with daily quota; ICAP REQMOD beside ClamAV; result
-recorded on the attachment through the existing storage scan state.
+Activation-only inside carrier #4510: central catalog templates
+`ocr_clamav`/`virustotal_icap` in both connector catalogues; settings
+`documents.scan_connectors`, `documents.virustotal_icap` OFF by default;
+the Settings screen (Arabic/English) carries every field, Test Connection,
+enable and full delete; zero env/daemon in the activation path (the legacy
+`MALWARE_SCAN`/`CLAMD_*` environment and the legacy OCR switch activate
+nothing and bypass nothing).
 
-Repair: OCR is bound to `documents.scan_connectors` (enabled + ocr_enabled +
-languages ara/eng, fingerprint-gated) in the document-text OCR pass; ICAP
-scans the real upload bytes beside ClamAV; the VirusTotal key exists only as
-`api_key_envelope` sealed by the framework vault (plaintext stripped and
-never read); the daily quota is consumed atomically in the database; Test
-Connection records its fingerprint durably and enabling/runtime refuse any
-config whose fingerprint differs; failures enter `scan_connector_deliveries`
-(dedupe, retry with backoff, dead-letter through `automation_event_outbox`
-alone, FORCE RLS doors); field mapping and conflict policy apply provider
-verdicts locally; the delivery log is cursor-paginated.
+The VirusTotal API key is sealed in the framework vault and stored outside
+Settings in `scan_connector_secrets` (FORCE RLS, definer doors); Settings
+carries only `secret_set` + `secret_version`, and no secret material is
+returned, logged or audited. A settings guard trigger strips secret-shaped
+keys on every door, re-arms the Test gate and disables the connector on
+any configuration change, and lets test/quota fields move only through
+their own doors. Test Connection probes every configured component (clamd
+PING, OCR worker load with the packaged ara/eng data, VirusTotal key probe
+counted against quota, ICAP OPTIONS on a pinned address) and records the
+config fingerprint durably; enabling and every runtime gate (upload,
+rescan, OCR pass, Excel gate, support attachments, manual lookup/ICAP,
+delivery retry) refuse a config whose fingerprint differs.
+
+Unscanned files stay `pending_rescan` in download quarantine and are never
+clean until every enabled scanner passes. ClamAV scans the real bytes by
+INSTREAM from the Settings endpoint; OCR reads clean files with the
+Settings languages; VirusTotal is a pinned-https hash lookup to
+VirusTotal itself only, with real-byte upload for analysis only when the
+admin enabled `vt_upload_enabled`; ICAP REQMOD sends the real bytes to a
+validated, DNS-pinned endpoint (metadata/link-local refused). Custom
+field mapping (VirusTotal stats, ICAP virus header) and conflict policy
+apply provider verdicts locally on the attachment; the daily quota is
+consumed atomically in the database on every VirusTotal call; clean and
+infected verdicts are cached per hash so repeat uploads spend no quota.
+
+Failures enter `scan_connector_deliveries` (FK to Settings, FORCE RLS,
+dedupe, claim with lease, retry with backoff, dead-letter through
+`automation_event_outbox` alone, requeue from Settings); the delivery log
+is cursor-paginated in the database. Full delete wipes config, sealed
+secret, delivery ledger and verdict cache, turns the legacy OCR switch
+off, removes any generic framework connection for the provider, and
+returns the connector to OFF.

@@ -1,11 +1,10 @@
-import { readEnvWithFallback } from '../common/env-fallback';
 import { resolve } from 'node:path';
 import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
 
 /**
  * OCR of a scanned image for the document search index (the second half of N-090, migration 0892). It runs only off the
- * request path, inside the background indexing pass, and only when the System Admin switch documents.ocr_enabled is on.
+ * request path, inside the background indexing pass, and only when the OCR/ClamAV connector is enabled in Settings with a passed Test fingerprint.
  * The found text goes through document_ocr_put into document_texts, so global search finds scanned documents.
  * Product documents are English and Arabic, so both languages are loaded; a worker is heavy, so one is created per batch
  * and shared by the batch's files.
@@ -20,8 +19,9 @@ export const OCR_LANGS = ['eng', 'ara'];
  * Where the worker finds its language data. The eng and ara traineddata (tessdata_best_int, Apache-2.0) are vendored in
  * the repository under apps/api/assets/ocr and ship with the package, so the worker never downloads anything at run
  * time: it is always given a local langPath and a cacheMethod of none, which also stops it from writing a cache.
- * SHAM_OCR_LANG_PATH may point at another local directory holding eng.traineddata.gz and ara.traineddata.gz.
- * When the data cannot be loaded the worker factory rejects and the batch logs a System Log error instead of crashing.
+ * No environment path is read (package 30: activation and data come from
+ * the package + Settings only). When the data cannot be loaded the worker
+ * factory rejects and the batch logs a System Log error instead of crashing.
  */
 export function ocrLangPathDefault(): string {
   // src/documents and dist/documents both sit two levels below apps/api
@@ -29,15 +29,15 @@ export function ocrLangPathDefault(): string {
 }
 
 export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzip: boolean } {
-  const langPath = readEnvWithFallback('SHAM_OCR_LANG_PATH', 'PMIS_OCR_LANG_PATH')?.trim() || ocrLangPathDefault();
-  return { langPath, cacheMethod: 'none', gzip: true };
+  return { langPath: ocrLangPathDefault(), cacheMethod: 'none', gzip: true };
 }
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
 async function ocrWorkerCreate(languages: string[] = OCR_LANGS): Promise<OcrWorker> {
   const langs = languages.filter((l) => OCR_LANGS.includes(l));
-  const worker = await createWorker(langs.length ? langs : OCR_LANGS, undefined, ocrWorkerOptions());
+  if (langs.length === 0) throw new Error('OCR needs at least one packaged language (ara/eng)');
+  const worker = await createWorker(langs, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
       const { data } = await worker.recognize(bytes);

@@ -19809,6 +19809,16 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /documents/scan-connectors/read:
+    post:
+      operationId: scanConnectorRead
+      summary: Read scan connector config with secret_set and Test fingerprint gate state (never secret material)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Config, secret_set, fingerprint and gate state } }
   /documents/scan-connectors/save:
     post:
       operationId: scanConnectorSave
@@ -19822,7 +19832,7 @@ paths:
   /documents/scan-connectors/deliveries:
     post:
       operationId: scanConnectorDeliveries
-      summary: Paginated scan delivery log (retry/DLQ state)
+      summary: Cursor-paginated scan delivery log in the database (retry/DLQ state)
       requestBody:
         required: true
         content:
@@ -19857,7 +19867,7 @@ paths:
   /documents/scan-connectors/virustotal/lookup:
     post:
       operationId: scanConnectorVirusTotalLookup
-      summary: VirusTotal hash lookup (pinned-https, quota enforced)
+      summary: VirusTotal hash lookup, real-byte upload only when enabled (pinned-https, durable quota, verdict cache)
       requestBody:
         required: true
         content:
@@ -19877,7 +19887,7 @@ paths:
   /documents/scan-connectors/wipe:
     post:
       operationId: scanConnectorWipe
-      summary: Full delete of scan connector config and sealed secret
+      summary: Full delete of scan connector config, sealed secret, delivery ledger and verdict cache
       requestBody:
         required: true
         content:

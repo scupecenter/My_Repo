@@ -433,7 +433,7 @@ describe('isolated worker probe (item 6)', () => {
 
 import { checkExcelDownloadRateLimit, checkExcelRateLimit, enforceExcelDownloadRateLimit, gateExcelUploadOrReject, resetExcelRateLimit, runExcelUploadGate } from '../src/imports/excel-upload-gate';
 import { ProblemException } from '../src/common/problem';
-import { ScannerUnavailable, type Scanner } from '../src/documents/clamav';
+import { ClamdScanner, registerSettingsScanner, ScannerUnavailable, type Scanner } from '../src/documents/clamav';
 
 describe('virus scan and rate limit gate (item 7)', () => {
   const clean: Scanner = { scan: async () => ({ infected: false }), ping: async () => true };
@@ -549,11 +549,9 @@ describe('scan before parse on the import surface (file protection item 3)', () 
     });
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const port = (server.address() as { port: number }).port;
-    const env = { ...process.env };
-    process.env.MALWARE_SCAN = 'clamd';
-    process.env.CLAMD_HOST = '127.0.0.1';
-    process.env.CLAMD_PORT = String(port);
-    delete process.env.CLAMD_SOCKET;
+    // Package 30: the gate runs the registered Settings scanner; the legacy
+    // MALWARE_SCAN/CLAMD_* environment activates nothing.
+    registerSettingsScanner(new ClamdScanner({ host: '127.0.0.1', port, timeoutMs: 10000 }));
     applyExcelSecuritySettings({ ...EXCEL_SECURITY_DEFAULTS, rate_limit_per_minute: 0 });
     const audited: string[] = [];
     const reject = async (code: string, detail: string): Promise<never> => {
@@ -577,7 +575,7 @@ describe('scan before parse on the import surface (file protection item 3)', () 
       expect(audited.at(-1)).not.toBe('malware');
     } finally {
       resetExcelSecuritySettings();
-      process.env = env;
+      registerSettingsScanner(null);
       await new Promise<void>((r) => server.close(() => r()));
     }
   });

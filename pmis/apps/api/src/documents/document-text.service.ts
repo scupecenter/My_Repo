@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
+import { problems } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
@@ -95,17 +96,18 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    * batch. Runs at the tail of indexBatch, off the request path.
    */
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
-    // Packages 30: OCR is bound to Settings documents.scan_connectors
-    // (enabled + ocr_enabled + languages, Test fingerprint enforced); the
-    // legacy documents.ocr_enabled switch keeps working on its own.
-    const cfgRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ legacy: boolean; cfg: Record<string, unknown> | null }[]>`
-      SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS legacy,
-             (SELECT s.value FROM public.settings s WHERE s.key = 'documents.scan_connectors') AS cfg`);
+    // Package 30: OCR runs only through Settings documents.scan_connectors
+    // (enabled + ocr_enabled + packaged languages, Test fingerprint
+    // enforced at this runtime gate). The legacy documents.ocr_enabled
+    // switch alone no longer activates OCR.
+    const cfgRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ cfg: Record<string, unknown> | null }[]>`
+      SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.scan_connectors') AS cfg`);
     const cfg = cfgRows[0]?.cfg ?? {};
     const boundOn = cfg.ocr_enabled === true && scanGateVerdict(cfg).ok;
-    if (!boundOn && !cfgRows[0]?.legacy) return { done: 0, failed: 0 };
-    const languages = boundOn && Array.isArray(cfg.languages)
+    if (!boundOn) return { done: 0, failed: 0 };
+    const languages = Array.isArray(cfg.languages)
       ? (cfg.languages as string[]).filter((l) => l === 'ara' || l === 'eng') : undefined;
+    if (!languages || languages.length === 0) return { done: 0, failed: 0 };
     const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
@@ -116,7 +118,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
       // the language data cannot be loaded (the vendored eng and ara files under assets/ocr are missing or unreadable): not a crash, an
       // admin-visible System Log error, and the pending rows stay pending for the next pass
       await this.runs.finish(id, 'skipped', 0, 'ocr language data unavailable', null);
-      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. The packaged eng.traineddata.gz and ara.traineddata.gz under apps/api/assets/ocr are missing or unreadable; reinstall the package or set PMIS_OCR_LANG_PATH to a local directory holding them.', { reason: e instanceof Error ? e.message.split('\n')[0] : 'unknown' });
+      await this.syslog.write('error', 'OCR pass skipped: the language data could not be loaded. The packaged eng.traineddata.gz and ara.traineddata.gz under apps/api/assets/ocr are missing or unreadable; reinstall the package.', { reason: e instanceof Error ? e.message.split('\n')[0] : 'unknown' });
       return { done: 0, failed: 0 };
     }
     let done = 0, failed = 0;
@@ -153,10 +155,25 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     return { done, failed };
   }
 
-  /** The System Admin switch for the OCR pass (the SQL door checks the right, needs a reason and If-Match, and audits the change). */
+  /**
+   * The System Admin switch for the OCR pass (the SQL door checks the right,
+   * needs a reason and If-Match, and audits the change). Package 30:
+   * switching it on is refused until the OCR/ClamAV connector itself is
+   * enabled in Settings with OCR on and a passed Test fingerprint, so this
+   * legacy door can never bypass the connector gate.
+   */
   async setOcrEnabled(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
     const version = parseIfMatch(ifMatch);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), enabled: z.boolean() }).strict(), raw);
+    if (b.enabled) {
+      const rows = await this.db.client.$queryRaw<{ value: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT value FROM public.settings WHERE key = 'documents.scan_connectors'`);
+      const cfg = rows[0]?.value ?? {};
+      if (cfg.ocr_enabled !== true || !scanGateVerdict(cfg).ok) {
+        throw problems.validation([{ path: '/enabled', code: 'smoke_gate',
+          message: 'Enable OCR in Settings > Scan connectors and pass Test Connection on that exact configuration first.' }]);
+      }
+    }
     return this.dbCall.call<unknown>(auth, Prisma.sql`SELECT admin_save_document_ocr(${b.enabled}::boolean, ${b.reason}::text, ${version}::int) AS r`);
   }
 
