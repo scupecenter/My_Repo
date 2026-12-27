@@ -88,3 +88,46 @@ describe('activation fingerprint, DLQ and complete delete (packages 13/38/43)', 
     expect(encHash('')).toBe('');
   });
 });
+
+describe('speech inbound engine: field map, conflict, pagination (point 6)', () => {
+  it('maps custom segment fields, reports duplicate conflicts, rejects empty', async () => {
+    const { mapTranscriptSegments, segmentPages, validSegmentFieldMap } =
+      await import('../src/ai/ai-speech');
+    const r = mapTranscriptSegments([
+      { who: 'Sara', at: 0, words: ' hello ' },
+      { who: 'Sara', at: 0, words: 'different' },
+      { who: 'Omar', at: 5, words: 'world' },
+      { who: 'Omar', at: 9, words: '  ' },
+    ], { speaker: 'who', start_s: 'at', text: 'words' });
+    expect(r.segments).toEqual([
+      { speaker: 'Sara', start_s: 0, text: 'hello' },
+      { speaker: 'Omar', start_s: 5, text: 'world' },
+    ]);
+    expect(r.conflicts).toHaveLength(1);
+    expect(r.rejected).toBe(1);
+    expect(validSegmentFieldMap({ text: '__proto__.x' })).toBe(false);
+    const pages = segmentPages(Array.from({ length: 4500 }, (_, i) => i), 2000);
+    expect(pages.map((pg) => pg.length)).toEqual([2000, 2000, 500]);
+  });
+  it('every key door runs the fingerprint gate and surfaces exist', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const svc = readFileSync(join(__dirname, '..', 'src', 'ai', 'ai.service.ts'), 'utf8');
+    expect(svc.match(/keyChangeGate\(b\.provider, b\.reason\)/g)).toHaveLength(4);
+    for (const s of ['connectorCatalog', 'reportCenter', 'mobileSummary']) {
+      expect(svc, s).toContain(s);
+    }
+    const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '12743_ai_delete_config', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
+      '12743_ai_delete_config.sql'), 'utf8');
+    expect(mirror).toBe(migration);
+    expect(migration).toContain('ai_key_change_gate');
+    expect(migration).toContain('integrations.connector.ai_assistant');
+    expect(migration).toContain('"tab": 4');
+    const controller = readFileSync(join(__dirname, '..', 'src', 'settings',
+      'ai-settings.controller.ts'), 'utf8');
+    for (const s of ['settings/ai/catalog', 'settings/ai/report-center',
+      'settings/ai/mobile-summary']) expect(controller, s).toContain(s);
+  });
+});

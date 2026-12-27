@@ -126,3 +126,75 @@ BEGIN
     EXECUTE patched;
   END IF;
 END $$;
+
+-- Packages 13/38/43 fingerprint gate on EVERY key door: changing or
+-- clearing a provider/embeddings key first switches AI access OFF and
+-- deletes the recorded provider-test proofs for that provider, in the
+-- same call, so a key can never change under a running, tested
+-- configuration. Re-enabling needs a fresh Test on the new fingerprint
+-- (the save gate in ai.service) — Draft -> Test -> Enable again.
+CREATE OR REPLACE FUNCTION public.ai_key_change_gate(p_provider text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb; was text;
+BEGIN
+  PERFORM public.calc_require_admin('ai', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_provider NOT IN ('local', 'external') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'provider must be local or external.'));
+  END IF;
+  SELECT value INTO cfg FROM public.settings WHERE key = 'ai.config' FOR UPDATE;
+  was := coalesce(cfg ->> 'access', 'off');
+  IF cfg IS NOT NULL AND was <> 'off' THEN
+    UPDATE public.settings
+       SET value = jsonb_set(cfg, '{access}', '"off"'::jsonb),
+           version = version + 1, updated_at = now(), updated_by = public.app_actor()
+     WHERE key = 'ai.config';
+  END IF;
+  BEGIN
+    DELETE FROM public.ai_provider_test WHERE provider = p_provider;
+  EXCEPTION WHEN undefined_table OR undefined_column THEN NULL;
+  END;
+  PERFORM public.log_audit_write('ai_key_change_gate', 'ai_config', 'ai.config',
+    jsonb_build_object('access', was, 'provider', p_provider),
+    jsonb_build_object('access', 'off', 'provider', p_provider,
+      'test_proofs_deleted', true), btrim(p_reason));
+  RETURN jsonb_build_object('provider', p_provider, 'access_before', was, 'access', 'off');
+END $$;
+DO $$ BEGIN
+  EXECUTE 'ALTER FUNCTION public.ai_key_change_gate(text, text) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.ai_key_change_gate(text, text) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.ai_key_change_gate(text, text) TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.ai_key_change_gate(text, text) TO pmis_app';
+  END IF;
+END $$;
+
+-- Catalog/tab (points 1-2): the AI packages sit in tab 4 (Artificial
+-- intelligence) of the one connector catalog, OFF by default, in the
+-- settings registry when that registry is present.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NULL THEN RETURN; END IF;
+  IF (SELECT count(*) FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'settings_registry'
+         AND column_name IN ('key','group_name','kind','default_value','owner_door',
+                             'screen','description','source','updated_at')) < 9 THEN
+    RETURN;
+  END IF;
+  INSERT INTO public.settings_registry
+    (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+    ('integrations.connector.ai_assistant', 'integrations', 'object',
+     '{"enabled": false, "tab": 4, "package": 13}'::jsonb, 'ai_key_change_gate',
+     '/settings/ai', 'AI assistant connector, OFF by default; Draft -> Test fingerprint -> Enable.',
+     'packages 13/38/43 AI providers (12743)', now()),
+    ('integrations.connector.ai_providers', 'integrations', 'object',
+     '{"enabled": false, "tab": 4, "package": 38}'::jsonb, 'ai_key_change_gate',
+     '/settings/ai', 'AI providers connector, OFF by default; Draft -> Test fingerprint -> Enable.',
+     'packages 13/38/43 AI providers (12743)', now()),
+    ('integrations.connector.voice_translation', 'integrations', 'object',
+     '{"enabled": false, "tab": 4, "package": 43}'::jsonb, 'ai_key_change_gate',
+     '/settings/ai', 'Meeting voice, transcription and live translation connector, OFF by default; Draft -> Test fingerprint -> Enable.',
+     'packages 13/38/43 AI providers (12743)', now())
+  ON CONFLICT (key) DO NOTHING;
+END $$;

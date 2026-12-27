@@ -126,3 +126,76 @@ export function parseGeminiAudio(text: string): { audio: Buffer; contentType: st
     return null;
   } catch { return null; }
 }
+
+/** Package 43 inbound engine (point 6): transcript segments are provider
+ * rows applied locally, so they go through the same contract as every
+ * connector inbound: a custom field map (target -> dot path in the
+ * segment), conflict handling (a duplicate speaker+start segment keeps
+ * the first and reports the conflict, never silently merges), and
+ * offset pagination followed to exhaustion with no total cap (the
+ * meeting door accepts at most 2000 segments per call, so longer
+ * transcripts apply page by page instead of truncating). */
+export interface TranscriptSegment { speaker: string; start_s: number; text: string }
+export interface SegmentConflict { speaker: string; start_s: number; kept: string; rejected: string }
+
+const SEGMENT_TARGETS = new Set(["speaker", "start_s", "text"]);
+export function validSegmentFieldMap(map: unknown): map is Record<string, string> {
+  if (!map || typeof map !== "object" || Array.isArray(map)) return false;
+  return Object.entries(map as Record<string, unknown>).every(([k, v]) =>
+    SEGMENT_TARGETS.has(k) && typeof v === "string" && v.length <= 80
+    && v.split(".").every((seg) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(seg)
+      && !["__proto__", "constructor", "prototype"].includes(seg)));
+}
+
+function segmentPathValue(obj: unknown, path: string): unknown {
+  let cur: unknown = obj;
+  for (const seg of path.split(".")) {
+    if (!cur || typeof cur !== "object") return undefined;
+    cur = (cur as Record<string, unknown>)[seg];
+  }
+  return cur;
+}
+
+export function mapTranscriptSegments(
+  rows: readonly Record<string, unknown>[],
+  fieldMap?: Record<string, string>,
+): { segments: TranscriptSegment[]; conflicts: SegmentConflict[]; rejected: number } {
+  const map = validSegmentFieldMap(fieldMap) ? fieldMap : {};
+  const seen = new Map<string, TranscriptSegment>();
+  const segments: TranscriptSegment[] = [];
+  const conflicts: SegmentConflict[] = [];
+  let rejected = 0;
+  for (const row of rows) {
+    const rawText = segmentPathValue(row, map.text ?? "text");
+    const text = typeof rawText === "string" ? rawText.trim().slice(0, 5000) : "";
+    if (!text) { rejected += 1; continue; }
+    const rawSpeaker = segmentPathValue(row, map.speaker ?? "speaker");
+    const speaker = (typeof rawSpeaker === "string" && rawSpeaker.trim()
+      ? rawSpeaker.trim() : "AI transcription").slice(0, 200);
+    const rawStart = segmentPathValue(row, map.start_s ?? "start_s");
+    const start = typeof rawStart === "number" && Number.isFinite(rawStart) && rawStart >= 0
+      ? rawStart : segments.length;
+    const key = `${speaker}:${start}`;
+    const kept = seen.get(key);
+    if (kept) {
+      if (kept.text !== text) conflicts.push({ speaker, start_s: start, kept: kept.text, rejected: text });
+      continue;
+    }
+    const segment = { speaker, start_s: start, text };
+    seen.set(key, segment);
+    segments.push(segment);
+  }
+  segments.sort((a, b) => a.start_s - b.start_s);
+  return { segments, conflicts, rejected };
+}
+
+/** Offset pages over segments, followed to exhaustion: page size is a
+ * transport bound only, never a total cap on the transcript. */
+export function segmentPages<T>(items: readonly T[], pageSize = 2000): T[][] {
+  const size = Math.max(1, Math.trunc(pageSize) || 2000);
+  const pages: T[][] = [];
+  for (let offset = 0; offset < items.length; offset += size) {
+    pages.push(items.slice(offset, offset + size));
+  }
+  return pages.length ? pages : [[]];
+}

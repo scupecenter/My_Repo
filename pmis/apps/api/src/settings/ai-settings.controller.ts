@@ -40,6 +40,18 @@ export class AiSettingsController {
     return r;
   }
 
+  /** Packages 13/38/43 catalog surface: tab 4 entries + provider presets. */
+  @Get("settings/ai/catalog")
+  async catalog() { return this.svc.connectorCatalog(); }
+
+  /** Point 9 Report Center rows for the AI packages. */
+  @Get("settings/ai/report-center")
+  async reportCenter() { return this.svc.reportCenter(); }
+
+  /** Point 9 Connect mobile summary for the AI screen. */
+  @Get("settings/ai/mobile-summary")
+  async mobileSummary() { return this.svc.mobileSummary(); }
+
   @Put("settings/ai/key")
   async setKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
     return this.svc.setKey(auth, body);

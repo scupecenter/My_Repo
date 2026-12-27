@@ -13,7 +13,7 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callEmbeddings, callModel, callSpeech, callTranscribe, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
-import { providerAttemptEndpoints, transcriptSegments, translatePrompt } from "./ai-speech";
+import { mapTranscriptSegments, providerAttemptEndpoints, segmentPages, transcriptSegments, translatePrompt, validSegmentFieldMap } from "./ai-speech";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -344,6 +344,57 @@ export class AiService {
     return st;
   }
 
+  /** Catalog surface (points 1-2): packages 13/38/43 in tab 4 of the one
+   * connector catalog, with every provider preset (Bedrock and Vertex
+   * included); OFF by default, presence only, never a secret. */
+  async connectorCatalog(): Promise<Record<string, unknown>> {
+    const st = await this.state();
+    return { surface: "catalog", tab: 4, tab_key: "ai",
+      label_en: "Artificial intelligence", label_ar: "الذكاء الاصطناعي",
+      connectors: [
+        { id: "ai_assistant", package: 13, tab: 4, default_enabled: false,
+          settings_key: "integrations.connector.ai_assistant", screen: "/settings/ai" },
+        { id: "ai_providers", package: 38, tab: 4, default_enabled: false,
+          settings_key: "integrations.connector.ai_providers", screen: "/settings/ai" },
+        { id: "voice_translation", package: 43, tab: 4, default_enabled: false,
+          settings_key: "integrations.connector.voice_translation", screen: "/settings/ai" },
+      ],
+      provider_presets: AI_PROVIDER_PRESETS,
+      access: st.access, enabled: st.enabled,
+      has_key: st.has_key ?? { local: false, external: false },
+      provider_fingerprints: st.provider_fingerprints ?? null };
+  }
+
+  /** Report Center surface (point 9): one row per AI package/provider
+   * with live state and usage; no secret material, no prompt text. */
+  async reportCenter(): Promise<Record<string, unknown>> {
+    const st = await this.state();
+    const rows = (["local", "external"] as const).map((kind) => ({
+      connector: kind === "local" ? "ai_assistant" : "ai_providers",
+      package: kind === "local" ? 13 : 38, tab: 4, provider: kind,
+      access: st.access, enabled: st.enabled,
+      has_key: Boolean(st.has_key?.[kind]),
+      has_embeddings_key: Boolean(st.has_embeddings_key?.[kind]),
+      fingerprint: st.provider_fingerprints?.[kind] ?? null,
+    }));
+    const activeProvider: AiProviderKind = st.provider === "external" ? "external" : "local";
+    rows.push({ connector: "voice_translation", package: 43, tab: 4,
+      provider: activeProvider, access: st.access, enabled: st.enabled,
+      has_key: Boolean(st.has_key?.[activeProvider]),
+      has_embeddings_key: false, fingerprint: null });
+    return { surface: "report_center", rows, usage: st.usage ?? null,
+      features: st.features };
+  }
+
+  /** Mobile summary surface (point 9) for the Connect mobile AI screen. */
+  async mobileSummary(): Promise<Record<string, unknown>> {
+    const st = await this.state();
+    return { surface: "connectmobile", tab: 4, access: st.access,
+      enabled: st.enabled, provider: st.provider === "external" ? "external" : "local",
+      features: st.features,
+      has_key: st.has_key ?? { local: false, external: false } };
+  }
+
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<AiState> {
     // A stored/older governance object missing the newer fields reads the default-on defaults (ARCH46-32);
     // an unknown section or field is still refused, never silently dropped.
@@ -486,10 +537,21 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_set_ai_visual(${JSON.stringify(settings)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
+  /** Fingerprint gate on every key door (packages 13/38/43): a key
+   * set/clear first switches AI access OFF and deletes the provider's
+   * recorded test proofs (ai_key_change_gate), so no key ever changes
+   * under a running configuration; re-enabling needs a fresh Test on
+   * the new fingerprint. Fail-closed: if the key write then fails, AI
+   * stays off. */
+  private async keyChangeGate(provider: string, reason: string): Promise<void> {
+    await this.one(Prisma.sql`SELECT ai_key_change_gate(${provider}::text, ${reason}::text) AS r`);
+  }
+
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {
     const b = parse(keyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
+    await this.keyChangeGate(b.provider, b.reason);
     const key = this.encKey();
     const r = await this.one<AiState>(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
     clearVertexTokenCache(); // a replaced sealed key must never ride a cached token
@@ -503,6 +565,7 @@ export class AiService {
     const b = parse(clearKeyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
+    await this.keyChangeGate(b.provider, b.reason);
     await this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
     clearVertexTokenCache();
     return this.state();
@@ -513,6 +576,7 @@ export class AiService {
     const b = parse(embeddingsKeyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
+    await this.keyChangeGate(b.provider, b.reason);
     const key = this.encKey();
     await this.one(Prisma.sql`SELECT admin_set_ai_embeddings_key(${b.provider}::text, ${encryptSecret(key, "ai_embeddings_key", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
     return this.state();
@@ -523,6 +587,7 @@ export class AiService {
     const b = parse(clearKeyBody, raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
+    await this.keyChangeGate(b.provider, b.reason);
     await this.one(Prisma.sql`SELECT admin_clear_ai_embeddings_key(${b.provider}::text, ${b.reason}::text) AS r`);
     return this.state();
   }
@@ -658,6 +723,9 @@ export class AiService {
       meeting_id: z.string().uuid().optional(),
       voice_note_id: z.string().uuid().optional(),
       consent_all_participants: z.boolean().default(false),
+      segment_field_map: z.record(z.string(), z.string()).optional()
+        .refine((m) => m === undefined || validSegmentFieldMap(m),
+          { message: "Segment field map targets are speaker/start_s/text with plain dot paths." }),
     }).strict(), raw);
     const { cfg, keys, kind, p } = await this.speechContext("speech");
     const model = p.speech_model || cfg.providers.local.speech_model || "";
@@ -693,8 +761,22 @@ export class AiService {
     try {
       if (b.voice_note_id)
         persistedVoice = await this.one(Prisma.sql`SELECT voice_transcript_set(${b.voice_note_id}::uuid, ${r.text.slice(0, 4000)}::text) AS r`);
-      if (b.meeting_id)
-        persistedMeeting = await this.one(Prisma.sql`SELECT meeting_transcript_add(${b.meeting_id}::uuid, ${r.language ?? b.language ?? ''}::text, ${JSON.stringify({ all_participants_consented: b.consent_all_participants })}::jsonb, ${JSON.stringify(transcriptSegments(r.text))}::jsonb) AS r`);
+      if (b.meeting_id) {
+        // Inbound engine (point 6): custom segment field map, duplicate
+        // speaker+start conflicts reported (first kept), and pages of at
+        // most 2000 applied until exhausted — no transcript truncation.
+        const mapped = mapTranscriptSegments(
+          transcriptSegments(r.text) as unknown as Record<string, unknown>[], b.segment_field_map);
+        const pages = segmentPages(mapped.segments, 2000);
+        let last: unknown = null;
+        for (const page of pages) {
+          if (!page.length) continue;
+          last = await this.one(Prisma.sql`SELECT meeting_transcript_add(${b.meeting_id}::uuid, ${r.language ?? b.language ?? ''}::text, ${JSON.stringify({ all_participants_consented: b.consent_all_participants })}::jsonb, ${JSON.stringify(page)}::jsonb) AS r`);
+        }
+        persistedMeeting = { artifact: last, segments: mapped.segments.length,
+          pages: pages.filter((pg) => pg.length).length,
+          conflicts: mapped.conflicts, rejected: mapped.rejected };
+      }
     } catch (e) {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${usedKind}::text, ${usedModel}::text, 'error'::text, ${0}::int, ${'speech_link_failed'}::text, ${null}::text)`);
       throw e;

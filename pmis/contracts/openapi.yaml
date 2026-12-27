@@ -30688,11 +30688,41 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/ai/catalog:
+    get:
+      operationId: getAiConnectorCatalog
+      summary: AI connector catalog surface (tab 4, packages 13/38/43)
+      description: Tab 4 (Artificial intelligence) entries ai_assistant/ai_providers/voice_translation with settings keys, OFF by default, plus every provider preset including Bedrock and Vertex; presence and fingerprints only, never a secret.
+      tags: [Settings]
+      responses:
+        '200': { description: The catalog surface., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/report-center:
+    get:
+      operationId: getAiReportCenter
+      summary: Report Center rows for the AI packages
+      description: One row per AI package/provider with access, enabled, key presence and fingerprint, plus usage and feature switches; no secret material and no prompt text.
+      tags: [Settings]
+      responses:
+        '200': { description: The report rows., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/mobile-summary:
+    get:
+      operationId: getAiMobileSummary
+      summary: Connect mobile summary for the AI screen
+      description: Access, enabled, active provider, feature switches and key presence for the Connect mobile AI surface; never a secret.
+      tags: [Settings]
+      responses:
+        '200': { description: The mobile summary., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/ai/key:
     put:
       operationId: putAiProviderKey
       summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
-      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. The slot also holds a Vertex service-account JSON or a Bedrock secret JSON, so the ceiling is 8192. Reason and step-up, audited without the value.
+      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. The slot also holds a Vertex service-account JSON or a Bedrock secret JSON, so the ceiling is 8192. Reason and step-up, audited without the value. Changing the key first switches AI access OFF and deletes the provider test proofs (ai_key_change_gate); re-enabling needs a fresh Test on the new fingerprint.
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 8192 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
