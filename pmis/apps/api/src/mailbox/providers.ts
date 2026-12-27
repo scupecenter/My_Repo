@@ -14,7 +14,7 @@
  */
 
 import { request as httpsRequest } from 'node:https';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
 import { hostAllowlisted, isBlockedAddress, requestPinnedUrlBody } from '../integrations/pinned-https';
 
@@ -94,7 +94,7 @@ function pinnedLookup(addrs: ResolvedMailHost[]): LookupFunction {
 }
 
 /**
- * Every mailbox HTTP call goes through pinned-https (packages 17/49):
+ * Every mailbox HTTP call goes through pinned-https (package 17):
  * resolve once, validate every address, connect only to those addresses,
  * redirects never followed, body capped. No bare fetch.
  */
@@ -112,37 +112,24 @@ async function httpJson(url: string, init: RequestInit): Promise<Record<string, 
 }
 
 /**
- * Central catalogue (package 1) entries owned by this carrier: Settings
+ * Central catalogue (package 1) entry owned by this carrier: Settings
  * tab 2 messaging_notifications, Arabic/English, OFF by default, sealed
- * secret only, pinned provider hosts. One catalogue, no parallel list.
+ * secret only, pinned provider hosts. MailboxService.connect resolves
+ * this entry for every graph/ews/imap account and refuses a provider
+ * the entry does not list; there is no parallel list and no catalogue
+ * entry without a provider implementation behind it.
  */
 export const MAIL_CATALOG = [
-  { catalogId: 'smtp-email', key: 'smtp', provider: 'smtp-email', packageNo: 17,
-    tab: 2, tabKey: 'messaging_notifications',
-    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
-    labelEn: 'Email sending (SMTP / API)', labelAr: 'إرسال البريد', defaultEnabled: false,
-    secretFields: ['password'], hosts: [] as string[],
-    direction: 'inbound_outbound', conflictPolicy: 'manual',
-    fieldMap: [{ source: 'Message-ID', target: 'provider_msg_id', required: true },
-      { source: 'account_id', target: 'account_id', fk_entity: 'mail_accounts' }] },
   { catalogId: 'mail-graph-ews-imap', key: 'mail_graph_ews_imap', provider: 'mail_graph',
+    providers: ['graph', 'ews', 'imap'],
     packageNo: 17, tab: 2, tabKey: 'messaging_notifications',
     tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
     labelEn: 'Microsoft Graph / EWS / IMAP mail', labelAr: 'بريد مايكروسوفت وIMAP',
     defaultEnabled: false, secretFields: ['refresh_token', 'password'],
     hosts: ['graph.microsoft.com', 'login.microsoftonline.com'],
-    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    direction: 'inbound_outbound', conflictPolicy: 'manual' as MailConflictPolicy,
     fieldMap: [{ source: 'id', target: 'provider_msg_id', required: true },
       { source: 'account_id', target: 'account_id', fk_entity: 'mail_accounts' }] },
-  { catalogId: 'gmail', key: 'gmail', provider: 'gmail', packageNo: 49,
-    tab: 2, tabKey: 'messaging_notifications',
-    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
-    labelEn: 'Gmail API', labelAr: 'جيميل', defaultEnabled: false,
-    secretFields: ['refresh_token'],
-    hosts: ['gmail.googleapis.com', 'oauth2.googleapis.com'],
-    direction: 'inbound_outbound', conflictPolicy: 'manual',
-    fieldMap: [{ source: 'id', target: 'provider_msg_id', required: true },
-      { source: 'historyId', target: 'sync_cursor', fk_entity: 'mail_accounts' }] },
 ] as const;
 export const mailCatalogEntry = (key: string) =>
   MAIL_CATALOG.find((e) => e.key === key) ?? null;
@@ -160,11 +147,19 @@ export function validateMailFieldMapping(raw: unknown): {
   if (typeof raw !== 'object' || Array.isArray(raw)) {
     return { ok: false, mapping, errors: ['field_mapping_not_object'] };
   }
-  const local = ['provider_msg_id', 'subject', 'from_address', 'received_at', 'is_read', 'has_attachments'];
+  // Targets are real mail_messages columns only, of the same type as the
+  // source field, each column written by at most one source: the mapping
+  // MailboxService.sync applies before the mail_sync_write door stores.
+  const text = ['provider_msg_id', 'subject', 'from_address', 'received_at'];
+  const bool = ['is_read', 'has_attachments'];
+  const local = [...text, ...bool];
+  const taken = new Set<string>();
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
     if (!local.includes(k)) { errors.push(`unknown_field:${k}`); continue; }
-    if (typeof v !== 'string' || !/^[a-z][a-z0-9_]{0,60}$/.test(v)
-        || /secret|token|password|api_key/.test(v)) { errors.push(`bad_target:${k}`); continue; }
+    if (typeof v !== 'string' || !local.includes(v)
+        || text.includes(k) !== text.includes(v)) { errors.push(`bad_target:${k}`); continue; }
+    if (taken.has(v)) { errors.push(`duplicate_target:${v}`); continue; }
+    taken.add(v);
     mapping[k as keyof MailFieldMapping] = v;
   }
   return { ok: errors.length === 0, mapping, errors };
@@ -188,7 +183,7 @@ export function applyMailFieldMapping(
 /**
  * Conflict decision for one synced message: manual never overwrites a
  * locally read/edited row with an older provider copy; the conflict is
- * logged for an admin instead of a silent overwrite.
+ * counted in the sync log detail instead of a silent overwrite.
  */
 export function mailConflictDecision(input: {
   policy: MailConflictPolicy; localReceivedAt: string | null;
@@ -206,31 +201,28 @@ export function mailConflictDecision(input: {
 }
 
 /**
- * Gmail native sync (package 49): users.watch registers the Pub/Sub push
- * and users.history.list pages every change since the stored historyId
- * without a page cap (nextPageToken followed by the caller). Pure
- * request builders; the caller sends them through pinned-https to
- * gmail.googleapis.com with the sealed OAuth token.
+ * Test fingerprint of one mailbox connection: a SHA-256 over the provider,
+ * the address, the non-secret endpoint config and a hash of the secret
+ * (never the secret itself). MailboxService.connect runs the provider
+ * check first and stores this fingerprint in the account config only when
+ * the check passes, so an account is never activated untested; sync and
+ * send recompute it and refuse when the stored fingerprint no longer
+ * matches the credential/config in force.
  */
-export function gmailWatchCall(topicName: string): { url: string; method: string; body: string } {
-  if (!/^projects\/[^/]+\/topics\/[^/]+$/.test(topicName)) {
-    throw new Error('gmail watch: topic must be projects/<project>/topics/<topic>');
-  }
-  return {
-    url: 'https://gmail.googleapis.com/gmail/v1/users/me/watch', method: 'POST',
-    body: JSON.stringify({ topicName, labelIds: ['INBOX'], labelFilterBehavior: 'INCLUDE' }),
-  };
-}
-export function gmailHistoryCall(startHistoryId: string, pageToken?: string): { url: string; method: string } {
-  if (!/^[0-9]+$/.test(startHistoryId)) throw new Error('gmail history: startHistoryId must be numeric');
-  const q = new URLSearchParams({
-    startHistoryId, historyTypes: 'messageAdded', maxResults: '500',
-    ...(pageToken ? { pageToken } : {}),
-  });
-  return { url: `https://gmail.googleapis.com/gmail/v1/users/me/history?${q.toString()}`, method: 'GET' };
-}
-export function gmailNextPageToken(page: Record<string, unknown>): string | null {
-  return typeof page.nextPageToken === 'string' && page.nextPageToken ? page.nextPageToken : null;
+export function mailConnectionFingerprint(
+  acc: Pick<MailboxAccountShape, 'provider' | 'email_address' | 'config'>,
+  secret: string, smtpSecret: string | null = null,
+): string {
+  const cfg = acc.config ?? {};
+  const endpoint = ['tenant_id', 'client_id', 'ews_url', 'host', 'port', 'username',
+    'smtp_host', 'smtp_port', 'smtp_tls', 'smtp_username']
+    .map((k) => `${k}=${typeof cfg[k] === 'string' || typeof cfg[k] === 'number' ? String(cfg[k]).trim().toLowerCase() : ''}`)
+    .join('|');
+  const secretHash = createHash('sha256')
+    .update(secret).update('\0').update(smtpSecret ?? '').digest('hex');
+  return createHash('sha256')
+    .update([acc.provider, acc.email_address.trim().toLowerCase(), endpoint, secretHash].join('|'))
+    .digest('hex');
 }
 
 /**
