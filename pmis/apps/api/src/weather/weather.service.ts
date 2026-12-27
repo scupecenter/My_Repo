@@ -12,6 +12,7 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.schema";
+import { WEATHER_DEFAULTS, weatherFingerprint } from "./weather-activation";
 
 const EVERY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
@@ -81,6 +82,34 @@ export class WeatherService extends TickingJobService {
     const { reason, ...cfg } = parse(weatherConfigPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`
       SELECT admin_save_weather_config(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return this.dto(r[0]!.j);
+  }
+
+  /**
+   * POST /settings/weather/test (package 12): probe the chosen free source
+   * on its fixed official host and return the configuration fingerprint a
+   * successful test unlocks. No secret exists and none is returned.
+   */
+  async testConnection(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "view");
+    const provider = (raw as { provider?: unknown } | null)?.provider === "met_no" ? "met_no" : "open_meteo";
+    const days = await this.fetchDays(provider, 32.8872, 13.1913, 1);
+    const cfg = { ...WEATHER_DEFAULTS, provider } as const;
+    return { ok: days !== null, provider, fingerprint: weatherFingerprint(cfg) };
+  }
+
+  /**
+   * DELETE /settings/weather (package 12): complete delete of the weather
+   * configuration back to OFF defaults through the same audited door; the
+   * refresh job stops and the forecast door serves nothing while OFF.
+   */
+  async deleteConfig(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const version = parseIfMatch(ifMatch);
+    const reason = typeof (raw as { reason?: unknown } | null)?.reason === "string"
+      ? String((raw as { reason: string }).reason) : "weather configuration deleted";
+    const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`
+      SELECT admin_save_weather_config(${JSON.stringify(WEATHER_DEFAULTS)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
 

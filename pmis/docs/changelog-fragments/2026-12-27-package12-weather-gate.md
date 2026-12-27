@@ -1,0 +1,1 @@
+Package 12 (Weather): strict activation gate over Open-Meteo/MET Norway — fixed official hosts, OFF defaults, configuration validation, test-before-activate fingerprint, POST /settings/weather/test probe, DELETE /settings/weather complete reset through the audited door, and OpenAPI for both.
