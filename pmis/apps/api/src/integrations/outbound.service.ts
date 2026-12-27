@@ -345,12 +345,21 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
     if (b.active && (b.kind === "chat" || b.kind === "webhook")) {
-      // Test-fingerprint gate (packages 2 Teams chat / 51 extra messaging): create OFF,
-      // Test Connection, then activate with the proof; target/events change invalidates it.
-      const gateConfig = { id: did, kind: b.kind, target: target, events: [...b.events].sort() };
-      if (!activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, "")) {
+      // Test-fingerprint gate (packages 2 Teams chat / 51 extra messaging): activating, or changing
+      // target/events/secret while on, needs a recent successful Test Connection
+      // of exactly this destination. The proof is bound to the sealed secret, so
+      // rotating the secret invalidates it; an unchanged already-active save
+      // (label only) needs no new test. Create OFF, test, then activate.
+      const stored = id ? (await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; active: boolean; secret_enc: string | null } }[]>(Prisma.sql`
+        SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`))[0]!.j : null;
+      const effectiveEnc = enc ?? stored?.secret_enc ?? "";
+      const changed = !stored || !stored.active || stored.kind !== b.kind || stored.target !== target
+        || JSON.stringify([...stored.events].sort()) !== JSON.stringify([...b.events].sort())
+        || effectiveEnc !== (stored.secret_enc ?? "");
+      const gateConfig = { id: did, kind: b.kind, target, events: [...b.events].sort() };
+      if (changed && !activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, effectiveEnc)) {
         throw problems.validation([{ path: "/active", code: "invalid",
-          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes." }]);
+          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes without changing target, events or secret." }]);
       }
     }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
@@ -388,6 +397,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const rows = await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; secret_enc: string | null } }[]>(Prisma.sql`
       SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`);
     const t = rows[0]!.j;
+    if (t.kind !== "chat" && t.kind !== "webhook") {
+      return { ok: false, detail: "Test Connection is available for chat and webhook destinations.", fingerprint: null, activation_proof: null };
+    }
     const url = t.kind === "chat" && t.secret_enc
       ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : t.target;
     const bad = (t.kind === "chat" ? chatUrlProblem(url) : null) ?? (await checkWebhookUrl(url));
@@ -396,15 +408,21 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if ("error" in resolved) return { ok: false, detail: resolved.error, fingerprint: null, activation_proof: null };
     let status = 0;
     try {
-      status = await requestPinnedHttps(resolved.target, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify(t.kind === "chat" ? { text: "Test connection" } : { event: "test", title: "Test connection" }),
-      });
+      const body = JSON.stringify(t.kind === "chat" ? { text: "Test connection" } : { event: "test", title: "Test connection" });
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (t.kind === "webhook" && t.secret_enc) {
+        // Signed exactly like a real delivery, so a verifying receiver accepts it.
+        const ts = String(Math.floor(Date.now() / 1000));
+        const secret = decryptSecret(this.key(), did, t.secret_enc).toString("utf8");
+        headers["x-timestamp"] = ts;
+        headers["x-signature"] = `sha256=${signPayload(secret, ts, body)}`;
+      }
+      status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body });
     } catch { return { ok: false, detail: "provider request failed", fingerprint: null, activation_proof: null }; }
     if (status < 200 || status >= 300) return { ok: false, detail: `provider answered ${status}`, fingerprint: null, activation_proof: null };
     const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
     const proof = activationProof(this.key(), t.kind,
-      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, "", exp);
+      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, t.secret_enc ?? "", exp);
     return { ok: true, detail: "The provider accepted the test post.", fingerprint: proofFingerprint(proof),
       activation_proof: proof, activation_proof_expires_at: new Date(exp).toISOString() };
   }

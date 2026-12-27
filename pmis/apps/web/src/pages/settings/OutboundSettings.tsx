@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useArchiveOutboundDestination,
+  useDeleteOutboundDestination,
   useOutbound,
   useOutboundDeliveries,
   useSaveOutboundDestination,
   useSetOutboundEnabled,
+  useTestOutboundConnection,
   type OutboundDestination,
 } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -15,7 +17,9 @@ import { useToast } from "@/components/Toast";
 type Dlg =
   | { t: "enabled"; value: boolean }
   | { t: "dest"; dest: OutboundDestination | null }
-  | { t: "archive"; dest: OutboundDestination };
+  | { t: "archive"; dest: OutboundDestination }
+  | { t: "testconn"; dest: OutboundDestination }
+  | { t: "delete"; dest: OutboundDestination };
 
 /**
  * Settings, Alerts, Outbound (contract 0.15.475, D8): sends chosen in-app notification kinds to an https webhook (HMAC-signed) or an email address. OFF by default and
@@ -33,6 +37,9 @@ export function OutboundSettings() {
   const setEnabled = useSetOutboundEnabled();
   const save = useSaveOutboundDestination();
   const archive = useArchiveOutboundDestination();
+  const testConn = useTestOutboundConnection();
+  const deleteDest = useDeleteOutboundDestination();
+  const [proofs, setProofs] = useState<Record<string, { v: 1; exp: number; mac: string }>>({});
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [kind, setKind] = useState<"webhook" | "email" | "chat">("webhook");
   const [label, setLabel] = useState("");
@@ -55,7 +62,7 @@ export function OutboundSettings() {
     setSecret("");
     setEvents(d?.events ?? []);
     setRegisters(d?.registers ?? []);
-    setActive(d?.active ?? true);
+    setActive(d?.active ?? false); // OFF by default: test before activating
     setDlg({ t: "dest", dest: d });
   };
   const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
@@ -122,6 +129,14 @@ export function OutboundSettings() {
                   <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
                   </button>
+                  {(d.kind === "webhook" || d.kind === "chat") && (
+                    <button className="btn" aria-label={`${t("outbound.test_connection")}: ${d.label}`} data-testid={`outbound-testconn-${d.id}`} onClick={() => setDlg({ t: "testconn", dest: d })}>
+                      {t("outbound.test_connection")}
+                    </button>
+                  )}
+                  <button className="btn" aria-label={t("outbound.delete_destination")} data-testid={`outbound-delete-${d.id}`} onClick={() => setDlg({ t: "delete", dest: d })}>
+                    {t("outbound.delete_destination")}
+                  </button>
                 </div>
               )}
             </li>
@@ -184,6 +199,40 @@ export function OutboundSettings() {
         </FormDialog>
       )}
 
+      {dlg?.t === "testconn" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-testconn-dialog"
+          title={`${t("outbound.test_connection")}: ${dlg.dest.label}`}
+          busy={testConn.isPending}
+          error={testConn.isError ? errText(testConn.error, t) : null}
+          onSubmit={(reason) => testConn.mutate({ id: dlg.dest.id, reason }, { onSuccess: (r) => {
+            if (r.ok && r.activation_proof) {
+              setProofs((p) => ({ ...p, [dlg.dest.id]: r.activation_proof! }));
+              toast(t("outbound.test_connection_ok"));
+            } else toast(`${t("outbound.test_connection_failed")}: ${r.detail}`);
+            close();
+          } })}
+        >
+          <p className="text-sm">{t("outbound.test_connection_note")}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "delete" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-delete-dialog"
+          title={t("outbound.delete_destination")}
+          busy={deleteDest.isPending}
+          error={deleteDest.isError ? errText(deleteDest.error, t) : null}
+          onSubmit={(reason) => deleteDest.mutate({ id: dlg.dest.id, reason }, { onSuccess: done })}
+        >
+          <p className="text-sm">{t("outbound.confirm_delete_destination", { label: dlg.dest.label })}</p>
+        </FormDialog>
+      )}
+
       {dlg?.t === "dest" && (
         <FormDialog
           open
@@ -195,7 +244,7 @@ export function OutboundSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
-              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, reason } },
+              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, activation_proof: dlg.dest ? proofs[dlg.dest.id] : undefined, reason } },
               { onSuccess: done },
             )
           }

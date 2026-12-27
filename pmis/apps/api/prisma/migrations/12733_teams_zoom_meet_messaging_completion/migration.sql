@@ -4,10 +4,22 @@
 -- outbox/DLQ log (queued -> sent/dead, requeue), dedupe UNIQUE(destination_id, notification_id).
 -- Mirror: db/sql/12733_teams_zoom_meet_messaging_completion.sql (kept byte-identical).
 
-ALTER TABLE public.outbound_destinations ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.outbound_destinations FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.outbound_deliveries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.outbound_deliveries FORCE ROW LEVEL SECURITY;
+-- FORCE RLS with a definer-only policy: these tables are read/written only
+-- through SECURITY DEFINER doors (rls-allowlist reason), so the policy names
+-- the definer/reset roles; FORCE without a policy would close the tables to
+-- the definer owner itself and break every outbound door.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['outbound_destinations', 'outbound_deliveries'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
+    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO %s USING (true) WITH CHECK (true)', t,
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
+        WHERE rolname IN ('pmis_definer', 'sham_definer', 'pmis_reset_owner', 'sham_reset_owner')));
+  END LOOP;
+END $$;
 
 CREATE OR REPLACE FUNCTION admin_outbound_destination_test_target(p_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -17,7 +29,7 @@ BEGIN
   SELECT * INTO cur FROM public.outbound_destinations WHERE id = p_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('kind', cur.kind, 'target', cur.target, 'events', cur.events,
-    'secret_enc', cur.secret_enc);
+    'active', cur.active, 'secret_enc', cur.secret_enc);
 END
 $$;
 
@@ -62,3 +74,16 @@ $$;
 REVOKE ALL ON FUNCTION admin_outbound_destination_test_target(uuid),
   admin_delete_outbound_destination(uuid, text),
   admin_outbound_deliveries_page(integer, text) FROM PUBLIC;
+
+-- The application roles execute the doors; the door bodies are the gate.
+DO $$
+DECLARE f text; roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
+   WHERE rolname IN ('sham_app', 'pmis_app');
+  IF roles IS NOT NULL THEN
+    FOREACH f IN ARRAY ARRAY['admin_outbound_destination_test_target(uuid)', 'admin_delete_outbound_destination(uuid, text)', 'admin_outbound_deliveries_page(integer, text)'] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f, roles);
+    END LOOP;
+  END IF;
+END $$;
