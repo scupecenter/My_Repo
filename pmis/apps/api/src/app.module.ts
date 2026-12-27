@@ -592,7 +592,7 @@ GuestAccessController,
       ...JIRA_SYNC_CONTROLLERS, // 7230 Jira mirror (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
-      ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, ScheduleWebhookController, // 4296 + schedule sync 9622 (own line)
+      ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, ScheduleWebhookController, ScheduleSettingsController, // 4296 + schedule sync 9622 (own line)
       SlackEventsController, // slack (own line)
       TeamsWebhookController, // teams (own line)
       ZoomWebhookController, // zoom (own line)
