@@ -4274,6 +4274,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/connections/{key}/itsm/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * ServiceNow/Zendesk inbound ticket sync, fully paginated (package 54; admin, reason, audited)
+         * @description Pages through every provider ticket (no 100 cap), applies the field map including custom fields and the conflict policy, dedupes on provider+external_id, closes in sync, and emits through automation_event_outbox only. The connection must be tested and enabled first; secrets never appear in payloads or logs. Settings keys: base_url, username, table_name, direction, conflict_policy, page_size, field_map.
+         */
+        post: operations["itsmSyncConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/itsm/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ServiceNow/Zendesk outbound ticket create, update or close (package 54; admin, reason, audited) */
+        post: operations["itsmPushConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/connections/{key}/itsm/delete-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Full delete of one provider's ticket links (package 54; local tickets stay; admin, reason, audited) */
+        post: operations["itsmDeleteLinksConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/connections/{key}/preview": {
         parameters: {
             query?: never;
@@ -94001,6 +94055,113 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    itsmSyncConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pages, applied and skipped counts with the config fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    itsmPushConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "create" | "update" | "close";
+                    external_id?: string;
+                    title?: string;
+                    body?: string;
+                    custom?: {
+                        [key: string]: string | number | boolean;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The provider action result with external_id and config fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    itsmDeleteLinksConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Links deleted count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];

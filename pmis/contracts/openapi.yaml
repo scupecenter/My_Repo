@@ -5855,13 +5855,13 @@ paths:
       tags: [settings]
       operationId: itsmSyncConnection
       summary: ServiceNow/Zendesk inbound ticket sync, fully paginated (package 54; admin, reason, audited)
-      description: 'Pages through every provider ticket (no 100 cap), applies the field map including custom fields and the conflict policy, dedupes on provider+external_id, closes in sync, and emits through automation_event_outbox only. The connection must be tested and enabled first; secrets never appear in payloads or logs.'
+      description: 'Pages through every provider ticket (no 100 cap), applies the field map including custom fields and the conflict policy, dedupes on provider+external_id, closes in sync, and emits through automation_event_outbox only. The connection must be tested and enabled first; secrets never appear in payloads or logs. Settings keys: base_url, username, table_name, direction, conflict_policy, page_size, field_map.'
       parameters: [{name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}]
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
       responses:
-        '200': {description: Pages, applied and skipped counts with the config fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Pages, applied and skipped counts with the config fingerprint.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -5873,7 +5873,7 @@ paths:
       parameters: [{name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [action, reason], properties: {action: {type: string, enum: [create, update, close]}, external_id: {type: string, maxLength: 200}, title: {type: string, maxLength: 300}, body: {type: string, maxLength: 20000}, reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
+        content: {application/json: {schema: {type: object, required: [action, reason], properties: {action: {type: string, enum: [create, update, close]}, external_id: {type: string, maxLength: 200}, title: {type: string, maxLength: 300}, body: {type: string, maxLength: 20000}, custom: {type: object, additionalProperties: {type: [string, number, boolean]}}, reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
       responses:
         '200': {description: The provider action result with external_id and config fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}

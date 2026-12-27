@@ -25,8 +25,7 @@ ALTER TABLE public.itsm_ticket_links FORCE ROW LEVEL SECURITY;
 CREATE OR REPLACE FUNCTION public.itsm_ticket_links_touch() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN NEW.updated_at := now(); RETURN NEW; END $$;
-DROP TRIGGER IF EXISTS itsm_ticket_links_touch_trg ON public.itsm_ticket_links;
-CREATE TRIGGER itsm_ticket_links_touch_trg
+CREATE OR REPLACE TRIGGER itsm_ticket_links_touch_trg
   BEFORE UPDATE ON public.itsm_ticket_links
   FOR EACH ROW EXECUTE FUNCTION public.itsm_ticket_links_touch();
 
@@ -60,8 +59,10 @@ BEGIN
     INSERT INTO public.support_tickets
       (ref, title, body, category, priority, state, reporter_id, delivery_mode, diagnostics)
     VALUES (v_ref,
-      left(coalesce(nullif(btrim(p_title), ''), 'External ticket'), 300),
-      left(coalesce(nullif(btrim(p_body), ''), 'Synced from ' || p_provider || '.'), 20000),
+      left(CASE WHEN char_length(btrim(coalesce(p_title, ''))) >= 3
+             THEN btrim(p_title) ELSE 'External ticket' END, 300),
+      left(CASE WHEN char_length(btrim(coalesce(p_body, ''))) >= 3
+             THEN btrim(p_body) ELSE 'Synced from ' || p_provider || '.' END, 20000),
       'incident', p_priority, p_state,
       '00000000-0000-0000-0000-000000000000'::uuid, 'webhook',
       jsonb_build_object('provider', p_provider, 'external_id', p_external_id,
@@ -79,13 +80,10 @@ BEGIN
      WHERE id = v_ticket AND state <> 'closed';
   END IF;
   IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
-    BEGIN
-      PERFORM public.automation_emit_event('itsm', 'itsm_ticket_' || p_state,
-        jsonb_build_object('provider', p_provider, 'external_id', p_external_id,
-                           'ticket_id', v_ticket, 'created', v_created),
-        'itsm:' || p_provider || ':' || p_external_id || ':' || p_state);
-    EXCEPTION WHEN OTHERS THEN NULL;
-    END;
+    PERFORM public.automation_emit_event('itsm', 'itsm_ticket_' || p_state,
+      jsonb_build_object('provider', p_provider, 'external_id', p_external_id,
+                         'ticket_id', v_ticket, 'created', v_created),
+      'itsm:' || p_provider || ':' || p_external_id || ':' || p_state);
   END IF;
   PERFORM public.log_audit_write('itsm_ticket_applied', 'itsm_ticket_link', lnk.id::text, NULL,
     jsonb_build_object('provider', p_provider, 'external_id', p_external_id,
@@ -112,6 +110,78 @@ BEGIN
   RETURN jsonb_build_object('provider', p_provider, 'deleted', true, 'links_deleted', removed);
 END $$;
 
+-- Conflict-policy input: the linked local ticket's last update (read-only).
+CREATE OR REPLACE FUNCTION public.itsm_link_lookup(p_provider text, p_external_id text)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_build_object('found', true, 'ticket_id', l.ticket_id,
+      'state', l.state, 'ticket_updated_at', t.updated_at)
+    FROM public.itsm_ticket_links l
+    LEFT JOIN public.support_tickets t ON t.id = l.ticket_id
+    WHERE l.provider = p_provider AND l.external_id = p_external_id),
+    jsonb_build_object('found', false));
+END $$;
+
+-- Outbound link record: dedupe on provider+external_id, audited, outbox only.
+CREATE OR REPLACE FUNCTION public.itsm_link_record(
+  p_provider text, p_external_id text, p_state text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lnk public.itsm_ticket_links%ROWTYPE;
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_provider NOT IN ('servicenow','zendesk')
+     OR p_state NOT IN ('sent','in_progress','resolved','closed')
+     OR char_length(coalesce(p_external_id, '')) NOT BETWEEN 1 AND 200 THEN
+    RAISE EXCEPTION 'invalid ITSM ticket' USING ERRCODE = 'check_violation'; END IF;
+  INSERT INTO public.itsm_ticket_links (provider, external_id, state)
+  VALUES (p_provider, p_external_id, p_state)
+  ON CONFLICT (provider, external_id) DO UPDATE SET state = EXCLUDED.state
+  RETURNING * INTO lnk;
+  PERFORM public.log_audit_write('itsm_link_recorded', 'itsm_ticket_link', lnk.id::text, NULL,
+    jsonb_build_object('provider', p_provider, 'external_id', p_external_id, 'state', p_state),
+    btrim(p_reason));
+  RETURN jsonb_build_object('provider', p_provider, 'external_id', p_external_id, 'state', p_state);
+END $$;
+
+-- Delivery log / dead-letter for every outbound operation and sync batch:
+-- audit history (read-only) plus one automation_event_outbox event carrying
+-- the idempotency key. Detail is a short code/counts string, never a secret
+-- or payload. A 'failed' row is the visible dead-letter, retryable by
+-- running sync/push again (dedupe makes the retry safe).
+CREATE OR REPLACE FUNCTION public.itsm_delivery_record(
+  p_provider text, p_action text, p_external_id text, p_status text,
+  p_detail text, p_idempotency_key text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_provider NOT IN ('servicenow','zendesk')
+     OR p_status NOT IN ('ok','failed')
+     OR char_length(coalesce(p_action, '')) NOT BETWEEN 1 AND 40 THEN
+    RAISE EXCEPTION 'invalid ITSM delivery' USING ERRCODE = 'check_violation'; END IF;
+  PERFORM public.log_audit_write('itsm_delivery_' || p_status, 'itsm_delivery',
+    p_idempotency_key, NULL,
+    jsonb_build_object('provider', p_provider, 'action', p_action,
+      'external_id', coalesce(p_external_id, ''), 'status', p_status,
+      'detail', left(coalesce(p_detail, ''), 200),
+      'idempotency_key', p_idempotency_key),
+    btrim(p_reason));
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    PERFORM public.automation_emit_event('itsm', 'itsm_delivery_' || p_status,
+      jsonb_build_object('provider', p_provider, 'action', p_action,
+        'external_id', coalesce(p_external_id, ''), 'status', p_status),
+      p_idempotency_key || ':' || p_status);
+  END IF;
+  RETURN jsonb_build_object('recorded', true, 'status', p_status,
+    'idempotency_key', p_idempotency_key);
+END $$;
+
 DO $$
 DECLARE f text; owner_role text;
 BEGIN
@@ -119,7 +189,10 @@ BEGIN
    WHERE rolname IN ('sham_definer', 'pmis_definer') ORDER BY (rolname = 'sham_definer') DESC LIMIT 1;
   FOREACH f IN ARRAY ARRAY[
     'itsm_link_apply(text,text,text,text,text,text,jsonb,text,text)',
-    'itsm_links_delete(text,text)'] LOOP
+    'itsm_links_delete(text,text)',
+    'itsm_link_lookup(text,text)',
+    'itsm_link_record(text,text,text,text)',
+    'itsm_delivery_record(text,text,text,text,text,text,text)'] LOOP
     IF owner_role IS NOT NULL THEN EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f, owner_role); END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
@@ -129,5 +202,65 @@ BEGIN
   END LOOP;
   IF owner_role IS NOT NULL THEN
     EXECUTE format('ALTER TABLE public.itsm_ticket_links OWNER TO %I', owner_role);
+  END IF;
+END $$;
+
+-- Closed table grants: direct app-role access is refused (FORCE RLS with a
+-- definer/reset policy only); every read/write goes through the doors above.
+DO $$
+BEGIN
+  REVOKE ALL ON public.itsm_ticket_links FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE format('REVOKE ALL ON public.itsm_ticket_links FROM %s',
+      (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles
+        WHERE rolname IN ('sham_app', 'pmis_app')));
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.itsm_ticket_links TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.itsm_ticket_links TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.itsm_ticket_links TO pmis_reset_owner;
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies
+                  WHERE schemaname = 'public' AND tablename = 'itsm_ticket_links'
+                    AND policyname = 'rls_definer') THEN
+    CREATE POLICY rls_definer ON public.itsm_ticket_links
+      TO pmis_definer, pmis_identity_owner, pmis_reset_owner
+      USING (true) WITH CHECK (true);
+  END IF;
+END $$;
+
+-- Data reset decision: links are a cache of external tickets and go with the
+-- sites part, like support_tickets (9704); the connection configuration and
+-- audit history stay (KEEP, 9991). data_reset_plan()/data_reset_core() are
+-- accumulating functions patched in place and idempotently (0887 pattern).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''itsm_ticket_links''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: the site_weather row was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),',
+      '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''itsm_ticket_links'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''itsm_ticket_links''' IN def) = 0 THEN
+    IF position('''site_weather''' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the site_weather anchor was not found'; END IF;
+    def := replace(def, '''site_weather'', ', '''site_weather'', ''itsm_ticket_links'', ');
+    EXECUTE def;
   END IF;
 END $$;

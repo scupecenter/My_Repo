@@ -22,8 +22,8 @@ import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState,
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 import {
-  buildItsmRequest, itsmConflictDecision, itsmFingerprint, mapItsmInbound,
-  normaliseItsmConfig, parseItsmPage, type ItsmConfig,
+  buildItsmRequest, itsmConflictDecision, itsmDeliveryKey, itsmFingerprint, itsmTestGate,
+  mapItsmInbound, normaliseItsmConfig, parseItsmPage, type ItsmConfig,
 } from './itsm-adapters';
 
 type Json = Record<string, unknown>;
@@ -314,7 +314,14 @@ export class IntegrationFrameworkService {
   }
 
   async save(raw: unknown): Promise<Json> {
-    const b = parse(saveBody, raw);
+    const parsed = parse(saveBody, raw);
+    // Package 54: a ServiceNow/Zendesk connection is always template-bound
+    // and smoke-gated, however it was created; no save door bypasses the
+    // fresh native Test Connection (point 4).
+    const b = (parsed.provider === 'servicenow' || parsed.provider === 'zendesk')
+      ? { ...parsed, config: { ...parsed.config, template: parsed.provider,
+          template_key: parsed.provider, smoke_gate: 'enforce' as const } }
+      : parsed;
     // Smoke Test Gate (99979): a templated connector may be enabled only after
     // the gate passed on this exact configuration; changing the config after
     // a pass re-arms the gate, so a broken edit never goes live silently.
@@ -509,7 +516,14 @@ export class IntegrationFrameworkService {
         ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
     }
     if (found.found !== true) return { key, deleted: true };
-    return this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
+    // Package 54 point 5: deleting the connection deletes its ticket links
+    // in the same audited flow; local support tickets stay as history.
+    let links: Json | null = null;
+    if (found.provider === 'servicenow' || found.provider === 'zendesk') {
+      links = await this.door(Prisma.sql`SELECT itsm_links_delete(${String(found.provider)}::text, ${b.reason}::text) AS j`);
+    }
+    const deleted = await this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
+    return links ? { ...deleted, itsm_links: links } : deleted;
   }
 
   /** Stop button: disables the connection (and an adopted connector) at once; the secret stays stored. */
@@ -707,7 +721,8 @@ export class IntegrationFrameworkService {
     return this.save({
       key, provider: template.provider, display_name: template.display_name,
       enabled: false, auth_type: template.auth_type,
-      config: { ...template.config_defaults, ...b.config, template_key: template.key,
+      config: { ...template.config_defaults, scopes: template.scopes.map((s) => s.name),
+        ...b.config, template_key: template.key,
         template: ({ teams: 'microsoft-teams', google_meet: 'google-meet' } as Record<string, string>)[template.key] ?? template.key.replace(/_/g, '-'),
         deployment_mode: mode, hosting_mode: mode, smoke_gate: 'enforce' },
       ...(b.secret ? { secret: b.secret } : {}),
@@ -737,12 +752,25 @@ export class IntegrationFrameworkService {
       throw problems.validation([{ path: '/enabled', code: 'invalid',
         message: 'This connection is OFF. Test it and enable it in Settings first.' }]);
     }
+    if (requireEnabled) {
+      // Point 4 on every use door (sync/push): enabled alone never suffices;
+      // a fresh successful native test bound to this config fingerprint is
+      // required, so a config/secret change re-arms the gate.
+      const listed = await this.listedConnection(key);
+      const maxAge = typeof (c.config as Json | null)?.smoke_max_age_hours === 'number'
+        ? Number((c.config as Json).smoke_max_age_hours) : 24;
+      const gate = itsmTestGate(cfg, listed, new Date(), maxAge);
+      if (!gate.ok) {
+        throw problems.validation([{ path: '/enabled', code: 'smoke_gate', message: gate.detail }]);
+      }
+    }
     return { key, cfg, secret };
   }
 
   private async itsmCall(cfg: ItsmConfig, secret: string,
     action: 'test' | 'list' | 'create' | 'update' | 'close',
-    opts: Parameters<typeof buildItsmRequest>[3]): Promise<Json> {
+    opts: Parameters<typeof buildItsmRequest>[3],
+    record?: { key: string; reason: string }): Promise<Json> {
     const req = buildItsmRequest(cfg, secret, action, opts);
     let lastError = '';
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -766,6 +794,15 @@ export class IntegrationFrameworkService {
       }
       if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 500));
     }
+    // Dead-letter: the failed delivery is recorded (audit + outbox) with its
+    // idempotency key, never the secret or payload, so it stays visible and
+    // retryable instead of vanishing.
+    if (record) {
+      await this.door(Prisma.sql`SELECT itsm_delivery_record(${cfg.provider}::text,
+        ${action}::text, ${opts.external_id ?? ''}::text, 'failed'::text,
+        ${lastError}::text, ${itsmDeliveryKey(cfg.provider, action, opts.external_id ?? '')}::text,
+        ${record.reason}::text) AS j`).catch(() => undefined);
+    }
     throw new ProblemException(422, 'validation_failed',
       { detail: `${cfg.provider} refused the ${action} request (${lastError}); nothing was applied.` });
   }
@@ -778,7 +815,7 @@ export class IntegrationFrameworkService {
    */
   async itsmSync(rawKey: string, raw: unknown): Promise<Json> {
     const b = parse(reasonBody, raw);
-    const { cfg, secret } = await this.itsmConnection(rawKey);
+    const { key, cfg, secret } = await this.itsmConnection(rawKey);
     if (cfg.direction === 'outbound') {
       throw problems.validation([{ path: '/config/direction', code: 'invalid',
         message: 'This connection is outbound-only; inbound sync is off.' }]);
@@ -786,7 +823,7 @@ export class IntegrationFrameworkService {
     let offset = 0; let cursor: string | undefined;
     let applied = 0; let skipped = 0; let pages = 0;
     for (;;) {
-      const payload = await this.itsmCall(cfg, secret, 'list', { offset, cursor });
+      const payload = await this.itsmCall(cfg, secret, 'list', { offset, cursor }, { key, reason: b.reason });
       const page = parseItsmPage(cfg.provider, payload, cfg.page_size, offset);
       pages += 1;
       for (const ticket of page.items) {
@@ -794,7 +831,10 @@ export class IntegrationFrameworkService {
         try {
           custom = mapItsmInbound(cfg, ticket).custom;
         } catch { skipped += 1; continue; }
-        const decision = itsmConflictDecision(cfg.conflict_policy, null,
+        const link = await this.door(Prisma.sql`SELECT itsm_link_lookup(${cfg.provider}::text,
+          ${ticket.external_id}::text) AS j`).catch(() => ({} as Json));
+        const decision = itsmConflictDecision(cfg.conflict_policy,
+          typeof link.ticket_updated_at === 'string' ? link.ticket_updated_at : null,
           typeof ticket.raw.sys_updated_on === 'string' ? ticket.raw.sys_updated_on
             : typeof ticket.raw.updated_at === 'string' ? ticket.raw.updated_at : null);
         if (decision === 'keep_local') { skipped += 1; continue; }
@@ -808,6 +848,11 @@ export class IntegrationFrameworkService {
       if (page.next_cursor) { cursor = page.next_cursor; continue; }
       break;
     }
+    await this.door(Prisma.sql`SELECT itsm_delivery_record(${cfg.provider}::text,
+      'sync'::text, ''::text, 'ok'::text,
+      ${`pages=${pages} applied=${applied} skipped=${skipped}`}::text,
+      ${itsmDeliveryKey(cfg.provider, 'sync', itsmFingerprint(cfg))}::text,
+      ${b.reason}::text) AS j`);
     return { provider: cfg.provider, pages, applied, skipped,
       config_fingerprint: itsmFingerprint(cfg) };
   }
@@ -819,9 +864,11 @@ export class IntegrationFrameworkService {
       external_id: z.string().trim().max(200).optional(),
       title: z.string().trim().min(1).max(300).optional(),
       body: z.string().trim().max(20000).optional(),
+      custom: z.record(z.string().regex(/^[a-z][a-z0-9_.-]{0,119}$/),
+        z.union([z.string().max(2000), z.number(), z.boolean()])).optional(),
       reason,
     }).strict(), raw);
-    const { cfg, secret } = await this.itsmConnection(rawKey);
+    const { key, cfg, secret } = await this.itsmConnection(rawKey);
     if (cfg.direction === 'inbound') {
       throw problems.validation([{ path: '/config/direction', code: 'invalid',
         message: 'This connection is inbound-only; outbound push is off.' }]);
@@ -831,9 +878,21 @@ export class IntegrationFrameworkService {
         message: 'external_id is required to update or close.' }]);
     }
     const out = await this.itsmCall(cfg, secret, b.action,
-      { external_id: b.external_id, title: b.title, body: b.body });
+      { external_id: b.external_id, title: b.title, body: b.body, custom: b.custom },
+      { key, reason: b.reason });
     const result = (out.result as Json | undefined) ?? (out.ticket as Json | undefined) ?? out;
     const externalId = String(result.sys_id ?? result.id ?? b.external_id ?? '');
+    const state = b.action === 'close' ? 'closed' : 'in_progress';
+    // Link + delivery log for every outbound operation (dedupe on
+    // provider+external_id, audit + automation_event_outbox only).
+    if (externalId) {
+      await this.door(Prisma.sql`SELECT itsm_link_record(${cfg.provider}::text,
+        ${externalId}::text, ${state}::text, ${b.reason}::text) AS j`);
+    }
+    await this.door(Prisma.sql`SELECT itsm_delivery_record(${cfg.provider}::text,
+      ${b.action}::text, ${externalId}::text, 'ok'::text, ''::text,
+      ${itsmDeliveryKey(cfg.provider, b.action, externalId)}::text,
+      ${b.reason}::text) AS j`);
     return { provider: cfg.provider, action: b.action, external_id: externalId,
       config_fingerprint: itsmFingerprint(cfg) };
   }

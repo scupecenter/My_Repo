@@ -55,7 +55,7 @@ export interface ConnectorTemplate {
 }
 
 /**
- * The fourteen connectors (points 13-26) as ready-made connection
+ * The connectors (points 13-26 and package 54) as ready-made connection
  * templates. Each connector's own carrier adds its feature logic; the
  * activation contract above is shared by all of them.
  */
@@ -149,6 +149,22 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     requiredScopes: ['https://www.googleapis.com/auth/calendar'],
     requiredFields: ['client_id'], secretFields: ['client_secret'],
     webhook: { registerPath: '/calendar/v3/calendars/primary/events/watch', renewMethod: 'POST', renewBeforeHours: 24, events: ['sync'] },
+  },
+  {
+    id: 'servicenow', provider: 'servicenow', displayName: 'ServiceNow',
+    authType: 'api_key', hostingModes: ['cloud', 'self_hosted'], defaultHostingMode: 'cloud',
+    baseUrl: null, testPath: '/api/now/table/incident?sysparm_limit=1', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['table:incident:read', 'table:incident:write'],
+    requiredFields: ['base_url', 'username'], secretFields: ['secret'],
+    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24, events: ['incident_created', 'incident_updated'] },
+  },
+  {
+    id: 'zendesk', provider: 'zendesk', displayName: 'Zendesk',
+    authType: 'api_key', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
+    baseUrl: null, testPath: '/api/v2/users/me', testMethod: 'GET', authHeader: null,
+    requiredScopes: ['tickets:read', 'tickets:write'],
+    requiredFields: ['base_url', 'username'], secretFields: ['secret'],
+    webhook: { registerPath: null, renewMethod: 'POST', renewBeforeHours: 24, events: ['ticket_created', 'ticket_updated'] },
   },
   {
     id: 'background-jobs', provider: 'background-jobs', displayName: 'Background jobs / automation',

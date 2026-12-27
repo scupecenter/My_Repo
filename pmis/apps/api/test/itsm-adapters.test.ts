@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildItsmRequest, itsmFingerprint, mapItsmInbound, normaliseItsmConfig, parseItsmPage,
+  buildItsmRequest, itsmConflictDecision, itsmDeliveryKey, itsmFingerprint, itsmTestGate,
+  mapItsmInbound, normaliseItsmConfig, parseItsmPage,
 } from '../src/integrations/framework/itsm-adapters';
 
 const sn = normaliseItsmConfig('servicenow', {
@@ -46,6 +47,33 @@ describe('ServiceNow/Zendesk adapters (package 54)', () => {
     ], meta: { has_more: false } }, 100);
     expect(zpage.items[0]).toMatchObject({ external_id: '55', state: 'resolved', priority: 'P1' });
     expect(mapItsmInbound(zd, zpage.items[0]!).custom).toEqual({ site_code: 'S-7' });
+  });
+  it('use gate: fresh successful test bound to the fingerprint, else refused', () => {
+    const now = new Date('2026-12-27T12:00:00.000Z');
+    const fp = itsmFingerprint(zd);
+    const ok = { last_test_status: 'ok', last_test_at: '2026-12-27T11:00:00.000Z',
+      last_test_detail: `zendesk accepted the sealed credential (native test, fingerprint ${fp}).` };
+    expect(itsmTestGate(zd, ok, now).ok).toBe(true);
+    expect(itsmTestGate(zd, { ...ok, last_test_status: 'auth_failed' }, now).ok).toBe(false);
+    expect(itsmTestGate(zd, { ...ok, last_test_at: '2026-12-25T11:00:00.000Z' }, now).ok).toBe(false);
+    expect(itsmTestGate({ ...zd, base_url: 'https://other.zendesk.com' }, ok, now).ok).toBe(false);
+    expect(itsmTestGate(zd, { last_test_status: null, last_test_at: null, last_test_detail: null }, now).ok).toBe(false);
+  });
+  it('conflict policy and delivery idempotency key are explicit', () => {
+    expect(itsmConflictDecision('external_wins', '2026-01-02', '2026-01-01')).toBe('apply');
+    expect(itsmConflictDecision('local_wins', '2026-01-01', '2026-01-02')).toBe('keep_local');
+    expect(itsmConflictDecision('manual', null, '2026-01-02')).toBe('manual');
+    expect(itsmConflictDecision('manual', '2026-01-01', '2026-01-02')).toBe('apply');
+    expect(itsmDeliveryKey('zendesk', 'close', '55')).toBe('itsm:zendesk:close:55');
+  });
+  it('outbound custom fields ride the field map, secrets never in body', () => {
+    const snCreate = buildItsmRequest(sn, 's3cret', 'create', { title: 'Down', custom: { site_code: 'S-9' } });
+    expect(snCreate.body).toContain('"u_site":"S-9"');
+    expect(snCreate.body).not.toContain('s3cret');
+    const zdCreate = buildItsmRequest(zd, 'tok', 'create', { title: 'Help', custom: { site_code: 'S-7' } });
+    expect(zdCreate.body).toContain('"custom_fields":[{"id":42,"value":"S-7"}]');
+    expect(zdCreate.body).not.toContain('tok');
+    expect(buildItsmRequest(sn, 's3cret', 'list', { offset: 0 }).url).toContain('ORDERBYsys_id');
   });
   it('fingerprint binds shape, never the secret', () => {
     expect(itsmFingerprint(sn)).toBe(itsmFingerprint({ ...sn }));

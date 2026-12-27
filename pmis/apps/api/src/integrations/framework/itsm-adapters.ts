@@ -74,6 +74,34 @@ export function itsmFingerprint(cfg: ItsmConfig): string {
   }), 'utf8').digest('hex').slice(0, 32);
 }
 
+/**
+ * Point 4 gate for every use door: a successful native Test Connection,
+ * fresh within the configured window, bound to this exact config
+ * fingerprint. A config edit after the test changes the fingerprint and
+ * re-arms the gate; a stale or failed test never authorises use.
+ */
+export function itsmTestGate(cfg: ItsmConfig,
+  listed: { last_test_status?: unknown; last_test_at?: unknown; last_test_detail?: unknown },
+  now: Date = new Date(), maxAgeHours = 24): { ok: boolean; detail: string } {
+  if (listed.last_test_status !== 'ok') {
+    return { ok: false, detail: 'Run Test Connection and pass it before using this connection.' };
+  }
+  const at = typeof listed.last_test_at === 'string' ? new Date(listed.last_test_at) : null;
+  if (!at || Number.isNaN(at.getTime()) || now.getTime() - at.getTime() > maxAgeHours * 3_600_000) {
+    return { ok: false, detail: 'The last successful Test Connection is stale; run it again before using this connection.' };
+  }
+  const detail = typeof listed.last_test_detail === 'string' ? listed.last_test_detail : '';
+  if (!detail.includes(itsmFingerprint(cfg))) {
+    return { ok: false, detail: 'The settings changed after the last Test Connection; test this exact configuration again before using it.' };
+  }
+  return { ok: true, detail: 'Fresh native Test Connection bound to this configuration.' };
+}
+
+/** Idempotency/dedupe key for one outbound delivery (never a secret). */
+export function itsmDeliveryKey(provider: ItsmProvider, action: string, externalId: string): string {
+  return `itsm:${provider}:${action}:${externalId || 'new'}`;
+}
+
 export interface ItsmRequest { url: string; method: string; headers: Record<string, string>; body?: string }
 
 function authHeader(cfg: ItsmConfig, secret: string): string {
@@ -87,7 +115,7 @@ function authHeader(cfg: ItsmConfig, secret: string): string {
 
 export function buildItsmRequest(cfg: ItsmConfig, secret: string,
   action: 'test' | 'list' | 'create' | 'update' | 'close',
-  opts: { offset?: number; cursor?: string; external_id?: string; title?: string; body?: string; state?: string }): ItsmRequest {
+  opts: { offset?: number; cursor?: string; external_id?: string; title?: string; body?: string; state?: string; custom?: Record<string, unknown> }): ItsmRequest {
   const headers: Record<string, string> = {
     Authorization: authHeader(cfg, secret),
     Accept: 'application/json', 'Content-Type': 'application/json',
@@ -96,17 +124,22 @@ export function buildItsmRequest(cfg: ItsmConfig, secret: string,
     const table = `/api/now/table/${cfg.table_name}`;
     if (action === 'test') return { url: `${cfg.base_url}${table}?sysparm_limit=1`, method: 'GET', headers };
     if (action === 'list') {
-      return { url: `${cfg.base_url}${table}?sysparm_limit=${cfg.page_size}&sysparm_offset=${opts.offset ?? 0}`,
+      return { url: `${cfg.base_url}${table}?sysparm_limit=${cfg.page_size}&sysparm_offset=${opts.offset ?? 0}&sysparm_query=ORDERBYsys_id`,
         method: 'GET', headers };
+    }
+    const mapped: Record<string, unknown> = {};
+    for (const e of cfg.field_map) {
+      const v = opts.custom?.[e.target];
+      if (v !== undefined && !FORBIDDEN.has(e.source)) mapped[e.source] = v;
     }
     if (action === 'create') {
       return { url: `${cfg.base_url}${table}`, method: 'POST', headers,
-        body: JSON.stringify({ short_description: opts.title ?? '', description: opts.body ?? '' }) };
+        body: JSON.stringify({ short_description: opts.title ?? '', description: opts.body ?? '', ...mapped }) };
     }
     const id = encodeURIComponent(opts.external_id ?? '');
     const state = action === 'close' ? '7' : opts.state === 'resolved' ? '6' : '2';
     return { url: `${cfg.base_url}${table}/${id}`, method: 'PATCH', headers,
-      body: JSON.stringify({ state, ...(opts.title ? { short_description: opts.title } : {}) }) };
+      body: JSON.stringify({ state, ...(opts.title ? { short_description: opts.title } : {}), ...mapped }) };
   }
   if (action === 'test') return { url: `${cfg.base_url}/api/v2/users/me`, method: 'GET', headers };
   if (action === 'list') {
@@ -114,14 +147,18 @@ export function buildItsmRequest(cfg: ItsmConfig, secret: string,
     if (opts.cursor) q.set('page[after]', opts.cursor);
     return { url: `${cfg.base_url}/api/v2/search/export?${q.toString()}`, method: 'GET', headers };
   }
+  const customFields = cfg.field_map
+    .filter((e) => opts.custom?.[e.target] !== undefined && /^custom_field_\d+$/.test(e.source))
+    .map((e) => ({ id: Number(e.source.slice('custom_field_'.length)), value: opts.custom![e.target] }));
   if (action === 'create') {
     return { url: `${cfg.base_url}/api/v2/tickets`, method: 'POST', headers,
-      body: JSON.stringify({ ticket: { subject: opts.title ?? '', comment: { body: opts.body ?? '' } } }) };
+      body: JSON.stringify({ ticket: { subject: opts.title ?? '', comment: { body: opts.body ?? '' },
+        ...(customFields.length ? { custom_fields: customFields } : {}) } }) };
   }
   const id = encodeURIComponent(opts.external_id ?? '');
   const status = action === 'close' ? 'closed' : opts.state === 'resolved' ? 'solved' : 'open';
   return { url: `${cfg.base_url}/api/v2/tickets/${id}`, method: 'PUT', headers,
-    body: JSON.stringify({ ticket: { status, ...(opts.title ? { subject: opts.title } : {}) } }) };
+    body: JSON.stringify({ ticket: { status, ...(opts.title ? { subject: opts.title } : {}), ...(customFields.length ? { custom_fields: customFields } : {}) } }) };
 }
 
 export interface ItsmTicket {
