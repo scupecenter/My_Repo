@@ -28,6 +28,11 @@ export interface MonitoringProviderConfig {
   routing_key: string;
   /** Sentry project id. */
   project_id: string;
+  /** Custom inbound field mapping (point 6): local field -> provider JSON
+   * dot path, e.g. { external_id: 'incident.id', summary: 'incident.title' }. */
+  field_map: Record<string, string>;
+  /** Duplicate incident conflict policy for the linked local ticket. */
+  conflict_policy: 'newest_wins' | 'keep_first';
 }
 
 const PUBLIC_BASE: Record<MonitoringProvider, string> = {
@@ -66,6 +71,8 @@ export function normaliseMonitoringProviders(raw: unknown): MonitoringProviderCo
       secret: typeof r.secret === 'string' ? r.secret.slice(0, 4000) : '',
       routing_key: typeof r.routing_key === 'string' ? r.routing_key.trim().slice(0, 200) : '',
       project_id: typeof r.project_id === 'string' ? r.project_id.trim().slice(0, 60) : '',
+      field_map: normaliseMonitoringFieldMap(r.field_map),
+      conflict_policy: r.conflict_policy === 'keep_first' ? 'keep_first' : 'newest_wins',
     });
   }
   return out;
@@ -78,6 +85,45 @@ export function monitoringFingerprint(cfg: MonitoringProviderConfig): string {
     routing_key: cfg.routing_key, project_id: cfg.project_id,
     secret_configured: Boolean(cfg.secret),
   })).digest('hex').slice(0, 32);
+}
+
+const FIELD_MAP_KEYS = ['external_id', 'state', 'severity', 'summary'] as const;
+
+/** Admin field map, sanitised: known local fields, safe dot paths only. */
+export function normaliseMonitoringFieldMap(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
+  for (const k of FIELD_MAP_KEYS) {
+    const v = (raw as Record<string, unknown>)[k];
+    if (typeof v === 'string' && /^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+){0,6}$/.test(v.trim())) {
+      out[k] = v.trim();
+    }
+  }
+  return out;
+}
+
+function atPath(raw: unknown, path: string): unknown {
+  let cur: unknown = raw;
+  for (const part of path.split('.')) {
+    if (typeof cur !== 'object' || cur === null) return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+/**
+ * Duplicate-incident conflict decision (point 6): a repeat webhook for the
+ * same provider+external_id either replaces the linked state (newest_wins,
+ * the sync default) or is ignored once resolved (keep_first never reopens).
+ */
+export function monitoringConflictDecision(
+  existingState: 'firing' | 'resolved' | null,
+  incomingState: 'firing' | 'resolved',
+  policy: 'newest_wins' | 'keep_first',
+): 'apply' | 'ignore' {
+  if (!existingState || existingState === incomingState) return 'apply';
+  if (policy === 'keep_first' && existingState === 'resolved') return 'ignore';
+  return 'apply';
 }
 
 export interface MonitoringRequest {
@@ -246,7 +292,10 @@ const text = (v: unknown, max = 300): string =>
  */
 export function parseMonitoringWebhook(
   provider: MonitoringProvider, raw: unknown,
+  fieldMap: Record<string, string> = {},
 ): MonitoringWebhookEvent | null {
+  const mapped = applyMonitoringFieldMap(provider, raw, fieldMap);
+  if (mapped) return mapped;
   const r = asRecord(raw);
   switch (provider) {
     case 'prometheus':
@@ -328,4 +377,26 @@ export function parseMonitoringWebhook(
     default:
       return null;
   }
+}
+
+/**
+ * Custom field mapping first (point 6): when the admin mapped external_id,
+ * the incident is read from the mapped provider paths; unmapped fields fall
+ * back to the native parser by returning null here.
+ */
+export function applyMonitoringFieldMap(
+  provider: MonitoringProvider, raw: unknown, fieldMap: Record<string, string>,
+): MonitoringWebhookEvent | null {
+  const map = normaliseMonitoringFieldMap(fieldMap);
+  if (!map.external_id) return null;
+  const externalId = text(atPath(raw, map.external_id), 200);
+  if (!externalId) return null;
+  const stateRaw = map.state ? text(atPath(raw, map.state), 40).toLowerCase() : '';
+  return {
+    provider,
+    external_id: externalId,
+    state: /resolved|closed|ok|success/.test(stateRaw) ? 'resolved' : 'firing',
+    severity: (map.severity ? text(atPath(raw, map.severity), 40) : '') || 'warning',
+    summary: (map.summary ? text(atPath(raw, map.summary)) : '') || 'Monitoring alert',
+  };
 }

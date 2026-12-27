@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { problems } from '../common/problem';
@@ -17,6 +17,12 @@ export class ExternalMonitorController {
   settings(@Auth() auth: AuthContext) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     return this.svc.settings();
+  }
+
+  @Get('settings/external-monitoring/deliveries')
+  deliveries(@Auth() auth: AuthContext, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    return this.svc.deliveriesPage(cursor, limit);
   }
 
   @Put('settings/external-monitoring')

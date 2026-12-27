@@ -35802,6 +35802,14 @@ paths:
         '200': {description: The saved settings., content: {application/json: {schema: {$ref: '#/components/schemas/ExternalMonitorSettings'}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/external-monitoring/deliveries:
+    get:
+      summary: External monitoring delivery log, cursor-paginated (admin settings view).
+      parameters:
+        - {name: cursor, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200': {description: One page of deliveries with next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
   /settings/external-monitoring/test:
     post:
       tags: [settings]

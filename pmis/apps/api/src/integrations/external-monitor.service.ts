@@ -106,7 +106,8 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
         try { secret = this.vault().decrypt(VAULT_KEY, r.secret_enc); } catch { secret = ''; }
       }
       return { provider: r.provider, enabled: r.enabled, base_url: r.base_url,
-        secret, routing_key: r.routing_key, project_id: r.project_id };
+        secret, routing_key: r.routing_key, project_id: r.project_id,
+        field_map: r.field_map, conflict_policy: r.conflict_policy };
     });
     try { return normaliseMonitoringProviders(decoded); } catch { return []; }
   }
@@ -162,6 +163,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
         return {
           provider: cfg.provider, enabled: cfg.enabled, base_url: cfg.base_url,
           routing_key: cfg.routing_key, project_id: cfg.project_id,
+          field_map: cfg.field_map, conflict_policy: cfg.conflict_policy,
           secret_enc: secret ? this.vault().encrypt(VAULT_KEY, secret) : '',
         };
       });
@@ -229,14 +231,27 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     const a = Buffer.from(presentedSecret);
     const b = Buffer.from(cfg.secret);
     if (a.length !== b.length || !timingSafeEqual(a, b)) throw problems.forbidden();
-    const event = parseMonitoringWebhook(cfg.provider, body);
+    const event = parseMonitoringWebhook(cfg.provider, body, cfg.field_map ?? {});
     if (!event) {
       throw problems.validation([{ path: '/', code: 'invalid', message: 'The webhook names no incident.' }]);
     }
     const applied = await this.db.jobRows<{ j: Json }>('external_monitor', Prisma.sql`
       SELECT external_monitor_link_apply(${event.provider}::text, ${event.external_id}::text,
-        ${event.state}::text, ${event.severity}::text, ${event.summary}::text) AS j`);
+        ${event.state}::text, ${event.severity}::text, ${event.summary}::text,
+        ${cfg.conflict_policy ?? 'newest_wins'}::text) AS j`);
     return applied[0]?.j ?? {};
+  }
+
+  /**
+   * GET /settings/external-monitoring/deliveries?cursor=&limit= — delivery
+   * log page by page (point 6 pagination, no fixed cap).
+   */
+  async deliveriesPage(cursor?: string, limitRaw?: string): Promise<Json> {
+    const limit = Math.min(500, Math.max(1, Number(limitRaw) || 50));
+    const before = cursor && !Number.isNaN(Date.parse(cursor)) ? new Date(cursor).toISOString() : null;
+    const rows = await this.db.rows<{ j: Json }>(Prisma.sql`
+      SELECT external_monitor_deliveries_page(${before}::timestamptz, ${limit}::int) AS j`);
+    return rows[0]?.j ?? { items: [], next_cursor: null };
   }
 
   /** Full delete of one provider: config, sealed secret and links (point 5). */

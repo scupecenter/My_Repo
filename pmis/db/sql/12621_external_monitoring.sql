@@ -333,6 +333,27 @@ BEGIN
     UPDATE public.external_monitor_state SET down_since = NULL, escalation_count = 0,
       next_escalation_at = NULL, updated_at = now() WHERE id = 1;
   END IF;
+  -- The ONE outbox (point 8): alert/escalate/recovery and every dead letter
+  -- enter automation_event_outbox exactly once (dedupe key), beside the
+  -- delivery log row; no parallel queue is created.
+  IF coalesce(inserted, false)
+     AND (p_action IN ('alert', 'escalate', 'recovery') OR p_delivery_state = 'dead_letter')
+     AND to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    BEGIN
+      PERFORM public.automation_emit_event('external_monitoring',
+        CASE WHEN p_delivery_state = 'dead_letter' AND p_action = 'none'
+             THEN 'monitoring_dead_letter' ELSE 'monitoring_' || p_action END,
+        jsonb_build_object('kind', p_kind, 'action', p_action, 'ok', p_ok,
+          'status_code', p_status, 'error_code', p_error, 'attempt', p_attempt,
+          'delivery_state', p_delivery_state, 'consecutive_failures', p_failures,
+          'label_en', 'External monitoring ' || p_action,
+          'label_ar', 'المراقبة الخارجية ' || p_action,
+          'link', '/settings/system-health'),
+        'monitoring:' || coalesce(nullif(p_dedupe_key, ''),
+          p_kind || ':' || to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI') || ':' || p_attempt::text));
+    EXCEPTION WHEN OTHERS THEN NULL;
+    END;
+  END IF;
   RETURN jsonb_build_object('recorded', coalesce(inserted, false),
     'state', coalesce((SELECT to_jsonb(s) FROM public.external_monitor_state s WHERE s.id = 1), '{}'::jsonb));
 END $$;

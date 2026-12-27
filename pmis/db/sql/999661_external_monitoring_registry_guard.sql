@@ -82,7 +82,8 @@ CREATE TRIGGER external_monitor_links_touch_trg
 -- the same ticket. Machine callers reach it only as the monitoring job
 -- (the API verifies the provider secret first) or a settings admin.
 CREATE OR REPLACE FUNCTION public.external_monitor_link_apply(
-  p_provider text, p_external_id text, p_state text, p_severity text, p_summary text)
+  p_provider text, p_external_id text, p_state text, p_severity text, p_summary text,
+  p_conflict_policy text DEFAULT 'newest_wins')
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE lnk public.external_monitor_links%ROWTYPE; v_ticket uuid; v_ref text;
@@ -97,6 +98,16 @@ BEGIN
      OR p_state NOT IN ('firing','resolved')
      OR char_length(coalesce(p_external_id, '')) NOT BETWEEN 1 AND 200 THEN
     RAISE EXCEPTION 'invalid monitoring incident' USING ERRCODE = 'check_violation'; END IF;
+  -- Conflict policy (point 6): keep_first never reopens a resolved incident.
+  IF coalesce(p_conflict_policy, 'newest_wins') = 'keep_first' AND p_state = 'firing'
+     AND EXISTS (SELECT 1 FROM public.external_monitor_links
+                  WHERE provider = p_provider AND external_id = p_external_id
+                    AND state = 'resolved') THEN
+    SELECT * INTO lnk FROM public.external_monitor_links
+     WHERE provider = p_provider AND external_id = p_external_id;
+    RETURN jsonb_build_object('provider', p_provider, 'external_id', p_external_id,
+      'state', 'resolved', 'ticket_id', lnk.ticket_id, 'conflict', 'ignored_keep_first');
+  END IF;
   INSERT INTO public.external_monitor_links (provider, external_id, state, severity, summary)
   VALUES (p_provider, p_external_id, p_state,
           left(coalesce(nullif(p_severity, ''), 'warning'), 40), left(coalesce(p_summary, ''), 300))
@@ -140,6 +151,28 @@ BEGIN
     'state', p_state, 'ticket_id', v_ticket);
 END $$;
 
+-- Delivery log, cursor-paginated (point 6): newest first, no fixed cap.
+CREATE OR REPLACE FUNCTION public.external_monitor_deliveries_page(
+  p_before timestamptz, p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lim integer := least(greatest(coalesce(p_limit, 50), 1), 500);
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'view') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object(
+    'items', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.at DESC) FROM (
+        SELECT at, kind, ok, status_code, error_code, latency_ms, attempt, delivery_state
+          FROM public.external_monitor_pings
+         WHERE p_before IS NULL OR at < p_before
+         ORDER BY at DESC LIMIT lim) x), '[]'::jsonb),
+    'next_cursor', (SELECT min(at)::text FROM (
+        SELECT at FROM public.external_monitor_pings
+         WHERE p_before IS NULL OR at < p_before
+         ORDER BY at DESC LIMIT lim) y
+       WHERE (SELECT count(*) FROM public.external_monitor_pings
+               WHERE p_before IS NULL OR at < p_before) > lim));
+END $$;
+
 -- Full delete of one provider (point 5): config + sealed secret leave the
 -- settings value and its incident links are deleted; local tickets stay as
 -- historical records. Settings-edit admin only, audited.
@@ -176,7 +209,8 @@ BEGIN
   SELECT rolname INTO owner_role FROM pg_roles
    WHERE rolname IN ('sham_definer', 'pmis_definer') ORDER BY (rolname = 'sham_definer') DESC LIMIT 1;
   FOREACH f IN ARRAY ARRAY[
-    'external_monitor_link_apply(text,text,text,text,text)',
+    'external_monitor_link_apply(text,text,text,text,text,text)',
+    'external_monitor_deliveries_page(timestamptz,integer)',
     'external_monitor_provider_delete(text,text)'] LOOP
     IF owner_role IS NOT NULL THEN EXECUTE format('ALTER FUNCTION %s OWNER TO %I', f, owner_role); END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
