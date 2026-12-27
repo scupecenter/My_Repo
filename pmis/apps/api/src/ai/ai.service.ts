@@ -12,7 +12,7 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { callEmbeddings, callModel, callSpeech, callTranscribe, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
-import { translatePrompt } from "./ai-speech";
+import { providerAttemptEndpoints, transcriptSegments, translatePrompt } from "./ai-speech";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -522,7 +522,10 @@ export class AiService {
     return { cfg, keys, kind, p: cfg.providers[kind] };
   }
 
-  /** Package 43: transcribe (or translate to English) one voice note / meeting audio. */
+  /** Package 43: transcribe (or translate to English) one voice note / meeting audio.
+   * Local fallbacks are tried for speech exactly like chat; a named voice note /
+   * meeting is actually persisted through its own guarded door
+   * (voice_transcript_set / meeting_transcript_add), never only echoed. */
   async transcribe(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({
       audio_base64: z.string().min(1).max(36_000_000),
@@ -531,50 +534,83 @@ export class AiService {
       language: z.string().max(10).optional(),
       translate: z.boolean().default(false),
       meeting_id: z.string().uuid().optional(),
-      voice_note_id: z.string().max(200).optional(),
+      voice_note_id: z.string().uuid().optional(),
+      consent_all_participants: z.boolean().default(false),
     }).strict(), raw);
-    const { keys, kind, p } = await this.speechContext("speech");
-    const model = p.speech_model || "";
-    if (!p.endpoint_url || !model)
+    const { cfg, keys, kind, p } = await this.speechContext("speech");
+    const model = p.speech_model || cfg.providers.local.speech_model || "";
+    if (!model || !providerAttemptEndpoints(kind, cfg.fallback, cfg.providers).length)
       throw problems.validation([{ path: `/providers/${kind}/speech_model`, code: "invalid", message: "Save an endpoint and a speech model first." }]);
     const bytes = Buffer.from(b.audio_base64, "base64");
     if (!bytes.length || bytes.length > 25 * 1024 * 1024)
       throw problems.validation([{ path: "/audio_base64", code: "invalid", message: "Audio must be 1 byte to 25 MB." }]);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('speech'::text, ${kind}::text, ${model}::text, ${bytes.length}::int, ${''}::text) AS r`);
-    let r: Awaited<ReturnType<typeof callTranscribe>>;
-    try {
-      r = await callTranscribe(kind, p, model, keys[kind], {
-        bytes, fileName: b.file_name, contentType: b.content_type, language: b.language, translate: b.translate,
-      });
-    } catch (e) {
+    let r: Awaited<ReturnType<typeof callTranscribe>> | null = null;
+    let usedKind = kind; let usedModel = model; let lastErr: unknown = null;
+    for (const a of providerAttemptEndpoints(kind, cfg.fallback, cfg.providers)) {
+      if (a.kind === "external" && !cfg.external_allowed) continue;
+      const ap = { ...cfg.providers[a.kind], endpoint_url: a.endpoint_url };
+      const am = ap.speech_model || model;
+      if (!am) continue;
+      try {
+        r = await callTranscribe(a.kind, ap, am, keys[a.kind], {
+          bytes, fileName: b.file_name, contentType: b.content_type, language: b.language, translate: b.translate,
+        });
+        usedKind = a.kind; usedModel = am; break;
+      } catch (e) { lastErr = e; }
+    }
+    if (!r) {
       await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
+      throw lastErr instanceof Error ? lastErr : new ProblemException(502, "internal_error", { detail: "The speech model could not be reached." });
+    }
+    // Persist/link through the owning doors (FK + participant/target checks
+    // inside them); a refused link fails the call instead of echoing ids.
+    let persistedVoice: unknown = null; let persistedMeeting: unknown = null;
+    try {
+      if (b.voice_note_id)
+        persistedVoice = await this.one(Prisma.sql`SELECT voice_transcript_set(${b.voice_note_id}::uuid, ${r.text.slice(0, 4000)}::text) AS r`);
+      if (b.meeting_id)
+        persistedMeeting = await this.one(Prisma.sql`SELECT meeting_transcript_add(${b.meeting_id}::uuid, ${r.language ?? b.language ?? ''}::text, ${JSON.stringify({ all_participants_consented: b.consent_all_participants })}::jsonb, ${JSON.stringify(transcriptSegments(r.text))}::jsonb) AS r`);
+    } catch (e) {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${usedKind}::text, ${usedModel}::text, 'error'::text, ${0}::int, ${'speech_link_failed'}::text, ${null}::text)`);
       throw e;
     }
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${Buffer.byteLength(r.text)}::int, ${null}::text, ${null}::text)`);
-    return { text: r.text, language: r.language, model, provider: kind, attempts: r.attempts, ai_call_id: callId,
-      meeting_id: b.meeting_id ?? null, voice_note_id: b.voice_note_id ?? null };
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${usedKind}::text, ${usedModel}::text, 'ok'::text, ${Buffer.byteLength(r.text)}::int, ${null}::text, ${null}::text)`);
+    return { text: r.text, language: r.language, model: usedModel, provider: usedKind, attempts: r.attempts, ai_call_id: callId,
+      meeting_id: b.meeting_id ?? null, voice_note_id: b.voice_note_id ?? null,
+      persisted: { voice_note: persistedVoice, meeting_artifact: persistedMeeting,
+        voice_note_truncated: Boolean(b.voice_note_id && r.text.length > 4000) } };
   }
 
-  /** Package 43: synthesize speech (TTS) for a text. */
+  /** Package 43: synthesize speech (TTS) for a text; local fallbacks apply. */
   async synthesize(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(z.object({
       text: z.string().trim().min(1).max(4000), voice: z.string().max(60).optional(),
     }).strict(), raw);
-    const { keys, kind, p } = await this.speechContext("speech");
-    const model = p.tts_model || "";
-    if (!p.endpoint_url || !model)
+    const { cfg, keys, kind, p } = await this.speechContext("speech");
+    const model = p.tts_model || cfg.providers.local.tts_model || "";
+    if (!model || !providerAttemptEndpoints(kind, cfg.fallback, cfg.providers).length)
       throw problems.validation([{ path: `/providers/${kind}/tts_model`, code: "invalid", message: "Save an endpoint and a TTS model first." }]);
     const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('speech'::text, ${kind}::text, ${model}::text, ${Buffer.byteLength(b.text)}::int, ${''}::text) AS r`);
-    let r: Awaited<ReturnType<typeof callSpeech>>;
-    try {
-      r = await callSpeech(kind, p, model, keys[kind], { text: b.text, voice: b.voice });
-    } catch (e) {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
-      throw e;
+    let r: Awaited<ReturnType<typeof callSpeech>> | null = null;
+    let usedKind = kind; let usedModel = model; let lastErr: unknown = null;
+    for (const a of providerAttemptEndpoints(kind, cfg.fallback, cfg.providers)) {
+      if (a.kind === "external" && !cfg.external_allowed) continue;
+      const ap = { ...cfg.providers[a.kind], endpoint_url: a.endpoint_url };
+      const am = ap.tts_model || model;
+      if (!am) continue;
+      try {
+        r = await callSpeech(a.kind, ap, am, keys[a.kind], { text: b.text, voice: b.voice });
+        usedKind = a.kind; usedModel = am; break;
+      } catch (e) { lastErr = e; }
     }
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${r.audio.length}::int, ${null}::text, ${null}::text)`);
+    if (!r) {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
+      throw lastErr instanceof Error ? lastErr : new ProblemException(502, "internal_error", { detail: "The speech model could not be reached." });
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${usedKind}::text, ${usedModel}::text, 'ok'::text, ${r.audio.length}::int, ${null}::text, ${null}::text)`);
     return { audio_base64: r.audio.toString("base64"), content_type: r.contentType,
-      model, provider: kind, attempts: r.attempts, ai_call_id: callId };
+      model: usedModel, provider: usedKind, attempts: r.attempts, ai_call_id: callId };
   }
 
   /** Package 43: live text translation through the configured chat model. */
@@ -1011,8 +1047,13 @@ export class AiService {
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = primary;
     let lastModel = cfg.providers[primary].embeddings_model || "";
-    for (const kind of order) {
-      const p = cfg.providers[kind];
+    // Package 13: extra local endpoints are tried for embeddings too (same
+    // embeddings model, own endpoint), after the main local provider.
+    const embAttempts = order.flatMap((kind) => kind === "local"
+      ? providerAttemptEndpoints("local", false, cfg.providers).map((a) => ({ kind, endpoint_url: a.endpoint_url }))
+      : [{ kind, endpoint_url: cfg.providers[kind]?.endpoint_url ?? "" }]);
+    for (const { kind, endpoint_url } of embAttempts) {
+      const p = { ...cfg.providers[kind], endpoint_url };
       const model = p?.embeddings_model ?? "";
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }

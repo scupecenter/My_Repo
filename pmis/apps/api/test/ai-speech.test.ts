@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { speechEndpoint, transcriptionForm, ttsBody, parseTranscription, translatePrompt } from '../src/ai/ai-speech';
+import { speechEndpoint, transcriptionForm, ttsBody, parseTranscription, translatePrompt, providerAttemptEndpoints, transcriptSegments } from '../src/ai/ai-speech';
 
 describe('AI speech + live translation (package 43)', () => {
   it('endpoints derive from the configured provider base, never a fixed host', () => {
@@ -29,5 +29,25 @@ describe('AI speech + live translation (package 43)', () => {
   it('live translation prompt names the target language only', () => {
     const p = translatePrompt('مرحبا', 'en');
     expect(p).toContain('en'); expect(p).toContain('مرحبا');
+  });
+  it('local fallbacks apply to speech/embeddings attempts, external only with fallback on', () => {
+    const providers = {
+      local: { endpoint_url: 'http://localhost:11434/v1', local_fallbacks: [{ endpoint_url: 'http://localhost:1234/v1', default_model: 'm2' }] },
+      external: { endpoint_url: 'https://api.example.test/v1' },
+    };
+    expect(providerAttemptEndpoints('local', false, providers)).toEqual([
+      { kind: 'local', endpoint_url: 'http://localhost:11434/v1' },
+      { kind: 'local', endpoint_url: 'http://localhost:1234/v1' },
+    ]);
+    expect(providerAttemptEndpoints('external', false, providers)).toEqual([
+      { kind: 'external', endpoint_url: 'https://api.example.test/v1' },
+    ]);
+    expect(providerAttemptEndpoints('external', true, providers).map((a) => a.kind)).toEqual(['external', 'local', 'local']);
+  });
+  it('meeting transcript segments respect the artifact door limits', () => {
+    const segs = transcriptSegments('x'.repeat(12000));
+    expect(segs).toHaveLength(3);
+    expect(segs.every((s) => s.text.length <= 5000 && s.speaker && s.start_s >= 0)).toBe(true);
+    expect(transcriptSegments('  hello  ')).toEqual([{ speaker: 'AI transcription', start_s: 0, text: 'hello' }]);
   });
 });

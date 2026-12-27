@@ -7,7 +7,7 @@ import {
   useAskThreads, useDropAskThread, useShareAskAnswer, type AskContext, type AskExperience,
   type AskSurface, type AskVisibility,
 } from '@/api/ask';
-import { useAiAskAvailability } from '@/api/ai';
+import { useAiAskAvailability, useAiSynthesize, useAiTranscribe, useAiTranslate } from '@/api/ai';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import { useMessageThreads } from '@/api/msg';
@@ -400,6 +400,10 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
   const features = useConnectAskFeatures();
   const messages = useAskMessages(threadId);
   const ask = useAskQuestion();
+  const transcribe = useAiTranscribe();
+  const synthesize = useAiSynthesize();
+  const translate = useAiTranslate();
+  const [speechError, setSpeechError] = useState(false);
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
   const rows = messages.data ?? [];
@@ -443,6 +447,34 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
         {noAccess && <p role="alert" className="text-sm text-lateInk" data-testid="ask-no-access">{t('ask.no_access')}</p>}
         {capped && <p role="alert" className="text-sm text-lateInk" data-testid="ask-capped">{t('ask.capped')}</p>}
         <div ref={endRef} />
+      </div>
+      {/* Package 43 public use (not Settings): transcribe an audio file into
+          the box, translate the box text, or listen to it (TTS). The server
+          gates speech/live_translation (OFF by default) and ai.view. */}
+      <div className="flex flex-wrap items-center gap-1 p-1" data-testid="ask-speech-tools">
+        <label className="btn btn-sm">
+          {t('aiset.speech_transcribe')}
+          <input type="file" accept="audio/*" className="hidden" data-testid="ask-speech-file" disabled={transcribe.isPending}
+            onChange={(e) => {
+              const f = e.target.files?.[0]; e.target.value = '';
+              if (!f) return;
+              setSpeechError(false);
+              void f.arrayBuffer().then((buf) => {
+                let bin = ''; const bytes = new Uint8Array(buf);
+                for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                transcribe.mutate({ audio_base64: btoa(bin), file_name: f.name, content_type: f.type || 'audio/webm' },
+                  { onSuccess: (r) => setText(r.text.slice(0, 2000)), onError: () => setSpeechError(true) });
+              }).catch(() => setSpeechError(true));
+            }} />
+        </label>
+        <button type="button" className="btn btn-sm" data-testid="ask-speech-translate" disabled={!text.trim() || translate.isPending}
+          onClick={() => { setSpeechError(false); translate.mutate({ text: text.trim(), target_language: i18n.language === 'ar' ? 'en' : 'ar' },
+            { onSuccess: (r) => setText(r.text.slice(0, 2000)), onError: () => setSpeechError(true) }); }}>{t('aiset.f_live_translation')}</button>
+        <button type="button" className="btn btn-sm" data-testid="ask-speech-listen" disabled={!text.trim() || synthesize.isPending}
+          onClick={() => { setSpeechError(false); synthesize.mutate({ text: text.trim() },
+            { onSuccess: (r) => { void new Audio(`data:${r.content_type};base64,${r.audio_base64}`).play().catch(() => setSpeechError(true)); },
+              onError: () => setSpeechError(true) }); }}>{t('aiset.speech_listen')}</button>
+        {speechError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-speech-error">{t('aiset.speech_failed')}</p>}
       </div>
       <div className="flex items-center gap-1 p-1">
         <input className="input flex-1" data-testid="ask-input" maxLength={2000} placeholder={t('ask.placeholder')} value={text}

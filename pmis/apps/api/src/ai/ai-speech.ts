@@ -49,3 +49,33 @@ export function translatePrompt(text: string, targetLanguage: string): string {
     text.slice(0, 20000),
   ].join("\n");
 }
+
+/** Package 13/43: ordered provider attempts for embeddings/speech — the primary
+ * provider, its extra local endpoints (local_fallbacks) when it is local, then
+ * (only while fallback is on) the other provider and its local endpoints.
+ * Local fallback entries carry a chat default_model; embeddings/speech keep
+ * their own configured model and only the endpoint changes. */
+export function providerAttemptEndpoints(
+  primary: "local" | "external", fallback: boolean,
+  providers: Record<"local" | "external", { endpoint_url: string; local_fallbacks?: { endpoint_url: string; default_model: string }[] }>,
+): { kind: "local" | "external"; endpoint_url: string }[] {
+  const kinds: ("local" | "external")[] = fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+  const out: { kind: "local" | "external"; endpoint_url: string }[] = [];
+  for (const kind of kinds) {
+    const p = providers[kind];
+    if (p?.endpoint_url) out.push({ kind, endpoint_url: p.endpoint_url });
+    if (kind === "local") for (const fb of p?.local_fallbacks ?? [])
+      if (fb.endpoint_url) out.push({ kind, endpoint_url: fb.endpoint_url });
+  }
+  return out;
+}
+
+/** Package 43: meeting transcript segments (meeting_transcript_add limits:
+ * 1..2000 segments, text 1..5000 chars each) from one transcript body. */
+export function transcriptSegments(text: string): { speaker: string; start_s: number; text: string }[] {
+  const clean = text.trim().slice(0, 100000) || "(empty)";
+  const out: { speaker: string; start_s: number; text: string }[] = [];
+  for (let i = 0; i < clean.length && out.length < 2000; i += 5000)
+    out.push({ speaker: "AI transcription", start_s: out.length, text: clean.slice(i, i + 5000) });
+  return out;
+}
