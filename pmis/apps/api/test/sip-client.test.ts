@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildSdpOffer, buildSipRequest, buildSipResponse, digestAuthorization,
   digestResponse, isPrivateAddress, parseDigestChallenge, parseSdpMedia,
-  parseSipMessage, SipClient, SipListener,
+  parseSipMessage, SipClient, SipListener, RtpSession, encodeMuLaw, decodeMuLaw, encodeALaw, decodeALaw,
 } from '../src/integrations/sip-client';
 
 /** Native SIP (999840, package 53): pure message/digest/SDP units plus a
@@ -248,5 +248,31 @@ describe('sip listener', () => {
       client.close();
       await listener.stop();
     }
+  });
+});
+
+describe('rtp media session', () => {
+  it('round-trips G.711 mu-law and A-law', () => {
+    const pcm = new Int16Array([0, 1000, -1000, 16000, -16000]);
+    const mu = decodeMuLaw(encodeMuLaw(pcm));
+    const al = decodeALaw(encodeALaw(pcm));
+    expect(Math.abs(mu[0]!)).toBeLessThan(16);
+    expect(mu[1]).toBeGreaterThan(800); expect(mu[2]).toBeLessThan(-800);
+    expect(al[3]).toBeGreaterThan(12000); expect(al[4]).toBeLessThan(-12000);
+  });
+  it('binds a real UDP port and packetises audio + DTMF to a peer session', async () => {
+    const a = new RtpSession(); const b = new RtpSession();
+    const pa = await a.bind('127.0.0.1'); const pb = await b.bind('127.0.0.1');
+    expect(pa).toBeGreaterThan(0); expect(pb).toBeGreaterThan(0); expect(pa).not.toBe(pb);
+    a.connect('127.0.0.1', pb, ['0']); b.connect('127.0.0.1', pa, ['0']);
+    const heard = new Promise<number>((resolve) => { b.onAudio = (pcm) => resolve(pcm.length); });
+    const digit = new Promise<string>((resolve) => { b.onDtmf = resolve; });
+    expect(a.sendAudio(new Int16Array(320).fill(1000))).toBe(2);
+    expect(a.sendDtmf('5')).toBe(true);
+    await expect(heard).resolves.toBe(160);
+    await expect(digit).resolves.toBe('5');
+    expect(b.stats().packetsReceived).toBeGreaterThanOrEqual(2);
+    expect(a.stats().localPort).toBe(pa);
+    a.close(); b.close();
   });
 });

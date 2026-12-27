@@ -958,7 +958,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private sipClientKey = '';
   private sipListener: SipListener | null = null;
   private sipListenerKey = '';
-  private readonly sipDialogs = new Map<string, { dialog: SipDialog; startedAt: number; destination: string; fromExtension: string }>();
+  private readonly sipDialogs = new Map<string, { dialog: SipDialog; startedAt: number; destination: string; fromExtension: string; audioFrames?: number; dtmf?: string }>();
   private pbxBusy: Promise<Json> | null = null;
   private slackDispatchInflight = false;
 
@@ -4109,6 +4109,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         } else {
           const invited = await client.invite(b.destination, {
             callerId: pbxStr(s.config.caller_id) || fromExtension,
+            // Real RTP media: decoded PCM frames + DTMF land on the live
+            // dialog entry (stats surface in sip_media); audio out goes
+            // through SipClient.sendCallAudio for the same call id.
+            onAudio: () => {
+              const entry = typeof call.id === 'string' ? this.sipDialogs.get(call.id) : undefined;
+              if (entry) entry.audioFrames = (entry.audioFrames ?? 0) + 1;
+            },
+            onDtmf: (digit) => {
+              const entry = typeof call.id === 'string' ? this.sipDialogs.get(call.id) : undefined;
+              if (entry) entry.dtmf = `${entry.dtmf ?? ''}${digit}`;
+            },
             onProvisional: (dialog) => {
               if (typeof call.id === 'string') {
                 this.sipDialogs.set(call.id, {
@@ -4122,6 +4133,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           if (invited.status >= 200 && invited.status < 300) {
             answered = true;
             invitedMedia = invited.media;
+            (invitedMedia as Record<string, unknown>).rtp = invited.rtp ?? null;
             const dialog = client.dialog(invited.callId);
             if (dialog && typeof call.id === 'string') {
               this.sipDialogs.set(call.id, {

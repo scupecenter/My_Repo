@@ -239,6 +239,7 @@ export interface SipDialog {
   status: number;
   remoteSdp: string;
   media: { address: string | null; audioPort: number | null; codecs: string[] };
+  rtp?: RtpStats;
 }
 
 interface Pending {
@@ -250,6 +251,210 @@ interface Pending {
   retransmit?: NodeJS.Timeout;
   raw: string;
   provisional?: (m: SipMessage) => void;
+}
+
+
+/** G.711 mu-law encode of 8 kHz PCM16 samples (RFC 3551 payload type 0). */
+export function encodeMuLaw(pcm: Int16Array): Buffer {
+  const out = Buffer.alloc(pcm.length);
+  for (let i = 0; i < pcm.length; i++) {
+    let v = pcm[i]!;
+    const sign = v < 0 ? 0x80 : 0;
+    if (v < 0) v = -v;
+    if (v > 32635) v = 32635;
+    v += 0x84;
+    let exp = 7;
+    for (let mask = 0x4000; (v & mask) === 0 && exp > 0; mask >>= 1) exp--;
+    const mant = (v >> (exp + 3)) & 0x0f;
+    out[i] = ~(sign | (exp << 4) | mant) & 0xff;
+  }
+  return out;
+}
+/** G.711 mu-law decode to 8 kHz PCM16 samples. */
+export function decodeMuLaw(data: Buffer): Int16Array {
+  const out = new Int16Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    const b = ~data[i]! & 0xff;
+    const sign = b & 0x80;
+    const exp = (b >> 4) & 0x07;
+    const mant = b & 0x0f;
+    let v = ((mant << 3) + 0x84) << exp;
+    v -= 0x84;
+    out[i] = sign ? -v : v;
+  }
+  return out;
+}
+/** G.711 A-law encode (payload type 8). */
+export function encodeALaw(pcm: Int16Array): Buffer {
+  const out = Buffer.alloc(pcm.length);
+  for (let i = 0; i < pcm.length; i++) {
+    let v = pcm[i]!;
+    const sign = v >= 0 ? 0x80 : 0;
+    if (v < 0) v = -v;
+    if (v > 32256) v = 32256;
+    let exp = 7;
+    for (let mask = 0x4000; (v & mask) === 0 && exp > 0; mask >>= 1) exp--;
+    const mant = exp === 0 ? (v >> 4) & 0x0f : (v >> (exp + 3)) & 0x0f;
+    out[i] = (sign | (exp << 4) | mant) ^ 0x55;
+  }
+  return out;
+}
+export function decodeALaw(data: Buffer): Int16Array {
+  const out = new Int16Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    const b = data[i]! ^ 0x55;
+    const sign = b & 0x80;
+    const exp = (b >> 4) & 0x07;
+    const mant = b & 0x0f;
+    let v = exp === 0 ? (mant << 4) + 8 : ((mant << 4) + 0x108) << (exp - 1);
+    out[i] = sign ? v : -v;
+  }
+  return out;
+}
+
+export interface RtpStats {
+  localPort: number; remoteAddress: string | null; remotePort: number | null;
+  codec: 'PCMU' | 'PCMA'; packetsSent: number; packetsReceived: number;
+  bytesSent: number; bytesReceived: number; lastSequence: number | null; lostPackets: number; sendErrors: number;
+}
+
+/**
+ * One real RTP media session (RFC 3550): a bound UDP socket whose actual
+ * port goes into the SDP, G.711 audio packetised in 20 ms frames,
+ * telephone-event DTMF (RFC 4733, payload 101) and RTCP sender reports
+ * on the adjacent port. Received audio is decoded to PCM16 and handed to
+ * onAudio; nothing is faked -- no socket, no SDP port.
+ */
+export class RtpSession {
+  private socket: UdpSocket | null = null;
+  private rtcp: UdpSocket | null = null;
+  private seq = Math.floor(Math.random() * 0xffff);
+  private timestamp = Math.floor(Math.random() * 0xffffffff) >>> 0;
+  private readonly ssrc = randomBytes(4).readUInt32BE(0);
+  private remote: { address: string; port: number } | null = null;
+  private codec: 'PCMU' | 'PCMA' = 'PCMU';
+  private sent = 0; private received = 0; private bytesSent = 0; private bytesReceived = 0;
+  private lastSeq: number | null = null; private lost = 0; private sendErrors = 0;
+  private rtcpTimer: NodeJS.Timeout | null = null;
+  onAudio: ((pcm: Int16Array, meta: { sequence: number; timestamp: number; ssrc: number }) => void) | null = null;
+  onDtmf: ((digit: string) => void) | null = null;
+
+  async bind(address = '0.0.0.0'): Promise<number> {
+    if (this.socket) return this.socket.address().port;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const socket = createSocket(address.includes(':') ? 'udp6' : 'udp4');
+      try {
+        await new Promise<void>((resolve, reject) => {
+          socket.once('error', reject);
+          socket.bind(0, address, () => resolve());
+        });
+        // RTP/RTCP pair: RTCP takes localPort+1 when free (best effort).
+        const rtcp = createSocket(address.includes(':') ? 'udp6' : 'udp4');
+        rtcp.on('error', () => undefined);
+        rtcp.bind(socket.address().port + 1, address, () => undefined);
+        this.socket = socket; this.rtcp = rtcp;
+        socket.on('message', (data, rinfo) => this.onPacket(data, rinfo.address, rinfo.port));
+        socket.on('error', () => undefined);
+        return socket.address().port;
+      } catch { socket.close(); }
+    }
+    throw new Error('RTP UDP bind failed');
+  }
+  get localPort(): number { return this.socket?.address().port ?? 0; }
+  /** Point the session at the SDP answer's media endpoint; codec from its first G.711 payload. */
+  connect(remoteAddress: string, remotePort: number, codecs: string[] = ['0']): void {
+    this.remote = { address: remoteAddress, port: remotePort };
+    this.codec = codecs.includes('0') || !codecs.includes('8') ? 'PCMU' : 'PCMA';
+    if (!this.rtcpTimer) {
+      this.rtcpTimer = setInterval(() => this.sendRtcpReport(), 5000);
+      this.rtcpTimer.unref?.();
+    }
+  }
+  private packet(payloadType: number, payload: Buffer, marker = false): Buffer {
+    const head = Buffer.alloc(12);
+    head[0] = 0x80; head[1] = (marker ? 0x80 : 0) | payloadType;
+    head.writeUInt16BE(this.seq & 0xffff, 2);
+    head.writeUInt32BE(this.timestamp >>> 0, 4);
+    head.writeUInt32BE(this.ssrc, 8);
+    this.seq = (this.seq + 1) & 0xffff;
+    return Buffer.concat([head, payload]);
+  }
+  /** Send PCM16 8 kHz audio as 20 ms G.711 RTP frames to the connected peer. */
+  sendAudio(pcm: Int16Array): number {
+    if (!this.socket || !this.remote) return 0;
+    let frames = 0;
+    for (let off = 0; off < pcm.length; off += 160) {
+      const chunk = pcm.subarray(off, Math.min(off + 160, pcm.length));
+      const padded = chunk.length === 160 ? chunk : (() => { const b = new Int16Array(160); b.set(chunk); return b; })();
+      const payload = this.codec === 'PCMU' ? encodeMuLaw(padded) : encodeALaw(padded);
+      const pkt = this.packet(this.codec === 'PCMU' ? 0 : 8, payload, frames === 0);
+      this.timestamp = (this.timestamp + 160) >>> 0;
+      this.socket.send(pkt, this.remote.port, this.remote.address, (e) => { if (e) this.sendErrors++; });
+      this.sent++; this.bytesSent += pkt.length; frames++;
+    }
+    return frames;
+  }
+  /** RFC 4733 telephone-event DTMF (payload 101), three end packets. */
+  sendDtmf(digit: string): boolean {
+    if (!this.socket || !this.remote) return false;
+    const code = '0123456789*#ABCD'.indexOf(digit.toUpperCase());
+    if (code < 0) return false;
+    for (let i = 0; i < 3; i++) {
+      const payload = Buffer.from([code, 0x8a, 0x03, 0x20]); // end bit, volume 10, duration 800
+      const pkt = this.packet(101, payload, i === 0);
+      this.socket.send(pkt, this.remote.port, this.remote.address, (e) => { if (e) this.sendErrors++; });
+      this.sent++; this.bytesSent += pkt.length;
+    }
+    this.timestamp = (this.timestamp + 800) >>> 0;
+    return true;
+  }
+  private sendRtcpReport(): void {
+    if (!this.rtcp || !this.remote) return;
+    const pkt = Buffer.alloc(28);
+    pkt[0] = 0x80; pkt[1] = 200; pkt.writeUInt16BE(6, 2); pkt.writeUInt32BE(this.ssrc, 4);
+    const now = Date.now() / 1000 + 2208988800;
+    pkt.writeUInt32BE(Math.floor(now) >>> 0, 8);
+    pkt.writeUInt32BE(Math.floor((now % 1) * 0x100000000) >>> 0, 12);
+    pkt.writeUInt32BE(this.timestamp >>> 0, 16);
+    pkt.writeUInt32BE(this.sent >>> 0, 20);
+    pkt.writeUInt32BE(this.bytesSent >>> 0, 24);
+    this.rtcp.send(pkt, this.remote.port + 1, this.remote.address);
+  }
+  private onPacket(data: Buffer, address: string, port: number): void {
+    if (data.length < 12 || (data[0]! >> 6) !== 2) return;
+    // Symmetric RTP: learn the peer endpoint from its first packet.
+    if (!this.remote) this.connect(address, port);
+    const pt = data[1]! & 0x7f;
+    const seq = data.readUInt16BE(2);
+    if (this.lastSeq !== null) {
+      const gap = (seq - this.lastSeq - 1 + 0x10000) % 0x10000;
+      if (gap < 0x8000) this.lost += gap;
+    }
+    this.lastSeq = seq;
+    this.received++; this.bytesReceived += data.length;
+    const payload = data.subarray(12);
+    if (pt === 101 && payload.length >= 1) {
+      if ((payload[1]! & 0x80) !== 0) this.onDtmf?.('0123456789*#ABCD'[payload[0]!] ?? '');
+      return;
+    }
+    const pcm = pt === 8 ? decodeALaw(payload) : decodeMuLaw(payload);
+    this.onAudio?.(pcm, { sequence: seq, timestamp: data.readUInt32BE(4), ssrc: data.readUInt32BE(8) });
+  }
+  stats(): RtpStats {
+    return {
+      localPort: this.localPort, remoteAddress: this.remote?.address ?? null,
+      remotePort: this.remote?.port ?? null, codec: this.codec,
+      packetsSent: this.sent, packetsReceived: this.received,
+      bytesSent: this.bytesSent, bytesReceived: this.bytesReceived,
+      lastSequence: this.lastSeq, lostPackets: this.lost, sendErrors: this.sendErrors,
+    };
+  }
+  close(): void {
+    if (this.rtcpTimer) clearInterval(this.rtcpTimer);
+    this.rtcpTimer = null;
+    this.socket?.close(); this.rtcp?.close();
+    this.socket = null; this.rtcp = null; this.remote = null;
+  }
 }
 
 /**
@@ -267,6 +472,7 @@ export class SipClient {
   private localPort = 0;
   private pinnedAddress = '';
   readonly dialogs = new Map<string, SipDialog>();
+  private readonly rtpSessions = new Map<string, RtpSession>();
 
   constructor(private readonly account: SipAccount) {}
 
@@ -474,11 +680,17 @@ export class SipClient {
   async invite(destination: string, opts: {
     callerId?: string; timeoutMs?: number;
     onProvisional?: (dialog: SipDialog) => void;
+    onAudio?: (pcm: Int16Array) => void;
+    onDtmf?: (digit: string) => void;
   } = {}): Promise<SipDialog> {
     const remoteUri = sipUri(destination, this.account.domain);
     const localTag = randomBytes(6).toString('hex');
     const callId = `${randomBytes(12).toString('hex')}@${this.account.domain}`;
-    const rtpPort = 10000 + Math.floor(Math.random() * 20000) * 2;
+    const rtp = new RtpSession();
+    const rtpPort = await rtp.bind();
+    if (opts.onAudio) rtp.onAudio = (pcm) => opts.onAudio!(pcm);
+    if (opts.onDtmf) rtp.onDtmf = opts.onDtmf;
+    this.rtpSessions.set(callId, rtp);
     const headers = this.identityHeaders(remoteUri, localTag);
     if (opts.callerId) headers['P-Asserted-Identity'] = `<${sipUri(opts.callerId, this.account.domain)}>`;
     const cseq = ++this.cseq;
@@ -511,13 +723,26 @@ export class SipClient {
     };
     if (dialog.routeSet.length) ackHeaders.Route = dialog.routeSet.join(', ');
     this.sendRaw(buildSipRequest('ACK', remoteUri, ackHeaders));
-    if (dialog.status >= 200 && dialog.status < 300) this.dialogs.set(callId, dialog);
+    if (dialog.status >= 200 && dialog.status < 300) {
+      if (dialog.media.address && dialog.media.audioPort) rtp.connect(dialog.media.address, dialog.media.audioPort, dialog.media.codecs);
+      dialog.rtp = rtp.stats();
+      this.dialogs.set(callId, dialog);
+    } else { rtp.close(); this.rtpSessions.delete(callId); }
     return dialog;
   }
 
   /** The live dialog for a call id, when the INVITE was answered. */
   dialog(callId: string): SipDialog | undefined {
-    return this.dialogs.get(callId);
+    const d = this.dialogs.get(callId);
+    if (d) d.rtp = this.rtpSessions.get(callId)?.stats() ?? d.rtp;
+    return d;
+  }
+  /** Send PCM16 8 kHz audio into an answered call's RTP session. */
+  sendCallAudio(callId: string, pcm: Int16Array): number {
+    return this.rtpSessions.get(callId)?.sendAudio(pcm) ?? 0;
+  }
+  sendCallDtmf(callId: string, digit: string): boolean {
+    return this.rtpSessions.get(callId)?.sendDtmf(digit) ?? false;
   }
 
   /** BYE an established dialog (or CANCEL semantics for a ringing one). */
@@ -537,6 +762,8 @@ export class SipClient {
       return { status: res.status ?? 0 };
     } finally {
       this.dialogs.delete(callId);
+      this.rtpSessions.get(callId)?.close();
+      this.rtpSessions.delete(callId);
     }
   }
 
@@ -563,6 +790,8 @@ export interface SipListenerHandlers {
   onInvite: (call: InboundSipCall) => Promise<void> | void;
   onBye: (call: InboundSipCall) => Promise<void> | void;
   onCancel?: (call: InboundSipCall) => Promise<void> | void;
+  onAudio?: (call: InboundSipCall, pcm: Int16Array) => void;
+  onDtmf?: (call: InboundSipCall, digit: string) => void;
 }
 
 /**
@@ -575,6 +804,7 @@ export class SipListener {
   private udp: UdpSocket | null = null;
   private tcp: TcpServer | null = null;
   private readonly dialogs = new Map<string, InboundSipCall & { localTag: string }>();
+  private readonly rtpSessions = new Map<string, RtpSession>();
 
   constructor(
     private readonly opts: { port: number; domain: string; extension: string },
@@ -632,7 +862,11 @@ export class SipListener {
       this.tcp = null;
     });
     this.dialogs.clear();
+    for (const rtp of this.rtpSessions.values()) rtp.close();
+    this.rtpSessions.clear();
   }
+  sendCallAudio(callId: string, pcm: Int16Array): number { return this.rtpSessions.get(callId)?.sendAudio(pcm) ?? 0; }
+  rtpStats(callId: string): RtpStats | null { return this.rtpSessions.get(callId)?.stats() ?? null; }
 
   private async handle(raw: string, reply: (raw: string) => void): Promise<void> {
     const req = parseSipMessage(raw);
@@ -658,7 +892,13 @@ export class SipListener {
           ? header(req, 'to') : `${header(req, 'to')};tag=${localTag}`;
         reply(buildSipResponse(req, 180, 'Ringing', { To: to }));
         await this.handlers.onInvite(call);
-        const rtpPort = 10000 + Math.floor(Math.random() * 20000) * 2;
+        const rtp = new RtpSession();
+        const rtpPort = await rtp.bind();
+        const remoteMedia = parseSdpMedia(req.body);
+        if (remoteMedia.address && remoteMedia.audioPort) rtp.connect(remoteMedia.address, remoteMedia.audioPort, remoteMedia.codecs);
+        if (this.handlers.onAudio) rtp.onAudio = (pcm) => this.handlers.onAudio!(call, pcm);
+        if (this.handlers.onDtmf) rtp.onDtmf = (digit) => this.handlers.onDtmf!(call, digit);
+        this.rtpSessions.set(callId, rtp);
         reply(buildSipResponse(req, 200, 'OK', {
           To: to,
           Contact: `<sip:${this.opts.extension}@${this.opts.domain}:${this.opts.port}>`,
@@ -672,6 +912,7 @@ export class SipListener {
         reply(buildSipResponse(req, 200, 'OK'));
         const known = this.dialogs.get(callId);
         this.dialogs.delete(callId);
+        this.rtpSessions.get(callId)?.close(); this.rtpSessions.delete(callId);
         await this.handlers.onBye(known ?? call);
         return;
       }
@@ -679,6 +920,7 @@ export class SipListener {
         reply(buildSipResponse(req, 200, 'OK'));
         const known = this.dialogs.get(callId);
         this.dialogs.delete(callId);
+        this.rtpSessions.get(callId)?.close(); this.rtpSessions.delete(callId);
         await this.handlers.onCancel?.(known ?? call);
         return;
       }
