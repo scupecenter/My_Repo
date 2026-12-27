@@ -48,14 +48,19 @@ END $$;
 -- Packages 13/38/43: widen the AI feature lists for speech + live_translation
 -- (OFF by default everywhere) and accept the plain speech/local-fallback
 -- provider fields in ai_cfg defaults and admin_set_ai_config validation.
-ALTER TABLE public.ai_calls DROP CONSTRAINT IF EXISTS ai_calls_feature_check;
-ALTER TABLE public.ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN (
-  'draft_text','summarize','nl_search','data_quality','doc_reading','doc_pdf','ask','ask_memory',
-  'semantic_index','visual_inspection','report_summary','report_anomaly','report_variance',
-  'report_nl_query','speech','live_translation'));
+DO $$ BEGIN
+  IF to_regclass('public.ai_calls') IS NOT NULL THEN
+    EXECUTE 'ALTER TABLE public.ai_calls DROP CONSTRAINT IF EXISTS ai_calls_feature_check';
+    EXECUTE 'ALTER TABLE public.ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN ('
+      || '''draft_text'',''summarize'',''nl_search'',''data_quality'',''doc_reading'',''doc_pdf'',''ask'',''ask_memory'','
+      || '''semantic_index'',''visual_inspection'',''report_summary'',''report_anomaly'',''report_variance'','
+      || '''report_nl_query'',''speech'',''live_translation''))';
+  END IF;
+END $$;
 DO $$
 DECLARE def text; patched text; fn text;
 BEGIN
+  IF to_regprocedure('public.ai_cfg()') IS NULL THEN RETURN; END IF;
   FOREACH fn IN ARRAY ARRAY['public.ai_cfg()','public.admin_set_ai_config(jsonb, text, integer)',
                             'public.ai_call_begin(text, text, text, integer, text)'] LOOP
     def := pg_get_functiondef(fn::regprocedure);
