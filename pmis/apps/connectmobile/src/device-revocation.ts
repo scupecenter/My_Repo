@@ -4,7 +4,7 @@
  * the sealed briefcase and queue, drops the device key reference, and reports the wipe so the
  * revocation shows in the server log. Nothing plaintext is read during the wipe.
  */
-export interface WipeBackend {
+interface WipeBackend {
   keys(prefix: string): Promise<string[]>;
   remove(key: string): Promise<void>;
 }
