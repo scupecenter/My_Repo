@@ -6,7 +6,7 @@
  * modes, pinned provider hosts, Test Connection probe, required and
  * sealed-secret fields, scopes, webhook events and config defaults.
  * The two former parallel lists (activation templates and connector
- * templates) and the #4319 acceptance registry are derived from this
+ * templates) are derived from this
  * catalog; no second list may be added. Each of the 60 packages adopts
  * its entries here and proves its native features in its own carrier;
  * an entry whose package has not landed yet is status 'package' and is
@@ -14,7 +14,7 @@
  *
  * Activation contract for every entry: Settings screen only (Arabic /
  * English), OFF by default, secret sealed in the vault and never shown,
- * zero environment/server-file/installer input, Draft -> Test with
+ * zero environment or server-file input, Draft -> Test with
  * configuration fingerprint -> Enable, disable and full delete from the
  * same screen, pinned-https outbound, retry/backoff/dead-letter through
  * automation_event_outbox with a delivery log.
@@ -2875,67 +2875,3 @@ export function pinnedHostError(entry: CatalogEntry | null, baseUrl: unknown): s
     : `The base URL host must be one of the pinned ${entry.display_name} hosts (${entry.allowed_hosts.join(', ')}).`;
 }
 
-/* ---- Acceptance verdict (folded from #4319 connector-acceptance) ---- */
-
-export type AcceptancePhase = 'cold_start' | 'live_test' | 'round_trip' | 'diff_review' | 'heartbeat' | 'restore_drill';
-export const ACCEPTANCE_PHASES: readonly AcceptancePhase[] = [
-  'cold_start', 'live_test', 'round_trip', 'diff_review', 'heartbeat', 'restore_drill',
-];
-export const EVIDENCE_MAX_AGE_DAYS = 30;
-
-export interface AcceptanceEvidence {
-  connector: string; phase: AcceptancePhase; ok: boolean; at: string;
-  detail: string; recordedBy: string;
-}
-export interface ConnectorVerdict { key: string; accepted: boolean; blockers: string[] }
-export interface AcceptanceVerdict {
-  accepted: boolean; connectors: ConnectorVerdict[]; unknownConnectors: string[];
-}
-
-/**
- * Fail-closed acceptance over the one catalog (#4319): a connector is
- * accepted only when cold_start, live_test, round_trip, diff_review,
- * heartbeat and restore_drill evidence all passed, in order, fresh, with
- * a named recorder and a concrete detail. Missing, failed, future,
- * out-of-order, stale, secret-bearing, generic or unknown-connector
- * evidence blocks acceptance and names the blocker.
- */
-export function evaluateAcceptance(
-  evidence: readonly AcceptanceEvidence[],
-  now: Date = new Date(),
-  registry: readonly CatalogEntry[] = CONNECTOR_CATALOG,
-): AcceptanceVerdict {
-  const known = new Set(registry.map((c) => c.id));
-  const unknownConnectors = [...new Set(
-    evidence.map((e) => e.connector).filter((k) => !known.has(k)))].sort();
-  const maxAgeMs = EVIDENCE_MAX_AGE_DAYS * 24 * 3600_000;
-  const connectors = registry.map((connector) => {
-    const blockers: string[] = [];
-    let previousAt = -Infinity;
-    for (const phase of ACCEPTANCE_PHASES) {
-      const rows = evidence
-        .filter((e) => e.connector === connector.id && e.phase === phase)
-        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-      const latest = rows[rows.length - 1];
-      if (!latest) { blockers.push(`${phase}:missing`); continue; }
-      const at = Date.parse(latest.at);
-      if (!Number.isFinite(at)) { blockers.push(`${phase}:invalid_timestamp`); continue; }
-      if (!latest.ok) { blockers.push(`${phase}:failed`); continue; }
-      if (!latest.detail?.trim() || latest.detail.trim().length < 20
-        || !latest.recordedBy?.trim()) { blockers.push(`${phase}:incomplete_evidence`); continue; }
-      if (/(sk-[A-Za-z0-9]{16,}|-----BEGIN|password\s*[:=]\s*\S+|api[_-]?key\s*[:=]\s*\S+)/i.test(latest.detail)
-        || /POST\s+\/sync\b|generic sync|fake webhook|mock response/i.test(latest.detail)) {
-        blockers.push(`${phase}:invalid_evidence`); continue;
-      }
-      if (at > now.getTime() + 5 * 60_000) { blockers.push(`${phase}:future`); continue; }
-      if (now.getTime() - at > maxAgeMs) { blockers.push(`${phase}:stale`); continue; }
-      if (at < previousAt) { blockers.push(`${phase}:out_of_order`); continue; }
-      previousAt = at;
-    }
-    return { key: connector.id, accepted: blockers.length === 0, blockers };
-  });
-  return {
-    accepted: registry.length > 0 && unknownConnectors.length === 0 && connectors.every((c) => c.accepted),
-    connectors, unknownConnectors,
-  };
-}

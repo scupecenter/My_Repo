@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, evaluateAcceptance, pinnedHostError,
+  CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, catalogTab, pinnedHostError,
 } from '../src/integrations/framework/catalog';
 import { CONNECTOR_TEMPLATES as ACTIVATION_TEMPLATES } from '../src/integrations/framework/activation';
 import { CONNECTOR_TEMPLATES as LEGACY_TEMPLATES } from '../src/integrations/framework/connector-templates';
@@ -10,7 +10,7 @@ import {
   configFingerprint, evaluateTestGate, stripVolatileConfig,
 } from '../src/integrations/framework/fingerprint';
 import {
-  deliveryDecision, deliveryLogEntry, dispatchEventCode, outboxEvent, redactDeliverySubject, retryDelayMinutes,
+  dispatchEventCode, outboxEvent, redactDeliverySubject, retryPolicyOf,
 } from '../src/integrations/framework/delivery';
 import {
   applyInboundRows, collectInboundPages, mapInboundRow,
@@ -36,6 +36,10 @@ describe('one catalog, nine tabs, five sections (package 1)', () => {
       expect(t.label_ar.length).toBeGreaterThan(2);
     }
     expect(CONNECTOR_TABS.map((t) => t.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    for (const tb of CONNECTOR_TABS) {
+      expect(catalogTab(tb.id).every((e) => e.tab === tb.id)).toBe(true);
+      expect(catalogTab(tb.id).length).toBeGreaterThan(0);
+    }
   });
 
   it('every entry sits in one tab, defaults OFF, carries ar/en names', () => {
@@ -64,21 +68,6 @@ describe('one catalog, nine tabs, five sections (package 1)', () => {
     expect(templatesSrc).not.toContain("key: 'teams'");
   });
 
-  it('acceptance verdict is fail-closed over catalog entries (#4319 fold)', () => {
-    const now = new Date('2026-12-27T00:00:00Z');
-    expect(evaluateAcceptance([], now).accepted).toBe(false);
-    const one = CONNECTOR_CATALOG[0]!;
-    const ev = (['cold_start', 'live_test', 'round_trip', 'diff_review', 'heartbeat', 'restore_drill'] as const).map((phase, i) => ({
-      connector: one.id, phase, ok: true,
-      at: new Date(now.getTime() - (6 - i) * 3600_000).toISOString(),
-      detail: 'proved with recorded evidence', recordedBy: 'test',
-    }));
-    const v = evaluateAcceptance(ev, now, [one]);
-    expect(v.accepted).toBe(true);
-    expect(evaluateAcceptance([...ev, { ...ev[0]!, connector: 'nope' }], now, [one]).accepted).toBe(false);
-    expect(evaluateAcceptance(ev, now, []).accepted).toBe(false);
-    expect(evaluateAcceptance(ev.map((e) => ({ ...e, at: '2027-01-01T00:00:00Z' })), now, [one]).accepted).toBe(false);
-  });
 });
 
 describe('test fingerprint gate', () => {
@@ -115,20 +104,13 @@ describe('test fingerprint gate', () => {
   });
 });
 
-describe('retry, dead-letter, outbox, delivery log primitives', () => {
-  it('backoff is bounded and honours the configured ladder', () => {
-    const policy = { max_attempts: 4, backoff_minutes: [1, 5, 30] };
-    expect(retryDelayMinutes(policy, 1)).toBe(1);
-    expect(retryDelayMinutes(policy, 3)).toBe(30);
-    expect(retryDelayMinutes(policy, 9)).toBe(30);
-  });
-  it('decision: retry until max attempts, then dead-letter; 4xx (not 429) dead at once', () => {
-    const policy = { max_attempts: 3, backoff_minutes: [1, 5] };
-    expect(deliveryDecision(policy, 1, 503).action).toBe('retry');
-    expect(deliveryDecision(policy, 3, 503).action).toBe('dead_letter');
-    expect(deliveryDecision(policy, 1, 400).action).toBe('dead_letter');
-    expect(deliveryDecision(policy, 1, 429).action).toBe('retry');
-    expect(deliveryDecision(policy, 1, 200).action).toBe('delivered');
+describe('retry policy, outbox primitives', () => {
+  it('retry policy from Settings is bounded and honours the configured ladder', () => {
+    expect(retryPolicyOf({ retry: { max_attempts: 4, backoff_minutes: [1, 5, 30] } }))
+      .toEqual({ max_attempts: 4, backoff_minutes: [1, 5, 30] });
+    expect(retryPolicyOf({ retry: { max_attempts: 99, backoff_minutes: [0, -1] } }))
+      .toEqual({ max_attempts: 20, backoff_minutes: [1, 5, 15, 60] });
+    expect(retryPolicyOf(null)).toEqual({ max_attempts: 5, backoff_minutes: [1, 5, 15, 60] });
   });
   it('outbox event targets automation_event_outbox only, with dedupe key', () => {
     const e = outboxEvent('zoom', 'meeting.created', { id: 'm1', connection_key: 'evil' }, 'zoom:m1:created');
@@ -139,8 +121,8 @@ describe('retry, dead-letter, outbox, delivery log primitives', () => {
     expect(e.dedupe_key).toBe('zoom:m1:created');
     expect(e.subject_key).toContain('zoom');
     expect(e.subject.connection_key).toBe('zoom');
-    expect(deliveryLogEntry('zoom', 'x', deliveryDecision({ max_attempts: 1, backoff_minutes: [1] }, 1, 200),
-      { action: 'evil' }).detail.action).toBe('delivered');
+    expect(e.subject.secret).toBeUndefined();
+    expect(outboxEvent('zoom', 'x', { secret: 's' }, 'd').subject.secret).toBe('[redacted]');
   });
 });
 

@@ -19,7 +19,7 @@ import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
-import { CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, pinnedHostError } from './catalog';
+import { CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, catalogTab, pinnedHostError } from './catalog';
 import { configFingerprint, evaluateTestGate } from './fingerprint';
 import { outboxEvent, redactDeliverySubject, retryPolicyOf } from './delivery';
 import { applyInboundRows, inboundGetPath, type InboundConflictPolicy } from './inbound';
@@ -418,7 +418,7 @@ export class IntegrationFrameworkService {
     const data = await this.list();
     const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
     const tabs = CONNECTOR_TABS.map((t) => {
-      const entries = CONNECTOR_CATALOG.filter((e) => e.tab === t.id);
+      const entries = catalogTab(t.id);
       const keys = new Set(entries.map((e) => e.ext_kind ?? e.key));
       const mine = items.filter((c) => keys.has(String(c.key)));
       return { id: t.id, key: t.key, label_en: t.label_en, label_ar: t.label_ar,

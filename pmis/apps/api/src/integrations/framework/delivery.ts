@@ -1,10 +1,11 @@
 /**
  * Delivery reliability primitives (package 1): ONE retry / backoff /
- * dead-letter policy, ONE outbox (automation_event_outbox) and ONE
- * delivery-log shape for every connector. Each connector package adopts
- * these instead of building a parallel queue, table or retry loop.
- * Pure functions: the database door intfw_delivery_enqueue (999995) is
- * the only writer, and it writes automation_event_outbox + intfw_events.
+ * dead-letter policy and ONE outbox (automation_event_outbox) for every
+ * connector. Each connector package adopts these instead of building a
+ * parallel queue, table or retry loop. Pure functions: the database
+ * door intfw_delivery_enqueue (999995) is the only writer, and it writes
+ * automation_event_outbox + the intfw_events delivery log; the outbox
+ * drain applies the retry policy carried on each row (999995).
  */
 
 export interface RetryPolicy {
@@ -27,15 +28,6 @@ export function retryPolicyOf(config: Record<string, unknown> | null | undefined
       .map((n) => Math.min(1440, Math.max(1, Math.trunc(n)))).slice(0, 10)
     : [];
   return { max_attempts: max, backoff_minutes: ladder.length ? ladder : [...DEFAULT_RETRY_POLICY.backoff_minutes] };
-}
-
-/** Delay before the next attempt (attempt is 1-based, the attempt that just failed). */
-export function retryDelayMinutes(policy: RetryPolicy, attempt: number): number {
-  const safePolicy = retryPolicyOf({ retry: policy });
-  const ladder = safePolicy.backoff_minutes;
-  const safeAttempt = Number.isFinite(attempt) ? Math.max(1, Math.trunc(attempt)) : 1;
-  const idx = Math.min(safeAttempt - 1, ladder.length - 1);
-  return ladder[idx]!;
 }
 
 /** Secret redaction for delivery subjects: any key naming a secret,
@@ -65,43 +57,6 @@ export function dispatchEventCode(event: string): string {
   return (code.length >= 2 ? code : 'connector_event').slice(0, 61).replace(/_+$/g, '') || 'connector_event';
 }
 
-export type DeliveryAction = 'delivered' | 'retry' | 'dead_letter';
-
-export interface DeliveryDecision {
-  action: DeliveryAction;
-  /** Minutes to wait before the next attempt; 0 unless action is retry. */
-  delay_minutes: number;
-  detail: string;
-}
-
-/**
- * Classify one delivery attempt. 2xx delivered; 429 and 5xx and network
- * failures (http null) retry with backoff until max_attempts, then
- * dead-letter; other 4xx are permanent and dead-letter at once so a bad
- * request never loops. Dead-letter rows stay visible and replayable.
- */
-export function deliveryDecision(
-  policy: RetryPolicy, attempt: number, http: number | null,
-): DeliveryDecision {
-  if (http !== null && http >= 200 && http < 300) {
-    return { action: 'delivered', delay_minutes: 0, detail: `Delivered (HTTP ${http}).` };
-  }
-  const safePolicy = retryPolicyOf({ retry: policy });
-  const safeAttempt = Number.isFinite(attempt) ? Math.max(1, Math.trunc(attempt)) : 1;
-  const retryable = http === null || http === 429 || http >= 500;
-  if (!retryable) {
-    return { action: 'dead_letter', delay_minutes: 0,
-      detail: `Permanent provider refusal (HTTP ${http}); moved to dead-letter for review and replay.` };
-  }
-  if (safeAttempt >= safePolicy.max_attempts) {
-    return { action: 'dead_letter', delay_minutes: 0,
-      detail: `Failed ${safeAttempt} attempt(s); moved to dead-letter for review and replay.` };
-  }
-  const delay = retryDelayMinutes(safePolicy, safeAttempt);
-  return { action: 'retry', delay_minutes: delay,
-    detail: `Attempt ${safeAttempt} failed${http ? ` (HTTP ${http})` : ''}; retrying in ${delay} minute(s).` };
-}
-
 export interface OutboxEvent {
   /** The one outbox table; never a parallel connector queue. */
   table: 'automation_event_outbox';
@@ -129,23 +84,3 @@ export function outboxEvent(
   };
 }
 
-export interface DeliveryLogEntry {
-  connection_key: string;
-  event_type: string;
-  status: 'ok' | 'failed' | 'recorded';
-  detail: Record<string, unknown>;
-}
-
-/** The one delivery-log shape (intfw_events rows; never secret material). */
-export function deliveryLogEntry(
-  connectionKey: string, eventType: string,
-  decision: DeliveryDecision, extra: Record<string, unknown> = {},
-): DeliveryLogEntry {
-  return {
-    connection_key: connectionKey,
-    event_type: eventType,
-    status: decision.action === 'delivered' ? 'ok' : 'failed',
-    detail: { ...(redactDeliverySubject(extra) as Record<string, unknown>), action: decision.action, delay_minutes: decision.delay_minutes,
-      detail: decision.detail },
-  };
-}

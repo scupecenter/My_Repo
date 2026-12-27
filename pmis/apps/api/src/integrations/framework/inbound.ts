@@ -202,7 +202,7 @@ export interface InboundPage<T> {
 
 /**
  * Follow provider pagination to exhaustion: cursor, next-link, offset or
- * page-number styles all reduce to "fetch(token) -> {items, next}". No
+ * page-number styles all reduce to "page(token) -> {items, next}". No
  * total cap and no page cap: the provider's own next token is the only
  * stop, an empty page stops, and a repeated token fails closed (a
  * provider bug must not loop the sync forever).
