@@ -9,7 +9,8 @@ export interface TrustStatus {
   key_provider: { imposed: boolean; by_purpose: Record<string, { provider: string; key_id?: string; endpoint?: string; key_version?: number }> };
   verifiable_credential: { external_consumer_enabled: boolean; issuer_did: string; status_path: string };
   oauth_service: { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number };
-  activation_secrets?: { key_provider: boolean; verifiable_credential: boolean; excel_signing?: boolean; vendor_keys?: boolean };
+  activation_secrets?: { key_provider: boolean; verifiable_credential: boolean; excel_signing?: boolean; vendor_keys?: boolean; seal_vault?: boolean; legacy_secrets?: number };
+  seal_vault?: { configured: boolean; unlocked: boolean; fingerprint: string | null; legacy_secrets: number; file_key_source: string };
 }
 
 export const useTrustStatus = () =>
@@ -35,3 +36,6 @@ export const useIssueVc = () => useTrustMutation<{ family: string; ref: string; 
 export const useTestVc = () => useTrustMutation<{ issuer_did?: string; vc_signing_key_pem?: string }>('/trust/vc/test');
 export const useRevokeOAuthClient = () => useTrustMutation<{ client_id: string; reason: string }>('/trust/oauth/clients/revoke');
 export const useTestOAuth = () => useTrustMutation<{ token_ttl_seconds?: number; default_quota_per_minute?: number }>('/trust/oauth/test');
+export const useSetupSealVault = () => useTrustMutation<{ passphrase: string; reason: string }>('/trust/seal/setup');
+export const useUnlockSealVault = () => useTrustMutation<{ passphrase: string }>('/trust/seal/unlock');
+export const useLockSealVault = () => useTrustMutation<Record<string, never>>('/trust/seal/lock');

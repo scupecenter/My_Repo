@@ -37,6 +37,15 @@ export class TrustConditionalController {
   @Public() @Post('oauth/token') @HttpCode(200)
   token(@Body() body: unknown) { return this.svc.oauthToken(body); }
 
+  @Post('seal/setup') @HttpCode(200)
+  setupSeal(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.setupSealVault(auth, body); }
+
+  @Post('seal/unlock') @HttpCode(200)
+  unlockSeal(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.unlockSealVault(auth, body); }
+
+  @Post('seal/lock') @HttpCode(200)
+  lockSeal(@Auth() auth: AuthContext) { return this.svc.lockSealVault(auth); }
+
   @Post('secrets/wipe') @HttpCode(200)
   wipeSecret(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.wipeSecret(auth, body); }
 

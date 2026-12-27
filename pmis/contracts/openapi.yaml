@@ -74422,6 +74422,21 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/seal/setup:
+    post:
+      operationId: trustSealSetup
+      summary: Create the screen-passphrase seal vault and migrate legacy trust secrets
+      responses: { '200': { description: Vault created } }
+  /trust/seal/unlock:
+    post:
+      operationId: trustSealUnlock
+      summary: Unlock the seal vault (key held in memory only)
+      responses: { '200': { description: Unlocked } }
+  /trust/seal/lock:
+    post:
+      operationId: trustSealLock
+      summary: Lock the seal vault
+      responses: { '200': { description: Locked } }
   /trust/secrets/wipe:
     post:
       tags: [settings]

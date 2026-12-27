@@ -42,7 +42,10 @@ const schema = z.object({
   S3_REGION: z.string().default('us-east-1'),
   STORAGE_DIR: z.string().optional(),
   // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
-  FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),
+  // Optional since package 39: no env key is required to boot. Existing installs may keep
+  // FILE_ENC_KEY for files already wrapped under it (compatibility); new installs unlock the
+  // screen-entered trust seal vault, whose key then serves as the file master key (vault1).
+  FILE_ENC_KEY: z.string().optional(),
   FILE_ENC_KEY_ID: z.string().optional(),
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
@@ -160,7 +163,7 @@ export interface AppConfig {
   mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
-  /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
+  /** Master keys of stored files: legacy FILE_ENC_KEY when present, else the unlocked screen seal vault (vault1). */
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
@@ -233,6 +236,12 @@ function storageFrom(v: z.infer<typeof schema>): StorageConfig {
 }
 
 function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
+  if (!v.FILE_ENC_KEY || v.FILE_ENC_KEY.trim() === '') {
+    // No env master key: empty until the trust seal vault is unlocked from
+    // Settings (its key is then installed as vault1). File encryption fails
+    // closed in storage until one of the two exists; nothing is weakened.
+    return { activeId: '', keys: new Map() };
+  }
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {

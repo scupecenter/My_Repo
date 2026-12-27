@@ -7,10 +7,14 @@
  * no redirects), secrets travel in headers only, and any failure is
  * fail-closed through KeyProviderUnavailable — never a local fallback.
  * PKCS#11 activation is screen-only: the pkcs11js binding ships with the
- * system as an optional dependency (no server install step), the admin
- * enters the vendor library path (local token) or an https PKCS#11 network
+ * system (no server install step) and the admin picks a shipped library
+ * profile (softhsm/opensc/yubihsm/cloudhsm) or an https PKCS#11 network
  * HSM endpoint plus the sealed PIN/token in Settings, tests, then imposes.
- * A missing/unreachable token fails closed with a clear refusal.
+ * A typed server library path is refused. Physical remainder, stated
+ * plainly: a local token still needs its vendor PKCS#11 module and the
+ * hardware present in the shipped image/host — software cannot create
+ * either; the https network HSM route needs neither. A missing token
+ * fails closed with a clear refusal.
  */
 import { createHash, createHmac, createPublicKey, createSign, verify as cryptoVerify } from 'node:crypto';
 import { KeyProviderUnavailable, type ExternalSigner, type PinnedTransport } from './key-provider';
@@ -262,6 +266,34 @@ interface Pkcs11Module {
   CKM_SHA256_RSA_PKCS: unknown; CKF_SERIAL_SESSION: number; CKF_RW_SESSION: number;
 }
 
+
+/** Shipped PKCS#11 library profiles: the admin selects one on screen; the
+ * path is fixed by the shipped image, never typed by hand. */
+export const PKCS11_LIBRARY_PROFILES: Record<string, Record<string, string>> = {
+  softhsm: { linux: '/usr/lib/softhsm/libsofthsm2.so', darwin: '/opt/homebrew/lib/softhsm/libsofthsm2.so' },
+  opensc: { linux: '/usr/lib/opensc-pkcs11.so', darwin: '/Library/OpenSC/lib/opensc-pkcs11.so' },
+  yubihsm: { linux: '/usr/lib/pkcs11/yubihsm_pkcs11.so', darwin: '/usr/local/lib/pkcs11/yubihsm_pkcs11.dylib' },
+  cloudhsm: { linux: '/opt/cloudhsm/lib/libcloudhsm_pkcs11.so' },
+};
+export function pkcs11LibraryFor(profile: string, platform: string = process.platform): string {
+  const path = PKCS11_LIBRARY_PROFILES[profile]?.[platform];
+  if (!path) {
+    throw new KeyProviderUnavailable(
+      `PKCS#11 library profile ${profile || '(none)'} is not shipped for ${platform}; choose a shipped profile (softhsm, opensc, yubihsm, cloudhsm) or an https network HSM endpoint.`);
+  }
+  return path;
+}
+export type Pkcs11Target = { kind: 'remote'; endpoint: string } | { kind: 'local'; libraryPath: string };
+export function resolvePkcs11Target(endpoint: string, creds: Record<string, string>): Pkcs11Target {
+  const ep = (endpoint ?? '').trim();
+  if (/^https:\/\//.test(ep)) return { kind: 'remote', endpoint: ep };
+  if (ep && ep !== 'local') {
+    throw new KeyProviderUnavailable(
+      'PKCS#11 endpoint must be an https network HSM address or the word local with a shipped library profile; a typed server library path is refused.');
+  }
+  return { kind: 'local', libraryPath: pkcs11LibraryFor(creds.library_profile ?? '') };
+}
+
 async function pkcs11Call(
   creds: Record<string, string>,
   input: { keyId: string; endpoint: string },
@@ -282,7 +314,9 @@ async function pkcs11Call(
   const p11 = new mod.PKCS11();
   let session: Pkcs11Session | null = null;
   try {
-    p11.load(input.endpoint);
+    const target = resolvePkcs11Target(input.endpoint, creds);
+    if (target.kind !== 'local') throw new KeyProviderUnavailable('PKCS#11 local call needs a shipped library profile.');
+    p11.load(target.libraryPath);
     p11.initialize();
     const slots = p11.getSlots(true);
     if (!slots.length) throw new KeyProviderUnavailable('PKCS#11 token slot not found; signing stops.');
@@ -381,7 +415,8 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
           return Buffer.from(match[1]!, 'base64');
         }
         case 'pkcs11': {
-          if (/^https:\/\//.test(input.endpoint)) return pkcs11Remote(transport, creds, input, 'sign', input.message);
+          const target = resolvePkcs11Target(input.endpoint, creds);
+          if (target.kind === 'remote') return pkcs11Remote(transport, creds, input, 'sign', input.message);
           return await pkcs11Call(creds, input, 'sign', input.message) as Buffer;
         }
         default:
@@ -420,7 +455,8 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
           return data.valid === true;
         }
         case 'pkcs11': {
-          if (/^https:\/\//.test(input.endpoint)) {
+          const target = resolvePkcs11Target(input.endpoint, creds);
+          if (target.kind === 'remote') {
             return (await pkcs11Remote(transport, creds, input, 'verify', input.message, input.signature)) === true;
           }
           return await pkcs11Call(creds, input, 'verify', input.message, input.signature) as boolean;

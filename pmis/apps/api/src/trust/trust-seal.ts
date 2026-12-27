@@ -1,0 +1,82 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
+
+/**
+ * Trust seal vault (package 39): the key that seals trust activation secrets
+ * is a random 32-byte seal key wrapped under a key derived (scrypt) from a
+ * passphrase the System Admin enters on the Settings screen. No environment
+ * variable and no installer step creates or holds it; the database stores
+ * only {salt, wrapped_key, fingerprint}. Unlocking keeps the seal key in
+ * process memory only. Legacy v1 envelopes (sealed under the old platform
+ * env key) still open through the compatibility path in the service and are
+ * re-sealed as v2 on first read after unlock, so existing data never breaks.
+ * Losing the passphrase means wiping and re-entering the trust secrets —
+ * that is the physical remainder no software can remove.
+ */
+export interface SealVaultRecord {
+  version: 2;
+  salt_b64: string;
+  wrapped_key: string;
+  fingerprint: string;
+  created_at: string;
+}
+
+const AAD_WRAP = Buffer.from('trust-seal-vault-wrap-v2');
+const sealAad = (kind: string) => Buffer.from(`trust:${kind}:v2`);
+
+function kek(passphrase: string, salt: Buffer): Buffer {
+  return scryptSync(passphrase, salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+}
+function gcmSeal(key: Buffer, aad: Buffer, plain: Buffer): string {
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  c.setAAD(aad);
+  const ct = Buffer.concat([c.update(plain), c.final()]);
+  return `v2:${Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64url')}`;
+}
+function gcmOpen(key: Buffer, aad: Buffer, envelope: string): Buffer | null {
+  if (!envelope.startsWith('v2:')) return null;
+  try {
+    const raw = Buffer.from(envelope.slice(3), 'base64url');
+    if (raw.length < 12 + 16 + 1) return null;
+    const d = createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12), { authTagLength: 16 });
+    d.setAAD(aad);
+    d.setAuthTag(raw.subarray(12, 28));
+    return Buffer.concat([d.update(raw.subarray(28)), d.final()]);
+  } catch { return null; }
+}
+
+export function sealFingerprint(sealKey: Buffer): string {
+  return createHash('sha256').update('trust-seal|').update(sealKey).digest('hex').slice(0, 32);
+}
+
+export function createSealVault(passphrase: string): { record: SealVaultRecord; sealKey: Buffer } {
+  if (passphrase.length < 12) throw new Error('The seal passphrase must be at least 12 characters.');
+  const salt = randomBytes(16);
+  const sealKey = randomBytes(32);
+  return {
+    sealKey,
+    record: {
+      version: 2,
+      salt_b64: salt.toString('base64'),
+      wrapped_key: gcmSeal(kek(passphrase, salt), AAD_WRAP, sealKey),
+      fingerprint: sealFingerprint(sealKey),
+      created_at: new Date().toISOString(),
+    },
+  };
+}
+
+export function unlockSealVault(passphrase: string, record: SealVaultRecord): Buffer | null {
+  if (record?.version !== 2 || !record.salt_b64 || !record.wrapped_key) return null;
+  const sealKey = gcmOpen(kek(passphrase, Buffer.from(record.salt_b64, 'base64')), AAD_WRAP, record.wrapped_key);
+  if (!sealKey || sealKey.length !== 32) return null;
+  return sealFingerprint(sealKey) === record.fingerprint ? sealKey : null;
+}
+
+export function sealSecret(sealKey: Buffer, kind: string, plain: string): string {
+  return gcmSeal(sealKey, sealAad(kind), Buffer.from(plain, 'utf8'));
+}
+export function openSealedSecret(sealKey: Buffer, kind: string, envelope: string): string | null {
+  const plain = gcmOpen(sealKey, sealAad(kind), envelope);
+  return plain ? plain.toString('utf8') : null;
+}
+export const isVaultEnvelope = (envelope: string): boolean => envelope.startsWith('v2:');

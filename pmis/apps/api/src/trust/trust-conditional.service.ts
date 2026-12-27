@@ -16,6 +16,7 @@ import { configureExcelSigningKeys } from '../imports/excel-identity';
 import { configureVendorPublicKeys } from '../sales-readiness/signed-license';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, unlockSealVault, type SealVaultRecord } from './trust-seal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
@@ -43,9 +44,8 @@ export class TrustConditionalService implements OnModuleInit {
     const transport = { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) };
     const legacy = pinnedExternalSigner(transport as never, secret);
     const native = nativeKeySigner(transport as never, secret);
-    const route = (provider: string, endpoint: string) =>
-      (NATIVE_KEY_PROVIDERS as string[]).includes(provider)
-        && !(provider === 'pkcs11' && /^https:\/\//.test(endpoint)) ? native : legacy;
+    const route = (provider: string, _endpoint: string) =>
+      (NATIVE_KEY_PROVIDERS as string[]).includes(provider) ? native : legacy;
     return {
       sign: (input) => route(input.provider, input.endpoint).sign(input),
       verify: (input) => route(input.provider, input.endpoint).verify!(input),
@@ -159,6 +159,7 @@ export class TrustConditionalService implements OnModuleInit {
       verifiable_credential: normalizeVcSettings(await this.setting('trust.verifiable_credential')),
       oauth_service: normalizeSvcSettings(await this.setting('trust.oauth_service')),
       activation_secrets: await this.secretStatus(),
+      seal_vault: await this.sealStatus(),
     };
   }
 
@@ -175,7 +176,13 @@ export class TrustConditionalService implements OnModuleInit {
     return rows[0]?.j ?? { key_provider: false, verifiable_credential: false, excel_signing: false, vendor_keys: false };
   }
   private async saveSecret(kind: 'key_provider' | 'verifiable_credential' | 'excel_signing' | 'vendor_keys', plain: string | null, clear: boolean) {
-    const enc = plain ? encryptSecret(this.encKey(), `trust:${kind}`, Buffer.from(plain, 'utf8')) : null;
+    let enc: string | null = null;
+    if (plain) {
+      if (this.unlockedSealKey) enc = sealSecret(this.unlockedSealKey, kind, plain);
+      else if (await this.sealVaultRecord()) {
+        throw problems.badRequest('The seal vault is locked; unlock it in Settings before saving trust secrets.');
+      } else enc = encryptSecret(this.encKey(), `trust:${kind}`, Buffer.from(plain, 'utf8')); // legacy compat until vault setup
+    }
     await this.db.queryRows(Prisma.sql`SELECT trust_secret_save(${kind}::text, ${enc}::text, ${clear}::boolean) AS j`);
   }
   private async readSecret(kind: 'key_provider' | 'verifiable_credential' | 'excel_signing' | 'vendor_keys'): Promise<string | null> {
@@ -183,8 +190,19 @@ export class TrustConditionalService implements OnModuleInit {
       Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
     const enc = rows[0]?.j;
     if (!enc) return null;
-    try { return decryptSecret(this.encKey(), `trust:${kind}`, enc).toString('utf8'); }
-    catch { throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.'); }
+    if (isVaultEnvelope(enc)) {
+      if (!this.unlockedSealKey) throw problems.badRequest('The seal vault is locked; unlock it in Settings.');
+      const plain = openSealedSecret(this.unlockedSealKey, kind, enc);
+      if (plain === null) throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.');
+      return plain;
+    }
+    // Legacy v1 envelope under the old env key: open, then re-seal as v2
+    // when the vault is unlocked (wired compatibility migration).
+    try {
+      const plain = decryptSecret(this.encKey(), `trust:${kind}`, enc).toString('utf8');
+      if (this.unlockedSealKey) await this.saveSecret(kind, plain, false).catch(() => undefined);
+      return plain;
+    } catch { throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.'); }
   }
   /** Load sealed Excel-signing / vendor public keys from Settings into the
    * env-free consumers. Presence only ever leaves the server. */
@@ -214,6 +232,74 @@ export class TrustConditionalService implements OnModuleInit {
       ON CONFLICT (dedupe_key) DO NOTHING`).catch(() => undefined);
   }
 
+  // ---- seal vault (package 39): screen passphrase, no env seal key ----
+  private unlockedSealKey: Buffer | null = null;
+  private async sealVaultRecord(): Promise<SealVaultRecord | null> {
+    const rows = await this.db.queryRows<{ j: string | null }[]>(
+      Prisma.sql`SELECT trust_secret_read('seal_vault'::text) AS j`).catch(() => []);
+    if (!rows[0]?.j) return null;
+    try { return JSON.parse(rows[0].j) as SealVaultRecord; } catch { return null; }
+  }
+  async sealStatus() {
+    const record = await this.sealVaultRecord();
+    const status = await this.secretStatus();
+    return { configured: Boolean(record), unlocked: Boolean(this.unlockedSealKey),
+      fingerprint: record?.fingerprint ?? null,
+      legacy_secrets: Number((status as Record<string, unknown>).legacy_secrets ?? 0),
+      file_key_source: this.config.fileEnc.keys.has('vault1') ? 'seal_vault'
+        : this.config.fileEnc.keys.size ? 'legacy_env' : 'none' };
+  }
+  private installVaultFileKey(sealKey: Buffer): void {
+    // Screen vault becomes the file master key only when no legacy env key
+    // exists, so files wrapped under FILE_ENC_KEY keep opening unchanged.
+    if (this.config.fileEnc.keys.size === 0) {
+      (this.config.fileEnc.keys as Map<string, Buffer>).set('vault1', sealKey);
+      (this.config.fileEnc as { activeId: string }).activeId = 'vault1';
+    }
+  }
+  /** POST /trust/seal/setup - create the vault and migrate legacy secrets to v2. */
+  async setupSealVault(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({ passphrase: z.string().min(12).max(500),
+      reason: z.string().trim().min(3).max(500) }).strict(), raw);
+    if (await this.sealVaultRecord()) {
+      throw problems.badRequest('The seal vault already exists; unlock it instead of recreating it.');
+    }
+    const { record, sealKey } = createSealVault(b.passphrase);
+    await this.db.queryRows(Prisma.sql`
+      SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`);
+    this.unlockedSealKey = sealKey;
+    this.installVaultFileKey(sealKey);
+    // Compatibility migration: every legacy v1 secret is re-sealed as v2 now.
+    let migrated = 0;
+    for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys'] as const) {
+      const plain = await this.readSecret(kind).catch(() => null);
+      if (plain) { await this.saveSecret(kind, plain, false); migrated += 1; }
+    }
+    await this.applySealedActivationKeys();
+    await this.emitTrust('trust_seal_vault_created', { fingerprint: record.fingerprint, migrated },
+      `trust-seal-setup:${record.fingerprint}`);
+    return { configured: true, unlocked: true, fingerprint: record.fingerprint, migrated };
+  }
+  /** POST /trust/seal/unlock - passphrase in, seal key held in memory only. */
+  async unlockSealVault(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({ passphrase: z.string().min(1).max(500) }).strict(), raw);
+    const record = await this.sealVaultRecord();
+    if (!record) throw problems.badRequest('No seal vault is configured yet; set it up in Settings.');
+    const sealKey = unlockSealVault(b.passphrase, record);
+    if (!sealKey) throw problems.forbidden('action_forbidden', 'Wrong seal passphrase.');
+    this.unlockedSealKey = sealKey;
+    this.installVaultFileKey(sealKey);
+    await this.applySealedActivationKeys();
+    return { configured: true, unlocked: true, fingerprint: record.fingerprint };
+  }
+  /** POST /trust/seal/lock - drop the in-memory seal key. */
+  async lockSealVault(auth: AuthContext) {
+    this.requireAdmin(auth);
+    this.unlockedSealKey = null;
+    return { configured: Boolean(await this.sealVaultRecord()), unlocked: false };
+  }
   /** Wipe one activation secret (the row is deleted), delete its entered activation config and deactivate its slice. */
   async wipeSecret(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);

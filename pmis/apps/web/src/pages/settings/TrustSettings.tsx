@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { apiErrorText as errText, type ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
-  useCreateOAuthClient, useIssueVc, useRotateTrustKey, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret,
+  useCreateOAuthClient, useIssueVc, useRotateTrustKey, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret, useSetupSealVault, useUnlockSealVault, useLockSealVault,
 } from '@/api/trust';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -38,6 +38,10 @@ export function TrustSettings() {
   const issueVc = useIssueVc();
   const testVc = useTestVc();
   const testOAuth = useTestOAuth();
+  const sealSetup = useSetupSealVault();
+  const sealUnlock = useUnlockSealVault();
+  const sealLock = useLockSealVault();
+  const [sealPassphrase, setSealPassphrase] = useState('');
   const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string; key_version: string }>>({});
   const [providerSecret, setProviderSecret] = useState('');
   const [did, setDid] = useState('');
@@ -77,6 +81,37 @@ export function TrustSettings() {
       <label className="block text-sm font-semibold">{t('trust.reason')}
         <input className="input mt-1 w-full font-normal" data-testid="trust-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
+
+      <fieldset className="space-y-2" data-testid="trust-seal-vault">
+        <legend className="font-semibold">{t('trust.seal_title')}</legend>
+        <p className="text-sm text-mute">{t('trust.seal_note')}</p>
+        <p className="text-sm" data-testid="trust-seal-state">
+          {s.seal_vault?.configured
+            ? t(s.seal_vault.unlocked ? 'trust.seal_unlocked' : 'trust.seal_locked',
+                { fingerprint: s.seal_vault.fingerprint ?? '', legacy: s.seal_vault.legacy_secrets })
+            : t('trust.seal_not_configured')}
+        </p>
+        <label className="block text-sm">{t('trust.seal_passphrase')}
+          <input type="password" className="input mt-1 w-full" data-testid="trust-seal-passphrase"
+            value={sealPassphrase} autoComplete="new-password"
+            onChange={(e) => setSealPassphrase(e.target.value)} /></label>
+        <div className="flex flex-wrap gap-2">
+          {!s.seal_vault?.configured && (
+            <button type="button" className="btn btn-accent" data-testid="trust-seal-setup"
+              disabled={sealPassphrase.length < 12 || reason.trim().length < 3}
+              onClick={() => void run(() => sealSetup.mutateAsync({ passphrase: sealPassphrase, reason: reason.trim() }), t('trust.seal_saved'))}>
+              {t('trust.seal_setup')}</button>)}
+          {s.seal_vault?.configured && !s.seal_vault.unlocked && (
+            <button type="button" className="btn btn-accent" data-testid="trust-seal-unlock"
+              disabled={!sealPassphrase}
+              onClick={() => void run(() => sealUnlock.mutateAsync({ passphrase: sealPassphrase }), t('trust.seal_saved'))}>
+              {t('trust.seal_unlock')}</button>)}
+          {s.seal_vault?.unlocked && (
+            <button type="button" className="btn" data-testid="trust-seal-lock"
+              onClick={() => void run(() => sealLock.mutateAsync({}), t('trust.seal_saved'))}>
+              {t('trust.seal_lock')}</button>)}
+        </div>
+      </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-semibold">{t('trust.rotation')}</legend>
         <p className="text-sm text-mute" data-testid="trust-rotation-summary">
@@ -106,7 +141,7 @@ export function TrustSettings() {
                   {['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault'].map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
                 <input className="input w-36" data-testid={`trust-provider-key-${p}`} placeholder={t('trust.provider_key_id')} value={d.key_id} onChange={(e) => setD({ key_id: e.target.value })} />
-                <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} placeholder="https://…" value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
+                <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} placeholder="https://… / local" value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
                 <input className="input w-24" type="number" min={1} data-testid={`trust-provider-key-version-${p}`} placeholder={t('trust.key_version')} value={d.key_version} onChange={(e) => setD({ key_version: e.target.value })} />
                 <button type="button" className="btn" data-testid={`trust-provider-save-${p}`} disabled={busy || reason.trim().length < 3}
                   onClick={() => void saveSettings({ key_provider: { ...s.key_provider, by_purpose: { ...s.key_provider.by_purpose, [p]: { provider: d.provider, key_id: d.key_id, endpoint: d.endpoint, ...(d.key_version ? { key_version: Number(d.key_version) } : {}) } } }, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) })}>
