@@ -14,6 +14,12 @@ const ALLOW = new Set([
   'bifeed.guide_excel_t',
   'bifeed.guide_excel',
   'mailbox.provider_graph',
+  // Mail connectors (packages 17/49, #3023): provider labels and functional how-to for the
+  // external mail systems; they keep their own names, not our product naming.
+  'mailbox.provider_gmail', 'mailbox.gmailLabel',
+  'emailchan.provider_outlook', 'emailchan.cloud', 'emailchan.outlook_note',
+  'emailchan.provider_gmail', 'emailchan.gmail_note',
+  'emailchan.gmail_refresh_token', 'emailchan.gmail_client_secret',
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
   'cmset.f.notifications.googleServices.configured', 'cmset.f.notifications.googleServices.projectId',

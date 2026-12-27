@@ -313,6 +313,10 @@ END $$;
 -- Complete delete (lifecycle end): the account row goes and the sealed
 -- secret, stored messages, attachments, sync log and delivery log cascade
 -- with it through their FKs. Nothing is kept; reconnecting starts clean.
+-- 2200 defined mail_account_off() RETURNS void; the return type widens to
+-- jsonb here, which CREATE OR REPLACE cannot do — drop first (grants are
+-- re-applied in section 5 below).
+DROP FUNCTION IF EXISTS public.mail_account_off();
 CREATE OR REPLACE FUNCTION mail_account_off() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE me uuid := public.app_actor(); gone uuid;

@@ -310,7 +310,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const api = mailApiFromTransport({ ...rt, enabled: true });
     const smtp = smtpFromTransport({ ...rt, enabled: true });
     let ok = false;
-    let detail = '';
+    let detail: string;
     if (api) {
       const r = await mailApiTest(api);
       ok = r.ok; detail = r.detail;

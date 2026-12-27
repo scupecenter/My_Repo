@@ -76670,7 +76670,7 @@ components:
           description: Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`).
         secret: {type: string, minLength: 1, description: Write-only; stored in the definer-only encrypted store.}
         smtp_secret: {type: string, description: 'Optional separate SMTP password (IMAP), same encrypted envelope.'}
-        client_secret: {type: string, writeOnly: true, description: Gmail OAuth client secret, sealed with the refresh token and never returned.}
+        client_secret: {type: string, writeOnly: true, description: 'Gmail OAuth client secret, sealed with the refresh token and never returned.'}
     MailMessageRow:
       type: object
       required: [id, folder, subject, from_address, to_addresses, cc_addresses, snippet, received_at, is_read, has_attachments]
