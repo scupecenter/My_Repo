@@ -1,6 +1,5 @@
 -- 12762_jira_dlq_rls (package 18): DLQ on by default after the retry budget, FORCE RLS on
--- every Jira/sync table, report door, settings_registry provider row OFF ar/en (integrations
--- tab). Outcomes emit through automation_event_outbox only (automation_emit_event, dedupe).
+-- every Jira/sync table, report door (integrations tab). Outcomes emit through automation_event_outbox only (automation_emit_event, dedupe).
 -- Mirror: apps/api/prisma/migrations/12762_jira_dlq_rls/migration.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -11,20 +10,9 @@ UPDATE public.settings_registry
        description = 'Dead-letter a Jira delivery after the retry budget is exhausted; on by default, the failure stays visible on the link either way.'
  WHERE key = 'jira.dead_letter_enabled';
 
-INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
-  ('jira.provider', 'jira', 'object', '{"enabled":false}'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Jira provider (OFF until tested and activated).', 'jira dlq/rls 12762', now())
-ON CONFLICT (key) DO NOTHING;
-
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM information_schema.columns
-             WHERE table_schema = 'public' AND table_name = 'settings_registry' AND column_name = 'editor') THEN
-    UPDATE public.settings_registry SET editor = jsonb_build_object(
-      'control', 'json', 'section', 'integrations', 'tab', 'integrations',
-      'label_en', 'Jira', 'label_ar', 'جيرا')
-    WHERE key = 'jira.provider';
-  END IF;
-END $$;
+-- No jira.provider registry row: nothing read it and it duplicated the one
+-- Jira surface (Settings > External integrations, ext_integration_settings),
+-- the same parallel-switch defect the old jira.enabled keys were deleted for.
 
 -- FORCE RLS on every table the Jira sync touches (existing policies stay; this
 -- closes the owner-bypass gap the audit found outside jira_issues).

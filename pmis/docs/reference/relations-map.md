@@ -609,5 +609,6 @@ under `initiation`. Spec `docs/specs/project-initiation.md`.
 
 - Comments/worklogs paginate by startAt/total to the end (no 100 cap); DLQ on by default after the retry budget, dedupe by content/idempotency label, outcomes through `automation_event_outbox` only.
 - FORCE RLS: `jira_issues`, `sync_links`, `sync_events`, `jira_sync_runs`, `ext_integration_settings`.
-- Settings: `settings_registry` `jira.provider` OFF (integrations tab, Arabic/English labels) + `jira.dead_letter_enabled` default true.
-- Surfaces: OpenAPI `/jira/provider/report` + `/jira/provider/mobile-summary`, Connect Mobile `jira.ts`, Report Center `jira_provider` report.
+- Settings: `jira.dead_letter_enabled` default true (no `jira.provider` registry row: nothing read it and it duplicated the one External integrations surface).
+- Surfaces: OpenAPI `/jira/provider/report`, Report Center `jira_provider` report. (The dead Connect Mobile `jira.ts` exports and their static mobile-summary endpoint were deleted: no caller in the system.)
+- Unlinked inbound applies onto the mirror link (`sync_links` entity_type `jira_issue`, local_id = Jira key, direction inbound; `jira_issues.link_id` FK), adopted by a later real local link; the pull watermark (`_jira_pull_state`, `jira_pull_state_mark`) anchors the lookback so the window/cap cannot drop records.

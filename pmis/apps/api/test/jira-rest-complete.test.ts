@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   adfToText, buildJiraFields, executeJiraPush, jiraBackfillDone, jiraBackfillPending,
-  jiraIdempotencyLabel, jiraProjects, jiraPullFields, jiraSearchPage, parseJiraIssue,
+  jiraIdempotencyLabel, jiraProjects, jiraPullFields, jiraPullLookbackMinutes,
+  jiraPullWatermark, jiraSearchPage, parseJiraIssue,
   type JiraCall,
 } from '../src/integrations/jira-rest';
 
@@ -169,6 +170,26 @@ describe('jira complete REST (260-265)', () => {
     // A newly added project backfills even when the others are done.
     const added = { ...done, projects: [{ project_key: 'OPS' }, { project_key: 'SEC' }] };
     expect(jiraBackfillPending(added, base)).toEqual(['SEC']);
+  });
+
+  it('anchors the pull lookback on the watermark, so downtime and the cap cannot drop issues', () => {
+    const base = 'https://jira.example.com';
+    const now = Date.parse('2026-12-27T12:00:00.000Z');
+    // No watermark for this instance: a full pull is owed (null lookback).
+    expect(jiraPullWatermark({}, base, 'OPS')).toBeNull();
+    expect(jiraPullLookbackMinutes({}, base, 'OPS', 120, now)).toBeNull();
+    const cfg = { _jira_pull_state: { base_url: base, projects: {
+      OPS: { watermark: '2026-12-27T11:00:00.000Z' } } } };
+    expect(jiraPullWatermark(cfg, base, 'OPS')).toBe('2026-12-27T11:00:00.000Z');
+    // One hour old + 120m overlap = 180m lookback, not 120m from now.
+    expect(jiraPullLookbackMinutes(cfg, base, 'OPS', 120, now)).toBe(180);
+    // Three days down: the lookback widens past the window instead of
+    // dropping everything updated during the downtime.
+    const later = now + 3 * 24 * 60 * 60_000;
+    expect(jiraPullLookbackMinutes(cfg, base, 'OPS', 120, later)).toBe(3 * 24 * 60 + 180);
+    // Another instance / another project owes a full pull again.
+    expect(jiraPullLookbackMinutes(cfg, 'https://other.example.com', 'OPS', 120, now)).toBeNull();
+    expect(jiraPullLookbackMinutes(cfg, base, 'NET', 120, now)).toBeNull();
   });
 
   it('paginates Cloud search by nextPageToken and falls back to Data Center startAt', async () => {

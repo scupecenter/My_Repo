@@ -27,7 +27,8 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 import {
   executeJiraPush, jiraBackfillDone, jiraBackfillPending, JIRA_BACKFILL_KEY, jiraProjects,
-  enrichJiraIssue, jiraPullFields, jiraSearchPage, parseJiraIssue, type JiraCall, type JiraPushResult,
+  enrichJiraIssue, jiraPullFields, jiraPullLookbackMinutes, JIRA_PULL_STATE_KEY, jiraSearchPage,
+  parseJiraIssue, type JiraCall, type JiraPushResult,
   type JiraSearchCursor,
 } from './jira-rest';
 
@@ -95,7 +96,7 @@ const configSchema = z.object({
   // a general field mapping (local field -> Jira field id[:kind]) entered on
   // the screen, and the delivery retry/dead-letter policy. All optional;
   // unset keeps the single project_key and the defaults (5 attempts, 60s
-  // base backoff, dead-letter off). Jira itself stays OFF until activated.
+  // base backoff, dead-letter on). Jira itself stays OFF until activated.
   projects: z.array(z.object({
     project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
     issue_type_map: z.record(z.string().trim().min(1).max(60), z.string().trim().min(1).max(100)).optional(),
@@ -498,7 +499,8 @@ function withoutJiraActivationProof(config: Json): Json {
  *  leave through a settings response; the client cannot supply them either
  *  (configSchema is strict). */
 function withoutJiraServerState(config: Json): Json {
-  const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, [JIRA_BACKFILL_KEY]: _backfill, ...rest } = config;
+  const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, [JIRA_BACKFILL_KEY]: _backfill,
+    [JIRA_PULL_STATE_KEY]: _pullState, ...rest } = config;
   return rest;
 }
 
@@ -1263,6 +1265,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (backfill && typeof backfill === 'object' && !Array.isArray(backfill)
         && jiraBaseUrl((backfill as Json).base_url) === baseUrl && baseUrl !== '') {
         configToSave = { ...configToSave, [JIRA_BACKFILL_KEY]: backfill };
+      }
+      // The pull watermark survives ordinary saves the same way; a different
+      // instance drops it and owes a full pull, so nothing is skipped.
+      const pullState = stored.config[JIRA_PULL_STATE_KEY];
+      if (pullState && typeof pullState === 'object' && !Array.isArray(pullState)
+        && jiraBaseUrl((pullState as Json).base_url) === baseUrl && baseUrl !== '') {
+        configToSave = { ...configToSave, [JIRA_PULL_STATE_KEY]: pullState };
       }
     }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
@@ -2677,7 +2686,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -4090,11 +4099,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * unchanged issue is a duplicate, never a second apply. A provider
    * failure is counted and named in the run, never silent.
    *
-   * First activation: a project with no completed backfill for this base
-   * URL pulls in full -- every issue, no updated-window and no per-run cap
-   * -- and is marked done only when every page and every apply succeeded,
-   * so a failed first pass retries the full backfill next time (dedupe
-   * makes the overlap harmless). Later passes use the overlap window.
+   * No record can fall out of the pull: the lookback is anchored on the
+   * per-project watermark (the start of the last fully drained pull) minus
+   * the configured overlap window, never on now, so downtime longer than
+   * the window widens the lookback instead of dropping issues. The per-run
+   * cap counts only records actually processed (applied/conflict/local
+   * wins); unchanged and duplicate records are paged past without consuming
+   * it, and when the cap stops a pass mid-span the watermark is left where
+   * it was, so the next pass re-scans the same span and reaches the rest.
+   * The watermark advances only when every page drained without failure.
+   * A project with no watermark for this base URL (first activation, a
+   * changed instance, or a connection predating the watermark) pulls in
+   * full; the backfill mark still records that first full pull per project.
    */
   private async jiraSyncPull(
     s: { config: Json; secret: string | null }, runId: string, policy: string,
@@ -4102,13 +4118,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   ): Promise<void> {
     void runId;
     const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : 60;
-    // Overlap window (settings-driven): downtime longer than one interval
-    // must not silently skip issues; dedupe makes the overlap harmless.
+    // Overlap window (settings-driven): re-scanned behind the watermark on
+    // every pass; dedupe/unchanged make the overlap harmless.
     const windowMinutes = typeof s.config.pull_window_minutes === 'number'
       ? s.config.pull_window_minutes : Math.max(interval * 2, 60);
     const maxItems = typeof s.config.max_items_per_run === 'number' ? s.config.max_items_per_run : 500;
-    const pendingBackfill = new Set(jiraBackfillPending(s.config, jiraBaseUrl(s.config.base_url)));
-    let pulledTotal = 0;
+    const baseUrl = jiraBaseUrl(s.config.base_url);
+    const pendingBackfill = new Set(jiraBackfillPending(s.config, baseUrl));
     const call = jiraTransport(s.config, s.secret);
     const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
     const byExternal = new Map<string, Record<string, unknown>>();
@@ -4120,18 +4136,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const projectPolicy = project.conflict_policy ?? policy;
       if (project.direction === 'outbound') continue;
       const backfill = pendingBackfill.has(project.project_key);
-      const jql = backfill
+      const pullStartedAt = new Date();
+      const lookback = backfill ? null
+        : jiraPullLookbackMinutes(s.config, baseUrl, project.project_key, windowMinutes, pullStartedAt.getTime());
+      const jql = lookback === null
         ? `project = ${project.project_key} ORDER BY updated ASC, key ASC`
-        : `project = ${project.project_key} AND updated >= -${windowMinutes}m ORDER BY updated ASC, key ASC`;
+        : `project = ${project.project_key} AND updated >= -${lookback}m ORDER BY updated ASC, key ASC`;
       const fields = jiraPullFields(s.config, project.project_key);
       let cursor: JiraSearchCursor | null = {};
       let projectPulled = 0;
+      let projectProcessed = 0;
       let projectFailed = false;
-      while (cursor && (backfill || pulledTotal < maxItems)) {
-        const pageSize = backfill ? 100 : Math.min(100, maxItems - pulledTotal);
+      let capped = false;
+      while (cursor && !capped) {
         let page;
         try {
-          page = await jiraSearchPage(call, jql, fields, pageSize, cursor);
+          page = await jiraSearchPage(call, jql, fields, 100, cursor);
         } catch {
           counts.pull_error = (counts.pull_error ?? 0) + 1;
           projectFailed = true;
@@ -4144,14 +4164,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
         const issues = page.issues as Record<string, unknown>[];
         if (!issues.length) { cursor = page.next; break; }
-        counts.pulled = (counts.pulled ?? 0) + issues.length;
-        pulledTotal += issues.length;
-        projectPulled += issues.length;
         const mirror: Json[] = [];
         for (const issue of issues) {
           const parsed = parseJiraIssue(issue, s.config);
           const issueId = String(parsed.external_id ?? '');
           if (!issueId) continue;
+          counts.pulled = (counts.pulled ?? 0) + 1;
+          projectPulled += 1;
           mirror.push({
             issue_key: parsed.external_key, external_id: parsed.external_id, project_key: project.project_key,
             summary: parsed.summary, status: parsed.status,
@@ -4164,6 +4183,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             counts.unchanged = (counts.unchanged ?? 0) + 1;
             continue;
           }
+          // The cap bounds work actually processed, never records seen:
+          // unchanged/duplicate records above and below page past it, and a
+          // capped pass leaves the watermark unadvanced (below), so the
+          // records past the cap are reached by the next pass, not dropped.
+          if (projectProcessed >= maxItems) { capped = true; break; }
           // Complete comments/worklogs: embedded lists are first-page only.
           let full = parsed;
           try {
@@ -4190,10 +4214,21 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             const r = await this.jiraSyncDoor(
               Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(body)}::jsonb, ${projectPolicy}::text) AS r`, tick);
             if (r.duplicate === true) counts.duplicates = (counts.duplicates ?? 0) + 1;
-            else if (r.status === 'conflict') counts.conflicts = (counts.conflicts ?? 0) + 1;
-            else if (typeof r.note === 'string' && (r.note as string).startsWith('unlinked')) counts.unlinked = (counts.unlinked ?? 0) + 1;
-            else if (typeof r.note === 'string' && (r.note as string).includes('local version kept')) counts.local_wins = (counts.local_wins ?? 0) + 1;
-            else counts.applied = (counts.applied ?? 0) + 1;
+            else {
+              projectProcessed += 1;
+              if (r.status === 'conflict') counts.conflicts = (counts.conflicts ?? 0) + 1;
+              else if (typeof r.note === 'string' && (r.note as string).startsWith('unlinked')) counts.unlinked = (counts.unlinked ?? 0) + 1;
+              else if (typeof r.note === 'string' && (r.note as string).includes('local version kept')) counts.local_wins = (counts.local_wins ?? 0) + 1;
+              else counts.applied = (counts.applied ?? 0) + 1;
+              // The inbound door created/bound the link (an unlinked issue
+              // now applies onto its mirror link): remember it so a later
+              // page of this same pass sees the stored version.
+              if (typeof r.link_id === 'string') {
+                const bound = { local_id: stored?.local_id ?? parsed.external_key, external_version: updated };
+                byExternal.set(issueId, bound);
+                if (typeof parsed.external_key === 'string') byExternal.set(parsed.external_key, bound);
+              }
+            }
           } catch {
             counts.pull_error = (counts.pull_error ?? 0) + 1;
             projectFailed = true;
@@ -4211,11 +4246,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
         cursor = page.next;
       }
-      if (backfill && !projectFailed && !cursor) {
+      if (capped) counts.pull_deferred = (counts.pull_deferred ?? 0) + 1;
+      const drained = !projectFailed && !capped && !cursor;
+      if (drained) {
+        try {
+          await this.jiraSyncDoor(
+            Prisma.sql`SELECT jira_pull_state_mark(${project.project_key}::text,
+              ${baseUrl}::text, ${pullStartedAt.toISOString()}::timestamptz) AS r`, tick);
+        } catch {
+          counts.pull_error = (counts.pull_error ?? 0) + 1;
+        }
+      }
+      if (backfill && drained) {
         try {
           await this.jiraSyncDoor(
             Prisma.sql`SELECT jira_backfill_mark(${project.project_key}::text,
-              ${jiraBaseUrl(s.config.base_url)}::text, ${projectPulled}::int) AS r`, tick);
+              ${baseUrl}::text, ${projectPulled}::int) AS r`, tick);
           counts.backfilled = (counts.backfilled ?? 0) + projectPulled;
           counts.backfill_projects = (counts.backfill_projects ?? 0) + 1;
         } catch {

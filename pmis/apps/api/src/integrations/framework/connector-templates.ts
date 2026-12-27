@@ -114,7 +114,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key', tab: 'integrations', label_en: 'Jira', label_ar: 'جيرا', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15,
-      retry_max_attempts: 5, retry_base_seconds: 60, dead_letter_enabled: false, delete_propagation: false },
+      retry_max_attempts: 5, retry_base_seconds: 60, dead_letter_enabled: true, delete_propagation: false },
     required_config: ['base_url', 'project_key'],
     secret_fields: ['api_token', 'webhook_secret'],
     scopes: [{ name: 'read:jira-work', purpose: 'Read issues for two-way sync.' }, { name: 'write:jira-work', purpose: 'Create and update issues from the system.' }],

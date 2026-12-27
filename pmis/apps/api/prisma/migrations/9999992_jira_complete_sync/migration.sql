@@ -79,7 +79,7 @@ INSERT INTO public.settings_registry
    'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":1,"max":20}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry attempts","label_ar":"محاولات إعادة إرسال Jira","order":3}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
   ('jira.retry_base_seconds', 'jira', 'int', '60'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Base delay in seconds for exponential Jira delivery backoff (items 260-265).',
    'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":5,"max":3600}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry base (seconds)","label_ar":"أساس إعادة إرسال Jira (ثوانٍ)","order":4}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
-  ('jira.dead_letter_enabled', 'jira', 'bool', 'true'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Dead-letter a Jira delivery after the retry budget is exhausted; off by default, the failure stays visible on the link either way (items 260-265).',
+  ('jira.dead_letter_enabled', 'jira', 'bool', 'true'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Dead-letter a Jira delivery after the retry budget is exhausted; on by default, the failure stays visible on the link either way (items 260-265).',
    'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"integrations","label_en":"Jira dead-letter on","label_ar":"تشغيل الرسائل الميتة لـ Jira","order":5}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
@@ -138,6 +138,15 @@ BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'jira_sync' THEN
     PERFORM public.ext_require_write();
   END IF;
+  -- Binding a real local entity adopts the issue from its auto mirror link
+  -- (jira_issue): the mirror row survives (FK SET NULL, re-pointed by the
+  -- mirror trigger on this update) and UNIQUE(system, external_id) is freed.
+  DELETE FROM public.sync_links
+   WHERE system = 'jira' AND entity_type = 'jira_issue' AND id <> p_link
+     AND ((NULLIF(btrim(COALESCE(p_external_id, '')), '') IS NOT NULL
+           AND external_id = btrim(p_external_id))
+       OR (NULLIF(btrim(COALESCE(p_external_key, '')), '') IS NOT NULL
+           AND external_key = btrim(p_external_key)));
   UPDATE public.sync_links SET
     external_id = COALESCE(NULLIF(btrim(COALESCE(p_external_id, '')), ''), external_id),
     external_key = COALESCE(NULLIF(btrim(COALESCE(p_external_key, '')), ''), external_key),
@@ -230,7 +239,28 @@ BEGIN
     'jira_key', p_payload->'external_key', 'jira_comments', p_payload->'comments',
     'jira_worklogs', p_payload->'worklogs', 'jira_issue_links', p_payload->'issue_links',
     'jira_attachments', p_payload->'attachments'));
-  IF p_link.local_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+  -- An issue with no pre-existing local entity applies onto the mirror row
+  -- itself (entity_type jira_issue, local_id = the Jira key): the mirror is
+  -- the local record the settings/issues door reads, tied to the link by FK.
+  IF p_link.entity_type = 'jira_issue' THEN
+    INSERT INTO public.jira_issues (issue_key, project_key, summary, status, assignee,
+      jira_updated_at, external_id, link_id)
+    VALUES (left(p_link.local_id, 40),
+            COALESCE(NULLIF(p_payload->>'project_key', ''), p_link.project_key),
+            left(COALESCE(p_payload->>'summary', p_payload->>'title', ''), 500),
+            left(COALESCE(NULLIF(p_payload->>'status', ''), 'unknown'), 100),
+            NULLIF(p_payload->>'assignee', ''),
+            CASE WHEN (p_payload->>'updated') ~ '^\d{4}-\d{2}-\d{2}T'
+                 THEN (p_payload->>'updated')::timestamptz ELSE now() END,
+            p_link.external_id, p_link.id)
+    ON CONFLICT (issue_key) DO UPDATE SET
+      project_key = COALESCE(EXCLUDED.project_key, public.jira_issues.project_key),
+      summary = EXCLUDED.summary, status = EXCLUDED.status,
+      assignee = EXCLUDED.assignee, jira_updated_at = EXCLUDED.jira_updated_at,
+      external_id = COALESCE(EXCLUDED.external_id, public.jira_issues.external_id),
+      link_id = EXCLUDED.link_id, synced_at = clock_timestamp();
+    v_applied := true;
+  ELSIF p_link.local_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     UPDATE public.register_records SET data = data || v_data, updated_at = now()
      WHERE is_current AND (entity_id = p_link.local_id::uuid OR id = p_link.local_id::uuid);
     v_applied := FOUND;
@@ -264,6 +294,7 @@ DECLARE
   v_status text := 'processed'; v_note text; v_existed boolean := false;
   v_conflict boolean := false; v_why text := ''; v_payload jsonb;
   v_apply boolean := false; v_applied boolean := false;
+  v_entity text; v_local text;
 BEGIN
   IF public.app_ctx_get('job_name') NOT IN ('sync_inbound', 'jira_sync') THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed sync_inbound or jira_sync job' USING ERRCODE = 'insufficient_privilege';
@@ -311,19 +342,40 @@ BEGIN
      FOR UPDATE;
   END IF;
   IF FOUND THEN v_existed := true; END IF;
-  IF NOT FOUND AND NULLIF(btrim(COALESCE(p_json->>'local_id', '')), '') IS NOT NULL
-     AND NULLIF(p_json->>'entity_type', '') IS NOT NULL THEN
-    INSERT INTO public.sync_links (system, entity_type, local_id, external_id, external_key,
-      project_key, payload)
-    VALUES ('jira', p_json->>'entity_type', btrim(p_json->>'local_id'),
-            NULLIF(btrim(COALESCE(p_json->>'external_id', '')), ''),
-            NULLIF(btrim(COALESCE(p_json->>'external_key', '')), ''),
-            NULLIF(btrim(COALESCE(p_json->>'project_key', '')), ''), v_payload)
-    ON CONFLICT (system, entity_type, local_id) DO UPDATE SET updated_at = now()
-    RETURNING * INTO link;
+  IF NOT FOUND THEN
+    -- No pre-existing link: the issue still applies, never note-only. With a
+    -- caller-supplied local entity the link binds to it; without one the
+    -- local entity is the mirror row (jira_issue / the Jira key, inbound
+    -- only), so the payload lands on a real local record, the mirror FK is
+    -- set, and later pulls find the stored external_version instead of
+    -- re-applying or dropping the issue as unlinked.
+    IF NULLIF(btrim(COALESCE(p_json->>'local_id', '')), '') IS NOT NULL THEN
+      v_entity := COALESCE(NULLIF(p_json->>'entity_type', ''), 'record');
+      v_local := btrim(p_json->>'local_id');
+    ELSE
+      v_entity := 'jira_issue';
+      v_local := COALESCE(NULLIF(btrim(COALESCE(p_json->>'external_key', '')), ''),
+                          NULLIF(btrim(COALESCE(p_json->>'external_id', '')), ''));
+    END IF;
+    IF v_local IS NOT NULL THEN
+      INSERT INTO public.sync_links (system, entity_type, local_id, external_id, external_key,
+        project_key, direction, payload)
+      VALUES ('jira', v_entity, v_local,
+              NULLIF(btrim(COALESCE(p_json->>'external_id', '')), ''),
+              NULLIF(btrim(COALESCE(p_json->>'external_key', '')), ''),
+              NULLIF(btrim(COALESCE(p_json->>'project_key', '')), ''),
+              CASE WHEN v_entity = 'jira_issue' THEN 'inbound' ELSE 'two_way' END,
+              v_payload)
+      ON CONFLICT (system, entity_type, local_id) DO UPDATE SET
+        external_id = COALESCE(EXCLUDED.external_id, public.sync_links.external_id),
+        external_key = COALESCE(EXCLUDED.external_key, public.sync_links.external_key),
+        project_key = COALESCE(EXCLUDED.project_key, public.sync_links.project_key),
+        updated_at = now()
+      RETURNING * INTO link;
+    END IF;
   END IF;
   IF link.id IS NULL THEN
-    v_note := 'unlinked: no sync link for this external id';
+    v_note := 'unlinked: no external identity to apply';
   ELSIF link.direction = 'outbound' THEN
     v_status := 'conflict';
     v_note := 'link is outbound only; inbound payload not applied';
@@ -526,6 +578,17 @@ BEGIN
   PERFORM public.ext_require_enabled(v_system);
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
+  -- Saving a real local link for an issue that only has its auto mirror link
+  -- (jira_issue) adopts it: delete the mirror link first so the unique
+  -- external identity moves to the real entity instead of colliding.
+  IF v_system = 'jira' AND COALESCE(p_json->>'entity_type', '') <> 'jira_issue' THEN
+    DELETE FROM public.sync_links
+     WHERE system = 'jira' AND entity_type = 'jira_issue'
+       AND ((NULLIF(btrim(COALESCE(p_json->>'external_id', '')), '') IS NOT NULL
+             AND external_id = btrim(p_json->>'external_id'))
+         OR (NULLIF(btrim(COALESCE(p_json->>'external_key', '')), '') IS NOT NULL
+             AND external_key = btrim(p_json->>'external_key')));
+  END IF;
   INSERT INTO public.sync_links (system, entity_type, local_id, external_id, external_key,
     project_key, direction, local_version, external_version, payload, created_by)
   VALUES (v_system, p_json->>'entity_type', btrim(p_json->>'local_id'),
@@ -635,5 +698,56 @@ GRANT EXECUTE ON FUNCTION public.jira_backfill_mark(text, text, integer) TO pmis
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.jira_backfill_mark(text, text, integer) TO pmis_app;
+  END IF;
+END $$;
+
+-- Pull watermark: the sync pass records, per project and base URL, the start
+-- instant of the last pull that drained every page. The next pass looks back
+-- from that watermark (plus the configured overlap window), never from now,
+-- so downtime longer than the window and a per-run cap that stops mid-window
+-- can no longer drop issues: an undrained pass leaves the watermark where it
+-- was and the next pass re-scans the same span (dedupe/unchanged skip the
+-- records already applied). Server-only _jira_pull_state config entry, same
+-- guards as jira_backfill_mark.
+CREATE OR REPLACE FUNCTION public.jira_pull_state_mark(p_project_key text,
+  p_base_url text, p_watermark timestamptz) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb; state jsonb; v_base text := rtrim(btrim(COALESCE(p_base_url, '')), '/');
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'jira_sync' THEN
+    PERFORM public.ext_require_write();
+  END IF;
+  PERFORM public.ext_require_enabled('jira');
+  IF btrim(COALESCE(p_project_key, '')) !~ '^[A-Z][A-Z0-9_]{1,19}$' OR v_base = ''
+     OR p_watermark IS NULL THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  SELECT config INTO cfg FROM public.ext_integration_settings WHERE kind = 'jira' FOR UPDATE;
+  IF rtrim(btrim(COALESCE(cfg->>'base_url', '')), '/') <> v_base THEN
+    PERFORM public.wf_err('validation_failed',
+      jsonb_build_object('detail', 'The pull-state base URL no longer matches the configured Jira connection.'));
+  END IF;
+  state := CASE WHEN cfg->'_jira_pull_state'->>'base_url' = v_base
+                THEN cfg->'_jira_pull_state'
+                ELSE jsonb_build_object('base_url', v_base, 'projects', '{}'::jsonb) END;
+  -- The watermark only moves forward: a slower overlapping pass finishing
+  -- late must never rewind it and re-open a drained span as new work.
+  IF COALESCE((state->'projects'->btrim(p_project_key)->>'watermark')::timestamptz,
+              '-infinity'::timestamptz) < p_watermark THEN
+    state := jsonb_set(state, ARRAY['projects', btrim(p_project_key)],
+      jsonb_build_object('watermark',
+        to_char(p_watermark AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')), true);
+    UPDATE public.ext_integration_settings
+       SET config = cfg || jsonb_build_object('_jira_pull_state', state), updated_at = now()
+     WHERE kind = 'jira';
+  END IF;
+  RETURN jsonb_build_object('project_key', btrim(p_project_key), 'pull_state', state);
+END $$;
+ALTER FUNCTION public.jira_pull_state_mark(text, text, timestamptz) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.jira_pull_state_mark(text, text, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.jira_pull_state_mark(text, text, timestamptz) TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.jira_pull_state_mark(text, text, timestamptz) TO pmis_app;
   END IF;
 END $$;

@@ -69361,14 +69361,6 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
-  /jira/provider/mobile-summary:
-    get:
-      tags: [integrations]
-      operationId: jiraProviderMobileSummary
-      summary: Connect Mobile Jira summary
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
-        '403': { $ref: '#/components/responses/Forbidden' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]

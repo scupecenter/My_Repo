@@ -114,6 +114,40 @@ export function jiraBackfillPending(config: Json, baseUrl: string): string[] {
     .map((pr) => pr.project_key);
 }
 
+export const JIRA_PULL_STATE_KEY = '_jira_pull_state';
+
+/**
+ * The pull watermark for one project: the start instant of the last pull
+ * that drained every page, stored server-only under `_jira_pull_state` for
+ * this base URL. Null means no drained pull is recorded for this instance,
+ * so the next pass owes a full pull (first activation, a changed base URL,
+ * or a connection that predates the watermark and may have dropped issues
+ * under the old now-relative window).
+ */
+export function jiraPullWatermark(config: Json, baseUrl: string, projectKey: string): string | null {
+  const state = obj(config[JIRA_PULL_STATE_KEY]);
+  if (str(state.base_url) !== baseUrl.trim().replace(/\/+$/, '')) return null;
+  const entry = obj(obj(state.projects)[projectKey]);
+  const watermark = str(entry.watermark);
+  return watermark && Number.isFinite(Date.parse(watermark)) ? watermark : null;
+}
+
+/**
+ * How far back (minutes) the next pull must look: from the watermark minus
+ * the configured overlap window, expressed relative to now for the JQL
+ * `updated >= -Nm` form. Downtime longer than the window therefore widens
+ * the lookback instead of dropping everything updated while the system was
+ * down. Null when a full pull is owed (no watermark).
+ */
+export function jiraPullLookbackMinutes(
+  config: Json, baseUrl: string, projectKey: string, windowMinutes: number, nowMs: number,
+): number | null {
+  const watermark = jiraPullWatermark(config, baseUrl, projectKey);
+  if (!watermark) return null;
+  const ageMinutes = Math.ceil((nowMs - Date.parse(watermark)) / 60_000);
+  return Math.max(windowMinutes, ageMinutes + windowMinutes);
+}
+
 export interface JiraSearchCursor {
   mode?: 'cloud' | 'dc';
   startAt?: number;

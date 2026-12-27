@@ -37,3 +37,15 @@ marked done per project and base URL only when every page and apply
 succeeded; the status door and the Settings screen show pending/done per
 project in Arabic and English. A newly added project or a changed base
 URL backfills again; deleting the connection resets it.
+
+Frozen-criterion repair: an inbound issue with no pre-existing link now
+applies onto its mirror link (entity_type `jira_issue`, inbound only, mirror
+foreign key set, adopted when a real local entity is linked later) instead
+of being noted unlinked and dropped. The pull lookback is anchored on a
+per-project watermark (start of the last fully drained pull, server-only
+`_jira_pull_state`) minus the overlap window, and the per-run cap counts
+only records actually processed, so downtime beyond the window and a cap
+stopping mid-span can no longer drop issues; an undrained pass leaves the
+watermark unadvanced and the next pass re-scans the same span. The dead
+Connect Mobile Jira exports, their static mobile-summary endpoint and the
+unread `jira.provider` settings-registry row are deleted.

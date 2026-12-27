@@ -9,6 +9,4 @@ export class JiraProviderExtController {
   @Get("jira/provider/report")
   @Header("Cache-Control", "no-store")
   report(@Auth() auth: AuthContext) { return this.svc.report(auth); }
-  @Get("jira/provider/mobile-summary")
-  mobileSummary() { return this.svc.mobileSummary(); }
 }
