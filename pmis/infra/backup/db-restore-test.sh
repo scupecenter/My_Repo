@@ -2,7 +2,7 @@
 # PMO/PMIS: periodic restore test of the nightly pg_dump copy. Takes the newest snapshot of the dump repository (DB_DUMP_RESTIC_REPOSITORY,
 # written by db-dump.sh), restores it into a scratch database (name starts with drill_), checks that it is a real PMO/PMIS database
 # (migrations recorded, the core tables present, the same newest migration as the live database or older), and drops the scratch database.
-# Run every Sunday 04:00 by the database restore-test.timer, as postgres. Writes one job_runs row (name db_restore_test). A failure is written to
+# Run by the in-system weekly restore test (Settings > Backup activation), as postgres. No systemd timer. Writes one job_runs row (name db_restore_test). A failure is written to
 # the System Log (source backup, level error) and raises the security alert backup_late; a pass writes an info row.
 # It never touches the live database. Exit status: 0 pass, 1 the restore test failed, 2 it could not run.
 set -euo pipefail

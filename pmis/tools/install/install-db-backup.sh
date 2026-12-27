@@ -253,7 +253,7 @@ mv "$ENV_FILE.new" "$ENV_FILE"
 echo "==> Scripts in $LIB"
 install -d -m 755 "$LIB"
 for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh db-restore-test.sh; do
-  install -m 755 "$SRC/$f" "$LIB/$f"   # copies, so the timers do not depend on the checkout
+  install -m 755 "$SRC/$f" "$LIB/$f"   # copies, so the services do not depend on the checkout
 done
 # ARCH46-20261221-40: the monthly restore drill runs from the same lib dir; it sources the identifier registry beside itself.
 install -m 755 "$SYSTEM_DIR/tools/install/restore-drill.sh" "$LIB/restore-drill.sh"
@@ -288,18 +288,22 @@ pgbr() { sudo -u postgres pgbackrest --config="$CFG" --config-include-path="$INC
 pgbr stanza-create || { echo "stanza-create failed (see above)." >&2; exit 1; }
 pgbr check || { echo "check failed (see above)." >&2; exit 1; }
 
-echo "==> Timers"
-unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG
+echo "==> Services (no timers: scheduling, activation and delete live in Settings > Backup)"
+# Package 28: the installer installs service units only and disables any
+# timer from an older install. The in-system scheduler (Settings > Backup
+# activation: schedule hour, sealed secret, pinned-https upload, weekly
+# restore test) owns cadence; nothing is scheduled by the installer or env.
+unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG (calendar kept for call-site compatibility, unused)
   local t="$SYSTEM_DIR/infra/templates"
   render_template "$t/db-job.service.tpl" "/etc/systemd/system/$1.service" DESCRIPTION="$3" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" \
     ENV_FILE="$ENV_FILE" LIB="$LIB" EXEC="$4" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
-  render_template "$t/db-job.timer.tpl" "/etc/systemd/system/$1.timer" DESCRIPTION="$3" ONCALENDAR="$2"
+  systemctl disable -q --now "$1.timer" 2>/dev/null || true
+  rm -f "/etc/systemd/system/$1.timer"
 }
 unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
 unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
 unit_timer $SYSTEM_DB_JOB_PREFIX-restore-drill '*-*-01 03:30:00' "monthly restore drill (newest dump restores into a scratch database)" "restore-drill.sh"
 unit_timer $SYSTEM_DB_JOB_PREFIX-restore-test 'Sun *-*-* 04:00:00' "weekly restore test of the nightly database copy" "db-restore-test.sh"
-sed -i 's/^Persistent=true$/Persistent=false/' /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-check.timer
 if [[ -n $DB_BACKUP_WEEKLY_REPO ]]; then
   unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
 else
@@ -317,12 +321,10 @@ else
 fi
 systemctl daemon-reload
 for t in $SYSTEM_DB_JOB_PREFIX-basebackup $SYSTEM_DB_JOB_PREFIX-check $SYSTEM_DB_JOB_PREFIX-restore-drill $SYSTEM_DB_JOB_PREFIX-restore-test $SYSTEM_DB_JOB_PREFIX-basebackup-weekly $SYSTEM_DB_JOB_PREFIX-basebackup-monthly $SYSTEM_DB_JOB_PREFIX-dump; do
-  if [[ -f /etc/systemd/system/$t.timer ]]; then
-    systemctl enable -q --now "$t.timer"
-  else
-    systemctl disable -q --now "$t.timer" 2>/dev/null || true
-  fi
+  systemctl disable -q --now "$t.timer" 2>/dev/null || true
+  rm -f "/etc/systemd/system/$t.timer"
 done
+systemctl daemon-reload
 
 cat <<EOF
 
@@ -331,6 +333,7 @@ Database backup is set up (pgBackRest, stanza $STANZA).
   Check now:          sudo -u postgres pgbackrest --config=$CFG --config-include-path=$INC --stanza=$STANZA info
   First full backup:  sudo systemctl start $SYSTEM_DB_JOB_PREFIX-basebackup.service
   Logs:               sudo journalctl -u $SYSTEM_DB_JOB_PREFIX-basebackup -n 30 --no-pager   (and Logs > Job runs)
-  Alerts:             Logs > System log (source backup), written by $SYSTEM_DB_JOB_PREFIX-check every 15 minutes
+  Schedule:           Settings > Backup (activation, schedule hour, retention, delete); no installer timers
+  Alerts:             Logs > System log (source backup)
 Open items for the owner: see infra/RUNBOOK.md, section 8 (names, destinations, key custody, first restore drill).
 EOF
