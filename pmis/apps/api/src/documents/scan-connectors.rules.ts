@@ -215,7 +215,8 @@ export function quotaVerdict(usedToday: number, dailyLimit: number): { allowed: 
 }
 
 export function ocrConfigVerdict(cfg: { enabled?: boolean; ocr_enabled?: boolean; languages?: string[] }): { ok: boolean; error: string | null } {
-  if (cfg.ocr_enabled !== true) return { ok: true, error: null };
+  const ocrOn = cfg.ocr_enabled === true || (cfg.ocr_enabled === undefined && cfg.enabled === true);
+  if (!ocrOn) return { ok: true, error: null };
   const langs = cfg.languages ?? [];
   if (langs.length === 0 || langs.some((l) => l !== "ara" && l !== "eng")) {
     return { ok: false, error: "OCR needs at least one packaged language (ara/eng) before activation" };
@@ -342,7 +343,7 @@ async function vtRequest(
     ...(body ? { body } : {}),
     timeoutMs: 60000, maxResponseBytes: 1048576,
   });
-  let json: Record<string, unknown> = {};
+  let json: Record<string, unknown>;
   try { json = JSON.parse(out.body.toString("utf8") || "{}") as Record<string, unknown>; } catch { json = {}; }
   return { status: out.status, json };
 }

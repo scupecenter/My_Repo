@@ -97495,7 +97495,7 @@ components:
         scan:
           type: object
           readOnly: true
-          description: 'Q195: what the virus scan covers (set on the server: MALWARE_SCAN, SCAN_FAILURE).'
+          description: 'Q195: what the virus scan covers (configured in Settings > Scan connectors, packages 30/58; OFF by default, Test-fingerprint gated; legacy MALWARE_SCAN/CLAMD_* environment activates nothing).'
           properties:
             mode:
               type: string

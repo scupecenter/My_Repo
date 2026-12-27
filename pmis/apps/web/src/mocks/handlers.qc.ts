@@ -87,7 +87,7 @@ const SEVERITIES_SEED: SnagSeverity[] = [
 let severities = { items: SEVERITIES_SEED.map((x) => ({ ...x })), version: 1 };
 const SETTINGS_SEED: DocumentsQcSettings = {
   new_version_inherit: false, exif_tolerance_hours: 24, geofence_radius_m: 300, require_in_app_camera: false, exif_time_zone: 'Africa/Tripoli',
-  scan: { mode: 'clamd', on_failure: 'fail_closed', uploads: true, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
+  scan: { mode: 'off', on_failure: 'fail_closed', uploads: false, generated_exports: false, zip_leaves_out_unscanned: true }, version: 1, updated_at: null,
 };
 let qcSettings: DocumentsQcSettings = { ...SETTINGS_SEED };
 const SNAGS = new Map<string, Snag[]>();
