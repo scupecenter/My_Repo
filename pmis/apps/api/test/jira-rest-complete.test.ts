@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adfToText, buildJiraFields, executeJiraPush, jiraIdempotencyLabel, jiraProjects, jiraPullFields, parseJiraIssue,
+  adfToText, buildJiraFields, executeJiraPush, jiraBackfillDone, jiraBackfillPending,
+  jiraIdempotencyLabel, jiraProjects, jiraPullFields, jiraSearchPage, parseJiraIssue,
   type JiraCall,
 } from '../src/integrations/jira-rest';
 
@@ -153,5 +154,46 @@ describe('jira complete REST (260-265)', () => {
     expect(p.sev).toBe('Major');
     expect(p.when).toBe('2026-12-31');
     expect(jiraPullFields(cfg, 'OPS')).toContain('customfield_10003');
+  });
+
+  it('owes a full first-activation backfill per project until marked done for this base URL', () => {
+    const base = 'https://jira.example.com';
+    const cfg = { projects: [{ project_key: 'OPS' }, { project_key: 'NET', direction: 'outbound' }] };
+    expect(jiraBackfillPending(cfg, base)).toEqual(['OPS']);
+    const done = { ...cfg, _jira_backfill: { base_url: base,
+      projects: { OPS: { completed_at: '2026-12-27T00:00:00.000Z', total: 1234 } } } };
+    expect(jiraBackfillPending(done, base)).toEqual([]);
+    expect(jiraBackfillDone(done, base).OPS?.total).toBe(1234);
+    // A different Jira instance owes the full backfill again.
+    expect(jiraBackfillPending(done, 'https://other.example.com')).toEqual(['OPS']);
+    // A newly added project backfills even when the others are done.
+    const added = { ...done, projects: [{ project_key: 'OPS' }, { project_key: 'SEC' }] };
+    expect(jiraBackfillPending(added, base)).toEqual(['SEC']);
+  });
+
+  it('paginates Cloud search by nextPageToken and falls back to Data Center startAt', async () => {
+    const cloud: JiraCall = async (_method, path) => (path.includes('nextPageToken=tok2')
+      ? { status: 200, json: { issues: [{ id: '2', key: 'OPS-2' }], isLast: true } }
+      : { status: 200, json: { issues: [{ id: '1', key: 'OPS-1' }], nextPageToken: 'tok2', isLast: false } });
+    const first = await jiraSearchPage(cloud, 'project = OPS', 'summary', 100);
+    expect(first.issues).toHaveLength(1);
+    expect(first.next).toEqual({ mode: 'cloud', nextPageToken: 'tok2' });
+    const second = await jiraSearchPage(cloud, 'project = OPS', 'summary', 100, first.next ?? {});
+    expect(second.issues[0]?.key).toBe('OPS-2');
+    expect(second.next).toBeNull();
+
+    const dcPaths: string[] = [];
+    const dc: JiraCall = async (_method, path) => {
+      dcPaths.push(path);
+      if (path.includes('/search/jql')) return { status: 404, json: {} };
+      return { status: 200, json: { total: 3, issues: [{ id: '1', key: 'OPS-1' }] } };
+    };
+    const page = await jiraSearchPage(dc, 'project = OPS', 'summary', 1);
+    expect(page.total).toBe(3);
+    expect(page.next).toEqual({ mode: 'dc', startAt: 1 });
+    expect(dcPaths[1]).toContain('/rest/api/3/search?');
+    // A real Cloud failure is visible, never masked by the DC fallback.
+    const denied: JiraCall = async () => ({ status: 403, json: {} });
+    expect((await jiraSearchPage(denied, 'project = OPS', 'summary', 1)).status).toBe(403);
   });
 });

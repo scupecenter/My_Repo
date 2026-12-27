@@ -550,3 +550,77 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.sync_link_save(jsonb, text) TO pmis_app;
   END IF;
 END $$;
+
+-- Audit repair (package 18): delete the old jira.enabled system-values
+-- surface. The legacy env-based mirror it switched is gone; the one Jira
+-- surface is Settings > External integrations (ext_setting_save), where
+-- direction, interval, pull window and retry policy already live in the
+-- Jira config. The three 7230 keys leave the settings registry, any stored
+-- system values, and the system_values_catalogue() body, so no second
+-- switch can be read or saved anywhere. ERP keys are untouched.
+DELETE FROM public.settings_registry
+ WHERE key IN ('jira.enabled', 'jira.sync_interval_minutes', 'jira.max_items_per_run');
+DO $$
+DECLARE def text;
+BEGIN
+  IF to_regclass('public.system_values') IS NOT NULL THEN
+    DELETE FROM public.system_values
+     WHERE key IN ('jira.enabled', 'jira.sync_interval_minutes', 'jira.max_items_per_run');
+  END IF;
+  def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
+  IF position('"jira.enabled"' IN def) > 0 THEN
+    def := regexp_replace(def,
+      '\{[^{}]*"key":\s*"jira\.(enabled|sync_interval_minutes|max_items_per_run)"[^{}]*\},?',
+      '', 'g');
+    def := regexp_replace(def, '\[\s*,', '[', 'g');
+    def := regexp_replace(def, ',\s*\]', ']', 'g');
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- First-activation backfill mark: the sync pass records a project's full
+-- pull in the server-only _jira_backfill config entry. Only the signed
+-- jira_sync job or a signed-in admin with write rights may mark it, only
+-- while Jira is enabled, and only for the base URL the pass actually
+-- pulled from, so a stale pass can never mark a new instance done.
+CREATE OR REPLACE FUNCTION public.jira_backfill_mark(p_project_key text,
+  p_base_url text, p_total integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb; state jsonb; v_base text := rtrim(btrim(COALESCE(p_base_url, '')), '/');
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'jira_sync' THEN
+    PERFORM public.ext_require_write();
+  END IF;
+  PERFORM public.ext_require_enabled('jira');
+  IF btrim(COALESCE(p_project_key, '')) !~ '^[A-Z][A-Z0-9_]{1,19}$' OR v_base = ''
+     OR p_total IS NULL OR p_total < 0 THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  SELECT config INTO cfg FROM public.ext_integration_settings WHERE kind = 'jira' FOR UPDATE;
+  IF rtrim(btrim(COALESCE(cfg->>'base_url', '')), '/') <> v_base THEN
+    PERFORM public.wf_err('validation_failed',
+      jsonb_build_object('detail', 'The backfill base URL no longer matches the configured Jira connection.'));
+  END IF;
+  state := CASE WHEN cfg->'_jira_backfill'->>'base_url' = v_base
+                THEN cfg->'_jira_backfill'
+                ELSE jsonb_build_object('base_url', v_base, 'projects', '{}'::jsonb) END;
+  state := jsonb_set(state, ARRAY['projects', btrim(p_project_key)],
+    jsonb_build_object('completed_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+                       'total', p_total), true);
+  UPDATE public.ext_integration_settings
+     SET config = cfg || jsonb_build_object('_jira_backfill', state), updated_at = now()
+   WHERE kind = 'jira';
+  PERFORM public.ext_audit('jira_backfill_mark', 'ext_integration_setting', 'jira', NULL,
+    jsonb_build_object('project_key', btrim(p_project_key), 'total', p_total),
+    'First-activation Jira backfill completed for this project.');
+  RETURN jsonb_build_object('project_key', btrim(p_project_key), 'total', p_total,
+    'backfill', state);
+END $$;
+ALTER FUNCTION public.jira_backfill_mark(text, text, integer) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.jira_backfill_mark(text, text, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.jira_backfill_mark(text, text, integer) TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.jira_backfill_mark(text, text, integer) TO pmis_app;
+  END IF;
+END $$;

@@ -26,3 +26,14 @@ deletions no longer pause a link, outbound/project-mismatched inbound is
 refused, import and webhook registration cover every configured project,
 deleting the connection also deletes the framework mirror, and idempotent
 REST calls retry 429/5xx honouring Retry-After over the pinned transport.
+
+Package-18 audit repair: the old `jira.enabled` system-values surface
+(7230 keys in the settings registry, stored values and catalogue, plus its
+Arabic/English labels) is deleted, leaving Settings > External integrations
+as the one Jira surface. First activation now backfills each inbound
+project in full on its first sync pass (every issue, Cloud nextPageToken
+or Data Center startAt pagination, no updated-window and no per-run cap),
+marked done per project and base URL only when every page and apply
+succeeded; the status door and the Settings screen show pending/done per
+project in Arabic and English. A newly added project or a changed base
+URL backfills again; deleting the connection resets it.

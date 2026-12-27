@@ -4175,7 +4175,7 @@ paths:
       operationId: jiraSyncNow
       summary: Run one Jira sync pass now (reason, audited)
       description: |
-        0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+        0.15.9999992. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. On the first pass after activation each inbound project is backfilled in full (every issue, paginated, no updated-window and no per-run cap) and marked done only when every page succeeded; later passes pull the overlap window. Counts include backfilled/backfill_projects/backfill_pending. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4259,7 +4259,7 @@ paths:
       operationId: jiraStatus
       summary: Jira connection and mirror status
       description: |
-        0.15.9999992. System Admin. Enabled/connected state, configured projects, direction, conflict policy and mirror count; the secret is never returned. `Cache-Control: no-store`.
+        0.15.9999992. System Admin. Enabled/connected state, configured projects, direction, conflict policy, per-project first-activation backfill state (pending/done/not_applicable with completed_at and total) and mirror count; the secret is never returned. `Cache-Control: no-store`.
       responses:
         '200':
           description: The Jira status.

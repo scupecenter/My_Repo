@@ -25,7 +25,11 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
-import { executeJiraPush, jiraProjects, jiraPullFields, parseJiraIssue, type JiraCall, type JiraPushResult } from './jira-rest';
+import {
+  executeJiraPush, jiraBackfillDone, jiraBackfillPending, JIRA_BACKFILL_KEY, jiraProjects,
+  jiraPullFields, jiraSearchPage, parseJiraIssue, type JiraCall, type JiraPushResult,
+  type JiraSearchCursor,
+} from './jira-rest';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -487,6 +491,14 @@ export function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: s
 function withoutJiraActivationProof(config: Json): Json {
   if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
   const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+/** Server-only Jira config entries (activation proof, backfill state) never
+ *  leave through a settings response; the client cannot supply them either
+ *  (configSchema is strict). */
+function withoutJiraServerState(config: Json): Json {
+  const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, [JIRA_BACKFILL_KEY]: _backfill, ...rest } = config;
   return rest;
 }
 
@@ -978,7 +990,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
-      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+      ? { ...i, config: withoutJiraServerState((i.config as Json) ?? {}) } : i)) : r.items;
     return { ...r, items };
   }
 
@@ -1243,6 +1255,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
+      // First-activation backfill state survives ordinary saves; pointing the
+      // connection at a different Jira instance drops it, so the new instance
+      // is backfilled in full on its first pass.
+      const backfill = stored.config[JIRA_BACKFILL_KEY];
+      if (backfill && typeof backfill === 'object' && !Array.isArray(backfill)
+        && jiraBaseUrl((backfill as Json).base_url) === baseUrl && baseUrl !== '') {
+        configToSave = { ...configToSave, [JIRA_BACKFILL_KEY]: backfill };
+      }
     }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -1256,7 +1276,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    return kind === 'jira' ? { ...saved, config: withoutJiraServerState((saved.config as Json) ?? {}) } : saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -1669,6 +1689,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       projects: jiraProjects(s.config).map((pr) => pr.project_key),
       direction: (s.config.direction as string) ?? 'two_way',
       conflict_policy: (s.config.conflict_policy as string) ?? 'manual',
+      // First-activation backfill, per project: pending projects pull in
+      // full on the first pass after activation; done ones carry when and
+      // how many issues the full pull saw.
+      backfill: jiraProjects(s.config).map((pr) => {
+        const done = jiraBackfillDone(s.config, jiraBaseUrl(s.config.base_url))[pr.project_key];
+        return {
+          project_key: pr.project_key,
+          status: pr.direction === 'outbound' ? 'not_applicable' : done ? 'done' : 'pending',
+          completed_at: done?.completed_at ?? null,
+          total: done?.total ?? null,
+        };
+      }),
       mirror,
     };
   }
@@ -4032,6 +4064,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * onto the local entity. Dedupe is issue+version, so a re-pull of an
    * unchanged issue is a duplicate, never a second apply. A provider
    * failure is counted and named in the run, never silent.
+   *
+   * First activation: a project with no completed backfill for this base
+   * URL pulls in full -- every issue, no updated-window and no per-run cap
+   * -- and is marked done only when every page and every apply succeeded,
+   * so a failed first pass retries the full backfill next time (dedupe
+   * makes the overlap harmless). Later passes use the overlap window.
    */
   private async jiraSyncPull(
     s: { config: Json; secret: string | null }, runId: string, policy: string,
@@ -4044,6 +4082,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const windowMinutes = typeof s.config.pull_window_minutes === 'number'
       ? s.config.pull_window_minutes : Math.max(interval * 2, 60);
     const maxItems = typeof s.config.max_items_per_run === 'number' ? s.config.max_items_per_run : 500;
+    const pendingBackfill = new Set(jiraBackfillPending(s.config, jiraBaseUrl(s.config.base_url)));
     let pulledTotal = 0;
     const call = jiraTransport(s.config, s.secret);
     const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
@@ -4055,31 +4094,35 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     for (const project of jiraProjects(s.config)) {
       const projectPolicy = project.conflict_policy ?? policy;
       if (project.direction === 'outbound') continue;
-      const jql = `project = ${project.project_key} AND updated >= -${windowMinutes}m ORDER BY updated ASC`;
+      const backfill = pendingBackfill.has(project.project_key);
+      const jql = backfill
+        ? `project = ${project.project_key} ORDER BY updated ASC, key ASC`
+        : `project = ${project.project_key} AND updated >= -${windowMinutes}m ORDER BY updated ASC, key ASC`;
       const fields = jiraPullFields(s.config, project.project_key);
-      let startAt = 0;
-      let total = Number.POSITIVE_INFINITY;
-      const mirror: Json[] = [];
-      while (startAt < total && pulledTotal < maxItems) {
-        const pageSize = Math.min(100, maxItems - pulledTotal);
-        let data: Json;
+      let cursor: JiraSearchCursor | null = {};
+      let projectPulled = 0;
+      let projectFailed = false;
+      while (cursor && (backfill || pulledTotal < maxItems)) {
+        const pageSize = backfill ? 100 : Math.min(100, maxItems - pulledTotal);
+        let page;
         try {
-          const r = await call('GET',
-            `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=${pageSize}&fields=${encodeURIComponent(fields)}`);
-          if (r.status < 200 || r.status >= 300) {
-            counts.pull_error = (counts.pull_error ?? 0) + 1;
-            break;
-          }
-          data = r.json;
+          page = await jiraSearchPage(call, jql, fields, pageSize, cursor);
         } catch {
           counts.pull_error = (counts.pull_error ?? 0) + 1;
+          projectFailed = true;
           break;
         }
-        const issues = ((data.issues as Json[]) ?? []) as Record<string, unknown>[];
-        total = typeof data.total === 'number' ? data.total : startAt + issues.length;
-        if (!issues.length) break;
+        if (page.status < 200 || page.status >= 300) {
+          counts.pull_error = (counts.pull_error ?? 0) + 1;
+          projectFailed = true;
+          break;
+        }
+        const issues = page.issues as Record<string, unknown>[];
+        if (!issues.length) { cursor = page.next; break; }
         counts.pulled = (counts.pulled ?? 0) + issues.length;
         pulledTotal += issues.length;
+        projectPulled += issues.length;
+        const mirror: Json[] = [];
         for (const issue of issues) {
           const parsed = parseJiraIssue(issue, s.config);
           const issueId = String(parsed.external_id ?? '');
@@ -4118,18 +4161,33 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             else counts.applied = (counts.applied ?? 0) + 1;
           } catch {
             counts.pull_error = (counts.pull_error ?? 0) + 1;
+            projectFailed = true;
           }
         }
-        startAt += issues.length;
+        if (mirror.length) {
+          try {
+            await this.jiraSyncDoor(
+              Prisma.sql`SELECT jira_mirror_upsert(${JSON.stringify(mirror)}::jsonb) AS r`, tick);
+            counts.mirrored = (counts.mirrored ?? 0) + mirror.length;
+          } catch {
+            counts.pull_error = (counts.pull_error ?? 0) + 1;
+            projectFailed = true;
+          }
+        }
+        cursor = page.next;
       }
-      if (mirror.length) {
+      if (backfill && !projectFailed && !cursor) {
         try {
           await this.jiraSyncDoor(
-            Prisma.sql`SELECT jira_mirror_upsert(${JSON.stringify(mirror)}::jsonb) AS r`, tick);
-          counts.mirrored = (counts.mirrored ?? 0) + mirror.length;
+            Prisma.sql`SELECT jira_backfill_mark(${project.project_key}::text,
+              ${jiraBaseUrl(s.config.base_url)}::text, ${projectPulled}::int) AS r`, tick);
+          counts.backfilled = (counts.backfilled ?? 0) + projectPulled;
+          counts.backfill_projects = (counts.backfill_projects ?? 0) + 1;
         } catch {
           counts.pull_error = (counts.pull_error ?? 0) + 1;
         }
+      } else if (backfill) {
+        counts.backfill_pending = (counts.backfill_pending ?? 0) + 1;
       }
     }
   }

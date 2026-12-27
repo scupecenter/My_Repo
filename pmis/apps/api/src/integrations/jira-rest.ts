@@ -21,6 +21,7 @@ export interface JiraProjectConfig {
   conflict_policy?: string;
 }
 
+const ok = (s: number): boolean => s >= 200 && s < 300;
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {});
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -54,6 +55,99 @@ export function jiraProjects(config: Json): JiraProjectConfig[] {
 export function jiraProjectFor(config: Json, projectKey?: string): JiraProjectConfig | undefined {
   const projects = jiraProjects(config);
   return projects.find((p) => p.project_key === projectKey) ?? projects[0];
+}
+
+/** Server-only first-activation backfill state, stored in the Jira config
+ *  under `_jira_backfill` and never returned by the settings doors:
+ *  { base_url, projects: { OPS: { completed_at, total } } }. A project with
+ *  no completed entry for the current base URL has never been fully pulled,
+ *  so its first sync pass after activation pulls the whole project (no
+ *  updated-window, no per-run cap); later passes use the window. Changing
+ *  the base URL or deleting the connection resets it, so a new instance or
+ *  a newly added project backfills in full exactly once. */
+export const JIRA_BACKFILL_KEY = '_jira_backfill';
+
+export interface JiraBackfillEntry { completed_at: string; total: number }
+
+export function jiraBackfillDone(
+  config: Json, baseUrl: string,
+): Record<string, JiraBackfillEntry> {
+  const state = obj(config[JIRA_BACKFILL_KEY]);
+  if (str(state.base_url) !== baseUrl.trim().replace(/\/+$/, '')) return {};
+  const out: Record<string, JiraBackfillEntry> = {};
+  for (const [key, raw] of Object.entries(obj(state.projects))) {
+    const entry = obj(raw);
+    if (str(entry.completed_at)) {
+      out[key] = { completed_at: str(entry.completed_at), total: Number(entry.total) || 0 };
+    }
+  }
+  return out;
+}
+
+/** Projects whose first full backfill is still owed (inbound-capable only). */
+export function jiraBackfillPending(config: Json, baseUrl: string): string[] {
+  const done = jiraBackfillDone(config, baseUrl);
+  return jiraProjects(config)
+    .filter((pr) => pr.direction !== 'outbound' && !done[pr.project_key])
+    .map((pr) => pr.project_key);
+}
+
+export interface JiraSearchCursor {
+  mode?: 'cloud' | 'dc';
+  startAt?: number;
+  nextPageToken?: string;
+}
+
+export interface JiraSearchPage {
+  status: number;
+  issues: Json[];
+  /** Data Center total; undefined on Cloud (token pagination has no total). */
+  total?: number;
+  next: JiraSearchCursor | null;
+}
+
+/**
+ * One search page on either Jira flavour: Cloud's /search/jql with
+ * nextPageToken (the old /search is removed there), falling back to Data
+ * Center's /search with startAt/total when /search/jql is not served
+ * (404/405/410 on the first page). The returned cursor carries the mode so
+ * a pass never mixes pagination styles mid-project.
+ */
+export async function jiraSearchPage(
+  call: JiraCall, jql: string, fields: string, pageSize: number,
+  cursor: JiraSearchCursor = {},
+): Promise<JiraSearchPage> {
+  if (cursor.mode !== 'dc') {
+    const token = cursor.nextPageToken
+      ? `&nextPageToken=${encodeURIComponent(cursor.nextPageToken)}` : '';
+    const r = await call('GET',
+      `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=${pageSize}`
+      + `&fields=${encodeURIComponent(fields)}${token}`);
+    if (ok(r.status)) {
+      const issues = arr(r.json.issues).map(obj);
+      const nextToken = str(r.json.nextPageToken);
+      const isLast = r.json.isLast === true || !nextToken || !issues.length;
+      return {
+        status: r.status, issues,
+        next: isLast ? null : { mode: 'cloud', nextPageToken: nextToken },
+      };
+    }
+    if (cursor.nextPageToken || ![404, 405, 410].includes(r.status)) {
+      return { status: r.status, issues: [], next: null };
+    }
+  }
+  const startAt = cursor.startAt ?? 0;
+  const r = await call('GET',
+    `/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}`
+    + `&maxResults=${pageSize}&fields=${encodeURIComponent(fields)}`);
+  if (!ok(r.status)) return { status: r.status, issues: [], next: null };
+  const issues = arr(r.json.issues).map(obj);
+  const total = typeof r.json.total === 'number' ? r.json.total : startAt + issues.length;
+  const nextStart = startAt + issues.length;
+  return {
+    status: r.status, issues, total,
+    next: issues.length && nextStart < total ? { mode: 'dc', startAt: nextStart } : null,
+  };
 }
 
 /** Plain text (or an already-ADF value) to Atlassian Document Format. */
@@ -206,8 +300,6 @@ export interface JiraPushResult {
   applied: string[];
 }
 
-const ok = (s: number): boolean => s >= 200 && s < 300;
-
 /**
  * One complete outbound push: create (idempotent by label search, so a
  * retry or a partial failure never duplicates the issue) or update, then
@@ -237,10 +329,9 @@ export async function executeJiraPush(
       const idem = str(payload.idempotency_key) || `${input.entity_type}:${input.local_id}`;
       const label = jiraIdempotencyLabel(idem);
       const jql = `project = ${projectKey} AND labels = "${label}"`;
-      const found = await call('GET',
-        `/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=1&fields=key`);
+      const found = await jiraSearchPage(call, jql, 'key', 1);
       if (!ok(found.status)) return fail(`Jira idempotency search answered ${found.status}`);
-      const existing = obj(arr(found.json.issues)[0]);
+      const existing = obj(found.issues[0]);
       if (str(existing.key)) {
         key = str(existing.key); id = str(existing.id); applied.push('create-deduped');
       } else {

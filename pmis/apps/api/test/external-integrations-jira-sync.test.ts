@@ -109,6 +109,21 @@ describe('jira sync (9625)', () => {
     expect(run.body.status).toBe('ok');
     expect((run.body.counts as Record<string, number>).pull_error).toBe(1);
     expect((run.body.counts as Record<string, number>).pushed).toBe(0);
+    // First activation owes the full backfill; the refused provider leaves
+    // it pending (never marked done) and the status door says so.
+    expect((run.body.counts as Record<string, number>).backfill_pending).toBe(1);
+    const status = await api.call('get', '/settings/integrations/external/jira/status');
+    expect(status.status).toBe(200);
+    expect(status.body.backfill).toEqual([
+      { project_key: 'OPS', status: 'pending', completed_at: null, total: null }]);
+    expect(JSON.stringify(status.body)).not.toContain('_jira_backfill');
+    // The old jira.enabled system-values surface is deleted everywhere.
+    const registry = await db.query(
+      `SELECT count(*)::int AS n FROM settings_registry
+        WHERE key IN ('jira.enabled', 'jira.sync_interval_minutes', 'jira.max_items_per_run')`);
+    expect(registry.rows[0].n).toBe(0);
+    const catalogue = await db.query('SELECT system_values_catalogue() AS c');
+    expect(JSON.stringify(catalogue.rows[0].c)).not.toContain('jira.enabled');
 
     const after = await db.query('SELECT jira_sync_tick_due() AS due');
     expect(after.rows[0].due).toBe(false);
