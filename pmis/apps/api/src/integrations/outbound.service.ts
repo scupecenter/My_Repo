@@ -14,7 +14,8 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
-import { outboundArchiveSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { outboundArchiveSchema, outboundReasonSchema, outboundDestinationSchema, outboundEnabledPutSchema } from "./outbound.schema";
+import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, connectorPackage } from "./framework/connector-package";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -343,6 +344,15 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
       enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
+    if (b.active && (b.kind === "chat" || b.kind === "webhook")) {
+      // Test-fingerprint gate (packages 2 Teams chat / 51 extra messaging): create OFF,
+      // Test Connection, then activate with the proof; target/events change invalidates it.
+      const gateConfig = { id: did, kind: b.kind, target: target, events: [...b.events].sort() };
+      if (!activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, "")) {
+        throw problems.validation([{ path: "/active", code: "invalid",
+          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes." }]);
+      }
+    }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
         ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
@@ -360,11 +370,61 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** GET /settings/integrations/outbound/deliveries */
-  async deliveries(auth: AuthContext) {
+  async deliveries(auth: AuthContext, limitRaw?: string, cursor?: string) {
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT admin_outbound_deliveries(100::int) AS j`;
-    return { items: r[0]!.j };
+    const limit = Math.min(200, Math.max(1, Number(limitRaw) || 100));
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_outbound_deliveries_page(${limit}::int, ${cursor ?? null}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** Test Connection before activation (Teams chat / extra messaging): synchronous
+   *  pinned-SSRF post through the saved destination while OFF; returns fingerprint proof. */
+  async testConnection(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    parse(outboundReasonSchema, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; secret_enc: string | null } }[]>(Prisma.sql`
+      SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`);
+    const t = rows[0]!.j;
+    const url = t.kind === "chat" && t.secret_enc
+      ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : t.target;
+    const bad = (t.kind === "chat" ? chatUrlProblem(url) : null) ?? (await checkWebhookUrl(url));
+    if (bad) return { ok: false, detail: `provider URL refused: ${bad}`, fingerprint: null, activation_proof: null };
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return { ok: false, detail: resolved.error, fingerprint: null, activation_proof: null };
+    let status = 0;
+    try {
+      status = await requestPinnedHttps(resolved.target, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(t.kind === "chat" ? { text: "Test connection" } : { event: "test", title: "Test connection" }),
+      });
+    } catch { return { ok: false, detail: "provider request failed", fingerprint: null, activation_proof: null }; }
+    if (status < 200 || status >= 300) return { ok: false, detail: `provider answered ${status}`, fingerprint: null, activation_proof: null };
+    const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
+    const proof = activationProof(this.key(), t.kind,
+      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, "", exp);
+    return { ok: true, detail: "The provider accepted the test post.", fingerprint: proofFingerprint(proof),
+      activation_proof: proof, activation_proof_expires_at: new Date(exp).toISOString() };
+  }
+
+  /** Full-delete lifecycle: deliveries + destination + sealed secret, audited. */
+  async deleteDestination(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    const b = parse(outboundReasonSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_delete_outbound_destination(${did}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** Unified catalogue entries for packages 2/3/4/51 (ar/en, OFF, sealed fields,
+   *  native pagination style per provider: Graph nextLink, Zoom next_page_token,
+   *  Meet nextPageToken). */
+  connectorCatalogue() {
+    return [connectorPackage("teams"), connectorPackage("zoom"),
+      connectorPackage("google_meet"), connectorPackage("extra_messaging")];
   }
 
   // ------------------------------------------------------------------ the worker

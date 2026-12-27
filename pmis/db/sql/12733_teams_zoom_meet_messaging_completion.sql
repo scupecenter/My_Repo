@@ -1,0 +1,64 @@
+-- 12733_teams_zoom_meet_messaging_completion (packages 2 Teams / 3 Zoom / 4 Meet / 51 extra messaging): full-delete lifecycle,
+-- cursor-paginated delivery log, test-connection target door. OFF by default; sealed secrets
+-- only (never returned, never env); FORCE RLS on the outbound tables; deliveries stay the
+-- outbox/DLQ log (queued -> sent/dead, requeue), dedupe UNIQUE(destination_id, notification_id).
+-- Mirror: db/sql/12733_teams_zoom_meet_messaging_completion.sql (kept byte-identical).
+
+ALTER TABLE public.outbound_destinations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.outbound_destinations FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.outbound_deliveries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.outbound_deliveries FORCE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION admin_outbound_destination_test_target(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur public.outbound_destinations;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT * INTO cur FROM public.outbound_destinations WHERE id = p_id;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN jsonb_build_object('kind', cur.kind, 'target', cur.target, 'events', cur.events,
+    'secret_enc', cur.secret_enc);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION admin_delete_outbound_destination(p_id uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur public.outbound_destinations; n int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.outbound_destinations WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  DELETE FROM public.outbound_deliveries WHERE destination_id = p_id;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  DELETE FROM public.outbound_destinations WHERE id = p_id;
+  PERFORM public.log_audit_write('outbound_destination_delete', 'outbound_destination', p_id::text,
+    jsonb_build_object('kind', cur.kind, 'label', cur.label, 'deliveries_deleted', n),
+    jsonb_build_object('deleted', true), btrim(p_reason));
+  RETURN jsonb_build_object('deleted', true, 'id', p_id, 'deliveries_deleted', n);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION admin_outbound_deliveries_page(p_limit integer, p_cursor text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE lim int := least(greatest(coalesce(p_limit, 100), 1), 200); rows jsonb; nxt text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT coalesce(jsonb_agg(r ORDER BY r.created_at DESC, r.id DESC), '[]'::jsonb) INTO rows FROM (
+    SELECT l.id, d.label AS destination, d.kind, l.event, l.status, l.attempts, l.last_status,
+           l.last_error, l.created_at, l.sent_at
+      FROM public.outbound_deliveries l JOIN public.outbound_destinations d ON d.id = l.destination_id
+     WHERE p_cursor IS NULL OR (l.created_at, l.id) < (
+       SELECT c.created_at, c.id FROM public.outbound_deliveries c WHERE c.id = p_cursor::uuid)
+     ORDER BY l.created_at DESC, l.id DESC LIMIT lim) r;
+  SELECT r ->> 'id' INTO nxt FROM jsonb_array_elements(rows) r
+   ORDER BY (r ->> 'created_at')::timestamptz ASC LIMIT 1;
+  RETURN jsonb_build_object('items', rows,
+    'next_cursor', CASE WHEN jsonb_array_length(rows) = lim THEN nxt ELSE NULL END,
+    'total', jsonb_array_length(rows));
+END
+$$;
+
+REVOKE ALL ON FUNCTION admin_outbound_destination_test_target(uuid),
+  admin_delete_outbound_destination(uuid, text),
+  admin_outbound_deliveries_page(integer, text) FROM PUBLIC;

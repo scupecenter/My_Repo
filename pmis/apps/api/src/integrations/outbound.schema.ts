@@ -56,8 +56,10 @@ export const outboundDestinationSchema = z
     events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
     /** Registers a record event applies to; empty means every register. The database checks the keys exist. */
     registers: z.array(z.string().trim().min(1).max(80)).max(100).default([]),
-    active: z.boolean().default(true),
+    active: z.boolean().default(false),
+    activation_proof: z.object({ v: z.literal(1), exp: z.number(), mac: z.string().regex(/^[0-9a-f]{64}$/) }).strict().optional(),
   })
   .strict();
 
 export const outboundArchiveSchema = z.object({ reason, archived: z.boolean().default(true) }).strict();
+export const outboundReasonSchema = z.object({ reason }).strict();

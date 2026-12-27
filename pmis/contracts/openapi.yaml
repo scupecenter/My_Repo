@@ -18249,6 +18249,36 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/outbound/destinations/{id}/test-connection:
+    post:
+      tags: [settings]
+      operationId: outboundDestinationTestConnection
+      summary: Test Connection before activation (Teams chat / extra messaging, audited)
+      description: |
+        Packages 2/51. Synchronous pinned-SSRF test post while OFF; success returns a
+        non-secret fingerprint and the activation proof required within 10 minutes.
+        Teams/Zoom/Google Meet catalogue: OFF by default, sealed secret envelope,
+        native pagination (Graph nextLink, Zoom next_page_token, Meet nextPageToken).
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Test result with fingerprint/proof., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/destinations/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteOutboundDestination
+      summary: Full-delete a destination (deliveries + sealed secret, audited)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/outbound/deliveries:
     get:
       tags: [settings]
