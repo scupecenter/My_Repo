@@ -1067,6 +1067,21 @@ export const useDeleteExtraMessagingConnection = () => {
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
+/** Full-delete (packages 2/3/4/51): the dedicated DELETE door wipes config,
+ *  sealed secret and (Zoom) OAuth state; never a plain save. */
+export const useDeleteConnectorConnection = () => {
+  const qc = useQueryClient();
+  const paths: Record<string, string> = {
+    teams: '/settings/integrations/external/teams/connection',
+    zoom: '/settings/integrations/external/zoom/connection',
+    google_meet: '/settings/integrations/external/google-meet/connection',
+    extra_messaging: '/settings/integrations/external/extra-messaging/connection',
+  };
+  return useMutation<{ deleted: boolean }, ApiError, { kind: string; reason: string }>({
+    mutationFn: ({ kind, reason }) => api.del(paths[kind]!, { query: { reason } }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
 export const useConnectorPackages = (lang: 'ar' | 'en' = 'en') => useQuery({
   queryKey: ['connector-packages', lang],
   queryFn: () => api.get<{ packages: Record<string, unknown>[]; mobile: { key: string; label: string; enabled: boolean }[] }>(

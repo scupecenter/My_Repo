@@ -3,7 +3,7 @@ import {
   activationProof, activationProofValid, collectPages, connectorMobileStatus,
   connectorPackage, connectorReportRows, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest,
-  extraMessagingTestRequest, nextCursorOf, withoutActivationProof,
+  extraMessagingTestRequest, nextCursorOf, redactForLog, retryDecision, withoutActivationProof,
 } from '../src/integrations/framework/connector-package';
 const key = Buffer.alloc(32, 3);
 describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => {
@@ -61,5 +61,13 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
     const rocket = extraMessagingPage('rocket_chat',
       { messages: [{ _id: 'a' }], total: 3, offset: 0 });
     expect(rocket.next).toBe('1');
+  });
+  it('retry/DLQ classification and log redaction carry no secret', () => {
+    expect(retryDecision({ http: 429, attempt: 1, retryAfterSeconds: 7 }))
+      .toEqual({ action: 'retry', delaySeconds: 7 });
+    expect(retryDecision({ http: 503, attempt: 5 }).action).toBe('dead_letter');
+    expect(retryDecision({ http: 400, attempt: 1 }).action).toBe('permanent');
+    expect(redactForLog({ provider: 'discord', nested: { auth_token: 'x' } }))
+      .toEqual({ provider: 'discord', nested: {} });
   });
 });

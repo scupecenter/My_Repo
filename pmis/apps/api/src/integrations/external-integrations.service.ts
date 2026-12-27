@@ -29,7 +29,8 @@ import {
   ACTIVATION_PROOF_KEY, ACTIVATION_PROOF_TTL_MS, activationProof, activationProofValid,
   collectPages, connectorMobileStatus, connectorPackage, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest, extraMessagingSpec,
-  extraMessagingTestRequest, nextCursorOf, proofFingerprint, withoutActivationProof,
+  extraMessagingTestRequest, nextCursorOf, proofFingerprint, redactForLog, retryDecision,
+  connectorReportRows, withoutActivationProof,
 } from './framework/connector-package'; // packages 2/3/4/51
 
 type Json = Record<string, unknown>;
@@ -986,6 +987,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       packages: ['teams', 'zoom', 'google_meet', 'extra_messaging']
         .map((k) => ({ ...connectorPackage(k), enabled: states[k]?.enabled === true })),
       mobile: connectorMobileStatus(states, lang),
+      report: connectorReportRows(states),
     };
   }
 
@@ -3579,8 +3581,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const req = extraMessagingSendRequest(s.config, env, b.title, b.text)!;
     const res = await this.extraMessagingCall(req);
     if (!res.ok) {
+      const retry = retryDecision({ http: res.status, attempt: 1,
+        retryAfterSeconds: Number(res.headers?.['retry-after']) || null });
+      this.log.warn(`extra messaging send failed ${JSON.stringify(redactForLog(
+        { provider: spec.provider, http: res.status, retry: retry.action }))}`);
       throw new ProblemException(502, 'service_unavailable',
-        { detail: `${spec.labelEn} answered ${res.status}.` });
+        { detail: `${spec.labelEn} answered ${res.status} (${retry.action}`
+          + `${retry.action === 'retry' ? ` in ${retry.delaySeconds}s` : ''}).` });
     }
     const body = await res.json().catch(() => ({})) as Json;
     if (spec.provider === 'viber' && body.status !== 0) {

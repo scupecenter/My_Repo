@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, useExtraMessagingTest, useExtraMessagingMessages, useDeleteConnectorConnection, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -292,6 +292,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [reasonOpen, setReasonOpen] = useState(false);
   const jiraTest = useJiraTestConnection();
   const jiraDelete = useDeleteJiraConnection();
+  const connectorDelete = useDeleteConnectorConnection();
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -443,9 +444,13 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       }} />
       {partKeys.length > 0 && (
         <FormDialog open={deleteOpen && item.kind !== 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
-          // Delete = wipe config and the sealed secret and switch off, in one audited save:
-          // the kind returns unconfigured and nothing can send or receive until re-entered.
-          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          // Packages 2/3/4/51 delete through their dedicated door (config + sealed
+          // secret wiped, Zoom OAuth state cleared); other kinds wipe via save.
+          if (['teams', 'zoom', 'google_meet', 'extra_messaging'].includes(item.kind)) {
+            await connectorDelete.mutateAsync({ kind: item.kind, reason });
+          } else {
+            await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          }
           toast(t('settings.audited'));
           setEnabled(false); setConfig({}); setSecret(''); setSecretParts({});
           setClearSecret(false);
@@ -1398,11 +1403,41 @@ function ErpActivity() {
   );
 }
 
+/** Package 51 activity: native Test Connection (fingerprint proof) and the
+ *  inbound list with native pagination; OFF until activated in the card above. */
+function ExtraMessagingActivity() {
+  const { t } = useTranslation();
+  const test = useExtraMessagingTest();
+  const messages = useExtraMessagingMessages();
+  const [result, setResult] = useState('');
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-extra_messaging">
+      <h3 className="font-semibold">{t('extint.kind_extra_messaging')}</h3>
+      <p className="text-sm text-mute">{t('extint.desc_extra_messaging')}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn text-sm" data-testid="extint-extra-test" disabled={test.isPending}
+          onClick={() => test.mutate({ reason: 'Extra messaging connection test from settings.' }, {
+            onSuccess: (r) => setResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}`
+              + `${r.provider ? ` · ${r.provider}` : ''}${r.fingerprint ? ` · ${r.fingerprint}` : ''}`),
+            onError: (e) => setResult(errText(e, t)),
+          })}>{t('extint.test_connection')}</button>
+        <button type="button" className="btn text-sm" data-testid="extint-extra-messages" disabled={messages.isPending}
+          onClick={() => messages.mutate({ reason: 'List extra messaging inbound messages from settings.' }, {
+            onSuccess: (r) => setResult(r.detail ?? `${r.provider}: ${r.items.length} · ${r.pages}`),
+            onError: (e) => setResult(errText(e, t)),
+          })}>{t('extint.messages')}</button>
+        {result && <span className="text-sm text-mute" data-testid="extint-extra-result">{result}</span>}
+      </div>
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {  if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
+  if (kind === 'extra_messaging') return <ExtraMessagingActivity />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
   // __MORE_ACTIVITIES__
