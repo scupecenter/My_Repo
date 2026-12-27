@@ -12,6 +12,7 @@ import {
 import { emitMobileOutbox } from './mobile-outbox';
 import { pinnedLookup, resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
 import { sanitizePushPayload } from './mobile-role-companion.rules';
+import { apnsPushHost, pushPinnedHostProblem } from '../push/push-delivery';
 
 const MOBILE_PUSH_EVERY_MS = 30_000;
 const MOBILE_PUSH_BATCH = 50;
@@ -47,7 +48,8 @@ export type FcmSend = (args: { projectId: string; accessToken: string; token: st
 export type FcmTokenExchange = (assertion: string) => Promise<string>;
 
 async function defaultApnsSend(args: Parameters<ApnsSend>[0]): Promise<MobilePushOutcome> {
-  const host = args.sandbox ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+  const host = apnsPushHost(args.sandbox);
+  if (pushPinnedHostProblem('apns', host)) return 'failed';
   // DNS pinning (package 23 point 7): resolve the fixed Apple host once,
   // refuse non-public answers, and connect only to the validated addresses.
   const resolved = await resolveWebhookUrl(host);
@@ -86,8 +88,8 @@ async function defaultApnsSend(args: Parameters<ApnsSend>[0]): Promise<MobilePus
 
 /** Pinned HTTPS to fixed Google hosts only (SSRF/DNS-rebinding, package 23 point 7). */
 async function pinnedGoogle(url: string, headers: Record<string, string>, body: string) {
-  const host = new URL(url).hostname;
-  if (!['oauth2.googleapis.com', 'fcm.googleapis.com'].includes(host)) throw new Error('fcm host not allowed');
+  const problem = pushPinnedHostProblem('fcm', url);
+  if (problem) throw new Error(`fcm host not allowed (${problem})`);
   const resolved = await resolveWebhookUrl(url);
   if ('error' in resolved) throw new Error(`fcm host refused: ${resolved.error}`);
   return requestPinnedHttpsBody(resolved.target, {
@@ -250,6 +252,15 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext(MOBILE_PUSH_JOB));
           await tx.$executeRaw(Prisma.sql`SELECT mobile_push_mark(${r.device_row_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+          // Delivery log (point 7/9): outcome only, no token or payload; a
+          // log refusal never rolls back the cursor mark above.
+          await tx.$executeRaw`SAVEPOINT mobile_push_log`;
+          try {
+            await tx.$executeRaw(Prisma.sql`SELECT push_log_outcome(${r.device_row_id}::uuid, ${r.platform === 'ios' ? 'apns' : 'fcm'}::text, ${outcome === 'ok' ? 'ok' : outcome === 'gone' ? 'gone' : 'retry'}::text, ${outcome}::text)`);
+            await tx.$executeRaw`RELEASE SAVEPOINT mobile_push_log`;
+          } catch {
+            await tx.$executeRaw`ROLLBACK TO SAVEPOINT mobile_push_log`;
+          }
           if (outcome === 'ok') {
             // Item 115: the delivered alert emits mobile.push.alerted
             // into the existing automation Outbox in this same signed

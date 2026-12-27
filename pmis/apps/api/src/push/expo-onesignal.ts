@@ -138,3 +138,37 @@ export function parseExpoReceipts(payload: unknown): ExpoReceipt[] {
     };
   });
 }
+
+/** OneSignal inbound sync (point 6): page the app's subscriptions on the fixed
+ * host so disabled/invalid ones are applied back to the local register. */
+export function oneSignalSubscriptionsCall(
+  cfg: { appId: string; restApiKey: string }, limit: number, offset: number,
+): { url: string; headers: Record<string, string> } {
+  if (!cfg.appId || !cfg.restApiKey) throw new Error('onesignal app id and sealed key required');
+  const lim = Math.max(1, Math.min(limit || 300, 300));
+  const off = Math.max(0, offset || 0);
+  return {
+    url: `https://${ONESIGNAL_HOST}/apps/${encodeURIComponent(cfg.appId)}/subscriptions?limit=${lim}&offset=${off}`,
+    headers: { authorization: `Basic ${cfg.restApiKey}`, accept: 'application/json' },
+  };
+}
+
+export interface OneSignalSubscription { id: string; enabled: boolean; invalid: boolean }
+
+/** Parse one OneSignal subscriptions page; only id + enabled/invalid flags are kept. */
+export function parseOneSignalSubscriptions(payload: unknown): OneSignalSubscription[] {
+  const o = (payload ?? {}) as Record<string, unknown>;
+  const rows = Array.isArray(o.subscriptions) ? o.subscriptions
+    : Array.isArray(o.players) ? o.players : [];
+  const out: OneSignalSubscription[] = [];
+  for (const r of rows) {
+    const row = (r ?? {}) as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !row.id) continue;
+    out.push({
+      id: row.id,
+      enabled: row.enabled !== false && row.notification_types !== -2,
+      invalid: row.invalid_identifier === true || row.notification_types === -2,
+    });
+  }
+  return out;
+}

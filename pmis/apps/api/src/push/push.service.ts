@@ -17,8 +17,8 @@ import { pinnedLookup, resolveWebhookUrl, requestPinnedHttpsBody } from '../inte
 import { Agent as HttpsAgent } from 'node:https';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
-import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushProviderFingerprint } from './push-delivery';
-import { chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall, oneSignalSendCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult } from './expo-onesignal';
+import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint } from './push-delivery';
+import { chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall, oneSignalSendCall, oneSignalSubscriptionsCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult, parseOneSignalSubscriptions } from './expo-onesignal';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -103,8 +103,9 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** Pinned HTTPS to a fixed official provider host only (SSRF/rebinding, point 7). */
   private async pinnedCall(url: string, init: { method: string; headers: Record<string, string>; body?: string }) {
-    const host = new URL(url).hostname;
-    if (!['exp.host', 'api.onesignal.com'].includes(host)) throw new Error('push host not allowed');
+    const provider = new URL(url).hostname === 'exp.host' ? 'expo' : 'onesignal';
+    const problem = pushPinnedHostProblem(provider, url);
+    if (problem) throw new Error(`push host not allowed (${problem})`);
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) throw new Error(`push host refused: ${resolved.error}`);
     const res = await requestPinnedHttpsBody(resolved.target, {
@@ -118,7 +119,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void gated(this.db, 'web_push', async () => { await this.sendDue(); await this.sendDueDevices(); await this.syncExpoReceipts(); }).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    this.timer = setInterval(() => { void gated(this.db, 'web_push', async () => { await this.sendDue(); await this.sendDueDevices(); await this.syncExpoReceipts(); await this.syncOneSignalSubscriptions(); }).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
@@ -296,6 +297,29 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       Prisma.sql`SELECT push_admin_delete_subscription(${id}::uuid, ${b.reason}::text) AS r`);
   }
 
+
+  /** Complete delete (point 5): VAPID config, sealed private key, recorded
+   * test and every web subscription; delivery log stays read-only history. */
+  async deleteVapid(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can delete VAPID settings.' });
+    const b = parse(z.object({ reason }).strict(), raw);
+    const r = await this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT push_vapid_delete(${b.reason}::text) AS r`);
+    await this.refreshTransport();
+    return r;
+  }
+
+  /** Delivery log report (points 7/9): secret-free outcomes, cursor page. */
+  async deliveryLog(auth: AuthContext, provider: string, limit: number, cursor?: string) {
+    if (!['web', 'expo', 'onesignal', 'apns', 'fcm'].includes(provider)) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Unknown push provider.' });
+    }
+    if (cursor && !/^[0-9a-f-]{36}$/i.test(cursor)) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Invalid cursor.' });
+    }
+    return this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT push_delivery_log_page(${provider}::text, ${Math.max(1, Math.min(limit || 50, 200))}::int, ${cursor ?? null}::uuid) AS r`);
+  }
 
   /** Own Expo/OneSignal device token on the one push_subscriptions register (999987). */
   async registerDevice(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
@@ -557,12 +581,55 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       Prisma.sql`SELECT push_provider_subscriptions_json(${provider}::text, ${Math.max(1, Math.min(limit || 50, 200))}::int, ${cursor ?? null}::uuid) AS r`);
   }
 
-  /** Admin sync now: Expo receipts applied locally (point 6). */
+  /**
+   * OneSignal inbound sync (point 6): page the app's subscriptions from
+   * api.onesignal.com through pinned HTTPS and prune local OneSignal rows
+   * the provider reports disabled/invalid. Pagination is bounded per pass
+   * (10 pages of 300) and resumes next pass; no token is logged.
+   */
+  async syncOneSignalSubscriptions(): Promise<{ checked: number; pruned: number }> {
+    const cfg = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('web_push'));
+      const rows = await tx.$queryRaw<{ r: Record<string, { enabled?: boolean; app_id?: string; secret_enc?: string }> }[]>(
+        Prisma.sql`SELECT push_provider_config_for_sender() AS r`);
+      return rows[0]?.r ?? {};
+    }).catch(() => ({} as Record<string, { enabled?: boolean; app_id?: string; secret_enc?: string }>));
+    const key = parseEncKey(this.config.totpEncKey);
+    let secret: string | null = null;
+    if (cfg.onesignal?.secret_enc && key) {
+      try { secret = decryptSecret(key, 'push-provider:onesignal', cfg.onesignal.secret_enc).toString('utf8'); } catch { secret = null; }
+    }
+    if (cfg.onesignal?.enabled !== true || !secret || !cfg.onesignal?.app_id) return { checked: 0, pruned: 0 };
+    let checked = 0; let pruned = 0;
+    for (let page = 0; page < 10; page++) {
+      const call = oneSignalSubscriptionsCall(
+        { appId: String(cfg.onesignal.app_id), restApiKey: secret }, 300, page * 300);
+      const res = await this.pinnedCall(call.url, { method: 'GET', headers: call.headers });
+      if (!res.ok) break;
+      const subs = parseOneSignalSubscriptions(res.json);
+      if (subs.length === 0) break;
+      checked += subs.length;
+      const gone = subs.filter((s) => s.invalid || !s.enabled).map((s) => s.id);
+      if (gone.length > 0) {
+        const rows = await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('web_push'));
+          return tx.$queryRaw<{ r: { pruned?: number } }[]>(
+            Prisma.sql`SELECT push_onesignal_prune(${gone}::text[]) AS r`);
+        });
+        pruned += Number(rows[0]?.r?.pruned ?? 0);
+      }
+      if (subs.length < 300) break;
+    }
+    return { checked, pruned };
+  }
+
+  /** Admin sync now: Expo receipts + OneSignal subscriptions applied locally (point 6). */
   async syncProviders(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     parse(providerTestSchema, raw);
     await this.providerConfig(auth);
     const receipts = await this.syncExpoReceipts();
-    return { ok: true, receipts };
+    const onesignal = await this.syncOneSignalSubscriptions();
+    return { ok: true, receipts, onesignal };
   }
 
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */

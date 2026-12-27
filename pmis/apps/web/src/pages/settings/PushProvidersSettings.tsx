@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useDeletePushProvider, usePushProviders, useSavePushProvider,
+  useDeletePushProvider, usePushDeliveryLog, usePushProviders, useSavePushProvider,
   useSyncPushProviders, useTestPushProvider, type PushProviderState,
 } from '@/api/push';
 import { errText } from '@/components/FormDialog';
@@ -109,6 +109,31 @@ function ProviderCard({ provider, state }: { provider: 'expo' | 'onesignal'; sta
   );
 }
 
+function DeliveryLog() {
+  const { t, i18n } = useTranslation();
+  const [provider, setProvider] = useState('web');
+  const log = usePushDeliveryLog(provider);
+  return (
+    <fieldset className="card max-w-xl space-y-2 p-4" data-testid="pps-delivery-log">
+      <legend className="px-1 text-sm font-semibold">{t('pps.log_title')}</legend>
+      <label className="block text-sm">{t('pps.log_provider')}
+        <select className="input mt-1 w-full" data-testid="pps-log-provider" value={provider}
+          onChange={(e) => setProvider(e.target.value)}>
+          {['web', 'expo', 'onesignal', 'apns', 'fcm'].map((p) => <option key={p} value={p}>{p}</option>)}
+        </select>
+      </label>
+      <ul className="space-y-1 text-sm">
+        {(log.data?.items ?? []).map((row) => (
+          <li key={row.id} data-testid={`pps-log-${row.id}`}>
+            {new Date(row.created_at).toLocaleString(i18n.language)} · {row.provider} · {row.outcome} · {row.reason}
+          </li>
+        ))}
+      </ul>
+      {(log.data?.items ?? []).length === 0 && <p className="text-sm text-mute">{t('pps.log_empty')}</p>}
+    </fieldset>
+  );
+}
+
 export function PushProvidersSettings() {
   const { t } = useTranslation();
   const q = usePushProviders();
@@ -117,6 +142,7 @@ export function PushProvidersSettings() {
       <div><h2 className="font-bold">{t('pps.title')}</h2><p className="text-sm text-mute">{t('pps.note')}</p></div>
       <ProviderCard provider="expo" state={q.data?.expo} />
       <ProviderCard provider="onesignal" state={q.data?.onesignal} />
+      <DeliveryLog />
     </div>
   );
 }

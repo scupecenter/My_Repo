@@ -62,6 +62,21 @@ export const useDeletePushSubscription = () => {
   });
 };
 
+export const useDeleteVapid = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; subscriptions_deleted: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/admin/web-push/transport', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['adminWebPush'] });
+      void qc.invalidateQueries({ queryKey: ['transportSetting', 'vapid'] });
+      void qc.invalidateQueries({ queryKey: ['pushSubscriptions'] }); },
+  });
+};
+export interface PushDeliveryLogRow { id: string; provider: string; outcome: string; reason: string; created_at: string }
+export const usePushDeliveryLog = (provider: string) => useQuery({
+  queryKey: ['pushDeliveryLog', provider],
+  queryFn: () => api.get<{ items: PushDeliveryLogRow[]; next_cursor: string | null }>(
+    '/admin/push-providers/delivery-log', { query: { provider, limit: 50 } }),
+});
 export const useTestVapidConnection = () => useMutation<{ ok: boolean; detail: string }, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/admin/web-push/test-connection', { body }),
 });

@@ -34,11 +34,16 @@ ALTER TABLE public.push_subscriptions FORCE ROW LEVEL SECURITY;
 CREATE TABLE IF NOT EXISTS public.push_delivery_log (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   subscription_id uuid NOT NULL,
-  provider text NOT NULL CHECK (provider IN ('web','expo','onesignal')),
+  provider text NOT NULL CHECK (provider IN ('web','expo','onesignal','apns','fcm')),
   outcome text NOT NULL CHECK (outcome IN ('ok','gone','retry','dead')),
   reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 80),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+DO $$ BEGIN
+  ALTER TABLE public.push_delivery_log DROP CONSTRAINT IF EXISTS push_delivery_log_provider_check;
+  ALTER TABLE public.push_delivery_log ADD CONSTRAINT push_delivery_log_provider_check
+    CHECK (provider IN ('web','expo','onesignal','apns','fcm'));
+EXCEPTION WHEN OTHERS THEN NULL; END $$;
 CREATE INDEX IF NOT EXISTS push_delivery_log_sub_idx
   ON public.push_delivery_log(subscription_id, created_at DESC);
 REVOKE ALL ON public.push_delivery_log FROM PUBLIC;
@@ -539,6 +544,62 @@ BEGIN
   RETURN jsonb_build_object('items',items,'next_cursor',nxt,'total',total,'limit',lim);
 END $$;
 
+
+-- Package 8 complete delete (point 5): VAPID config, sealed private key,
+-- recorded test and every web subscription; delivery log stays history.
+CREATE OR REPLACE FUNCTION public.push_vapid_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE n bigint;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.notification_transport_settings WHERE channel='vapid';
+  DELETE FROM public.settings WHERE key='push.vapid.test';
+  DELETE FROM public.push_subscriptions WHERE provider='web';
+  GET DIAGNOSTICS n=ROW_COUNT;
+  PERFORM public.log_audit_write('push_vapid_delete','setting','push.vapid',NULL,
+    jsonb_build_object('subscriptions_deleted',n),btrim(p_reason));
+  RETURN jsonb_build_object('deleted',true,'provider','web','subscriptions_deleted',n);
+END $$;
+
+-- Package 60 OneSignal inbound sync (point 6): prune local rows the provider
+-- reports disabled/invalid; signed web_push job only, ids never logged.
+CREATE OR REPLACE FUNCTION public.push_onesignal_prune(p_tokens text[]) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE n bigint;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
+    RAISE EXCEPTION 'push_onesignal_prune: signed web_push job required' USING ERRCODE='insufficient_privilege';
+  END IF;
+  DELETE FROM public.push_subscriptions
+   WHERE provider='onesignal' AND device_token = ANY(coalesce(p_tokens,'{}'::text[]));
+  GET DIAGNOSTICS n=ROW_COUNT;
+  RETURN jsonb_build_object('pruned',n);
+END $$;
+
+-- Delivery log report (points 7/9): secret-free outcomes for every push
+-- provider, admin only, cursor-paginated newest first.
+CREATE OR REPLACE FUNCTION public.push_delivery_log_page(
+  p_provider text,p_limit integer,p_cursor uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE lim integer:=greatest(1,least(coalesce(p_limit,50),200)); items jsonb; nxt uuid; total integer;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  IF p_provider NOT IN ('web','expo','onesignal','apns','fcm') THEN
+    RAISE EXCEPTION 'wf:validation_failed:{}';
+  END IF;
+  SELECT coalesce(jsonb_agg(x ORDER BY x->>'created_at' DESC, x->>'id' DESC),'[]'::jsonb), count(*)
+    INTO items, total FROM (
+    SELECT jsonb_build_object('id',id,'provider',provider,'outcome',outcome,
+      'reason',reason,'created_at',created_at) AS x
+    FROM public.push_delivery_log
+    WHERE provider=p_provider AND (p_cursor IS NULL OR (created_at,id) <
+      (SELECT created_at,id FROM public.push_delivery_log WHERE id=p_cursor))
+    ORDER BY created_at DESC, id DESC LIMIT lim+1) s;
+  IF total>lim THEN nxt:=(items->(lim-1)->>'id')::uuid; items:=items-lim; END IF;
+  RETURN jsonb_build_object('items',items,'next_cursor',nxt,'limit',lim);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'push_subscriptions_owner_change()','push_emit_delivered(uuid,text,timestamptz)',
@@ -556,7 +617,8 @@ DO $$ DECLARE f text; BEGIN
     'push_provider_subscriptions_json(text,integer,uuid)',
     'mobile_push_fingerprint(text,jsonb)','mobile_push_record_test(text,boolean,text)',
     'mobile_push_test_state()','mobile_push_activation_check(jsonb)',
-    'push_admin_subscriptions_page(integer,uuid)'] LOOP
+    'push_admin_subscriptions_page(integer,uuid)','push_vapid_delete(text)',
+    'push_onesignal_prune(text[])','push_delivery_log_page(text,integer,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer',f);

@@ -6839,17 +6839,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * the stored VAPID settings (sealed dormant store, migration 12225)
-         * @description 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+         * the stored VAPID settings (sealed Settings store, package 8)
+         * @description Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
          */
         get: operations["getWebPushTransportSetting"];
         /**
          * Save the stored VAPID settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+         * @description Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
          */
         put: operations["saveWebPushTransportSetting"];
         post?: never;
-        delete?: never;
+        delete: operations["deleteWebPushTransportSetting"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7003,6 +7003,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["pushProviderSubscriptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/push-providers/delivery-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pushDeliveryLog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16141,12 +16157,12 @@ export interface paths {
         };
         /**
          * the stored SMTP settings (sealed dormant store, migration 12225)
-         * @description 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+         * @description Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
          */
         get: operations["getMailTransportSetting"];
         /**
          * Save the stored SMTP settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+         * @description Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
          */
         put: operations["saveMailTransportSetting"];
         post?: never;
@@ -98716,6 +98732,66 @@ export interface operations {
         };
     };
     deletePushProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteWebPushTransportSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pushDeliveryLog: {
         parameters: {
             query?: never;
             header?: never;

@@ -40,6 +40,11 @@ export class PushController {
     return this.push.saveTransport(auth, body);
   }
 
+  @Delete('admin/web-push/transport')
+  deleteTransport(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.deleteVapid(auth, body);
+  }
+
   @Post('admin/web-push/test-connection')
   @HttpCode(200)
   testConnection(@Auth() auth: AuthContext, @Body() body: unknown) {
@@ -105,6 +110,12 @@ export class PushController {
   providerSubscriptions(@Auth() auth: AuthContext, @Query('provider') provider = 'expo',
     @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
     return this.push.providerSubscriptions(auth, provider, Number(limit) || 50, cursor);
+  }
+
+  @Get('admin/push-providers/delivery-log')
+  deliveryLog(@Auth() auth: AuthContext, @Query('provider') provider = 'web',
+    @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    return this.push.deliveryLog(auth, provider, Number(limit) || 50, cursor);
   }
 
   @Post('admin/push-providers/sync')

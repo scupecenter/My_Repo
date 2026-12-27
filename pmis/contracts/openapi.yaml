@@ -9481,8 +9481,8 @@ paths:
     get:
       tags: [notifications]
       operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the stored VAPID settings (sealed Settings store, package 8)
+      description: Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
       responses:
         '200':
           description: The stored row.
@@ -9495,7 +9495,7 @@ paths:
       tags: [notifications]
       operationId: saveWebPushTransportSetting
       summary: Save the stored VAPID settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
       requestBody:
         required: true
         content:
@@ -9510,6 +9510,20 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [notifications]
+      operationId: deleteWebPushTransportSetting
+      summary: Complete delete of VAPID config, sealed key, recorded test and web subscriptions (package 8, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Deleted with subscriptions_deleted count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /admin/web-push/generate:
     post:
       tags: [notifications]
@@ -9611,7 +9625,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [provider, token], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, token: {type: string, maxLength: 512}, user_agent: {type: string, maxLength: 300}}}
+            schema: {type: object, required: [provider, token], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, token: {type: string, maxLength: 4096}, user_agent: {type: string, maxLength: 300}}}
       responses:
         '200': {description: Registered., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9624,7 +9638,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [provider, token], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, token: {type: string, maxLength: 512}}}
+            schema: {type: object, required: [provider, token], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, token: {type: string, maxLength: 4096}}}
       responses:
         '200': {description: Unregistered., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -9684,7 +9698,20 @@ paths:
       operationId: pushProviderSubscriptions
       summary: Provider subscriptions, cursor pagination (package 60)
       parameters:
-        - {name: provider, in: query, required: false, schema: {type: string, enum: [expo, onesignal], default: expo}}
+        - {name: provider, in: query, required: false, schema: {type: string, enum: [web, expo, onesignal], default: expo}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: cursor, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Page with next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/push-providers/delivery-log:
+    get:
+      tags: [settings]
+      operationId: pushDeliveryLog
+      summary: Push delivery log report, secret-free outcomes (packages 8/23/60)
+      parameters:
+        - {name: provider, in: query, required: false, schema: {type: string, enum: [web, expo, onesignal, apns, fcm], default: web}}
         - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
         - {name: cursor, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
@@ -9695,12 +9722,12 @@ paths:
     post:
       tags: [settings]
       operationId: syncPushProviders
-      summary: Sync Expo receipts now (package 60, audited)
+      summary: Sync Expo receipts and OneSignal subscriptions now, applied locally (package 60, audited)
       requestBody:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+            schema: {type: object, required: [provider, reason], additionalProperties: false, properties: {provider: {type: string, enum: [expo, onesignal]}, reason: {type: string, minLength: 3, maxLength: 500}}}
       responses:
         '200': {description: Sync result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -22095,7 +22122,7 @@ paths:
       tags: [notifications]
       operationId: getMailTransportSetting
       summary: the stored SMTP settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      description: Package 8. OFF by default; the secret is write-only (has_secret only), sealed in Settings with zero environment fallback. Enabling requires a fresh recorded Test Connection matching the exact fingerprint.
       responses:
         '200':
           description: The stored row.
@@ -22108,7 +22135,7 @@ paths:
       tags: [notifications]
       operationId: saveMailTransportSetting
       summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      description: Package 8. The secret is sealed write-only; clear_secret removes it. Enabling is refused until Test Connection passes on the exact saved fingerprint.
       requestBody:
         required: true
         content:

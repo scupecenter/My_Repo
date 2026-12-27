@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, paginatePush,
   pushActivationVerdict, pushConfigFingerprint, pushConflictVerdict, pushDeletePlan,
-  pushEndpointProblem, pushProviderFingerprint, vapidSubjectProblem,
+  apnsPushHost, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint, vapidSubjectProblem,
 } from '../src/push/push-delivery';
 import {
   chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall,
-  oneSignalSendCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult,
+  oneSignalSendCall, oneSignalSubscriptionsCall, parseExpoReceipts, parseExpoTickets,
+  parseOneSignalResult, parseOneSignalSubscriptions,
 } from '../src/push/expo-onesignal';
 import { CONNECTOR_TEMPLATES } from '../src/integrations/framework/connector-templates';
 
@@ -120,5 +121,49 @@ describe('push packages', () => {
     expect(a).not.toBe(pushProviderFingerprint('expo', '', 'sealed-b', { type: 'kind' }, 'newest_wins'));
     expect(a).not.toBe(pushProviderFingerprint('expo', '', null, { type: 'kind' }, 'newest_wins'));
     expect(a).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it('pins APNs/FCM to fixed official hosts only (package 23 point 7)', () => {
+    expect(apnsPushHost(false)).toBe('https://api.push.apple.com');
+    expect(apnsPushHost(true)).toBe('https://api.sandbox.push.apple.com');
+    expect(pushPinnedHostProblem('apns', apnsPushHost(false))).toBe(null);
+    expect(pushPinnedHostProblem('apns', apnsPushHost(true))).toBe(null);
+    expect(pushPinnedHostProblem('fcm', 'https://fcm.googleapis.com/v1/projects/p/messages:send')).toBe(null);
+    expect(pushPinnedHostProblem('fcm', 'https://oauth2.googleapis.com/token')).toBe(null);
+    // Look-alike, downgrade, credential and private-literal hosts are refused
+    // before any DNS resolution; pinned-https then pins validated addresses.
+    expect(pushPinnedHostProblem('apns', 'https://api.push.apple.com.evil.example/3/device/x')).toBe('push_host_not_allowed');
+    expect(pushPinnedHostProblem('fcm', 'https://fcm.googleapis.com.evil.example/v1')).toBe('push_host_not_allowed');
+    expect(pushPinnedHostProblem('fcm', 'http://fcm.googleapis.com/v1')).toBe('push_host_not_https');
+    expect(pushPinnedHostProblem('apns', 'https://user:pass@api.push.apple.com/3/device/x')).toBe('push_host_has_credentials');
+    expect(pushPinnedHostProblem('fcm', 'https://127.0.0.1/v1')).toBe('push_host_not_allowed');
+    expect(pushPinnedHostProblem('fcm', 'https://metadata.google.internal/computeMetadata/v1')).toBe('push_host_not_allowed');
+    expect(pushPinnedHostProblem('expo', 'https://exp.host/--/api/v2/push/send')).toBe(null);
+    expect(pushPinnedHostProblem('onesignal', 'https://api.onesignal.com/notifications')).toBe(null);
+    expect(pushPinnedHostProblem('onesignal', 'https://exp.host/--/api/v2/push/send')).toBe('push_host_not_allowed');
+  });
+  it('pages OneSignal subscriptions inbound and flags disabled/invalid for pruning (package 60 point 6)', () => {
+    const cfg = { appId: 'app-1', restApiKey: 'sealed' };
+    const call = oneSignalSubscriptionsCall(cfg, 300, 600);
+    expect(new URL(call.url).host).toBe('api.onesignal.com');
+    expect(call.url).toContain('/apps/app-1/subscriptions?limit=300&offset=600');
+    expect(oneSignalSubscriptionsCall(cfg, 9999, -5).url).toContain('limit=300&offset=0');
+    const subs = parseOneSignalSubscriptions({ subscriptions: [
+      { id: 'sub-ok', enabled: true },
+      { id: 'sub-off', enabled: false },
+      { id: 'sub-gone', invalid_identifier: true },
+      { id: 'sub-unsub', notification_types: -2 },
+      { enabled: true },
+    ] });
+    expect(subs).toEqual([
+      { id: 'sub-ok', enabled: true, invalid: false },
+      { id: 'sub-off', enabled: false, invalid: false },
+      { id: 'sub-gone', enabled: true, invalid: true },
+      { id: 'sub-unsub', enabled: false, invalid: true },
+    ]);
+    expect(parseOneSignalSubscriptions(null)).toEqual([]);
+  });
+  it('complete delete plan covers VAPID config, secret, subscriptions (package 8 point 5)', () => {
+    expect(pushDeletePlan('web')).toHaveLength(4);
+    expect(pushDeletePlan('web').join(' ')).toContain('sealed web secrets');
   });
 });

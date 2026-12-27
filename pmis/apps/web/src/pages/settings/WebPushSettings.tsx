@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { useAdminWebPush, useDeletePushSubscription, useGenerateVapid, usePushSubscriptions, useTestPush, useTestVapidConnection } from '@/api/push';
+import { useAdminWebPush, useDeletePushSubscription, useDeleteVapid, useGenerateVapid, usePushSubscriptions, useTestPush, useTestVapidConnection } from '@/api/push';
 import { VapidKeyGenerator } from './VapidKeyGenerator';
 import { PushProvidersSettings } from './PushProvidersSettings';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
@@ -22,7 +22,7 @@ export function WebPushSettings() {
   const stored = useTransportSetting('vapid');
   const saveStored = useSaveTransportSetting('vapid');
   const toast = useToast();
-  const generate = useGenerateVapid(); const testPush = useTestPush(); const testConnection = useTestVapidConnection();
+  const generate = useGenerateVapid(); const deleteVapid = useDeleteVapid(); const testPush = useTestPush(); const testConnection = useTestVapidConnection();
   const subs = usePushSubscriptions(); const removeSub = useDeletePushSubscription();
   const [senderName, setSenderName] = useState('');
   const [testResult, setTestResult] = useState<string | null>(null);
@@ -102,6 +102,10 @@ export function WebPushSettings() {
           onClick={() => testConnection.mutate({ reason: reason.trim() },
             { onSuccess: (r) => toast(r.ok ? t('wps.test_connection_ok') : t('wps.test_connection_fail')),
               onError: (err) => toast(errText(err, t)) })}>{t('wps.test_connection')}</button>
+        <button className="btn" data-testid="wps-delete" disabled={reason.trim().length < 3 || deleteVapid.isPending}
+          onClick={() => deleteVapid.mutate({ reason: reason.trim() },
+            { onSuccess: () => { setPublicKey(''); setPrivateKey(''); setSubject(''); setEnabled(false); setClearSecret(false); toast(t('wps.deleted')); },
+              onError: (err) => toast(errText(err, t)) })}>{t('wps.delete')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
         {checked && (
           <div className="text-sm" data-testid="wps-checked">

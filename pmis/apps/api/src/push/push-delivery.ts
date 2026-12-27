@@ -175,3 +175,31 @@ export function paginatePush<T extends { id: string }>(
   const next = start + lim < rows.length ? items[items.length - 1]!.id : null;
   return { items, next_cursor: next };
 }
+
+/** Fixed official hosts per provider (point 7): every external push request
+ * goes only to these hosts, over pinned HTTPS (pinned-https resolves once,
+ * refuses non-public answers and connects to the validated addresses). */
+export const PINNED_PUSH_HOSTS: Record<string, readonly string[]> = {
+  apns: ['api.push.apple.com', 'api.sandbox.push.apple.com'],
+  fcm: ['fcm.googleapis.com', 'oauth2.googleapis.com'],
+  expo: ['exp.host'],
+  onesignal: ['api.onesignal.com'],
+};
+
+/** APNs host for the saved sandbox switch; no other Apple host is reachable. */
+export function apnsPushHost(sandbox: boolean): string {
+  return sandbox ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+}
+
+/** Refuse any provider URL that is not https on that provider's fixed host
+ * (no credentials, no look-alike subdomains, no private literals). */
+export function pushPinnedHostProblem(provider: string, url: string): string | null {
+  const allowed = PINNED_PUSH_HOSTS[provider];
+  if (!allowed) return 'push_provider_unknown';
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return 'push_url_invalid'; }
+  if (parsed.protocol !== 'https:') return 'push_host_not_https';
+  if (parsed.username || parsed.password) return 'push_host_has_credentials';
+  if (!allowed.includes(parsed.hostname.toLowerCase())) return 'push_host_not_allowed';
+  return null;
+}
