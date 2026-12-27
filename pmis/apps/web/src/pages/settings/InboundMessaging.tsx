@@ -5,7 +5,9 @@ import {
   type InboundMessageRow, type InboundTestResult,
 } from "../../api/inboundMessaging";
 import {
-  inboundMessagingEnabled, inboundMessagingSurface,
+  INBOUND_MESSAGING_ENDPOINTS, INBOUND_MESSAGING_LABELS, INBOUND_MESSAGING_PERMISSION_KEY,
+  INBOUND_MESSAGING_ROUTE_ID, evaluateInboundTest, inboundMessagingEnabled, inboundMessagingSurface,
+  type InboundMessagingLanguage, type InboundMessagingRefusal, type InboundMessagingRequest,
 } from "../../../../connectmobile/src/inbound-messaging";
 
 const SECRET_FIELDS = [
@@ -68,7 +70,11 @@ export function InboundMessaging() {
   }
   if (!q.data) return <section className="card p-4" data-testid="inbound-messaging">{t("inboundmsg.note")}</section>;
   const s = q.data;
-  const surface = inboundMessagingSurface(i18n.language === "ar" ? "ar" : "en");
+  const lang: InboundMessagingLanguage = i18n.language === "ar" ? "ar" : "en";
+  const surface = inboundMessagingSurface(lang);
+  const testVerdict = evaluateInboundTest(s);
+  const testRefusal: InboundMessagingRefusal | undefined = testVerdict.refusal;
+  const settingsDoor: InboundMessagingRequest = { method: "GET", path: INBOUND_MESSAGING_ENDPOINTS.settings };
   const dirty = enabled !== s.enabled || allowDecisions !== s.allow_inbound_decisions
     || smppHost !== (s.smpp_host ?? "") || smppPort !== s.smpp_port || smppTls !== s.smpp_tls
     || smppSystemId !== (s.smpp_system_id ?? "") || phoneId !== (s.whatsapp_phone_number_id ?? "")
@@ -101,7 +107,9 @@ export function InboundMessaging() {
   };
 
   return (
-    <section className="card space-y-3 p-4" data-testid="inbound-messaging">
+    <section className="card space-y-3 p-4" data-testid="inbound-messaging"
+      data-route={INBOUND_MESSAGING_ROUTE_ID} data-permission={INBOUND_MESSAGING_PERMISSION_KEY}
+      data-settings-door={settingsDoor.path}>
       <h2 className="font-bold">{t("inboundmsg.title")}</h2>
       <p className="text-sm text-mute">{t("inboundmsg.note")}</p>
       <p className="text-sm" data-testid="inboundmsg-state">
@@ -111,9 +119,9 @@ export function InboundMessaging() {
       <div className="text-sm" data-testid="inboundmsg-webhooks">
         <p className="font-semibold">{t("inboundmsg.webhooks")}</p>
         <ul className="font-mono text-xs">
-          <li>POST /notifications/inbound/whatsapp</li>
-          <li>POST /notifications/inbound/telegram</li>
-          <li>POST /notifications/inbound/sms</li>
+          <li>POST {INBOUND_MESSAGING_ENDPOINTS.whatsappWebhook}</li>
+          <li>POST {INBOUND_MESSAGING_ENDPOINTS.telegramWebhook}</li>
+          <li>POST {INBOUND_MESSAGING_ENDPOINTS.smsWebhook}</li>
         </ul>
         <p className="text-xs text-mute">{t("inboundmsg.webhooks_note")}</p>
       </div>
@@ -204,7 +212,8 @@ export function InboundMessaging() {
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="inboundmsg-save" disabled={!reason.trim()} onClick={onSave}>{t("inboundmsg.save")}</button>
-        <button type="button" className="btn" data-testid="inboundmsg-test" disabled={dirty}
+        <button type="button" className="btn" data-testid="inboundmsg-test" disabled={dirty || !testVerdict.allowed}
+          title={testRefusal ?? INBOUND_MESSAGING_LABELS[lang].testConnection}
           onClick={() => test.mutate(s, {
             onSuccess: setResult,
             onError: (e) => setError(e instanceof Error ? e.message : String(e)),
