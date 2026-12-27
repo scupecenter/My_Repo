@@ -93,7 +93,7 @@ export function erpReadPath(v: unknown): string {
   return typeof v === "string" && /^\/[A-Za-z0-9/_-]{0,200}$/.test(v.trim()) ? v.trim() : "/api/v1/items";
 }
 
-/** The query parameter that carries the per-run cap on the read (default `limit`). */
+/** The query parameter that carries the page size on the read (default `limit`). */
 export function erpLimitParam(v: unknown): string {
   return typeof v === "string" && /^\$?[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(v.trim()) ? v.trim() : "limit";
 }
@@ -412,4 +412,68 @@ export const ERP_MAX_ATTEMPTS = 3;
 /** Stable idempotency/dedupe key of one outbound delivery; carries no secret and no payload. */
 export function erpIdempotencyKey(parts: (string | number)[]): string {
   return `erp-${createHash("sha256").update(parts.join("|"), "utf8").digest("hex")}`;
+}
+
+/**
+ * On-premise transport (SAP/Oracle on the LAN, mTLS): the admin-entered
+ * `lan_allowlist` config (exact hostname/IP/CIDR entries, array or comma text)
+ * plus the client certificate sealed in the secret envelope
+ * ({secret, mtls_cert, mtls_key, mtls_ca}); a legacy plain secret stays the
+ * credential itself. `mtls_enabled` config turns presentation on; the
+ * certificate material never sits in config and is never returned. Pure
+ * parsing here; the pinned transport enforces the allowlist per resolved
+ * address and presents the certificate.
+ */
+export interface ErpTransport {
+  allowPrivateHosts: string[];
+  mtls: { cert: string; key: string; ca?: string } | null;
+  mtlsEnabled: boolean;
+  mtlsConfigured: boolean;
+}
+export interface ErpSecretEnvelope {
+  secret: string | null;
+  mtlsCert: string | null;
+  mtlsKey: string | null;
+  mtlsCa: string | null;
+}
+export function parseErpSecretEnvelope(raw: string | null): ErpSecretEnvelope {
+  const empty: ErpSecretEnvelope = { secret: null, mtlsCert: null, mtlsKey: null, mtlsCa: null };
+  if (!raw) return empty;
+  try {
+    const v = JSON.parse(raw) as unknown;
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const o = v as Record<string, unknown>;
+      const keys = Object.keys(o);
+      if (keys.length > 0 && keys.every((k) => ["secret", "mtls_cert", "mtls_key", "mtls_ca"].includes(k))) {
+        const str = (k: string) => (typeof o[k] === "string" && (o[k] as string).trim() ? (o[k] as string).trim() : null);
+        return { secret: str("secret"), mtlsCert: str("mtls_cert"), mtlsKey: str("mtls_key"), mtlsCa: str("mtls_ca") };
+      }
+    }
+  } catch { /* a legacy plain secret is not JSON */ }
+  return { ...empty, secret: raw };
+}
+export function erpLanAllowlist(config: Record<string, unknown>): string[] {
+  const v = config.lan_allowlist;
+  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(/[,\n]/) : [];
+  const out: string[] = [];
+  for (const e of list) {
+    if (typeof e !== "string") continue;
+    const t = e.trim().toLowerCase();
+    if (t && t.length <= 253 && !out.includes(t)) out.push(t);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+export function erpTransportFromConfig(config: Record<string, unknown>, rawSecret: string | null): ErpTransport {
+  const env = parseErpSecretEnvelope(rawSecret);
+  const mtlsEnabled = config.mtls_enabled === true;
+  const mtlsConfigured = Boolean(env.mtlsCert && env.mtlsKey);
+  return {
+    allowPrivateHosts: erpLanAllowlist(config),
+    mtls: mtlsEnabled && mtlsConfigured
+      ? { cert: env.mtlsCert!, key: env.mtlsKey!, ...(env.mtlsCa ? { ca: env.mtlsCa } : {}) }
+      : null,
+    mtlsEnabled,
+    mtlsConfigured,
+  };
 }

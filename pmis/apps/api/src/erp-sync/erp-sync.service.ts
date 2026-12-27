@@ -51,8 +51,8 @@ interface ErpApplyResult {
 /**
  * FT-34 (contract 0.15.12316): the ERP item-master mirror, off by default. Direct activation only:
  * a System Admin enters the base URL and secret in Settings > External integrations (kind `erp`,
- * secret sealed, never returned), tests the connection and enables it; the interval, the
- * per-run cap, the direction, the conflict policy and the push path ride in the same config and
+ * secret sealed, never returned), tests the connection and enables it; the interval,
+ * the direction, the conflict policy and the push path ride in the same config and
  * are applied by every run: inbound reads the item master into erp_items (migration 999501),
  * outbound pushes the mirror state to the saved push path, two_way does both in that order, and
  * the conflict policy decides what a differing row does (external wins overwrites, local wins
@@ -63,7 +63,9 @@ interface ErpApplyResult {
  * are saved config applied by the read, the push and the connection test alike, so no code
  * follows activation. No environment variable and no restart. The doors need
  * admin.settings; the job_runs row `erp_sync` is the run record. The connection is pinned to the
- * validated public addresses (resolveWebhookUrl + requestPinnedHttpsBody), https only, redirects
+ * validated addresses (resolveWebhookUrl + requestPinnedHttpsBody; an on-premise SAP/Oracle on
+ * the LAN only through the admin `lan_allowlist`, mTLS from the sealed envelope when enabled),
+ * https only, redirects
  * never followed; a failure leaves the old mirror in place. SAP/Oracle speak their native
  * protocols through the native adapters (999501); every other provider uses the generic
  * paginated read/push and its native request shaping (erp-sync.framework.ts). The run is
@@ -137,12 +139,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.oauthRefreshToken) parsedSecret.refreshToken = this.oauthRefreshToken;
     const req = erpOAuthTokenRequest(cfg.oauth, parsedSecret);
     if (!req) return null;
-    const resolved = await resolveWebhookUrl(req.url);
+    const resolved = await resolveWebhookUrl(req.url, cfg.transport);
     if ("error" in resolved) return null;
     const token = await this.withRetry(async () => {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
-          method: "POST", timeoutMs: TIMEOUT_MS, maxResponseBytes: 1024 * 1024,
+          method: "POST",
+          mtls: cfg.transport.mtls, timeoutMs: TIMEOUT_MS, maxResponseBytes: 1024 * 1024,
           headers: { ...req.headers, "user-agent": "sham-erp-sync/1.0 (oauth2; non-personal)" },
           body: req.body,
         });
@@ -226,13 +229,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     let sent = false;
     if (claimed.entity === "items") {
       const applied = await this.door.jobDoorJ<ErpApplyResult>("erp_sync",
-        Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`);
+        Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text) AS j`);
       sent = (await this.pushItems(cfg, applied.items, claimed.dedup_key)).ok;
     } else {
       const c = cfg.entityConfigs.find((x) => x.entity === claimed.entity);
       if (c) {
         const applied = await this.door.jobDoorJ<ErpEntityApplyResult>("erp_sync",
-          Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, '[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`);
+          Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, '[]'::jsonb, ${cfg.conflictPolicy}::text) AS j`);
         sent = await this.pushEntity(cfg, c, applied.records, claimed.dedup_key);
       }
     }
@@ -280,7 +283,9 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     return {
       enabled: cfg.enabled,
       sync_interval_minutes: cfg.syncIntervalMinutes,
-      max_items_per_run: cfg.maxItemsPerRun,
+      lan_allowlist: cfg.transport.allowPrivateHosts,
+      mtls_enabled: cfg.transport.mtlsEnabled,
+      mtls_configured: cfg.transport.mtlsConfigured,
       direction: cfg.direction,
       conflict_policy: cfg.conflictPolicy,
       push_path: cfg.pushPath,
@@ -364,7 +369,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const probe = cfg && isNativeErpProvider(cfg.provider)
       ? cfg.baseUrl && presented && cfg.authType !== "none"
         ? await probeNativeErp(cfg.native, cfg.baseUrl,
-            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented))
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented), cfg.transport)
         : { ok: false, status: "not_configured", http_status: null,
             detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
             protocol: cfg.native.protocol }
@@ -465,7 +470,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented),
-        cfg.maxItemsPerRun, since);
+        since, cfg.transport);
       return items ? { items, companyMismatch: false } : null;
     }
     // Full native pagination followed to the end (no total cap): provider
@@ -484,13 +489,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (native.bodyKind === "quickbooks_query") {
         url = `${url}&query=${encodeURIComponent(erpQuickBooksQuery("items", size, offset))}`;
       }
-      const resolved = await resolveWebhookUrl(url);
+      const resolved = await resolveWebhookUrl(url, cfg.transport);
       if ("error" in resolved) return null;
       const page = await this.withRetry(async () => {
         try {
           const odoo = native.bodyKind === "odoo_jsonrpc";
           const res = await requestPinnedHttpsBody(resolved.target, {
             method: odoo ? "POST" : cfg.readMethod,
+            mtls: cfg.transport.mtls,
             timeoutMs: TIMEOUT_MS,
             maxResponseBytes: MAX_BODY_BYTES,
             headers: this.callHeaders(cfg, presented,
@@ -542,13 +548,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (native.bodyKind === "quickbooks_query" && c.format === "json") {
         url = `${url}&query=${encodeURIComponent(erpQuickBooksQuery(c.entity, size, offset))}`;
       }
-      const resolved = await resolveWebhookUrl(url);
+      const resolved = await resolveWebhookUrl(url, cfg.transport);
       if ("error" in resolved) return null;
       const page = await this.withRetry(async () => {
         try {
           const odoo = native.bodyKind === "odoo_jsonrpc" && c.format === "json";
           const res = await requestPinnedHttpsBody(resolved.target, {
-            method: odoo ? "POST" : cfg.readMethod, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
+            method: odoo ? "POST" : cfg.readMethod,
+            mtls: cfg.transport.mtls, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
             headers: this.callHeaders(cfg, presented,
               { accept, ...(cfg.readMethod === "POST" || odoo ? { "content-type": "application/json" } : {}) }),
             ...(odoo
@@ -581,14 +588,15 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (cfg.authType !== "none" && !presented) return false;
     const url = erpPushUrl(cfg.baseUrl, c.push_path);
     if (!url) return false;
-    const resolved = await resolveWebhookUrl(url);
+    const resolved = await resolveWebhookUrl(url, cfg.transport);
     if ("error" in resolved) return false;
     const out = serializeErpEdi(c.entity, records, c, cfg.companyCode);
     const key = existingKey ?? erpIdempotencyKey([cfg.provider, c.entity, c.format, out.body]);
     const sent = await this.withRetry(async () => {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
-          method: "POST", timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
+          method: "POST",
+          mtls: cfg.transport.mtls, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
           headers: this.callHeaders(cfg, presented,
             { accept: "application/json", "content-type": out.contentType, "idempotency-key": key }),
           body: out.body,
@@ -613,13 +621,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (!presented || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       // SAP/Oracle upsert entity by entity through the native adapter (never POST /sync).
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
-        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented), items);
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented), items, cfg.transport);
       await this.recordDelivery(key0, "items", r.failed === 0, items.length);
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };
-    const resolved = await resolveWebhookUrl(url);
+    const resolved = await resolveWebhookUrl(url, cfg.transport);
     if ("error" in resolved) return { ok: false, pushed: 0, errors: [`provider URL refused: ${resolved.error}`] };
     const body = body0;
     const key = key0;
@@ -627,6 +635,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: "POST",
+          mtls: cfg.transport.mtls,
           timeoutMs: TIMEOUT_MS,
           maxResponseBytes: MAX_BODY_BYTES,
           headers: this.callHeaders(cfg, presented,
@@ -729,7 +738,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           out.fetched = items.length;
           const applied = await this.door.jobDoorJ<ErpApplyResult>(
             "erp_sync",
-            Prisma.sql`SELECT erp_mirror_apply(${JSON.stringify(items)}::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
+            Prisma.sql`SELECT erp_mirror_apply(${JSON.stringify(items)}::jsonb, ${cfg.conflictPolicy}::text) AS j`,
           );
           out.stored = applied.stored; out.skipped = applied.skipped;
           out.conflicts = applied.conflicts; snapshot = applied.items;
@@ -738,7 +747,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       } else {
         const applied = await this.door.jobDoorJ<ErpApplyResult>(
           "erp_sync",
-          Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
+          Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text) AS j`,
         );
         snapshot = applied.items;
       }
@@ -767,7 +776,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         }
         const applied = await this.door.jobDoorJ<ErpEntityApplyResult>(
           "erp_sync",
-          Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, ${JSON.stringify(records)}::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
+          Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, ${JSON.stringify(records)}::jsonb, ${cfg.conflictPolicy}::text) AS j`,
         );
         row.stored = applied.stored; row.skipped = applied.skipped; row.conflicts = applied.conflicts;
         if (erpAllowsInbound(cfg.direction)) {

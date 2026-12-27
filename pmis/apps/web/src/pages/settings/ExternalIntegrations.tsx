@@ -82,7 +82,6 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'company_code', label: 'extint.company_code', type: 'text' },
     { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'netsuite', label: 'NetSuite' }, { value: 'quickbooks', label: 'QuickBooks' }, { value: 'xero', label: 'Xero' }, { value: 'generic', label: 'extint.provider_generic' }] },
     ...SYNC_FIELDS,
-    { key: 'max_items_per_run', label: 'extint.max_items_per_run', type: 'number' },
     { key: 'read_path', label: 'extint.read_path', type: 'text' },
     { key: 'read_method', label: 'extint.read_method', type: 'select', options: [{ value: 'GET', label: 'extint.method_get' }, { value: 'POST', label: 'extint.method_post' }] },
     { key: 'read_limit_param', label: 'extint.read_limit_param', type: 'text' },
@@ -107,6 +106,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'oracle_api_version', label: 'extint.oracle_api_version', type: 'text' },
     { key: 'oracle_organization_code', label: 'extint.oracle_organization_code', type: 'text' },
     { key: 'oracle_resource', label: 'extint.oracle_resource', type: 'text' },
+    { key: 'lan_allowlist', label: 'extint.lan_allowlist', type: 'text' },
+    { key: 'mtls_enabled', label: 'extint.mtls_enabled', type: 'bool' },
     { key: 'erp_entity_mappings', label: 'extint.erp_entity_mappings', type: 'json' },
   ],
   jira: [
@@ -219,6 +220,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 // credential, only the filled parts are sent, and the server merges them over the stored
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
+  erp: ['secret', 'mtls_cert', 'mtls_key', 'mtls_ca'],
   jira: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
@@ -378,9 +380,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             {partKeys.map((key) => (
               <label key={key} className="block text-sm">
                 <span className="mb-1 block font-medium">{t(`extint.${key}`)}</span>
-                <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
-                  placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
-                  onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
+                {key.startsWith('mtls_') ? (
+                  <textarea className="input w-full font-mono text-xs" rows={4} autoComplete="off" spellCheck={false}
+                    value={secretParts[key] ?? ''}
+                    placeholder={item.has_secret ? t('extint.secret_kept') : '-----BEGIN ...-----'}
+                    onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
+                ) : (
+                  <input className="input w-full" type="password" autoComplete="new-password" value={secretParts[key] ?? ''}
+                    placeholder={item.has_secret ? t('extint.secret_kept') : t('extint.secret_placeholder')}
+                    onChange={(e) => setSecretParts((s) => ({ ...s, [key]: e.target.value }))} />
+                )}
               </label>
             ))}
           </>

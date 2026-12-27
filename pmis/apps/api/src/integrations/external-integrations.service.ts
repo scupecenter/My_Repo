@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, hkdfSync, randomBytes, randomUUID, timingSafeEqual, X509Certificate } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
@@ -14,11 +14,11 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
-import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
+import { checkWebhookUrl, parseAllowlistEntry, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type PinnedTransportOptions, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
-import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, erpTestGate, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
+import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLanAllowlist, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, erpTestGate, erpTransportFromConfig, parseErpSecretEnvelope, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod, type ErpTransport } from '../common/erp-providers';
 import { ERP_ENTITIES, erpEntityConfigsFromConfig, type ErpEntityConfig } from '../erp-sync/erp-sync.entities';
 import { erpOAuthFromConfig, erpOAuthTokenRequest, parseErpOAuthSecret, parseErpOAuthToken, type ErpOAuthConfig } from '../erp-sync/erp-sync.framework';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -95,6 +95,7 @@ const configSchema = z.object({
   last_test_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   last_test_at: z.string().max(40).optional(),
   last_test_ok: z.boolean().optional(),
+  // Accepted for stored-config round-trip only: the ERP sync has no per-run cap (999505).
   max_items_per_run: z.number().int().min(1).max(500).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
   // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
@@ -128,6 +129,14 @@ const configSchema = z.object({
   oracle_api_version: z.string().trim().regex(/^[0-9]+(\.[0-9]+){1,4}$/).optional(),
   oracle_organization_code: z.string().trim().min(1).max(60).optional(),
   oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
+  // On-premise transport (SAP/Oracle on the LAN): exact hostname/IP/CIDR entries a private
+  // address may be reached through (array, or comma text from the screen); mTLS presents the
+  // client certificate sealed in the secret envelope. Off/empty keeps public-only, no mTLS.
+  lan_allowlist: z.union([
+    z.string().trim().max(2000),
+    z.array(z.string().trim().min(1).max(253)).max(20),
+  ]).optional(),
+  mtls_enabled: z.boolean().optional(),
   // Complete ERP entities + EDI (#3336): per-entity enable/read/push paths, format
   // (json/csv/xml/edifact/x12) and custom field mapping incl. custom fields. The Settings
   // screen stores JSON text; the API also accepts the array itself. Strictly validated here,
@@ -252,7 +261,7 @@ const configSchema = z.object({
 const settingBody = z.object({
   enabled: z.boolean(),
   config: configSchema.default({}),
-  secret: z.string().min(16).max(4000).optional(),
+  secret: z.string().min(16).max(32768).optional(), // PEM mTLS envelope (cert+key+CA) rides in the one sealed slot
   clear_secret: z.boolean().default(false),
   reason,
 }).strict();
@@ -664,15 +673,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
    * time, and these requests carry provider secrets. Redirects are never followed.
    */
-  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {},
+    transport?: PinnedTransportOptions):
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
-    const resolved = await resolveWebhookUrl(url);
+    const resolved = await resolveWebhookUrl(url, transport);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
     // honoured, bounded; a long window returns the 429 to the caller and
     // its queue/circuit instead of blocking the request).
     let res = await requestPinnedHttpsBody(resolved.target, {
       method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      mtls: transport?.mtls ?? null,
       timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
     });
     for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {
@@ -683,6 +694,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       await new Promise((r) => { const t = setTimeout(r, wait * 1000); t.unref?.(); });
       res = await requestPinnedHttpsBody(resolved.target, {
         method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+        mtls: transport?.mtls ?? null,
         timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
       });
     }
@@ -913,15 +925,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; entityConfigs: ErpEntityConfig[]; oauth: ErpOAuthConfig | null; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; transport: ErpTransport; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; entityConfigs: ErpEntityConfig[]; oauth: ErpOAuthConfig | null; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
       enabled: s.enabled,
       baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
-      secret: s.secret,
+      secret: parseErpSecretEnvelope(s.secret).secret,
       syncIntervalMinutes: num(s.config.sync_interval_minutes, 60),
-      maxItemsPerRun: num(s.config.max_items_per_run, 100),
+      transport: erpTransportFromConfig(s.config, s.secret),
       // The saved direction/conflict/push fields, applied by the sync job and the sync doors below.
       // Unset keeps the original behaviour: inbound mirror, external wins, push to /sync.
       direction: s.config.direction === 'two_way' || s.config.direction === 'outbound' ? s.config.direction : 'inbound',
@@ -1165,6 +1177,60 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             path: m === 'client_secret' || m === 'refresh_token' ? `/secret/${m}` : `/config/${m}`,
             code: 'invalid', message: `${m} is required to enable Google Meet.`,
           })));
+        }
+      }
+    }
+    if (kind === 'erp' && (b.secret || b.enabled)) {
+      // mTLS envelope {secret, mtls_cert, mtls_key, mtls_ca} in the one sealed slot: a partial
+      // rotation merges over the stored envelope (a legacy plain secret becomes `secret`), so
+      // rotating the credential never drops the certificate and vice versa. A plain secret
+      // submitted while a certificate is stored replaces only the credential.
+      const storedErp = await this.setting('erp');
+      const storedEnv = parseErpSecretEnvelope(storedErp.secret);
+      let env = { ...storedEnv };
+      if (b.secret && !b.clear_secret) {
+        const incoming = parseErpSecretEnvelope(b.secret);
+        const isEnvelope = incoming.mtlsCert !== null || incoming.mtlsKey !== null || incoming.mtlsCa !== null
+          || b.secret.trim().startsWith('{');
+        if (isEnvelope) {
+          let parsed: unknown = null;
+          try { parsed = JSON.parse(b.secret); } catch { parsed = null; }
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)
+            || Object.keys(parsed as Json).some((k) => !['secret', 'mtls_cert', 'mtls_key', 'mtls_ca'].includes(k))) {
+            throw problems.validation([{ path: '/secret', code: 'invalid', message: 'The ERP secret envelope carries only secret, mtls_cert, mtls_key and mtls_ca.' }]);
+          }
+          env = {
+            secret: incoming.secret ?? storedEnv.secret,
+            mtlsCert: incoming.mtlsCert ?? storedEnv.mtlsCert,
+            mtlsKey: incoming.mtlsKey ?? storedEnv.mtlsKey,
+            mtlsCa: incoming.mtlsCa ?? storedEnv.mtlsCa,
+          };
+        } else {
+          env = { ...storedEnv, secret: b.secret };
+        }
+        secretToStore = env.mtlsCert || env.mtlsKey || env.mtlsCa
+          ? JSON.stringify({ secret: env.secret ?? undefined, mtls_cert: env.mtlsCert ?? undefined,
+              mtls_key: env.mtlsKey ?? undefined, mtls_ca: env.mtlsCa ?? undefined })
+          : (env.secret ?? undefined);
+        secretText = secretToStore;
+      }
+      if (b.clear_secret) env = { secret: null, mtlsCert: null, mtlsKey: null, mtlsCa: null };
+      // Allowlist entries are exact hosts/IPs/CIDRs; a malformed or world-open entry is refused.
+      for (const entry of erpLanAllowlist(b.config as Json)) {
+        if (!parseAllowlistEntry(entry)) {
+          throw problems.validation([{ path: '/config/lan_allowlist', code: 'invalid', message: `LAN allowlist entry is not an exact hostname, IP or CIDR: ${entry}` }]);
+        }
+      }
+      if (b.config.mtls_enabled) {
+        if (!env.mtlsCert || !env.mtlsKey) {
+          throw problems.validation([{ path: '/secret/mtls_cert', code: 'invalid', message: 'mTLS needs the client certificate and private key in the sealed secret.' }]);
+        }
+        try {
+          const cert = new X509Certificate(env.mtlsCert);
+          if (!cert.checkPrivateKey(createPrivateKey(env.mtlsKey))) throw new Error('mismatch');
+          if (env.mtlsCa) new X509Certificate(env.mtlsCa);
+        } catch {
+          throw problems.validation([{ path: '/secret/mtls_cert', code: 'invalid', message: 'The mTLS certificate/key pair (or CA) is not valid PEM, or the key does not match the certificate.' }]);
         }
       }
     }
@@ -1600,17 +1666,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     ev: Json, payload: Json): Promise<string | null> {
     // OAuth2: exchange the sealed client credential for an access token first;
     // the client secret itself is never presented to the ERP as a bearer token.
-    let presentedSecret = s.secret;
+    const transport = system === 'erp' ? erpTransportFromConfig(s.config, s.secret) : undefined;
+    let presentedSecret = system === 'erp' ? parseErpSecretEnvelope(s.secret).secret : s.secret;
     const oauth = system === 'erp' ? erpOAuthFromConfig(s.config) : null;
     if (oauth) {
       presentedSecret = null;
-      const req = erpOAuthTokenRequest(oauth, parseErpOAuthSecret(s.secret));
+      const req = erpOAuthTokenRequest(oauth, parseErpOAuthSecret(presentedSecret));
       if (req) {
-        const resolvedToken = await resolveWebhookUrl(req.url);
+        const resolvedToken = await resolveWebhookUrl(req.url, transport);
         if (!('error' in resolvedToken)) {
           try {
             const res = await requestPinnedHttpsBody(resolvedToken.target, {
               method: 'POST', timeoutMs: 10_000, maxResponseBytes: 1024 * 1024,
+              mtls: transport?.mtls ?? null,
               headers: req.headers, body: req.body,
             });
             if (res.status >= 200 && res.status < 300) {
@@ -1632,7 +1700,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (!presentedSecret || erpAuthFromConfig(s.config).type === 'none') {
           return 'integration is not fully configured: the native ERP adapter requires a sealed credential';
         }
-        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload);
+        return pushNativeErpPayload(erpNativeConfig(s.config, provider), s.config.base_url as string, authHeaders, payload, transport);
       }
     }
     const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
@@ -1645,7 +1713,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           external_id: ev.external_id, external_key: ev.external_key, payload,
           ...(system === 'jira' ? { project_key: s.config.project_key, ...(typeof payload.issue_type === 'string' ? { issue_type: payload.issue_type } : {}), ...(typeof payload.status === 'string' ? { status: payload.status } : {}) } : { company_code: s.config.company_code, provider: typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic' }),
         }),
-      });
+      }, transport);
       if (!res.ok) return `provider answered ${res.status}`;
       return null;
     } catch (e) {
@@ -1779,7 +1847,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const s = await this.setting(kind, true);
     if (!s.enabled || !s.secret) throw problems.unauthenticated('This integration is off.');
     const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
-    const signingKey = kind === 'jira' ? jiraSecrets(s.secret).apiToken : s.secret;
+    const signingKey = kind === 'jira' ? jiraSecrets(s.secret).apiToken
+      : kind === 'erp' ? (parseErpSecretEnvelope(s.secret).secret ?? '') : s.secret;
     const expected = createHmac('sha256', signingKey).update(rawBody ?? Buffer.alloc(0)).digest('hex');
     const ok = /^[0-9a-f]{64}$/.test(given) && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
     if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
@@ -2555,19 +2624,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
   private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
       });
       return res.ok ? null : `provider answered ${res.status}`;
-    } catch {
-      return 'provider request failed';
+    } catch (e) {
+      return e instanceof Error && e.message.startsWith('provider URL refused')
+        ? e.message : 'provider request failed';
     }
   }
 
