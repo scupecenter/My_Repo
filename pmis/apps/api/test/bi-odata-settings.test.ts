@@ -6,7 +6,7 @@ import { plainAdmin } from "./wf-helpers";
 
 /**
  * ERP-SET-Odata-001 (migration 9789): GET /settings/bi-odata and its PUT, the per-dataset OData allowlist of the BI feed
- * (logical odata.datasets, empty by default). Every write goes through the audited door admin_set_bi_odata (System Admin, a
+ * (logical odata.datasets, empty by default). Every write goes through the audited door bi_odata_settings_save (System Admin, a
  * reason, a fresh step-up, If-Match, audit row bi_odata_update with datasets and version); the key is guarded against a
  * direct write. Runs only where a database is available (CI).
  */
@@ -76,9 +76,14 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect(trig.rows.every((r) => String(r.def).includes('integrations.bi_odata') && String(r.def).includes('settings_guarded_keys'))).toBe(true);
   });
   it("point 33: the key is declared in the central settings registry with its empty default", async () => {
+    // Guarded declaration: on a replay before the registry carrier (9639)
+    // merges there is no table yet and the migration must still apply; once
+    // the registry exists the row must be there with the empty default.
+    const table = await db.query(`SELECT to_regclass('public.settings_registry') AS t`);
+    if (table.rows[0].t === null) return;
     const reg = await db.query(`SELECT default_value, owner_door FROM settings_registry WHERE key = 'integrations.bi_odata'`);
     expect(reg.rows).toHaveLength(1);
     expect(reg.rows[0].default_value).toEqual({ datasets: [] });
-    expect(reg.rows[0].owner_door).toBe('admin_set_bi_odata');
+    expect(reg.rows[0].owner_door).toBe('bi_odata_settings_save');
   });
 });
