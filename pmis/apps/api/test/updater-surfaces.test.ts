@@ -85,3 +85,15 @@ describe("updater/support surfaces (package 34, point 9)", () => {
     expect(rel).toContain("updater/report-center");
   });
 });
+
+import { UPDATER_PACKAGE, updaterDeliveryStatus } from "../src/settings/updater-surfaces";
+describe("updater package audit completion", () => {
+  it("tab/settings/report/outbox OFF and delivery DLQ status", () => {
+    expect(UPDATER_PACKAGE.defaultEnabled).toBe(false);
+    expect(UPDATER_PACKAGE.outbox).toBe("automation_event_outbox");
+    expect(updaterDeliveryStatus(200, 1)).toBe("done");
+    expect(updaterDeliveryStatus(503, 1)).toBe("pending");
+    expect(updaterDeliveryStatus(400, 1)).toBe("dead");
+    expect(updaterDeliveryStatus(503, 5)).toBe("dead");
+  });
+});

@@ -60,3 +60,20 @@ export function updaterReportCenter(
     })),
   };
 }
+
+/** Package descriptor: tab/settings/report/outbox, OFF by default. */
+export const UPDATER_PACKAGE = {
+  key: "updater_support", tab: 8, tabKey: "platform",
+  settingsKey: "updater.feed", reportKey: "connector_updater_support",
+  outbox: "automation_event_outbox", direction: "two_way",
+  conflictPolicy: "manual", fieldMapping: true, defaultEnabled: false,
+  labelEn: "Updater & Support", labelAr: "المحدّث والدعم",
+  pagination: "cursor", retry: { maxAttempts: 5, backoff: "exponential" },
+} as const;
+
+/** Delivery status for the one outbox: 2xx done, retryable pending, else dead. */
+export function updaterDeliveryStatus(httpStatus: number, attempt: number): "done" | "pending" | "dead" {
+  if (httpStatus >= 200 && httpStatus < 300) return "done";
+  const retryable = httpStatus === 0 || httpStatus === 408 || httpStatus === 429 || httpStatus >= 500;
+  return retryable && attempt < 5 ? "pending" : "dead";
+}

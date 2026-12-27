@@ -7,7 +7,7 @@ import { DbDoorService } from "../platform/db-door";
 import {
   feedConfigFingerprint, parseUpdateFeed, remoteUpdateVerdict, verifyCatalogSignature,
 } from "./updater-marketplace-remote.rules";
-import { updaterMobileSummary, updaterReportCenter } from "./updater-surfaces";
+import { UPDATER_PACKAGE, updaterDeliveryStatus, updaterMobileSummary, updaterReportCenter } from "./updater-surfaces";
 
 /**
  * Packages 34/41 inside carrier #3345. Activation-only: settings keys
@@ -33,16 +33,35 @@ export class UpdaterMarketplaceRemoteService {
     }
   }
 
+  private async recordDelivery(event: string, httpStatus: number, attempt: number, error?: string): Promise<void> {
+    const status = updaterDeliveryStatus(httpStatus, attempt);
+    await this.door.queryRows(Prisma.sql`SELECT updater_outbox_record(${event}::text,
+      ${`updater_support:${event}:${new Date().toISOString().slice(0, 13)}`}::text,
+      ${status}::text, ${attempt}::int, ${error ?? null}::text) AS j`).catch(() => null);
+  }
+
   private async pinnedJson(url: string): Promise<unknown> {
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) throw new ProblemException(422, "validation_failed", { detail: resolved.error });
-    const out = await requestPinnedHttpsBody(resolved.target, {
-      method: "GET", headers: { accept: "application/json" }, timeoutMs: 30000, maxResponseBytes: 2097152,
-    });
-    if (out.status < 200 || out.status >= 300) {
-      throw new ProblemException(502, "validation_failed", { detail: `Remote answered ${out.status}.` });
+    let lastStatus = 0;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        const out = await requestPinnedHttpsBody(resolved.target, {
+          method: "GET", headers: { accept: "application/json" }, timeoutMs: 30000, maxResponseBytes: 2097152,
+        });
+        lastStatus = out.status;
+        await this.recordDelivery("feed_fetch", out.status, attempt);
+        if (out.status >= 200 && out.status < 300) {
+          return JSON.parse(out.body.toString("utf8") || "{}") as unknown;
+        }
+        if (updaterDeliveryStatus(out.status, attempt) === "dead") break;
+      } catch (e) {
+        await this.recordDelivery("feed_fetch", 0, attempt, e instanceof Error ? e.message : "fetch failed");
+        if (attempt === 3) throw e;
+      }
+      await new Promise((r) => setTimeout(r, 250 * attempt));
     }
-    return JSON.parse(out.body.toString("utf8") || "{}") as unknown;
+    throw new ProblemException(502, "validation_failed", { detail: `Remote answered ${lastStatus}.` });
   }
 
   private feedUrlOrThrow(s: Record<string, unknown>): string {
@@ -75,6 +94,9 @@ export class UpdaterMarketplaceRemoteService {
     await this.admin();
     const s = await this.settings("updater.feed");
     if (s.enabled !== true) throw new ProblemException(422, "validation_failed", { detail: "updater.feed is off in Settings." });
+    if (String(s.tested_fingerprint ?? "") !== feedConfigFingerprint(s)) {
+      throw new ProblemException(422, "validation_failed", { detail: "updater.feed config changed since its connection test; re-test before checking updates." });
+    }
     const feedRaw = await this.pinnedJson(this.feedUrlOrThrow(s)) as Record<string, unknown>;
     const parsed = parseUpdateFeed(feedRaw, String(s.host ?? ""));
     if (!parsed.ok || !parsed.feed) throw new ProblemException(422, "validation_failed", { detail: parsed.error ?? "bad feed" });
@@ -107,14 +129,15 @@ export class UpdaterMarketplaceRemoteService {
     };
     if (raw.updater_feed) {
       const f = raw.updater_feed;
-      const value = { enabled: f.enabled === true, host: String(f.host ?? "") || null,
+      const value: Record<string, unknown> = { enabled: f.enabled === true, host: String(f.host ?? "") || null,
         feed_url: String(f.feed_url ?? "") || null, support_centre_url: String(f.support_centre_url ?? "") || null };
       if (value.enabled) {
         if (!value.host || !value.feed_url || !httpsOnHost(value.feed_url, value.host)) {
           throw new ProblemException(422, "validation_failed", { detail: "updater.feed needs an https feed_url on the pinned host before it can be enabled" });
         }
-        const parsed = parseUpdateFeed(await this.pinnedJson(value.feed_url) as Record<string, unknown>, value.host);
+        const parsed = parseUpdateFeed(await this.pinnedJson(String(value.feed_url)) as Record<string, unknown>, String(value.host));
         if (!parsed.ok) throw new ProblemException(422, "validation_failed", { detail: `updater.feed was not enabled: its connection test failed (${parsed.error}).` });
+        value.tested_fingerprint = feedConfigFingerprint(value);
       }
       await this.door.queryRows(Prisma.sql`SELECT admin_save_setting('updater.feed'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
         ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`);
@@ -147,12 +170,9 @@ export class UpdaterMarketplaceRemoteService {
     if (key !== "updater.feed" && key !== "marketplace.remote_catalog") {
       throw new ProblemException(422, "validation_failed", { detail: `unknown updater key ${key}` });
     }
-    const value = key === "updater.feed"
-      ? { enabled: false, host: null, feed_url: null, support_centre_url: null }
-      : { enabled: false, host: null, catalog_url: null };
-    await this.door.queryRows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
-      ${JSON.stringify(value)}::jsonb, ${reason.trim().length >= 3 ? reason.trim() : "updater/marketplace remote full delete"}::text, NULL::text)`);
-    return { key, wiped: true, enabled: false };
+    const rows = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`SELECT updater_settings_delete(${key}::text,
+      ${reason.trim().length >= 3 ? reason.trim() : "updater/marketplace remote full delete"}::text) AS j`);
+    return rows[0]?.j ?? { key, deleted: true, enabled: false };
   }
 
   /** Package 34 point 9: whole-table support totals (SQL counts, no page cap). */
@@ -188,6 +208,6 @@ export class UpdaterMarketplaceRemoteService {
         (breached OR (status IN ('open', 'in_progress', 'waiting')
                       AND resolution_due_at < now())) AS breached
         FROM public.support_cases ORDER BY opened_at DESC, id DESC LIMIT 20`);
-    return updaterReportCenter(feed, await this.supportTotals(), byStatus, bySeverity, recent);
+    return { package: UPDATER_PACKAGE, ...updaterReportCenter(feed, await this.supportTotals(), byStatus, bySeverity, recent) };
   }
 }
