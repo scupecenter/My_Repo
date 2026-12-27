@@ -2600,6 +2600,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/schedule/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the schedule connection before activation (reason, audited)
+         * @description 0.15.9622. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones. A success stores a server-only activation proof for 10 minutes; enabling schedule without such a fresh proof is refused. `reason` 3 to 1000 characters.
+         */
+        post: operations["scheduleTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/schedule/links": {
         parameters: {
             query?: never;
@@ -51496,6 +51516,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    scheduleTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test result (ok true or false with the reason). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+
     exportSchedule: {
         parameters: {
             query?: never;
