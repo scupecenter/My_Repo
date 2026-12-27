@@ -89,7 +89,7 @@ describe('restore upload path guard', () => {
 import { BackupActivationService } from '../src/settings/backup-activation.service';
 import { BackupSettingsController } from '../src/settings/backup-settings.controller';
 import { RestoreDrillGuard } from '../src/settings/restore-drill.guard';
-import { backupDue, nextBackupAttempt } from '../src/settings/backup-schedule';
+import { backupDue, nextBackupAttempt, preservedBackupAttempts } from '../src/settings/backup-schedule';
 
 describe('restore drill availability on the activation read', () => {
   const stored = {
@@ -182,5 +182,19 @@ describe('point 28: scheduled backup retry', () => {
     expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { ...failed, attempts: 3 }, now: at(9) })).toBe(false);
     expect(nextBackupAttempt(failed, at(3))).toBe(2);
     expect(nextBackupAttempt(failed, new Date(2026, 11, 28, 2))).toBe(1);
+    // A malformed stored count never unlocks unbounded retries.
+    expect(nextBackupAttempt({ ...failed, attempts: Number.NaN }, at(3))).toBe(2);
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { ...failed, attempts: -5 }, now: at(9) })).toBe(true);
+    expect(nextBackupAttempt({ ...failed, attempts: -5 }, at(9))).toBe(2);
+  });
+  it('a manual run preserves the scheduled attempt count', () => {
+    const failed = { at: at(2).toISOString(), ok: false, attempts: 2 };
+    expect(preservedBackupAttempts(failed, at(5))).toBe(2);
+    expect(preservedBackupAttempts(failed, new Date(2026, 11, 28, 5))).toBe(0);
+    expect(preservedBackupAttempts(null, at(5))).toBe(0);
+    // After a manual failure with no scheduled attempt yet, the scheduled
+    // retry still runs an hour later with its full budget.
+    const manual = { at: at(4).toISOString(), ok: false, attempts: preservedBackupAttempts(null, at(4)) };
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: manual, now: at(5) })).toBe(true);
   });
 });

@@ -15,7 +15,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { s3ConnectionFields, testS3Connection } from './storage-settings.service';
-import { backupDue, nextBackupAttempt } from './backup-schedule';
+import { backupDue, nextBackupAttempt, preservedBackupAttempts } from './backup-schedule';
 
 const saveSchema = z.object({
   enabled: z.boolean(),
@@ -266,7 +266,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       // Point 28: catch-up at/after the hour, once a day on success; a failed
       // run retries after an hour, at most three attempts a day (backup-schedule).
       if (!backupDue({ enabled: cfg.enabled, scheduleHour: cfg.schedule_hour, lastRun: cfg.last_run, now: new Date() })) return;
-      await this.executeBackup('scheduled daily backup');
+      await this.executeBackup('scheduled daily backup', true);
     } catch (e) { this.log.warn(`scheduled backup check failed: ${(e as Error).message}`); }
   }
 
@@ -432,7 +432,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** The real backup: pg_dump custom format, SHA-256, upload to the destination, retention prune. */
-  async executeBackup(reason: string): Promise<Record<string, unknown>> {
+  async executeBackup(reason: string, scheduled = false): Promise<Record<string, unknown>> {
     if (this.running) throw problems.badRequest('A backup is already running.');
     // Claim the run synchronously, before any await, so a scheduled tick and a
     // run-now request can never both pass the guard and dump at the same time.
@@ -523,11 +523,11 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
           await fs.rm(join(this.localDir(), old), { force: true });
         }
       }
-      const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason, attempts: nextBackupAttempt(cfg.last_run, new Date()) };
+      const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason, attempts: scheduled ? nextBackupAttempt(cfg.last_run, new Date()) : preservedBackupAttempts(cfg.last_run, new Date()) };
       await this.touch('last_run', result);
       return result;
     } catch (e) {
-      const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason, attempts: nextBackupAttempt(cfg?.last_run, new Date()) };
+      const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason, attempts: scheduled ? nextBackupAttempt(cfg?.last_run, new Date()) : preservedBackupAttempts(cfg?.last_run, new Date()) };
       await this.touch('last_run', result).catch(() => undefined);
       throw problems.badRequest(`Backup failed: ${(e as Error).message}`);
     } finally {
