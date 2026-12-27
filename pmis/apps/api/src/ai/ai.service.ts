@@ -602,7 +602,7 @@ export class AiService {
     // its definer door (FK to the provider catalogue, stale-marking the models
     // the provider no longer lists, conflicts reported above, never merged).
     // Saving the chosen models into the config stays the admin's explicit save.
-    let applied: unknown = null;
+    let applied: unknown;
     try {
       applied = await this.one(Prisma.sql`SELECT admin_apply_ai_discovered_models(${b.provider}::text, ${r.style}::text, ${JSON.stringify(r.catalogue)}::jsonb) AS r`);
     } catch { applied = { applied: false, reason: "catalogue door unavailable" }; }

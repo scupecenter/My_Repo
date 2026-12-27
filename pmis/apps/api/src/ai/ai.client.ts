@@ -362,7 +362,7 @@ export async function discoverProviderModels(kind: AiProviderKind, p: AiProvider
   const merged: { models: AiDiscoveredModel[]; conflicts: AiDiscoveryConflict[] } = { models: [], conflicts: [] };
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
-  let style: AiProviderStyle = aiProviderStyleOf(p);
+  let style: AiProviderStyle;
   let pages = 0; let attempts = 0; const truncated = false;
   for (;;) {
     const remaining = deadline - Date.now();

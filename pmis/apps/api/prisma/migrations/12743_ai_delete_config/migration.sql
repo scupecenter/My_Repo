@@ -25,6 +25,10 @@ BEGIN
   EXCEPTION WHEN undefined_table THEN NULL;
   END;
   BEGIN
+    DELETE FROM public.ai_provider_test;
+  EXCEPTION WHEN undefined_table THEN NULL;
+  END;
+  BEGIN
     DELETE FROM public.ai_write_keys;
   EXCEPTION WHEN undefined_table THEN NULL;
   END;
