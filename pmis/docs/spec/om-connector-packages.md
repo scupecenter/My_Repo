@@ -20,7 +20,7 @@ external bridge and never parallels the outbox.
    `<field>_enc`, AAD = key+field); plaintext refused at runtime and
    stripped by 999760; config read returns `<field>_configured` only.
 4. Test Connection, fingerprint enforced: `probe` (OSS pinned-https,
-   SNMP agent GET, MQTT CONNECT, Kafka bridge GET) stores
+   SNMP agent GET, MQTT CONNECT, native Kafka Metadata) stores
    `tested_fingerprint`; `gate` recomputes and refuses on mismatch, and
    enabling probes the exact config being saved.
 5. Activate/deactivate/delete: `saveConfig` (enable only after a passing
@@ -28,10 +28,15 @@ external bridge and never parallels the outbox.
 6. Actual server linking: worker `reconcile` (jobs process, 30 s) binds
    UDP Syslog + SNMP trap listeners and optional TCP Syslog, polls SNMP
    agents (`snmpGetPacket`/`decodeSnmpMessage`, v1/v2c community, v3 USM
-   auth verified + AES-128/DES priv decrypted), consumes Kafka REST
-   (create/subscribe/poll) and MQTT (CONNECT/SUBSCRIBE/PUBACK).
-7. Field Mapping + telemetry: `applyFieldMapping` (source paths +
-   severity values) in `om-connector-ingest.rules.ts`, applied to
+   auth verified + AES-128/DES priv decrypted), consumes native Kafka
+   (consumer-group join/sync/fetch/commit, `apps/api/src/om/kafka-native.ts`)
+   and MQTT (CONNECT/SUBSCRIBE/PUBACK).
+7. Field Mapping + telemetry: `applyFieldMapping` (source paths, severity
+   values, `custom_fields` into the row `custom` jsonb, and
+   `conflict_policy` source_wins/local_wins/reject enforced in the parser
+   and in `om_oss_alarm_ingest`/`om_telemetry_reading_ingest`; an exact
+   unique `asset_ref`/`code` resolves to `asset_lifecycle`) in
+   `om-connector-ingest.rules.ts`, applied to
    JSON/CSV/consumer rows; `parseTelemetryReadings` catalog-only into
    `om_telemetry_reading_ingest` via `POST /om/operations/connector/telemetry`.
 8. Delivery/dead-letter + tests: `om_connector_deliveries` ledger
@@ -69,3 +74,20 @@ external bridge and never parallels the outbox.
   `api_key`, field-mapped into `om_noc_events`. Wipe closes listeners and
   the MQTT/Kafka consumer immediately, not only at the next reconcile. Pagination is unlimited: inbound JSON/CSV/telemetry batches and the
   unmapped/delivery lists process every row, never silently truncated. Unmapped resolve is on screen.
+
+## FINAL-AUDIT-60 repair (29/44/56)
+
+- Kafka is native wire protocol only (`kafka-native.ts`): Metadata,
+  Produce record-batch v2 (CRC32C, murmur2 partitioner, acks 1/-1),
+  consumer-group Join/Sync/Fetch/OffsetCommit/Leave, ListOffsets for
+  `auto_offset_reset`, SASL PLAIN/SCRAM-SHA-256 with the sealed
+  `kafka_password`, TLS required whenever a password is sealed. The REST
+  proxy (`bridge_url`) is removed from code, defaults and catalog.
+- OSS alarms/telemetry carry `asset_id`/`asset_ref`/`site_id`, `custom`
+  fields and `conflict_policy` end to end (parser -> SQL doors); alarms
+  still land only in `om_noc_events`, events only through
+  `automation_event_outbox` (the delivery ledger is bridge state, and its
+  dead-letter emits through the outbox).
+- Surfaces: catalog templates `oss_nms`/`snmp_syslog`/`kafka_mqtt`, web
+  Settings screen, Connect Mobile `om-connector.ts` cards, Report Center
+  `om_noc_alarms`, OpenAPI connector doors, relations-map.

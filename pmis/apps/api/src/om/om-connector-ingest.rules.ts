@@ -14,6 +14,11 @@ export interface OmAlarmEnvelope {
   region_id: number;
   source_ref: string;
   site_code: string | null;
+  site_id: string | null;
+  asset_id: string | null;
+  asset_ref: string | null;
+  custom: Record<string, unknown>;
+  conflict_policy: ConflictPolicy;
   severity: OmSeverity;
   alarm_code: string | null;
   source_system: "oss" | "nms" | "ems" | "manual" | "telemetry";
@@ -38,6 +43,11 @@ function envelope(regionId: number, p: Partial<OmAlarmEnvelope> & { source_ref: 
     region_id: regionId,
     source_ref: p.source_ref.slice(0, 200),
     site_code: p.site_code ?? null,
+    site_id: p.site_id ?? null,
+    asset_id: p.asset_id ?? null,
+    asset_ref: p.asset_ref ?? null,
+    custom: p.custom ?? {},
+    conflict_policy: p.conflict_policy ?? "source_wins",
     severity: SEVERITIES.includes(p.severity ?? "") ? (p.severity as OmSeverity) : "medium",
     alarm_code: p.alarm_code ?? null,
     source_system: p.source_system ?? "oss",
@@ -59,6 +69,7 @@ export function parseTmf642Alarm(raw: Record<string, unknown>, regionId: number)
   return envelope(regionId, {
     source_ref: text(raw.id, 200) ?? "tmf642-unknown",
     site_code: text(obj.id, 60),
+    asset_ref: text(raw.asset_ref, 120) ?? text(obj.asset_ref, 120),
     severity,
     alarm_code: text(raw.probableCause, 60) ?? text(raw.alarmType, 60),
     source_system: "oss",
@@ -79,13 +90,26 @@ export function parseJsonAlarms(rows: unknown, regionId: number, mapping?: Field
   const alarms: OmAlarmEnvelope[] = []; const rejected: BatchResult["rejected"] = [];
   list.forEach((r, i) => {
     const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
-    if (o["@type"] === "Alarm" || o.alarmedObject) { alarms.push(parseTmf642Alarm(o, regionId)); return; }
+    if (o.__mapping_conflict) {
+      rejected.push({ row: i + 1, error: `field mapping conflict on ${String(o.__mapping_conflict)} (conflict_policy=reject)` });
+      return;
+    }
+    if (o["@type"] === "Alarm" || o.alarmedObject) {
+      const tmf = parseTmf642Alarm(o, regionId);
+      alarms.push({ ...tmf, custom: customOf(o), conflict_policy: conflictPolicyOf(mapping),
+        asset_id: uuidOrNull(o.asset_id), site_id: uuidOrNull(o.site_id),
+        asset_ref: tmf.asset_ref ?? text(o.asset_ref, 120) });
+      return;
+    }
     const ref = text(o.source_ref, 200); const started = iso(o.started_at);
     if (!ref || !started || (o.severity !== undefined && !SEVERITIES.includes(String(o.severity)))) {
       rejected.push({ row: i + 1, error: "source_ref, ISO started_at and a known severity are required" }); return;
     }
     alarms.push(envelope(regionId, {
       source_ref: ref, site_code: text(o.site_code, 60),
+      site_id: uuidOrNull(o.site_id), asset_id: uuidOrNull(o.asset_id),
+      asset_ref: text(o.asset_ref, 120), custom: customOf(o),
+      conflict_policy: conflictPolicyOf(mapping),
       severity: o.severity as OmSeverity | undefined, alarm_code: text(o.alarm_code, 60),
       source_system: "oss", started_at: started, restored_at: iso(o.restored_at),
       planned: o.planned === true,
@@ -188,10 +212,6 @@ export const OM_METRICS_CATALOG = [
   { code: "packet_loss_pct", unit: "%" }, { code: "latency_ms", unit: "ms" },
 ] as const;
 
-/** Kafka bridge (package 56): REST-produce payload; OFF by default, outbox stays the system queue. */
-export function kafkaProducePayload(topic: string, event: Record<string, unknown>): { records: { key: string; value: string }[] } {
-  return { records: [{ key: String(event.dedupe_key ?? ""), value: JSON.stringify(event) }] };
-}
 
 /** MQTT 3.1.1 PUBLISH packet (QoS 0/1) for the optional external bridge. */
 export function mqttPublishPacket(topic: string, payload: string, qos: 0 | 1, packetId: number): Buffer {
@@ -247,12 +267,33 @@ export function backoffSeconds(attempt: number): number {
 /** Field Mapping (Settings `field_mapping`): source path -> envelope field,
  * plus optional severity value translation. Applied before validation, so a
  * vendor payload shape never needs code: the admin maps it on the screen. */
+export type ConflictPolicy = "source_wins" | "local_wins" | "reject";
 export interface FieldMapping {
   fields?: Record<string, string>;
   severity_values?: Record<string, string>;
+  /** Custom fields: admin-named target -> vendor source path; values land in
+   * the row's `custom` jsonb, never in a parallel table. */
+  custom_fields?: Record<string, string>;
+  /** When a mapped value differs from a value already on the row (or, at
+   * ingest, on the existing om_noc_events/telemetry row): source_wins
+   * overwrites, local_wins keeps the existing value, reject refuses the row. */
+  conflict_policy?: ConflictPolicy;
 }
-const MAPPABLE = ["source_ref", "site_code", "severity", "alarm_code", "started_at",
-  "restored_at", "planned", "metric_code", "value", "unit", "recorded_at", "dedupe_key"];
+export function conflictPolicyOf(mapping?: FieldMapping | null): ConflictPolicy {
+  return mapping?.conflict_policy === "local_wins" || mapping?.conflict_policy === "reject"
+    ? mapping.conflict_policy : "source_wins";
+}
+export function customOf(o: Record<string, unknown>): Record<string, unknown> {
+  const c = o.custom;
+  return c && typeof c === "object" && !Array.isArray(c) ? (c as Record<string, unknown>) : {};
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function uuidOrNull(v: unknown): string | null {
+  return typeof v === "string" && UUID_RE.test(v) ? v : null;
+}
+const MAPPABLE = ["source_ref", "site_code", "site_id", "asset_id", "asset_ref",
+  "severity", "alarm_code", "started_at", "restored_at", "planned",
+  "metric_code", "value", "unit", "recorded_at", "dedupe_key"];
 function pathGet(o: Record<string, unknown>, path: string): unknown {
   let cur: unknown = o;
   for (const part of path.split(".")) {
@@ -264,13 +305,33 @@ function pathGet(o: Record<string, unknown>, path: string): unknown {
 export function applyFieldMapping(
   row: Record<string, unknown>, mapping?: FieldMapping | null,
 ): Record<string, unknown> {
-  if (!mapping?.fields && !mapping?.severity_values) return row;
+  if (!mapping?.fields && !mapping?.severity_values && !mapping?.custom_fields) return row;
   const out: Record<string, unknown> = { ...row };
+  const policy = conflictPolicyOf(mapping);
   for (const [target, source] of Object.entries(mapping.fields ?? {})) {
     if (!MAPPABLE.includes(target) || typeof source !== "string" || !source) continue;
     const v = pathGet(row, source);
-    if (v !== undefined) out[target] = v;
+    if (v === undefined) continue;
+    const existing = row[target];
+    if (existing !== undefined && existing !== null && existing !== ""
+        && JSON.stringify(existing) !== JSON.stringify(v)) {
+      if (policy === "reject") { out.__mapping_conflict = target; continue; }
+      if (policy === "local_wins") continue;
+    }
+    out[target] = v;
   }
+  const custom: Record<string, unknown> = { ...customOf(row) };
+  for (const [target, source] of Object.entries(mapping.custom_fields ?? {})) {
+    if (!/^[a-z][a-z0-9_]{0,59}$/.test(target) || typeof source !== "string" || !source) continue;
+    const v = pathGet(row, source);
+    if (v === undefined) continue;
+    if (custom[target] !== undefined && JSON.stringify(custom[target]) !== JSON.stringify(v)) {
+      if (policy === "reject") { out.__mapping_conflict = `custom.${target}`; continue; }
+      if (policy === "local_wins") continue;
+    }
+    custom[target] = v;
+  }
+  if (Object.keys(custom).length) out.custom = custom;
   const sev = typeof out.severity === "string" ? out.severity : null;
   if (sev && mapping.severity_values?.[sev]) out.severity = mapping.severity_values[sev];
   else if (sev && mapping.severity_values?.[sev.toLowerCase()]) {
@@ -282,7 +343,8 @@ export function applyFieldMapping(
 export interface TelemetryReading {
   region_id: number; dedupe_key: string; metric_code: string; value: number;
   unit: string; source_type: "telemetry" | "oss" | "nms";
-  site_id: string | null; asset_id: string | null; recorded_at: string;
+  site_id: string | null; asset_id: string | null; asset_ref: string | null;
+  custom: Record<string, unknown>; conflict_policy: ConflictPolicy; recorded_at: string;
 }
 /** Telemetry ingest (package 29): catalog metrics only, field-mapped,
  * dedupe derived from source+metric+instant when the vendor sends none. */
@@ -293,6 +355,10 @@ export function parseTelemetryReadings(
   const readings: TelemetryReading[] = []; const rejected: { row: number; error: string }[] = [];
   list.forEach((r, i) => {
     const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
+    if (o.__mapping_conflict) {
+      rejected.push({ row: i + 1, error: `field mapping conflict on ${String(o.__mapping_conflict)} (conflict_policy=reject)` });
+      return;
+    }
     const metric = OM_METRICS_CATALOG.find((m) => m.code === o.metric_code);
     const value = typeof o.value === "number" ? o.value : Number(o.value);
     const at = iso(o.recorded_at) ?? iso(o.started_at);
@@ -307,7 +373,9 @@ export function parseTelemetryReadings(
       metric_code: metric.code, value,
       unit: text(o.unit, 20) ?? metric.unit,
       source_type: o.source_type === "oss" || o.source_type === "nms" ? o.source_type : "telemetry",
-      site_id: text(o.site_id, 60), asset_id: text(o.asset_id, 60), recorded_at: at,
+      site_id: uuidOrNull(o.site_id), asset_id: uuidOrNull(o.asset_id),
+      asset_ref: text(o.asset_ref, 120), custom: customOf(o),
+      conflict_policy: conflictPolicyOf(mapping), recorded_at: at,
     });
   });
   return { readings, rejected };

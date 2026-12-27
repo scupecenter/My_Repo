@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createCipheriv, createHash, createHmac } from "node:crypto";
 import {
+  crc32c, decodeRecordBatches, encodeRecordBatch, kafkaPartitionForKey,
+  kafkaTransportVerdict, parseKafkaBrokers,
+} from "../src/om/kafka-native";
+import {
   OM_METRICS_CATALOG, allowedSourcesValid, applyFieldMapping, clearOnRestore, configFingerprint, decodeSnmpMessage,
-  dedupeKeyOf, deliveryVerdict, kafkaProducePayload, machineAuthOk, mqttConnectPacket,
+  dedupeKeyOf, deliveryVerdict, machineAuthOk, mqttConnectPacket,
   mqttPublishPacket, mqttSubscribePacket, parseCsvAlarms, parseJsonAlarms, parseMqttPacket,
   mqttTransportVerdict, ossNextOffset, parseSyslog, parseTelemetryReadings, parseTmf642Alarm, rateVerdict, snmpGetPacket, sourceAllowed,
   snmpTrapToAlarm, stormVerdict, unmappedResolution,
@@ -60,12 +64,56 @@ describe("om connector ingest 29/44/56", () => {
     expect(sys.source_ref).toContain("host1");
   });
 
-  it("Kafka/MQTT bridge is OFF-shaped payload only, never a parallel outbox", () => {
-    const p = kafkaProducePayload("om.alarms", { dedupe_key: "k1", severity: "high" });
-    expect(p.records[0]?.key).toBe("k1");
+  it("native Kafka record batch round-trips with CRC32C and murmur2 partition", () => {
+    const batch = encodeRecordBatch("k1", JSON.stringify({ severity: "high" }), 1798360000000);
+    expect(batch.readInt8(16)).toBe(2);
+    expect(batch.readUInt32BE(17)).toBe(crc32c(batch.subarray(21)));
+    const records = decodeRecordBatches(batch, "om.alarms", 0);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.key).toBe("k1");
+    expect(JSON.parse(records[0]?.value ?? "{}")).toEqual({ severity: "high" });
+    expect(kafkaPartitionForKey("k1", 6)).toBeGreaterThanOrEqual(0);
+    expect(kafkaPartitionForKey("k1", 6)).toBeLessThan(6);
+    expect(parseKafkaBrokers("broker1:9092, broker2")).toEqual([
+      { host: "broker1", port: 9092 }, { host: "broker2", port: 9092 },
+    ]);
     const pkt = mqttPublishPacket("om/alarms", "{\"k\":1}", 1, 7);
     expect(pkt[0]).toBe(0x32);
-    expect(pkt.includes(Buffer.from("om/alarms"))).toBe(true);
+  });
+
+  it("native Kafka refuses a sealed SASL password over plain TCP", () => {
+    expect(kafkaTransportVerdict({
+      brokers: ["b:9092"], tls: false, saslMechanism: "SCRAM-SHA-256",
+      username: "om", password: "sealed",
+    }).ok).toBe(false);
+    expect(kafkaTransportVerdict({
+      brokers: ["b:9093"], tls: true, saslMechanism: "SCRAM-SHA-256",
+      username: "om", password: "sealed",
+    }).ok).toBe(true);
+    expect(kafkaTransportVerdict({ brokers: [], tls: false }).ok).toBe(false);
+  });
+
+  it("custom field mapping + conflict policy apply before validation", () => {
+    const mapping = {
+      fields: { source_ref: "alarm.id", severity: "alarm.level" },
+      custom_fields: { vendor_ticket: "alarm.ticket" },
+      conflict_policy: "reject" as const,
+    };
+    const ok = parseJsonAlarms(
+      [{ alarm: { id: "a9", level: "high", ticket: "VT-1" }, started_at: "2026-12-27T10:00:00Z", asset_ref: "GEN-7" }],
+      1, mapping);
+    expect(ok.alarms[0]?.custom).toEqual({ vendor_ticket: "VT-1" });
+    expect(ok.alarms[0]?.asset_ref).toBe("GEN-7");
+    expect(ok.alarms[0]?.conflict_policy).toBe("reject");
+    const clash = parseJsonAlarms(
+      [{ source_ref: "other", alarm: { id: "a9", level: "high" }, started_at: "2026-12-27T10:00:00Z" }],
+      1, mapping);
+    expect(clash.alarms).toHaveLength(0);
+    expect(clash.rejected[0]?.error).toContain("conflict");
+    const local = applyFieldMapping(
+      { severity: "low", alarm: { level: "high" } },
+      { fields: { severity: "alarm.level" }, conflict_policy: "local_wins" });
+    expect(local.severity).toBe("low");
   });
 
   it("MQTT CONNECT packet frames protocol name and flags; unmapped needs a real link", () => {

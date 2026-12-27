@@ -22,6 +22,9 @@ export const omOssAlarmSchema = z.object({
   planned: z.boolean().default(false),
   started_at: isoDateTime,
   restored_at: isoDateTime.nullable().optional(),
+  asset_ref: z.string().trim().max(120).nullable().optional(),
+  custom: z.record(z.string(), z.unknown()).optional(),
+  conflict_policy: z.enum(["source_wins", "local_wins", "reject"]).optional(),
 }).strict();
 
 export const omTelemetryReadingSchema = z.object({
@@ -33,6 +36,9 @@ export const omTelemetryReadingSchema = z.object({
   source_type: z.enum(["telemetry", "manual", "invoice", "oss", "nms", "ems"]),
   wh_movement_id: z.guid().nullable().optional(),
   recorded_at: isoDateTime,
+  asset_ref: z.string().trim().max(120).nullable().optional(),
+  custom: z.record(z.string(), z.unknown()).optional(),
+  conflict_policy: z.enum(["source_wins", "local_wins", "reject"]).optional(),
 }).strict();
 
 export const omEnergySummarySchema = z.object({

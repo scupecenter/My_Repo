@@ -13,7 +13,7 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
    'SNMP v2c/v3 traps/polling + Syslog collector (999760, package 44): sealed community/auth/priv, unmapped queue, storm prevention, om_noc_events only. Off by default.', now()),
   ('om.kafka_mqtt_bridge',
    '{"enabled":false,"protocol":"kafka","topic":"om.alarms","qos":1}'::jsonb,
-   'Kafka/MQTT external bridge (999760, package 56): optional OFF bridge into om_noc_events/existing paths only; never parallels automation_event_outbox.', now())
+   'Kafka (native wire protocol)/MQTT external bridge (999760, package 56): optional OFF bridge into om_noc_events/existing paths only; never parallels automation_event_outbox.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
@@ -133,10 +133,10 @@ END $$;
 -- delivery done without publishing it).
 UPDATE public.settings
    SET value = value - 'machine_secret' - 'mqtt_password' - 'community'
-             - 'auth_key' - 'priv_key' - 'api_key' - 'secret',
+             - 'auth_key' - 'priv_key' - 'api_key' - 'secret' - 'kafka_password',
        updated_at = now()
  WHERE key IN ('om.oss_ingestion', 'om.snmp_syslog', 'om.kafka_mqtt_bridge')
-   AND value ?| ARRAY['machine_secret','mqtt_password','community','auth_key','priv_key','api_key','secret'];
+   AND value ?| ARRAY['machine_secret','mqtt_password','community','auth_key','priv_key','api_key','secret','kafka_password'];
 
 -- Sealed secrets must never surface through the settings catalogue/audit:
 -- sensitive masks the value in both readers (9640).
@@ -166,7 +166,8 @@ UPDATE public.settings
        updated_at = now()
  WHERE key = 'om.snmp_syslog';
 UPDATE public.settings
-   SET value = '{"region_id":null,"consume_enabled":false,"consume_topic":null,"consumer_group":"om-bridge","delivery_max_attempts":5,"mqtt_host":null,"mqtt_port":1883,"mqtt_username":null,"bridge_url":null,"mqtt_tls":false,"mqtt_ca_pem":null}'::jsonb || value,
+   SET value = '{"region_id":null,"consume_enabled":false,"consume_topic":null,"consumer_group":"om-bridge","delivery_max_attempts":5,"mqtt_host":null,"mqtt_port":1883,"mqtt_username":null,"mqtt_tls":false,"mqtt_ca_pem":null,"kafka_brokers":null,"kafka_tls":false,"kafka_ca_pem":null,"kafka_sasl_mechanism":null,"kafka_username":null,"kafka_client_id":"om-bridge","kafka_acks":1,"auto_offset_reset":"latest"}'::jsonb
+             || (value - 'bridge_url'),
        updated_at = now()
  WHERE key = 'om.kafka_mqtt_bridge';
 

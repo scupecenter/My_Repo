@@ -13,13 +13,14 @@ import { DbService } from "../db/db.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import {
   OM_METRICS_CATALOG, configFingerprint, decodeSnmpMessage, deliveryVerdict,
-  kafkaProducePayload, machineAuthOk, mqttConnectPacket, mqttPubackPacket,
+  machineAuthOk, mqttConnectPacket, mqttPubackPacket,
   allowedSourcesValid, mqttPublishPacket, mqttSubscribePacket, mqttTransportVerdict,
   ossNextOffset, parseCsvAlarms, parseJsonAlarms,
   parseMqttPacket, parseSyslog, parseTelemetryReadings, parseTmf642Alarm,
   rateVerdict, snmpGetPacket, snmpTrapToAlarm, sourceAllowed,
   type FieldMapping, type OmAlarmEnvelope, type SnmpTrap,
 } from "./om-connector-ingest.rules";
+import { KafkaNativeClient, kafkaTransportVerdict, type KafkaConfig } from "./kafka-native";
 
 /**
  * Packages 29/44/56 inside carrier #4463 (repair).
@@ -32,7 +33,7 @@ import {
  *   the visible config + sealed-secret presence and refuses on mismatch, so
  *   enabling without a passing test on the exact config cannot run.
  * 4 Actual server linking: UDP Syslog + SNMP trap listeners, TCP Syslog,
- *   SNMP polling, Kafka REST consumer and MQTT subscriber run in-process
+ *   SNMP polling, native Kafka consumer-group poll and MQTT subscriber run in-process
  *   while enabled (reconciled every 30 s, jobs process only).
  * 5 Field Mapping from Settings applied to JSON/CSV/telemetry/consumer rows.
  * 6 Delivery ledger om_connector_deliveries: publish/consume retry with
@@ -46,7 +47,7 @@ type ConnectorKey = (typeof KEYS)[number];
 const SECRET_FIELDS: Record<ConnectorKey, string[]> = {
   "om.oss_ingestion": ["machine_secret", "api_key"],
   "om.snmp_syslog": ["community", "auth_key", "priv_key"],
-  "om.kafka_mqtt_bridge": ["mqtt_password", "api_key"],
+  "om.kafka_mqtt_bridge": ["mqtt_password", "kafka_password"],
 };
 type Cfg = Record<string, unknown>;
 
@@ -63,7 +64,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   private lastOssPollAt = 0;
   private mqttSock: Socket | undefined;
   private mqttSig = "";
-  private kafkaConsumer: string | null = null;
+  
   private busy = false;
 
   constructor(
@@ -225,9 +226,28 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       this.udpSyslog = this.udpTrap = undefined; this.tcpSyslog = undefined; this.listenerSig = "";
     }
     if (key === "om.kafka_mqtt_bridge") {
-      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = ""; this.kafkaConsumer = null;
+      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = "";
     }
     return { key, wiped: true, enabled: false };
+  }
+
+  /** Native Kafka connection data from Settings only (brokers/TLS/SASL);
+   * the sealed kafka_password is unsealed here and never returned/logged. */
+  private kafkaConfig(s: Cfg): KafkaConfig {
+    const brokers = Array.isArray(s.kafka_brokers) ? s.kafka_brokers.map(String)
+      : typeof s.kafka_brokers === "string" && s.kafka_brokers.trim()
+        ? s.kafka_brokers.split(",").map((b) => b.trim()).filter(Boolean) : [];
+    return {
+      brokers,
+      tls: s.kafka_tls === true,
+      caPem: typeof s.kafka_ca_pem === "string" ? s.kafka_ca_pem : null,
+      saslMechanism: typeof s.kafka_sasl_mechanism === "string" && s.kafka_sasl_mechanism
+        ? s.kafka_sasl_mechanism : null,
+      username: typeof s.kafka_username === "string" ? s.kafka_username : null,
+      password: this.unseal("om.kafka_mqtt_bridge", "kafka_password", s),
+      clientId: String(s.kafka_client_id ?? "om-bridge"),
+      acks: Number(s.kafka_acks ?? 1) === -1 ? -1 : 1,
+    };
   }
 
   /** Real probe per connector; on success the fingerprint is stored. */
@@ -284,19 +304,11 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         await this.mqttRoundTrip(s, topic, null);
         return { ok: true, detail: "MQTT broker accepted CONNECT" };
       }
-      const bridgeUrl = String(s.bridge_url ?? "");
-      if (!bridgeUrl) return { ok: false, detail: "bridge_url is not configured" };
-      const resolved = await resolveWebhookUrl(`${bridgeUrl.replace(/\/$/, "")}/topics/${encodeURIComponent(topic)}`);
-      if ("error" in resolved) return { ok: false, detail: resolved.error };
-      const apiKey = this.unseal(key, "api_key", s);
-      const out = await requestPinnedHttpsBody(resolved.target, {
-        method: "GET",
-        headers: { accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-        timeoutMs: 15000, maxResponseBytes: 262144,
-      });
-      return out.status < 500
-        ? { ok: true, detail: `Kafka bridge reachable (${out.status})` }
-        : { ok: false, detail: `Kafka bridge answered ${out.status}` };
+      const cfg = this.kafkaConfig(s);
+      const verdict = kafkaTransportVerdict(cfg);
+      if (!verdict.ok) return { ok: false, detail: verdict.detail };
+      const detail = await new KafkaNativeClient(cfg).probe(topic);
+      return { ok: true, detail: `${detail}; ${verdict.detail}` };
     } catch (e) {
       return { ok: false, detail: e instanceof Error ? e.message : "probe failed" };
     }
@@ -450,21 +462,11 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       await this.mqttRoundTrip(s, topic, JSON.stringify(event));
       return;
     }
-    const bridgeUrl = String(s.bridge_url ?? "");
-    if (!bridgeUrl) throw new Error("bridge_url is not configured in Settings");
-    const resolved = await resolveWebhookUrl(`${bridgeUrl.replace(/\/$/, "")}/topics/${encodeURIComponent(topic)}`);
-    if ("error" in resolved) throw new Error(resolved.error);
-    const apiKey = this.unseal("om.kafka_mqtt_bridge", "api_key", s);
-    const out = await requestPinnedHttpsBody(resolved.target, {
-      method: "POST",
-      headers: {
-        "content-type": "application/vnd.kafka.json.v2+json", accept: "application/json",
-        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: Buffer.from(JSON.stringify(kafkaProducePayload(topic, event)), "utf8"),
-      timeoutMs: 30000, maxResponseBytes: 1048576,
-    });
-    if (out.status < 200 || out.status >= 300) throw new Error(`Kafka bridge answered ${out.status}`);
+    const cfg = this.kafkaConfig(s);
+    const verdict = kafkaTransportVerdict(cfg);
+    if (!verdict.ok) throw new Error(verdict.detail);
+    await new KafkaNativeClient(cfg).produce(
+      topic, String(event.dedupe_key ?? "") || null, JSON.stringify(event));
   }
   /** One MQTT socket door: TLS (verified, optional screen CA) or plain TCP
    * only when no password is sealed; the verdict is enforced here too. */
@@ -706,11 +708,11 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       }
     }
   }
-  /** Consumer: Kafka REST poll or MQTT subscribe; rows field-mapped into
+  /** Consumer: native Kafka group poll or MQTT subscribe; rows field-mapped into
    * alarms/telemetry; a poison row dead-letters instead of blocking. */
   private async consumeBridge(bridge: Cfg, oss: Cfg): Promise<void> {
     if (!this.runtimeOk("om.kafka_mqtt_bridge", bridge) || bridge.consume_enabled !== true) {
-      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = ""; this.kafkaConsumer = null;
+      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = "";
       return;
     }
     const topic = String(bridge.consume_topic ?? bridge.topic ?? "om.alarms");
@@ -778,42 +780,17 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       });
       return;
     }
-    // Kafka REST consumer (Confluent-style): create once, subscribe, poll.
-    const bridgeUrl = String(bridge.bridge_url ?? "").replace(/\/$/, "");
-    if (!bridgeUrl) return;
-    const apiKey = this.unseal("om.kafka_mqtt_bridge", "api_key", bridge);
-    const call = async (method: string, path: string, body?: unknown, accept = "application/vnd.kafka.json.v2+json") => {
-      const resolved = await resolveWebhookUrl(`${bridgeUrl}${path}`);
-      if ("error" in resolved) throw new Error(resolved.error);
-      const out = await requestPinnedHttpsBody(resolved.target, {
-        method, headers: {
-          accept, "content-type": "application/vnd.kafka.json.v2+json",
-          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-        },
-        body: body === undefined ? undefined : Buffer.from(JSON.stringify(body), "utf8"),
-        timeoutMs: 30000, maxResponseBytes: 4194304,
-      });
-      if (out.status < 200 || out.status >= 300) throw new Error(`Kafka consumer answered ${out.status}`);
-      return out.body.length ? JSON.parse(out.body.toString("utf8")) as Cfg : {};
-    };
+    // Native Kafka consumer group: join/sync/fetch/commit/leave per poll;
+    // offsets live in the group, poison rows dead-letter in handle().
+    const cfg = this.kafkaConfig(bridge);
+    const verdict = kafkaTransportVerdict(cfg);
+    if (!verdict.ok) { this.log.warn(`kafka consumer: ${verdict.detail}`); return; }
     try {
-      if (!this.kafkaConsumer) {
-        const group = String(bridge.consumer_group ?? "om-bridge");
-        const created = await call("POST", `/consumers/${encodeURIComponent(group)}`,
-          { name: "om-bridge-1", format: "json", "auto.offset.reset": "latest" });
-        this.kafkaConsumer = String(created.base_uri ?? `/consumers/${group}/instances/om-bridge-1`);
-        const path = this.kafkaConsumer.startsWith("http")
-          ? new URL(this.kafkaConsumer).pathname : this.kafkaConsumer;
-        this.kafkaConsumer = path;
-        await call("POST", `${path}/subscription`, { topics: [topic] });
-      }
-      const records = await call("GET", `${this.kafkaConsumer}/records?timeout=5000&max_bytes=1048576`) as unknown;
-      for (const rec of Array.isArray(records) ? records : []) {
-        const value = (rec as Cfg).value;
-        await handle(typeof value === "string" ? value : JSON.stringify(value ?? {}));
-      }
+      await new KafkaNativeClient(cfg).consumeOnce(
+        topic, String(bridge.consumer_group ?? "om-bridge"),
+        bridge.auto_offset_reset === "earliest" ? "earliest" : "latest",
+        async (rec) => { await handle(rec.value); });
     } catch (e) {
-      this.kafkaConsumer = null;
       this.log.warn(`kafka consumer: ${e instanceof Error ? e.message : "failed"}`);
     }
   }

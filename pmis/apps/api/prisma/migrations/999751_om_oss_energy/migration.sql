@@ -59,6 +59,9 @@ ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS occurrence_count int N
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS last_seen_at timestamptz(6);
 ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS mapping_state text NOT NULL DEFAULT 'mapped'
   CHECK (mapping_state IN ('mapped','unmapped'));
+-- Admin custom fields (field_mapping.custom_fields) land here, one jsonb
+-- column on the existing rows; no parallel register/table.
+ALTER TABLE public.om_noc_events ADD COLUMN IF NOT EXISTS custom jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE UNIQUE INDEX IF NOT EXISTS om_noc_events_dedupe_uidx
   ON public.om_noc_events (dedupe_key) WHERE dedupe_key IS NOT NULL AND restored_at IS NULL;
 CREATE INDEX IF NOT EXISTS om_noc_events_unmapped_idx
@@ -81,6 +84,7 @@ CREATE TABLE IF NOT EXISTS public.om_telemetry_readings (
   recorded_at timestamptz(6) NOT NULL,
   created_at timestamptz(6) NOT NULL DEFAULT now(),
   mapping_state text NOT NULL DEFAULT 'mapped' CHECK (mapping_state IN ('mapped','unmapped')),
+  custom jsonb NOT NULL DEFAULT '{}'::jsonb,
   CHECK (site_id IS NOT NULL OR asset_id IS NOT NULL OR serial_id IS NOT NULL
          OR mapping_state = 'unmapped')
 );
@@ -183,6 +187,8 @@ DECLARE
   v_dedupe text;
   v_mapped boolean;
   v_site uuid;
+  v_asset uuid;
+  v_policy text := coalesce(nullif(p ->> 'conflict_policy', ''), 'source_wins');
   subj jsonb;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
@@ -210,7 +216,17 @@ BEGIN
     SELECT CASE WHEN count(*) = 1 THEN (array_agg(id))[1] END INTO v_site
       FROM public.sites WHERE site_code = btrim(p ->> 'site_code');
   END IF;
-  v_mapped := v_site IS NOT NULL OR nullif(p ->> 'asset_id', '') IS NOT NULL;
+  -- Asset link: an explicit asset_id, else an exact unique asset_ref/code
+  -- match in asset_lifecycle (asset truth); ambiguous/unknown stays unmapped.
+  v_asset := nullif(p ->> 'asset_id', '')::uuid;
+  IF v_asset IS NULL AND nullif(btrim(p ->> 'asset_ref'), '') IS NOT NULL
+     AND to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    EXECUTE 'SELECT CASE WHEN count(*) = 1 THEN (array_agg(id))[1] END
+               FROM public.asset_lifecycle
+              WHERE asset_ref = $1 OR code = $1'
+      INTO v_asset USING btrim(p ->> 'asset_ref');
+  END IF;
+  v_mapped := v_site IS NOT NULL OR v_asset IS NOT NULL;
   -- Conflict: source_ref is UNIQUE and dedupe_key is partial-unique on the
   -- active row, so one arbiter cannot cover both; lock and update the
   -- existing row (repeat = occurrence, cleared = restored, re-raise after
@@ -220,15 +236,26 @@ BEGIN
       OR (dedupe_key = v_dedupe AND restored_at IS NULL)
    ORDER BY (source_ref = p ->> 'source_ref') DESC LIMIT 1 FOR UPDATE;
   IF r.id IS NOT NULL THEN
+    IF v_policy = 'reject'
+       AND (r.severity IS DISTINCT FROM coalesce(nullif(p ->> 'severity', ''), r.severity)
+            OR (v_asset IS NOT NULL AND r.asset_id IS NOT NULL AND r.asset_id <> v_asset)
+            OR (v_site IS NOT NULL AND r.site_id IS NOT NULL AND r.site_id <> v_site)) THEN
+      RETURN jsonb_build_object('ok', false, 'error', 'mapping_conflict',
+        'id', r.id, 'conflict_policy', v_policy, 'can_execute', false);
+    END IF;
     UPDATE public.om_noc_events SET
       occurrence_count = occurrence_count + CASE
         WHEN (p ->> 'started_at')::timestamptz > coalesce(last_seen_at, started_at) THEN 1 ELSE 0 END,
       last_seen_at = GREATEST(coalesce(last_seen_at, started_at), (p ->> 'started_at')::timestamptz),
-      severity = coalesce(nullif(p ->> 'severity', ''), severity),
+      severity = CASE WHEN v_policy = 'local_wins' THEN severity
+                      ELSE coalesce(nullif(p ->> 'severity', ''), severity) END,
       site_id = coalesce(site_id, v_site),
-      asset_id = coalesce(asset_id, nullif(p ->> 'asset_id', '')::uuid),
+      asset_id = coalesce(asset_id, v_asset),
+      custom = CASE WHEN v_policy = 'local_wins'
+                      THEN coalesce(p -> 'custom', '{}'::jsonb) || custom
+                      ELSE custom || coalesce(p -> 'custom', '{}'::jsonb) END,
       mapping_state = CASE WHEN coalesce(site_id, v_site) IS NOT NULL
-                             OR coalesce(asset_id, nullif(p ->> 'asset_id', '')::uuid) IS NOT NULL
+                             OR coalesce(asset_id, v_asset) IS NOT NULL
                            THEN 'mapped' ELSE mapping_state END,
       restored_at = CASE
         WHEN nullif(p ->> 'restored_at', '') IS NOT NULL THEN (p ->> 'restored_at')::timestamptz
@@ -245,16 +272,17 @@ BEGIN
       INSERT INTO public.om_noc_events
         (source_ref, region_id, project_id, site_id, site_code, severity, alarm_code,
          planned, started_at, restored_at, asset_id, serial_id, source_system,
-         dedupe_key, occurrence_count, last_seen_at, mapping_state)
+         dedupe_key, occurrence_count, last_seen_at, mapping_state, custom)
       VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
               nullif(p ->> 'project_id', '')::uuid, v_site,
               nullif(p ->> 'site_code', ''), coalesce(nullif(p ->> 'severity', ''), 'medium'),
               nullif(p ->> 'alarm_code', ''), coalesce((p ->> 'planned')::boolean, false),
               (p ->> 'started_at')::timestamptz, nullif(p ->> 'restored_at', '')::timestamptz,
-              nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
+              v_asset, nullif(p ->> 'serial_id', '')::uuid,
               coalesce(nullif(p ->> 'source_system', ''), 'oss'), v_dedupe, 1,
               (p ->> 'started_at')::timestamptz,
-              CASE WHEN v_mapped THEN 'mapped' ELSE 'unmapped' END)
+              CASE WHEN v_mapped THEN 'mapped' ELSE 'unmapped' END,
+              coalesce(p -> 'custom', '{}'::jsonb))
       ON CONFLICT (source_ref) DO UPDATE SET updated_at = now()
       RETURNING * INTO r;
     EXCEPTION WHEN unique_violation THEN
@@ -287,6 +315,8 @@ DECLARE
   e jsonb := public.om_energy_settings();
   r public.om_telemetry_readings%ROWTYPE;
   v_anomaly text;
+  v_asset uuid;
+  v_policy text := coalesce(nullif(p ->> 'conflict_policy', ''), 'source_wins');
   subj jsonb;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
@@ -310,20 +340,46 @@ BEGIN
     RAISE EXCEPTION 'om energy: fuel dispensing must link its Warehouse movement (counted once)'
       USING ERRCODE = 'check_violation';
   END IF;
+  v_asset := nullif(p ->> 'asset_id', '')::uuid;
+  IF v_asset IS NULL AND nullif(btrim(p ->> 'asset_ref'), '') IS NOT NULL
+     AND to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    EXECUTE 'SELECT CASE WHEN count(*) = 1 THEN (array_agg(id))[1] END
+               FROM public.asset_lifecycle
+              WHERE asset_ref = $1 OR code = $1'
+      INTO v_asset USING btrim(p ->> 'asset_ref');
+  END IF;
+  IF v_policy = 'reject' AND EXISTS (
+       SELECT 1 FROM public.om_telemetry_readings
+        WHERE dedupe_key = p ->> 'dedupe_key'
+          AND value IS DISTINCT FROM (p ->> 'value')::numeric) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'mapping_conflict',
+      'dedupe_key', p ->> 'dedupe_key', 'conflict_policy', v_policy,
+      'can_execute', false);
+  END IF;
   INSERT INTO public.om_telemetry_readings
     (dedupe_key, region_id, project_id, site_id, asset_id, serial_id,
-     metric_code, value, unit, source_type, wh_movement_id, recorded_at, mapping_state)
+     metric_code, value, unit, source_type, wh_movement_id, recorded_at, mapping_state, custom)
   VALUES (p ->> 'dedupe_key', (p ->> 'region_id')::int,
           nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
-          nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
+          v_asset, nullif(p ->> 'serial_id', '')::uuid,
           p ->> 'metric_code', (p ->> 'value')::numeric, p ->> 'unit',
           p ->> 'source_type', nullif(p ->> 'wh_movement_id', '')::uuid,
           (p ->> 'recorded_at')::timestamptz,
           CASE WHEN nullif(p ->> 'site_id', '') IS NULL
-                AND nullif(p ->> 'asset_id', '') IS NULL
+                AND v_asset IS NULL
                 AND nullif(p ->> 'serial_id', '') IS NULL
-               THEN 'unmapped' ELSE 'mapped' END)
-  ON CONFLICT (dedupe_key) DO UPDATE SET value = public.om_telemetry_readings.value
+               THEN 'unmapped' ELSE 'mapped' END,
+          coalesce(p -> 'custom', '{}'::jsonb))
+  ON CONFLICT (dedupe_key) DO UPDATE SET
+    value = CASE WHEN v_policy = 'source_wins' THEN EXCLUDED.value
+                 ELSE public.om_telemetry_readings.value END,
+    custom = CASE WHEN v_policy = 'local_wins'
+                    THEN EXCLUDED.custom || public.om_telemetry_readings.custom
+                    ELSE public.om_telemetry_readings.custom || EXCLUDED.custom END,
+    asset_id = coalesce(public.om_telemetry_readings.asset_id, EXCLUDED.asset_id),
+    mapping_state = CASE WHEN coalesce(public.om_telemetry_readings.asset_id, EXCLUDED.asset_id) IS NOT NULL
+                           OR public.om_telemetry_readings.site_id IS NOT NULL
+                         THEN 'mapped' ELSE public.om_telemetry_readings.mapping_state END
   RETURNING * INTO r;
   IF r.metric_code = 'battery_pct'
      AND r.value < coalesce((e ->> 'battery_low_pct')::numeric, 30) THEN
