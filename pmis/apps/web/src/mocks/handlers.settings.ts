@@ -434,6 +434,14 @@ const supportTicketMock = (b: Record<string, unknown>) => {
     created_at: now, updated_at: now, sent_at: null, attachments: [] as Record<string, unknown>[], deliveries: [] as Record<string, unknown>[] };
 };
 
+let mpPackages: { key: string; kind: string; name_en: string; name_ar: string | null; version: string; enabled: boolean; register_key: string | null; installed_at: string }[] = [];
+let mpPackagesVersion = 0;
+let mpReadOnly = false;
+/** FT-32 (slice 5 test knob): a view-only delegate of admin.settings reads every card with can_edit false (rule 3). */
+export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
+let mpExternalSuspended = { suspended: false, version: 0 };
+let updFeed = { enabled: false, host: '', feed_url: '', support_centre_url: '' };
+let mpRemoteCatalog = { enabled: false, catalog_url: '', secret_configured: false, version: 0 };
 export const settingsHandlers = [
   // Engine package H (9930-9934): settings screen status and registries, off by default.
   http.get(`${B}/engines/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ search: { settings: { enabled: false }, corpora: 0, entries: 0 }, scoring: { settings: { enabled: false }, profiles: 0, history: 0 }, contract: { settings: { enabled: false }, schemas: 0 }, labels: { settings: { enabled: false }, labels: 0, missing_arabic: 0 }, attachments: { settings: { enabled: false }, profiles: 0, attachments: 0 }, can_write: isAdmin() }); }),
@@ -1141,8 +1149,6 @@ export const settingsHandlers = [
     });
     return HttpResponse.json(mpView(), tag(settingsState.multiProject.version));
   }),
-let mpPackages: { key: string; kind: string; name_en: string; name_ar: string | null; version: string; enabled: boolean; register_key: string | null; installed_at: string }[] = [];
-let mpPackagesVersion = 0;
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -1171,12 +1177,6 @@ let mpPackagesVersion = 0;
   // ------------------------------------------------------------------ default warranty months (contract 0.15.1366, GR-4)
   http.get(`${B}/settings/warranty-default-months`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...settingsState.wdmState }, tag(settingsState.wdmState.version)); }),
   http.put(`${B}/settings/warranty-default-months`, async ({ request }) => {
-let mpReadOnly = false;
-/** FT-32 (slice 5 test knob): a view-only delegate of admin.settings reads every card with can_edit false (rule 3). */
-export const setMarketplaceReadOnly = (v: boolean) => { mpReadOnly = v; };
-let mpExternalSuspended = { suspended: false, version: 0 };
-let updFeed = { enabled: false, host: '', feed_url: '', support_centre_url: '' };
-let mpRemoteCatalog = { enabled: false, catalog_url: '', secret_configured: false, version: 0 };
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, settingsState.wdmState.version); if (p) return p;
