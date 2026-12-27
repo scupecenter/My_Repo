@@ -2,6 +2,11 @@
 # 2026-12-22 (8 required checks only on a pull request). IaC (checkov,
 # report only) and OWASP Dependency-Check run on push to main, nightly,
 # and manual dispatch. No tool is removed and no baseline is raised.
+# Owner order 2026-12-25 (CI speed): this stays the heavy tier with
+# codeql.yml (main + nightly, staggered 03:17 vs 04:17); the fast tier
+# (Secrets, SAST, Dependencies in security.yml) stays on every pull
+# request targeting main. Push stays path-filtered to dependency and
+# workflow files, so docs-only pushes to main do not run it.
 name: Security extended (main and nightly)
 
 on:

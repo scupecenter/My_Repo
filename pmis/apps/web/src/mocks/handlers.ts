@@ -111,6 +111,10 @@ export const handlers = [
 
   // ---- me
   http.get(`${B}/me`, () => (viewer() ? HttpResponse.json(meBody()) : problem(401, 'unauthenticated', 'Sign in required'))),
+  // Connect Mobile role interface (decision 557): off by default in the mocks, so the legacy shell renders.
+  http.get(`${B}/connect-mobile/interface`, () => (viewer()
+    ? HttpResponse.json({ enabled: false, kill_switch: false, interfaces: {}, employee: {}, connect: {}, notifications: { pushEnabled: false }, offline: { enabled: true }, attendance: { enabled: false } })
+    : problem(401, 'unauthenticated', 'Sign in required'))),
   http.patch(`${B}/me/preferences`, async ({ request }) => {
     if (!viewer()) return problem(401, 'unauthenticated', 'Sign in required');
     const me = meBody();

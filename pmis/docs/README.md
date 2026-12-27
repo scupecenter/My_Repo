@@ -1,14 +1,14 @@
 # Documentation index
 
-The product is an Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Every document folder of the project and what it holds. Start with the first three rows if you are new.
+The product is an on-premise Asset Lifecycle Management (ALM) platform for telecom, combining Portfolio and PMO governance, optional Programs, PMIS delivery, and Operations & Maintenance (O&M). Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|
 | [`../../README.md`](../../README.md) | What the product is, features, how to run it. |
-| [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model, diagrams, counts. |
-| [`../HANDOVER.md`](../HANDOVER.md) | Current state and the reading order for implementers. |
-| [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first (Arabic). The record of what exists. |
-| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing) and the pull requests carrying it. |
+| [`../../ARCHITECTURE.md`](../../ARCHITECTURE.md) | The system map: components, layers, data model and diagrams. |
+| [`../HANDOVER.md`](../HANDOVER.md) | Implementation guidance and the reading order for implementers. |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | Every change, newest first. The record of what exists. |
+| [`STATUS.md`](STATUS.md) | One row per tracked item: status (Done, In progress, Missing). |
 
 ## Folders
 
@@ -48,7 +48,7 @@ Outside this folder:
 
 ## Keeping the docs current
 
-Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the counts in `ARCHITECTURE.md` section 8, the status lines of `HANDOVER.md`, the feature list in the root `README.md`, and the ADR list above.
+Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the architecture description in `ARCHITECTURE.md`, the feature list in the root `README.md`, and the ADR list above.
 
 ## Status lines in plans, specs and ADRs
 

@@ -21,6 +21,13 @@ const WBS21_DEFAULTS: Record<string, unknown> = { enabled: true, toleranceDays: 
 const WBS21_OUT_OF_SCOPE = ['baseline is never edited silently; an approved change only','no scenario promotion without can_approve','contractor 360 is aggregation only; no raw or personal data','what-if and risk drafts never edit the approved plan or apply without human approval','no false-precision risk number; a cited range with rationale','no automated workflow action outside the stored allowlist; every automated action is audited','a published workflow is immutable and running instances stay on their version'] as const;
 
 /**
+ * Ownership boundary (item 31): pmo-wbs is the sole owner of core WBS logic
+ * and its write doors. This pmo-wbs21 layer is ai-draft-session/dispatch
+ * only: it proposes, reviews and dispatches drafts, and never writes WBS
+ * logic or an approved WBS directly; an AI draft becomes approved only
+ * through a human approver holding a real approve grant (never the author).
+ * Project isolation is inherited from the scoped surface doors.
+ *
  * Persisted wbs21 surface for AI-07.01, AI-07.04, AI-07.05, AI-14.06, MOB-13, SURF-10: stored hierarchical
  * settings, scoped records with links/events/audit, notification outbox and a
  * background trigger tick. Permissions are the real grid (module.action);

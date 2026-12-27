@@ -11,7 +11,7 @@ import { useMe, useSession } from '@/api/hooks';
 import { useRegions } from '@/api/sites';
 import type { TwoFactorEnrolment } from '@/api/types';
 import {
-  type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
+  type MyProfile, useCancelEmailChange, useCancelPhoneChange, useChangeMyPassword, useEndMyOtherSessions, useEndMySession, useForgetAllMyTrustedDevices, useForgetMyTrustedDevice, useMyTrustedDevices, useMyProfile, useMySessions, useRequestEmailChange, useRequestPhoneChange,
   useResendEmailCode, useSelfDisableTwoFactor, useSelfEnrolConfirm, useSelfEnrolStart, useUpdateMyProfile, useVerifyEmailChange,
 } from '@/api/profile';
 import { errText } from '@/components/FormDialog';
@@ -118,7 +118,45 @@ function MySessionsSection() {
         <div className="flex justify-end"><button type="button" className="btn" data-testid="my-sessions-end-others" disabled={endOthers.isPending}
           onClick={() => endOthers.mutate(undefined, { onSuccess: () => toast(t('mySessions.ended')) })}>{t('mySessions.sign_out_others')}</button></div>
       ) : null}
+      <TrustedDevicesList />
     </Section>
+  );
+}
+
+/** 9632 (card 16): browsers this account trusts (known devices); forgetting one challenges it again at sign-in. */
+function TrustedDevicesList() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const q = useMyTrustedDevices();
+  const forget = useForgetMyTrustedDevice();
+  const forgetAll = useForgetAllMyTrustedDevices();
+  const items = q.data ?? [];
+  if (!q.isLoading && !q.isError && items.length === 0) return null;
+  return (
+    <div className="mt-4">
+      <h3 className="text-sm font-semibold">{t('mySessions.trusted_title')}</h3>
+      <p className="text-sm text-mute">{t('mySessions.trusted_note')}</p>
+      {q.isLoading ? <LoadingSkeleton /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : (
+        <ul className="space-y-2" data-testid="my-trusted-devices">
+          {items.map((d) => (
+            <li key={d.device_id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-card2 p-3 text-sm" data-testid={`my-trusted-device-${d.device_id.slice(0, 12)}`}>
+              <span>
+                <span className="font-semibold">{d.ip ?? t('mySessions.unknown_device')}</span>
+                {d.expired ? <span className="ms-2 text-mute">{t('mySessions.trusted_expired')}</span> : null}
+                <span className="block text-xs text-mute">{t('mySessions.trusted_first_seen')}: {fmtDateTime(d.first_seen_at, i18n.language)} · {t('mySessions.last_active')}: {fmtDateTime(d.last_seen_at, i18n.language)}{d.expires_at ? ` · ${t('mySessions.trusted_expires')}: ${fmtDateTime(d.expires_at, i18n.language)}` : ''}</span>
+              </span>
+              <button type="button" className="btn" data-testid={`my-trusted-device-forget-${d.device_id.slice(0, 12)}`} disabled={forget.isPending}
+                onClick={() => forget.mutate(d.device_id, { onSuccess: () => toast(t('mySessions.trusted_forgotten')) })}>{t('mySessions.trusted_forget')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Err id="my-trusted-devices-error" msg={forget.isError ? errText(forget.error, t) : forgetAll.isError ? errText(forgetAll.error, t) : null} />
+      {items.length > 0 ? (
+        <div className="flex justify-end"><button type="button" className="btn" data-testid="my-trusted-devices-forget-all" disabled={forgetAll.isPending}
+          onClick={() => forgetAll.mutate(undefined, { onSuccess: () => toast(t('mySessions.trusted_forgotten')) })}>{t('mySessions.trusted_forget_all')}</button></div>
+      ) : null}
+    </div>
   );
 }
 
