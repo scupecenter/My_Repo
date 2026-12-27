@@ -16211,7 +16211,17 @@
     "master_field_none": "None",
     "master_field_hint": "The PR-PO field meaning delivery / completion. Empty = never completed.",
     "master_invalid": "Open and completed values are required.",
-    "master_confirm": "Save the derived order-status values for the Master import?"
+    "master_confirm": "Save the derived order-status values for the Master import?",
+    "ask_hosts_title": "Ask model private-host allowlist",
+    "ask_hosts_note": "Exact private or on-prem hosts the Ask model guard may reach. Empty means none; the environment variable is no longer read.",
+    "mail_hosts_title": "Mail private-host allowlist",
+    "mail_hosts_note": "Exact private or on-prem mail hosts (EWS, IMAP, SMTP) the mailbox guard may reach. Empty means none; the environment variable is no longer read.",
+    "hosts_label": "Allowed hosts, one per line",
+    "hosts_placeholder": "mail.example.local",
+    "hosts_hint": "Exact host names only, no scheme, port or wildcard. The connection is still pinned to the validated addresses.",
+    "hosts_invalid": "Each line must be one exact host name, 50 at most.",
+    "hosts_default_off": "Default: empty (off). Nothing is allowlisted until an admin saves a host here.",
+    "hosts_confirm": "Save this allowlist with {{count}} host(s)? A private host on the list can be reached by the guard."
   },
   "settingsRegistry": {
     "title": "Settings registry",

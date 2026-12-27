@@ -16,7 +16,7 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/pinned-https';
+import { hostAllowlisted, isBlockedAddress } from '../integrations/pinned-https';
 
 export interface MailboxAccountShape {
   id: string;
@@ -57,9 +57,9 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
-/** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
-function mailHostAllowlisted(host: string): boolean {
-  return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
+/** Item 253: exact hosts a System Admin allowlisted in Settings (security.mail_host_allowlist, default empty/OFF), never the environment. */
+export function mailHostAllowlisted(host: string, allowlist: readonly string[] = []): boolean {
+  return hostAllowlisted(host, allowlist);
 }
 
 /** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
@@ -74,13 +74,13 @@ interface ResolvedMailHost { address: string; family: number }
  * metadata/reserved targets unless the exact host is admin-allowlisted, and return the validated addresses so the
  * connection can be pinned to them (no DNS-rebinding window between check and connect).
  */
-async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
+async function resolveMailHost(host: string, allowlist: readonly string[] = []): Promise<ResolvedMailHost[]> {
   const { lookup } = await import('node:dns/promises');
   const addrs: ResolvedMailHost[] = isIP(host)
     ? [{ address: host, family: isIP(host) }]
     : (await lookup(host, { all: true, verbatim: true })).map((x) => ({ address: x.address, family: x.family }));
   if (addrs.length === 0) throw new Error('mail host did not resolve');
-  if (!mailHostAllowlisted(host) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
+  if (!mailHostAllowlisted(host, allowlist) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
     throw new Error('mail host is not allowed');
   }
   return addrs;
@@ -201,7 +201,7 @@ class GraphProvider implements MailProvider {
 
 /** ews: the smallest useful Exchange Web Services client (FindItem + SendItem as SOAP over HTTPS, basic auth). */
 class EwsProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly allowlist: readonly string[] = []) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -218,8 +218,8 @@ class EwsProvider implements MailProvider {
       `<soap:Header><t:RequestServerVersion Version="Exchange2013"/></soap:Header><soap:Body>${body}</soap:Body></soap:Envelope>`;
     const u = new URL(url);
     if (u.protocol !== 'https:' || u.username || u.password) throw new Error('ews_url must be https without credentials');
-    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname)) throw new Error('ews_url port is 443');
-    const addrs = await resolveMailHost(u.hostname);
+    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname, this.allowlist)) throw new Error('ews_url port is 443');
+    const addrs = await resolveMailHost(u.hostname, this.allowlist);
     const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
       const req = httpsRequest({
         protocol: 'https:', hostname: u.hostname, port: u.port === '' ? 443 : Number(u.port),
@@ -299,7 +299,7 @@ class EwsProvider implements MailProvider {
 
 /** imap: a minimal IMAP4rev1 client over TLS (LOGIN, SELECT, FETCH, APPEND-less send is left to the relay). */
 class ImapProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null, private readonly allowlist: readonly string[] = []) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -312,7 +312,7 @@ class ImapProvider implements MailProvider {
     const host = this.cfg('host');
     const port = Number(this.acc.config.port ?? 993);
     if (![993, 995].includes(port)) throw new Error('imap config: port is 993 or 995');
-    const addrs = await resolveMailHost(host);
+    const addrs = await resolveMailHost(host, this.allowlist);
     const sock = tls.connect({ host, port, servername: isIP(host) ? undefined : host, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS, lookup: pinnedLookup(addrs) });
     sock.on('timeout', () => sock.destroy(new Error('imap: timed out')));
     let buf = '';
@@ -416,11 +416,11 @@ class ImapProvider implements MailProvider {
     const port = Number(this.acc.config.smtp_port ?? 587);
     const mode = typeof this.acc.config.smtp_tls === 'string' ? this.acc.config.smtp_tls : 'starttls';
     if (!['none', 'starttls', 'tls'].includes(mode)) throw new Error('imap config: smtp_tls is none, starttls or tls');
-    const allowlisted = mailHostAllowlisted(host);
+    const allowlisted = mailHostAllowlisted(host, this.allowlist);
     if (mode === 'none' && !allowlisted) throw new Error('imap config: smtp_tls none needs an admin-allowlisted host');
     const allowedPorts = allowlisted ? [25, 465, 587] : mode === 'tls' ? [465] : [587];
     if (!allowedPorts.includes(port)) throw new Error(`imap config: smtp_port is ${allowedPorts.join(' or ')}`);
-    const addrs = await resolveMailHost(host);
+    const addrs = await resolveMailHost(host, this.allowlist);
     const user = typeof this.acc.config.smtp_username === 'string' && this.acc.config.smtp_username.trim() !== '' ? this.acc.config.smtp_username.trim() : this.cfg('username');
     const pass = this.smtpSecret ?? this.secret;
     const from = this.acc.email_address;
@@ -519,14 +519,14 @@ class ImapProvider implements MailProvider {
   }
 }
 
-export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null): MailProvider {
+export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null, allowlist: readonly string[] = []): MailProvider {
   switch (acc.provider) {
     case 'graph':
       return new GraphProvider(acc, secret);
     case 'ews':
-      return new EwsProvider(acc, secret);
+      return new EwsProvider(acc, secret, allowlist);
     case 'imap':
-      return new ImapProvider(acc, secret, smtpSecret);
+      return new ImapProvider(acc, secret, smtpSecret, allowlist);
     default:
       throw new Error(`unknown provider ${acc.provider}`);
   }

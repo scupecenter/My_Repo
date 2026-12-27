@@ -13,3 +13,17 @@ describe('Ask model outbound SSRF guard', () => {
     await expect(callModel('https://llm.example:8443/ask', payload)).rejects.toThrow('ask model: port not allowed');
   });
 });
+
+describe('Ask model host allowlist from Settings (item 253)', () => {
+  it('an allowlisted private host passes the port/host gate; without the list it is refused; env is not read', async () => {
+    const payload = { task: 'sham_ask_query' };
+    process.env.ASK_MODEL_HOST_ALLOWLIST = '127.0.0.1';
+    try {
+      await expect(callModel('https://127.0.0.1:8443/ask', payload)).rejects.toThrow('ask model: port not allowed');
+    } finally {
+      delete process.env.ASK_MODEL_HOST_ALLOWLIST;
+    }
+    // allowlisted: the gate passes and the connection itself fails (nothing listens), never a gate refusal
+    await expect(callModel('https://127.0.0.1:8443/ask', payload, ['127.0.0.1'])).rejects.not.toThrow(/not allowed/);
+  });
+});

@@ -8,6 +8,7 @@ import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
 import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
+import { normalizeHostAllowlist } from '../integrations/pinned-https';
 
 type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
@@ -77,6 +78,12 @@ export class MailboxService {
     return this.call<null>(Prisma.sql`SELECT public.mail_account_off() AS j`);
   }
 
+  /** Item 253: the private mail-host allowlist from Settings (default empty/OFF), read live per connection. */
+  private async hostAllowlist(): Promise<string[]> {
+    const v = await this.call<unknown>(Prisma.sql`SELECT public.security_host_allowlist('security.mail_host_allowlist') AS j`);
+    return normalizeHostAllowlist(v);
+  }
+
   /** The account row of the caller with its decrypted secret, for the provider adapters only. */
   private async accountWithSecret(): Promise<{ acc: MailboxAccountShape; secret: string; smtpSecret: string | null }> {
     const acc = await this.myAccount();
@@ -101,7 +108,7 @@ export class MailboxService {
   /** An on-demand sync: fetch from the provider, sanitize every body, store through the door, record the outcome. */
   async sync() {
     const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist());
     try {
       await provider.check();
       const f = await provider.fetch(null, 50);
@@ -166,7 +173,7 @@ export class MailboxService {
     const refused = await this.call<string | null>(Prisma.sql`SELECT public.mail_send_guard(${to}::text) AS j`);
     if (refused) throw problems.validation([{ path: '/to', code: 'mail_policy', message: `The mail policy refuses this address: ${refused}` }]);
     const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist());
     try {
       const detail = await provider.send(to, subject, bodyText);
       await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'send', 'ok', ${`${detail}: ${to}`}::text, NULL::jsonb, NULL::text, NULL::text) AS j`);

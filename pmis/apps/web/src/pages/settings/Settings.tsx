@@ -226,7 +226,7 @@ import { createRecorder } from '@/lib/controlChanges';
 import { useDirtyKey } from '@/lib/unsavedGuard';
 import { useSettingsStars } from '@/lib/settingsStars';
 import { useProductNameText } from '@/lib/useProductName';
-import { ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
+import { AskModelHostAllowlistCard, ContractorsPortalSettingsCard, DocumentEngineSettingsCard, MailHostAllowlistCard, MasterOrderStatusCard, NotifyAdminsCooldownCard, QrLabelsSettingsCard, RequireMfaCard } from './RegistryKeyCards';
 import { SettingsRegistryScreen } from './SettingsRegistry';
 import { ExternalServicesSettings } from './ExternalServicesSettings';
 import { SettingsHealth } from './SettingsHealth';
@@ -827,6 +827,7 @@ export function SettingsRoutes() {
           <Route path="support-centre" element={<SupportCentre />} />
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
           <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
+          <Route path="host-allowlists" element={<RequireSecurity><><AskModelHostAllowlistCard /><MailHostAllowlistCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />

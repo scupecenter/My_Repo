@@ -10,3 +10,19 @@ describe('mail host address guard', () => {
     expect(isPrivateAddress(a)).toBe(false);
   });
 });
+
+import { mailHostAllowlisted } from '../src/mailbox/providers';
+
+describe('mail host allowlist from Settings (item 253)', () => {
+  it('matches exact hosts from the settings list only; env is not read', () => {
+    process.env.MAIL_HOST_ALLOWLIST = 'mail.corp.local';
+    try {
+      expect(mailHostAllowlisted('mail.corp.local', [])).toBe(false);
+    } finally {
+      delete process.env.MAIL_HOST_ALLOWLIST;
+    }
+    expect(mailHostAllowlisted('Mail.Corp.Local.', ['mail.corp.local'])).toBe(true);
+    expect(mailHostAllowlisted('evil-mail.corp.local', ['mail.corp.local'])).toBe(false);
+    expect(mailHostAllowlisted('mail.corp.local.evil.example', ['mail.corp.local'])).toBe(false);
+  });
+});

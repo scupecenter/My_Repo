@@ -476,3 +476,70 @@ export function QrLabelsSettingsCard() {
     </section>
   );
 }
+
+/**
+ * Item 253: one private-host allowlist card. The value is the exact host list of the registry
+ * key (array, default [] = OFF); saving goes through the one write door with reason, If-Match
+ * and the declared step-up + confirmation, and is audited. One host per line.
+ */
+function HostAllowlistCard({ testid, registryKey, titleKey, noteKey }: {
+  testid: string;
+  registryKey: string;
+  titleKey: string;
+  noteKey: string;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey(registryKey);
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid={testid} title={t(titleKey)} note={t(noteKey)} q={q} item={item}>
+      {(it) => {
+        const cur = Array.isArray(it.current_value) ? (it.current_value as string[]) : [];
+        const text = draft ?? cur.join('\n');
+        const hosts = [...new Set(text.split(/[\n,]/).map((h) => h.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean))];
+        const valid = hosts.length <= 50 && hosts.every((h) => !/[\s/:@#?[\]]/.test(h));
+        const dirty = hosts.join('\n') !== cur.join('\n');
+        const submit = (reason: string, done?: (ok: boolean) => void) => save.mutate(
+          { key: it.key, scope: 'global', value: hosts, reason, version: it.value_version },
+          {
+            onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); },
+            onError: () => done?.(false),
+          },
+        );
+        return (
+          <>
+            <label className="block text-sm font-semibold">{t('registryCards.hosts_label')}
+              <textarea className="input mt-1 font-normal" rows={4} data-testid={`${testid}-hosts`} value={text}
+                placeholder={t('registryCards.hosts_placeholder')} onChange={(e) => setDraft(e.target.value)} />
+            </label>
+            <p className="text-xs text-mute">{t('registryCards.hosts_hint')}</p>
+            {!valid && <p role="alert" className="text-sm text-lateInk" data-testid={`${testid}-invalid`}>{t('registryCards.hosts_invalid')}</p>}
+            <p className="text-xs text-mute" data-testid={`${testid}-default`}>{t('registryCards.hosts_default_off')}</p>
+            <button className="btn btn-accent" data-testid={`${testid}-save`} disabled={!dirty || !valid || save.isPending} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <UnsavedGuard scope="settings" dirty={dirty && valid} needsReason label={t('ui.guard_settings')}
+              onSave={(reason) => new Promise<boolean>((res) => submit(reason, res))} />
+            <SaveDialog testid={testid} title={t(titleKey)} open={open} onClose={() => setOpen(false)} danger
+              busy={save.isPending} error={save.isError ? save.error : null} disabled={!valid}
+              onSubmit={(reason) => submit(reason)}>
+              <p className="text-sm text-mute">{t('registryCards.hosts_confirm', { count: hosts.length })}</p>
+              <p className="text-sm text-mute">{t('registryCards.step_up_note')}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}
+
+export function AskModelHostAllowlistCard() {
+  return <HostAllowlistCard testid="ask-host-allowlist" registryKey="security.ask_model_host_allowlist"
+    titleKey="registryCards.ask_hosts_title" noteKey="registryCards.ask_hosts_note" />;
+}
+
+export function MailHostAllowlistCard() {
+  return <HostAllowlistCard testid="mail-host-allowlist" registryKey="security.mail_host_allowlist"
+    titleKey="registryCards.mail_hosts_title" noteKey="registryCards.mail_hosts_note" />;
+}

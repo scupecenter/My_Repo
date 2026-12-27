@@ -2,6 +2,7 @@ import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { z } from 'zod';
 import { redactSensitive } from './ai-interface';
+import { hostAllowlisted } from '../integrations/pinned-https';
 
 /**
  * N-140 "Ask" stage B (migration 3220, contract 0.15.3220; unified 3240): the local-model tier's
@@ -28,10 +29,7 @@ const TIMEOUT_MS = 15_000;
 
 const MAX_RESPONSE_BYTES = 1_000_000;
 
-/** Exact hosts an operator allowlisted for a legitimate private/on-prem target (env ASK_MODEL_HOST_ALLOWLIST, comma-separated). */
-function hostAllowlisted(host: string): boolean {
-  return (process.env.ASK_MODEL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean).includes(host.toLowerCase());
-}
+/** Item 253: the allowlist comes from Settings (security.ask_model_host_allowlist, default empty/OFF), never the environment. */
 
 function isPrivateAddress(address: string): boolean {
   const a = address.toLowerCase().split('%')[0]!.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, '');
@@ -67,11 +65,11 @@ function isPrivateAddress(address: string): boolean {
  * link-local/metadata/reserved targets unless allowlisted, then pin the connection to the validated addresses
  * (no DNS-rebinding window), verify TLS for the original host, never follow redirects, cap time and size.
  */
-async function guardedHttps(url: string, init: { method?: string; headers?: Record<string, string>; body?: string }): Promise<{ status: number; text: string }> {
+async function guardedHttps(url: string, init: { method?: string; headers?: Record<string, string>; body?: string }, allowlist: readonly string[] = []): Promise<{ status: number; text: string }> {
   let u: URL;
   try { u = new URL(url); } catch { throw new Error('ask model: bad url'); }
   const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
-  const allowlisted = hostAllowlisted(host);
+  const allowlisted = hostAllowlisted(host, allowlist);
   if (u.protocol !== 'https:' || !host || u.username || u.password || u.hash) throw new Error('ask model: url not allowed');
   if (u.port && u.port !== '443' && !allowlisted) throw new Error('ask model: port not allowed');
   if (!allowlisted && (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal'))) {
@@ -145,12 +143,12 @@ export function parseModelReply(text: string): ModelReply {
 }
 
 /** One https call. Throws on transport failure (the caller maps it to 503 ask_model_unavailable); a 2xx with a body that is not the contract's JSON throws SyntaxError. */
-export async function callModel(endpoint: string, payload: Record<string, unknown>): Promise<ModelReply> {
+export async function callModel(endpoint: string, payload: Record<string, unknown>, allowlist: readonly string[] = []): Promise<ModelReply> {
   const res = await guardedHttps(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
-  });
+  }, allowlist);
   if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
   return contractReply(JSON.parse(res.text));
 }
