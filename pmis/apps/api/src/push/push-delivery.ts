@@ -41,8 +41,10 @@ export function classifyPushOutcome(
 }
 
 const PRIVATE_V4 = [
-  /^10\./, /^127\./, /^0\./, /^169\.254\./, /^192\.168\./,
+  /^10\./, /^127\./, /^0\./, /^169\.254\./, /^192\.168\./, /^192\.0\.[02]\./,
   /^172\.(1[6-9]|2\d|3[01])\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+  /^198\.(1[89])\./, /^198\.51\.100\./, /^203\.0\.113\./,
+  /^(22[4-9]|23\d|24\d|25[0-5])\./,
 ];
 
 /**
@@ -60,7 +62,10 @@ export function pushEndpointProblem(endpoint: string): string | null {
     return 'endpoint_localhost';
   }
   if (PRIVATE_V4.some((re) => re.test(host))) return 'endpoint_private_address';
-  if (host.includes(':') && (/^::1$/.test(host) || /^f[cd]/.test(host) || /^fe[89ab]/.test(host))) {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)?.[1];
+  if (mapped && PRIVATE_V4.some((re) => re.test(mapped))) return 'endpoint_private_address';
+  if (host.includes(':') && (/^::1?$/.test(host) || /^f[cd]/.test(host) || /^fe[89ab]/.test(host)
+      || /^2001:db8:/.test(host))) {
     return 'endpoint_private_address';
   }
   return null;
@@ -77,12 +82,13 @@ export function vapidSubjectProblem(subject: string): string | null {
 
 /** FCM/APNs/Expo device-token shape check before any send is attempted. */
 export function deviceTokenProblem(
-  platform: 'android' | 'ios' | 'expo', token: string,
+  platform: 'android' | 'ios' | 'expo' | 'onesignal', token: string,
 ): string | null {
   if (!token || token.length > 4096 || /\s/.test(token)) return 'token_shape';
   if (platform === 'ios' && !/^[0-9a-fA-F]{64}$/.test(token)) return 'apns_token_shape';
   if (platform === 'expo' && !/^Expo(nent)?PushToken\[[^\]]+\]$/.test(token)) return 'expo_token_shape';
   if (platform === 'android' && token.length < 32) return 'fcm_token_shape';
+  if (platform === 'onesignal' && !/^[0-9a-fA-F-]{36}$/.test(token)) return 'onesignal_token_shape';
   return null;
 }
 
@@ -90,7 +96,7 @@ export function deviceTokenProblem(
 export function pushConfigFingerprint(cfg: Record<string, unknown>): string {
   const safe: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(cfg).sort(([a], [b]) => a.localeCompare(b))) {
-    if (/secret|private|key|password|token/i.test(k)) safe[k] = Boolean(v);
+    if (/secret|private|key|password|token/i.test(k)) safe[k] = v ? createHash('sha256').update(String(v)).digest('hex') : null;
     else safe[k] = v;
   }
   return createHash('sha256').update(JSON.stringify(safe)).digest('hex');
@@ -117,15 +123,19 @@ export function pushDeletePlan(provider: string): string[] {
   ];
 }
 
-/** Canonical Expo/OneSignal fingerprint shared with push_provider_fingerprint (999987); no secret inside. */
+/** Canonical Expo/OneSignal fingerprint shared with push_provider_fingerprint (999987).
+ * The sealed secret contributes only its SHA-256, so rotating the secret changes the
+ * fingerprint (a test recorded for the old secret can never enable the new one) while
+ * neither the secret nor its sealed form appears in the fingerprint input beyond the hash. */
 export function pushProviderFingerprint(
-  provider: string, appId: string, secretSealed: boolean,
+  provider: string, appId: string, secretEnc: string | null,
   fieldMapping: Record<string, string> = {}, conflictPolicy = 'newest_wins',
 ): string {
   const mapping = Object.entries(fieldMapping).sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`).join(',');
+  const secretHash = secretEnc ? createHash('sha256').update(secretEnc).digest('hex') : '';
   return createHash('sha256')
-    .update([provider, appId, secretSealed ? '1' : '0', mapping, conflictPolicy].join('|')).digest('hex');
+    .update([provider, appId, secretHash, mapping, conflictPolicy].join('|')).digest('hex');
 }
 
 /** Field mapping (point 6): rename outbound data keys per the saved mapping; unmapped keys pass through. */
@@ -158,7 +168,9 @@ export function paginatePush<T extends { id: string }>(
   rows: T[], limit: number, cursor?: string | null,
 ): { items: T[]; next_cursor: string | null } {
   const lim = Math.max(1, Math.min(limit || 50, 200));
-  const start = cursor ? rows.findIndex((r) => r.id === cursor) + 1 : 0;
+  const found = cursor ? rows.findIndex((r) => r.id === cursor) : -1;
+  if (cursor && found < 0) return { items: [], next_cursor: null };
+  const start = cursor ? found + 1 : 0;
   const items = rows.slice(start, start + lim);
   const next = start + lim < rows.length ? items[items.length - 1]!.id : null;
   return { items, next_cursor: next };

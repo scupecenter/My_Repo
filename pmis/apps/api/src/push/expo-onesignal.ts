@@ -37,6 +37,7 @@ export function expoSendCall(messages: PushMessage[]): {
 export function expoReceiptCall(ids: string[]): {
   url: string; headers: Record<string, string>; body: string;
 } {
+  if (ids.length > 1000) throw new Error('expo receipts call holds at most 1000 ids');
   return {
     url: `https://${EXPO_HOST}/--/api/v2/push/getReceipts`,
     headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -78,6 +79,7 @@ export function oneSignalSendCall(cfg: {
   url: string; headers: Record<string, string>; body: string;
 } {
   if (!cfg.appId || !cfg.restApiKey) throw new Error('onesignal app id and sealed key required');
+  if (messages.length === 0) throw new Error('onesignal send needs at least one message');
   const tokens = [...new Set(messages.map((m) => m.token))];
   const first = messages[0];
   return {
@@ -111,7 +113,8 @@ export function parseOneSignalResult(payload: unknown): {
 } {
   const o = (payload ?? {}) as Record<string, unknown>;
   const errors = Array.isArray(o.errors)
-    ? o.errors.map((e) => String(e)) : [];
+    ? o.errors.map((e) => (typeof e === 'string' ? e
+      : String((e as Record<string, unknown>)?.message ?? (e as Record<string, unknown>)?.code ?? 'error'))) : [];
   return {
     ok: typeof o.id === 'string' && o.id.length > 0 && errors.length === 0,
     notificationId: typeof o.id === 'string' && o.id ? o.id : null,

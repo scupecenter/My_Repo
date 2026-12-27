@@ -28,17 +28,23 @@ describe('push packages', () => {
     expect(pushEndpointProblem('https://localhost/x')).toBe('endpoint_localhost');
     expect(vapidSubjectProblem('mailto:admin@example.com')).toBe(null);
     expect(vapidSubjectProblem('admin@example.com')).toBe('vapid_subject_invalid');
+    expect(pushEndpointProblem('https://[::ffff:127.0.0.1]/x')).toBe('endpoint_private_address');
+    expect(pushEndpointProblem('https://[::1]/x')).toBe('endpoint_private_address');
+    expect(pushEndpointProblem('https://198.18.0.1/x')).toBe('endpoint_private_address');
   });
   it('validates FCM/APNs/Expo token shapes', () => {
     expect(deviceTokenProblem('ios', 'a'.repeat(64))).toBe(null);
     expect(deviceTokenProblem('ios', 'xyz')).toBe('apns_token_shape');
     expect(deviceTokenProblem('expo', 'ExponentPushToken[abc123]')).toBe(null);
     expect(deviceTokenProblem('android', 'short')).toBe('fcm_token_shape');
+    expect(deviceTokenProblem('onesignal', '123e4567-e89b-12d3-a456-426614174000')).toBe(null);
+    expect(deviceTokenProblem('onesignal', 'nope')).toBe('onesignal_token_shape');
   });
-  it('locks activation until tested with the exact fingerprint, secrets excluded', () => {
+  it('locks activation until tested with the exact fingerprint; secret rotation changes it', () => {
     const fp = pushConfigFingerprint({ provider: 'expo', enabled: true, api_key: 'sealed-value' });
     const fp2 = pushConfigFingerprint({ provider: 'expo', enabled: true, api_key: 'other-value' });
-    expect(fp).toBe(fp2);
+    expect(fp).not.toBe(fp2);
+    expect(fp).not.toContain('sealed-value');
     expect(pushActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(pushActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: fp, testOk: true }).allowed).toBe(true);
     expect(pushDeletePlan('onesignal')).toHaveLength(4);
@@ -71,6 +77,7 @@ describe('push packages', () => {
     expect(oneSignalProbeCall(cfg).url).toContain('/apps/app-1');
     expect(parseOneSignalResult({ id: 'n1', recipients: 3 })).toMatchObject({ ok: true, recipients: 3 });
     expect(parseOneSignalResult({ errors: ['bad app'] }).ok).toBe(false);
+    expect(parseOneSignalResult({ errors: [{ message: 'bad app' }] }).errors).toEqual(['bad app']);
   });
   it('applies Expo receipts locally: ok clears, gone prunes', () => {
     const receipts = parseExpoReceipts({ data: {
@@ -94,11 +101,14 @@ describe('push packages', () => {
     const rows = [{ id: '1' }, { id: '2' }, { id: '3' }];
     expect(paginatePush(rows, 2)).toEqual({ items: rows.slice(0, 2), next_cursor: '2' });
     expect(paginatePush(rows, 2, '2')).toEqual({ items: rows.slice(2), next_cursor: null });
+    expect(paginatePush(rows, 2, 'missing')).toEqual({ items: [], next_cursor: null });
   });
-  it('fingerprint covers mapping and policy, never the secret value', () => {
-    const a = pushProviderFingerprint('expo', '', true, { type: 'kind' }, 'newest_wins');
-    expect(a).not.toBe(pushProviderFingerprint('expo', '', true, {}, 'newest_wins'));
-    expect(a).not.toBe(pushProviderFingerprint('expo', '', true, { type: 'kind' }, 'reject'));
+  it('fingerprint covers mapping, policy and sealed-secret rotation, never the secret', () => {
+    const a = pushProviderFingerprint('expo', '', 'sealed-a', { type: 'kind' }, 'newest_wins');
+    expect(a).not.toBe(pushProviderFingerprint('expo', '', 'sealed-a', {}, 'newest_wins'));
+    expect(a).not.toBe(pushProviderFingerprint('expo', '', 'sealed-a', { type: 'kind' }, 'reject'));
+    expect(a).not.toBe(pushProviderFingerprint('expo', '', 'sealed-b', { type: 'kind' }, 'newest_wins'));
+    expect(a).not.toBe(pushProviderFingerprint('expo', '', null, { type: 'kind' }, 'newest_wins'));
     expect(a).toMatch(/^[0-9a-f]{64}$/);
   });
 });

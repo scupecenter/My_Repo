@@ -24,6 +24,10 @@ import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
 import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
 import {
+  DEFAULT_RETENTION, NOTIFICATION_CHANNELS, retentionAction,
+  type RetentionAction, type RetentionPolicy,
+} from "./notification-retention";
+import {
   PLC_NOTIFICATION_DEFAULTS, PLC_NOTIFICATION_EVENTS, plcEscalationDue, plcMaskNotificationValue, plcNotificationPlan,
   type PlcNotificationEvent,
 } from "./plc-notification-surface.rules";
@@ -44,7 +48,7 @@ export interface ChannelReadiness {
   reason: string;
 }
 
-const EXTRA_CHANNELS: readonly ChannelKey[] = ["sms", "whatsapp", "telegram", "web_push", "webhook", "chat"];
+const EXTRA_CHANNELS: readonly ChannelKey[] = ["sms", "whatsapp", "telegram", "web_push", "mobile_push", "expo", "onesignal", "webhook", "chat"];
 
 /**
  * The centralized notification module. One service gathers the scattered pieces under one channel registry:
@@ -121,7 +125,7 @@ export class NotificationCenterService {
       web_push: this.push.enabled
         ? { on: true, reason: "VAPID is configured." }
         : { on: false, reason: "VAPID is not configured: web push is dormant." },
-      mobile_push: { on: false, reason: "FCM/APNs are off until configured and tested in Settings." },
+      mobile_push: { on: false, reason: "FCM/APNs are configured and tested in Connect Mobile settings; sealed keys only, no environment fallback." },
       expo: { on: false, reason: "Expo is off until configured and tested in Settings." },
       onesignal: { on: false, reason: "OneSignal is off until configured and tested in Settings." },
       webhook: { on: false, reason: "The outbound master switch is off." },
@@ -147,6 +151,15 @@ export class NotificationCenterService {
             : { on: false, reason: row.enabled ? "The channel is on but has no key." : "The channel is off." }
           : { on: false, reason: "No row for the channel." };
       }
+    }
+    const pushProviders = await this.db.tx.$queryRaw<{ v: Record<string, { enabled?: boolean; secret_enc?: string }> | null }[]>(
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'push.providers') AS v`,
+    ).catch(() => []);
+    for (const k of ["expo", "onesignal"] as const) {
+      const row = pushProviders[0]?.v?.[k];
+      if (row) out[k] = row.enabled === true && Boolean(row.secret_enc)
+        ? { on: true, reason: "The provider is on with a sealed key." }
+        : { on: false, reason: row.enabled ? "The provider is on but has no sealed key." : "The provider is off." };
     }
     const master = await this.db.tx.$queryRaw<{ on: boolean }[]>(
       Prisma.sql`SELECT coalesce((SELECT value #>> '{}' FROM settings WHERE key = 'integrations.outbound_enabled'), 'false') = 'true' AS on`,
@@ -343,6 +356,25 @@ export class NotificationCenterService {
   /** Sensitive PLC values are masked in every notification surface (PLC-130). */
   plcMaskValue(value: string, sensitive: boolean): string {
     return plcMaskNotificationValue(value, sensitive);
+  }
+
+  /** The one declared archive/delete retention policy (ARCH46-44), applying to
+   * every channel of the one notifications unit; mobile push is a channel of
+   * it, never a second store. Enforcement is the scheduled
+   * notifications_retention_tick() database door behind its registry switch;
+   * the center owns the policy shape and the per-notice decision. */
+  retentionPolicy(): { policy: RetentionPolicy; channels: readonly string[] } {
+    return { policy: DEFAULT_RETENTION, channels: NOTIFICATION_CHANNELS };
+  }
+
+  /** The retention decision for one notice under the declared policy:
+   * keep, archive, or purge (unread and legal-hold kinds are never purged
+   * by default). */
+  retentionPlan(
+    n: { kind: string; read: boolean; ageDays: number; archivedDays: number | null },
+    policy: RetentionPolicy = DEFAULT_RETENTION,
+  ): RetentionAction {
+    return retentionAction(n, policy);
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */

@@ -4,7 +4,7 @@ import { api, type ApiError } from './client';
 export interface MyPush { enabled: boolean; public_key: string | null; count: number; this_browser: boolean }
 export interface PushAdminStatus { enabled: boolean; subscriptions: number; users: number; last_pushed_at: string | null }
 
-/** 0.15.156: Web Push of the signed-in person's own browsers. Off until the server has its VAPID keys. */
+/** 0.15.156: Web Push of the signed-in person's own browsers. Off until VAPID is saved sealed in Settings, tested and switched on; no environment fallback. */
 export const useMyPush = (endpoint: string | null) => useQuery({
   queryKey: ['myPush', endpoint],
   queryFn: () => api.get<MyPush>('/me/push', { query: { endpoint: endpoint ?? undefined } }),
@@ -34,6 +34,37 @@ export function keyBytes(b64: string): Uint8Array {
 }
 export const pushSupported = (): boolean => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window;
 
+interface PushSubscriptionRow { id: string; user_id: string; user_name: string;
+  endpoint_host: string; user_agent: string | null; created_at: string;
+  last_pushed_at: string | null; failed_count: number }
+export const useGenerateVapid = () => {
+  const qc = useQueryClient();
+  return useMutation<{ enabled: boolean; public_key: string; subject: string }, ApiError,
+    { subject: string; sender_name?: string; reason: string; version?: number }>({
+    mutationFn: (body) => api.post('/admin/web-push/generate', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['adminWebPush'] });
+      void qc.invalidateQueries({ queryKey: ['transportSetting', 'vapid'] }); },
+  });
+};
+export const useTestPush = () => useMutation<{ sent: number; failed: number; browsers: number }, ApiError, void>({
+  mutationFn: () => api.post('/admin/web-push/test'),
+});
+export const usePushSubscriptions = () => useQuery({
+  queryKey: ['pushSubscriptions'],
+  queryFn: () => api.get<{ items: PushSubscriptionRow[]; total: number }>('/admin/web-push/subscriptions'),
+});
+export const useDeletePushSubscription = () => {
+  const qc = useQueryClient();
+  return useMutation<{ removed: number }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.del(`/admin/web-push/subscriptions/${id}`, { body: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pushSubscriptions'] });
+      void qc.invalidateQueries({ queryKey: ['adminWebPush'] }); },
+  });
+};
+
+export const useTestVapidConnection = () => useMutation<{ ok: boolean; detail: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/admin/web-push/test-connection', { body }),
+});
 export interface PushProviderState {
   enabled: boolean; app_id: string; has_secret: boolean;
   field_mapping: Record<string, string>; conflict_policy: string;

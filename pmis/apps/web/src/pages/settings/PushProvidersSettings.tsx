@@ -26,6 +26,7 @@ function ProviderCard({ provider, state }: { provider: 'expo' | 'onesignal'; sta
   const [mapping, setMapping] = useState('');
   const [policy, setPolicy] = useState('newest_wins');
   const [reason, setReason] = useState('');
+  const [clearSecret, setClearSecret] = useState(false);
   const [seeded, setSeeded] = useState(false);
   if (!seeded && state) {
     setSeeded(true);
@@ -55,6 +56,13 @@ function ProviderCard({ provider, state }: { provider: 'expo' | 'onesignal'; sta
           value={secret} maxLength={4096} autoComplete="new-password" onChange={(e) => setSecret(e.target.value)} />
         <span className="text-xs text-mute">{state?.has_secret ? t('pps.secret_set') : t('pps.secret_hint')}</span>
       </label>
+      {state?.has_secret && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid={`pps-${provider}-clear-secret`} checked={clearSecret}
+            onChange={(e) => setClearSecret(e.target.checked)} />
+          {t('pps.clear_secret')}
+        </label>
+      )}
       <label className="block text-sm">{t('pps.mapping')}
         <input className="input mt-1 w-full" dir="ltr" data-testid={`pps-${provider}-mapping`}
           value={mapping} maxLength={500} placeholder="type=kind, url=link" onChange={(e) => setMapping(e.target.value)} />
@@ -81,8 +89,8 @@ function ProviderCard({ provider, state }: { provider: 'expo' | 'onesignal'; sta
           onClick={() => save.mutate(
             { provider, enabled, app_id: appId.trim(), field_mapping: parseMapping(),
               conflict_policy: policy, reason: reason.trim(),
-              ...(secret.trim() ? { secret: secret.trim() } : {}) },
-            { onSuccess: () => { setSecret(''); toast(t('pps.saved')); },
+              ...(secret.trim() ? { secret: secret.trim() } : clearSecret ? { clear_secret: true } : {}) },
+            { onSuccess: () => { setSecret(''); setClearSecret(false); toast(t('pps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('pps.save')}</button>
         <button className="btn" data-testid={`pps-${provider}-test`} disabled={busy || needReason}
           onClick={() => test.mutate({ provider, reason: reason.trim() },
@@ -94,7 +102,7 @@ function ProviderCard({ provider, state }: { provider: 'expo' | 'onesignal'; sta
               onError: (err) => toast(errText(err, t)) })}>{t('pps.sync')}</button>
         <button className="btn" data-testid={`pps-${provider}-delete`} disabled={busy || needReason}
           onClick={() => del.mutate({ provider, reason: reason.trim() },
-            { onSuccess: () => { setSecret(''); setEnabled(false); toast(t('pps.deleted')); },
+            { onSuccess: () => { setSecret(''); setClearSecret(false); setEnabled(false); setAppId(''); setMapping(''); setPolicy('newest_wins'); toast(t('pps.deleted')); },
               onError: (err) => toast(errText(err, t)) })}>{t('pps.delete')}</button>
       </div>
     </fieldset>

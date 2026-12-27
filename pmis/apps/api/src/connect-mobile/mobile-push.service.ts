@@ -5,11 +5,13 @@ import { applyContext, jobContext } from '../common/context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
-import { resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
 } from './push-crypto';
+import { emitMobileOutbox } from './mobile-outbox';
+import { resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
+import { sanitizePushPayload } from './mobile-role-companion.rules';
 
 const MOBILE_PUSH_EVERY_MS = 30_000;
 const MOBILE_PUSH_BATCH = 50;
@@ -75,6 +77,7 @@ async function defaultApnsSend(args: Parameters<ApnsSend>[0]): Promise<MobilePus
   });
 }
 
+/** Pinned HTTPS to fixed Google hosts only (SSRF/DNS-rebinding, package 23 point 7). */
 async function pinnedGoogle(url: string, headers: Record<string, string>, body: string) {
   const host = new URL(url).hostname;
   if (!['oauth2.googleapis.com', 'fcm.googleapis.com'].includes(host)) throw new Error('fcm host not allowed');
@@ -208,7 +211,11 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
       let sent = 0;
       let failed = 0;
       for (const r of due) {
-        const data: MobilePushData = { type: r.kind, entityId: r.notification_id, routeId: 'notifications' };
+        // Item 109: the alert leaving the server is sanitized to a bare
+        // kind code plus the notification identifier; no title or record
+        // content ever rides in the APNs/FCM payload.
+        const clean = sanitizePushPayload({ kind: r.kind, recordId: r.notification_id });
+        const data: MobilePushData = { type: clean.kind, entityId: clean.recordId, routeId: 'notifications' };
         let outcome: MobilePushOutcome = 'failed';
         try {
           outcome = r.platform === 'ios'
@@ -228,6 +235,29 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext(MOBILE_PUSH_JOB));
           await tx.$executeRaw(Prisma.sql`SELECT mobile_push_mark(${r.device_row_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+          if (outcome === 'ok') {
+            // Item 115: the delivered alert emits mobile.push.alerted
+            // into the existing automation Outbox in this same signed
+            // job transaction; IDs only, deduped per device+newest
+            // notification, off until the automation switches are on.
+            // Behind a savepoint: an intake refusal never rolls back
+            // the cursor mark and re-alerts the device.
+            await emitMobileOutbox(async (e) => {
+              await tx.$executeRaw`SAVEPOINT mobile_push_outbox`;
+              try {
+                const rows = await tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`
+                  SELECT automation_emit_event(${e.source}::text, ${e.event}::text,
+                    ${JSON.stringify(e.subject)}::jsonb, ${e.dedupeKey}::text) AS r`);
+                await tx.$executeRaw`RELEASE SAVEPOINT mobile_push_outbox`;
+                return rows[0]?.r;
+              } catch (err) {
+                await tx.$executeRaw`ROLLBACK TO SAVEPOINT mobile_push_outbox`;
+                throw err;
+              }
+            }, 'mobile.push.alerted', r.notification_id,
+            `${r.device_row_id}:${r.newest}`,
+            { notification_id: r.notification_id, device_id: r.device_row_id });
+          }
         });
         if (outcome === 'ok') sent++; else failed++;
       }
@@ -236,5 +266,51 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * One real test push to the requesting admin's own registered devices (activation proof for
+   * FCM/APNs): the same sealed keys, switches and IDs-only payload as the sender, no cursor
+   * movement and no other person's device. Authorization (settings admin + step-up) and the
+   * own-device list are the caller's; a switched-off module/provider or a missing sealed key
+   * sends nothing and says so per provider. Server environment keys are never read: the sealed
+   * settings entry is the only source, so an empty entry fails closed.
+   */
+  async sendTest(devices: { platform: 'ios' | 'android'; push_token: string }[]): Promise<{
+    apns: { devices: number; sent: number; failed: number; detail: string };
+    fcm: { devices: number; sent: number; failed: number; detail: string };
+  }> {
+    const { cfg, apnsKey, fcmAccount } = await this.load();
+    const clean = sanitizePushPayload({ kind: 'test', recordId: 'test' });
+    const data: MobilePushData = { type: clean.kind, entityId: clean.recordId, routeId: 'notifications' };
+    const off = !cfg.enabled || cfg.kill_switch || !cfg.push_enabled;
+    const run = async (platform: 'ios' | 'android', ready: boolean, missing: string,
+      send: (token: string) => Promise<MobilePushOutcome>) => {
+      const mine = devices.filter((x) => x.platform === platform);
+      if (off) return { devices: mine.length, sent: 0, failed: 0, detail: 'Mobile push is switched off. Turn it on first.' };
+      if (!ready) return { devices: mine.length, sent: 0, failed: 0, detail: missing };
+      if (mine.length === 0) return { devices: 0, sent: 0, failed: 0, detail: 'No registered device of yours on this platform. Open the app on your device first.' };
+      let sent = 0; let failed = 0;
+      for (const x of mine) {
+        let outcome: MobilePushOutcome;
+        try { outcome = await send(x.push_token); } catch { outcome = 'failed'; }
+        if (outcome === 'ok') sent++; else failed++;
+      }
+      return { devices: mine.length, sent, failed,
+        detail: failed === 0 ? 'Test push sent to your device.' : 'The provider refused the test push for a device.' };
+    };
+    const apnsReady = cfg.push_apns_enabled && !!apnsKey && cfg.push_apns_team_id !== '' && cfg.push_apns_key_id !== '';
+    const fcmReady = cfg.push_fcm_enabled && !!fcmAccount;
+    return {
+      apns: await run('ios', apnsReady,
+        'APNs is switched off or no APNs key is entered yet. Enter the .p8 key and turn APNs on first.',
+        (token) => this.apnsSend({ sandbox: cfg.push_apns_sandbox, token,
+          providerToken: this.apnsToken(cfg, apnsKey as string),
+          bundleId: cfg.push_bundle_id, payload: apnsPayload(data) })),
+      fcm: await run('android', fcmReady,
+        'FCM is switched off or no FCM service account is entered yet. Enter it and turn FCM on first.',
+        async (token) => this.fcmSend({ projectId: (fcmAccount as FcmServiceAccount).projectId,
+          accessToken: await this.fcmAccessToken(fcmAccount as FcmServiceAccount), token, data })),
+    };
   }
 }

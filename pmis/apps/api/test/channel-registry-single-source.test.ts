@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CHANNEL_DESCRIPTORS, ChannelRegistry, MockAdapter, registerMessengerAdapter, channelRegistry } from '../src/notifications/channel-registry';
 
 describe('channel registry single adapter set', () => {
-  it('eight channels, messenger ones name their adapter and need a key', () => {
+  it('eleven channels, messenger ones name their adapter and need a key', () => {
     expect(CHANNEL_DESCRIPTORS).toHaveLength(11);
     for (const d of CHANNEL_DESCRIPTORS.filter((x) => x.adapter)) expect(d.needsKey).toBe(true);
   });
