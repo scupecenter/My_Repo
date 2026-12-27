@@ -1787,6 +1787,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const gate = evaluateSmokeGate(template, checks);
     try {
       await this.door(Prisma.sql`SELECT intfw_ext_adopt(${kind}::text, ${reasonText}::text) AS r`);
+      // The ext row carries the same fingerprint proof the DB gate reads.
+      await this.door(Prisma.sql`SELECT ext_test_record(${kind}::text,
+        ${gate.ok ? 'ok' : 'provider_error'}::text,
+        ${gate.ok ? 'smoke gate passed' : 'smoke gate failed'}::text, ${reasonText}::text) AS r`)
+        .catch(() => undefined);
       const recorded = await this.door(Prisma.sql`SELECT intfw_smoke_record(${kind}::text,
         ${gate.ok}::boolean, ${JSON.stringify({ checks, missing_checks: gate.missing_checks,
           failed_checks: gate.failed_checks,
@@ -3403,6 +3408,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       try {
         // Persist the proof against the freshest stored row, preserving its enabled state,
         // config and sealed secret; only the server-only proof entry changes.
+        await this.door(Prisma.sql`SELECT ext_test_record('jira'::text, 'ok'::text,
+          ${'Jira connection test passed.'}::text, ${b.reason}::text) AS r`).catch(() => undefined);
         const fresh = await this.setting('jira');
         const freshConfig = { ...withoutJiraActivationProof(fresh.config),
           [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt) };

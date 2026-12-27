@@ -93,6 +93,13 @@ export class IntegrationFrameworkController {
     return this.svc.test(key, body);
   }
 
+  /** Queue one delivery on the one outbox (automation_event_outbox). */
+  @Post(':key/delivery/enqueue')
+  @HttpCode(200)
+  enqueueDelivery(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.enqueueDelivery(key, body);
+  }
+
   @Post(':key/preview')
   @HttpCode(200)
   preview(@Param('key') key: string, @Body() body: unknown) {
@@ -132,7 +139,4 @@ export class IntegrationFrameworkController {
   @Post(':key/oauth/refresh')
   @HttpCode(200)
   oauthRefresh(@Param('key') key: string, @Body() body: unknown) {
-    return this.svc.oauthRefresh(key, body);
-  }
-}
-
+    return thi

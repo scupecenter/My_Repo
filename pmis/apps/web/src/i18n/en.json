@@ -19003,6 +19003,7 @@
     "webhook_secret": "Jira webhook secret"
   },
   "intfw": {
+    "package": "Package",
     "health": "Health",
     "template": "Connector template",
     "template_none": "— none —",

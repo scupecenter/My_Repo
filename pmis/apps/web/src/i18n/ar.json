@@ -19003,6 +19003,7 @@
     "webhook_secret": "سر Webhook في Jira"
   },
   "intfw": {
+    "package": "حزمة",
     "health": "الصحة",
     "template": "قالب الموصل",
     "template_none": "— بدون —",

@@ -5850,6 +5850,41 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/delivery/enqueue:
+    post:
+      tags: [settings]
+      operationId: enqueueConnectorDelivery
+      summary: Queue one connector delivery on the one outbox (reason, audited)
+      description: |
+        Package 1 central connector framework (12732). System Admin. Queues one delivery for an enabled, fingerprint-tested connection on automation_event_outbox (the one outbox; dedupe_key makes the enqueue idempotent) and writes the delivery-log row. A disabled connection is 422. `reason` 3 to 1000 characters.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - event
+              - dedupe_key
+              - reason
+              properties:
+                event: {type: string, minLength: 1, maxLength: 120}
+                subject: {type: object, additionalProperties: true}
+                dedupe_key: {type: string, minLength: 1, maxLength: 300}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The queued delivery, its retry policy and the outbox table.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/connections/{key}/preview:
     post:
       tags: [settings]
