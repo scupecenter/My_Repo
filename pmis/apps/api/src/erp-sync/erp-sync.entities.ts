@@ -4,6 +4,7 @@
  * screen (custom field mapping, including arbitrary custom fields), and the same mapping reads
  * and writes JSON, CSV, XML, EDIFACT and X12. Pure functions, no I/O, no secret ever carried. */
 import { erpFieldPath, erpProviderFromConfig, type ErpProvider } from "./erp-sync.providers";
+import { erpLocalApplyFromConfig, type ErpLocalApplyConfig } from "./erp-sync.framework";
 
 export const ERP_ENTITIES = [
   "items", "vendors", "customers", "purchase_requisitions", "purchase_orders", "goods_receipts",
@@ -45,6 +46,8 @@ export interface ErpEntityConfig {
   record_segment: string | null;
   field_map: Partial<Record<ErpEntityField, string>>;
   custom_fields: Record<string, string>;
+  /** Inbound to the local entity (register): off by default, admin-mapped. */
+  local: ErpLocalApplyConfig;
 }
 
 const SLUG: Record<ErpEntity, string> = {
@@ -120,6 +123,7 @@ function preset(provider: ErpProvider, entity: ErpEntity): ErpEntityConfig {
       erp_updated_at: "updated_at", company_code: COMPANY_FIELD[provider],
     },
     custom_fields: {},
+    local: erpLocalApplyFromConfig(null),
   };
 }
 
@@ -185,6 +189,7 @@ export function erpEntityConfigsFromConfig(config: Record<string, unknown>): Erp
         }
       }
       cfg.custom_fields = cleanCustom(r.custom_fields);
+      cfg.local = erpLocalApplyFromConfig(r);
     }
   }
   if (Array.isArray(config.erp_entities_enabled)) {

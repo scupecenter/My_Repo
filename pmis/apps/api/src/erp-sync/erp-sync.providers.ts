@@ -12,7 +12,7 @@ export interface ErpItem {
 export type ErpDirection = "two_way" | "inbound" | "outbound";
 export type ErpConflictPolicy = "manual" | "external_wins" | "local_wins";
 /** How the sealed secret is presented to the ERP. `none` sends no credential (the admin chose it). */
-export type ErpAuthType = "bearer" | "api_key" | "basic" | "none";
+export type ErpAuthType = "bearer" | "api_key" | "basic" | "none" | "oauth2_client_credentials" | "oauth2_refresh_token";
 export type ErpReadMethod = "GET" | "POST";
 
 /**
@@ -69,7 +69,14 @@ export function erpMappingFromConfig(config: Record<string, unknown>): ErpFieldM
 }
 
 function erpAuthType(v: unknown): ErpAuthType {
-  return v === "api_key" || v === "basic" || v === "none" ? v : "bearer";
+  return v === "api_key" || v === "basic" || v === "none" ||
+    v === "oauth2_client_credentials" || v === "oauth2_refresh_token" ? v : "bearer";
+}
+
+/** OAuth2 auth types: the sealed secret is the client credential, the service
+ * exchanges it for a short-lived access token and presents that as Bearer. */
+export function erpIsOAuth(t: ErpAuthType): boolean {
+  return t === "oauth2_client_credentials" || t === "oauth2_refresh_token";
 }
 
 export function erpReadMethod(v: unknown): ErpReadMethod {
@@ -118,6 +125,7 @@ export function erpAuthHeaders(auth: ErpAuth, secret: string | null): Record<str
   if (auth.type === "none" || !secret) return {};
   if (auth.type === "basic") return { authorization: `Basic ${Buffer.from(secret, "utf8").toString("base64")}` };
   if (auth.type === "api_key") return { [auth.header.toLowerCase()]: auth.prefix ? `${auth.prefix} ${secret}` : secret };
+  // bearer and OAuth2 (secret here is the resolved access token) present the same way.
   return { authorization: `${auth.prefix ?? "Bearer"} ${secret}` };
 }
 

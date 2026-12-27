@@ -989,7 +989,7 @@ export const useSaveExternalIntegration = () => {
 type ErpFieldMapping = { items_path: string | null; item_code: string | null; name: string | null; unit: string | null; quantity_on_hand: string | null; erp_updated_at: string | null };
 type ErpEntityConfig = { entity: string; enabled: boolean; read_path: string; push_path: string; format: string; records_path: string | null; record_segment: string | null; field_map: Record<string, string>; custom_fields: Record<string, string> };
 type ErpTestGate = { ok: boolean; reason: string; fingerprint: string; tested_at: string | null };
-type ErpSyncStatus = { test_gate?: ErpTestGate; entities?: ErpEntityConfig[]; entity_mirror?: { entities: { entity: string; count: number; last_synced_at: string | null }[] }; provider: string; provider_pack: string; company_field: string; enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; mirror: { count: number; last_synced_at: string | null } };
+type ErpSyncStatus = { framework?: { link_code: string; protocol: string }; oauth?: { grant: string; token_url: string | null; scope: string | null } | null; test_gate?: ErpTestGate; entities?: ErpEntityConfig[]; entity_mirror?: { entities: { entity: string; count: number; last_synced_at: string | null }[] }; provider: string; provider_pack: string; company_field: string; enabled: boolean; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; read_limit_param: string; auth_type: string; auth_header: string; field_mapping: ErpFieldMapping; connected: boolean; mirror: { count: number; last_synced_at: string | null } };
 type ErpSyncTest = { test_gate?: ErpTestGate | null; entities?: { entity: string; format: string; ok: boolean; records: number }[]; ok: boolean; provider: string; provider_pack: string; company_field: string; company_mismatch: boolean; preview: { previewed: number; duplicates: number; conflicts: number; items: { item_code: string; status: string }[] } | null; items: number; sample: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null; erp_updated_at: string } | null; direction: string; conflict_policy: string; push_path: string; read_path: string; read_method: string; auth_type: string; field_mapping: ErpFieldMapping | null };
 type ErpSyncRun = { entities?: { entity: string; format: string; fetched: number; stored: number; conflicts: number; pushed: number; push_status: string }[]; provider: string; direction: string; fetched: number; stored: number; skipped: number; conflicts: number; pushed: number; push_status: string };
 export const useErpSyncStatus = () => useQuery({ queryKey: ['erp-sync-status'], retry: false, queryFn: () => api.get<ErpSyncStatus>('/integrations/erp/status') });
@@ -1001,6 +1001,15 @@ export const useErpSyncRun = () => {
   return useMutation<ErpSyncRun, ApiError, { reason: string; confirm: true }>({
     mutationFn: (body) => api.post('/integrations/erp/run', { body }),
     onSettled: () => refresh(qc, 'erp-sync-status'),
+  });
+};
+export type ErpDeadLetter = { event_id: string; entity: string; status: string; resends: number; note: string | null };
+export const useErpDeadLetters = () => useQuery({ queryKey: ['erp-dead-letters'], retry: false, queryFn: () => api.get<{ dead_letters: ErpDeadLetter[]; count: number }>('/integrations/erp/deliveries') });
+export const useErpResendDeadLetter = () => {
+  const qc = useQueryClient();
+  return useMutation<{ resent: boolean; entity: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/integrations/erp/deliveries/${id}/resend`, { body: { reason, confirm: true } }),
+    onSettled: () => { refresh(qc, 'erp-dead-letters'); refresh(qc, 'erp-sync-status'); },
   });
 };
 export const useDeleteErpConnection = () => {

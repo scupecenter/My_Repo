@@ -10,6 +10,10 @@ import { classifyErpPreview, ERP_MAX_ATTEMPTS, ERP_PROVIDER_PRESETS, erpAllowsIn
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { classifyErpEntityPreview, erpEntityCompanyMismatch, erpEntityUrl, parseErpEdi, serializeErpEdi,
   type ErpEntityConfig, type ErpEntityRecord } from "./erp-sync.entities";
+import { ERP_FRAMEWORK, ERP_NATIVE_PROTOCOLS, ERP_REPORT_SOURCE, erpDlqCanResend, erpMobileSummary,
+  erpNativeHeaders, erpOAuthTokenRequest, erpOAuthTokenUsable, erpOdooReadBody, erpOutboxRegister,
+  erpQuickBooksQuery, erpRelationDescriptors, parseErpOAuthSecret, parseErpOAuthToken,
+  type ErpOAuthToken } from "./erp-sync.framework";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -25,7 +29,9 @@ export interface ErpRunResult {
   pushed: number;
   push_status: "skipped" | "sent" | "failed";
   entities: { entity: string; format: string; fetched: number; stored: number; skipped: number;
-    conflicts: number; pushed: number; push_status: "skipped" | "sent" | "failed" }[];
+    conflicts: number; pushed: number; push_status: "skipped" | "sent" | "failed";
+    local_created: number; local_conflicts: number; outbox_enqueued: boolean }[];
+  outbox_enqueued: boolean;
 }
 
 interface ErpEntityApplyResult {
@@ -62,6 +68,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private busy: Promise<ErpRunResult> | null = null;
+  private oauthToken: ErpOAuthToken | null = null;
+  private oauthFingerprint = "";
 
   constructor(
     private readonly door: DbDoorService,
@@ -98,6 +106,146 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     ).catch(() => null);
   }
 
+  /** The credential presented to the ERP: the sealed secret, or for OAuth2 a
+   * short-lived access token exchanged from it (cached until near expiry,
+   * keyed by the config fingerprint so an edit never rides an old token). */
+  private async presentedSecret(
+    cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>,
+  ): Promise<string | null> {
+    if (!cfg.oauth) return cfg.secret;
+    if (this.oauthFingerprint !== cfg.testGate.fingerprint) {
+      this.oauthToken = null;
+      this.oauthFingerprint = cfg.testGate.fingerprint;
+    }
+    if (erpOAuthTokenUsable(this.oauthToken, Date.now())) return this.oauthToken!.accessToken;
+    const req = erpOAuthTokenRequest(cfg.oauth, parseErpOAuthSecret(cfg.secret));
+    if (!req) return null;
+    const resolved = await resolveWebhookUrl(req.url);
+    if ("error" in resolved) return null;
+    const token = await this.withRetry(async () => {
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: "POST", timeoutMs: TIMEOUT_MS, maxResponseBytes: 1024 * 1024,
+          headers: { ...req.headers, "user-agent": "sham-erp-sync/1.0 (oauth2; non-personal)" },
+          body: req.body,
+        });
+        if (res.status < 200 || res.status >= 300) return null;
+        return parseErpOAuthToken(JSON.parse(res.body.toString("utf8")) as unknown, Date.now());
+      } catch { return null; }
+    });
+    this.oauthToken = token;
+    return token?.accessToken ?? null;
+  }
+
+  /** Native-protocol headers + the saved auth presentation for one ERP call. */
+  private callHeaders(
+    cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>,
+    secret: string | null, extra: Record<string, string> = {},
+  ): Record<string, string> {
+    return {
+      ...erpNativeHeaders(cfg.provider, cfg.companyCode),
+      ...extra,
+      ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, secret),
+      "user-agent": "sham-erp-sync/1.0 (entity mirror; non-personal)",
+    };
+  }
+
+  /** Central outbox row for one ERP change (integration_outbox, register erp:<entity>). */
+  private async enqueueOutbox(entity: string, op: string, count: number): Promise<boolean> {
+    const r = await this.door.jobDoorJ<{ enqueued?: boolean }>("erp_sync",
+      Prisma.sql`SELECT erp_outbox_enqueue(${entity}::text, ${op}::text, ${JSON.stringify({ entity, count, register: erpOutboxRegister(entity) })}::jsonb) AS j`,
+    ).catch(() => null);
+    return r?.enqueued === true;
+  }
+
+  /** Inbound to the local entity: drafts/conflicts through the central doors. */
+  private async applyLocal(c: ErpEntityConfig, records: ErpEntityRecord[]):
+    Promise<{ created: number; conflicts: number; skipped: number }> {
+    if (c.local.mode === "off" || !c.local.register || records.length === 0) {
+      return { created: 0, conflicts: 0, skipped: 0 };
+    }
+    const r = await this.door.jobDoorJ<{ created: number; conflicts: number; skipped: number }>("erp_sync",
+      Prisma.sql`SELECT erp_local_apply(${c.entity}::text, ${JSON.stringify(records)}::jsonb, ${JSON.stringify(c.local)}::jsonb) AS j`,
+    ).catch(() => null);
+    return r ?? { created: 0, conflicts: 0, skipped: records.length };
+  }
+
+  /** GET /integrations/erp/framework: the central registration + live counts. */
+  async framework() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const cfg = await this.ext.erpConnection();
+    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_framework_json() AS j`).catch(() => null);
+    return {
+      ...ERP_FRAMEWORK, provider: cfg.provider,
+      protocol: ERP_NATIVE_PROTOCOLS[cfg.provider].protocol,
+      oauth: cfg.oauth ? { grant: cfg.oauth.grant, token_url: cfg.oauth.tokenUrl, scope: cfg.oauth.scope } : null,
+      live,
+    };
+  }
+
+  /** GET /integrations/erp/deliveries: the dead-letter queue (failed pushes). */
+  async listDeliveries() {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_dlq_json(200::int) AS j`);
+  }
+
+  /** POST /integrations/erp/deliveries/:id/resend: resend one dead letter now.
+   * The original idempotency key is reused, so the ERP can dedupe the retry. */
+  async resendDelivery(id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(erpRunSchema, raw);
+    void b;
+    const claimed = await this.door.doorJ<{ event_id: string; entity: string; dedup_key: string; resends: number }>(
+      Prisma.sql`SELECT erp_dlq_claim_resend(${id}::uuid, ${b.reason}::text) AS j`);
+    if (!erpDlqCanResend("failed", claimed.resends - 1)) {
+      return { resent: false, reason: "resend cap reached", ...claimed };
+    }
+    const cfg = await this.ext.erpConnection();
+    let sent = false;
+    if (claimed.entity === "items") {
+      const applied = await this.door.jobDoorJ<ErpApplyResult>("erp_sync",
+        Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`);
+      sent = await this.pushItems(cfg, applied.items, claimed.dedup_key);
+    } else {
+      const c = cfg.entityConfigs.find((x) => x.entity === claimed.entity);
+      if (c) {
+        const applied = await this.door.jobDoorJ<ErpEntityApplyResult>("erp_sync",
+          Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, '[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`);
+        sent = await this.pushEntity(cfg, c, applied.records, claimed.dedup_key);
+      }
+    }
+    return { resent: sent, entity: claimed.entity, event_id: claimed.event_id, resends: claimed.resends };
+  }
+
+  /** GET /integrations/erp/report: the Report Center source (erp_sync_overview). */
+  async report() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const data = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_report_json() AS j`).catch(() => null);
+    return { source: ERP_REPORT_SOURCE, data };
+  }
+
+  /** GET /integrations/erp/mobile-summary: compact counts for Mobile. */
+  async mobileSummary() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const cfg = await this.ext.erpConnection();
+    const live = await this.door.doorJ<{ items?: number; entities?: { entity: string; count: number }[];
+      dead_letters?: number; outbox_pending?: number }>(
+      Prisma.sql`SELECT erp_mobile_summary_json() AS j`).catch(() => null);
+    return erpMobileSummary({
+      enabled: cfg.enabled, provider: cfg.provider, items: live?.items ?? 0,
+      entities: live?.entities ?? [], deadLetters: live?.dead_letters ?? 0,
+      outboxPending: live?.outbox_pending ?? 0,
+    });
+  }
+
+  /** GET /integrations/erp/relations: entity -> local register + live sync links. */
+  async relations() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const cfg = await this.ext.erpConnection();
+    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_relations_json(500::int) AS j`).catch(() => null);
+    return { descriptors: erpRelationDescriptors(cfg.entityConfigs), live };
+  }
+
   /** GET /integrations/erp/status */
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
@@ -124,6 +272,9 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       connected: Boolean(cfg.baseUrl && (cfg.secret || cfg.authType === "none")),
       base_url: cfg.baseUrl,
       entities: cfg.entityConfigs,
+      framework: { ...ERP_FRAMEWORK, protocol: ERP_NATIVE_PROTOCOLS[cfg.provider].protocol },
+      oauth: cfg.oauth ? { grant: cfg.oauth.grant, token_url: cfg.oauth.tokenUrl, scope: cfg.oauth.scope } : null,
+      report_source: ERP_REPORT_SOURCE,
       test_gate: cfg.testGate,
       entity_mirror,
       mirror,
@@ -233,6 +384,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async fetchRaw(job = false, known?: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>): Promise<{ items: ErpItem[]; companyMismatch: boolean } | null> {
     const cfg = known ?? (await this.ext.erpConnection(job).catch(() => null));
     if (!cfg?.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
+    const presented = await this.presentedSecret(cfg);
+    if (cfg.authType !== "none" && !presented) return null;
     // Full pagination inside the per-run cap: provider-native offset parameter
     // ($skip/offset/startposition/page), page size 100, until a short page or the cap.
     const pageSize = Math.min(100, cfg.maxItemsPerRun);
@@ -241,23 +394,30 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     let companyMismatch = false;
     for (let offset = 0; offset < cfg.maxItemsPerRun; offset += pageSize) {
       const size = Math.min(pageSize, cfg.maxItemsPerRun - offset);
-      const url = erpItemsUrl(cfg.baseUrl, size, cfg.readPath, cfg.readLimitParam, offsetParam, offset);
+      const native = ERP_NATIVE_PROTOCOLS[cfg.provider];
+      let url = erpItemsUrl(cfg.baseUrl, size, cfg.readPath, cfg.readLimitParam, offsetParam, offset);
       if (!url) return null;
+      if (native.bodyKind === "quickbooks_query") {
+        url = `${url}&query=${encodeURIComponent(erpQuickBooksQuery("items", size, offset))}`;
+      }
       const resolved = await resolveWebhookUrl(url);
       if ("error" in resolved) return null;
       const page = await this.withRetry(async () => {
         try {
+          const odoo = native.bodyKind === "odoo_jsonrpc";
           const res = await requestPinnedHttpsBody(resolved.target, {
-            method: cfg.readMethod,
+            method: odoo ? "POST" : cfg.readMethod,
             timeoutMs: TIMEOUT_MS,
             maxResponseBytes: MAX_BODY_BYTES,
-            headers: {
-              accept: "application/json",
-              ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
-              ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-              "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)",
-            },
-            ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset }) } : {}),
+            headers: this.callHeaders(cfg, presented,
+              cfg.readMethod === "POST" || odoo ? { "content-type": "application/json" } : {}),
+            ...(odoo
+              ? { body: erpOdooReadBody("items",
+                  [cfg.mapping.item_code, cfg.mapping.name, cfg.mapping.unit,
+                   cfg.mapping.quantity_on_hand, cfg.mapping.erp_updated_at]
+                    .filter((f): f is string => Boolean(f)), size, offset) }
+              : cfg.readMethod === "POST"
+                ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset }) } : {}),
           });
           if (res.status !== 200) return null;
           const payload = JSON.parse(res.body.toString("utf8")) as unknown;
@@ -280,6 +440,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, c: ErpEntityConfig,
   ): Promise<ErpEntityRecord[] | null> {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
+    const presented = await this.presentedSecret(cfg);
+    if (cfg.authType !== "none" && !presented) return null;
     const accept = { json: "application/json", csv: "text/csv", xml: "application/xml",
       edifact: "application/edifact", x12: "application/edi-x12" }[c.format];
     // JSON entities paginate with the provider offset parameter inside the cap;
@@ -289,18 +451,27 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const all: ErpEntityRecord[] = [];
     for (let offset = 0; offset < cfg.maxItemsPerRun; offset += pageSize) {
       const size = Math.min(pageSize, cfg.maxItemsPerRun - offset);
-      const url = erpEntityUrl(cfg.baseUrl, c, size, cfg.readLimitParam, offsetParam, offset);
+      const native = ERP_NATIVE_PROTOCOLS[cfg.provider];
+      let url = erpEntityUrl(cfg.baseUrl, c, size, cfg.readLimitParam, offsetParam, offset);
       if (!url) return null;
+      if (native.bodyKind === "quickbooks_query" && c.format === "json") {
+        url = `${url}&query=${encodeURIComponent(erpQuickBooksQuery(c.entity, size, offset))}`;
+      }
       const resolved = await resolveWebhookUrl(url);
       if ("error" in resolved) return null;
       const page = await this.withRetry(async () => {
         try {
+          const odoo = native.bodyKind === "odoo_jsonrpc" && c.format === "json";
           const res = await requestPinnedHttpsBody(resolved.target, {
-            method: cfg.readMethod, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
-            headers: { accept, ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
-              ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-              "user-agent": "sham-erp-sync/1.0 (entity mirror; non-personal)" },
-            ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset, entity: c.entity }) } : {}),
+            method: odoo ? "POST" : cfg.readMethod, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
+            headers: this.callHeaders(cfg, presented,
+              { accept, ...(cfg.readMethod === "POST" || odoo ? { "content-type": "application/json" } : {}) }),
+            ...(odoo
+              ? { body: erpOdooReadBody(c.entity,
+                  [...Object.values(c.field_map), ...Object.values(c.custom_fields)]
+                    .filter((f): f is string => Boolean(f)), size, offset) }
+              : cfg.readMethod === "POST"
+                ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset, entity: c.entity }) } : {}),
           });
           if (res.status !== 200) return null;
           return parseErpEdi(c.entity, res.body.toString("utf8"), c).slice(0, size);
@@ -318,22 +489,23 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
    *  stable idempotency key, delivery/dead-letter log row. Never throws. */
   private async pushEntity(
     cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, c: ErpEntityConfig,
-    records: ErpEntityRecord[],
+    records: ErpEntityRecord[], existingKey?: string,
   ): Promise<boolean> {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
+    const presented = await this.presentedSecret(cfg);
+    if (cfg.authType !== "none" && !presented) return false;
     const url = erpPushUrl(cfg.baseUrl, c.push_path);
     if (!url) return false;
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return false;
     const out = serializeErpEdi(c.entity, records, c, cfg.companyCode);
-    const key = erpIdempotencyKey([cfg.provider, c.entity, c.format, out.body]);
+    const key = existingKey ?? erpIdempotencyKey([cfg.provider, c.entity, c.format, out.body]);
     const sent = await this.withRetry(async () => {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: "POST", timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
-          headers: { accept: "application/json", "content-type": out.contentType, "idempotency-key": key,
-            ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-            "user-agent": "sham-erp-sync/1.0 (entity mirror; non-personal)" },
+          headers: this.callHeaders(cfg, presented,
+            { accept: "application/json", "content-type": out.contentType, "idempotency-key": key }),
           body: out.body,
         });
         return res.status >= 200 && res.status < 300 ? true : null;
@@ -345,21 +517,24 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** One outbound push of the mirror state to the saved push path, pinned like the read.
    *  Retry/backoff, stable idempotency key, delivery/dead-letter log row. Never throws. */
-  private async pushItems(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, items: ErpItem[]): Promise<boolean> {
+  private async pushItems(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, items: ErpItem[], existingKey?: string): Promise<boolean> {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
+    const presented = await this.presentedSecret(cfg);
+    if (cfg.authType !== "none" && !presented) return false;
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return false;
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return false;
     const body = JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping));
-    const key = erpIdempotencyKey([cfg.provider, "items", body]);
+    const key = existingKey ?? erpIdempotencyKey([cfg.provider, "items", body]);
     const sent = await this.withRetry(async () => {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: "POST",
           timeoutMs: TIMEOUT_MS,
           maxResponseBytes: MAX_BODY_BYTES,
-          headers: { accept: "application/json", "content-type": "application/json", "idempotency-key": key, ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },
+          headers: this.callHeaders(cfg, presented,
+            { accept: "application/json", "content-type": "application/json", "idempotency-key": key }),
           body,
         });
         return res.status >= 200 && res.status < 300 ? true : null;
@@ -387,6 +562,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       provider: cfg?.provider ?? "generic",
       direction: cfg?.direction ?? "inbound",
       fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", entities: [],
+      outbox_enqueued: false,
     };
     const run = await this.runs.start("erp_sync");
     if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)) {
@@ -411,6 +587,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           );
           out.stored = applied.stored; out.skipped = applied.skipped;
           out.conflicts = applied.conflicts; snapshot = applied.items;
+          out.outbox_enqueued = await this.enqueueOutbox("items", "upsert", applied.stored);
         }
       } else {
         const applied = await this.door.jobDoorJ<ErpApplyResult>(
@@ -432,7 +609,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     // policy, sequentially (bounded), even when the legacy item mirror failed.
     for (const c of cfg.entityConfigs.filter((x) => x.enabled)) {
       const row = { entity: c.entity, format: c.format, fetched: 0, stored: 0, skipped: 0,
-        conflicts: 0, pushed: 0, push_status: "skipped" as "skipped" | "sent" | "failed" };
+        conflicts: 0, pushed: 0, push_status: "skipped" as "skipped" | "sent" | "failed",
+        local_created: 0, local_conflicts: 0, outbox_enqueued: false };
       try {
         let records: ErpEntityRecord[] = [];
         if (erpAllowsInbound(cfg.direction)) {
@@ -445,6 +623,11 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, ${JSON.stringify(records)}::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
         );
         row.stored = applied.stored; row.skipped = applied.skipped; row.conflicts = applied.conflicts;
+        if (erpAllowsInbound(cfg.direction)) {
+          const local = await this.applyLocal(c, records);
+          row.local_created = local.created; row.local_conflicts = local.conflicts;
+          row.outbox_enqueued = await this.enqueueOutbox(c.entity, "upsert", applied.stored);
+        }
         if (erpAllowsOutbound(cfg.direction)) {
           const sent = await this.pushEntity(cfg, c, applied.records);
           row.push_status = sent ? "sent" : "failed";

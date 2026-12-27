@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection, useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
+import { useErpDeadLetters, useErpResendDeadLetter, useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection, useExternalIntegrations, useSaveExternalIntegration, useTeamsMessages, useTeamsNotify, type ExtIntegrationSetting } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -31,7 +31,10 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'read_path', label: 'extint.read_path', type: 'text' },
     { key: 'read_method', label: 'extint.read_method', type: 'select', options: [{ value: 'GET', label: 'extint.method_get' }, { value: 'POST', label: 'extint.method_post' }] },
     { key: 'read_limit_param', label: 'extint.read_limit_param', type: 'text' },
-    { key: 'auth_type', label: 'extint.auth_type', type: 'select', options: [{ value: 'bearer', label: 'extint.auth_bearer' }, { value: 'api_key', label: 'extint.auth_api_key' }, { value: 'basic', label: 'extint.auth_basic' }, { value: 'none', label: 'extint.auth_none' }] },
+    { key: 'auth_type', label: 'extint.auth_type', type: 'select', options: [{ value: 'bearer', label: 'extint.auth_bearer' }, { value: 'api_key', label: 'extint.auth_api_key' }, { value: 'basic', label: 'extint.auth_basic' }, { value: 'none', label: 'extint.auth_none' }, { value: 'oauth2_client_credentials', label: 'extint.auth_oauth2_client_credentials' }, { value: 'oauth2_refresh_token', label: 'extint.auth_oauth2_refresh_token' }] },
+    { key: 'oauth_token_url', label: 'extint.oauth_token_url', type: 'text' },
+    { key: 'oauth_scope', label: 'extint.oauth_scope', type: 'text' },
+    { key: 'oauth_client_id', label: 'extint.oauth_client_id', type: 'text' },
     { key: 'auth_header', label: 'extint.auth_header', type: 'text' },
     { key: 'auth_prefix', label: 'extint.auth_prefix', type: 'text' },
     { key: 'items_path', label: 'extint.items_path', type: 'text' },
@@ -207,6 +210,9 @@ function ErpActivity() {
   const test = useErpSyncTest();
   const run = useErpSyncRun();
   const deleteConnection = useDeleteErpConnection();
+  const deadLetters = useErpDeadLetters();
+  const resend = useErpResendDeadLetter();
+  const [resendId, setResendId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const s = status.data;
@@ -242,6 +248,33 @@ function ErpActivity() {
         </p>
       )}
       {(test.isError || run.isError) && <p className="mt-2 text-sm text-danger" role="alert">{errText(test.error ?? run.error, t)}</p>}
+      {s?.framework && (
+        <p className="mt-2 text-sm text-mute" data-testid="erp-framework">
+          {t('extint.erp_framework')}: {s.framework.link_code} · {s.framework.protocol}
+          {s.oauth ? ` · OAuth2 ${s.oauth.grant}` : ''}
+        </p>
+      )}
+      {(deadLetters.data?.dead_letters.length ?? 0) > 0 && (
+        <div className="mt-3" data-testid="erp-dead-letters">
+          <h4 className="font-semibold">{t('extint.erp_dead_letters')} ({deadLetters.data!.count})</h4>
+          <ul className="mt-1 space-y-1 text-sm">
+            {deadLetters.data!.dead_letters.map((d) => (
+              <li key={d.event_id} className="flex flex-wrap items-center gap-2">
+                <span>{d.entity} · {d.status} · {t('extint.erp_resends')}: {d.resends}</span>
+                {d.status === 'failed' && (
+                  <button className="btn" data-testid={`erp-resend-${d.event_id}`} disabled={resend.isPending}
+                    onClick={() => setResendId(d.event_id)}>{t('extint.erp_resend')}</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FormDialog open={resendId !== null} onClose={() => setResendId(null)} title={t('extint.erp_resend')} testid="extint-erp-resend" onSubmit={async (reason) => {
+        if (resendId) await resend.mutateAsync({ id: resendId, reason });
+        setResendId(null);
+        toast(t('settings.audited'));
+      }} />
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.erp_run')} testid="extint-erp-run" onSubmit={async (reason) => {
         await run.mutateAsync({ reason, confirm: true });
         setReasonOpen(false);

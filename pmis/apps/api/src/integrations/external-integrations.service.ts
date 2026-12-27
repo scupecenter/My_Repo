@@ -11,9 +11,10 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
-import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
+import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl } from './outbound.service';
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, erpTestGate, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
 import { ERP_ENTITIES, erpEntityConfigsFromConfig, type ErpEntityConfig } from '../erp-sync/erp-sync.entities';
+import { erpOAuthFromConfig, erpOAuthTokenRequest, parseErpOAuthSecret, parseErpOAuthToken, type ErpOAuthConfig } from '../erp-sync/erp-sync.framework';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -52,7 +53,12 @@ const configSchema = z.object({
   field_unit: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_quantity_on_hand: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_erp_updated_at: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
-  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none']).optional(),
+  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none', 'oauth2_client_credentials', 'oauth2_refresh_token']).optional(),
+  // OAuth2 (packages 21/22): token endpoint + scope + client id are config; the
+  // client secret / refresh token ride in the sealed secret, never in config.
+  oauth_token_url: httpsUrl.optional(),
+  oauth_scope: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 .:_/-]{0,300}$/).optional(),
+  oauth_client_id: z.string().trim().min(1).max(200).optional(),
   auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
     .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
   auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
@@ -74,6 +80,16 @@ const configSchema = z.object({
         z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/)).optional(),
       custom_fields: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/))
         .refine((v) => Object.keys(v).length <= 40, 'At most 40 custom fields.').optional(),
+      // Inbound to the local entity (register): off by default; draft lands in the
+      // register approval chain, conflict queues central integration conflicts.
+      local_apply: z.enum(['off', 'draft', 'conflict']).optional(),
+      local_register: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/).optional(),
+      local_record_type: z.string().trim().regex(/^[a-z][a-z0-9_]{1,60}$/).optional(),
+      local_match_field: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+      local_site_id: z.string().uuid().optional(),
+      local_field_map: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,60}$/),
+        z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}(:[a-z][a-z0-9_]{0,40})?$/))
+        .refine((v) => Object.keys(v).length <= 40, 'At most 40 local field mappings.').optional(),
     }).strict()).max(12),
   ]).optional(),
   erp_entities_enabled: z.array(z.enum(ERP_ENTITIES)).max(12).optional(),
@@ -254,7 +270,7 @@ export class ExternalIntegrationsService {
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; entityConfigs: ErpEntityConfig[]; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; entityConfigs: ErpEntityConfig[]; oauth: ErpOAuthConfig | null; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -280,6 +296,7 @@ export class ExternalIntegrationsService {
       mapping: erpEffectiveMapping(s.config),
       provider: erpProviderFromConfig(s.config),
       entityConfigs: erpEntityConfigsFromConfig(s.config),
+      oauth: erpOAuthFromConfig(s.config),
       config: s.config,
       testGate: erpTestGate(s.config, s.secret),
     };
@@ -309,6 +326,9 @@ export class ExternalIntegrationsService {
         const effectiveSecret = b.secret ?? (await this.setting('erp')).secret;
         if (!effectiveSecret) {
           throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+        }
+        if ((authType === 'oauth2_client_credentials' || authType === 'oauth2_refresh_token') && !b.config.oauth_token_url) {
+          throw problems.validation([{ path: '/config/oauth_token_url', code: 'invalid', message: 'OAuth2 needs the token endpoint URL.' }]);
         }
         if (authType === 'basic' && !effectiveSecret.includes(':')) {
           throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Basic auth needs the secret as user:password.' }]);
@@ -541,11 +561,33 @@ export class ExternalIntegrationsService {
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = cfg;
     let error: string | null = null;
+    // OAuth2: exchange the sealed client credential for an access token first;
+    // the client secret itself is never presented to the ERP as a bearer token.
+    let presentedSecret = s.secret;
+    const oauth = system === 'erp' ? erpOAuthFromConfig(s.config) : null;
+    if (oauth) {
+      presentedSecret = null;
+      const req = erpOAuthTokenRequest(oauth, parseErpOAuthSecret(s.secret));
+      if (req) {
+        const resolvedToken = await resolveWebhookUrl(req.url);
+        if (!('error' in resolvedToken)) {
+          try {
+            const res = await requestPinnedHttpsBody(resolvedToken.target, {
+              method: 'POST', timeoutMs: 10_000, maxResponseBytes: 1024 * 1024,
+              headers: req.headers, body: req.body,
+            });
+            if (res.status >= 200 && res.status < 300) {
+              presentedSecret = parseErpOAuthToken(JSON.parse(res.body.toString('utf8')) as unknown, Date.now())?.accessToken ?? null;
+            }
+          } catch { presentedSecret = null; }
+        }
+      }
+    }
     const authHeaders = system === 'erp'
-      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
+      ? erpAuthHeaders(erpAuthFromConfig(s.config), presentedSecret)
       : { authorization: `Bearer ${s.secret}` };
     const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
-    if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') {
+    if ((needsSecret && !presentedSecret) || typeof s.config.base_url !== 'string') {
       error = 'integration is not fully configured';
     } else {
       const url = `${s.config.base_url.replace(/\/$/, '')}${(s.config.push_path as string) ?? '/sync'}`;
