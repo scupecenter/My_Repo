@@ -190,6 +190,184 @@ def redact(text):
     return re.sub(r"((?:cipher-pass|s3-key|s3-key-secret)=)\S+", r"\1********", text or "")
 
 
+def fsync_dir(path):
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _stage_file(path, content, mode, owner, group):
+    """Write content to a unique temp file beside path, fsynced, with the
+    final owner/mode. Returns the temp path; nothing is visible at path
+    until the caller renames."""
+    tmp = "%s.new-%d-%s" % (path, os.getpid(), secrets.token_hex(6))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                 | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(content)
+            fh.flush()
+            os.fsync(fh.fileno())
+        try:
+            gid = pwd.getpwnam(group).pw_uid
+        except KeyError:
+            gid = pwd.getpwnam(owner).pw_uid
+        os.chown(tmp, pwd.getpwnam(owner).pw_uid, gid)
+        os.chmod(tmp, mode)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
+    return tmp
+
+
+def atomic_write(path, content, mode, owner, group):
+    """Temp + fsync + rename + directory fsync + read-back: path only ever
+    holds the complete old or the complete new content, durably."""
+    tmp = _stage_file(path, content, mode, owner, group)
+    try:
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        raise
+    fsync_dir(os.path.dirname(path) or "/")
+    with open(path) as fh:
+        if fh.read() != content:
+            raise RuntimeError(f"{path} did not read back as written")
+
+
+def commit_files(files):
+    """Commit several generated files (secret, config, state, known_hosts)
+    as one set: every file is staged and fsynced first, the previous
+    contents are snapshotted, then all are renamed (the state record
+    last, as the commit marker the backup scripts gate on), directories
+    fsynced and every file read back. Any failure rolls the already
+    renamed files back to their snapshot, so the set is never half new.
+    files: list of (path, content, mode, owner, group)."""
+    staged = []
+    snapshots = {}
+    try:
+        for path, content, mode, owner, group in files:
+            if os.path.islink(path):
+                snapshots[path] = None
+            elif os.path.exists(path):
+                st = os.stat(path)
+                with open(path) as fh:
+                    snapshots[path] = (fh.read(), st.st_mode & 0o777,
+                                       st.st_uid, st.st_gid)
+            else:
+                snapshots[path] = None
+            staged.append((_stage_file(path, content, mode, owner, group),
+                           path, content))
+        renamed = []
+        try:
+            for tmp, path, _content in staged:
+                os.replace(tmp, path)
+                renamed.append(path)
+            for path in {os.path.dirname(p) or "/" for _t, p, _c in staged}:
+                fsync_dir(path)
+            for _tmp, path, content in staged:
+                with open(path) as fh:
+                    if fh.read() != content:
+                        raise RuntimeError(f"{path} did not read back as written")
+        except BaseException:
+            for path in renamed:
+                snap = snapshots[path]
+                try:
+                    if snap is None:
+                        os.unlink(path)
+                    else:
+                        content, mode, uid, gid = snap
+                        try:
+                            group_name = pwd.getpwuid(gid).pw_name
+                        except KeyError:
+                            group_name = pwd.getpwuid(uid).pw_name
+                        tmp = _stage_file(path, content, mode,
+                                          pwd.getpwuid(uid).pw_name,
+                                          group_name)
+                        os.replace(tmp, path)
+                except OSError:
+                    pass
+            for path in {os.path.dirname(p) or "/" for _t, p, _c in staged}:
+                try:
+                    fsync_dir(path)
+                except OSError:
+                    pass
+            raise
+    finally:
+        for tmp, _path, _content in staged:
+            try:
+                os.unlink(tmp)
+            except FileNotFoundError:
+                pass
+
+
+def ensure_key_pair(run, key, comment, owner):
+    """The SFTP identity key pair: an existing private key is validated
+    with ssh-keygen -y and its public half re-derived when missing or
+    mismatched; a missing/invalid key is generated into temp files,
+    validated, fsynced and renamed into place (public first, private
+    last as the commit marker), so a partial key is never trusted.
+    Returns the public key line."""
+    if os.path.islink(key) or os.path.islink(key + ".pub"):
+        raise ValueError("the SFTP key cannot be a symbolic link")
+
+    def derive(path):
+        code, out = run(["ssh-keygen", "-y", "-f", path], timeout=30)
+        parts = out.strip().split()
+        return " ".join(parts[:2]) if code == 0 and len(parts) >= 2 else ""
+
+    existing = derive(key) if os.path.exists(key) else ""
+    if existing:
+        pub = ""
+        if os.path.exists(key + ".pub"):
+            with open(key + ".pub") as fh:
+                pub = fh.read().strip()
+        if " ".join(pub.split()[:2]) != existing:
+            atomic_write(key + ".pub", f"{existing} {comment}\n",
+                         0o644, owner, owner)
+            pub = f"{existing} {comment}"
+        os.chown(key, pwd.getpwnam(owner).pw_uid, pwd.getpwnam(owner).pw_uid)
+        os.chmod(key, 0o600)
+        return pub
+    tmp = "%s.new-%d-%s" % (key, os.getpid(), secrets.token_hex(6))
+    try:
+        code, out = run(["ssh-keygen", "-t", "ed25519", "-N", "",
+                         "-f", tmp, "-C", comment], timeout=60)
+        if code != 0:
+            raise RuntimeError(f"SSH key generation failed: {out[-300:]}")
+        with open(tmp + ".pub") as fh:
+            pub = fh.read().strip()
+        if not derive(tmp) or derive(tmp) != " ".join(pub.split()[:2]):
+            raise RuntimeError("SSH key generation produced an invalid key pair; refusing it")
+        for path, mode in ((tmp, 0o600), (tmp + ".pub", 0o644)):
+            os.chown(path, pwd.getpwnam(owner).pw_uid,
+                     pwd.getpwnam(owner).pw_uid)
+            os.chmod(path, mode)
+            fd = os.open(path, os.O_RDONLY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        os.replace(tmp + ".pub", key + ".pub")
+        os.replace(tmp, key)
+        fsync_dir(os.path.dirname(key) or "/")
+        return pub
+    finally:
+        for path in (tmp, tmp + ".pub"):
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+
+
 class Helper:
     def __init__(self, args):
         self.a = args
@@ -204,7 +382,14 @@ class Helper:
 
     def run(self, argv, as_postgres=False, timeout=3600):
         cmd = (["runuser", "-u", "postgres", "--"] + argv) if as_postgres else argv
-        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        # Zero environment inheritance: a fixed PATH/HOME/locale only, so
+        # no inherited PG*/PGBACKREST_*/LD_* value can redirect a tool.
+        env = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+               "HOME": "/var/lib/postgresql" if as_postgres else "/root",
+               "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+        done = subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=timeout, env=env,
+                              stdin=subprocess.DEVNULL)
         return done.returncode, redact(done.stdout + done.stderr)
 
     def pgbr(self, *argv):
@@ -230,20 +415,12 @@ class Helper:
 
     @staticmethod
     def write_file(path, content, mode, owner, group):
-        tmp = path + ".new"
-        try:
-            os.unlink(tmp)
-        except FileNotFoundError:
-            pass
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(fd, "w") as fh:
-            fh.write(content)
-        os.chown(tmp, pwd.getpwnam(owner).pw_uid, pwd.getpwnam(group).pw_uid)
-        os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        atomic_write(path, content, mode, owner, group)
 
-    def ensure_secret(self, repos, req):
+    def secret_content(self, repos, req):
+        """The secret file content for these repositories, built without
+        writing: provision() commits it together with the config and the
+        state record as one set (commit_files)."""
         self.install_dir(self.cfg_dir, 0o750, "root", "postgres")
         self.install_dir(self.include, 0o750, "root", "postgres")
         existing = ""
@@ -263,11 +440,11 @@ class Helper:
                          if not ln.startswith((f"repo{number}-s3-key=", f"repo{number}-s3-key-secret="))]
                 lines.append(f"repo{number}-s3-key={req['s3_access_key']}")
                 lines.append(f"repo{number}-s3-key-secret={req['s3_secret_key']}")
-        self.write_file(self.secret, "[global]\n" + "\n".join(lines) + "\n",
-                        0o640, "root", "postgres")
+        return "[global]\n" + "\n".join(lines) + "\n"
 
     def prepare_repos(self, repos, req):
         public_keys, fingerprints = {}, {}
+        known_hosts = None  # content, committed with the config set
         protected = req.get("protected_paths", [])
         for number, spec in sorted(repos.items()):
             sftp = SFTP_RE.match(spec)
@@ -296,44 +473,35 @@ class Helper:
             elif sftp:
                 self.install_dir("/var/lib/postgresql/.ssh", 0o750, "postgres", "postgres")
                 key = f"/var/lib/postgresql/.ssh/pgbackrest_repo{number}"
-                if os.path.islink(key) or os.path.islink(key + ".pub"):
-                    raise ValueError("the SFTP key cannot be a symbolic link")
-                if not os.path.exists(key):
-                    code, out = self.run(["ssh-keygen", "-t", "ed25519", "-N", "",
-                                          "-f", key, "-C", f"pgbackrest-repo{number}"])
-                    if code != 0:
-                        raise RuntimeError(f"SSH key generation failed: {out[-300:]}")
-                    for path in (key, key + ".pub"):
-                        os.chown(path, pwd.getpwnam("postgres").pw_uid,
-                                 pwd.getpwnam("postgres").pw_uid)
-                    os.chmod(key, 0o600)
-                with open(key + ".pub") as fh:
-                    public_keys[number] = fh.read().strip()
+                public_keys[number] = ensure_key_pair(
+                    self.run, key, f"pgbackrest-repo{number}", "postgres")
                 host = sftp.group(2)
                 wanted = req["sftp_host_fingerprints"][number]
                 code, out = self.run(["ssh-keyscan", "-T", "10", host], timeout=30)
                 if code != 0 or not out.strip():
                     raise RuntimeError(f"could not read the SSH host key of {host}")
                 scanned = [ln for ln in out.strip().splitlines() if ln.strip()]
-                # Verify first: known_hosts is written only with the scanned
-                # line whose fingerprint matches this repository's screen
+                # Verify first: known_hosts carries only the scanned line
+                # whose fingerprint matches this repository's screen
                 # value, never before the check and never for another host.
                 verified = [ln for ln in scanned if ssh_fingerprint(ln) == wanted]
                 if not verified:
                     raise RuntimeError(
                         f"the SFTP host key fingerprint of repository {number} does not match the screen value")
                 known = os.path.join("/var/lib/postgresql/.ssh", "known_hosts")
-                kept = []
-                if os.path.exists(known) and not os.path.islink(known):
-                    with open(known) as fh:
-                        kept = [ln for ln in fh.read().splitlines()
-                                if ln and not ln.startswith(host + " ")]
-                self.write_file(known, "\n".join(kept + verified) + "\n",
-                                0o640, "postgres", "postgres")
+                if known_hosts is None:
+                    kept = []
+                    if os.path.exists(known) and not os.path.islink(known):
+                        with open(known) as fh:
+                            kept = [ln for ln in fh.read().splitlines() if ln]
+                    known_hosts = kept
+                known_hosts = [ln for ln in known_hosts
+                               if not ln.startswith(host + " ")] + verified
                 fingerprints[number] = wanted
         self.public_keys = public_keys
         self.host_fingerprints = fingerprints
-        return public_keys, fingerprints
+        known_content = ("\n".join(known_hosts) + "\n") if known_hosts is not None else None
+        return public_keys, fingerprints, known_content
 
     def provision(self, req):
         repos = req["repos"]
@@ -344,12 +512,10 @@ class Helper:
         state_parent = os.path.dirname(self.a.check_state)
         os.makedirs(os.path.dirname(state_parent), exist_ok=True)
         self.install_dir(state_parent, 0o750, "postgres", "postgres")
-        self.ensure_secret(repos, req)
-        public_keys, fingerprints = self.prepare_repos(repos, req)
-        self.write_file(self.cfg, render_config(repos, self.a.stanza, self.a.db_port),
-                        0o640, "root", "postgres")
+        secret = self.secret_content(repos, req)
+        public_keys, fingerprints, known_content = self.prepare_repos(repos, req)
         daily = " ".join(n for n in ("1", "2") if n in repos)
-        self.write_file(self.state_conf, "\n".join([
+        state_content = "\n".join([
             "# Generated from Settings > Backup. Do not edit by hand.",
             f"PGBACKREST_CONFIG={self.cfg}",
             f"PGBACKREST_INCLUDE={self.include}",
@@ -360,11 +526,24 @@ class Helper:
             f"DB_PORT={self.a.db_port}",
             f"DB_NAME={self.a.db_name}",
             "DB_LIVE_PGDATA=/var/lib/postgresql/16/main",
-            f"DB_CHECK_STATE={self.a.check_state}", ""]) ,
-            0o640, "root", "postgres")
+            f"DB_CHECK_STATE={self.a.check_state}", ""])
+        # Secrets, config, known_hosts and the state record commit as one
+        # set (staged, fsynced, renamed, read back, rolled back on any
+        # failure; state record last as the commit marker). From here a
+        # failure may leave WAL archiving pointing at this set, so the
+        # caller must disable it: disable_required says so.
+        files = []
+        if known_content is not None:
+            files.append(("/var/lib/postgresql/.ssh/known_hosts",
+                          known_content, 0o640, "postgres", "postgres"))
+        files += [(self.secret, secret, 0o640, "root", "postgres"),
+                  (self.cfg, render_config(repos, self.a.stanza, self.a.db_port),
+                   0o640, "root", "postgres"),
+                  (self.state_conf, state_content, 0o640, "root", "postgres")]
+        self.disable_required = True
+        commit_files(files)
         archive = (f"pgbackrest --config={self.cfg} --config-include-path={self.include} "
                    f"--stanza={self.a.stanza} archive-push %p")
-        self.disable_required = True
         for sql in ("ALTER SYSTEM SET wal_level = 'replica'",
                     "ALTER SYSTEM SET archive_mode = 'on'",
                     "ALTER SYSTEM SET archive_timeout = '5min'",
@@ -417,45 +596,70 @@ class Helper:
         return {"healthy": code == 0, "detail": out.strip()[-500:]}
 
     def disable(self, _req):
+        """WAL archiving off, idempotently: the ALTER SYSTEM values are
+        always cleared, but PostgreSQL is restarted only when archiving
+        is actually on or a restart is pending, so purging a connection
+        that was never provisioned never bounces the database. Until
+        this succeeds, disable_required stays set for the result."""
+        self.disable_required = True
         for sql in ("ALTER SYSTEM SET archive_mode = 'off'",
                     "ALTER SYSTEM SET archive_command = ''"):
             code, out = self.psql(sql)
             if code != 0:
                 raise RuntimeError(f"disabling WAL archiving failed: {out[-300:]}")
-        code, out = self.run(["systemctl", "restart", "postgresql@16-main"], timeout=300)
+        self.psql("SELECT pg_reload_conf()")
+        code, out = self.psql(
+            "SELECT current_setting('archive_mode') || '|' || "
+            "coalesce((SELECT bool_or(pending_restart) FROM pg_settings "
+            "WHERE name IN ('archive_mode', 'wal_level')), false)")
         if code != 0:
-            raise RuntimeError(f"PostgreSQL restart failed: {out[-300:]}")
-        return {"provisioned": False}
+            raise RuntimeError(f"could not read the archiving state: {out[-300:]}")
+        mode, _, pending = out.strip().partition("|")
+        if mode != "off" or pending in ("t", "true"):
+            code, out = self.run(["systemctl", "restart", "postgresql@16-main"], timeout=300)
+            if code != 0:
+                raise RuntimeError(f"PostgreSQL restart failed: {out[-300:]}")
+            for _ in range(60):
+                code, _ = self.run(["pg_isready", "-q", "-p", str(self.a.db_port)], timeout=10)
+                if code == 0:
+                    break
+                time.sleep(1)
+            code, out = self.psql("SELECT current_setting('archive_mode')")
+            if code != 0 or out.strip() != "off":
+                raise RuntimeError("WAL archiving is still on after the restart")
+        self.disable_required = False
+        return {"provisioned": False, "disable_required": False}
 
     def purge(self, req):
         """Complete delete: WAL archiving off, then the pgBackRest
         configuration, its secret file (cipher and S3 keys), the SFTP
         private keys and known_hosts, and the provisioned record are
-        removed. Repository data itself is never touched."""
+        removed and the directories fsynced. Repository data itself is
+        never touched. Idempotent: a retry after a partial purge simply
+        removes what is left."""
         self.disable(req)
         removed = []
-        for path in (self.cfg, self.secret, self.state_conf):
+        ssh_dir = "/var/lib/postgresql/.ssh"
+        paths = [self.cfg, self.secret, self.state_conf,
+                 os.path.join(ssh_dir, "known_hosts")]
+        for number in RETENTION:
+            paths.append(os.path.join(ssh_dir, f"pgbackrest_repo{number}"))
+            paths.append(os.path.join(ssh_dir, f"pgbackrest_repo{number}.pub"))
+        dirs = set()
+        for path in paths:
             try:
                 os.unlink(path)
                 removed.append(os.path.basename(path))
             except FileNotFoundError:
                 pass
-        ssh_dir = "/var/lib/postgresql/.ssh"
-        for number in RETENTION:
-            for path in (os.path.join(ssh_dir, f"pgbackrest_repo{number}"),
-                         os.path.join(ssh_dir, f"pgbackrest_repo{number}.pub")):
-                try:
-                    os.unlink(path)
-                    removed.append(os.path.basename(path))
-                except FileNotFoundError:
-                    pass
-        known = os.path.join(ssh_dir, "known_hosts")
-        try:
-            os.unlink(known)
-            removed.append("known_hosts")
-        except FileNotFoundError:
-            pass
-        return {"provisioned": False, "purged": True, "removed": removed}
+            dirs.add(os.path.dirname(path) or "/")
+        for path in dirs:
+            try:
+                fsync_dir(path)
+            except FileNotFoundError:
+                pass
+        return {"provisioned": False, "disable_required": False,
+                "purged": True, "removed": removed}
 
     def handle(self, req):
         validate_request(req)
@@ -463,6 +667,12 @@ class Helper:
 
 
 def main(argv=None):
+    # Zero environment inheritance for this helper itself as well: tool
+    # lookup (shutil.which) uses only the fixed system PATH.
+    os.environ.clear()
+    os.environ.update({
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "HOME": "/root", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
     parser = argparse.ArgumentParser()
     parser.add_argument("--request-dir", required=True)
     parser.add_argument("--lib-dir", required=True)
@@ -518,23 +728,13 @@ def main(argv=None):
         finally:
             try:
                 os.unlink(request_path)
+                fsync_dir(args.request_dir)
             except FileNotFoundError:
                 pass
         result["request_id"] = request_id
         result["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        tmp = result_path + ".new"
-        try:
-            os.unlink(tmp)
-        except FileNotFoundError:
-            pass
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(fd, "w") as fh:
-            json.dump(result, fh)
-        os.chown(tmp, pwd.getpwnam(args.service_user).pw_uid,
-                 pwd.getpwnam(args.service_user).pw_uid)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, result_path)
+        atomic_write(result_path, json.dumps(result), 0o600,
+                     args.service_user, args.service_user)
     return 0
 
 

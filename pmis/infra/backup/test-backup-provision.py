@@ -106,6 +106,113 @@ check("cipher-pass" not in cfg and "s3-key" not in cfg, "config carries no secre
 check(bp.redact("repo1-cipher-pass=abc123 repo1-s3-key-secret=xyz") ==
       "repo1-cipher-pass=******** repo1-s3-key-secret=********", "secrets redacted")
 
+
+# --- Atomic secrets/config commit, SFTP key pair, env scrub, disable ---
+import pwd as _pwd
+import subprocess as _sp
+import tempfile as _tf
+import types as _types
+
+_me = _pwd.getpwuid(os.getuid()).pw_name
+with _tf.TemporaryDirectory() as _dir:
+    _fsyncs = []
+    _real_fsync = os.fsync
+    os.fsync = lambda fd: (_fsyncs.append(fd), _real_fsync(fd))[1]
+    try:
+        bp.atomic_write(os.path.join(_dir, "secret.conf"), "[global]\nk=v\n",
+                        0o640, _me, _me)
+    finally:
+        os.fsync = _real_fsync
+    check(open(os.path.join(_dir, "secret.conf")).read() == "[global]\nk=v\n",
+          "atomic_write lands the complete content")
+    check(len(_fsyncs) >= 2, "atomic_write fsyncs the file and its directory")
+    check(os.listdir(_dir) == ["secret.conf"], "atomic_write leaves no temp file")
+
+    # commit_files: the whole set lands, or the previous set is restored.
+    _a = os.path.join(_dir, "a.conf")
+    _b = os.path.join(_dir, "b.conf")
+    bp.commit_files([(_a, "a1\n", 0o640, _me, _me), (_b, "b1\n", 0o640, _me, _me)])
+    check(open(_a).read() == "a1\n" and open(_b).read() == "b1\n",
+          "commit_files lands the whole set")
+    _real_replace = os.replace
+    _calls = {"n": 0}
+    def _failing_replace(src, dst):
+        _calls["n"] += 1
+        if _calls["n"] == 2:
+            raise OSError("rename failed")
+        return _real_replace(src, dst)
+    os.replace = _failing_replace
+    try:
+        bp.commit_files([(_a, "a2\n", 0o640, _me, _me),
+                         (_b, "b2\n", 0o640, _me, _me)])
+        check(False, "commit_files must raise when a rename fails")
+    except OSError:
+        pass
+    finally:
+        os.replace = _real_replace
+    check(open(_a).read() == "a1\n" and open(_b).read() == "b1\n",
+          "commit_files rolls the set back on failure")
+    check(sorted(os.listdir(_dir)) == ["a.conf", "b.conf", "secret.conf"],
+          "commit_files leaves no temp files")
+
+    # SFTP key pair: generated via temp, validated, corrupt key renewed.
+    def _run(argv, timeout=30):
+        done = _sp.run(argv, capture_output=True, text=True, timeout=timeout)
+        return done.returncode, done.stdout + done.stderr
+    _key = os.path.join(_dir, "id_ed25519")
+    _pub = bp.ensure_key_pair(_run, _key, "test-backup", _me)
+    check(_pub.startswith("ssh-ed25519 "), "key pair generated and validated")
+    with open(_key + ".pub", "w") as _fh:
+        _fh.write("ssh-ed25519 AAAA corrupt\n")
+    check(bp.ensure_key_pair(_run, _key, "test-backup", _me) == _pub,
+          "corrupt public half is re-derived from the private key")
+    with open(_key, "w") as _fh:
+        _fh.write("not a key\n")
+    _renewed = bp.ensure_key_pair(_run, _key, "test-backup", _me)
+    check(_renewed != _pub and _renewed.startswith("ssh-ed25519 "),
+          "corrupt private key is regenerated, never trusted")
+    check(not [n for n in os.listdir(_dir) if ".new-" in n],
+          "key generation leaves no temp files")
+
+# Helper.run inherits nothing from the environment.
+_args = _types.SimpleNamespace(stanza="x", db_port=5432, db_name="x",
+                               lib_dir="/tmp", check_state="/tmp/x.state")
+_helper = bp.Helper(_args)
+_seen = {}
+_real_run = bp.subprocess.run
+os.environ["PGHOST"] = "evil.example"
+os.environ["LD_PRELOAD"] = "/tmp/evil.so"
+def _capture(cmd, **kw):
+    _seen.update(kw)
+    return _types.SimpleNamespace(returncode=0, stdout="", stderr="")
+bp.subprocess.run = _capture
+try:
+    _helper.run(["pgbackrest", "info"], as_postgres=True)
+finally:
+    bp.subprocess.run = _real_run
+    os.environ.pop("PGHOST", None)
+    os.environ.pop("LD_PRELOAD", None)
+check("PGHOST" not in _seen["env"] and "LD_PRELOAD" not in _seen["env"],
+      "helper tools inherit no PG*/LD_* environment")
+check(_seen["env"]["PATH"].startswith("/usr/local/sbin:"),
+      "helper tools run with the fixed PATH")
+check(_seen["stdin"] is bp.subprocess.DEVNULL, "helper tools get no stdin")
+
+# disable is idempotent: no restart when archiving is already off, a
+# restart (and verification) when it is on.
+_restarts = []
+_helper.run = lambda argv, as_postgres=False, timeout=3600: (
+    _restarts.append(argv), (0, ""))[1]
+_helper.psql = lambda sql: (0, "off|f\n" if "current_setting" in sql else "")
+_out = _helper.disable({})
+check(_out == {"provisioned": False, "disable_required": False}
+      and not _restarts, "disable with archiving off never restarts PostgreSQL")
+_answers = iter(["on|f\n", "off\n"])
+_helper.psql = lambda sql: (0, next(_answers) if "current_setting" in sql else "")
+_helper.disable({})
+check(any("restart" in " ".join(a) for a in _restarts),
+      "disable with archiving on restarts PostgreSQL once")
+
 if failures:
     print("\n".join(f"FAIL: {f}" for f in failures))
     sys.exit(1)

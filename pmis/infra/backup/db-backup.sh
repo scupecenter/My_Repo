@@ -15,6 +15,14 @@
 # Run as postgres by the provisioning helper when the one API scheduler
 # requests the screen-scheduled backup. There is no timer and no manual run.
 set -euo pipefail
+# Zero environment inheritance from the first command (db-common.sh
+# repeats the full scrub before reading the provisioned record): a fixed
+# PATH and no loader/CDPATH redirection for the dirname/cd below.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+IFS=$' \t\n'
+umask 027
+unset CDPATH ENV BASH_ENV LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=db-common.sh
 . "$HERE/db-common.sh"

@@ -19,6 +19,32 @@
 # postgres) and connects to PostgreSQL over the local socket (peer
 # authentication), so no password is needed.
 
+# Zero environment inheritance, before anything is read or run: an
+# inherited PATH, loader variable, PG*/PGBACKREST_* override or
+# provisioned-record value must never redirect psql/pgBackRest or stand
+# in for the generated record below. Only the record (and, in
+# db-restore.sh, its explicit command-line options, applied after this
+# file) names the configuration. PGDATA is the one caller-owned value
+# left alone: db-restore.sh sets it from --pgdata before sourcing this
+# file and always passes it explicitly with -D.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+HOME=/var/lib/postgresql
+export HOME
+LC_ALL=C
+export LC_ALL
+IFS=$' \t\n'
+umask 027
+unset CDPATH ENV BASH_ENV GLOBIGNORE HOSTALIASES TMPDIR PSQLRC
+for _db_var in $(compgen -e); do
+  case $_db_var in
+    PGDATA) ;;
+    PG*|PGBACKREST_*|DB_*|AWS_*|RESTIC_*|LD_*|DYLD_*|PYTHON*|PERL*|RUBY*|NODE_*)
+      unset "$_db_var" ;;
+  esac
+done
+unset _db_var
+
 DB_PROVISIONED_CONF=/etc/pgbackrest/provisioned.conf
 if [[ -r $DB_PROVISIONED_CONF ]]; then
   set -a
@@ -26,6 +52,29 @@ if [[ -r $DB_PROVISIONED_CONF ]]; then
   . "$DB_PROVISIONED_CONF"
   set +a
 fi
+
+# The generated record is the only source, and its values are shapes, not
+# shell to interpret beyond this file: refuse a record whose values could
+# redirect a tool (relative config path, non-numeric port, odd names).
+for _db_path in "${PGBACKREST_CONFIG:-}" "${PGBACKREST_INCLUDE:-}" \
+    "${DB_LIVE_PGDATA:-}" "${DB_CHECK_STATE:-}"; do
+  if [[ -n $_db_path && $_db_path != /* ]]; then
+    echo "db-common: provisioned record holds a non-absolute path: $_db_path" >&2
+    exit 2
+  fi
+done
+unset _db_path
+if [[ -n ${DB_PORT:-} && ! $DB_PORT =~ ^[0-9]+$ ]]; then
+  echo "db-common: provisioned record holds a non-numeric DB_PORT" >&2
+  exit 2
+fi
+for _db_name in "${DB_NAME:-}" "${DB_BACKUP_STANZA:-}"; do
+  if [[ -n $_db_name && ! $_db_name =~ ^[A-Za-z0-9_]+$ ]]; then
+    echo "db-common: provisioned record holds an invalid database/stanza name" >&2
+    exit 2
+  fi
+done
+unset _db_name
 
 PG_BIN=/usr/lib/postgresql/16/bin
 

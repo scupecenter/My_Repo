@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupConfigFingerprint, backupKeysToPrune, backupReverseMapping, driveJwt, localDateKey, parseScratchCapability, parseSftpRepo, pgParts, pinnedDriveFetch, pitrModesFor, safeRestorePath, scratchCapabilityDetail, sshHostFingerprint, unsafeLocalRepoPath, validRepoSpec } from '../src/settings/backup-activation.service';
+import { backupConfigFingerprint, backupKeysToPrune, backupReverseMapping, copyFileAtomic, driveJwt, driveProbeBody, ensureSftpKeyPair, localDateKey, parseScratchCapability, parseSftpRepo, pgParts, pinnedDriveFetch, pitrModesFor, safeRestorePath, scratchCapabilityDetail, sshHostFingerprint, streamToFile, unsafeLocalRepoPath, validRepoSpec } from '../src/settings/backup-activation.service';
 import { s3Fingerprint } from '../src/documents/storage-runtime';
 
 /** Activation: pg_dump/pg_restore connection parts keep the password out of argv. */
@@ -288,5 +288,184 @@ describe('screen provisioning values (999952)', () => {
       runs: [{ ...failed, attempts: 3 }, null] })).toBe(false);
     expect(latestBackupRun([ok, failed])).toBe(failed);
     expect(latestBackupRun([null, undefined])).toBeNull();
+  });
+});
+
+describe('atomic save/activate, recording and delete', () => {
+  const runtimeCfg = {
+    enabled: false, destination: 'local', schedule_hour: 2, retention_copies: 14,
+    endpoint: '', bucket: '', region: 'us-east-1', access_key: '',
+    secret_enc: '', pitr_s3_secret_enc: '', files_password_enc: '', files_s3_secret_enc: '',
+    last_run: null, last_restore: null,
+    pitr_enabled: false, pitr_repo1: '/mnt/backup/pgbackrest', pitr_repo2: '',
+    pitr_weekly_repo: '', pitr_monthly_repo: '', pitr_s3_access_key: '',
+    pitr_sftp_host_fingerprints: {}, pitr_provisioned: null, last_pitr_run: null,
+    files_enabled: false, files_repository: '', files_s3_access_key: '',
+    files_sftp_host_fingerprint: '', files_provisioned: null, last_files_run: null,
+  };
+  const activationJson = {
+    ...runtimeCfg, has_secret: false, pitr_has_s3_secret: false,
+    files_has_password: false, files_has_s3_secret: false,
+    version: 1, updated_at: null, updated_by: null,
+  };
+  const harness = (provision: (body: Record<string, unknown>) => Promise<Record<string, unknown>>) => {
+    const events: string[] = [];
+    let version = 1;
+    const text = (q: { strings?: string[] }) => (q.strings ?? []).join('?');
+    const door = {
+      queryRows: async (q: { strings?: string[]; values?: unknown[] }) => {
+        const sql = text(q);
+        if (sql.includes('backup_activation_save_all')) {
+          const body = JSON.parse(String(q.values?.[0])) as Record<string, unknown>;
+          events.push(`save:${String(body.enabled)}/${String(body.pitr_enabled)}/${String(body.files_enabled)}`);
+          version += 1;
+          return [{ j: { ...activationJson, version } }];
+        }
+        if (sql.includes('backup_connection_delete')) {
+          events.push('db-delete');
+          return [{ j: { deleted: true } }];
+        }
+        if (sql.includes('backup_activation_json')) return [{ j: { ...activationJson, version } }];
+        throw new Error(`unexpected query: ${sql}`);
+      },
+      clientRows: async (q: { strings?: string[]; values?: unknown[] }) => {
+        const sql = text(q);
+        if (sql.includes('backup_activation_runtime_json')) return [{ j: runtimeCfg }];
+        if (sql.includes('backup_activation_touch')) {
+          const result = JSON.parse(String(q.values?.[1])) as Record<string, unknown>;
+          events.push(`touch:${String(q.values?.[0])}:disable_required=${String(result.disable_required ?? '')}`);
+          return [{ j: {} }];
+        }
+        throw new Error(`unexpected client query: ${sql}`);
+      },
+    };
+    const access = { requireAdmin: async () => undefined };
+    const config = {
+      totpEncKey: '', databaseUrl: 'postgresql://app:secret@127.0.0.1:5432/pmis',
+      storage: { localDir: '/tmp/backup-test-store' }, anchorDir: '',
+    };
+    const svc = new BackupActivationService(door as never, access as never, config as never);
+    const anySvc = svc as unknown as Record<string, unknown>;
+    anySvc.test = async () => ({ ok: true, detail: 'ok' });
+    anySvc.scratchCapability = async () => ({ can_create: true, detail: 'ok' });
+    anySvc.provisionRequest = async (body: Record<string, unknown>) => {
+      events.push(`helper:${String(body.action)}`);
+      return provision(body);
+    };
+    return { svc, events };
+  };
+  const body = {
+    enabled: true, destination: 'local', pitr_enabled: true,
+    pitr_repo1: '/mnt/backup/pgbackrest', reason: 'atomic activation test',
+  };
+
+  it('stages disabled, provisions, records, and only then activates', async () => {
+    const { svc, events } = harness(async () => ({ ok: true, provisioned: true }));
+    await svc.put('*', body);
+    expect(events).toEqual([
+      'save:false/false/false',
+      'helper:provision',
+      'touch:pitr_provisioned:disable_required=false',
+      'save:true/true/false',
+    ]);
+  });
+
+  it('a failed provision stays disabled, disables archiving and records it', async () => {
+    const { svc, events } = harness(async (b) => (b.action === 'provision'
+      ? { ok: false, detail: 'stanza failed', disable_required: true }
+      : { ok: true, provisioned: false }));
+    await expect(svc.put('*', body)).rejects.toThrow();
+    expect(events).toEqual([
+      'save:false/false/false',
+      'helper:provision',
+      'touch:pitr_provisioned:disable_required=true',
+      'helper:disable',
+      'touch:pitr_provisioned:disable_required=false',
+    ]);
+  });
+
+  it('a failed disable is recorded as disable_required, never activated', async () => {
+    const { svc, events } = harness(async () => ({ ok: false, detail: 'restart failed', disable_required: true }));
+    await expect(svc.put('*', body)).rejects.toThrow();
+    expect(events).not.toContain('save:true/true/false');
+    expect(events[events.length - 1]).toBe('touch:pitr_provisioned:disable_required=true');
+  });
+
+  it('delete purges and records before the database delete, even with no record', async () => {
+    const { svc, events } = harness(async () => ({ ok: true, provisioned: false, purged: true }));
+    await svc.deleteConnection({ reason: 'complete delete test' });
+    expect(events).toEqual([
+      'helper:purge',
+      'touch:pitr_provisioned:disable_required=false',
+      'touch:files_provisioned:disable_required=',
+      'db-delete',
+    ]);
+  });
+
+  it('a failed purge records disable_required and deletes nothing', async () => {
+    const { svc, events } = harness(async () => ({ ok: false, detail: 'helper down' }));
+    await expect(svc.deleteConnection({ reason: 'complete delete test' })).rejects.toThrow();
+    expect(events).toEqual([
+      'helper:purge',
+      'touch:pitr_provisioned:disable_required=true',
+    ]);
+  });
+});
+
+describe('atomic files, download sink and SFTP key pair', () => {
+  it('the Drive probe boundary carries no internal name', () => {
+    const { boundary, body } = driveProbeBody('folder-1');
+    expect(boundary).toMatch(/^backup-[0-9a-f-]{36}$/);
+    expect(body).toContain(`--${boundary}--`);
+  });
+
+  it('streamToFile resolves after finish and removes a failed partial', async () => {
+    const { mkdtemp, readFile, readdir } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { Readable } = await import('node:stream');
+    const dir = await mkdtemp(join(tmpdir(), 'backup-sink-'));
+    const ok = join(dir, 'ok.dump');
+    await streamToFile(Readable.from(['abc', 'def']), ok);
+    expect(await readFile(ok, 'utf8')).toBe('abcdef');
+    const bad = join(dir, 'bad.dump');
+    const failing = new Readable({
+      read() { this.push('partial'); this.destroy(new Error('connection reset')); },
+    });
+    await expect(streamToFile(failing, bad)).rejects.toThrow('connection reset');
+    expect(await readdir(dir)).toEqual(['ok.dump']);
+  });
+
+  it('copyFileAtomic lands complete via temp+rename and leaves no temp', async () => {
+    const { mkdtemp, readFile, readdir, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'backup-copy-'));
+    const src = join(dir, 'src.dump');
+    await writeFile(src, 'complete-dump');
+    await copyFileAtomic(src, join(dir, 'backup-1.dump'));
+    expect(await readFile(join(dir, 'backup-1.dump'), 'utf8')).toBe('complete-dump');
+    await expect(copyFileAtomic(join(dir, 'missing.dump'), join(dir, 'backup-2.dump')))
+      .rejects.toThrow();
+    expect((await readdir(dir)).sort()).toEqual(['backup-1.dump', 'src.dump']);
+  });
+
+  it('ensureSftpKeyPair validates, re-derives and regenerates a corrupt key', async () => {
+    const { access, mkdtemp, readFile, readdir, writeFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    if (!await access('/usr/bin/ssh-keygen').then(() => true).catch(() => false)) return;
+    const dir = await mkdtemp(join(tmpdir(), 'backup-key-'));
+    const pub = await ensureSftpKeyPair(dir, 'id_ed25519', 'stored-files-backup');
+    expect(pub).toMatch(/^ssh-ed25519 [A-Za-z0-9+/=]+ stored-files-backup$/);
+    // Same valid key is kept; a corrupt public half is re-derived.
+    await writeFile(join(dir, 'id_ed25519.pub'), 'ssh-ed25519 AAAA corrupt\n');
+    expect(await ensureSftpKeyPair(dir, 'id_ed25519', 'stored-files-backup')).toBe(pub);
+    // A corrupt private key is regenerated through temp files, never trusted.
+    await writeFile(join(dir, 'id_ed25519'), 'not a key\n');
+    const renewed = await ensureSftpKeyPair(dir, 'id_ed25519', 'stored-files-backup');
+    expect(renewed).not.toBe(pub);
+    expect(await readFile(join(dir, 'id_ed25519.pub'), 'utf8')).toContain(renewed.split(' ')[1]!);
+    expect((await readdir(dir)).sort()).toEqual(['id_ed25519', 'id_ed25519.pub']);
   });
 });

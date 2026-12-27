@@ -6,6 +6,8 @@ import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import { createHash, createSign, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
+import type { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { Prisma } from '../generated/prisma/client';
@@ -148,6 +150,123 @@ async function sha256File(path: string): Promise<string> {
   const hash = createHash('sha256');
   for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest('hex');
+}
+
+/** fsync a directory so a rename/unlink inside it survives a crash. */
+async function fsyncDir(dir: string): Promise<void> {
+  const handle = await fs.open(dir, 'r');
+  try { await handle.sync(); } finally { await handle.close(); }
+}
+
+async function fsyncFile(path: string): Promise<void> {
+  const handle = await fs.open(path, 'r+');
+  try { await handle.sync(); } finally { await handle.close(); }
+}
+
+/**
+ * Stream a download to disk and resolve only after the sink has finished
+ * and been fsynced. pipeline() propagates an error from either side, so a
+ * truncated Drive/S3 download rejects instead of looking complete, and the
+ * partial file is removed.
+ */
+export async function streamToFile(source: Readable, path: string): Promise<void> {
+  try {
+    await pipeline(source, createWriteStream(path, { mode: 0o600 }));
+    await fsyncFile(path);
+  } catch (e) {
+    await fs.rm(path, { force: true }).catch(() => undefined);
+    throw e;
+  }
+}
+
+/** Copy via a temp file in the destination folder + fsync + rename: the
+ * final name only ever appears complete, never as a partial copy. */
+export async function copyFileAtomic(source: string, dest: string): Promise<void> {
+  const tmp = join(dirname(dest), `.${basename(dest)}.${randomUUID()}.tmp`);
+  try {
+    await fs.copyFile(source, tmp);
+    await fs.chmod(tmp, 0o600);
+    await fsyncFile(tmp);
+    await fs.rename(tmp, dest);
+    await fsyncDir(dirname(dest));
+  } catch (e) {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    throw e;
+  }
+}
+
+/** Write via temp + fsync + rename + directory fsync, same guarantee. */
+async function writeFileAtomic(path: string, content: string, mode = 0o600): Promise<void> {
+  const tmp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
+  try {
+    const handle = await fs.open(tmp, 'wx', mode);
+    try {
+      await handle.writeFile(content);
+      await handle.sync();
+    } finally { await handle.close(); }
+    await fs.chmod(tmp, mode);
+    await fs.rename(tmp, path);
+    await fsyncDir(dirname(path));
+  } catch (e) {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    throw e;
+  }
+}
+
+/**
+ * The SFTP identity key pair: an existing private key is validated with
+ * ssh-keygen -y and its public half re-derived when missing or mismatched;
+ * a missing/invalid key is generated into temp files, validated, fsynced
+ * and renamed into place (public first, private last as the commit
+ * marker), so a partial or corrupt key is never trusted on the next run.
+ * Returns the public key line.
+ */
+export async function ensureSftpKeyPair(sshDir: string, keyName: string, comment: string): Promise<string> {
+  const key = join(sshDir, keyName);
+  for (const path of [key, `${key}.pub`]) {
+    const st = await fs.lstat(path).catch(() => null);
+    if (st?.isSymbolicLink()) throw new Error(`the SFTP key ${path} is a symbolic link; refusing`);
+  }
+  const derive = async (path: string): Promise<string> => {
+    const r = await run('ssh-keygen', ['-y', '-f', path], {}, 30_000)
+      .catch(() => ({ code: 1, out: '', err: '' }));
+    if (r.code !== 0) return '';
+    const [type, blob] = r.out.trim().split(/\s+/);
+    return type && blob ? `${type} ${blob}` : '';
+  };
+  const existing = await derive(key);
+  if (existing) {
+    const pub = (await fs.readFile(`${key}.pub`, 'utf8').catch(() => '')).trim();
+    const [type, blob] = pub.split(/\s+/);
+    if (`${type} ${blob}` !== existing) {
+      await writeFileAtomic(`${key}.pub`, `${existing} ${comment}\n`, 0o644);
+    }
+    await fs.chmod(key, 0o600);
+    return (await fs.readFile(`${key}.pub`, 'utf8')).trim();
+  }
+  const tmp = join(sshDir, `.${keyName}.${randomUUID()}.tmp`);
+  try {
+    const gen = await run('ssh-keygen', ['-t', 'ed25519', '-N', '', '-f', tmp,
+      '-C', comment], {}, 60_000);
+    if (gen.code !== 0) throw new Error(`SSH key generation failed: ${(gen.err || gen.out).slice(-300)}`);
+    const derived = await derive(tmp);
+    const pub = (await fs.readFile(`${tmp}.pub`, 'utf8')).trim();
+    const [type, blob] = pub.split(/\s+/);
+    if (!derived || `${type} ${blob}` !== derived) {
+      throw new Error('SSH key generation produced an invalid key pair; refusing it');
+    }
+    await fs.chmod(tmp, 0o600);
+    await fs.chmod(`${tmp}.pub`, 0o644);
+    await fsyncFile(tmp);
+    await fsyncFile(`${tmp}.pub`);
+    await fs.rename(`${tmp}.pub`, `${key}.pub`);
+    await fs.rename(tmp, key);
+    await fsyncDir(sshDir);
+    return pub;
+  } finally {
+    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    await fs.rm(`${tmp}.pub`, { force: true }).catch(() => undefined);
+  }
 }
 
 interface ActivationJson {
@@ -342,27 +461,45 @@ export async function pinnedDriveFetch(
       headers: { host, ...(init.headers ?? {}) },
       timeout: 120_000,
     }, (res) => {
-      const chunks: Buffer[] = [];
-      const sink = init.sinkPath ? createWriteStream(init.sinkPath, { mode: 0o600 }) : null;
-      if (sink) res.pipe(sink); else res.on('data', (c: Buffer) => chunks.push(c));
-      res.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
-        resolve({
-          ok: (res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300,
-          status: res.statusCode ?? 0,
-          headers: { get: (n: string) => {
-            const v = res.headers[n.toLowerCase()];
-            return Array.isArray(v) ? v[0] ?? null : v ?? null;
-          } },
-          json: async () => JSON.parse(text) as unknown,
-          text: async () => text,
-        });
-      });
+      void (async () => {
+        try {
+          let text = '';
+          if (init.sinkPath) {
+            // Resolve only after the sink finished and fsynced; a stream
+            // error on either side rejects and removes the partial file.
+            await streamToFile(res, init.sinkPath);
+            const declared = Number(res.headers['content-length']);
+            if (Number.isFinite(declared) && declared >= 0
+              && (await fs.stat(init.sinkPath)).size !== declared) {
+              await fs.rm(init.sinkPath, { force: true }).catch(() => undefined);
+              throw new Error('Drive download was truncated (size mismatch).');
+            }
+          } else {
+            const chunks: Buffer[] = [];
+            for await (const chunk of res) chunks.push(chunk as Buffer);
+            text = Buffer.concat(chunks).toString('utf8');
+          }
+          resolve({
+            ok: (res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300,
+            status: res.statusCode ?? 0,
+            headers: { get: (n: string) => {
+              const v = res.headers[n.toLowerCase()];
+              return Array.isArray(v) ? v[0] ?? null : v ?? null;
+            } },
+            json: async () => JSON.parse(text) as unknown,
+            text: async () => text,
+          });
+        } catch (e) { reject(e); }
+      })();
     });
     req.on('timeout', () => req.destroy(new Error('Drive request timed out.')));
     req.on('error', reject);
     if (bodyText !== null) req.end(bodyText);
-    else if (init.body) (init.body as NodeJS.ReadableStream).pipe(req);
+    else if (init.body) {
+      const body = init.body as NodeJS.ReadableStream;
+      body.on('error', (e: Error) => req.destroy(e));
+      body.pipe(req);
+    }
     else req.end();
   });
 }
@@ -380,6 +517,14 @@ async function driveApi(token: string, path: string, init: { method?: string; he
     ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
   });
 }
+/** Multipart probe body for the Drive test. The boundary is a neutral
+ * random token: nothing internal is ever sent to the provider. */
+export function driveProbeBody(folderId: string): { boundary: string; body: string } {
+  const boundary = `backup-${randomUUID()}`;
+  const body = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'backup-activation-probe.txt', parents: [folderId] })}\r\n--${boundary}\r\ncontent-type: text/plain\r\n\r\nbackup-activation-probe\r\n--${boundary}--`;
+  return { boundary, body };
+}
+
 /** Real Drive round trip: folder readable, probe file created in it, read back, deleted. */
 async function testDriveConnection(folderId: string, email: string, privateKeyPem: string): Promise<{ ok: boolean; detail: string }> {
   try {
@@ -389,15 +534,30 @@ async function testDriveConnection(folderId: string, email: string, privateKeyPe
     if (!meta.ok) return { ok: false, detail: `Drive folder check failed: ${mj.error?.message ?? meta.status}` };
     if (mj.mimeType !== 'application/vnd.google-apps.folder' || mj.capabilities?.canAddChildren !== true)
       return { ok: false, detail: 'The Drive id is not a folder this service account may add files to. Share the folder with the service account email.' };
-    const boundary = `sham-${randomUUID()}`;
-    const body = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'backup-activation-probe.txt', parents: [folderId] })}\r\n--${boundary}\r\ncontent-type: text/plain\r\n\r\nbackup-activation-probe\r\n--${boundary}--`;
+    const { boundary, body } = driveProbeBody(folderId);
     const up = await driveApi(token, '/upload/drive/v3/files?uploadType=multipart&fields=id', {
       method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body,
     });
     const uj = await up.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
     if (!up.ok || !uj.id) return { ok: false, detail: `Drive probe upload failed: ${uj.error?.message ?? up.status}` };
-    await driveApi(token, `/drive/v3/files/${encodeURIComponent(uj.id)}`, { method: 'DELETE' }).catch(() => undefined);
-    return { ok: true, detail: 'Connected: the Drive folder answered a write and delete round trip with the sealed service-account key, and pg_dump is available.' };
+    // Read the probe back and compare it, then delete it and verify the
+    // delete: a test that never reads back or silently leaves the probe
+    // behind proves nothing about the destination.
+    let failure = '';
+    try {
+      const back = await driveApi(token, `/drive/v3/files/${encodeURIComponent(uj.id)}?alt=media`);
+      const content = await back.text().catch(() => '');
+      if (!back.ok || content !== 'backup-activation-probe') {
+        failure = `Drive probe did not read back as written (HTTP ${back.status}).`;
+      }
+    } catch (e) { failure = `Drive probe read-back failed: ${(e as Error).message}`; }
+    const del = await driveApi(token, `/drive/v3/files/${encodeURIComponent(uj.id)}`, { method: 'DELETE' })
+      .catch((e: Error) => ({ ok: false, status: 0, detail: e.message }));
+    if (!del.ok) {
+      return { ok: false, detail: `${failure ? `${failure} ` : ''}Drive probe delete failed (HTTP ${del.status}); the probe file was left in the folder.` };
+    }
+    if (failure) return { ok: false, detail: failure };
+    return { ok: true, detail: 'Connected: the Drive folder answered a write, read-back and delete round trip with the sealed service-account key, and pg_dump is available.' };
   } catch (e) { return { ok: false, detail: `Drive connection failed: ${(e as Error).message}` }; }
 }
 
@@ -518,7 +678,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
             .filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
           const newest = files[files.length - 1];
           if (!newest) return;
-          await fs.copyFile(join(this.localDir(), newest), tmp);
+          await copyFileAtomic(join(this.localDir(), newest), tmp);
         } else if (cfg.destination === 's3') {
           const client = this.s3(cfg, this.secretOf(cfg));
           try {
@@ -535,17 +695,14 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
             if (!newest) return;
             const got = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: newest }));
             if (!got.Body) return;
-            await new Promise<void>((resolve, reject) => {
-              const out = createWriteStream(tmp, { mode: 0o600 });
-              (got.Body as NodeJS.ReadableStream).pipe(out);
-              out.on('finish', resolve); out.on('error', reject);
-            });
+            await streamToFile(got.Body as Readable, tmp);
           } finally { client.destroy(); }
         } else {
           const token = await driveToken(cfg.access_key, this.secretOf(cfg));
           const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
           const listed = await driveApi(token,
             `/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=1000&orderBy=name desc`);
+          if (!listed.ok) throw new Error(`Drive listing failed (HTTP ${listed.status}).`);
           const lj = (await listed.json().catch(() => ({}))) as {
             files?: { id: string; name: string }[] };
           const newest = (lj.files ?? []).find((f) => f.name.endsWith('.dump'));
@@ -683,9 +840,8 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     const dir = this.provisionDir();
     await fs.mkdir(dir, { recursive: true, mode: 0o700 });
     const requestId = randomUUID();
-    const tmp = join(dir, `request-${requestId}.tmp`);
-    await fs.writeFile(tmp, JSON.stringify({ ...body, request_id: requestId }), { mode: 0o600 });
-    await fs.rename(tmp, join(dir, 'request.json'));
+    await writeFileAtomic(join(dir, 'request.json'),
+      JSON.stringify({ ...body, request_id: requestId }));
     const deadline = Date.now() + timeoutMs;
     for (;;) {
       const raw = await fs.readFile(join(dir, 'result.json'), 'utf8').catch(() => '');
@@ -713,10 +869,17 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     if (cfg.pitr_monthly_repo) repos['4'] = cfg.pitr_monthly_repo;
     return repos;
   }
-  /** Prepare/activate pgBackRest from the screen values, or turn WAL
-   * archiving off when the screen disabled it. The outcome is recorded. */
-  private async applyPitr(cfg: RuntimeJson): Promise<void> {
-    if (cfg.pitr_enabled) {
+  /**
+   * Prepare/activate pgBackRest from the screen values, or turn WAL
+   * archiving off when the screen disabled it and it was on (or recorded
+   * provisioned / disable-required) before. The outcome is recorded
+   * before this returns or throws, and a failed recording is itself an
+   * error: activation never proceeds on an unrecorded provision, and a
+   * failed disable is recorded as disable_required so the next save or
+   * the complete delete retries it instead of orphaning archiving.
+   */
+  private async applyPitr(cfg: RuntimeJson, wantEnabled: boolean, before: RuntimeJson): Promise<void> {
+    if (wantEnabled) {
       const result = await this.provisionRequest({
         action: 'provision', repos: this.pitrRepos(cfg),
         s3_access_key: cfg.pitr_s3_access_key,
@@ -724,19 +887,29 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         sftp_host_fingerprints: cfg.pitr_sftp_host_fingerprints ?? {},
         protected_paths: this.protectedPaths(),
       });
-      await this.touch('pitr_provisioned', { ...result, at: new Date().toISOString() }).catch(() => undefined);
+      await this.touch('pitr_provisioned', {
+        ...result, disable_required: result.ok === true ? false
+          : (result as { disable_required?: unknown }).disable_required === true,
+        at: new Date().toISOString(),
+      });
       if (result.ok !== true) {
         throw problems.validation([{ path: '/pitr_repo1', code: 'provision_failed',
           message: `Point-in-time backup was not prepared: ${String(result.detail ?? 'unknown error')}` }]);
       }
-    } else if (cfg.pitr_provisioned && ((cfg.pitr_provisioned as { provisioned?: unknown }).provisioned === true
-      || (cfg.pitr_provisioned as { disable_required?: unknown }).disable_required === true)) {
-      const result = await this.provisionRequest({ action: 'disable' });
-      await this.touch('pitr_provisioned', { ...result, at: new Date().toISOString() }).catch(() => undefined);
-      if (result.ok !== true) {
-        throw problems.validation([{ path: '/pitr_enabled', code: 'provision_failed',
-          message: `Point-in-time backup was not disabled: ${String(result.detail ?? 'unknown error')}` }]);
-      }
+      return;
+    }
+    const wasOn = before.pitr_enabled
+      || (before.pitr_provisioned as { provisioned?: unknown } | null)?.provisioned === true
+      || (before.pitr_provisioned as { disable_required?: unknown } | null)?.disable_required === true;
+    if (!wasOn) return;
+    const result = await this.provisionRequest({ action: 'disable' });
+    await this.touch('pitr_provisioned', {
+      ...result, provisioned: false, disable_required: result.ok !== true,
+      at: new Date().toISOString(),
+    });
+    if (result.ok !== true) {
+      throw problems.validation([{ path: '/pitr_enabled', code: 'provision_failed',
+        message: `Point-in-time backup was not disabled: ${String(result.detail ?? 'unknown error')}` }]);
     }
   }
   private lastPitrCheck = 0;
@@ -772,14 +945,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     await fs.mkdir(sshDir, { recursive: true, mode: 0o700 });
     await fs.chmod(home, 0o700).catch(() => undefined);
     await fs.chmod(sshDir, 0o700).catch(() => undefined);
-    const key = join(sshDir, 'id_ed25519');
-    const keyExists = await fs.stat(key).then(() => true).catch(() => false);
-    if (!keyExists) {
-      const gen = await run('ssh-keygen', ['-t', 'ed25519', '-N', '', '-f', key,
-        '-C', 'stored-files-backup'], {}, 60_000);
-      if (gen.code !== 0) throw new Error(`SSH key generation failed: ${(gen.err || gen.out).slice(-300)}`);
-    }
-    await fs.chmod(key, 0o600).catch(() => undefined);
+    const publicKey = await ensureSftpKeyPair(sshDir, 'id_ed25519', 'stored-files-backup');
     const scan = await run('ssh-keyscan', ['-T', '10', sftp.host], {}, 30_000);
     const lines = scan.out.split('\n').map((l) => l.trim()).filter(Boolean);
     if (scan.code !== 0 || !lines.length) {
@@ -799,10 +965,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     const knownHosts = join(sshDir, 'known_hosts');
     const kept = (await fs.readFile(knownHosts, 'utf8').catch(() => ''))
       .split('\n').filter((l) => l && !l.startsWith(`${sftp.host} `));
-    const tmpKnown = `${knownHosts}.${randomUUID()}.tmp`;
-    await fs.writeFile(tmpKnown, [...kept, ...verified].join('\n') + '\n', { mode: 0o600 });
-    await fs.rename(tmpKnown, knownHosts);
-    const publicKey = (await fs.readFile(`${key}.pub`, 'utf8')).trim();
+    await writeFileAtomic(knownHosts, [...kept, ...verified].join('\n') + '\n');
     return { ok: true, provisioned: true, repository: cfg.files_repository,
              public_key: publicKey,
              host_fingerprint: wanted };
@@ -1044,11 +1207,16 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     }
     // One atomic save: destination, field mapping/conflict policy and the
     // provisioning values are written by one database function in one
-    // transaction, so a failure anywhere saves nothing at all.
-    const saveAll = (pitrEnabled: boolean, filesEnabled: boolean, atVersion: number | null) =>
+    // transaction, so a failure anywhere saves nothing at all. The save is
+    // staged with every copy disabled, the server side is prepared and
+    // its outcome recorded, and only then is the requested activation
+    // saved: the configuration is never enabled before provisioning and
+    // its recording have both succeeded.
+    const before = await this.runtime();
+    const saveAll = (enabled: boolean, pitrEnabled: boolean, filesEnabled: boolean, atVersion: number | null) =>
       this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>(Prisma.sql`
       SELECT backup_activation_save_all(${JSON.stringify({
-        enabled: b.enabled, destination: b.destination, schedule_hour: b.schedule_hour,
+        enabled, destination: b.destination, schedule_hour: b.schedule_hour,
         retention_copies: b.retention_copies, endpoint: b.endpoint, bucket: b.bucket,
         region: b.region, access_key: b.access_key, secret_enc: enc ?? '',
         clear_secret: b.clear_secret ?? false,
@@ -1068,47 +1236,51 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         files_clear_s3_secret: b.files_clear_s3_secret ?? false,
         files_sftp_host_fingerprint: b.files_sftp_host_fingerprint,
       })}::jsonb, ${b.reason}::text, ${atVersion}::int) AS j`);
-    let pitrEnabled = b.pitr_enabled;
-    let filesEnabled = b.files_enabled;
-    const saved = await saveAll(pitrEnabled, filesEnabled, version);
-    let savedVersion = saved[0]!.j.version;
+    const staged = await saveAll(false, false, false, version);
+    const stagedVersion = staged[0]!.j.version;
     // Prepare/activate (or disable) pgBackRest and the stored-files SFTP
-    // identity from these screen values before answering. A copy that
-    // cannot be prepared is disabled on the server (WAL archiving off) and
-    // switched back off in the saved configuration, atomically; its values
-    // and sealed secrets stay for the next attempt. The save is then
-    // refused with the real detail, never silently half-on.
-    let failure: unknown;
+    // identity from these staged values. Any failure leaves every copy
+    // disabled in the saved configuration (its values and sealed secrets
+    // stay for the next attempt), turns WAL archiving back off when this
+    // save may have started it, and records that outcome - including
+    // disable_required when the disable itself failed - before the save
+    // is refused with the real detail, never silently half-on.
+    let pitrMayBeOn = false;
     try {
-      await this.applyPitr(await this.runtime());
-    } catch (e) {
-      pitrEnabled = false;
-      const disabled = await this.provisionRequest({ action: 'disable' })
-        .catch((disableError: Error) => ({ ok: false, detail: disableError.message }));
-      await this.touch('pitr_provisioned',
-        { ...disabled, provisioned: false, at: new Date().toISOString() }).catch(() => undefined);
-      const off = await saveAll(pitrEnabled, filesEnabled, savedVersion);
-      savedVersion = off[0]!.j.version;
-      failure = e;
-    }
-    try {
+      pitrMayBeOn = b.pitr_enabled;
+      await this.applyPitr(await this.runtime(), b.pitr_enabled, before);
       const cfg = await this.runtime();
-      if (cfg.files_enabled) {
+      if (b.files_enabled) {
         const prepared = await this.prepareFilesSftp(cfg);
-        if (prepared) {
-          await this.touch('files_provisioned',
-            { ...prepared, at: new Date().toISOString() }).catch(() => undefined);
-        }
+        await this.touch('files_provisioned', {
+          ...(prepared ?? { ok: true, provisioned: true, repository: cfg.files_repository }),
+          at: new Date().toISOString(),
+        });
+      } else if (before.files_enabled
+        || (before.files_provisioned as { provisioned?: unknown } | null)?.provisioned === true) {
+        await this.touch('files_provisioned',
+          { ok: true, provisioned: false, at: new Date().toISOString() });
+      }
+      if (b.enabled || b.pitr_enabled || b.files_enabled) {
+        await saveAll(b.enabled, b.pitr_enabled, b.files_enabled, stagedVersion);
       }
     } catch (e) {
-      filesEnabled = false;
-      const off = await saveAll(pitrEnabled, filesEnabled, savedVersion);
-      savedVersion = off[0]!.j.version;
-      failure ??= e;
+      if (pitrMayBeOn) {
+        const disabled = await this.provisionRequest({ action: 'disable' })
+          .catch((disableError: Error) => ({ ok: false, detail: disableError.message }));
+        await this.touch('pitr_provisioned', {
+          ...disabled, provisioned: false,
+          disable_required: disabled.ok !== true,
+          provision_detail: (e as Error).message,
+          at: new Date().toISOString(),
+        }).catch((recordError: Error) => {
+          throw problems.badRequest(`${(e as Error).message} Recording the `
+            + `point-in-time outcome also failed: ${recordError.message}`);
+        });
+      }
+      throw e;
     }
-    if (failure) throw failure;
-    const fresh = await this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>`SELECT backup_activation_json() AS j`
-      .catch(() => saved);
+    const fresh = await this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>`SELECT backup_activation_json() AS j`;
     return this.withDrillCapability(fresh[0]!.j);
   }
 
@@ -1179,13 +1351,15 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
           do {
             const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
             const listed = await driveApi(token, `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+            if (!listed.ok) throw new Error(`Drive retention listing failed (HTTP ${listed.status}).`);
             const lj = (await listed.json().catch(() => ({}))) as { files?: { id: string; name: string }[]; nextPageToken?: string };
             for (const f of lj.files ?? []) files.push(f);
             pageToken = lj.nextPageToken;
           } while (pageToken);
           const own = files.filter((f) => f.name.startsWith('backup-') && f.name.endsWith('.dump')).sort((a, b) => a.name.localeCompare(b.name));
           for (const old of own.slice(0, Math.max(0, own.length - cfg.retention_copies))) {
-            await driveApi(token, `/drive/v3/files/${encodeURIComponent(old.id)}`, { method: 'DELETE' }).catch(() => undefined);
+            const del = await driveApi(token, `/drive/v3/files/${encodeURIComponent(old.id)}`, { method: 'DELETE' });
+            if (!del.ok) throw new Error(`Drive retention delete of ${old.name} failed (HTTP ${del.status}).`);
           }
         } else if (cfg.destination === 's3') {
           const client = this.s3(cfg, this.secretOf(cfg));
@@ -1207,14 +1381,13 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
               token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
             } while (token);
             for (const old of backupKeysToPrune(keys, cfg.retention_copies)) {
-              await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: old })).catch(() => undefined);
+              await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: old }));
             }
           } finally { client.destroy(); }
         } else {
           await fs.mkdir(this.localDir(), { recursive: true, mode: 0o700 });
           location = join(this.localDir(), name);
-          await fs.copyFile(tmp, location);
-          await fs.chmod(location, 0o600);
+          await copyFileAtomic(tmp, location);
           const files = (await fs.readdir(this.localDir())).filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
           for (const old of files.slice(0, Math.max(0, files.length - cfg.retention_copies))) {
             await fs.rm(join(this.localDir(), old), { force: true });
@@ -1382,8 +1555,18 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       const pg = pgParts(this.config.databaseUrl);
       await fs.mkdir(this.localDir(), { recursive: true, mode: 0o700 });
       const safety = join(this.localDir(), `pre-live-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.dump`);
-      const dump = await run('pg_dump', [...pg.args, '-Fc', '-f', safety, pg.database], pg.env, FULL_COPY_TIMEOUT_MS);
-      if (dump.code !== 0) throw new Error(`Safety backup before the live restore failed, nothing was restored: ${dump.err.slice(-300)}`);
+      const safetyTmp = join(this.localDir(), `.pre-live-restore-${randomUUID()}.tmp`);
+      try {
+        const dump = await run('pg_dump', [...pg.args, '-Fc', '-f', safetyTmp, pg.database], pg.env, FULL_COPY_TIMEOUT_MS);
+        if (dump.code !== 0) throw new Error(`Safety backup before the live restore failed, nothing was restored: ${dump.err.slice(-300)}`);
+        await fs.chmod(safetyTmp, 0o600);
+        await fsyncFile(safetyTmp);
+        await fs.rename(safetyTmp, safety);
+        await fsyncDir(this.localDir());
+      } catch (e) {
+        await fs.rm(safetyTmp, { force: true }).catch(() => undefined);
+        throw e;
+      }
       const restored = await run('pg_restore', [...pg.args, '-d', pg.database, '--clean', '--if-exists', '--no-owner', '--no-privileges', tmp], pg.env, FULL_COPY_TIMEOUT_MS);
       if (restored.code !== 0) throw new Error(`Live pg_restore failed (safety dump kept at ${safety}): ${restored.err.slice(-500)}`);
       const result = { ok: true, live: true, at: new Date().toISOString(), safety_dump: safety, reason: b.reason,
@@ -1496,27 +1679,41 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     return { destination: cfg.destination, ...counts, reason: b.reason };
   }
 
-  /** Complete delete of the connector (config, sealed secret, proof, mirror).
+  /**
+   * Complete delete of the connector (config, sealed secret, proof, mirror).
    * The server side is purged first (WAL archiving off; pgBackRest config,
-   * secret file and SFTP keys removed; stored-files identity removed), so
-   * deleting the screen configuration never leaves archiving or key
-   * material running with no owner. */
+   * secret file and SFTP keys removed; stored-files identity removed), the
+   * purged outcome is recorded, and only then is the configuration deleted,
+   * so deleting never leaves archiving or key material running with no
+   * owner. The purge runs unconditionally - a lost provisioned record must
+   * not orphan archiving - and every step before the database delete is
+   * idempotent, so a failure anywhere leaves the configuration in place
+   * and the delete can simply be retried. A failed purge is recorded as
+   * disable_required and nothing is deleted.
+   */
   async deleteConnection(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(reasonSchema, raw ?? {});
-    const cfg = await this.runtime().catch(() => null);
-    if (cfg && (cfg.pitr_enabled || cfg.pitr_provisioned || cfg.files_provisioned)) {
-      // Purge, not just disable: WAL archiving off, then the pgBackRest
-      // configuration, its secret file (cipher and S3 keys), the SFTP
-      // private keys and known_hosts are removed by the root helper.
-      const result = await this.provisionRequest({ action: 'purge' });
-      if (result.ok !== true) {
-        throw problems.badRequest(`Point-in-time backup was not purged, so nothing was deleted: ${String(result.detail ?? 'unknown error')}`);
-      }
+    await this.runtime();
+    const result = await this.provisionRequest({ action: 'purge' })
+      .catch((e: Error) => ({ ok: false, detail: e.message }));
+    if (result.ok !== true) {
+      await this.touch('pitr_provisioned', {
+        ...result, provisioned: false, disable_required: true,
+        at: new Date().toISOString(),
+      }).catch(() => undefined);
+      throw problems.badRequest(`Point-in-time backup was not purged, so nothing was deleted: ${String(result.detail ?? 'unknown error')}`);
     }
+    await this.touch('pitr_provisioned', {
+      ...result, provisioned: false, disable_required: false,
+      at: new Date().toISOString(),
+    });
+    await this.touch('files_provisioned',
+      { ok: true, provisioned: false, at: new Date().toISOString() });
     // The stored-files SFTP identity (private key, known_hosts) lives under
     // the provisioning folder and is removed with the connection.
     await fs.rm(join(this.provisionDir(), 'files-home'), { recursive: true, force: true });
+    await fsyncDir(this.provisionDir()).catch(() => undefined);
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT backup_connection_delete(${b.reason}::text) AS j`);
     return rows[0]!.j;

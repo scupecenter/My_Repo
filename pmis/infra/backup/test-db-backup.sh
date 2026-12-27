@@ -117,6 +117,24 @@ ok "full backup recorded in job_runs"
   || die "the successful full backup did not write its System Log row (source backup, event backup_ok)"
 ok "full backup recorded in the System Log (the precondition of the data reset in Settings)"
 
+# Inherited environment is scrubbed: poisoned PG*/PGBACKREST_*/DB_* values
+# cannot redirect the backup, and with the generated record removed they
+# cannot stand in for it either.
+as_pg env PATH=/tmp/evil PGHOST=evil.example PGPASSWORD=evil \
+  PGBACKREST_CONFIG=/tmp/evil.conf DB_PORT=1 DB_NAME=evil \
+  LD_PRELOAD=/tmp/evil.so bash "$HERE/db-backup.sh" diff >"$WORK/poison.out" 2>&1 \
+  || { cat "$WORK/poison.out"; die "poisoned environment redirected db-backup.sh"; }
+ok "inherited environment cannot redirect db-backup.sh"
+mv "$ENVF" "$ENVF.away"
+if as_pg env PGBACKREST_CONFIG="$CFG" PGBACKREST_INCLUDE="$WORK/conf.d" \
+    DB_BACKUP_STANZA=evil DB_BACKUP_REPOS=1 DB_PORT="$TEST_PORT" DB_NAME=pmis \
+    bash "$HERE/db-backup.sh" full >"$WORK/inherited.out" 2>&1; then
+  mv "$ENVF.away" "$ENVF"
+  die "db-backup.sh accepted configuration from the inherited environment"
+fi
+mv "$ENVF.away" "$ENVF"
+ok "configuration is never read from the inherited environment"
+
 sqlt "INSERT INTO evidence SELECT 2, g FROM generate_series(1, 500) g; SELECT pg_switch_wal();" >/dev/null
 sleep 1
 TARGET=$(sqlt "SELECT now()::text")
