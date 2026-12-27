@@ -216,7 +216,7 @@ DECLARE
   v_limit integer := LEAST(GREATEST(coalesce(p_limit, 100), 1), 1000);
   v_offset integer := GREATEST(coalesce(p_offset, 0), 0);
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', false);
+  PERFORM public.calc_require_admin('admin.settings', true);
   RETURN jsonb_build_object(
     'items', coalesce((
       SELECT jsonb_agg(row_to_json(o)::jsonb ORDER BY o.destination, o.name)
