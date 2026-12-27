@@ -233,7 +233,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
 - **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
-- **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
+- **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)
 - **daily_plan_rows**: `daily_plan_row_needs` (plan_row_id), `document_slots` (daily_plan_row_id)

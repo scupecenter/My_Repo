@@ -44,8 +44,17 @@ export type SessionState =
   | { kind: 'locked'; deviceId: string; userId: string }
   | { kind: 'revoked'; reason: 'kill_switch' | 'device_limit' | 'admin' };
 
+/** Connect-screen restore intent: server connector states + language, passed only when
+ * the shell restores/deep-links the connect screen; the connect model gates landing there. */
+export interface ConnectRestore {
+  states: Record<string, { enabled?: unknown }>;
+  lang: 'ar' | 'en';
+}
+
 /** The first screen a session state lands on; the shell never routes around it. */
-export function homeScreenFor(state: SessionState, settings: ConnectMobileSettings): ShellScreen {
+export function homeScreenFor(
+  state: SessionState, settings: ConnectMobileSettings, connect?: ConnectRestore,
+): ShellScreen {
   if (!settings.enabled || settings.killSwitch || state.kind === 'revoked') return 'killed';
   switch (state.kind) {
     case 'signedOut':
@@ -56,7 +65,8 @@ export function homeScreenFor(state: SessionState, settings: ConnectMobileSettin
     case 'locked':
       return 'locked';
     case 'active':
-      return 'home';
+      return connect && connectScreenModel(settings, connect.states, connect.lang).available
+        ? 'connect' : 'home';
   }
 }
 

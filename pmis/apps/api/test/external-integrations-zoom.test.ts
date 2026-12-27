@@ -309,8 +309,7 @@ describe('zoom integration (99988)', () => {
     // The same decision enqueued twice (trigger replay / two paths) is one queue row.
     for (let i = 0; i < 2; i++) {
       await db.query(
-        `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-         VALUES ('decision_link', $1::jsonb, $2)`,
+        `SELECT zoom_queue_enqueue('decision_link', NULL, NULL, $1::jsonb, $2)`,
         [JSON.stringify({ decision: `Approved ${TAG}` }), `decision:test-${TAG}`]);
     }
     const rows = await db.query(
@@ -371,8 +370,7 @@ describe('zoom integration (99988)', () => {
     // claim limit cannot starve this row behind an unrelated backlog.
     await db.query(`DELETE FROM automation_event_outbox WHERE subject ? 'zoom_queue' AND status = 'pending'`);
     await db.query(
-      `INSERT INTO zoom_sync_queue (kind, payload, dedup_key)
-       VALUES ('create_meeting', $1::jsonb, $2)`,
+      `SELECT zoom_queue_enqueue('create_meeting', NULL, NULL, $1::jsonb, $2)`,
       [JSON.stringify({
         topic: `Retry ${TAG}`, agenda: '',
         starts_at: new Date(Date.now() + 7200_000).toISOString(),

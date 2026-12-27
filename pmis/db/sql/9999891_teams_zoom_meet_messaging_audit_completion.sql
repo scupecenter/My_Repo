@@ -92,8 +92,6 @@ ALTER TABLE public.zoom_attendance ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.zoom_attendance FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.zoom_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.zoom_events FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.zoom_sync_queue ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.zoom_sync_queue FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.zoom_decision_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.zoom_decision_links FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.zoom_oauth_tokens ENABLE ROW LEVEL SECURITY;
@@ -225,7 +223,6 @@ BEGIN
     DELETE FROM public.teams_meeting_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.teams_connection_tests; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
   ELSIF p_kind = 'zoom' THEN
-    DELETE FROM public.zoom_sync_queue; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.zoom_decision_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.zoom_attendance; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.zoom_artifacts; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
@@ -1233,7 +1230,6 @@ BEGIN
     DELETE FROM public.teams_meeting_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.teams_connection_tests; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
   ELSIF p_kind = 'zoom' THEN
-    DELETE FROM public.zoom_sync_queue; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.zoom_decision_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.zoom_attendance; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
     DELETE FROM public.zoom_artifacts; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
@@ -1291,8 +1287,8 @@ END $$;
 
 -- Zoom work queue on the ONE automation_event_outbox: existing
 -- zoom_sync_queue rows migrate with every field, triggers enqueue the
--- outbox, claim/mark keep their contract, and a direct legacy insert is
--- redirected. The legacy table stays empty (compatibility only).
+-- outbox, claim/mark keep their contract, and the legacy table is then
+-- dropped: no parallel queue remains.
 CREATE OR REPLACE FUNCTION public.zoom_queue_enqueue(
   p_kind text, p_meeting uuid, p_decision uuid, p_payload jsonb, p_dedup text)
 RETURNS uuid
@@ -1338,21 +1334,6 @@ BEGIN
       q.created_at, now(), q.processed_at
     FROM public.zoom_sync_queue q
     ON CONFLICT (dedupe_key) DO NOTHING;
-    DELETE FROM public.zoom_sync_queue;
-  END IF;
-END $$;
-CREATE OR REPLACE FUNCTION public.zoom_queue_redirect() RETURNS trigger
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  PERFORM public.zoom_queue_enqueue(NEW.kind, NEW.connect_meeting_id,
-    NEW.decision_id, NEW.payload, NEW.dedup_key);
-  RETURN NULL;
-END $$;
-DO $$ BEGIN
-  IF to_regclass('public.zoom_sync_queue') IS NOT NULL THEN
-    DROP TRIGGER IF EXISTS zz_zoom_queue_redirect ON public.zoom_sync_queue;
-    CREATE TRIGGER zz_zoom_queue_redirect BEFORE INSERT ON public.zoom_sync_queue
-      FOR EACH ROW EXECUTE FUNCTION public.zoom_queue_redirect();
   END IF;
 END $$;
 CREATE OR REPLACE FUNCTION public.zoom_queue_claim(p_limit integer) RETURNS jsonb
@@ -1680,3 +1661,8 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- The legacy Zoom queue table is gone: every row migrated to the one
+-- automation_event_outbox above and every enqueue path writes there.
+DROP TABLE IF EXISTS public.zoom_sync_queue;
+DROP FUNCTION IF EXISTS public.zoom_queue_redirect();
