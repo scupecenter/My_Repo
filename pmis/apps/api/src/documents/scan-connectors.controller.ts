@@ -8,6 +8,9 @@ import { ScanConnectorsService } from "./scan-connectors.service";
 export class ScanConnectorsController {
   constructor(private readonly svc: ScanConnectorsService) {}
 
+  @Post("save")
+  save(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.save(auth, body); }
+
   @Post("test")
   test(@Auth() auth: AuthContext, @Body() body: { key?: string }) {
     return this.svc.testConnection(auth, String(body?.key ?? "documents.scan_connectors"));
@@ -18,6 +21,15 @@ export class ScanConnectorsController {
 
   @Post("icap/scan")
   icap(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.icapScan(auth, body); }
+
+  @Post("deliveries")
+  deliveries(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.deliveries(auth, body ?? {}); }
+
+  @Post("deliveries/retry")
+  retry(@Auth() auth: AuthContext) { return this.svc.retryDeliveries(auth); }
+
+  @Post("deliveries/requeue")
+  requeue(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.requeue(auth, body); }
 
   @Post("wipe")
   wipe(@Auth() auth: AuthContext, @Body() body: { key?: string }) {

@@ -35,8 +35,9 @@ export function ocrWorkerOptions(): { langPath: string; cacheMethod: 'none'; gzi
 
 export type OcrWorker = { recognize: (bytes: Buffer) => Promise<string>; terminate: () => Promise<void> };
 
-async function ocrWorkerCreate(): Promise<OcrWorker> {
-  const worker = await createWorker(OCR_LANGS, undefined, ocrWorkerOptions());
+async function ocrWorkerCreate(languages: string[] = OCR_LANGS): Promise<OcrWorker> {
+  const langs = languages.filter((l) => OCR_LANGS.includes(l));
+  const worker = await createWorker(langs.length ? langs : OCR_LANGS, undefined, ocrWorkerOptions());
   return {
     recognize: async (bytes: Buffer): Promise<string> => {
       const { data } = await worker.recognize(bytes);
@@ -47,9 +48,9 @@ async function ocrWorkerCreate(): Promise<OcrWorker> {
 }
 
 /** The worker factory, replaceable in tests (a real worker loads the language data and is far too heavy for a suite). */
-let ocrWorkerFactoryImpl: () => Promise<OcrWorker> = ocrWorkerCreate;
-export const ocrWorkerFactory = (): Promise<OcrWorker> => ocrWorkerFactoryImpl();
-export function ocrWorkerFactorySet(f: () => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
+let ocrWorkerFactoryImpl: (languages?: string[]) => Promise<OcrWorker> = ocrWorkerCreate;
+export const ocrWorkerFactory = (languages?: string[]): Promise<OcrWorker> => ocrWorkerFactoryImpl(languages);
+export function ocrWorkerFactorySet(f: (languages?: string[]) => Promise<OcrWorker>): void { ocrWorkerFactoryImpl = f; }
 export function ocrWorkerFactoryReset(): void { ocrWorkerFactoryImpl = ocrWorkerCreate; }
 
 /**

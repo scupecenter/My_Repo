@@ -246,16 +246,16 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     required_config: ['clamd_host', 'clamd_port'], secret_fields: [],
     scopes: [{ name: 'files:scan', purpose: 'ClamAV scan + OCR; unscanned stays quarantined, never clean.' }],
     webhook_events: [], expiry_fields: [],
-    smoke_checks: ['settings_complete', 'clamd_ping', 'ocr_languages'],
+    smoke_checks: ['settings_complete', 'clamd_ping', 'ocr_languages', 'test_fingerprint'],
   }),
   T({
     key: 'virustotal_icap', provider: 'virustotal-icap', display_name: 'VirusTotal / ICAP', auth_type: 'api_key',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { virustotal_base_url: 'https://www.virustotal.com', daily_quota: 500 },
+    config_defaults: { virustotal_base_url: 'https://www.virustotal.com', daily_quota: 500, field_mapping: {}, conflict_policy: 'infected_wins', max_attempts: 5, page_size: 20 },
     required_config: ['virustotal_base_url'], secret_fields: ['api_key'],
     scopes: [{ name: 'files:lookup', purpose: 'VirusTotal hash lookup + ICAP scan beside ClamAV, quota enforced.' }],
     webhook_events: [], expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'quota_configured'],
+    smoke_checks: ['settings_complete', 'quota_configured', 'sealed_api_key', 'icap_options', 'test_fingerprint'],
   }),
 ];
 

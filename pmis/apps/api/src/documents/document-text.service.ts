@@ -13,6 +13,7 @@ import { DbCallService } from '../db/db-call.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
+import { scanGateVerdict } from './scan-connectors.rules';
 
 const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
 const TEXT_INDEX_BATCH = 20;
@@ -94,14 +95,23 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
    * batch. Runs at the tail of indexBatch, off the request path.
    */
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
-    const on = await this.asJob('document_text', (tx) => tx.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`);
-    if (!on[0]?.v) return { done: 0, failed: 0 };
+    // Packages 30: OCR is bound to Settings documents.scan_connectors
+    // (enabled + ocr_enabled + languages, Test fingerprint enforced); the
+    // legacy documents.ocr_enabled switch keeps working on its own.
+    const cfgRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ legacy: boolean; cfg: Record<string, unknown> | null }[]>`
+      SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS legacy,
+             (SELECT s.value FROM public.settings s WHERE s.key = 'documents.scan_connectors') AS cfg`);
+    const cfg = cfgRows[0]?.cfg ?? {};
+    const boundOn = cfg.ocr_enabled === true && scanGateVerdict(cfg).ok;
+    if (!boundOn && !cfgRows[0]?.legacy) return { done: 0, failed: 0 };
+    const languages = boundOn && Array.isArray(cfg.languages)
+      ? (cfg.languages as string[]).filter((l) => l === 'ara' || l === 'eng') : undefined;
     const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
     let worker: Awaited<ReturnType<typeof ocrWorkerFactory>>;
     try {
-      worker = await ocrWorkerFactory();
+      worker = await ocrWorkerFactory(languages);
     } catch (e) {
       // the language data cannot be loaded (the vendored eng and ara files under assets/ocr are missing or unreadable): not a crash, an
       // admin-visible System Log error, and the pending rows stay pending for the next pass

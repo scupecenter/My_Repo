@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, parseIcapResponse,
-  quotaVerdict, scanConfigFingerprint, virusTotalVerdict,
+  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, paginateScanLog,
+  parseIcapResponse, quotaVerdict, scanConfigFingerprint, scanGateVerdict,
+  validateIcapUrl, validateVirusTotalBase, virusTotalVerdict,
 } from "../src/documents/scan-connectors.rules";
 
 /** Packages 30/58 acceptance (pure layer; socket/HTTP doors run in CI). */
@@ -35,6 +36,41 @@ describe("scan connectors 30/58", () => {
     expect(ocrConfigVerdict({ enabled: true, languages: ["ara", "eng"] }).ok).toBe(true);
     expect(ocrConfigVerdict({ enabled: true, languages: [] }).ok).toBe(false);
     expect(ocrConfigVerdict({ enabled: false, languages: [] }).ok).toBe(true);
+  });
+  it("field mapping + conflict policy map provider stats locally", () => {
+    const mapped = virusTotalVerdict({ bad: 2, ok: 10 } as never, { malicious: "bad", harmless: "ok" });
+    expect(mapped.status).toBe("infected");
+    expect(mergeScanVerdicts(["clean", "pending_rescan"], "pending_wins")).toBe("pending_rescan");
+    expect(mergeScanVerdicts(["infected", "pending_rescan"], "pending_wins")).toBe("pending_rescan");
+    expect(mergeScanVerdicts(["infected", "clean"])).toBe("infected");
+  });
+  it("SSRF guards: VirusTotal base pinned, ICAP url validated", () => {
+    expect(validateVirusTotalBase("https://www.virustotal.com").ok).toBe(true);
+    expect(validateVirusTotalBase("https://evil.example").ok).toBe(false);
+    expect(validateVirusTotalBase("http://www.virustotal.com").ok).toBe(false);
+    expect(validateIcapUrl("icap://scan.local:1344/avscan").ok).toBe(true);
+    expect(validateIcapUrl("icap://169.254.169.254:1344/").ok).toBe(false);
+    expect(validateIcapUrl("https://scan.local/").ok).toBe(false);
+    expect(validateIcapUrl("icap://user:pass@scan.local:1344/").ok).toBe(false);
+  });
+  it("test fingerprint gate: enabled only after a passed test on exact config", () => {
+    const cfg = { enabled: true, daily_quota: 500, api_key_envelope: "v2:k1:abc", test_fingerprint: "", test_ok: false, quota_used: 9 };
+    const fp = scanConfigFingerprint(cfg);
+    expect(scanGateVerdict({ ...cfg, test_fingerprint: fp, test_ok: true }).ok).toBe(true);
+    expect(scanGateVerdict({ ...cfg, test_fingerprint: fp, test_ok: false }).ok).toBe(false);
+    expect(scanGateVerdict({ ...cfg, daily_quota: 501, test_fingerprint: fp, test_ok: true }).ok).toBe(false);
+    expect(scanGateVerdict({ ...cfg, api_key_envelope: "v2:k1:xyz", test_fingerprint: fp, test_ok: true }).ok).toBe(false);
+    expect(scanGateVerdict({ ...cfg, enabled: false, test_fingerprint: fp, test_ok: true }).ok).toBe(false);
+    // volatile quota/test fields never change the fingerprint
+    expect(scanConfigFingerprint({ ...cfg, quota_used: 99, test_ok: true })).toBe(fp);
+  });
+  it("scan log pagination is bounded with a cursor", () => {
+    const rows = Array.from({ length: 5 }, (_, i) => ({ id: String(i) }));
+    const page = paginateScanLog(rows, 2, null);
+    expect(page.items.map((r) => r.id)).toEqual(["0", "1"]);
+    expect(page.next_cursor).toBe("1");
+    expect(paginateScanLog(rows, 2, page.next_cursor).items.map((r) => r.id)).toEqual(["2", "3"]);
+    expect(paginateScanLog(rows, 999, null).items).toHaveLength(5);
   });
   it("config fingerprint is stable and secret-free", () => {
     const fp = scanConfigFingerprint({ enabled: true, host: "clamd.local" });

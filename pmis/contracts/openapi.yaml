@@ -19809,6 +19809,41 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /documents/scan-connectors/save:
+    post:
+      operationId: scanConnectorSave
+      summary: Save scan connector config; API key sealed in vault, enable requires passed Test fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Saved config without secrets } }
+  /documents/scan-connectors/deliveries:
+    post:
+      operationId: scanConnectorDeliveries
+      summary: Paginated scan delivery log (retry/DLQ state)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Page of deliveries with next_cursor } }
+  /documents/scan-connectors/deliveries/retry:
+    post:
+      operationId: scanConnectorDeliveriesRetry
+      summary: Retry due scan deliveries once (dead-letter through automation_event_outbox)
+      responses: { '200': { description: Retry outcome counts } }
+  /documents/scan-connectors/deliveries/requeue:
+    post:
+      operationId: scanConnectorDeliveriesRequeue
+      summary: Requeue a dead-letter scan delivery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Requeued delivery } }
   /documents/scan-connectors/test:
     post:
       operationId: scanConnectorTest

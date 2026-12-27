@@ -13,6 +13,9 @@ import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type ScanVerdict, type Scanner } from './clamav';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { parseEncKey } from '../common/totp';
+import { makeVault } from '../integrations/framework/secret-vault';
+import { icapScanBytes, mergeScanVerdicts, scanGateVerdict, validateVirusTotalBase, virusTotalVerdict, type ConflictPolicy, type ScanStatus } from './scan-connectors.rules';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**
@@ -537,7 +540,7 @@ const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
  * never clean; an infected verdict from either refuses the upload.
  */
 export class SettingsScanner implements Scanner {
-  constructor(private readonly db: DbService) {}
+  constructor(private readonly db: DbService, private readonly config?: AppConfig) {}
 
   private async settings(key: string): Promise<Record<string, unknown>> {
     const rows = await this.db.client.$queryRaw<{ value: Record<string, unknown> }[]>(
@@ -545,9 +548,19 @@ export class SettingsScanner implements Scanner {
     return rows[0]?.value ?? { enabled: false };
   }
 
+  /** Sealed VirusTotal key only; plaintext in Settings is never read. */
+  private apiKey(vt: Record<string, unknown>): string {
+    const envelope = typeof vt.api_key_envelope === 'string' ? vt.api_key_envelope : '';
+    if (!envelope || !this.config) return '';
+    try {
+      return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey))
+        .decrypt('documents.virustotal_icap', envelope);
+    } catch { return ''; }
+  }
+
   async ping(): Promise<boolean> {
     const s = await this.settings('documents.scan_connectors');
-    if (s.enabled !== true || s.clamav_enabled !== true) return false;
+    if (!scanGateVerdict(s).ok || s.clamav_enabled !== true) return false;
     return new ClamdScanner({
       host: String(s.clamd_host ?? '127.0.0.1'), port: Number(s.clamd_port ?? 3310),
       timeoutMs: Number(s.timeout_ms ?? 10000),
@@ -557,33 +570,53 @@ export class SettingsScanner implements Scanner {
   async scan(body: Buffer | Readable): Promise<ScanVerdict> {
     const s = await this.settings('documents.scan_connectors');
     const vt = await this.settings('documents.virustotal_icap');
-    const clamOn = s.enabled === true && s.clamav_enabled === true;
-    const vtOn = vt.enabled === true && typeof vt.api_key === 'string' && vt.api_key.length > 0;
-    if (!clamOn && !vtOn) throw new ScannerUnavailable('settings-scanner-off');
+    const clamOn = scanGateVerdict(s).ok && s.clamav_enabled === true;
+    const vtKey = this.apiKey(vt);
+    const vtOn = scanGateVerdict(vt).ok && vtKey.length > 0;
+    const icapOn = scanGateVerdict(vt).ok && typeof vt.icap_url === 'string' && vt.icap_url.length > 0;
+    if (!clamOn && !vtOn && !icapOn) throw new ScannerUnavailable('settings-scanner-off');
+    const verdicts: ScanStatus[] = [];
     if (clamOn) {
       const verdict = await new ClamdScanner({
         host: String(s.clamd_host ?? '127.0.0.1'), port: Number(s.clamd_port ?? 3310),
         timeoutMs: Number(s.timeout_ms ?? 10000),
       }).scan(body);
       if (verdict.infected) return verdict;
+      verdicts.push('clean');
     }
-    if (vtOn) {
+    if (vtOn || icapOn) {
       if (!Buffer.isBuffer(body)) throw new ScannerUnavailable('virustotal-pending');
-      const sha = sha256Hex(body);
+    }
+    if (vtOn && Buffer.isBuffer(body)) {
       const base = String(vt.virustotal_base_url ?? 'https://www.virustotal.com');
+      if (!validateVirusTotalBase(base).ok) throw new ScannerUnavailable('virustotal-pending');
+      const quota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
+        Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
+      if (!quota[0]?.r?.allowed) throw new ScannerUnavailable('virustotal-pending');
+      const sha = sha256Hex(body);
       const resolved = await resolveWebhookUrl(`${base}/api/v3/files/${sha}`);
       if ('error' in resolved) throw new ScannerUnavailable('virustotal-pending');
       const out = await requestPinnedHttpsBody(resolved.target, {
-        method: 'GET', headers: { 'x-apikey': String(vt.api_key), accept: 'application/json' },
+        method: 'GET', headers: { 'x-apikey': vtKey, accept: 'application/json' },
         timeoutMs: 30000, maxResponseBytes: 1048576,
       });
       if (out.status !== 200) throw new ScannerUnavailable('virustotal-pending');
       const parsed = JSON.parse(out.body.toString('utf8') || '{}') as {
-        data?: { attributes?: { last_analysis_stats?: { malicious?: number; suspicious?: number } } } };
-      const stats = parsed.data?.attributes?.last_analysis_stats ?? {};
-      if ((stats.malicious ?? 0) > 0) return { infected: true, signature: `virustotal:${stats.malicious} engines` };
-      if ((stats.suspicious ?? 0) > 0) throw new ScannerUnavailable('virustotal-pending');
+        data?: { attributes?: { last_analysis_stats?: Record<string, unknown> } } };
+      const mapping = (vt.field_mapping && typeof vt.field_mapping === 'object')
+        ? vt.field_mapping as Record<string, string> : {};
+      const verdict = virusTotalVerdict(parsed.data?.attributes?.last_analysis_stats ?? {}, mapping);
+      if (verdict.status === 'infected') return { infected: true, signature: verdict.signature ?? 'virustotal' };
+      verdicts.push(verdict.status);
     }
+    if (icapOn && Buffer.isBuffer(body)) {
+      // ICAP in the upload path: real bytes beside ClamAV, failure quarantines.
+      const verdict = await icapScanBytes(String(vt.icap_url), 'upload.bin', body);
+      if (verdict.status === 'infected') return { infected: true, signature: verdict.signature ?? 'icap' };
+      verdicts.push(verdict.status);
+    }
+    const policy = (vt.conflict_policy === 'pending_wins' ? 'pending_wins' : 'infected_wins') as ConflictPolicy;
+    if (mergeScanVerdicts(verdicts, policy) !== 'clean') throw new ScannerUnavailable('virustotal-pending');
     return { infected: false };
   }
 }
@@ -594,7 +627,7 @@ export class StorageService {
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
-    const scanner = scannerFor(config.scan) ?? new SettingsScanner(db);
+    const scanner = scannerFor(config.scan) ?? new SettingsScanner(db, config);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored unscanned (pending_rescan) and stay in download quarantine until a scanner rescans them');
     this.meta = new DbMetaStore(db);
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
