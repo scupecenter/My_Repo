@@ -8,6 +8,8 @@ The state of the Grid Power and Optical Fiber links is the state on main when th
 2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
 2026-12-11 (0.15.9905, migration 9794): the cross-project risk layer reads (derived, no constraint) `register_records` (Risks) × `sites` × `pmo_risk_responses` × `pmo_risk_exposure_snapshots` to build the portfolio roll-up, the per-site rows and the weekly exposure trend; see `docs/specs/pmo-05-cross-project-risk.md`.
 
+2026-12-27 (migration 9995692, #4267 packages 35/42): Connect calls read (derived, no constraint) `connect_calls` × `connect_call_deliveries` × `connect_call_egress` × `connect_calls_config` through the one `calls_report_json` definer door for the dedicated Report Center reports `calls_activity` and `turn_delivery`; aggregates only, never a room, token, secret or participant name. The native call surface (CallKit on iOS, ConnectionService on Android) keys the system call by a UUID derived from `connect_calls.id`; the wake payload is IDs only (`call_id`, `route_id`).
+
 2026-12-11 (0.15.9669, migration 9669): the dated allocation reads (derived, no constraint) `sites` × `capacity.plan` (the weekly hours per person and the skills in force) × `staff_competencies` (the competencies a person holds, best level) to match a skill to a person; a committed allocation writes `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status) and a saved simulation writes `pmo_allocation_simulations` × `pmo_allocation_simulation_items`; a simulation itself reads only and never writes. See `docs/specs/pmo-04-allocation.md`.
 
 ## 1. Two kinds of link
@@ -233,6 +235,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
 - **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
+- **connect_calls**: `connect_call_deliveries` (call_id), `connect_call_egress` (call_id), `connect_call_webhook_events` (call_id)
 - **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)

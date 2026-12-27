@@ -56174,7 +56174,7 @@ export interface components {
                 /** @enum {string} */
                 definition_kind?: "ready";
                 /** @enum {string} */
-                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
+                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack" | "calls";
                 definition_version?: number;
             }[];
         };
@@ -56192,7 +56192,7 @@ export interface components {
             key: string;
             register: string;
             /** @enum {string} */
-            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment";
+            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment" | "connect";
             title_en: string;
             title_ar: string;
             /** @enum {string} */
@@ -56206,7 +56206,7 @@ export interface components {
             key: string;
             register: string;
             /** @enum {string} */
-            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment";
+            group: "projects" | "procurement" | "quality" | "risk" | "warehouse" | "finance" | "equipment" | "connect";
             title_en: string;
             title_ar?: string;
             /**

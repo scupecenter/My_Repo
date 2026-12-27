@@ -75956,7 +75956,7 @@ components:
               group_by: {type: string, enum: [state, region, record_type, site_code]}
               default_view: {type: string, enum: [table, grouped, chart, cards]}
               definition_kind: {type: string, enum: [ready]}
-              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack]}
+              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack, calls]}
               definition_version: {type: integer, minimum: 1}
     ReportAskPresence:
       type: object
@@ -75974,7 +75974,7 @@ components:
       properties:
         key: {type: string}
         register: {type: string}
-        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment]}
+        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment, connect]}
         title_en: {type: string}
         title_ar: {type: string}
         group_by: {type: string, enum: [state, region, record_type, site_code]}
@@ -75987,7 +75987,7 @@ components:
       properties:
         key: {type: string, pattern: '^[a-z][a-z0-9_]{1,59}$'}
         register: {type: string, maxLength: 60}
-        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment]}
+        group: {type: string, enum: [projects, procurement, quality, risk, warehouse, finance, equipment, connect]}
         title_en: {type: string, maxLength: 120}
         title_ar: {type: string, maxLength: 120}
         group_by: {type: string, enum: [state, region, record_type, site_code], default: state}

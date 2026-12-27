@@ -47,7 +47,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo as evidence for a site snag fix.</string>
+	<string>Take a photo as evidence for a site snag fix, and show video in Connect calls.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Speak in Connect voice and video calls.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Record the location of a site photo for the geofence check.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
@@ -57,6 +59,8 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>voip</string>
+		<string>audio</string>
 	</array>
 </dict>
 </plist>

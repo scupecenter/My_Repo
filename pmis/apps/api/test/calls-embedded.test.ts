@@ -2,6 +2,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { CALL_ACTIVATION_TEST_TTL_MS, CALL_TEST_MAX_ATTEMPTS, CallsService, callsActivationError, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential, verifyLiveKitWebhook } from '../src/calls/calls.service';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
+import { REPORTS, reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
 
@@ -230,5 +231,18 @@ describe('LiveKit webhook + screen share (9995691)', () => {
     expect(off.video.canPublishSources).toEqual(['camera', 'microphone']);
     const on = payloadOf(mintCallToken('k', 's', 'call_abc', 'u1', 'A', 900, true));
     expect(on.video.canPublishSources).toContain('screen_share');
+  });
+});
+
+describe('Report Center calls surface (9995692, packages 35/42 point 9)', () => {
+  it('offers the two dedicated Connect reports through the calls source', () => {
+    const calls = reportByKey('calls_activity');
+    const turn = reportByKey('turn_delivery');
+    expect(calls).toMatchObject({ source: 'calls', group: 'connect' });
+    expect(turn).toMatchObject({ source: 'calls', group: 'connect' });
+    expect(sourceKindOf(calls!)).toBe('calls');
+    expect(REPORTS.filter((r) => r.source === 'calls')).toHaveLength(2);
+    expect(calls!.title_ar).not.toBe('');
+    expect(turn!.title_ar).not.toBe('');
   });
 });

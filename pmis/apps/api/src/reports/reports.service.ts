@@ -22,7 +22,7 @@ const PAGE = 200;
 const catalogueBody = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
   register: z.string().trim().min(1).max(60),
-  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment']),
+  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment', 'connect']),
   title_en: z.string().trim().min(1).max(120),
   title_ar: z.string().trim().max(120).default(''),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).default('state'),
@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'calls') base = await this.callsRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -615,6 +616,50 @@ export class ReportsService {
         AND (${p.to ?? null}::date IS NULL OR s.updated_at::date <= ${p.to ?? null}::date)
       ORDER BY s.region_id, s.site_code LIMIT ${MAX_ROWS + 1}`);
     return this.finish(def, p, by, columns, rows.slice(0, MAX_ROWS), rows.length > MAX_ROWS);
+  }
+
+  /**
+   * Connect calls (packages 35/42, point 9): the dedicated Report Center
+   * surface for LiveKit calls and TURN/coturn invitation delivery. Reads
+   * the one calls_report_json definer door (9995692) -- the ledger and
+   * delivery log stay definer-only, and the rows carry aggregates only
+   * (never a room, token, secret, TURN credential or participant name).
+   * Gated like the other source reports: dashboard view in authorizeRun.
+   */
+  private async callsRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const kind = def.key === 'turn_delivery' ? 'turn' : 'calls';
+    const rows = await this.door.queryRows<{ r: { rows?: Item[]; truncated?: boolean; config?: Item } }[]>(
+      Prisma.sql`SELECT calls_report_json(${kind}::text, ${p.from ?? null}::date, ${p.to ?? null}::date, ${MAX_ROWS}::int) AS r`);
+    const payload = rows[0]?.r ?? {};
+    const data = (payload.rows ?? []).slice(0, MAX_ROWS);
+    const columns: Col[] = kind === 'turn'
+      ? [
+        { code: 'state', label_en: 'Delivery state', label_ar: 'حالة التسليم', kind: 'text' },
+        { code: 'channel', label_en: 'Channel', label_ar: 'القناة', kind: 'text' },
+        { code: 'deliveries', label_en: 'Deliveries', label_ar: 'عمليات التسليم', kind: 'number' },
+        { code: 'attempts', label_en: 'Attempts', label_ar: 'المحاولات', kind: 'number' },
+        { code: 'dead_letter', label_en: 'Dead letter', label_ar: 'الرسائل الميتة', kind: 'number' },
+      ]
+      : [
+        { code: 'call_id', label_en: 'Call', label_ar: 'المكالمة', kind: 'text' },
+        { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+        { code: 'surface', label_en: 'Surface', label_ar: 'السطح', kind: 'text' },
+        { code: 'started_at', label_en: 'Started', label_ar: 'بدأت', kind: 'date' },
+        { code: 'duration_seconds', label_en: 'Duration (seconds)', label_ar: 'المدة (ثوانٍ)', kind: 'number' },
+        { code: 'invitations', label_en: 'Invitations', label_ar: 'الدعوات', kind: 'number' },
+        { code: 'delivered', label_en: 'Delivered', label_ar: 'تم تسليمها', kind: 'number' },
+        { code: 'recordings', label_en: 'Recordings', label_ar: 'التسجيلات', kind: 'number' },
+      ];
+    const out = this.finish(def, p, by, columns, data, payload.truncated === true);
+    if (kind === 'turn' && payload.config) {
+      const cfg = payload.config;
+      out.warnings = [
+        `LiveKit configured: ${cfg.livekit_configured === true ? 'yes' : 'no'}; `
+        + `TURN configured: ${cfg.turn_configured === true ? 'yes' : 'no'}; `
+        + `last connection test: ${cfg.last_test_ok === true ? 'passed' : cfg.last_test_ok === false ? 'failed' : 'not run'}.`,
+      ];
+    }
+    return out;
   }
 
   /**

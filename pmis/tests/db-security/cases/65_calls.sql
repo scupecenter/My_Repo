@@ -173,3 +173,25 @@ SELECT count(*) FROM connect_call_egress WHERE call_id = '{{CALL_ALICE}}';
 -- @expect error P0001
 SELECT call_egress_authorize('{{CALL_ALICE}}');
 -- @end
+
+-- @case CA-20
+-- @title Carol reads the calls Report Center door (aggregates only)
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect output true
+SELECT (calls_report_json('calls') -> 'rows') IS NOT NULL
+   AND NOT (calls_report_json('calls')::text LIKE '%room%')
+   AND NOT (calls_report_json('calls')::text LIKE '%secret%');
+-- @end
+
+-- @case CA-21
+-- @title Carol reads the TURN Report Center door without credentials
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect output true
+SELECT (calls_report_json('turn') -> 'config' -> 'turn_configured') IS NOT NULL
+   AND NOT (calls_report_json('turn')::text LIKE '%turn_secret%')
+   AND NOT (calls_report_json('turn')::text LIKE '%credential%');
+-- @end
