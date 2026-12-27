@@ -106,7 +106,7 @@ describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
 
   it('6 generic mirror migration: identical mirror, FORCE RLS, definer doors, conflict policy, reset', () => {
     expect(mig).toBe(mirror);
-    expect(mig).toContain('CREATE TABLE public.erp_entity_records');
+    expect(mig).toContain('CREATE TABLE IF NOT EXISTS public.erp_entity_records');
     expect(mig).toContain('PRIMARY KEY (entity, external_id)');
     expect(mig).toContain('FORCE ROW LEVEL SECURITY');
     expect(mig).toContain('erp_entity_mirror_apply');

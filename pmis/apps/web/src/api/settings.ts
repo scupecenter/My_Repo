@@ -1090,7 +1090,7 @@ export const useErpSyncRun = () => {
     onSettled: () => refresh(qc, 'erp-sync-status'),
   });
 };
-export type ErpDeadLetter = { event_id: string; entity: string; status: string; resends: number; note: string | null };
+type ErpDeadLetter = { event_id: string; entity: string; status: string; resends: number; note: string | null };
 export const useErpDeadLetters = () => useQuery({ queryKey: ['erp-dead-letters'], retry: false, queryFn: () => api.get<{ dead_letters: ErpDeadLetter[]; count: number }>('/integrations/erp/deliveries') });
 export const useErpResendDeadLetter = () => {
   const qc = useQueryClient();

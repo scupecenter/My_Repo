@@ -438,7 +438,7 @@ function segmentRows(body: string, cfg: ErpEntityConfig): RawRow[] {
 /** One EDI body (any configured format) to mirror records, through the same custom mapping. */
 export function parseErpEdi(entity: ErpEntity, body: string, cfg: ErpEntityConfig): ErpEntityRecord[] {
   if (typeof body !== "string" || body.length > 8 * 1024 * 1024) return [];
-  let rows: RawRow[] = [];
+  let rows: RawRow[];
   if (cfg.format === "json") {
     try { rows = rowsFromPayload(JSON.parse(body) as unknown, cfg); } catch { return []; }
   } else if (cfg.format === "csv") {
