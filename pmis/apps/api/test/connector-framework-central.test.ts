@@ -10,7 +10,7 @@ import {
   configFingerprint, evaluateTestGate, stripVolatileConfig,
 } from '../src/integrations/framework/fingerprint';
 import {
-  deliveryDecision, deliveryLogEntry, dispatchEventCode, outboxEvent, retryDelayMinutes,
+  deliveryDecision, deliveryLogEntry, dispatchEventCode, outboxEvent, redactDeliverySubject, retryDelayMinutes,
 } from '../src/integrations/framework/delivery';
 import {
   applyInboundRows, collectInboundPages, mapInboundRow,
@@ -280,5 +280,38 @@ describe('central inbound engine: field map, FK, conflict, pagination (point 6)'
       'connector-acceptance.mjs'), 'utf8');
     expect(acceptance).not.toContain('process.env');
     expect(acceptance).toContain('--key-stdin');
+  });
+});
+
+describe('package 1 completion (inbound local entity, redaction, surfaces, isolation)', () => {
+  it('redacts delivery subject secrets recursively, keeps safe fields', () => {
+    const out = redactDeliverySubject({ id: '1', api_key: 'k', nested: { token: 't', name: 'n' },
+      list: [{ password: 'p' }], auth: 'Bearer abc' }) as Record<string, any>;
+    expect(out.id).toBe('1');
+    expect(out.api_key).toBe('[redacted]');
+    expect(out.nested).toEqual({ token: '[redacted]', name: 'n' });
+    expect(out.list[0].password).toBe('[redacted]');
+    expect(JSON.stringify(out)).not.toContain('Bearer abc');
+    expect(outboxEvent('k', 'evt', { secret: 's' }, 'd').subject.secret).toBe('[redacted]');
+  });
+  it('inbound updates the actual local entity in the DB door, rejects unlinked', () => {
+    expect(migration).toContain('UPDATE public.register_records');
+    expect(migration).toContain('UPDATE public.sites');
+    expect(migration).toContain('local_updated');
+    expect(migration).toContain('intfw_redact_secrets');
+    expect(service).toContain('redactDeliverySubject(b.subject)');
+  });
+  it('mobile/report/relations surfaces are wired, isolation positive/negative', () => {
+    const mobile = readFileSync(join(root, 'apps', 'connectmobile', 'src', 'connector-framework.ts'), 'utf8');
+    expect(mobile).toContain('mobile-summary');
+    expect(readFileSync(join(root, 'apps', 'connectmobile', 'src', 'index.ts'), 'utf8')).toContain('connector-framework');
+    expect(readFileSync(join(__dirname, '..', 'src', 'reports', 'report-catalogue.ts'), 'utf8')).toContain("source: 'connector_framework'");
+    expect(readFileSync(join(root, 'docs', 'reference', 'relations-map.md'), 'utf8')).toContain('connector_framework_central');
+    expect(readFileSync(join(root, 'contracts', 'openapi.yaml'), 'utf8')).toContain('/settings/integrations/connections/mobile-summary');
+    // Positive: admin door checks; negative: FORCE RLS definer-only + revoked app grants.
+    expect(migration).toContain("calc_require_admin('admin.settings', true)");
+    expect(migration).toContain('CREATE POLICY intfw_definer');
+    expect(migration).toContain('REVOKE ALL ON TABLE public.%I FROM pmis_app');
+    expect(migration).toContain('FORCE ROW LEVEL SECURITY');
   });
 });

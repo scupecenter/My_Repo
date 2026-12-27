@@ -21,7 +21,7 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, pinnedHostError } from './catalog';
 import { configFingerprint, evaluateTestGate } from './fingerprint';
-import { outboxEvent, retryPolicyOf } from './delivery';
+import { outboxEvent, redactDeliverySubject, retryPolicyOf } from './delivery';
 import { applyInboundRows, inboundGetPath, type InboundConflictPolicy } from './inbound';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 
@@ -323,7 +323,7 @@ export class IntegrationFrameworkService {
     }
     const c = await this.connectionFor(key);
     const policy = retryPolicyOf((c.config as Json | null) ?? {});
-    const event = outboxEvent(key, b.event, { ...b.subject, retry_policy: policy }, b.dedupe_key);
+    const event = outboxEvent(key, b.event, { ...(redactDeliverySubject(b.subject) as Record<string, unknown>), retry_policy: policy }, b.dedupe_key);
     const queued = await this.door(Prisma.sql`SELECT intfw_delivery_enqueue(${key}::text,
       ${b.event}::text, ${JSON.stringify(event.subject)}::jsonb,
       ${b.dedupe_key}::text, ${b.reason}::text) AS j`);

@@ -53,6 +53,33 @@ BEGIN
   RETURN p_value;
 END $$;
 
+-- Secret redaction (delivery subject + inbound mapped): recursive, key-name
+-- based; values under secret/token/password/credential/authorization/
+-- cookie/private-key/api-key/pin keys never reach outbox/log/surfaces.
+CREATE OR REPLACE FUNCTION public.intfw_redact_secrets(p_value jsonb) RETURNS jsonb
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE k text; v jsonb; out jsonb;
+BEGIN
+  IF jsonb_typeof(p_value) = 'object' THEN
+    out := '{}'::jsonb;
+    FOR k, v IN SELECT key, value FROM jsonb_each(p_value) LOOP
+      IF k ~* '(secret|token|password|passwd|credential|authorization|cookie|private[_-]?key|api[_-]?key|access[_-]?key|bearer)' OR k ~* '(^|_)pin$' THEN
+        out := out || jsonb_build_object(k, '[redacted]'::text);
+      ELSE
+        out := out || jsonb_build_object(k, public.intfw_redact_secrets(v));
+      END IF;
+    END LOOP;
+    RETURN out;
+  ELSIF jsonb_typeof(p_value) = 'array' THEN
+    SELECT coalesce(jsonb_agg(public.intfw_redact_secrets(elem) ORDER BY ord), '[]'::jsonb)
+      INTO out FROM jsonb_array_elements(p_value) WITH ORDINALITY AS t(elem, ord);
+    RETURN out;
+  ELSIF jsonb_typeof(p_value) = 'string' AND (p_value #>> '{}') ~ '^(Bearer |ghp_|github_pat_|sk-|xox[bap]-)' THEN
+    RETURN to_jsonb('[redacted]'::text);
+  END IF;
+  RETURN p_value;
+END $$;
+
 -- Canonical JSON matching the API fingerprint.ts canonicalJson: object keys
 -- sorted bytewise at every depth, no insignificant whitespace.
 CREATE OR REPLACE FUNCTION public.intfw_canonical_json(p_value jsonb) RETURNS text
@@ -527,7 +554,7 @@ BEGIN
   IF char_length(v_event) < 2 THEN v_event := 'connector_event'; END IF;
   v_policy := COALESCE(p_subject -> 'retry_policy', cur.config -> 'retry',
     '{"max_attempts":5,"backoff_minutes":[1,5,15,60]}'::jsonb);
-  v_subject := COALESCE(p_subject, '{}'::jsonb) || jsonb_build_object(
+  v_subject := public.intfw_redact_secrets(COALESCE(p_subject, '{}'::jsonb)) || jsonb_build_object(
     'connection_key', p_key, 'original_event', p_event, 'retry_policy', v_policy);
   INSERT INTO public.automation_event_outbox
     (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
@@ -681,7 +708,8 @@ CREATE OR REPLACE FUNCTION public.intfw_inbound_apply(p_key text, p_rows jsonb,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.intfw_connections%ROWTYPE; r jsonb;
   v_applied int := 0; v_conflict int := 0; v_skipped int := 0; v_rejected int := 0;
-  v_inserted int := 0; v_status text;
+  v_inserted int := 0; v_status text; v_local int := 0; v_local_updated int := 0;
+  v_mapped jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -699,10 +727,34 @@ BEGIN
   FOR r IN SELECT value FROM jsonb_array_elements(COALESCE(p_rows, '[]'::jsonb)) LOOP
     v_status := COALESCE(r->>'status', 'rejected');
     IF v_status = 'applied' THEN
+      -- Actual local entity update (not only a link row): entity_type is a
+      -- register key and local_id its register_records id/entity_id, or
+      -- entity_type='site' with local_id=sites.id (name/overall_status
+      -- whitelist). No matching local row = rejected, never a fake apply.
+      v_mapped := public.intfw_redact_secrets(COALESCE(r->'mapped', '{}'::jsonb));
+      v_local := 0;
+      IF COALESCE(r->>'local_id', '') <> '' AND (r->>'entity_type') = 'site' THEN
+        UPDATE public.sites SET
+          name = COALESCE(NULLIF(v_mapped->>'name', ''), name),
+          overall_status = COALESCE(NULLIF(v_mapped->>'overall_status', ''), overall_status)
+        WHERE id::text = r->>'local_id';
+        GET DIAGNOSTICS v_local = ROW_COUNT;
+      ELSIF COALESCE(r->>'local_id', '') <> '' THEN
+        UPDATE public.register_records
+        SET data = COALESCE(data, '{}'::jsonb) || v_mapped
+        WHERE register_key = r->>'entity_type' AND is_current AND state <> 'voided'
+          AND (id::text = r->>'local_id' OR entity_id::text = r->>'local_id');
+        GET DIAGNOSTICS v_local = ROW_COUNT;
+      END IF;
+      IF v_local = 0 THEN
+        v_rejected := v_rejected + 1;
+        CONTINUE;
+      END IF;
+      v_local_updated := v_local_updated + v_local;
       INSERT INTO public.intfw_inbound_links
         (connection_id, entity_type, external_id, local_id, external_version, mapped)
       VALUES (cur.id, r->>'entity_type', r->>'external_id', r->>'local_id',
-              r->>'external_version', COALESCE(r->'mapped', '{}'::jsonb))
+              r->>'external_version', v_mapped)
       ON CONFLICT (connection_id, entity_type, external_id) DO UPDATE SET
         local_id = COALESCE(EXCLUDED.local_id, public.intfw_inbound_links.local_id),
         external_version = EXCLUDED.external_version,
@@ -712,7 +764,7 @@ BEGIN
       VALUES ('connector', 'connector_inbound_applied',
         jsonb_build_object('connection_key', p_key, 'entity_type', r->>'entity_type',
           'external_id', r->>'external_id', 'local_id', r->>'local_id',
-          'external_version', r->>'external_version', 'mapped', COALESCE(r->'mapped', '{}'::jsonb)),
+          'external_version', r->>'external_version', 'mapped', v_mapped, 'local_updated', v_local),
         'connector:' || p_key,
         'connector-inbound:' || p_key || ':' || (r->>'entity_type') || ':' || (r->>'external_id')
           || ':' || COALESCE(r->>'external_version', ''),
@@ -733,7 +785,8 @@ BEGIN
     jsonb_build_object('applied', v_applied, 'conflict', v_conflict,
       'skipped', v_skipped, 'rejected', v_rejected), btrim(p_reason));
   RETURN jsonb_build_object('key', p_key, 'applied', v_applied, 'conflict', v_conflict,
-    'skipped', v_skipped, 'rejected', v_rejected, 'table', 'automation_event_outbox');
+    'skipped', v_skipped, 'rejected', v_rejected, 'local_updated', v_local_updated,
+    'table', 'automation_event_outbox');
 END $$;
 
 -- FK resolution read for the inbound engine: external id -> local id.
@@ -772,7 +825,7 @@ BEGIN
       'intfw_test_record_auto(text,text,text)',
       'intfw_enable_with_ext(text,text)',
       'intfw_inbound_apply(text,jsonb,text)',
-      'intfw_inbound_links_json(text)'] LOOP
+      'intfw_inbound_links_json(text)', 'intfw_redact_secrets(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -788,6 +841,25 @@ ALTER TABLE public.intfw_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.intfw_events FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.ext_integration_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ext_integration_settings FORCE ROW LEVEL SECURITY;
+-- Isolation positive/negative: FORCE RLS with definer-only policies and no
+-- direct app grant; admin.settings is checked inside every door
+-- (calc_require_admin). Positive: admin via door. Negative: non-admin /
+-- direct app-role table access sees and writes nothing.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['intfw_connections','intfw_events','intfw_inbound_links','ext_integration_settings'] LOOP
+    EXECUTE format('DROP POLICY IF EXISTS intfw_definer ON public.%I', t);
+    EXECUTE format('CREATE POLICY intfw_definer ON public.%I FOR ALL TO pmis_definer USING (true) WITH CHECK (true)', t);
+    EXECUTE format('REVOKE ALL ON TABLE public.%I FROM PUBLIC', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON TABLE public.%I FROM pmis_app', t);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON TABLE public.%I FROM sham_app', t);
+    END IF;
+  END LOOP;
+END $$;
 
 -- ------------------------------------------------ settings registry: OFF
 INSERT INTO public.settings_registry
