@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 /**
  * Packages 8 / 23 / 60 push delivery rules, shared by Web Push (VAPID),
- * FCM/APNs (merged base #4066) and Expo/OneSignal: endpoint SSRF refusal,
+ * FCM/APNs (connect_mobile_push) and Expo/OneSignal: endpoint SSRF refusal,
  * delivery-outcome classification for the delivery log and dead-letter
  * queue, token pruning, and the test-before-activate fingerprint gate.
  * Pure functions; secrets never appear in any return value.
@@ -113,4 +113,9 @@ export function pushDeletePlan(provider: string): string[] {
     `delete ${provider} device subscriptions and links`,
     'keep historical delivery log read-only',
   ];
+}
+
+/** Canonical Expo/OneSignal fingerprint shared with push_provider_fingerprint (999987); no secret inside. */
+export function pushProviderFingerprint(provider: string, appId: string, secretSealed: boolean): string {
+  return createHash('sha256').update([provider, appId, secretSealed ? '1' : '0'].join('|')).digest('hex');
 }

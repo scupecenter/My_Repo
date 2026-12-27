@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PushService } from './push.service';
@@ -38,5 +38,38 @@ export class PushController {
   @Put('admin/web-push/transport')
   saveTransport(@Body() body: unknown) {
     return this.push.saveTransport(body);
+  }
+
+  @Post('me/push/device')
+  @HttpCode(200)
+  registerDevice(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.registerDevice(auth, body);
+  }
+
+  @Post('me/push/device/unregister')
+  @HttpCode(200)
+  unregisterDevice(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.unregisterDevice(auth, body);
+  }
+
+  @Get('admin/push-providers')
+  providerConfig(@Auth() auth: AuthContext) {
+    return this.push.providerConfig(auth);
+  }
+
+  @Put('admin/push-providers')
+  saveProvider(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.saveProvider(auth, body);
+  }
+
+  @Post('admin/push-providers/test')
+  @HttpCode(200)
+  testProvider(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.testProvider(auth, body);
+  }
+
+  @Delete('admin/push-providers')
+  deleteProvider(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.deleteProvider(auth, body);
   }
 }
