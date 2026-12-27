@@ -346,7 +346,7 @@ export function chatRequest(p: AiProviderAdapterCfg, model: string, apiKey: stri
     headers: {
       "content-type": "application/json",
       ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-      ...(style === "openrouter" ? { "x-title": "Sham EPM" } : {}),
+      ...(style === "openrouter" ? { "x-title": "Telecom ALM" } : {}),
     },
     body,
   };
@@ -532,7 +532,7 @@ export function discoveryRequest(p: AiProviderAdapterCfg, apiKey: string | null,
   }
   return { style, method: "GET", stream: false, body: "",
     url: cursor ? sameOriginNextLink(cursor, new URL(base).origin) : `${base}/models`,
-    headers: { ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}), ...(style === "openrouter" ? { "x-title": "Sham EPM" } : {}) } };
+    headers: { ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}), ...(style === "openrouter" ? { "x-title": "Telecom ALM" } : {}) } };
 }
 
 /** A provider-supplied next link is followed only on the configured origin: a reply can
