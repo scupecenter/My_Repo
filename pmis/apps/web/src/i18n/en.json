@@ -20374,5 +20374,9 @@
   "updremote.saved": "Saved",
   "updremote.wipe_feed": "Delete feed config",
   "updremote.wipe_catalog": "Delete catalog config",
-  "updremote.wiped": "Deleted, back to OFF"
+  "updremote.wiped": "Deleted, back to OFF",
+  "updremote.support_open": "Open the support centre",
+  "updremote.check": "Check for update",
+  "updremote.apply": "Download and apply update",
+  "updremote.test_required": "Run Test on this exact config first: enabling requires its Test fingerprint."
 }

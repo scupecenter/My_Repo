@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, verify } from "node:crypto";
+import { createHash, createPublicKey, timingSafeEqual, verify } from "node:crypto";
 
 /**
  * Packages 34/41 marketplace side (carrier #3345): Updater + Support centre
@@ -12,18 +12,37 @@ const semver = (v: string): number[] | null => {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 };
 
-export interface UpdateFeed { version: string; url: string; sha256: string; released_at: string | null }
+export interface UpdateFeed { version: string; url: string; sha256: string; size: number | null; support_centre_url: string | null; released_at: string | null }
+
+/** Field mapping (point 6): feed names and signed-manifest names map onto one
+ * shape; both present and differing is a conflict and is refused, never
+ * silently preferred. */
+function mappedField(raw: Record<string, unknown>, a: string, b: string): { value: string; conflict: boolean } {
+  const va = String(raw[a] ?? ""); const vb = String(raw[b] ?? "");
+  return { value: va || vb, conflict: Boolean(va && vb && va !== vb) };
+}
+
 export function parseUpdateFeed(raw: Record<string, unknown>, pinnedHost: string): { ok: boolean; feed: UpdateFeed | null; error: string | null } {
   const version = String(raw.version ?? "");
-  const url = String(raw.url ?? "");
-  const sha256 = String(raw.sha256 ?? "");
+  const urlField = mappedField(raw, "url", "package_url");
+  const shaField = mappedField(raw, "sha256", "package_sha256");
+  if (urlField.conflict || shaField.conflict) {
+    return { ok: false, feed: null, error: "feed field conflict: url/package_url or sha256/package_sha256 disagree" };
+  }
+  const url = urlField.value;
+  const sha256 = shaField.value;
   if (!semver(version)) return { ok: false, feed: null, error: "feed version must be semver" };
   if (!/^[0-9a-f]{64}$/.test(sha256)) return { ok: false, feed: null, error: "feed sha256 is required" };
   let host = "";
   try { const u = new URL(url); if (u.protocol !== "https:") throw new Error("https"); host = u.hostname; }
   catch { return { ok: false, feed: null, error: "feed url must be https" }; }
   if (host !== pinnedHost) return { ok: false, feed: null, error: "feed host is not the pinned Settings host" };
-  return { ok: true, error: null, feed: { version, url, sha256, released_at: typeof raw.released_at === "string" ? raw.released_at : null } };
+  const sizeRaw = raw.package_size ?? raw.size;
+  const size = Number.isSafeInteger(sizeRaw) && (sizeRaw as number) > 0 ? (sizeRaw as number) : null;
+  if (sizeRaw !== undefined && size === null) return { ok: false, feed: null, error: "feed package_size must be a positive integer" };
+  const support = String(raw.support_centre_url ?? raw.support_url ?? "");
+  if (support && !supportLinkVerdict(support).ok) return { ok: false, feed: null, error: "feed support_centre_url must be a usable https support link" };
+  return { ok: true, error: null, feed: { version, url, sha256, size, support_centre_url: support || null, released_at: typeof raw.released_at === "string" ? raw.released_at : null } };
 }
 
 export function remoteUpdateVerdict(current: string, candidate: string): { update: boolean; error: string | null } {
@@ -59,4 +78,60 @@ export function catalogEntryVerdict(
 export function feedConfigFingerprint(config: Record<string, unknown>): string {
   const stable = JSON.stringify(Object.fromEntries(Object.entries(config).sort(([a], [b]) => a.localeCompare(b))));
   return createHash("sha256").update(stable).digest("hex");
+}
+
+/** The one normalised updater.feed shape every fingerprint is taken over. */
+export interface FeedConfigValue { enabled: boolean; host: string | null; feed_url: string | null; support_centre_url: string | null }
+export function normaliseFeedConfig(raw: Record<string, unknown>): FeedConfigValue {
+  const str = (v: unknown): string | null => (String(v ?? "").trim() ? String(v).trim() : null);
+  return { enabled: raw.enabled === true, host: str(raw.host), feed_url: str(raw.feed_url), support_centre_url: str(raw.support_centre_url) };
+}
+
+/** Test fingerprint enforcement (point 4): a missing or stale fingerprint
+ * refuses the action before anything is fetched or enabled. */
+export function testFingerprintVerdict(expected: string, provided: string): { ok: boolean; error: string | null } {
+  if (!/^[0-9a-f]{64}$/.test(provided ?? "")) return { ok: false, error: "a Test fingerprint is required: run Test on this exact config first" };
+  const a = Buffer.from(expected); const b = Buffer.from(provided);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    return { ok: false, error: "Test fingerprint does not match this config: the config changed after Test, run Test again" };
+  }
+  return { ok: true, error: null };
+}
+
+/** Support-centre link verdict: https only, no credentials, never a private
+ * or loopback literal (the link is opened by the browser, never fetched by
+ * the server unless it sits on the pinned feed host). */
+export function supportLinkVerdict(raw: string): { ok: boolean; error: string | null; url: string | null } {
+  let u: URL;
+  try { u = new URL(String(raw ?? "").trim()); } catch { return { ok: false, error: "support_centre_url is not a URL", url: null }; }
+  if (u.protocol !== "https:") return { ok: false, error: "support_centre_url must be https", url: null };
+  if (u.username || u.password) return { ok: false, error: "support_centre_url must not carry credentials", url: null };
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!host || host === "localhost" || host.endsWith(".local") || host === "::1"
+    || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || /^169\.254\./.test(host) || host.startsWith("fe80:")) {
+    return { ok: false, error: "support_centre_url must not point at a private or loopback address", url: null };
+  }
+  return { ok: true, error: null, url: u.toString() };
+}
+
+/** Downloaded package verdict: the actual bytes must match the feed sha256
+ * (and declared size) before any apply is approved. */
+export function downloadVerdict(feed: { sha256: string; size: number | null }, pkg: Buffer): { ok: boolean; error: string | null; sha256: string; bytes: number } {
+  const sha256 = createHash("sha256").update(pkg).digest("hex");
+  if (pkg.length === 0) return { ok: false, error: "downloaded update package is empty", sha256, bytes: 0 };
+  if (feed.size !== null && pkg.length !== feed.size) {
+    return { ok: false, error: `downloaded update package size ${pkg.length} does not match the feed size ${feed.size}`, sha256, bytes: pkg.length };
+  }
+  if (sha256 !== feed.sha256) return { ok: false, error: "downloaded update package sha256 does not match the feed; refused", sha256, bytes: pkg.length };
+  return { ok: true, error: null, sha256, bytes: pkg.length };
+}
+
+/** Bounded pagination over a feed releases list (point 6, native feature). */
+export function paginateReleases(releases: unknown, page: unknown, pageSize: unknown): { items: unknown[]; page: number; page_size: number; total: number; pages: number } {
+  const list = Array.isArray(releases) ? releases : [];
+  const size = Math.min(100, Math.max(1, Number.isSafeInteger(pageSize) ? (pageSize as number) : 20));
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const p = Math.max(1, Number.isSafeInteger(page) ? (page as number) : 1);
+  return { items: list.slice((p - 1) * size, p * size), page: p, page_size: size, total: list.length, pages };
 }

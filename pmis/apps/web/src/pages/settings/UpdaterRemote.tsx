@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useRemoteCatalog, useSaveUpdaterRemoteConfig, useUpdaterFeedTest, useUpdaterRemoteConfig, useWipeUpdaterRemote } from "../../api/updaterRemote";
+import { useRemoteCatalog, useSaveUpdaterRemoteConfig, useUpdaterFeedApply, useUpdaterFeedCheck, useUpdaterFeedTest, useUpdaterRemoteConfig, useWipeUpdaterRemote } from "../../api/updaterRemote";
 
 /** Packages 34/41 settings surface: OFF by default, test before enable, full delete. */
 export function UpdaterRemote() {
@@ -9,10 +9,13 @@ export function UpdaterRemote() {
   const save = useSaveUpdaterRemoteConfig();
   const wipe = useWipeUpdaterRemote();
   const test = useUpdaterFeedTest();
+  const check = useUpdaterFeedCheck();
+  const apply = useUpdaterFeedApply();
   const catalog = useRemoteCatalog();
   const [draft, setDraft] = useState<Record<string, string | boolean> | null>(null);
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<string | null>(null);
+  const [testedFingerprint, setTestedFingerprint] = useState<string | null>(null);
   if (!q.data) return null;
   const cur = q.data;
   const f = draft ?? {
@@ -21,7 +24,12 @@ export function UpdaterRemote() {
     catalog_enabled: cur.remote_catalog.enabled, catalog_host: cur.remote_catalog.host,
     catalog_url: cur.remote_catalog.catalog_url, vendor_public_key_pem: "",
   };
-  const set = (k: string, v: string | boolean) => setDraft({ ...f, [k]: v });
+  const set = (k: string, v: string | boolean) => { setDraft({ ...f, [k]: v }); setTestedFingerprint(null); };
+  const feedDraft = { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url };
+  const draftMatchesSaved = f.feed_enabled === cur.updater_feed.enabled && f.feed_host === cur.updater_feed.host
+    && f.feed_url === cur.updater_feed.feed_url && f.support_centre_url === cur.updater_feed.support_centre_url;
+  const effectiveFingerprint = testedFingerprint ?? (draftMatchesSaved ? cur.updater_feed.fingerprint : null);
+  const supportLink = cur.updater_feed.support_link;
   const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? "error");
   const field = (k: string, label: string) => (
     <label className="block text-sm">{t(label)}
@@ -32,6 +40,9 @@ export function UpdaterRemote() {
     <section className="card space-y-3 p-4" data-testid="updater-remote">
       <h2 className="font-bold">{t("updremote.title")}</h2>
       <p className="text-sm text-mute">{t("updremote.note")}</p>
+      {supportLink?.usable && supportLink.url && (
+        <p className="text-sm"><a className="underline" data-testid="updremote-support-link" href={supportLink.url}
+          target="_blank" rel="noopener noreferrer">{t("updremote.support_open")}</a></p>)}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" data-testid="updremote-feed-enabled" checked={f.feed_enabled === true}
           onChange={(e) => set("feed_enabled", e.target.checked)} />{t("updremote.feed_enabled")}</label>
@@ -51,19 +62,29 @@ export function UpdaterRemote() {
       <label className="block text-sm">{t("updremote.reason")}
         <input className="input mt-1 w-full" data-testid="updremote-reason" value={reason}
           onChange={(e) => setReason(e.target.value)} /></label>
+      {f.feed_enabled === true && !effectiveFingerprint && (
+        <p className="text-sm text-mute" data-testid="updremote-test-required">{t("updremote.test_required")}</p>)}
       {result && <p className="text-sm" data-testid="updremote-result">{result}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-accent" data-testid="updremote-save"
-          disabled={save.isPending || reason.trim().length < 3}
+          disabled={save.isPending || reason.trim().length < 3 || (f.feed_enabled === true && !effectiveFingerprint)}
           onClick={() => save.mutate({
             updater_feed: { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url },
             remote_catalog: { enabled: f.catalog_enabled, host: f.catalog_host, catalog_url: f.catalog_url,
               ...(String(f.vendor_public_key_pem).trim() ? { vendor_public_key_pem: f.vendor_public_key_pem } : {}) },
+            ...(effectiveFingerprint ? { tested_fingerprint: effectiveFingerprint } : {}),
             reason,
           }, { onSuccess: () => { setDraft(null); setReason(""); setResult(t("updremote.saved")); }, onError: err })}>
           {t("updremote.save")}</button>
         <button type="button" className="btn" data-testid="updremote-test"
-          onClick={() => test.mutate(undefined, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.test")}</button>
+          onClick={() => test.mutate({ updater_feed: feedDraft }, {
+            onSuccess: (r) => { setTestedFingerprint(r.ok ? r.fingerprint : null); setResult(r.detail); }, onError: err })}>{t("updremote.test")}</button>
+        <button type="button" className="btn" data-testid="updremote-check" disabled={!cur.updater_feed.enabled}
+          onClick={() => check.mutate(undefined, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.check")}</button>
+        <button type="button" className="btn" data-testid="updremote-apply"
+          disabled={apply.isPending || !cur.updater_feed.enabled || reason.trim().length < 3}
+          onClick={() => apply.mutate({ reason, fingerprint: cur.updater_feed.fingerprint },
+            { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.apply")}</button>
         <button type="button" className="btn" data-testid="updremote-catalog"
           onClick={() => catalog.mutate(undefined, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.catalog")}</button>
         <button type="button" className="btn" data-testid="updremote-wipe-feed"

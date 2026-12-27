@@ -24256,13 +24256,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, remote_catalog: { type: object, additionalProperties: true }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, remote_catalog: { type: object, additionalProperties: true }, tested_fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: The saved configs }, '422': { description: Refused, including a failed enable probe } }
   /settings/updater/feed/test:
     post:
       operationId: updaterFeedTest
-      summary: Test update feed (pinned host from Settings, fingerprint-bound)
-      responses: { '200': { description: Feed test result } }
+      summary: Test update feed and support link (pinned host from Settings; saved-config test requires its exact fingerprint, draft test returns the fingerprint enabling will require)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { updater_feed: { type: object, additionalProperties: true }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' } }, additionalProperties: false }
+      responses: { '200': { description: Feed test result with fingerprint and support link state }, '422': { description: Fingerprint missing or mismatched, nothing fetched } }
   /settings/updater/feed/check:
     post:
       operationId: updaterFeedCheck
@@ -24273,6 +24278,21 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses: { '200': { description: Update verdict and feed } }
+  /settings/updater/feed/apply:
+    post:
+      operationId: updaterFeedApply
+      summary: Download the update package from the pinned host, verify sha256/size, and approve that exact version through the existing updater door for the host service to apply (admin, reason, tested-config fingerprint required, anti-rollback, deduped)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason, fingerprint], properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' } }, additionalProperties: false }
+      responses: { '200': { description: Applied approval with downloaded bytes and sha256, or deduped }, '409': { description: Anti-rollback refusal }, '422': { description: Off, fingerprint mismatch, or checksum refusal (recorded) } }
+  /settings/updater/support-link:
+    get:
+      operationId: updaterSupportLink
+      summary: Usable support-centre link (validated https, enabled only)
+      responses: { '200': { description: Support link state } }
   /settings/marketplace/remote:
     get:
       operationId: marketplaceRemoteGet

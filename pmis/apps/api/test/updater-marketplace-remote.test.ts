@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
-  catalogEntryVerdict, feedConfigFingerprint, parseUpdateFeed,
-  remoteUpdateVerdict, verifyCatalogSignature,
+  catalogEntryVerdict, downloadVerdict, feedConfigFingerprint, normaliseFeedConfig, paginateReleases,
+  parseUpdateFeed, remoteUpdateVerdict, supportLinkVerdict, testFingerprintVerdict, verifyCatalogSignature,
 } from "../src/settings/updater-marketplace-remote.rules";
 
 /** Packages 34/41 (marketplace side) acceptance, pure layer. */
@@ -32,5 +32,48 @@ describe("updater + marketplace remote 34/41", () => {
   });
   it("feed fingerprint stable", () => {
     expect(feedConfigFingerprint({ enabled: true, host: "u.example" })).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it("package 34 field mapping: manifest names map, conflicts refuse", () => {
+    const sha = "a".repeat(64);
+    const mapped = parseUpdateFeed({ version: "2.0.0", package_url: "https://updates.example/p.tgz", package_sha256: sha, package_size: 123 }, "updates.example");
+    expect(mapped.ok).toBe(true);
+    expect(mapped.feed?.url).toBe("https://updates.example/p.tgz");
+    expect(mapped.feed?.size).toBe(123);
+    const conflict = parseUpdateFeed({ version: "2.0.0", url: "https://updates.example/a.tgz", package_url: "https://updates.example/b.tgz", sha256: sha }, "updates.example");
+    expect(conflict.ok).toBe(false);
+    expect(conflict.error).toMatch(/conflict/);
+  });
+  it("package 34 support link: https usable, http/credentials/private refused", () => {
+    expect(supportLinkVerdict("https://support.example/help").ok).toBe(true);
+    expect(supportLinkVerdict("http://support.example/help").ok).toBe(false);
+    expect(supportLinkVerdict("https://user:pass@support.example/help").ok).toBe(false);
+    expect(supportLinkVerdict("https://127.0.0.1/help").ok).toBe(false);
+    expect(supportLinkVerdict("https://192.168.1.5/help").ok).toBe(false);
+  });
+  it("package 34 download verdict: actual bytes must match sha256 and size", () => {
+    const pkg = Buffer.from("update-package-bytes");
+    const sha = createHash("sha256").update(pkg).digest("hex");
+    expect(downloadVerdict({ sha256: sha, size: pkg.length }, pkg).ok).toBe(true);
+    expect(downloadVerdict({ sha256: "a".repeat(64), size: pkg.length }, pkg).ok).toBe(false);
+    expect(downloadVerdict({ sha256: sha, size: 999 }, pkg).ok).toBe(false);
+    expect(downloadVerdict({ sha256: sha, size: null }, Buffer.alloc(0)).ok).toBe(false);
+  });
+  it("package 34 releases pagination is bounded", () => {
+    const rel = Array.from({ length: 25 }, (_, i) => ({ version: `1.0.${i}` }));
+    expect(paginateReleases(rel, 2, 10)).toMatchObject({ total: 25, pages: 3, page: 2, page_size: 10 });
+    expect(paginateReleases(rel, 2, 10).items).toHaveLength(10);
+    expect(paginateReleases(rel, 99, 10).items).toHaveLength(0);
+    expect(paginateReleases(rel, 1, 10000).page_size).toBe(100);
+    expect(paginateReleases("nope", 1, 10).total).toBe(0);
+  });
+  it("package 34 Test fingerprint is enforced on the normalised config", () => {
+    const cfg = normaliseFeedConfig({ enabled: true, host: "updates.example", feed_url: "https://updates.example/feed.json", support_centre_url: "" });
+    expect(cfg).toEqual({ enabled: true, host: "updates.example", feed_url: "https://updates.example/feed.json", support_centre_url: null });
+    const fp = feedConfigFingerprint({ ...cfg });
+    expect(testFingerprintVerdict(fp, fp).ok).toBe(true);
+    expect(testFingerprintVerdict(fp, "0".repeat(64)).ok).toBe(false);
+    expect(testFingerprintVerdict(fp, "").ok).toBe(false);
+    const changed = normaliseFeedConfig({ ...cfg, feed_url: "https://updates.example/other.json" });
+    expect(testFingerprintVerdict(feedConfigFingerprint({ ...changed }), fp).ok).toBe(false);
   });
 });

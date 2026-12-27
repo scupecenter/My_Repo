@@ -1,1 +1,2 @@
 - Packages 34/41: updater/support feed test with pinning and signed remote marketplace catalog/download/update check, OFF by default (999762).
+- Package 34 completion: fingerprint-enforced Test, actual pinned download with sha256/size verification and apply approval through the existing updater door, and a validated/used support-centre link.

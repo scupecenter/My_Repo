@@ -20508,5 +20508,9 @@
   "updremote.saved": "حُفظ",
   "updremote.wipe_feed": "حذف إعداد الموجز",
   "updremote.wipe_catalog": "حذف إعداد الكتالوج",
-  "updremote.wiped": "حُذف وعاد مطفأً"
+  "updremote.wiped": "حُذف وعاد مطفأً",
+  "updremote.support_open": "فتح مركز الدعم",
+  "updremote.check": "فحص وجود تحديث",
+  "updremote.apply": "تنزيل التحديث وتطبيقه",
+  "updremote.test_required": "شغّل الاختبار على هذا الإعداد بالضبط أولًا: التفعيل يتطلب بصمة اختباره."
 }
