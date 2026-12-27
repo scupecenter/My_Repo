@@ -27633,11 +27633,40 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses: { '200': { description: Recorded message } }
+  /notifications/inbound/settings:
+    get:
+      operationId: inboundSettings
+      summary: Inbound messaging settings (config, sealed-secret presence and test fingerprint; no secret shown)
+      responses: { '200': { description: Settings with has_secret and fingerprint } }
+    put:
+      operationId: inboundSettingsSave
+      summary: Save inbound settings; secrets are write-only and sealed, enabling requires a fingerprint-matched Test Connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Saved settings }, '400': { description: Reason missing or test fingerprint mismatch } }
+  /notifications/inbound/messages:
+    get:
+      operationId: inboundMessages
+      summary: Recorded inbound messages, newest first, cursor pagination (limit, before, before_id)
+      parameters:
+      - name: limit
+        in: query
+        schema: { type: integer, default: 50, minimum: 1, maximum: 200 }
+      - name: before
+        in: query
+        schema: { type: string, format: date-time }
+      - name: before_id
+        in: query
+        schema: { type: string, format: uuid }
+      responses: { '200': { description: Inbound messages with apply state } }
   /notifications/inbound/test:
     post:
       operationId: inboundTest
-      summary: Test inbound connector configuration (no secret shown)
-      responses: { '200': { description: Configuration checks } }
+      summary: Real Test Connection (Telegram getMe, WhatsApp Graph read, SMPP bind) stored with its fingerprint; no secret shown
+      responses: { '200': { description: Per-channel checks and fingerprint } }
   /notifications/inbound/wipe:
     post:
       operationId: inboundWipe

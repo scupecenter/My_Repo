@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth, Public } from "../auth/decorators";
@@ -9,7 +9,7 @@ import { InboundMessagingService } from "./inbound-messaging.service";
 export class InboundMessagingController {
   constructor(private readonly svc: InboundMessagingService) {}
 
-  /** Meta webhook registration handshake: hub.challenge echoed only with the Settings verify token. */
+  /** Meta webhook registration handshake: hub.challenge echoed only with the sealed verify token while enabled. */
   @Public()
   @Get("whatsapp")
   async whatsappVerify(
@@ -38,8 +38,26 @@ export class InboundMessagingController {
     return this.svc.sms(auth, secret ?? "", body);
   }
 
+  @Get("settings")
+  settings(@Auth() auth: AuthContext) { return this.svc.getSettings(auth); }
+
+  @Put("settings")
+  saveSettings(@Auth() auth: AuthContext, @Body() body: Record<string, unknown>) {
+    return this.svc.saveSettings(auth, body ?? {});
+  }
+
+  @Get("messages")
+  messages(
+    @Auth() auth: AuthContext, @Query("limit") limit?: string,
+    @Query("before") before?: string, @Query("before_id") beforeId?: string,
+  ) {
+    return this.svc.listMessages(auth, Math.min(Math.max(Number(limit ?? 50) || 50, 1), 200), before, beforeId);
+  }
+
   @Post("wipe")
-  wipe(@Auth() auth: AuthContext) { return this.svc.wipe(auth); }
+  wipe(@Auth() auth: AuthContext, @Body() body: Record<string, unknown>) {
+    return this.svc.wipe(auth, body ?? {});
+  }
 
   @Post("test")
   test(@Auth() auth: AuthContext) { return this.svc.testConnection(auth); }

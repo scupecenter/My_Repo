@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Package 45 (carrier #3887): two-way inbound for WhatsApp, Telegram and
@@ -24,7 +24,7 @@ const COMMANDS: Record<string, InboundCommand> = {
 };
 
 export function inboundCommand(text: string): { command: InboundCommand; ref: string | null } {
-  const m = /^\s*(ack|done|status|approve|reject)\b\s*([A-Za-z]+-[0-9]+)?/i.exec(text);
+  const m = /^\s*(ack|done|status|approve|reject)\b\s*([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+)?/i.exec(text);
   if (!m) return { command: "reply", ref: null };
   return { command: COMMANDS[(m[1] ?? "").toLowerCase()] ?? "reply", ref: m[2]?.toUpperCase() ?? null };
 }
@@ -113,3 +113,106 @@ export const SMPP_COMMANDS = {
   bindTransceiver: 0x00000009, submitSm: 0x00000004,
   deliverSm: 0x00000005, enquireLink: 0x00000015, unbind: 0x00000006,
 } as const;
+
+
+/** Sealed secret names (write-only, AES-256-GCM envelopes in inbound_secrets; never in settings, never returned). */
+export const INBOUND_SECRET_NAMES = [
+  "whatsapp_app_secret", "whatsapp_verify_token", "whatsapp_access_token",
+  "telegram_secret_token", "telegram_bot_token", "sms_secret", "smpp_password",
+] as const;
+export type InboundSecretName = (typeof INBOUND_SECRET_NAMES)[number];
+
+/** One admin-mapped sender: only a mapped sender may drive ACK/APPROVE on a local ticket/permit. */
+export interface SenderMapping { channel: string; from: string; user_id: string }
+
+export interface InboundConfig {
+  enabled: boolean;
+  smpp_host: string | null;
+  smpp_port: number;
+  smpp_system_id: string | null;
+  whatsapp_phone_number_id: string | null;
+  allow_inbound_decisions: boolean;
+  sender_map: SenderMapping[];
+  last_test: { fingerprint: string; ok: boolean; at: string } | null;
+}
+
+export const INBOUND_DEFAULT_CONFIG: InboundConfig = {
+  enabled: false, smpp_host: null, smpp_port: 2775, smpp_system_id: null,
+  whatsapp_phone_number_id: null, allow_inbound_decisions: false, sender_map: [], last_test: null,
+};
+
+/** Normalise stored settings: secret keys are dropped here so a legacy plaintext value can never be used or echoed. */
+export function inboundConfig(raw: Record<string, unknown> | null | undefined): InboundConfig {
+  const r = raw ?? {};
+  const map = Array.isArray(r.sender_map) ? r.sender_map : [];
+  return {
+    enabled: r.enabled === true,
+    smpp_host: typeof r.smpp_host === "string" && r.smpp_host ? r.smpp_host : null,
+    smpp_port: Number.isInteger(r.smpp_port) && Number(r.smpp_port) > 0 && Number(r.smpp_port) < 65536 ? Number(r.smpp_port) : 2775,
+    smpp_system_id: typeof r.smpp_system_id === "string" && r.smpp_system_id ? r.smpp_system_id : null,
+    whatsapp_phone_number_id: typeof r.whatsapp_phone_number_id === "string" && r.whatsapp_phone_number_id ? r.whatsapp_phone_number_id : null,
+    allow_inbound_decisions: r.allow_inbound_decisions === true,
+    sender_map: map.filter((m): m is SenderMapping => {
+      const x = m as Record<string, unknown>;
+      return typeof x?.channel === "string" && typeof x?.from === "string" && typeof x?.user_id === "string";
+    }).slice(0, 200),
+    last_test: (r.last_test && typeof r.last_test === "object")
+      ? (r.last_test as InboundConfig["last_test"]) : null,
+  };
+}
+
+/**
+ * Test fingerprint: binds a successful Test Connection to the exact config
+ * and sealed-secret set it proved. Enabling requires last_test.fingerprint
+ * to equal this value; any config/secret change invalidates the test.
+ * Secret values never enter the fingerprint, only their presence.
+ */
+export function inboundFingerprint(config: Partial<InboundConfig>, hasSecret: Record<string, boolean>): string {
+  const c = inboundConfig(config as Record<string, unknown>);
+  const { last_test: _ignored, enabled: _enabled, ...bound } = c;
+  const presence = INBOUND_SECRET_NAMES.map((n) => `${n}:${hasSecret[n] ? 1 : 0}`).join(",");
+  return createHash("sha256").update(JSON.stringify(bound) + "|" + presence).digest("hex");
+}
+
+export function smppCstring(value: string): Buffer {
+  const clean = String(value).replace(/\0/g, "").slice(0, 64);
+  return Buffer.concat([Buffer.from(clean, "utf8"), Buffer.from([0])]);
+}
+
+/** SMPP 3.4 bind_transceiver body: system_id, password, system_type, interface_version 0x34, addr_ton, addr_npi, address_range. */
+export function smppBindTransceiver(sequence: number, systemId: string, password: string, systemType = ""): Buffer {
+  const body = Buffer.concat([
+    smppCstring(systemId), smppCstring(password), smppCstring(systemType),
+    Buffer.from([0x34, 0, 0]), smppCstring(""),
+  ]);
+  return smppPdu(SMPP_COMMANDS.bindTransceiver, sequence, body);
+}
+
+function readCstring(buf: Buffer, off: number): { value: string; next: number } {
+  const end = buf.indexOf(0, off);
+  if (end < 0) throw new Error("SMPP cstring not terminated");
+  return { value: buf.subarray(off, end).toString("utf8"), next: end + 1 };
+}
+
+/** Parse a deliver_sm PDU into the one inbound envelope (source_addr is the sender, short_message the text). */
+export function parseDeliverSm(pdu: Buffer): InboundMessage & { sequence: number } {
+  const head = smppParseHeader(pdu);
+  if (head.commandId !== SMPP_COMMANDS.deliverSm) throw new Error("not a deliver_sm PDU");
+  let off = 16;
+  const service = readCstring(pdu, off); off = service.next;
+  off += 2; // source_addr_ton, source_addr_npi
+  const source = readCstring(pdu, off); off = source.next;
+  off += 2; // dest_addr_ton, dest_addr_npi
+  const dest = readCstring(pdu, off); off = dest.next;
+  off += 3; // esm_class, protocol_id, priority_flag
+  const sched = readCstring(pdu, off); off = sched.next;
+  const validity = readCstring(pdu, off); off = validity.next;
+  off += 4; // registered_delivery, replace_if_present, data_coding, sm_default_msg_id
+  const smLength = pdu[off] ?? 0; off += 1;
+  const text = pdu.subarray(off, off + smLength).toString("utf8");
+  return {
+    channel: "smpp",
+    provider_message_id: `smpp:${source.value}:${head.sequence}:${createHash("sha256").update(text).digest("hex").slice(0, 16)}`,
+    from: source.value, text: text.slice(0, 480), ...inboundCommand(text), sequence: head.sequence,
+  };
+}
