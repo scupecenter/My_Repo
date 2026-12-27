@@ -6,9 +6,13 @@ import { startApp, superDb } from './helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * The short /dashboard cache (30 s, scope-keyed, single-flight, cleared by configuration writes). The checks that matter: an entry never serves another
- * scope, the rights check runs before the cache on every request, a configuration write clears it at once, the TTL ends an entry, a clear during a load
- * keeps that load out of the cache, and 100 callers of one key run the function once.
+ * The /dashboard figures cache (Master item 249): OFF by default, so reads are live; an admin turns it on from
+ * Settings (the typed registry key dashboard.cache_ttl_seconds, 0-300 s, audited) and only then is it the short
+ * scope-keyed single-flight cache cleared by configuration/execution writes. No environment switch is read.
+ * The checks that matter: live by default, the declared key and its validation, an entry never serves another
+ * scope, the rights check runs before the cache on every request, a configuration write clears it at once, the
+ * TTL ends an entry, a clear during a load keeps that load out of the cache, and 100 callers of one key run
+ * the function once.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -20,7 +24,6 @@ let site1: Awaited<ReturnType<typeof makeSite>>;
 const G = [['dashboard', 'view'], ['issues', 'view'], ['sites', 'view']] as [string, string][];
 
 beforeAll(async () => {
-  process.env.DASHBOARD_CACHE_TTL_MS = '30000';
   app = await startApp();
   db = await superDb();
   site1 = await makeSite(db, 1);
@@ -31,10 +34,17 @@ beforeAll(async () => {
   none = await actor(app, db, { regions: [1], grants: [['sites', 'view']] });
 });
 afterAll(async () => {
-  delete process.env.DASHBOARD_CACHE_TTL_MS;
+  await setCache(0); // leave the setting at its live default
   await db.end();
   await app.close();
 });
+
+/** The one audited write door, as the settings screen saves it. */
+const setCache = async (seconds: number) => {
+  const r = await admin.api.call('put', '/settings/engine/value',
+    { key: 'dashboard.cache_ttl_seconds', scope: 'global', value: seconds, reason: 'Dashboard cache test' });
+  expect(r.status, JSON.stringify(r.body).slice(0, 300)).toBe(200);
+};
 
 const get = async (a: Actor) => {
   const res = await a.api.call('get', '/dashboard');
@@ -42,7 +52,33 @@ const get = async (a: Actor) => {
   return res.body;
 };
 
-describe('GET /dashboard cache', () => {
+describe('GET /dashboard live by default (item 249)', () => {
+  it('the key is declared typed, off by default, and reads are live until an admin turns it on', async () => {
+    const reg = await admin.api.call('get', '/settings/registry');
+    expect(reg.status).toBe(200);
+    const item = reg.body.items.find((i: { key: string }) => i.key === 'dashboard.cache_ttl_seconds');
+    expect(item).toMatchObject({ kind: 'int', default: 0, current_value: 0, validation: { min: 0, max: 300 } });
+    expect(item.editor.label_en).toBeTruthy();
+    expect(item.editor.label_ar).toBeTruthy();
+    const a1 = await get(reg1);
+    await new Promise((ok) => setTimeout(ok, 5));
+    const a2 = await get(reg1);
+    expect(a2.meta.as_of).not.toBe(a1.meta.as_of); // recomputed: no cache while off
+  });
+
+  it('the write door refuses a TTL outside the declared 0..300 seconds', async () => {
+    for (const value of [-1, 301, 1.5]) {
+      const r = await admin.api.call('put', '/settings/engine/value',
+        { key: 'dashboard.cache_ttl_seconds', scope: 'global', value, reason: 'Dashboard cache test' });
+      expect(r.status, JSON.stringify(r.body).slice(0, 300)).toBe(422);
+    }
+  });
+});
+
+describe('GET /dashboard cache (admin turned it on)', () => {
+  beforeAll(async () => { await setCache(30); });
+  afterAll(async () => { await setCache(0); });
+
   it('serves a repeat from the cache with the time the figures were read, and never lets one scope see another', async () => {
     const a1 = await get(reg1);
     const a2 = await get(reg1);
@@ -86,18 +122,18 @@ describe('GET /dashboard cache', () => {
 });
 
 describe('DashboardCacheService', () => {
-  const make = (ttl: string) => {
-    const old = process.env.DASHBOARD_CACHE_TTL_MS;
-    process.env.DASHBOARD_CACHE_TTL_MS = ttl;
+  const make = (ttlMs: number) => {
     const c = new DashboardCacheService();
-    if (old === undefined) delete process.env.DASHBOARD_CACHE_TTL_MS;
-    else process.env.DASHBOARD_CACHE_TTL_MS = old;
-    return c;
+    return {
+      getOrLoad: (key: string, load: () => Promise<Record<string, unknown>>) => c.getOrLoad(key, ttlMs, load),
+      clear: () => c.clear(),
+      size: () => c.size(),
+    };
   };
   const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
   it('ends an entry after the TTL and gives every caller its own copy', async () => {
-    const c = make('60');
+    const c = make(60);
     let n = 0;
     const load = async () => ({ n: ++n, list: [1, 2] });
     const first = await c.getOrLoad('k', load);
@@ -108,7 +144,7 @@ describe('DashboardCacheService', () => {
   });
 
   it('carries Decimal figures as numbers, instance or stripped {d, e, s} shape alike (PMO item 8)', async () => {
-    const c = make('5000');
+    const c = make(5000);
     const load = async () => ({
       progress_pct: { d: [123, 4560000], e: 2, s: 1 },
       spi: { d: [85], e: -1, s: 1 },
@@ -123,7 +159,7 @@ describe('DashboardCacheService', () => {
   });
 
   it('runs one load for many concurrent callers of the same key, and one per key', async () => {
-    const c = make('5000');
+    const c = make(5000);
     let n = 0;
     const load = async () => { await sleep(30); return { n: ++n }; };
     const rs = await Promise.all(Array.from({ length: 100 }, () => c.getOrLoad('same', load)));
@@ -134,7 +170,7 @@ describe('DashboardCacheService', () => {
   });
 
   it('a clear while a load runs keeps that load out of the cache; clear empties it; 0 turns it off; at most 200 entries', async () => {
-    const c = make('5000');
+    const c = make(5000);
     let n = 0;
     const slow = async () => { await sleep(40); return { n: ++n }; };
     const p = c.getOrLoad('k', slow);
@@ -143,11 +179,11 @@ describe('DashboardCacheService', () => {
     expect((await c.getOrLoad('k', slow)).value.n).toBe(2); // but it was not stored
     c.clear();
     expect(c.size()).toBe(0);
-    const off = make('0');
+    const off = make(0);
     let m = 0;
     expect((await off.getOrLoad('k', async () => ({ m: ++m }))).value.m).toBe(1);
     expect((await off.getOrLoad('k', async () => ({ m: ++m }))).value.m).toBe(2);
-    const big = make('5000');
+    const big = make(5000);
     for (let i = 0; i < 230; i++) await big.getOrLoad(`k${i}`, async () => ({ i }));
     expect(big.size()).toBe(200);
   });

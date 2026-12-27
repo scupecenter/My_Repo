@@ -33,6 +33,7 @@ import { SiteHealthWeights } from "./SiteHealthWeights";
 import { MilestoneWeightSuggestionSettings } from "./MilestoneWeightSuggestionSettings";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { DashboardCacheCard } from './RegistryKeyCards';
 import { Switch, Select } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
@@ -378,6 +379,7 @@ export function DashboardSettings() {
       )}
     </section>
     <FlowSettingsPanel />
+    <DashboardCacheCard />
     <PartialCreditCard />
       <ShareLinksCard />
     </>

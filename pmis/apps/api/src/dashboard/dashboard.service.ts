@@ -12,7 +12,7 @@ import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
 import { applyContext } from '../common/context';
 import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
-import { DashboardCacheService } from './dashboard-cache.service';
+import { DashboardCacheService, dashboardCacheTtlMs } from './dashboard-cache.service';
 import { tabCodes, tabProjectStatus } from './dashboard-tab-activities.rules';
 import { z } from 'zod';
 import { parse } from '../common/zod';
@@ -167,13 +167,15 @@ export class DashboardService {
     if (p.stream) await this.requireStream(p.stream);
     if (p.view) await this.requireView(p.view);
     const excl = await this.excludeOverrides(p);
-    // The heavy part (dash_overview, 0.9 s on 1000 sites) is shared for 30 s between callers with the same key. The key holds everything the figures depend on:
+    // The heavy part (dash_overview, 0.9 s on 1000 sites) reads live by default; only while an admin has turned the
+    // dashboard cache on (Settings > Dashboard, dashboard.cache_ttl_seconds) is it shared for that TTL between
+    // callers with the same key. The key holds everything the figures depend on:
     // the caller's dashboard and issues region scope (read live above and here, so a rights change applies at once), the filters, the view, the override flag
     // and the site set of the filter tree. The rights checks above run on every request, before the cache is asked.
     const issueRegions = await this.access.regions('issues', 'view');
     const siteIds = await this.filterCatalog.siteSet(q);
     const key = createHash('sha256').update(JSON.stringify([regions, issueRegions, p.ref_date ?? null, p.region_id ?? null, p.cluster_code ?? null, p.scenario ?? null, p.stream ?? null, p.view ?? null, p.project_phase ?? null, excl, siteIds === null ? null : [...siteIds].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))])).digest('hex');
-    const { value: r, computedAt } = await this.cache.getOrLoad(key, async () => {
+    const { value: r, computedAt } = await this.cache.getOrLoad(key, await dashboardCacheTtlMs(this.db), async () => {
       const rows = await this.withSiteSet(q, () => this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
       SELECT dash_overview(${p.ref_date ?? null}::date, ${p.region_id ?? null}::int, ${p.cluster_code ?? null}::text, ${p.scenario ?? null}::text, ${p.stream ?? null}::text, ${excl}::boolean, ${p.view ?? null}::text) AS r`));
       return rows[0]!.r;
@@ -231,7 +233,7 @@ export class DashboardService {
     const variant = await this.db.tx.$queryRaw<{ v: string }[]>`SELECT dash_pipeline_variant() AS v`;
     return {
       meta: {
-        as_of: computedAt.toISOString(), // when the figures were read (up to 30 s ago when they come from the cache)
+        as_of: computedAt.toISOString(), // when the figures were read (the read time while the cache is off, its default; up to the admin-set TTL ago while on)
         workflow_versions: meta.workflow_versions ?? [],
         override_flagged_count: meta.override_flagged_count ?? 0,
         historical_flagged_count: meta.historical_flagged_count ?? 0,

@@ -23,7 +23,7 @@ the maximum per request and for all, counts failures, and fails when any request
 | `LOAD_POOL` | 10 | database connections of the API (`connection_limit`) |
 | `LOAD_SITES` | 1000 | synthetic sites |
 | `LOAD_LATE_PCT` | 100 | share of sites with late-prone dates; 100 is the original pattern (about a quarter of the tasks late), 20 gives about 5% late, closer to a real project |
-| `LOAD_CACHE_MS` | 30000 | the `/dashboard` cache time of the run; 0 turns it off to see the cost without it |
+| `LOAD_CACHE_MS` | 30000 | the `/dashboard` cache time the run asks an admin setting for (`dashboard.cache_ttl_seconds`); 0 is the live default, to see the cost without it |
 | `LOAD_OUT` | none | file for the result table |
 
 ## Where to run it
@@ -41,13 +41,19 @@ it below PostgreSQL `max_connections` minus what the other services use.
 
 ## The `/dashboard` cache
 
-`GET /dashboard` keeps the result of its heavy database call (`dash_overview`, about 0.9 s on 1000 sites) for 30 seconds, in the memory of each API process.
-The key holds the caller's dashboard and issues region scope (read live on every request), the filters, the view, the override flag and the site set of a filter
-tree, so one scope never receives another scope's figures and a rights change applies on the next request. The right check runs on every request before the cache.
-`meta.as_of` is the time the figures were read, so it can be up to 30 seconds old. What this means for users: an execution write (a task transition or a site
-write) clears the cache at once, so the dashboard and the portfolio rollup return the live figure on the next read; another register change can take up to
-30 seconds to show. A write to settings, goals, weights, workflow, matrix, roles, delegations, regions, imports, data hub, templates, custom fields, list
-catalogues, delay periods or a data reset also clears the cache at once. `DASHBOARD_CACHE_TTL_MS` changes the time; 0 turns it off. A second API process has its own cache.
+`GET /dashboard` reads live by default (Master item 249). An admin may turn on the short figures cache from
+Settings > Screens > Dashboard (`dashboard.cache_ttl_seconds`, 1-300 seconds, reason, If-Match, audited); there
+is no environment switch. While on, the result of the heavy database call (`dash_overview`, about 0.9 s on
+1000 sites) is kept for the chosen TTL in the memory of each API process, and saving 0 returns to live reads on
+the next request. The key holds the caller's dashboard and issues region scope (read live on every request),
+the filters, the view, the override flag and the site set of a filter tree, so one scope never receives
+another scope's figures and a rights change applies on the next request. The right check runs on every request
+before the cache. `meta.as_of` is the time the figures were read, so while the cache is on it can be up to the
+TTL old. What this means for users: an execution write (a task transition or a site write) clears the cache at
+once, so the dashboard and the portfolio rollup return the live figure on the next read; another register
+change can take up to the TTL to show. A write to settings, goals, weights, workflow, matrix, roles,
+delegations, regions, imports, data hub, templates, custom fields, list catalogues, delay periods or a data
+reset also clears the cache at once. A second API process has its own cache.
 
 ## Result of the first run (2026-11-27)
 
