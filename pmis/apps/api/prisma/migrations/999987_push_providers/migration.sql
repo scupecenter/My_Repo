@@ -519,6 +519,26 @@ INSERT INTO public.settings_registry
   ('push.mobile.test','push','object','{}'::jsonb,'mobile_push_record_test','/settings/connect/mobile','Last FCM/APNs Test Connection fingerprint per provider.','packages 8/23/60 (999987)',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"connect/mobile","label_en":"FCM/APNs test state","label_ar":"حالة اختبار FCM/APNs","order":63}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/admin/settings/connect/mobile","en":"Connect Mobile settings screen","ar":"شاشة إعدادات Connect Mobile"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
+CREATE OR REPLACE FUNCTION public.push_admin_subscriptions_page(p_limit integer,p_cursor uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE lim integer:=greatest(1,least(coalesce(p_limit,50),200)); items jsonb; nxt uuid; total integer;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT count(*) INTO total FROM public.push_subscriptions WHERE provider='web';
+  SELECT coalesce(jsonb_agg(x ORDER BY x->>'id'),'[]'::jsonb) INTO items FROM (
+    SELECT jsonb_build_object('id',s.id,'user_id',s.user_id,'user_name',u.display_name,
+      'endpoint_host',split_part(split_part(s.endpoint,'://',2),'/',1),
+      'user_agent',s.user_agent,'created_at',s.created_at,
+      'last_pushed_at',s.last_pushed_at,'failed_count',s.failed_count) AS x
+    FROM public.push_subscriptions s JOIN public.users u ON u.id=s.user_id
+    WHERE s.provider='web' AND (p_cursor IS NULL OR s.id>p_cursor)
+    ORDER BY s.id LIMIT lim+1) q;
+  IF jsonb_array_length(items)>lim THEN
+    nxt:=(items->(lim-1)->>'id')::uuid; items:=items-lim;
+  END IF;
+  RETURN jsonb_build_object('items',items,'next_cursor',nxt,'total',total,'limit',lim);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'push_subscriptions_owner_change()','push_emit_delivered(uuid,text,timestamptz)',
@@ -535,7 +555,8 @@ DO $$ DECLARE f text; BEGIN
     'push_mark(uuid,timestamptz,text,text,integer)',
     'push_provider_subscriptions_json(text,integer,uuid)',
     'mobile_push_fingerprint(text,jsonb)','mobile_push_record_test(text,boolean,text)',
-    'mobile_push_test_state()','mobile_push_activation_check(jsonb)'] LOOP
+    'mobile_push_test_state()','mobile_push_activation_check(jsonb)',
+    'push_admin_subscriptions_page(integer,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer',f);

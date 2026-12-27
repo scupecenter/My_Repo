@@ -283,10 +283,9 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Every subscription (System Admin): masked endpoint host, owner, health. */
-  async adminSubscriptions(auth: AuthContext, limit = 200): Promise<Record<string, unknown>> {
-    const items = await this.registers.call<unknown[]>(auth,
-      Prisma.sql`SELECT push_admin_subscriptions_json(${limit}::integer) AS r`);
-    return { items, total: items.length };
+  async adminSubscriptions(auth: AuthContext, limit = 50, cursor?: string): Promise<Record<string, unknown>> {
+    return this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT push_admin_subscriptions_page(${limit}::integer, ${cursor ?? null}::uuid) AS r`);
   }
 
   async adminDeleteSubscription(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {

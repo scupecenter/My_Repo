@@ -59,8 +59,8 @@ export class PushController {
   }
 
   @Get('admin/web-push/subscriptions')
-  subscriptions(@Auth() auth: AuthContext, @Query('limit') limit?: string) {
-    return this.push.adminSubscriptions(auth, Math.min(Math.max(Number(limit) || 200, 1), 500));
+  subscriptions(@Auth() auth: AuthContext, @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    return this.push.adminSubscriptions(auth, Math.min(Math.max(Number(limit) || 50, 1), 200), cursor);
   }
 
   @Delete('admin/web-push/subscriptions/:id')
