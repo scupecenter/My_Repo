@@ -42047,7 +42047,7 @@ paths:
                   ok: {type: boolean}
                   provider: {type: string, enum: [open_meteo, met_no]}
                   fingerprint: {type: string}
-                  tested_at: {type: string, nullable: true}
+                  tested_at: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
