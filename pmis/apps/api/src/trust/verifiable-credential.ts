@@ -26,7 +26,7 @@ const canonical = (v: unknown): string => {
 export interface Credential { v: 1; issuer: string; subject: { family: string; ref: string; code: string }; jti: string; iat: number; status_path: string; signature: string;
   /** Set only when an imposed HSM/KMS/PKCS#11 provider signed (purpose qr_label): the key version
    *  that signed, so verification routes back inside the provider through the rotation overlap. */
-  provider?: 'hsm' | 'kms' | 'pkcs11'; key_version?: number; kid?: string }
+  provider?: 'hsm' | 'kms' | 'pkcs11' | 'aws_kms' | 'azure_key_vault' | 'gcp_kms' | 'vault'; key_version?: number; kid?: string }
 /** The exact canonical bytes a credential signature covers, for local and provider signing alike. */
 export function credentialBody(cfg: VcSettings, input: { family: string; ref: string; code: string; jti: string }): { body: Omit<Credential, 'signature'>; message: Buffer } {
   const body = { v: 1 as const, issuer: cfg.issuer_did, subject: { family: input.family, ref: input.ref, code: input.code },
