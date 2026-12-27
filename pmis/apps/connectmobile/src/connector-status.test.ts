@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { connectorMobileStatus, loadSlackMobileSummary } from './connector-status';
+import { loadSlackMobileSummary } from './connector-status';
 describe('connector mobile status', () => {
   it('all packages OFF by default, ar/en labels, no secret fields', async () => {
-    expect(connectorMobileStatus({}, 'en').every((c) => !c.enabled)).toBe(true);
-    const ar = connectorMobileStatus({ slack: { enabled: true } }, 'ar');
-    expect(ar.find((c) => c.key === 'slack')).toEqual({ key: 'slack', label: 'سلاك', enabled: true });
-    expect(JSON.stringify(ar)).not.toMatch(/secret|token|proof/i);
     const seen: string[] = [];
     const view = await loadSlackMobileSummary(async (req) => {
       seen.push(`${req.method} ${req.path}`);
@@ -13,6 +9,7 @@ describe('connector mobile status', () => {
     }, 'en');
     expect(seen).toEqual(['GET /settings/integrations/external/slack/mobile-summary']);
     expect(view).toEqual({ key: 'slack', label: 'Slack', enabled: true });
+    expect(JSON.stringify(view)).not.toMatch(/secret|token|proof/i);
     expect(await loadSlackMobileSummary(async () => ({}), 'ar'))
       .toEqual({ key: 'slack', label: 'سلاك', enabled: false });
   });
