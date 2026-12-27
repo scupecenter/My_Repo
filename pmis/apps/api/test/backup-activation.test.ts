@@ -89,6 +89,7 @@ describe('restore upload path guard', () => {
 import { BackupActivationService } from '../src/settings/backup-activation.service';
 import { BackupSettingsController } from '../src/settings/backup-settings.controller';
 import { RestoreDrillGuard } from '../src/settings/restore-drill.guard';
+import { backupDue, nextBackupAttempt } from '../src/settings/backup-schedule';
 
 describe('restore drill availability on the activation read', () => {
   const stored = {
@@ -163,5 +164,23 @@ describe('drive destination activation (12434)', () => {
     expect(claims.iss).toBe('backup@example.iam.gserviceaccount.com');
     expect(claims.scope).toContain('drive.file');
     expect(verify('RSA-SHA256', Buffer.from(`${h}.${c}`), publicKey, Buffer.from(s!, 'base64url'))).toBe(true);
+  });
+});
+
+describe('point 28: scheduled backup retry', () => {
+  const at = (h: number, m = 0) => new Date(2026, 11, 27, h, m);
+  it('is due at/after the hour, once a day on success', () => {
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: null, now: at(1) })).toBe(false);
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: null, now: at(2) })).toBe(true);
+    expect(backupDue({ enabled: false, scheduleHour: 2, lastRun: null, now: at(3) })).toBe(false);
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { at: at(2).toISOString(), ok: true, attempts: 1 }, now: at(9) })).toBe(false);
+  });
+  it('retries a failure after an hour, at most three attempts a day', () => {
+    const failed = { at: at(2).toISOString(), ok: false, attempts: 1 };
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: failed, now: at(2, 30) })).toBe(false);
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: failed, now: at(3) })).toBe(true);
+    expect(backupDue({ enabled: true, scheduleHour: 2, lastRun: { ...failed, attempts: 3 }, now: at(9) })).toBe(false);
+    expect(nextBackupAttempt(failed, at(3))).toBe(2);
+    expect(nextBackupAttempt(failed, new Date(2026, 11, 28, 2))).toBe(1);
   });
 });

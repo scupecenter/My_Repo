@@ -15,6 +15,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { s3ConnectionFields, testS3Connection } from './storage-settings.service';
+import { backupDue, nextBackupAttempt } from './backup-schedule';
 
 const saveSchema = z.object({
   enabled: z.boolean(),
@@ -261,14 +262,10 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
   private async tickBackup(): Promise<void> {
     try {
       const cfg = await this.runtime();
-      if (!cfg.enabled || this.running) return;
-      const now = new Date();
-      // Catch-up, not minute-exact: a restart or a busy minute at the scheduled hour
-      // must not skip the whole day. A failed run records last_run, so this cannot
-      // retry every minute.
-      if (now.getHours() < cfg.schedule_hour) return;
-      const lastAt = typeof cfg.last_run?.at === 'string' ? new Date(cfg.last_run.at) : null;
-      if (lastAt && !Number.isNaN(lastAt.getTime()) && localDateKey(lastAt) === localDateKey(now)) return;
+      if (this.running) return;
+      // Point 28: catch-up at/after the hour, once a day on success; a failed
+      // run retries after an hour, at most three attempts a day (backup-schedule).
+      if (!backupDue({ enabled: cfg.enabled, scheduleHour: cfg.schedule_hour, lastRun: cfg.last_run, now: new Date() })) return;
       await this.executeBackup('scheduled daily backup');
     } catch (e) { this.log.warn(`scheduled backup check failed: ${(e as Error).message}`); }
   }
@@ -440,7 +437,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // Claim the run synchronously, before any await, so a scheduled tick and a
     // run-now request can never both pass the guard and dump at the same time.
     this.running = true;
-    let cfg: RuntimeJson;
+    let cfg: RuntimeJson | undefined;
     try {
       cfg = await this.runtime();
       if (!cfg.enabled) throw problems.badRequest('Backup activation is off. Enable it in Settings first.');
@@ -526,11 +523,11 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
           await fs.rm(join(this.localDir(), old), { force: true });
         }
       }
-      const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason };
+      const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason, attempts: nextBackupAttempt(cfg.last_run, new Date()) };
       await this.touch('last_run', result);
       return result;
     } catch (e) {
-      const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason };
+      const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason, attempts: nextBackupAttempt(cfg?.last_run, new Date()) };
       await this.touch('last_run', result).catch(() => undefined);
       throw problems.badRequest(`Backup failed: ${(e as Error).message}`);
     } finally {
