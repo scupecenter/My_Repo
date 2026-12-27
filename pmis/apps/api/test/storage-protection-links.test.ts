@@ -60,7 +60,7 @@ describe('safe download name', () => {
 describe('storage directory outside the web root', () => {
   it('accepts a private directory, refuses web roots', () => {
     expect(storageDirProblem('./storage')).toBeNull();
-    expect(storageDirProblem('/var/lib/sham/storage')).toBeNull();
+    expect(storageDirProblem('/var/lib/storage')).toBeNull();
     expect(storageDirProblem('apps/web/dist/storage')).not.toBeNull();
     expect(storageDirProblem('/var/www/html/files')).not.toBeNull();
     expect(storageDirProblem('public/uploads')).not.toBeNull();

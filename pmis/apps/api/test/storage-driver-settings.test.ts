@@ -43,27 +43,27 @@ const audit = (action: string) =>
 const codes = (res: { body: { errors?: { path: string; code: string }[] } }): string[] =>
   (res.body.errors ?? []).map((e) => `${e.path}:${e.code}`);
 
-const s3Target = { driver: 's3', endpoint: 'http://minio.sham.local:9000', bucket: 'pmis-docs', region: 'us-east-1', reason: 'Move the files to MinIO' };
+const s3Target = { driver: 's3', endpoint: 'http://minio.example.local:9000', bucket: 'pmis-docs', region: 'us-east-1', reason: 'Move the files to MinIO' };
 
 describe('storage driver validation (storage-driver.service, no database)', () => {
   it('refuses a half-set S3 target, a bad endpoint and a bad bucket; accepts a full S3 target and a local target', () => {
-    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.sham.local:9000' }).map((p) => p.path)).toEqual(['/bucket']);
+    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.example.local:9000' }).map((p) => p.path)).toEqual(['/bucket']);
     expect(storageDriverProblems({ driver: 's3', bucket: 'pmis-docs' }).map((p) => p.path)).toEqual(['/endpoint']);
     expect(storageDriverProblems({ driver: 's3' }).map((p) => p.path)).toEqual(['/endpoint']);
     expect(storageDriverProblems({ driver: 's3', endpoint: 'not a url', bucket: 'pmis-docs' }).map((p) => p.path)).toEqual(['/endpoint']);
-    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.sham.local:9000', bucket: 'Bad_Bucket!' }).map((p) => p.path)).toEqual(['/bucket']);
-    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.sham.local:9000', bucket: 'pmis-docs', region: 'nowhere' }).map((p) => p.path)).toEqual(['/region']);
-    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.sham.local:9000', bucket: 'pmis-docs', localDir: './storage' }).map((p) => p.path)).toEqual(['/local_dir']);
+    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.example.local:9000', bucket: 'Bad_Bucket!' }).map((p) => p.path)).toEqual(['/bucket']);
+    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.example.local:9000', bucket: 'pmis-docs', region: 'nowhere' }).map((p) => p.path)).toEqual(['/region']);
+    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.example.local:9000', bucket: 'pmis-docs', localDir: './storage' }).map((p) => p.path)).toEqual(['/local_dir']);
     expect(storageDriverProblems({ driver: 'local', bucket: 'pmis-docs' }).map((p) => p.path)).toEqual(['/bucket']);
-    expect(storageDriverProblems({ driver: 'local', endpoint: 'http://minio.sham.local:9000' }).map((p) => p.path)).toEqual(['/endpoint']);
-    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.sham.local:9000', bucket: 'pmis-docs', region: 'us-east-1' })).toEqual([]);
+    expect(storageDriverProblems({ driver: 'local', endpoint: 'http://minio.example.local:9000' }).map((p) => p.path)).toEqual(['/endpoint']);
+    expect(storageDriverProblems({ driver: 's3', endpoint: 'http://minio.example.local:9000', bucket: 'pmis-docs', region: 'us-east-1' })).toEqual([]);
     expect(storageDriverProblems({ driver: 'local' })).toEqual([]);
     expect(storageDriverProblems({ driver: 'local', localDir: './storage' })).toEqual([]);
   });
 
   it('names the flavour of an endpoint for display only: MinIO, Amazon S3, another S3-compatible server, or local', () => {
     expect(resolveStorageVariant(null)).toBe('local');
-    expect(resolveStorageVariant('http://minio.sham.local:9000')).toBe('minio');
+    expect(resolveStorageVariant('http://minio.example.local:9000')).toBe('minio');
     expect(resolveStorageVariant('https://pmis-docs.s3.eu-west-1.amazonaws.com')).toBe('aws-s3');
     expect(resolveStorageVariant('https://objects.example.ly')).toBe('s3-compatible');
   });

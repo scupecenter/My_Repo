@@ -518,6 +518,9 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
     });
   }
+  /** Local-disk backup folder under the configured local storage directory. The destination
+   * itself (local, S3 or Drive) is chosen and activated in Settings; no server-environment
+   * value activates a provider or moves this folder. */
   private localDir(): string { return join(this.config.storage.localDir, 'backups'); }
 
   /** Read-only probe of the drill permission (CREATEDB) on the maintenance database; creates nothing. */

@@ -12,8 +12,8 @@ describe('Settings > Data > Backup', () => {
     await signIn('pm');
     page();
     expect(await screen.findByTestId('page-backup-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('backup-schedule-sham-db-basebackup')).toHaveTextContent('Daily 02:00');
-    expect(screen.getByTestId('backup-schedule-sham-db-check')).toHaveTextContent('Every 15 minutes');
+    expect(screen.getByTestId('backup-schedule-db-basebackup')).toHaveTextContent('Daily 02:00');
+    expect(screen.getByTestId('backup-schedule-db-check')).toHaveTextContent('Every 15 minutes');
     expect(screen.getByTestId('backup-retention')).toHaveTextContent('14');
     expect(screen.getByTestId('backup-last')).toHaveTextContent('full');
     expect(screen.getByTestId('backup-drive-enabled')).toHaveTextContent(/Off|متوقف/);

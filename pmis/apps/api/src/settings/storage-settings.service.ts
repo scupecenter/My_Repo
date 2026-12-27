@@ -11,6 +11,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { applyStorageSettings, effectiveStorage, type S3RuntimeConfig } from '../documents/storage-runtime';
+import { StorageService } from '../documents/storage.service';
 
 /** S3 connection fields shared by storage settings and backup activation: one definition, both save schemas. */
 export const s3ConnectionFields = {
@@ -77,8 +78,9 @@ export async function testS3Connection(cfg: S3RuntimeConfig): Promise<{ ok: bool
  * returned. Enabling requires a passing connection test with the exact
  * values being saved. Settings is the only S3 source: while the setting
  * is off, local disk decides and the server environment never activates
- * S3; existing objects stay readable across a switch (DynamicStorage
- * reads the settings store and local disk). Read: admin.settings view. Save:
+ * S3; a switch first migrates the stored objects into the new store
+ * (StorageService.migrateObjects) and is refused, with nothing saved, when
+ * an object cannot be carried. Read: admin.settings view. Save:
  * admin.settings edit, reason, If-Match, audited in the database door.
  */
 @Injectable()
@@ -89,6 +91,7 @@ export class StorageSettingsService implements OnModuleInit, OnModuleDestroy {
     private readonly door: DbDoorService,
     private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly storage: StorageService,
   ) {}
 
   onModuleInit(): void {
@@ -168,6 +171,8 @@ export class StorageSettingsService implements OnModuleInit, OnModuleDestroy {
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(saveSchema, raw);
+    const previous = effectiveStorage().s3;
+    let next: S3RuntimeConfig | null = null;
     if (b.enabled) {
       const cfg = await this.candidate(b);
       const result = await testS3Connection(cfg);
@@ -175,6 +180,15 @@ export class StorageSettingsService implements OnModuleInit, OnModuleDestroy {
         throw problems.validation([{ path: '/endpoint', code: 'connection_failed', message: result.detail }],
           'S3 storage was not enabled: the connection test failed, so nothing was saved.');
       }
+      next = cfg;
+    }
+    // The objects move before the switch is saved: a switch that cannot carry every
+    // stored object is refused here, with the previous store still effective.
+    try {
+      await this.storage.migrateObjects(previous, next);
+    } catch (e) {
+      throw problems.validation([{ path: '/endpoint', code: 'migration_failed', message: (e as Error).message }],
+        'Storage was not switched: the stored objects could not be migrated, so nothing was saved.');
     }
     let enc: string | null = null;
     if (b.secret_key) {

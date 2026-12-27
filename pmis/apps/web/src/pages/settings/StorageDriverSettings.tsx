@@ -96,10 +96,10 @@ export function StorageDriverSettings() {
         {driver === 's3' ? (
           <div className="flex flex-wrap gap-4">
             <label className="block text-sm"><span className="font-semibold">{t('sds.endpoint')}</span>
-              <input className="input mt-1 w-72" dir="ltr" value={endpoint} disabled={pending} onChange={(e) => setEndpoint(e.target.value)} data-testid="sds-input-endpoint" placeholder="http://minio.sham.local:9000" />
+              <input className="input mt-1 w-72" dir="ltr" value={endpoint} disabled={pending} onChange={(e) => setEndpoint(e.target.value)} data-testid="sds-input-endpoint" />
               <FieldErr errs={errs} path="/endpoint" /></label>
             <label className="block text-sm"><span className="font-semibold">{t('sds.bucket')}</span>
-              <input className="input mt-1 w-56" dir="ltr" value={bucket} disabled={pending} onChange={(e) => setBucket(e.target.value)} data-testid="sds-input-bucket" placeholder="pmis-docs" />
+              <input className="input mt-1 w-56" dir="ltr" value={bucket} disabled={pending} onChange={(e) => setBucket(e.target.value)} data-testid="sds-input-bucket" />
               <FieldErr errs={errs} path="/bucket" /></label>
             <label className="block text-sm"><span className="font-semibold">{t('sds.region')}</span>
               <input className="input mt-1 w-40" dir="ltr" value={region} disabled={pending} onChange={(e) => setRegion(e.target.value)} data-testid="sds-input-region" />

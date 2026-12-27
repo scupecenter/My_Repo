@@ -25,7 +25,7 @@ describe('Storage driver (Settings > Documents)', () => {
     expect(await screen.findByTestId('settings-storage-protection')).toBeInTheDocument();
     expect(screen.getByTestId('sp9-ttl')).toHaveValue(15);
     // Half-set: an endpoint without a bucket cannot be filed.
-    await u.type(screen.getByTestId('sds-input-endpoint'), 'http://minio.sham.local:9000');
+    await u.type(screen.getByTestId('sds-input-endpoint'), 'http://minio.example.local:9000');
     expect(screen.getByTestId('sds-invalid')).toBeInTheDocument();
     expect(screen.getByTestId('sds-request-save')).toBeDisabled();
     await u.type(screen.getByTestId('sds-input-bucket'), 'pmis-docs');
@@ -49,9 +49,9 @@ describe('Storage driver (Settings > Documents)', () => {
 
   it('the server refuses a half-set S3 target and a second pending request', async () => {
     await signIn('pm');
-    const half = { driver: 's3', endpoint: 'http://minio.sham.local:9000', reason: 'Move the files to MinIO' };
+    const half = { driver: 's3', endpoint: 'http://minio.example.local:9000', reason: 'Move the files to MinIO' };
     expect(await errCode(api.post('/settings/storage-driver/requests', { body: half }))).toBe('422:validation_failed');
-    const full = { driver: 's3', endpoint: 'http://minio.sham.local:9000', bucket: 'pmis-docs', region: 'us-east-1', reason: 'Move the files to MinIO' };
+    const full = { driver: 's3', endpoint: 'http://minio.example.local:9000', bucket: 'pmis-docs', region: 'us-east-1', reason: 'Move the files to MinIO' };
     const created = await api.post<{ id: string }>('/settings/storage-driver/requests', { body: full });
     expect(created.id).toBeTruthy();
     expect(await errCode(api.post('/settings/storage-driver/requests', { body: { driver: 'local', reason: 'Back to disk' } }))).toBe('422:validation_failed');

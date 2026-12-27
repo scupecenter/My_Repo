@@ -9,6 +9,7 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { effectiveStorage } from '../documents/storage-runtime';
+import { StorageService } from '../documents/storage.service';
 import {
   storageDriverMarkAppliedSchema, storageDriverRequestPostSchema, storageDriverRequestsQuerySchema, storageDriverWithdrawSchema,
 } from './storage-driver.schema';
@@ -103,8 +104,10 @@ export function resolveStorageVariant(endpoint: string | null): 'local' | 'minio
  * second driver source and never accepts or returns a key. It (a) shows the effective driver the
  * runtime cache decided (Settings S3 while enabled and complete, otherwise local disk) and (b) records
  * validated change requests for the governed switch: an admin files the target, the switch is made in
- * Settings and the stored objects are migrated, and a System Admin other than the requester marks the
- * request applied. At most one request waits at a time; every step is audited in the SQL doors.
+ * Settings > Data > Storage (which migrates the stored objects into the new store before it saves,
+ * StorageService.migrateObjects), and a System Admin other than the requester marks the request
+ * applied, completing any remaining object migration into the effective store first. At most one
+ * request waits at a time; every step is audited in the SQL doors.
  */
 @Injectable()
 export class StorageDriverService {
@@ -113,6 +116,7 @@ export class StorageDriverService {
     private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
+    private readonly storage: StorageService,
   ) {}
 
   private async requireSystemAdmin(): Promise<void> {
@@ -177,11 +181,14 @@ export class StorageDriverService {
     return { ok: true };
   }
 
-  /** POST /settings/storage-driver/requests/:id/mark-applied (System Admin other than the requester, If-Match, audited). */
+  /** POST /settings/storage-driver/requests/:id/mark-applied (System Admin other than the requester, If-Match, audited).
+   * The remaining stored objects are migrated into the effective store first, so a request is
+   * never marked applied while its objects still live only in the previous store. */
   async markApplied(auth: AuthContext, id: string, ifMatch: string | undefined, body: unknown) {
     await this.requireSystemAdmin();
     await this.stepUp.require(auth);
     const b = parse(storageDriverMarkAppliedSchema, body);
+    await this.storage.migrateObjectsToEffective();
     const rows = await this.door.queryRows<{ j: { id: string; status: string; row_version: number } }[]>(Prisma.sql`
       SELECT public.admin_storage_driver_request_mark_applied(${parse(uuidSchema, id)}::uuid, ${parseIfMatch(ifMatch)}::int, ${b.reason}) AS j`);
     return rows[0]!.j;
