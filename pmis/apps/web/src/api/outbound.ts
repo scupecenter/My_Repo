@@ -185,3 +185,28 @@ export function useDeleteCustomChannel() {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ["outboundChannels"] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 }
+
+/** Central catalogue tab 2 (packages 6/9): entries, report rows, mobile status. */
+export interface OutboundCatalogue {
+  tab: 2; tab_key: "messaging_notifications"; tab_label_en: string; tab_label_ar: string;
+  packages: { key: string; catalogId: string; tab: 2; labelEn: string; labelAr: string; defaultEnabled: false }[];
+  report_rows: Record<string, unknown>[];
+  mobile_status: { key: string; label: string; enabled: boolean }[];
+  mobile_status_ar: { key: string; label: string; enabled: boolean }[];
+}
+export const useOutboundCatalogue = () =>
+  useQuery({ queryKey: ["outboundCatalogue"], queryFn: () => api.get<OutboundCatalogue>(`${BASE}/catalogue`) });
+export interface OutboundInboundInput {
+  reason: string; destination_id: string; external_id: string;
+  row: Record<string, unknown>;
+  field_map: { source: string; target: string; required?: boolean; fk_entity?: string }[];
+  conflict_policy?: "manual" | "external_wins" | "local_wins" | "newest_wins";
+  fk_links?: Record<string, Record<string, string>>;
+}
+export function useOutboundInboundApply() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OutboundInboundInput) => api.post(`${BASE}/inbound`, { body: input }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+}

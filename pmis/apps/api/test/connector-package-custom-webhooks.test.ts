@@ -44,3 +44,48 @@ describe('connector packages 6 (Custom) and 9 (Webhooks)', () => {
     expect(retryDecision({ http: 500, attempt: 5 }).action).toBe('dead_letter');
   });
 });
+
+import { mapInboundRow, inboundConflictDecision, collectInboundPages } from "../src/integrations/framework/connector-package";
+import { readFileSync } from "node:fs";
+describe("packages 6/9 audit completion", () => {
+  it("central catalogue tab 2, OFF, ar/en", () => {
+    for (const k of ["custom", "webhooks"]) {
+      const e = connectorPackage(k)!;
+      expect(e.tab).toBe(2); expect(e.tabKey).toBe("messaging_notifications");
+      expect(e.defaultEnabled).toBe(false); expect(e.labelAr.length).toBeGreaterThan(0);
+      expect(e.fieldMap.length).toBeGreaterThan(0);
+    }
+  });
+  it("inbound custom field map + FK + conflict policies", () => {
+    const fm = [{ source: "data.id", target: "external_id", required: true },
+      { source: "data.dest", target: "destination_id", fk_entity: "outbound_destination", required: true },
+      { source: "data.name", target: "name", transform: "trim" as const }];
+    const ok = mapInboundRow(fm, { data: { id: "x1", dest: "ext-9", name: "  A " } },
+      (_e, id) => (id === "ext-9" ? "local-uuid" : null));
+    expect(ok.error).toBeUndefined();
+    expect(ok.mapped).toEqual({ external_id: "x1", destination_id: "local-uuid", name: "A" });
+    expect(mapInboundRow(fm, { data: { id: "x1", dest: "nope" } }, () => null).error).toContain("unresolved");
+    expect(inboundConflictDecision("manual", { local: { name: "B" } }, { name: "A" })).toBe("conflict");
+    expect(inboundConflictDecision("external_wins", { local: { name: "B" } }, { name: "A" })).toBe("applied");
+    expect(inboundConflictDecision("local_wins", { local: { name: "B" } }, { name: "A" })).toBe("skipped");
+    expect(inboundConflictDecision("newest_wins", { local: { name: "B" },
+      provider_updated_at: "2026-01-02T00:00:00Z", local_updated_at: "2026-01-01T00:00:00Z" }, { name: "A" })).toBe("applied");
+  });
+  it("inbound pagination follows every page, no 100 cap", async () => {
+    let n = 0;
+    const r = await collectInboundPages(async () => (++n <= 5
+      ? { items: Array.from({ length: 100 }, (_, i) => n * 100 + i), next: n < 5 ? `c${n}` : null }
+      : { items: [], next: null }));
+    expect(r.items.length).toBe(500); expect(r.pages).toBe(5);
+  });
+  it("migration: settings_registry tab 2 OFF, one automation_event_outbox, inbound FK, FORCE RLS", () => {
+    const sql = readFileSync(new URL("../prisma/migrations/9999893_custom_webhooks_audit_completion/migration.sql", import.meta.url), "utf8");
+    expect(sql).toContain("settings_registry");
+    expect(sql).toContain('"tab": 2');
+    expect(sql).toContain("automation_event_outbox");
+    expect(sql).toContain("outbound_delivery_enqueue");
+    expect(sql).toContain("REFERENCES public.outbound_destinations(id)");
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).not.toContain("process.env");
+  });
+});

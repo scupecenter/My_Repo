@@ -18,9 +18,9 @@ import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition
 import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
-import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundInboundSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
-import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, connectorPackage, connectorReportRows } from "./framework/connector-package";
+import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, connectorPackage, connectorReportRows, connectorMobileStatus, mapInboundRow } from "./framework/connector-package";
 
 const EVERY_MS = 30_000;
 
@@ -294,8 +294,30 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       custom: { enabled: custom.some((c) => c.enabled), deadLetters: custom.reduce((n, c) => n + (c.dead_24h ?? 0), 0) },
       webhooks: { enabled: hooks.some((d) => d.active), deadLetters: hooks.reduce((n, d) => n + (d.dead ?? 0), 0) },
     };
-    return { packages: [connectorPackage("custom"), connectorPackage("webhooks")],
-      report_rows: connectorReportRows(states).filter((r) => r.key === "custom" || r.key === "webhooks") };
+    return { tab: 2, tab_key: "messaging_notifications",
+      tab_label_en: "Messaging & notifications", tab_label_ar: "المراسلة والإشعارات",
+      packages: [connectorPackage("custom"), connectorPackage("webhooks")],
+      report_rows: connectorReportRows(states).filter((r) => r.key === "custom" || r.key === "webhooks"),
+      mobile_status: connectorMobileStatus(states, "en").filter((r) => r.key === "custom" || r.key === "webhooks"),
+      mobile_status_ar: connectorMobileStatus(states, "ar").filter((r) => r.key === "custom" || r.key === "webhooks") };
+  }
+
+  /** POST /settings/integrations/outbound/inbound: map one inbound row
+   * (custom field map + FK resolution) and apply it under the conflict
+   * policy through the database door; dedupe UNIQUE(destination, external). */
+  async inboundApply(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(outboundInboundSchema, raw);
+    const { mapped, warnings, error } = mapInboundRow(b.field_map, b.row,
+      (entity, externalId) => b.fk_links[entity]?.[externalId] ?? null);
+    if (error) throw problems.validation([{ path: "/field_map", code: "invalid", message: error }]);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_outbound_inbound_apply(${b.destination_id}::uuid, ${b.external_id}::text,
+        ${JSON.stringify(mapped)}::jsonb, ${b.conflict_policy}::text,
+        ${b.local ? JSON.stringify(b.local) : null}::jsonb,
+        ${b.provider_updated_at ?? null}::timestamptz, ${b.local_updated_at ?? null}::timestamptz,
+        ${b.reason}::text) AS j`);
+    return { ...(r[0]!.j as Record<string, unknown>), mapped, warnings };
   }
 
   /** GET /settings/integrations/outbound/channels */

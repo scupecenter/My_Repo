@@ -135,3 +135,26 @@ export function chatText(payload: { event?: unknown; title?: unknown }, productN
   const title = oneLine(payload?.title).slice(0, 300).trimEnd();
   return title ? `${product}: ${kind} - ${title}` : `${product}: ${kind}`;
 }
+
+/** POST /settings/integrations/outbound/inbound (packages 6/9): apply one
+ * inbound provider row through the admin custom field map + FK links +
+ * conflict policy. No secret material is accepted or returned. */
+export const outboundInboundSchema = z.object({
+  reason,
+  destination_id: z.string().uuid(),
+  external_id: z.string().trim().min(1).max(200),
+  row: z.record(z.string().max(80), z.unknown()),
+  field_map: z.array(z.object({
+    source: z.string().trim().min(1).max(200), target: z.string().trim().min(1).max(120),
+    required: z.boolean().optional(),
+    transform: z.enum(["trim", "lower", "upper", "number", "boolean", "iso_date"]).optional(),
+    fk_entity: z.string().trim().min(1).max(80).optional(),
+    default_value: z.unknown().optional(),
+  }).strict()).min(1).max(100),
+  conflict_policy: z.enum(["manual", "external_wins", "local_wins", "newest_wins"]).default("manual"),
+  local: z.record(z.string().max(80), z.unknown()).nullable().optional(),
+  provider_updated_at: z.string().datetime().nullable().optional(),
+  local_updated_at: z.string().datetime().nullable().optional(),
+  /** external id -> local id per FK entity, resolved by the caller from real links. */
+  fk_links: z.record(z.string().max(80), z.record(z.string().max(200), z.string().max(200))).default({}),
+}).strict();

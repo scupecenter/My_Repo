@@ -71,6 +71,12 @@ export class OutboundController {
     return this.svc.deliveries(auth, limit, cursor);
   }
 
+  @Post("inbound")
+  @HttpCode(200)
+  inbound(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.inboundApply(auth, body);
+  }
+
   @Get("catalogue")
   catalogue(@Auth() auth: AuthContext) {
     return this.svc.connectorCatalogue(auth);
