@@ -1,11 +1,12 @@
 /** BI/Power BI/OData connector package (tab 3, OFF by default). One template
- *  per BI tool, field mapping + conflict policy, native OData pagination
- *  followed to the end, deliveries on the one automation_event_outbox. */
+ *  per BI tool, field mapping + conflict policy, server-driven OData
+ *  paging (@odata.nextLink from the entity-set door), deliveries on the
+ *  one automation_event_outbox. */
 export const BI_PACKAGE = {
   key: "bi_odata", tab: 3, tabKey: "data", settingsKey: "integrations.bi_odata",
   reportKey: "connector_bi_odata", outbox: "automation_event_outbox",
   direction: "outbound", conflictPolicy: "manual", fieldMapping: true,
-  defaultEnabled: false, secret: "sealed", secretAad: "bi.odata",
+  defaultEnabled: false, secret: "vault",
   testConnection: "fingerprint", mobile: "executive",
   labelEn: "BI / Power BI / OData", labelAr: "ذكاء الأعمال وPower BI وOData",
 } as const;
@@ -22,13 +23,6 @@ export const BI_TOOL_TEMPLATES: BiToolTemplate[] = [
   { tool: "excel", labelEn: "Microsoft Excel", labelAr: "مايكروسوفت إكسل", protocol: "odata_v4", auth: "basic", pagination: "odata_next_link", pageParam: "$skiptoken", pageSizeParam: "$top" },
   { tool: "generic_odata", labelEn: "Generic OData v4", labelAr: "OData v4 عام", protocol: "odata_v4", auth: "bearer_token", pagination: "odata_next_link", pageParam: "$skiptoken", pageSizeParam: "$top" },
 ];
-
-/** Next OData page URL from @odata.nextLink; null ends the follow (no row cap). */
-export function biNextPage(payload: unknown): string | null {
-  if (typeof payload !== "object" || payload === null) return null;
-  const link = (payload as Record<string, unknown>)["@odata.nextLink"];
-  return typeof link === "string" && link.startsWith("https://") ? link : null;
-}
 
 /** Field mapping: rename dataset columns per admin map; unmapped keep name. */
 export function biMapRow(

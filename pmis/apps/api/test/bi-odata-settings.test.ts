@@ -83,7 +83,7 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
   });
 });
 
-import { BI_PACKAGE, BI_TOOL_TEMPLATES, biNextPage, biMapRow, biOdataFingerprint, biResolveMapping } from '../src/bi/bi-package';
+import { BI_PACKAGE, BI_TOOL_TEMPLATES, biMapRow, biOdataFingerprint, biResolveMapping } from '../src/bi/bi-package';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 describe('bi package audit completion', () => {
@@ -91,14 +91,12 @@ describe('bi package audit completion', () => {
     expect(BI_PACKAGE.tab).toBe(3);
     expect(BI_PACKAGE.defaultEnabled).toBe(false);
     expect(BI_PACKAGE.outbox).toBe('automation_event_outbox');
-    expect(BI_PACKAGE.secret).toBe('sealed');
+    expect(BI_PACKAGE.secret).toBe('vault');
     expect(BI_PACKAGE.mobile).toBe('executive');
     expect(BI_TOOL_TEMPLATES.map((t) => t.tool)).toContain('power_bi');
     expect(BI_TOOL_TEMPLATES.every((t) => t.labelAr && t.pagination !== 'none')).toBe(true);
   });
-  it('odata nextLink pagination, field mapping and Test fingerprint binding', () => {
-    expect(biNextPage({ '@odata.nextLink': 'https://x/y?$skiptoken=2' })).toContain('skiptoken');
-    expect(biNextPage({ value: [] })).toBeNull();
+  it('field mapping and Test fingerprint binding', () => {
     expect(biMapRow({ a: 1 }, { a: 'alpha' })).toEqual({ alpha: 1 });
     const fp = biOdataFingerprint(['reports.weekly_status'], 'secretfp1');
     expect(fp).toMatch(/^[0-9a-f]{64}$/);
@@ -128,6 +126,11 @@ describe('bi audit wave: fingerprint binding, mapping/conflict, delivery, report
     const odata = src('bi/bi-odata.service.ts');
     expect(odata).toContain('verifyOdataSecret');
     expect(odata).toContain('biResolveMapping');
+    // the secret seals in the one vault (9991), never under an env/TOTP key
+    expect(svc).toContain('makeVault(this.config.fileEnc)');
+    expect(odata).toContain('makeVault(this.config.fileEnc)');
+    expect(svc).not.toContain('totpEncKey');
+    expect(odata).not.toContain('totpEncKey');
     expect(src('bi/bi-feed.service.ts')).toContain('biMapRow');
   });
   it('pinned-https delivery with retry/DLQ on automation_event_outbox, deterministic dedupe', () => {

@@ -2,7 +2,7 @@ import { Database } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
-import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useDeleteBiOdata, useSetBiFeedSetting, useSetBiOdataSecret, useSetBiOdataSetting, useTestBiOdata } from '@/api/settings';
+import { useBiDatasets, useBiFeedSetting, useBiOdataSetting, useDeleteBiOdata, useDeliverBiOdata, useSetBiFeedSetting, useSetBiOdataSecret, useSetBiOdataSetting, useTestBiOdata } from '@/api/settings';
 import type { UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
@@ -29,9 +29,12 @@ export function BiFeed() {
   const setSecret = useSetBiOdataSecret();
   const testOdata = useTestBiOdata();
   const deleteOdata = useDeleteBiOdata();
+  const deliverOdata = useDeliverBiOdata();
   const [secretDraft, setSecretDraft] = useState('');
   const [secretConfirm, setSecretConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deliverConfirm, setDeliverConfirm] = useState(false);
+  const [clearSecretConfirm, setClearSecretConfirm] = useState(false);
   const [draft, setDraft] = useState<{ enabled: boolean; row_cap: number; daily_calls: number; owners: UserPickerItem[] } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [odataDraft, setOdataDraft] = useState<string | null>(null);
@@ -134,6 +137,8 @@ export function BiFeed() {
           <div className="flex flex-wrap gap-2">
             <button className="btn" data-testid="bi-odata-secret-save" disabled={secretDraft.length < 16} onClick={() => setSecretConfirm(true)}>{t('bifeed.secret_save')}</button>
             <button className="btn" data-testid="bi-odata-test" disabled={testOdata.isPending} onClick={() => testOdata.mutate({ datasets: oItems, ...oCfg() })}>{t('bifeed.test')}</button>
+            <button className="btn" data-testid="bi-odata-secret-clear" disabled={!odata.data.secret_configured} onClick={() => setClearSecretConfirm(true)}>{t('bifeed.secret_clear')}</button>
+            <button className="btn" data-testid="bi-odata-deliver" disabled={!odata.data.push_url} onClick={() => setDeliverConfirm(true)}>{t('bifeed.deliver')}</button>
             <button className="btn" data-testid="bi-odata-delete" onClick={() => setDeleteConfirm(true)}>{t('bifeed.delete')}</button>
           </div>
           {testOdata.data && <p className="text-xs" data-testid="bi-odata-test-result">{testOdata.data.ok ? t('bifeed.test_ok') : testOdata.data.detail} · <span className="mono" dir="ltr">{testOdata.data.fingerprint.slice(0, 16)}</span></p>}
@@ -157,6 +162,18 @@ export function BiFeed() {
         <FormDialog open onClose={() => setSecretConfirm(false)} testid="bi-odata-secret-dialog" title={t('bifeed.secret')} busy={setSecret.isPending} error={setSecret.isError ? errText(setSecret.error as never, t) : null}
           onSubmit={(reason) => setSecret.mutate({ secret: secretDraft, reason }, { onSuccess: () => { toast(t('settings.audited')); setSecretConfirm(false); setSecretDraft(''); } })}>
           <p className="text-sm text-mute">{t('bifeed.secret_note')}</p>
+        </FormDialog>
+      )}
+      {clearSecretConfirm && (
+        <FormDialog open onClose={() => setClearSecretConfirm(false)} testid="bi-odata-secret-clear-dialog" title={t('bifeed.secret_clear')} busy={setSecret.isPending} error={setSecret.isError ? errText(setSecret.error as never, t) : null}
+          onSubmit={(reason) => setSecret.mutate({ clear_secret: true, reason }, { onSuccess: () => { toast(t('settings.audited')); setClearSecretConfirm(false); } })}>
+          <p className="text-sm text-mute">{t('bifeed.secret_clear_note')}</p>
+        </FormDialog>
+      )}
+      {deliverConfirm && (
+        <FormDialog open onClose={() => setDeliverConfirm(false)} testid="bi-odata-deliver-dialog" title={t('bifeed.deliver')} busy={deliverOdata.isPending} error={deliverOdata.isError ? errText(deliverOdata.error as never, t) : null}
+          onSubmit={(reason) => deliverOdata.mutate({ reason }, { onSuccess: () => { toast(t('settings.audited')); setDeliverConfirm(false); } })}>
+          <p className="text-sm text-mute">{t('bifeed.deliver_note')}</p>
         </FormDialog>
       )}
       {deleteConfirm && (

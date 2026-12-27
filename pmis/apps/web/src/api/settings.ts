@@ -1470,6 +1470,13 @@ export const useDeleteBiOdata = () => {
     mutationFn: (body) => api.del('/settings/bi-odata', { body }), onSettled: () => { void refresh(qc, 'bi-odata-setting'); },
   });
 };
+export const useDeliverBiOdata = () => {
+  const qc = useQueryClient();
+  return useMutation<{ delivered: boolean; status: string; attempts: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/bi-odata/deliver', { body }),
+    onSettled: () => { void refresh(qc, 'bi-odata-report'); },
+  });
+};
 export const useBiOdataReport = () => useQuery({ queryKey: ['bi-odata-report'], retry: false,
   queryFn: () => api.get<{ report: { datasets: string[]; pending: number; dead_letters: number } | null }>('/settings/bi-odata/report') });
 export const useSetBiOdataSetting = () => {

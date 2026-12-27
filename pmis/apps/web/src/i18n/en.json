@@ -12708,6 +12708,10 @@
     "test_ok": "Connection test passed",
     "delete": "Delete the OData connection",
     "delete_note": "Removes the dataset allowlist and the sealed secret completely.",
+    "secret_clear": "Clear the sealed secret",
+    "secret_clear_note": "Removes the sealed secret from the vault. Clear the dataset allowlist first while datasets are exposed.",
+    "deliver": "Deliver now",
+    "deliver_note": "Sends one signed delivery to the push URL now (bounded retry, then a dead letter on the outbox).",
     "mobile_title": "BI / OData",
     "pending": "Pending",
     "dead": "Dead letters"

@@ -20234,6 +20234,17 @@ export interface paths {
         };
         delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
+    "/settings/bi-odata/deliver": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Manual (re)delivery to the BI push URL (999506) */
+        post: {
+            parameters: { query?: never; header?: never; path?: never; cookie?: never };
+            requestBody: { content: { "application/json": { reason: string } } };
+            responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } };
+        };
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/reports/contractor-performance": {
         parameters: {
             query?: never;
@@ -67054,6 +67065,11 @@ export interface components {
             secret_configured: boolean;
             secret_fingerprint: string | null;
             fingerprint: string;
+            field_map?: { [key: string]: string };
+            conflict_policy?: "manual" | "external_wins" | "local_wins";
+            push_url?: string | null;
+            tested_fingerprint?: string | null;
+            tested_at?: string | null;
             updated_at: string | null;
             updated_by: {
                 [key: string]: unknown;

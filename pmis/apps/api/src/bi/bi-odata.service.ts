@@ -2,7 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { decryptSecret, parseEncKey } from '../common/totp';
+import { makeVault } from '../integrations/framework/secret-vault';
 import { biConfigCanonical, biMapRow, biOdataFingerprint, biResolveMapping, type BiConflictPolicy } from './bi-package';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -103,10 +103,10 @@ export class BiODataService extends BiGateService {
   async verifyOdataSecret(presented?: string): Promise<Awaited<ReturnType<BiODataService['readState']>>> {
     const cfg = await this.readState();
     if (cfg.datasets.length === 0) return cfg;
-    const key = this.config ? parseEncKey(this.config.totpEncKey) : null;
     let secret: Buffer | null = null;
-    if (key && cfg.secret_enc) {
-      try { secret = decryptSecret(key, 'bi.odata', cfg.secret_enc); } catch { secret = null; }
+    if (this.config?.fileEnc && cfg.secret_enc) {
+      try { secret = Buffer.from(makeVault(this.config.fileEnc).decrypt('bi_odata', cfg.secret_enc), 'utf8'); }
+      catch { secret = null; }
     }
     const fp = biOdataFingerprint(cfg.datasets, cfg.secret_fingerprint, biConfigCanonical(cfg));
     if (!secret || cfg.tested_fingerprint !== fp) {

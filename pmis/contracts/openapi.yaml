@@ -27507,7 +27507,7 @@ paths:
       tags: [settings]
       operationId: putBiOdataSecret
       summary: Save or clear the sealed BI/OData secret (999505)
-      description: System Admin only; a reason and a fresh step-up are required. The secret is write-only, sealed server-side (AES-GCM, AAD bi.odata) and never returned; only secret_configured and its fingerprint are shown. Audited by presence only.
+      description: System Admin only; a reason and a fresh step-up are required. The secret is write-only, sealed server-side in the one secret vault (9991) and never returned; only secret_configured and its fingerprint are shown. Audited by presence only.
       requestBody:
         required: true
         content:
@@ -27539,6 +27539,27 @@ paths:
         '200': {description: The test result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/bi-odata/deliver:
+    post:
+      tags: [settings]
+      operationId: deliverBiOdata
+      summary: Manual (re)delivery to the BI push URL (999506)
+      description: System Admin only; a reason and a fresh step-up are required. One pinned-https signed delivery to the admin push URL, bounded retry, outcome recorded on the one automation_event_outbox.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 900}
+      responses:
+        '200': {description: The delivery outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/contractor-performance:
     get:
       tags: [registers]
@@ -86394,6 +86415,11 @@ components:
         secret_configured: {type: boolean}
         secret_fingerprint: {type: [string, 'null']}
         fingerprint: {type: string}
+        field_map: {type: object, additionalProperties: {type: string}}
+        conflict_policy: {type: string, enum: [manual, external_wins, local_wins]}
+        push_url: {type: [string, 'null']}
+        tested_fingerprint: {type: [string, 'null']}
+        tested_at: {type: [string, 'null'], format: date-time}
         updated_at: {type: [string, 'null']}
         updated_by: {type: [object, 'null'], additionalProperties: true}
         version: {type: integer}

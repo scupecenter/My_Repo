@@ -1422,6 +1422,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/bi-odata/report'],
   ['put', '/settings/bi-odata/secret'],
   ['post', '/settings/bi-odata/test-connection'],
+  ['post', '/settings/bi-odata/deliver'],
   ['delete', '/settings/bi-odata'],
   // PMO-15 (migration 9614): the connector registry, the wiring checklist and the error states.
   ['get', '/pmo-integration/connectors'],

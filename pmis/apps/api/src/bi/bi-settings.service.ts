@@ -1,7 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { makeVault, type Vault } from '../integrations/framework/secret-vault';
 import { BI_PACKAGE, BI_TOOL_TEMPLATES, biConfigCanonical, biOdataFingerprint, type BiConflictPolicy } from './bi-package';
 import { problems } from '../common/problem';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
@@ -145,14 +145,15 @@ export class BiSettingsService {
     return { package: BI_PACKAGE, tools: BI_TOOL_TEMPLATES, report: rows[0]?.r ?? null };
   }
 
-  private secretKey(): Buffer {
-    const key = this.config ? parseEncKey(this.config.totpEncKey) : null;
-    if (!key) throw new Error('The secret key is not configured.');
-    return key;
+  /** The one integration secret vault (9991): master-key ring envelope,
+   *  never an env/TOTP key sealing this connector secret directly. */
+  private vault(): Vault {
+    if (!this.config?.fileEnc) throw new Error('The secret vault is not configured.');
+    return makeVault(this.config.fileEnc);
   }
 
-  /** Sealed BI/OData shared secret: write-only from Settings, AES-GCM sealed
-   *  (AAD bi.odata), never returned; only presence + fingerprint are shown. */
+  /** Sealed BI/OData shared secret: write-only from Settings, sealed in the
+   *  one secret vault (9991), never returned; only presence + fingerprint. */
   async setOdataSecret(auth: AuthContext, raw: unknown): Promise<BiOdataSettingDto> {
     await this.stepUp.require(auth);
     const b = parse(z.object({
@@ -165,7 +166,7 @@ export class BiSettingsService {
       throw problems.validation([{ path: '/secret', code: 'required',
         message: 'Clear the dataset allowlist before clearing the sealed secret.' }]);
     }
-    const enc = b.clear_secret ? '' : encryptSecret(this.secretKey(), 'bi.odata', Buffer.from(b.secret!, 'utf8'));
+    const enc = b.clear_secret ? '' : this.vault().encrypt('bi_odata', b.secret!);
     const fp = b.clear_secret ? null : createHash('sha256').update(b.secret!, 'utf8').digest('hex').slice(0, 16);
     const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(
       Prisma.sql`SELECT bi_odata_secret_save(${enc}::text, ${fp}::text, ${b.reason}::text) AS r`);
@@ -191,8 +192,8 @@ export class BiSettingsService {
     const enc = rows[0]?.r.secret_enc ?? '';
     let ok = true; let detail = 'OData dataset allowlist and sealed secret are in place.';
     if (enc) {
-      try { decryptSecret(this.secretKey(), 'bi.odata', enc); }
-      catch { ok = false; detail = 'The sealed secret does not unseal with the configured key; re-enter it.'; }
+      try { this.vault().decrypt('bi_odata', enc); }
+      catch { ok = false; detail = 'The sealed secret does not unseal in the secret vault; re-enter it.'; }
     } else if (datasets.length > 0) {
       ok = false; detail = 'Datasets are exposed but no sealed secret is configured.';
     }
@@ -226,7 +227,7 @@ export class BiSettingsService {
     let signature = '';
     if (enc) {
       const { createHmac } = await import('node:crypto');
-      signature = createHmac('sha256', decryptSecret(this.secretKey(), 'bi.odata', enc))
+      signature = createHmac('sha256', this.vault().decrypt('bi_odata', enc))
         .update(body, 'utf8').digest('hex');
     }
     const resolved = await resolveWebhookUrl(cfg.push_url);
@@ -241,7 +242,7 @@ export class BiSettingsService {
             headers: { 'content-type': 'application/json', accept: 'application/json',
               'idempotency-key': dedupe,
               ...(signature ? { 'x-bi-signature': signature } : {}),
-              'user-agent': 'sham-bi-odata/1.0 (delivery; non-personal)' },
+              'user-agent': 'bi-odata/1.0 (delivery; non-personal)' },
             body,
           });
           if (res.status >= 200 && res.status < 300) { delivered = true; break; }

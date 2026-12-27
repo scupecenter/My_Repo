@@ -611,6 +611,13 @@ export const settingsHandlers = [
     const j = biOdataView() as unknown as { datasets: string[]; secret_configured?: boolean };
     return HttpResponse.json({ ok: true, detail: 'ok', datasets: j.datasets.length,
       secret_configured: Boolean(j.secret_configured), secret_fingerprint: null, fingerprint: 'mockfingerprint0' }); }),
+  http.post(`${B}/settings/bi-odata/deliver`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    return HttpResponse.json({ delivered: true, status: 'done', attempts: 1 });
+  }),
   http.delete(`${B}/settings/bi-odata`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();

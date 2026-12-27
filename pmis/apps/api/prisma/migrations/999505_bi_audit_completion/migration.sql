@@ -2,7 +2,7 @@
 -- Mirror: db/sql/999505_bi_audit_completion.sql (identical).
 -- Full delete (not row blanking), Report Center door, one-outbox delivery log,
 -- FORCE RLS on the outbox, registry OFF Arabic/English, sealed secret
--- (secret_enc, AAD bi.odata, never returned), Test fingerprint state,
+-- (secret_enc, secret vault 9991, never returned), Test fingerprint state,
 -- dataset-key shape enforced in the door, secret preserved across saves.
 
 /** Full delete: removes the BI OData setting row itself (guarded door only). */
