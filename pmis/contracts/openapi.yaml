@@ -4081,11 +4081,39 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/scim/catalog:
+    get:
+      tags: [Settings]
+      summary: SCIM catalog (package 14, tab 3, OFF default, outbox log)
+      operationId: scimCatalog
+      responses:
+        '200': { description: SCIM catalog surface (no secret values). }
+  /settings/integrations/external/scim/report-center:
+    get:
+      tags: [Settings]
+      summary: SCIM Report Center row
+      operationId: scimReportCenter
+      responses:
+        '200': { description: SCIM report-center surface (no secret values). }
+  /settings/integrations/external/scim/mobile-summary:
+    get:
+      tags: [Settings]
+      summary: SCIM mobile summary
+      operationId: scimMobileSummary
+      responses:
+        '200': { description: SCIM mobile-summary surface (no secret values). }
+  /settings/integrations/external/scim/relations:
+    get:
+      tags: [Settings]
+      summary: SCIM relations map
+      operationId: scimRelations
+      responses:
+        '200': { description: SCIM relations surface (no secret values). }
   /settings/integrations/external/scim/test:
     post:
       tags: [settings]
       operationId: testScim
-      summary: Test the SCIM connection (sealed token, imposed fingerprint, real list door)
+      summary: Test SCIM before enabling (OFF draft, sealed token, imposed fingerprint, activation proof)
       description: |
         Package 14. System Admin (403 `action_forbidden` otherwise). Writes nothing, never returns the token.
         Always 200 (except 401/403) with `ok`, `code` (`ok`/`scim_disabled`/`secret_missing`/`fingerprint_mismatch`/`token_invalid`),

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   scimApplyFieldMapping, scimAttrsOf, scimAttrsOnto, scimEtag, scimEtagMatches, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort,
 } from '../src/common/scim-resource';
+import { readFileSync } from 'node:fs';
+import { scimActivationProof, scimActivationProofValid, scimGateConfig } from '../src/integrations/external-integrations.service';
 
 const users: Array<{ id: string; [key: string]: unknown }> = [
   { id: '1', userName: 'a@x.io', displayName: 'Ann', active: true, emails: [{ value: 'a@x.io', primary: true }], title: 'Engineer', meta: { version: 'v1' } },
@@ -91,5 +93,33 @@ describe('SCIM complete (package 14)', () => {
     expect(scimEtagMatches('*', etag)).toBe(true);
     expect(scimEtagMatches('W/"other"', etag)).toBe(false);
     expect(scimEtagMatches(undefined, etag)).toBe(false);
+  });
+});
+
+describe('SCIM test-before-enable + outbox (package 14)', () => {
+  it('proof binds gate config and token; any change or expiry invalidates', () => {
+    const key = Buffer.alloc(32, 7);
+    const cfg = { field_mapping: { title: 'jobTitle' }, conflict_policy: 'manual' };
+    const proof = scimActivationProof(key, cfg, 'tok-1234567890', Date.now() + 60_000);
+    expect(scimActivationProofValid(key, proof, cfg, 'tok-1234567890')).toBe(true);
+    expect(scimActivationProofValid(key, proof, { ...cfg, conflict_policy: 'local_wins' }, 'tok-1234567890')).toBe(false);
+    expect(scimActivationProofValid(key, proof, cfg, 'other-token')).toBe(false);
+    const expired = scimActivationProof(key, cfg, 'tok-1234567890', Date.now() - 1);
+    expect(scimActivationProofValid(key, expired, cfg, 'tok-1234567890')).toBe(false);
+    expect(scimGateConfig({ ...cfg, secret_fingerprint: 'a'.repeat(16), other: 1 }))
+      .toEqual({ ...cfg, secret_fingerprint: 'a'.repeat(16) });
+  });
+  it('migration: one outbox, delivery log, tab-3 seed, mirror identical', () => {
+    const mig = readFileSync(new URL('../prisma/migrations/999696_scim_complete/migration.sql', import.meta.url), 'utf8');
+    const mirror = readFileSync(new URL('../../../db/sql/999696_scim_complete.sql', import.meta.url), 'utf8');
+    expect(mirror).toBe(mig);
+    for (const needle of ['scim_event_emit', 'scim_delivery_log_json', 'scim_test_counts',
+      'automation_event_outbox', 'FORCE ROW LEVEL SECURITY',
+      "'integrations.connector.scim'", '"tab": 3', '"package": 14']) {
+      expect(mig).toContain(needle);
+    }
+    const svc = readFileSync(new URL('../src/integrations/external-integrations.service.ts', import.meta.url), 'utf8');
+    expect(svc).not.toContain("code: 'scim_disabled'");
+    expect(svc).toContain('Test SCIM successfully before enabling it');
   });
 });

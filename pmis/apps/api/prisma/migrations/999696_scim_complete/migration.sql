@@ -182,3 +182,138 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.scim_setting_delete(text) TO pmis_app;
   END IF;
 END $$;
+
+-- SCIM completeness round 2 (package 14): test-before-enable support, the one
+-- automation_event_outbox for every applied SCIM change (retry/DLQ/log ride
+-- the automation drain; no parallel queue), tab-3 catalog seed OFF, and the
+-- full delete also clears pending/dead SCIM outbox rows. SAFE TO REPEAT.
+ALTER TABLE public.automation_event_outbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.automation_event_outbox FORCE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.scim_test_counts() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN jsonb_build_object(
+    'users', (SELECT count(*) FROM public.scim_identities),
+    'groups', CASE WHEN to_regclass('public.sso_scim_group_links') IS NULL THEN 0
+      ELSE (SELECT count(*) FROM public.sso_scim_group_links) END);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.scim_event_emit(p_op text, p_external_id text, p_version text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_require_enabled('scim');
+  IF p_op NOT IN ('user_upsert','user_patch','user_delete','user_deactivate',
+                  'group_upsert','group_patch','group_delete') THEN
+    RAISE EXCEPTION 'unknown SCIM operation' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO public.automation_event_outbox
+    (source, event_name, subject_key, subject, dedupe_key)
+  VALUES ('connector', 'scim_' || p_op, 'connector:scim',
+    jsonb_build_object('connector', 'scim', 'op', p_op,
+      'external_id', left(COALESCE(p_external_id, ''), 512),
+      'version', left(COALESCE(p_version, ''), 200)),
+    'scim:' || md5(p_op || ':' || COALESCE(p_external_id, '') || ':' || COALESCE(p_version, '')))
+  ON CONFLICT (dedupe_key) DO NOTHING
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('queued', v_id IS NOT NULL, 'outbox_id', v_id,
+    'table', 'automation_event_outbox');
+END $$;
+
+CREATE OR REPLACE FUNCTION public.scim_delivery_log_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN jsonb_build_object(
+    'table', 'automation_event_outbox',
+    'pending', (SELECT count(*) FROM public.automation_event_outbox
+      WHERE subject_key = 'connector:scim' AND status = 'pending'),
+    'dead_letter', (SELECT count(*) FROM public.automation_event_outbox
+      WHERE subject_key = 'connector:scim' AND status = 'dead'),
+    'done', (SELECT count(*) FROM public.automation_event_outbox
+      WHERE subject_key = 'connector:scim' AND status = 'done'),
+    'items', COALESCE((SELECT jsonb_agg(x ORDER BY x->>'created_at' DESC) FROM (
+      SELECT jsonb_build_object('id', o.id, 'event_name', o.event_name,
+        'status', o.status, 'attempts', o.attempts, 'last_error', o.last_error,
+        'subject', o.subject, 'created_at', o.created_at, 'processed_at', o.processed_at) AS x
+      FROM public.automation_event_outbox o
+      WHERE o.subject_key = 'connector:scim'
+      ORDER BY o.created_at DESC LIMIT 200) s), '[]'::jsonb));
+END $$;
+
+-- Full delete, extended: pending/dead SCIM outbox rows go with the connection.
+CREATE OR REPLACE FUNCTION public.scim_setting_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_identities integer := 0; v_groups integer := 0; v_outbox integer := 0;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  UPDATE public.users u SET status = 'disabled'::"UserStatus", updated_at = now()
+   WHERE u.id IN (SELECT i.user_id FROM public.scim_identities i);
+  DELETE FROM public.group_members
+   WHERE user_id IN (SELECT i.user_id FROM public.scim_identities i);
+  DELETE FROM public.scim_identities;
+  GET DIAGNOSTICS v_identities = ROW_COUNT;
+  IF to_regclass('public.sso_scim_group_links') IS NOT NULL THEN
+    DELETE FROM public.group_members
+     WHERE group_id IN (SELECT l.group_id FROM public.sso_scim_group_links l);
+    UPDATE public.groups g SET is_active = false
+     WHERE g.id IN (SELECT l.group_id FROM public.sso_scim_group_links l);
+    DELETE FROM public.sso_scim_group_links;
+    GET DIAGNOSTICS v_groups = ROW_COUNT;
+  END IF;
+  DELETE FROM public.automation_event_outbox
+   WHERE subject_key = 'connector:scim' AND status IN ('pending', 'dead');
+  GET DIAGNOSTICS v_outbox = ROW_COUNT;
+  DELETE FROM public.ext_integration_settings WHERE kind = 'scim';
+  PERFORM public.ext_audit('scim_setting_delete', 'ext_integration_setting', 'scim', NULL,
+    jsonb_build_object('identities_removed', v_identities, 'group_links_removed', v_groups,
+      'outbox_rows_removed', v_outbox),
+    btrim(p_reason));
+  RETURN jsonb_build_object('kind', 'scim', 'deleted', true, 'enabled', false,
+    'config', '{}'::jsonb, 'has_secret', false,
+    'identities_removed', v_identities, 'group_links_removed', v_groups,
+    'outbox_rows_removed', v_outbox);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['scim_test_counts()', 'scim_event_emit(text, text, text)',
+    'scim_delivery_log_json()', 'scim_setting_delete(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_identity_owner', f);
+  END LOOP;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_event_outbox TO pmis_identity_owner;
+  GRANT EXECUTE ON FUNCTION public.calc_require_admin(text, boolean),
+    public.calc_require_reason(text), public.ext_require_enabled(text) TO pmis_identity_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.scim_test_counts(),
+      public.scim_event_emit(text, text, text), public.scim_delivery_log_json(),
+      public.scim_setting_delete(text) TO pmis_app;
+  END IF;
+END $$;
+
+-- Unified catalog registration (package 14, tab 3 identity): OFF by default.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'settings_registry' AND column_name = 'key')
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'settings_registry' AND column_name = 'value') THEN
+    INSERT INTO public.settings_registry (key, value)
+    SELECT 'integrations.connector.scim',
+      '{"enabled": false, "tab": 3, "package": 14, "label_en": "SCIM provisioning", "label_ar": "تزويد SCIM"}'::jsonb
+    WHERE NOT EXISTS (SELECT 1 FROM public.settings_registry
+      WHERE key = 'integrations.connector.scim');
+  END IF;
+END $$;

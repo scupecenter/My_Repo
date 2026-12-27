@@ -27,6 +27,22 @@ export class ExternalSettingsController {
     return this.svc.deleteScimSetting(body);
   }
 
+  @Get('scim/catalog')
+  @Header('Cache-Control', 'no-store')
+  scimCatalog() { return this.svc.scimCatalog(); }
+
+  @Get('scim/report-center')
+  @Header('Cache-Control', 'no-store')
+  scimReportCenter() { return this.svc.scimReportCenter(); }
+
+  @Get('scim/mobile-summary')
+  @Header('Cache-Control', 'no-store')
+  scimMobileSummary() { return this.svc.scimMobileSummary(); }
+
+  @Get('scim/relations')
+  @Header('Cache-Control', 'no-store')
+  scimRelations() { return this.svc.scimRelations(); }
+
   @Put(':kind')
   save(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.saveSetting(kind, body);
