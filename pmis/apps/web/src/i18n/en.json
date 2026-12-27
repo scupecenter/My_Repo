@@ -1,8 +1,11 @@
 {
   "updremote.title": "Updater, support centre and remote marketplace",
-  "updremote.note": "Off by default. The host is fixed in Settings, every request is pinned, and the remote catalog is signature-verified.",
+  "updremote.note": "Off by default. The host is fixed in Settings, every request is pinned, updates must be signed, and the remote catalog secret is sealed.",
   "updremote.test": "Test feed",
   "updremote.catalog": "Remote catalog",
+  "updremote.catalog_save": "Save remote catalog",
+  "updremote.catalog_secret": "Catalog secret (sealed, never shown)",
+  "updremote.catalog_secret_set": "Catalog secret stored — leave blank to keep",
   "ask.title": "Ask",
   "ask.conversations": "Ask conversations",
   "ask.new": "New question",

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useRemoteCatalog, useSaveUpdaterRemoteConfig, useUpdaterFeedApply, useUpdaterFeedCheck, useUpdaterFeedTest, useUpdaterRemoteConfig, useWipeUpdaterRemote } from "../../api/updaterRemote";
+import { useDeleteRemoteCatalog, useRemoteCatalog, useRemoteCatalogConfig, useSaveRemoteCatalog, useSaveUpdaterRemoteConfig, useUpdaterFeedApply, useUpdaterFeedCheck, useUpdaterFeedTest, useUpdaterRemoteConfig, useWipeUpdaterRemote } from "../../api/updaterRemote";
 
 /** Packages 34/41 settings surface: OFF by default, test before enable, full delete. */
 export function UpdaterRemote() {
@@ -12,6 +12,9 @@ export function UpdaterRemote() {
   const check = useUpdaterFeedCheck();
   const apply = useUpdaterFeedApply();
   const catalog = useRemoteCatalog();
+  const catalogConfig = useRemoteCatalogConfig();
+  const saveCatalog = useSaveRemoteCatalog();
+  const deleteCatalog = useDeleteRemoteCatalog();
   const [draft, setDraft] = useState<Record<string, string | boolean> | null>(null);
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<string | null>(null);
@@ -21,8 +24,8 @@ export function UpdaterRemote() {
   const f = draft ?? {
     feed_enabled: cur.updater_feed.enabled, feed_host: cur.updater_feed.host,
     feed_url: cur.updater_feed.feed_url, support_centre_url: cur.updater_feed.support_centre_url,
-    catalog_enabled: cur.remote_catalog.enabled, catalog_host: cur.remote_catalog.host,
-    catalog_url: cur.remote_catalog.catalog_url, vendor_public_key_pem: "",
+    catalog_enabled: catalogConfig.data?.enabled ?? false,
+    catalog_url: catalogConfig.data?.catalog_url ?? "", catalog_secret: "",
   };
   const set = (k: string, v: string | boolean) => { setDraft({ ...f, [k]: v }); setTestedFingerprint(null); };
   const feedDraft = { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url };
@@ -54,11 +57,11 @@ export function UpdaterRemote() {
         <input type="checkbox" data-testid="updremote-catalog-enabled" checked={f.catalog_enabled === true}
           onChange={(e) => set("catalog_enabled", e.target.checked)} />{t("updremote.catalog_enabled")}</label>
       <div className="grid gap-2 sm:grid-cols-2">
-        {field("catalog_host", "updremote.catalog_host")}{field("catalog_url", "updremote.catalog_url")}
+        {field("catalog_url", "updremote.catalog_url")}
+        <label className="block text-sm">{t(catalogConfig.data?.secret_configured ? "updremote.catalog_secret_set" : "updremote.catalog_secret")}
+          <input type="password" className="input mt-1 w-full font-mono" dir="ltr" data-testid="updremote-catalog-secret"
+            value={String(f.catalog_secret)} onChange={(e) => set("catalog_secret", e.target.value)} autoComplete="new-password" /></label>
       </div>
-      <label className="block text-sm">{t(cur.remote_catalog.vendor_key_configured ? "updremote.vendor_key_set" : "updremote.vendor_key")}
-        <textarea className="input mono mt-1 w-full" rows={3} data-testid="updremote-vendor-key" value={String(f.vendor_public_key_pem)}
-          onChange={(e) => set("vendor_public_key_pem", e.target.value)} /></label>
       <label className="block text-sm">{t("updremote.reason")}
         <input className="input mt-1 w-full" data-testid="updremote-reason" value={reason}
           onChange={(e) => setReason(e.target.value)} /></label>
@@ -70,8 +73,6 @@ export function UpdaterRemote() {
           disabled={save.isPending || reason.trim().length < 3 || (f.feed_enabled === true && !effectiveFingerprint)}
           onClick={() => save.mutate({
             updater_feed: { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url },
-            remote_catalog: { enabled: f.catalog_enabled, host: f.catalog_host, catalog_url: f.catalog_url,
-              ...(String(f.vendor_public_key_pem).trim() ? { vendor_public_key_pem: f.vendor_public_key_pem } : {}) },
             ...(effectiveFingerprint ? { tested_fingerprint: effectiveFingerprint } : {}),
             reason,
           }, { onSuccess: () => { setDraft(null); setReason(""); setResult(t("updremote.saved")); }, onError: err })}>
@@ -85,6 +86,11 @@ export function UpdaterRemote() {
           disabled={apply.isPending || !cur.updater_feed.enabled || reason.trim().length < 3}
           onClick={() => apply.mutate({ reason, fingerprint: cur.updater_feed.fingerprint },
             { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.apply")}</button>
+        <button type="button" className="btn" data-testid="updremote-catalog-save"
+          disabled={saveCatalog.isPending || reason.trim().length < 3}
+          onClick={() => saveCatalog.mutate({ enabled: f.catalog_enabled === true, catalog_url: String(f.catalog_url),
+            ...(String(f.catalog_secret) ? { secret: String(f.catalog_secret) } : {}), reason },
+            { onSuccess: () => { setDraft(null); setResult(t("updremote.saved")); }, onError: err })}>{t("updremote.catalog_save")}</button>
         <button type="button" className="btn" data-testid="updremote-catalog"
           onClick={() => catalog.mutate(undefined, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.catalog")}</button>
         <button type="button" className="btn" data-testid="updremote-wipe-feed"
@@ -93,7 +99,7 @@ export function UpdaterRemote() {
             { onSuccess: () => { setDraft(null); setResult(t("updremote.wiped")); }, onError: err })}>{t("updremote.wipe_feed")}</button>
         <button type="button" className="btn" data-testid="updremote-wipe-catalog"
           disabled={wipe.isPending || reason.trim().length < 3}
-          onClick={() => wipe.mutate({ key: "marketplace.remote_catalog", reason },
+          onClick={() => deleteCatalog.mutate({ reason },
             { onSuccess: () => { setDraft(null); setResult(t("updremote.wiped")); }, onError: err })}>{t("updremote.wipe_catalog")}</button>
       </div>
     </section>

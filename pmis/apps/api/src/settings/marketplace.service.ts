@@ -93,6 +93,7 @@ const MODULE_SWITCHES: readonly {
 }[] = [
   { key: 'weather', setting: 'weather.config', name_en: 'Weather overlay', name_ar: 'تراكب الطقس', summary_en: 'A weather forecast per site on the map and the site page.', summary_ar: 'توقّع الطقس لكل موقع على الخريطة وصفحة الموقع.', audience_en: 'Everyone signed in.', audience_ar: 'كل من سجّل دخوله.', link: '/admin/settings/screens/weather', right: 'admin.settings:edit', external: true, depends_on: ['module:sites'] },
   { key: 'ocr', setting: 'documents.ocr_enabled', name_en: 'Scanned-document text (OCR)', name_ar: 'قراءة نص المستندات الممسوحة (OCR)', summary_en: 'Reads the text of scanned documents so search finds them.', summary_ar: 'تقرأ نص المستندات الممسوحة ضوئيًّا ليجدها البحث.', audience_en: 'Everyone who searches documents.', audience_ar: 'كل من يبحث في المستندات.', link: '/admin/settings/documents/search', right: 'system_admin', external: false, depends_on: ['module:library'] },
+  { key: 'updater', setting: 'updater.feed', name_en: 'Updater and support centre', name_ar: 'المحدّث ومركز الدعم', summary_en: 'Checks the pinned vendor feed for a signed update and shows the support centre link. Off by default.', summary_ar: 'يفحص موجز المورّد المثبّت بحثًا عن تحديث موقّع ويعرض رابط مركز الدعم. متوقف افتراضيًا.', audience_en: 'System administrators; the support link is shown to users through the Support Centre.', audience_ar: 'مديرو النظام؛ ويظهر رابط الدعم للمستخدمين عبر مركز الدعم.', link: '/admin/settings/screens/marketplace', right: 'system_admin', external: true, depends_on: [] },
   { key: 'outbound', setting: 'integrations.outbound_enabled', name_en: 'Outbound integrations', name_ar: 'التكاملات الصادرة', summary_en: 'Sends notices to outside systems (webhooks, Slack or Teams).', summary_ar: 'ترسل التنبيهات إلى الأنظمة الخارجية (webhooks وSlack وTeams).', audience_en: 'The connected outside systems.', audience_ar: 'الأنظمة الخارجية الموصولة.', link: '/admin/settings/alerts/outbound', right: 'admin.settings:edit', external: true, depends_on: [] },
 ];
 
@@ -228,7 +229,7 @@ export class MarketplaceService {
 
     // 4. Module switches of the settings table (all off by default until an admin turns them on).
     const rows = await this.door.queryRows<{ key: string; value: unknown }[]>(Prisma.sql`
-      SELECT key, value FROM public.settings WHERE key IN ('weather.config', 'documents.ocr_enabled', 'integrations.outbound_enabled')`);
+      SELECT key, value FROM public.settings WHERE key IN ('weather.config', 'documents.ocr_enabled', 'integrations.outbound_enabled', 'updater.feed')`);
     const values = new Map(rows.map((r) => [r.key, r.value]));
     for (const s of MODULE_SWITCHES) {
       const v = values.get(s.setting);
@@ -246,7 +247,7 @@ export class MarketplaceService {
     // 5. The External access card: the global kill switch itself (E1). Display only here; the header control owns the flip through its own route.
     cards.push({
       key: 'switch:external', kind: 'module_switch', name_en: 'External access', name_ar: 'الوصول الخارجي',
-      summary_en: 'Suspends every external-facing part at once (the weather overlay and the outbound integrations).', summary_ar: 'يعلّق كل الأجزاء الخارجية دفعة واحدة (تراكب الطقس والتكاملات الصادرة).',
+      summary_en: 'Suspends every external-facing part at once (the weather overlay, the outbound integrations and the updater feed).', summary_ar: 'يعلّق كل الأجزاء الخارجية دفعة واحدة (تراكب الطقس والتكاملات الصادرة وموجز التحديث).',
       state: suspended ? 'off' : 'on', gated: false, switchable: false, settings_link: null,
       can_edit: sysAdmin, owner_right: 'system_admin',
       audience_en: 'System Admin only.', audience_ar: 'مشرف النظام فقط.',

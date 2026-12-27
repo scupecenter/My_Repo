@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
   catalogEntryVerdict, downloadVerdict, feedConfigFingerprint, normaliseFeedConfig, paginateReleases,
-  parseUpdateFeed, remoteUpdateVerdict, supportLinkVerdict, testFingerprintVerdict, verifyCatalogSignature,
+  canonicalFeedJson, parseUpdateFeed, remoteUpdateVerdict, signedFeedVerdict, supportLinkVerdict, testFingerprintVerdict, verifyCatalogSignature,
 } from "../src/settings/updater-marketplace-remote.rules";
 
 /** Packages 34/41 (marketplace side) acceptance, pure layer. */
@@ -42,6 +42,7 @@ describe("updater + marketplace remote 34/41", () => {
     const conflict = parseUpdateFeed({ version: "2.0.0", url: "https://updates.example/a.tgz", package_url: "https://updates.example/b.tgz", sha256: sha }, "updates.example");
     expect(conflict.ok).toBe(false);
     expect(conflict.error).toMatch(/conflict/);
+    expect(parseUpdateFeed({ version: "2.0.0", package_url: "https://updates.example/p.tgz", package_sha256: sha, package_size: 1, size: 2 }, "updates.example").ok).toBe(false);
   });
   it("package 34 support link: https usable, http/credentials/private refused", () => {
     expect(supportLinkVerdict("https://support.example/help").ok).toBe(true);
@@ -49,6 +50,9 @@ describe("updater + marketplace remote 34/41", () => {
     expect(supportLinkVerdict("https://user:pass@support.example/help").ok).toBe(false);
     expect(supportLinkVerdict("https://127.0.0.1/help").ok).toBe(false);
     expect(supportLinkVerdict("https://192.168.1.5/help").ok).toBe(false);
+    expect(supportLinkVerdict("https://100.64.1.5/help").ok).toBe(false);
+    expect(supportLinkVerdict("https://[fd00::1]/help").ok).toBe(false);
+    expect(supportLinkVerdict("https://[::ffff:127.0.0.1]/help").ok).toBe(false);
   });
   it("package 34 download verdict: actual bytes must match sha256 and size", () => {
     const pkg = Buffer.from("update-package-bytes");
@@ -75,5 +79,17 @@ describe("updater + marketplace remote 34/41", () => {
     expect(testFingerprintVerdict(fp, "").ok).toBe(false);
     const changed = normaliseFeedConfig({ ...cfg, feed_url: "https://updates.example/other.json" });
     expect(testFingerprintVerdict(feedConfigFingerprint({ ...changed }), fp).ok).toBe(false);
+  });
+  it("package 34 apply requires a signed manifest with declared size", () => {
+    const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+    const pem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    const unsigned = { version: "2.0.0", package_url: "https://updates.example/p.tgz", package_sha256: "a".repeat(64), package_size: 123 };
+    const signature = sign(null, Buffer.from(canonicalFeedJson(unsigned)), privateKey).toString("base64");
+    const raw = { ...unsigned, signature };
+    const feed = parseUpdateFeed(raw, "updates.example").feed!;
+    expect(signedFeedVerdict(raw, feed, pem).ok).toBe(true);
+    expect(signedFeedVerdict(unsigned, parseUpdateFeed(unsigned, "updates.example").feed!, pem).ok).toBe(false);
+    expect(signedFeedVerdict({ ...raw, package_size: 124 }, feed, pem).ok).toBe(false);
+    expect(signedFeedVerdict(raw, feed, "").ok).toBe(false);
   });
 });

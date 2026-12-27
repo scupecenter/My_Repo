@@ -1,2 +1,3 @@
 - Packages 34/41: updater/support feed test with pinning and signed remote marketplace catalog/download/update check, OFF by default (999762).
 - Package 34 completion: fingerprint-enforced Test, actual pinned download with sha256/size verification and apply approval through the existing updater door, and a validated/used support-centre link.
+- Package 34 audit repair: signed-manifest-only apply (unsigned refused+recorded), backup/auto-rollback forced, central catalogue card + external kill switch, support-link portal sync cleared on disable, and the updater door no longer touches the package-41 remote catalog or its sealed secret (screen uses the catalog door).

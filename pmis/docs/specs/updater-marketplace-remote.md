@@ -12,8 +12,12 @@ save. The feed accepts feed or signed-manifest field names
 (`url`/`package_url`, `sha256`/`package_sha256`, `package_size`) and refuses
 conflicting duplicates; check is anti-rollback against
 `updater.current_version` in Settings and paginates a feed `releases` list.
-Apply actually downloads the package from the pinned host (bounded retry on
-transient failure), verifies sha256 and declared size, then approves that
+Apply requires a signed manifest (Ed25519 over the canonical unsigned
+bytes, key in Settings `updater.signing_public_key`, declared
+`package_size` mandatory; unsigned feeds are refused and recorded),
+actually downloads the package from the pinned host (bounded retry on
+transient failure), verifies sha256 and declared size, forces
+`updater.require_backup`/`updater.auto_rollback` on, then approves that
 exact version through the existing updater door (`updater.feed_url`,
 `manual_approve` unless already applying, `updater.approved_version`,
 `updater_record` — its Outbox event is the sole event path) so the host
@@ -30,4 +34,10 @@ synced to the existing `support.portal_url`. Full delete wipes
 The remote catalog (package 41) has exactly one config and door, in
 MarketplaceService (`/settings/marketplace/remote/*`): sealed secret sent
 only to the catalog origin, sha256 checksum required before install through
-the existing package door.
+the existing package door. The updater door refuses any `remote_catalog`
+payload and never reads/writes that key, so saving or wiping the feed
+cannot wipe the sealed catalog secret; the screen saves the catalog only
+through its own door. The feed is a central-catalogue card
+(`switch:updater`, external) and the global external kill switch suspends
+test/check/apply/enable. The support link syncs to `support.portal_url`
+only while enabled and is cleared there on disable/remove/wipe.

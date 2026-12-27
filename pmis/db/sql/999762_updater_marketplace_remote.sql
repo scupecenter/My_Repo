@@ -16,13 +16,13 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('updater.feed', 'integrations', 'object',
    '{"enabled":false,"host":null,"feed_url":null,"support_centre_url":null}'::jsonb,
-   'admin_save_setting', '/settings/marketplace',
+   'admin_save_setting', '/admin/settings/screens/marketplace',
    'Updater feed (999762): enable switch, pinned host, feed and support centre URLs.',
    'updater marketplace remote (999762)', now(), ARRAY['global'],
    '{"required_keys":["enabled","host","feed_url","support_centre_url"]}'::jsonb,
    '{"control":"json","section":"screens/marketplace","label_en":"Updater feed","label_ar":"موجز التحديث","order":764}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/settings/marketplace","en":"App Marketplace","ar":"سوق التطبيقات"}]'::jsonb)
+   '[{"surface":"web","route":"/admin/settings/screens/marketplace","en":"App Marketplace","ar":"سوق التطبيقات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

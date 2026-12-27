@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { ProblemException } from "../common/problem";
@@ -6,7 +6,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbo
 import { DbDoorService } from "../platform/db-door";
 import {
   downloadVerdict, feedConfigFingerprint, normaliseFeedConfig, paginateReleases, parseUpdateFeed,
-  remoteUpdateVerdict, supportLinkVerdict, testFingerprintVerdict, verifyCatalogSignature,
+  remoteUpdateVerdict, signedFeedVerdict, supportLinkVerdict, testFingerprintVerdict,
   type FeedConfigValue, type UpdateFeed,
 } from "./updater-marketplace-remote.rules";
 
@@ -28,7 +28,25 @@ import {
  */
 @Injectable()
 export class UpdaterMarketplaceRemoteService {
+  private readonly log = new Logger("updater-feed");
+  private tail: Promise<unknown> = Promise.resolve();
   constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
+
+  /** Serialises save/apply/wipe in this process so a double submit dedupes
+   * on the approved version instead of downloading/recording twice. */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.tail.then(fn, fn);
+    this.tail = run.catch((e) => { this.log.warn(`updater failure-record failed: ${e instanceof Error ? e.message : "error"}`); return null; });
+    return run;
+  }
+
+  /** The central external kill switch suspends this external feed too. */
+  private async assertNotSuspended(): Promise<void> {
+    const v = await this.settings("integrations.external_suspended") as { suspended?: unknown } | boolean;
+    if (v === true || (typeof v === "object" && v !== null && v.suspended === true)) {
+      throw new ProblemException(422, "validation_failed", { detail: "External access is suspended by the central kill switch; the updater feed was not contacted." });
+    }
+  }
 
   private async settings(key: string): Promise<Record<string, unknown>> {
     const rows = await this.door.queryRows<{ value: Record<string, unknown> }[]>(
@@ -131,6 +149,7 @@ export class UpdaterMarketplaceRemoteService {
    */
   async testFeed(raw: { updater_feed?: Record<string, unknown>; fingerprint?: string } = {}): Promise<unknown> {
     await this.admin();
+    await this.assertNotSuspended();
     const draft = raw?.updater_feed ? normaliseFeedConfig(raw.updater_feed) : null;
     const value = draft ?? normaliseFeedConfig(await this.settings("updater.feed"));
     const fingerprint = feedConfigFingerprint({ ...value });
@@ -151,13 +170,19 @@ export class UpdaterMarketplaceRemoteService {
    * with bounded pagination over a feed releases list when present. */
   async checkUpdate(raw: { current_version?: string; page?: number; page_size?: number }): Promise<unknown> {
     await this.admin();
+    await this.assertNotSuspended();
     const value = normaliseFeedConfig(await this.settings("updater.feed"));
     if (!value.enabled) throw new ProblemException(422, "validation_failed", { detail: "updater.feed is off in Settings." });
     const probe = await this.probeFeed(value);
     if (!probe.feed) throw new ProblemException(422, "validation_failed", { detail: probe.feed_error ?? "bad feed" });
     const current = (await this.scalarSetting("updater.current_version")) || String(raw?.current_version ?? "0.0.0");
+    const page = paginateReleases(probe.raw.releases, raw?.page, raw?.page_size);
+    const parsed = page.items.map((r) => parseUpdateFeed(
+      (typeof r === "object" && r !== null ? r : {}) as Record<string, unknown>, value.host ?? ""));
     return { ...remoteUpdateVerdict(current, probe.feed.version), current_version: current, feed: probe.feed,
-      support: probe.support, releases: paginateReleases(probe.raw.releases, raw?.page, raw?.page_size) };
+      support: probe.support,
+      releases: { ...page, items: parsed.filter((x) => x.ok).map((x) => x.feed),
+        invalid: parsed.filter((x) => !x.ok).length } };
   }
 
   private async record(kind: string, state: string, from: string | null, to: string, detail: string, reason: string): Promise<unknown> {
@@ -176,7 +201,12 @@ export class UpdaterMarketplaceRemoteService {
    * a refused/failed download is recorded (log/DLQ) and nothing is approved.
    */
   async applyUpdate(raw: { reason?: string; fingerprint?: string }): Promise<unknown> {
+    return this.serial(() => this.applyUpdateLocked(raw));
+  }
+
+  private async applyUpdateLocked(raw: { reason?: string; fingerprint?: string }): Promise<unknown> {
     await this.admin();
+    await this.assertNotSuspended();
     const reason = String(raw?.reason ?? "").trim();
     if (reason.length < 3) throw new ProblemException(422, "validation_failed", { detail: "a reason of at least 3 characters is required" });
     const value = normaliseFeedConfig(await this.settings("updater.feed"));
@@ -190,6 +220,12 @@ export class UpdaterMarketplaceRemoteService {
     if (current && !remoteUpdateVerdict(current, feed.version).update) {
       throw new ProblemException(409, "invalid_transition", {
         detail: `feed version ${feed.version} is not newer than the installed ${current}: anti-rollback refused, nothing was downloaded.` });
+    }
+    const signed = signedFeedVerdict(probe.raw, feed, await this.scalarSetting("updater.signing_public_key"));
+    if (!signed.ok) {
+      await this.record("apply", "refused", current, feed.version, signed.error ?? "unsigned feed refused", reason)
+        .catch((e) => { this.log.warn(`updater refused-record failed: ${e instanceof Error ? e.message : "error"}`); return null; });
+      throw new ProblemException(422, "validation_failed", { detail: signed.error });
     }
     const approved = await this.scalarSetting("updater.approved_version");
     const mode = await this.scalarSetting("updater.mode");
@@ -206,19 +242,21 @@ export class UpdaterMarketplaceRemoteService {
       pkg = out.body;
     } catch (e) {
       const detail = e instanceof Error ? e.message : "update package download failed";
-      await this.record("apply", "failed", current, feed.version, `download failed: ${detail}`, reason).catch(() => null);
+      await this.record("apply", "failed", current, feed.version, `download failed: ${detail}`, reason).catch((e) => { this.log.warn(`updater failure-record failed: ${e instanceof Error ? e.message : "error"}`); return null; });
       throw e;
     }
     const check = downloadVerdict(feed, pkg);
     if (!check.ok) {
-      await this.record("apply", "refused", current, feed.version, check.error ?? "download refused", reason).catch(() => null);
+      await this.record("apply", "refused", current, feed.version, check.error ?? "download refused", reason).catch((e) => { this.log.warn(`updater failure-record failed: ${e instanceof Error ? e.message : "error"}`); return null; });
       throw new ProblemException(422, "validation_failed", { detail: check.error });
     }
     await this.saveSetting("updater.feed_url", value.feed_url, reason);
+    await this.saveSetting("updater.require_backup", true, reason);
+    await this.saveSetting("updater.auto_rollback", true, reason);
     if (mode !== "manual_approve" && mode !== "auto_in_window") await this.saveSetting("updater.mode", "manual_approve", reason);
     await this.saveSetting("updater.approved_version", feed.version, reason);
     const run = await this.record("apply", "approved", current, feed.version,
-      `package downloaded from the pinned host (${check.bytes} bytes, sha256 verified) and approved; host updater applies it`, reason);
+      `signed package downloaded from the pinned host (${check.bytes} bytes, sha256/size/signature verified), backup+auto-rollback required, approved; host updater applies it`, reason);
     return { applied: true, deduped: false, version: feed.version, current_version: current,
       bytes: check.bytes, sha256: check.sha256, run, support: probe.support };
   }
@@ -231,44 +269,50 @@ export class UpdaterMarketplaceRemoteService {
     return { ...support, enabled: value.enabled };
   }
 
-  /** Screen read: both configs, OFF by default, no secret values. */
+  /** Screen read: updater config only, OFF by default, no secret values.
+   * The remote catalog (package 41) is read/saved/deleted solely through
+   * MarketplaceService (/settings/marketplace/remote); this door never
+   * touches marketplace.remote_catalog, so it cannot wipe its sealed secret. */
   async config(): Promise<unknown> {
     await this.admin();
     const feed = normaliseFeedConfig(await this.settings("updater.feed"));
-    const catalog = await this.settings("marketplace.remote_catalog");
     return {
       updater_feed: { enabled: feed.enabled, host: feed.host ?? "",
         feed_url: feed.feed_url ?? "", support_centre_url: feed.support_centre_url ?? "",
         support_link: await this.supportState(feed, false),
         current_version: await this.scalarSetting("updater.current_version"),
         approved_version: await this.scalarSetting("updater.approved_version"),
+        signing_key_configured: (await this.scalarSetting("updater.signing_public_key")).trim().length > 0,
         fingerprint: feedConfigFingerprint({ ...feed }) },
-      remote_catalog: { enabled: catalog.enabled === true, host: String(catalog.host ?? ""),
-        catalog_url: String(catalog.catalog_url ?? ""),
-        vendor_key_configured: String(catalog.vendor_public_key_pem ?? "").length > 0,
-        fingerprint: feedConfigFingerprint(catalog) },
     };
   }
 
   /**
    * Screen save (point 4): enabling the updater feed requires the Test
    * fingerprint of this exact config and re-probes it in the same save; the
-   * support link is validated and synced to support.portal_url.
+   * support link is synced to support.portal_url only while enabled, and
+   * cleared there when disabled/removed if it still holds this feed's link.
+   * A remote_catalog payload is refused here: package 41 has its own door.
    */
   async saveConfig(raw: { updater_feed?: Record<string, unknown>; remote_catalog?: Record<string, unknown>; tested_fingerprint?: string; reason?: string }): Promise<unknown> {
-    await this.admin();
-    const reason = String(raw?.reason ?? "").trim();
-    if (reason.length < 3) throw new ProblemException(422, "validation_failed", { detail: "a reason of at least 3 characters is required" });
-    const httpsOnHost = (url: string, host: string): boolean => {
-      try { const u = new URL(url); return u.protocol === "https:" && u.hostname === host; } catch { return false; }
-    };
-    if (raw.updater_feed) {
+    return this.serial(async () => {
+      await this.admin();
+      const reason = String(raw?.reason ?? "").trim();
+      if (reason.length < 3) throw new ProblemException(422, "validation_failed", { detail: "a reason of at least 3 characters is required" });
+      if (raw.remote_catalog) {
+        throw new ProblemException(422, "validation_failed", { detail: "The remote catalog is saved only through /settings/marketplace/remote; nothing was saved here." });
+      }
+      if (!raw.updater_feed) throw new ProblemException(422, "validation_failed", { detail: "updater_feed is required" });
+      const before = normaliseFeedConfig(await this.settings("updater.feed"));
       const value = normaliseFeedConfig(raw.updater_feed);
       if (value.support_centre_url && !supportLinkVerdict(value.support_centre_url).ok) {
         throw new ProblemException(422, "validation_failed", { detail: supportLinkVerdict(value.support_centre_url).error });
       }
       if (value.enabled) {
-        if (!value.host || !value.feed_url || !httpsOnHost(value.feed_url, value.host)) {
+        await this.assertNotSuspended();
+        let hostOk = false;
+        try { const u = new URL(value.feed_url ?? ""); hostOk = u.protocol === "https:" && u.hostname === value.host && !u.username && !u.password; } catch { hostOk = false; }
+        if (!value.host || !value.feed_url || !hostOk) {
           throw new ProblemException(422, "validation_failed", { detail: "updater.feed needs an https feed_url on the pinned host before it can be enabled" });
         }
         const verdict = testFingerprintVerdict(feedConfigFingerprint({ ...value }), String(raw.tested_fingerprint ?? ""));
@@ -277,48 +321,34 @@ export class UpdaterMarketplaceRemoteService {
         if (probe.error) throw new ProblemException(422, "validation_failed", { detail: `updater.feed was not enabled: its connection test failed (${probe.error}).` });
       }
       await this.saveSetting("updater.feed", value, reason);
-      if (value.support_centre_url) await this.saveSetting("support.portal_url", value.support_centre_url, reason);
-    }
-    if (raw.remote_catalog) {
-      const c = raw.remote_catalog;
-      const current = await this.settings("marketplace.remote_catalog");
-      const vendorKey = String(c.vendor_public_key_pem ?? "") || String(current.vendor_public_key_pem ?? "");
-      const value = { enabled: c.enabled === true, host: String(c.host ?? "") || null,
-        catalog_url: String(c.catalog_url ?? "") || null,
-        ...(vendorKey ? { vendor_public_key_pem: vendorKey } : {}) };
-      if (value.enabled) {
-        if (!value.host || !value.catalog_url || !httpsOnHost(value.catalog_url, value.host) || !vendorKey) {
-          throw new ProblemException(422, "validation_failed", { detail: "marketplace.remote_catalog needs an https catalog_url on the pinned host and the vendor public key before it can be enabled" });
-        }
-        const fetched = await this.pinnedJson(value.catalog_url) as { catalog?: unknown; signature?: string };
-        if (!verifyCatalogSignature(JSON.stringify(fetched.catalog ?? []), String(fetched.signature ?? ""), vendorKey)) {
-          throw new ProblemException(422, "validation_failed", { detail: "marketplace.remote_catalog was not enabled: its signed catalog test failed." });
-        }
+      const portal = await this.scalarSetting("support.portal_url");
+      if (value.enabled && value.support_centre_url) {
+        await this.saveSetting("support.portal_url", value.support_centre_url, reason);
+      } else if (portal && (portal === before.support_centre_url || portal === value.support_centre_url)) {
+        await this.saveSetting("support.portal_url", "", reason);
       }
-      await this.saveSetting("marketplace.remote_catalog", value, reason);
-    }
-    return this.config();
+      return this.config();
+    });
   }
 
-  /** Full delete: only these two keys, config wiped, back to OFF (point 5).
-   * Deleting the feed also cancels a pending approved version and clears
-   * support.portal_url only when it still holds this feed's support link. */
+  /** Full delete of the updater feed only (point 5): config wiped back to
+   * OFF, pending approved version cancelled, support.portal_url cleared
+   * only when it still holds this feed's link. The remote catalog and its
+   * sealed secret are deleted solely through DELETE /settings/marketplace/remote. */
   async wipe(key: string, reason = ""): Promise<unknown> {
-    await this.admin();
-    if (key !== "updater.feed" && key !== "marketplace.remote_catalog") {
-      throw new ProblemException(422, "validation_failed", { detail: `unknown updater key ${key}` });
-    }
-    const why = reason.trim().length >= 3 ? reason.trim() : "updater/marketplace remote full delete";
-    if (key === "updater.feed") {
+    return this.serial(async () => {
+      await this.admin();
+      if (key !== "updater.feed") {
+        throw new ProblemException(422, "validation_failed", { detail: `unknown updater key ${key}; the remote catalog is deleted only through /settings/marketplace/remote` });
+      }
+      const why = reason.trim().length >= 3 ? reason.trim() : "updater feed full delete";
       const before = normaliseFeedConfig(await this.settings("updater.feed"));
       await this.saveSetting(key, { enabled: false, host: null, feed_url: null, support_centre_url: null }, why);
       await this.saveSetting("updater.approved_version", "", why);
       if (before.support_centre_url && (await this.scalarSetting("support.portal_url")) === before.support_centre_url) {
         await this.saveSetting("support.portal_url", "", why);
       }
-    } else {
-      await this.saveSetting(key, { enabled: false, host: null, catalog_url: null }, why);
-    }
-    return { key, wiped: true, enabled: false };
+      return { key, wiped: true, enabled: false };
+    });
   }
 }

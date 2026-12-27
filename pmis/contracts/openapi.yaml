@@ -24247,16 +24247,16 @@ paths:
   /settings/updater/config:
     get:
       operationId: updaterRemoteConfig
-      summary: Updater feed and remote catalog config (OFF by default, no secret values)
-      responses: { '200': { description: Both configs with fingerprints } }
+      summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+      responses: { '200': { description: Updater config with fingerprint } }
     put:
       operationId: saveUpdaterRemoteConfig
-      summary: Save updater/remote catalog config (enabling probes the exact config in the same save; admin, reason, audited)
+      summary: Save updater feed config (enabling probes the exact config in the same save; admin, reason, audited; a remote_catalog payload is refused)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, remote_catalog: { type: object, additionalProperties: true }, tested_fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, tested_fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: The saved configs }, '422': { description: Refused, including a failed enable probe } }
   /settings/updater/feed/test:
     post:
@@ -24324,12 +24324,12 @@ paths:
   /settings/updater/wipe:
     post:
       operationId: updaterWipe
-      summary: Full delete of updater/remote catalog config
+      summary: Full delete of the updater feed config (the remote catalog is deleted through its own door)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, properties: { key: { type: string, enum: [updater.feed, marketplace.remote_catalog] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+            schema: { type: object, properties: { key: { type: string, enum: [updater.feed] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: Wiped, back to OFF } }
   /settings/marketplace:
     get:
