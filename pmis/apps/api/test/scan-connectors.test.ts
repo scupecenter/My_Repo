@@ -84,6 +84,9 @@ describe("scan connectors 30/58", () => {
     expect(page.next_cursor).toBe("1");
     expect(paginateScanLog(rows, 2, page.next_cursor).items.map((r) => r.id)).toEqual(["2", "3"]);
     expect(paginateScanLog(rows, 999, null).items).toHaveLength(5);
+    const many = Array.from({ length: 250 }, (_, i) => ({ id: String(i + 1) }));
+    expect(paginateScanLog(many, 200, null).items).toHaveLength(200);
+    expect(paginateScanLog(many, 200, "200").items).toHaveLength(50);
     expect(paginateScanLog(rows, 2, "unknown-cursor")).toEqual({ items: [], next_cursor: null });
   });
   it("whole-config validation bounds every Settings field", () => {

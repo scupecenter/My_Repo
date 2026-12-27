@@ -400,7 +400,7 @@ export class ScanConnectorsService {
   async deliveries(auth: AuthContext, raw: { limit?: number; cursor?: string }): Promise<unknown> {
     await this.admin(auth);
     const s = await this.settings("documents.virustotal_icap");
-    const limit = Math.min(100, Math.max(1, Math.floor(Number(raw?.limit ?? s.page_size ?? 20)) || 20));
+    const limit = Math.max(1, Math.floor(Number(raw?.limit ?? s.page_size ?? 20)) || 20);
     const rows = await this.call.rows<{ r: { items: unknown[]; next_cursor: string | null } }>(Prisma.sql`
       SELECT scan_connector_delivery_page(${limit}::int, ${raw?.cursor ?? null}::text) AS r`);
     return rows[0]?.r ?? { items: [], next_cursor: null };

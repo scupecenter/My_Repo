@@ -1,1 +1,2 @@
 - Packages 30/58: OCR/ClamAV activation from Settings and VirusTotal/ICAP advanced scanning (sealed key outside Settings, Test fingerprint on every gate, durable quota, retry/DLQ ledger), unscanned never clean, OFF by default (999761).
+- FINAL-AUDIT-60: uncapped cursor pagination, pinned-https support webhook, mobile/report surfaces; FORCE RLS on all scan tables.

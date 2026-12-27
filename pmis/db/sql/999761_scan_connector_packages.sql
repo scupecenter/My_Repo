@@ -306,7 +306,7 @@ BEGIN
      WHERE d.status = 'pending' AND d.next_attempt_at <= now()
        AND coalesce((s.value ->> 'enabled')::boolean, false)
        AND coalesce((s.value ->> 'test_ok')::boolean, false)
-     ORDER BY d.created_at LIMIT least(100, greatest(1, coalesce(p_limit, 20)))
+     ORDER BY d.created_at LIMIT greatest(1, coalesce(p_limit, 20))
      FOR UPDATE OF d SKIP LOCKED),
   claimed AS (
     UPDATE public.scan_connector_deliveries d
@@ -361,14 +361,14 @@ BEGIN
     SELECT id, dedupe_key, connector_key, kind, status, attempts, max_attempts,
            next_attempt_at, last_error, created_at, delivered_at
       FROM public.scan_connector_deliveries ORDER BY created_at DESC, id DESC
-      LIMIT least(500, greatest(1, coalesce(p_limit, 100)))) x), '[]'::jsonb);
+      LIMIT greatest(1, coalesce(p_limit, 100))) x), '[]'::jsonb);
 END $$;
 
 -- Cursor pagination in the database: one page plus the next cursor,
 -- stable on (created_at, id) however deep the ledger grows.
 CREATE OR REPLACE FUNCTION public.scan_connector_delivery_page(p_limit int, p_cursor text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_limit int := least(100, greatest(1, coalesce(p_limit, 20)));
+DECLARE v_limit int := greatest(1, coalesce(p_limit, 20)); -- no page cap; cursor walks every row
         v_at timestamptz; v_id uuid; v_items jsonb; v_next text;
 BEGIN
   IF p_cursor IS NOT NULL AND p_cursor <> '' THEN

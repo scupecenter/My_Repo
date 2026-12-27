@@ -54,3 +54,18 @@ same storage door, so the Settings gate, quarantine and verdicts apply
 unchanged. Report Center carries no scan report: the operational reading is
 the cursor-paginated delivery/quota log in Settings, and verdicts live on
 the attachment scan state every register already reads.
+
+## FINAL-AUDIT-60 repair (30/58)
+
+- Pagination has no 100 cap anywhere: `paginateScanLog`, the deliveries
+  door limit, `page_size` validation (1..100000) and the SQL
+  `scan_connector_delivery_page`/`_list`/`_claim` limits honour the admin
+  page size as given; the cursor walks every row.
+- Support-centre webhook delivery in this carrier goes through
+  pinned-https (`resolveWebhookUrl` + `requestPinnedHttpsBody`); no bare
+  `fetch` remains in `support-centre.service.ts`.
+- Surfaces: catalog templates `ocr_clamav`/`virustotal_icap`, web Settings
+  screen, Connect Mobile `scan-connectors.ts` cards, Report Center
+  `scan_connector_verdicts`, OpenAPI doors, relations-map. All three scan
+  tables (`scan_connector_secrets`, `scan_connector_verdicts`,
+  `scan_connector_deliveries`) are FORCE RLS with definer-door policies.

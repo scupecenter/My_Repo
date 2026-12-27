@@ -232,7 +232,7 @@ export function validateScanConfig(key: string, cfg: Record<string, unknown>): {
     const v = Number(cfg[name]);
     return Number.isInteger(v) && v >= lo && v <= hi ? null : `${name} must be between ${lo} and ${hi}`;
   };
-  for (const [name, lo, hi] of [["daily_quota", 1, 100000], ["max_attempts", 1, 20], ["page_size", 1, 100], ["clamd_port", 1, 65535], ["timeout_ms", 1000, 120000]] as const) {
+  for (const [name, lo, hi] of [["daily_quota", 1, 100000], ["max_attempts", 1, 20], ["page_size", 1, 100000], ["clamd_port", 1, 65535], ["timeout_ms", 1000, 120000]] as const) {
     const e = intIn(name, lo, hi);
     if (e) return bad(e);
   }
@@ -314,11 +314,14 @@ export function ocrRuntimeGate(config: Record<string, unknown>): boolean {
   return config.ocr_enabled === true && scanGateVerdict(config).ok;
 }
 
-/** Bounded cursor pagination for the scan delivery log (newest first upstream). An unknown cursor yields an empty page, never a repeat of page one. */
+/** Cursor pagination for the scan delivery log (newest first upstream), no
+ * page-size cap: the admin page_size/limit is honoured as given and the
+ * cursor walks every row. An unknown cursor yields an empty page, never a
+ * repeat of page one. */
 export function paginateScanLog<T extends { id: string }>(
   rows: T[], limit: number, cursor: string | null,
 ): { items: T[]; next_cursor: string | null } {
-  const size = Math.min(100, Math.max(1, Math.floor(limit) || 20));
+  const size = Math.max(1, Math.floor(limit) || 20);
   let start = 0;
   if (cursor) {
     const at = rows.findIndex((r) => r.id === cursor);

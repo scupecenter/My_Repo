@@ -10,6 +10,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { settingsScanner } from '../documents/clamav';
 import { makeVault } from '../integrations/framework/secret-vault';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { parseEncKey } from '../common/totp';
 import { MailService } from '../mail/mail.service';
 import { SupportAccessService } from '../security/support-access.service';
@@ -237,12 +238,14 @@ export class SupportCentreService {
           if (!envelope) throw new Error('support webhook secret is not set in the Secret Vault');
           const secret = this.vault().decrypt('support.webhook_secret', envelope);
           const body = JSON.stringify(ticketDeliveryPayload(t, await this.attachmentsPayload(id)));
-          const r = await fetch(url, {
-            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+          const resolved = await resolveWebhookUrl(url);
+          if ('error' in resolved) throw new Error(resolved.error);
+          const r = await requestPinnedHttpsBody(resolved.target, {
+            method: 'POST', timeoutMs: 15000, maxResponseBytes: 262144,
             headers: { 'content-type': 'application/json', 'x-support-signature': webhookSignature(secret, body), 'x-support-ticket': String(t.ref) },
-            body,
+            body: Buffer.from(body, 'utf8'),
           });
-          if (!r.ok) throw new Error(`webhook answered ${r.status}`);
+          if (r.status < 200 || r.status >= 300) throw new Error(`webhook answered ${r.status}`);
         }
         // airgapped_file: the file itself is the delivery (download endpoint); recording it here closes the loop.
         deliveries.push(await this.recordDelivery(id, channel, true, null));
