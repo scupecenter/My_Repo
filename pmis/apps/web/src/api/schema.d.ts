@@ -22463,6 +22463,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/ai/provider/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete one provider configuration (reason, step-up, audited)
+         * @description 0.15.999712. An admin of `ai` edit with step-up and a `reason` (3 to 1000 characters). The provider endpoint, models, embeddings model and sealed key are deleted in one door; deleting the active provider switches AI off and drops fallback and the external unlock, so nothing deleted is resurrected. The audit carries no value.
+         */
+        post: operations["deleteAiProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ai/calls": {
         parameters: {
             query?: never;
@@ -22472,7 +22492,7 @@ export interface paths {
         };
         /**
          * The per-use audit of AI calls of one day (admin) (0.15.9892)
-         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first. Paginated with limit/offset and next_offset, so the whole day is reachable with no hard cap. Prompt and answer text only while the keep_text switch is on.
          */
         get: operations["getAiCalls"];
         put?: never;
@@ -125244,11 +125264,48 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    deleteAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The AI state after deletion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getAiCalls: {
         parameters: {
             query?: {
                 /** @description The day (default today). */
                 day?: string;
+                /** @description Page size. */
+                limit?: number;
+                /** @description Rows to skip; follow next_offset until it is null. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -125256,19 +125313,23 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The calls. */
+            /** @description The calls page. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        items?: components["schemas"]["AiCallRow"][];
+                        items: components["schemas"]["AiCallRow"][];
+                        limit: number;
+                        offset: number;
+                        next_offset: number | null;
                     };
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     testAiConnection: {

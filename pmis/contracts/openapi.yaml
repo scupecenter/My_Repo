@@ -12154,10 +12154,12 @@ paths:
       tags: [messages]
       operationId: listMeetingArtifacts
       summary: Meeting artifacts
-      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.'
+      description: '0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door. Paginated with limit/offset and next_offset in the result, so every artifact is reachable with no hard cap.'
       x-db-path: meeting_artifacts_list
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }, description: Page size. }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 }, description: Rows to skip; follow next_offset until it is null. }
       responses:
         '200':
           description: The door result.
@@ -30737,19 +30739,51 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ai/provider/delete:
+    post:
+      tags: [Settings]
+      operationId: deleteAiProvider
+      summary: Delete one provider configuration (reason, step-up, audited)
+      description: |
+        0.15.999712. An admin of `ai` edit with step-up and a `reason` (3 to 1000 characters). The provider endpoint, models, embeddings model and sealed key are deleted in one door; deleting the active provider switches AI off and drops fallback and the external unlock, so nothing deleted is resurrected. The audit carries no value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, reason]
+              properties:
+                provider: { type: string, enum: [local, external] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+              additionalProperties: false
+      responses:
+        '200': { description: The AI state after deletion., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
       operationId: getAiCalls
       summary: The per-use audit of AI calls of one day (admin) (0.15.9892)
-      description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+      description: Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first. Paginated with limit/offset and next_offset, so the whole day is reachable with no hard cap. Prompt and answer text only while the keep_text switch is on.
       tags: [Settings]
       parameters:
         - name: day
           in: query
           schema: { type: string, format: date }
           description: The day (default today).
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
+          description: Page size.
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+          description: Rows to skip; follow next_offset until it is null.
       responses:
-        '200': { description: The calls., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } } } } } } }
+        '200': { description: The calls page., content: { application/json: { schema: { type: object, required: [items, limit, offset, next_offset], properties: { items: { type: array, items: { $ref: '#/components/schemas/AiCallRow' } }, limit: { type: integer }, offset: { type: integer }, next_offset: { type: [integer, 'null'] } } } } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /settings/ai/test:
@@ -30760,7 +30794,7 @@ paths:
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
       responses:
-        '200': { description: Connection OK (chat and, when configured, embeddings tested; fingerprint binds the tested endpoint/models)., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms, fingerprint, embeddings_tested], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, embeddings_tested: { type: boolean } } } } } }
+        '200': { description: 'Connection OK (chat and, when configured, embeddings tested; fingerprint binds the tested endpoint/models).', content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms, fingerprint, embeddings_tested], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, embeddings_tested: { type: boolean } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }

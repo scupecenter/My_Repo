@@ -185,6 +185,41 @@ describe('clear key and audited connection test (999712)', () => {
     expect((await admin.api.call('post', '/settings/ai/key/clear', { provider: 'external', reason: REASON })).status).toBe(409);
   });
 
+  it('full provider delete removes endpoint, models and key together and switches AI off; calls page with no hard cap', async () => {
+    expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    expect((await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-delete-me-123', reason: REASON })).status).toBe(200);
+    expect((await viewer.api.call('post', '/settings/ai/provider/delete', { provider: 'local', reason: REASON })).status).toBe(403);
+    expect((await noStep.api.call('post', '/settings/ai/provider/delete', { provider: 'local', reason: REASON })).body.code).toBe('step_up_required');
+    const deleted = await admin.api.call('post', '/settings/ai/provider/delete', { provider: 'local', reason: REASON });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.access).toBe('off');
+    expect(deleted.body.fallback).toBe(false);
+    expect(deleted.body.has_key).toMatchObject({ local: false });
+    expect(deleted.body.providers.local).toMatchObject({ endpoint_url: '', models: [], default_model: '' });
+    expect(JSON.stringify(deleted.body)).not.toContain('sk-delete-me');
+    expect(await q(db, `SELECT provider FROM ai_provider WHERE provider = 'local'`)).toEqual([]);
+    const a = await q<{ after: { provider: string; configured: boolean } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_provider_delete' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]?.after).toMatchObject({ provider: 'local', configured: false });
+    // Pagination: seed three calls today and walk them one by one via next_offset.
+    const uid = (await q<{ id: string }>(db, `SELECT id FROM users LIMIT 1`))[0]!.id;
+    for (let i = 0; i < 3; i++)
+      await db.query(`INSERT INTO ai_calls (user_id, feature, provider, model, status) VALUES ($1, 'draft_text', 'local', 'page-model', 'ok')`, [uid]);
+    const seen: string[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = await admin.api.call('get', `/settings/ai/calls?limit=1&offset=${offset}`);
+      expect(page.status).toBe(200);
+      seen.push(...page.body.items.map((x: { id: string }) => x.id));
+      offset = page.body.next_offset;
+    }
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    expect((await admin.api.call('get', '/settings/ai/calls?limit=0')).status).toBe(422);
+    expect((await admin.api.call('get', '/settings/ai/calls?offset=-1')).status).toBe(422);
+    await db.query(`DELETE FROM ai_calls WHERE model = 'page-model'`);
+    expect((await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+  });
+
   it('every connection-test outcome is audited with a short code and no ai_calls row; a locked or unconfigured provider never leaves', async () => {
     const callsBefore = (await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n;
     const auditCount = async () => Number((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test'`))[0]?.n);

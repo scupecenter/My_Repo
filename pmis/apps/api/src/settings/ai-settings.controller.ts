@@ -110,9 +110,15 @@ export class AiSettingsController {
     return this.svc.automationSimulate(body);
   }
 
+  @Post("settings/ai/provider/delete")
+  @HttpCode(200)
+  async deleteProvider(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.deleteProvider(auth, body);
+  }
+
   @Get("settings/ai/calls")
-  async calls(@Query("day") day: string | undefined): Promise<{ items: unknown[] }> {
-    return this.svc.callsOfDay(day);
+  async calls(@Query("day") day: string | undefined, @Query("limit") limit: string | undefined, @Query("offset") offset: string | undefined) {
+    return this.svc.callsOfDay(day, limit, offset);
   }
 
   /** Item 81 (decision 551): posture + citation/eval enforcement settings (flag OFF by default, can_execute=false is not a setting). */

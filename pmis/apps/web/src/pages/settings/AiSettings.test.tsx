@@ -54,6 +54,15 @@ describe('Settings > AI', () => {
     await u.click(within(cd).getByRole('button', { name: /clear/i }));
     await waitFor(() => expect(aiConfig().has_key.local).toBe(false));
     await waitFor(() => expect(screen.queryByTestId('aiset-key-state-local')).not.toBeInTheDocument());
+    // full provider delete: endpoint/models/key go together, AI switches off
+    await u.click(screen.getByTestId('aiset-provider-delete-local'));
+    const dd = await screen.findByTestId('aiset-provider-delete-dialog');
+    await u.type(within(dd).getByTestId('aiset-provider-delete-dialog-reason'), 'Provider retired');
+    await u.click(within(dd).getByRole('button', { name: /delete/i }));
+    await waitFor(() => expect(aiConfig().providers.local.endpoint_url).toBe(''));
+    expect(aiConfig().providers.local.models).toEqual([]);
+    expect(aiConfig().has_key.local).toBe(false);
+    expect(aiConfig().access).toBe('off');
     expect(screen.getByTestId('aiset-usage')).toBeInTheDocument();
     expect(screen.getByTestId('aiset-calls')).toBeInTheDocument();
   });

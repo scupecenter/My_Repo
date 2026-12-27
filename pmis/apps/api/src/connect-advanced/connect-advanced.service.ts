@@ -159,9 +159,29 @@ export class ConnectAdvancedService {
       ${b.body ?? ''}::text, ${b.storage_key ?? null}::text, ${b.language ?? ''}::text,
       ${JSON.stringify(b.consent ?? {})}::jsonb) AS r`);
   }
-  artifacts(meetingId: string): Promise<Record<string, unknown>> {
-    return this.door(Prisma.sql`SELECT meeting_artifacts_list(${this.id(meetingId)}::uuid) AS r`)
-      .then((r) => ({ items: r as unknown as unknown[] }));
+  artifacts(meetingId: string, limitRaw?: string, offsetRaw?: string): Promise<Record<string, unknown>> {
+    const page = parse(z.object({
+      limit: z.coerce.number().int().min(1).max(1000).default(200),
+      offset: z.coerce.number().int().min(0).default(0),
+    }).strict(), { limit: limitRaw, offset: offsetRaw });
+    // One extra row proves a next page; next_offset walks every artifact with
+    // no hard cap (the summary dedupe below pages through all of them).
+    return this.door(Prisma.sql`SELECT meeting_artifacts_list(${this.id(meetingId)}::uuid, ${page.limit + 1}::int, ${page.offset}::int) AS r`)
+      .then((r) => {
+        const rows = r as unknown as unknown[];
+        return { items: rows.slice(0, page.limit), limit: page.limit, offset: page.offset,
+          next_offset: rows.length > page.limit ? page.offset + page.limit : null };
+      });
+  }
+  private async allArtifacts(meetingId: string): Promise<Record<string, unknown>> {
+    const items: unknown[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = await this.artifacts(meetingId, '1000', String(offset));
+      items.push(...(page.items as unknown[]));
+      offset = page.next_offset as number | null;
+    }
+    return { items };
   }
   actionAdd(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(actionBody, raw);
@@ -265,7 +285,7 @@ export class ConnectAdvancedService {
    * truthful reason is returned; ai_written is never claimed for extractive text. */
   async meetingSummary(meetingId: string, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(summaryBody, raw);
-    const list = await this.artifacts(meetingId);
+    const list = await this.allArtifacts(meetingId);
     const items = list.items as { id: string; kind: string; body: string; consent?: Record<string, unknown> }[];
     const src = items.find((x) => x.id === b.artifact_id);
     if (!src) return this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,

@@ -469,6 +469,17 @@ export class AiService {
     return this.one(Prisma.sql`SELECT admin_clear_ai_key(${b.provider}::text, ${b.reason}::text) AS r`);
   }
 
+  /** 999712 full delete: the provider configuration itself goes (endpoint, models,
+   * embeddings model and the sealed key), not only the key. Deleting the active
+   * provider switches AI off and drops fallback/external unlock in the same door,
+   * so nothing deleted can be resurrected by a later save of a stale draft. */
+  async deleteProvider(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(clearKeyBody, raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    return this.one(Prisma.sql`SELECT admin_delete_ai_provider(${b.provider}::text, ${b.reason}::text) AS r`);
+  }
+
   /** 999712: the audit row of a refused/failed connection test must survive the request transaction
    * rolling back when the refusal is rethrown, so it is written in a side transaction that begins
    * the same verified request context; the success row rides the request transaction as before. */
@@ -543,10 +554,30 @@ export class AiService {
     }
   }
 
-  async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {
+  async callsOfDay(day: string | undefined, limitRaw?: string, offsetRaw?: string): Promise<{ items: unknown[]; limit: number; offset: number; next_offset: number | null }> {
     await this.access.requireAdmin("ai", "edit");
     if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw problems.validation([{ path: "/day", code: "invalid", message: "A date." }]);
-    return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
+    const limit = limitRaw === undefined ? 200 : Number(limitRaw);
+    const offset = offsetRaw === undefined ? 0 : Number(offsetRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw problems.validation([{ path: "/limit", code: "invalid", message: "An integer 1..1000." }]);
+    if (!Number.isInteger(offset) || offset < 0) throw problems.validation([{ path: "/offset", code: "invalid", message: "An integer >= 0." }]);
+    // One extra row proves a next page exists; next_offset walks the whole day
+    // with no hard cap on how far a reader can page.
+    const rows = await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date, ${limit + 1}::int, ${offset}::int) AS r`);
+    const items = rows.slice(0, limit);
+    return { items, limit, offset, next_offset: rows.length > limit ? offset + limit : null };
+  }
+
+  /** Every call of the day, page by page (analytics never silently caps at one page). */
+  private async allCallsOfDay(day: string | undefined): Promise<unknown[]> {
+    const out: unknown[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const page = await this.callsOfDay(day, "1000", String(offset));
+      out.push(...page.items);
+      offset = page.next_offset;
+    }
+    return out;
   }
 
   /** The AI platform settings in force (ai.reader.platform, 9587); off by default, safe-degraded if absent. */
@@ -651,7 +682,7 @@ export class AiService {
   async analytics(day: string | undefined) {
     const gov = await this.governanceSettings();
     if (!gov.analytics.enabled) throw new ProblemException(403, "action_forbidden", { detail: "AI usage analytics is off (Settings > AI > governance)." });
-    const { items } = await this.callsOfDay(day);
+    const items = await this.allCallsOfDay(day);
     return usageAnalytics(gov, items as Parameters<typeof usageAnalytics>[1]);
   }
 
@@ -918,8 +949,8 @@ export class AiService {
     const platform = await this.platformSettings();
     // Platform local_only removes the external provider from the embeddings order too,
     // fallback included, before any key is used.
-    const order: AiProviderKind[] = (cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary])
-      .filter((kind) => kind !== "external" || platform.privacy_mode !== "local_only");
+    const baseOrder: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const order: AiProviderKind[] = baseOrder.filter((kind) => kind !== "external" || platform.privacy_mode !== "local_only");
     await this.hardCostGateAll(platform, gov,
       order.filter((kind) => cfg.providers[kind]?.endpoint_url && cfg.providers[kind]?.embeddings_model
         && !registryRefusal(gov, cfg.providers[kind].embeddings_model ?? "", kind)

@@ -99,3 +99,14 @@ reason, `has_key` off and the saved-key state gone.
   summary/decisions rows only, so dedupe reads what the door stored.
 - Field mapping: `POST /settings/ai/test` answers 200 with `fingerprint` and
   `embeddings_tested` in OpenAPI, the generated schema, the web type and the mock alike.
+- Full provider delete (`POST /settings/ai/provider/delete`, admin + step-up +
+  reason, audited `ai_provider_delete` with no value): endpoint, models,
+  embeddings model and sealed key are deleted in one door; deleting the active
+  provider switches AI off and drops fallback and the external unlock, so a
+  stale draft cannot resurrect it. Clearing only the key stays the lighter door.
+- Pagination with no hard cap: `GET /settings/ai/calls` and
+  `GET /connect/advanced/meetings/{id}/artifacts` take `limit` (1..1000,
+  default 200) and `offset` and answer `next_offset` until null; analytics and
+  the meeting-summary dedupe page through every row internally. The provider
+  preset catalog lives once in `apps/web/src/api/ai.ts`
+  (`AI_PROVIDER_PRESETS`); a custom endpoint is typed in the endpoint field.

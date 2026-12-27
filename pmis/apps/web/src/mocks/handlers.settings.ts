@@ -1798,9 +1798,33 @@ export const settingsHandlers = [
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
-  http.get(`${B}/settings/ai/calls`, () => {
+  http.post(`${B}/settings/ai/provider/delete`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
+    const b = await body<{ provider?: string; reason?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    const kind = String(b.provider) as 'local' | 'external';
+    Object.assign(cur, {
+      providers: { ...cur.providers, [kind]: { endpoint_url: '', models: [], default_model: '', embeddings_model: '', timeout_ms: 30000 } },
+      has_key: { ...cur.has_key, [kind]: false }, fallback: false,
+      ...(kind === 'external' ? { external_allowed: false } : {}),
+      ...(cur.provider === kind ? { access: 'off' } : {}),
+      updated_at: new Date().toISOString(),
+    });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/ai/calls`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url);
+    const limit = Math.min(1000, Math.max(1, Number(u.searchParams.get('limit') ?? 200) || 200));
+    const offset = Math.max(0, Number(u.searchParams.get('offset') ?? 0) || 0);
+    const all = [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    return HttpResponse.json({ items: all.slice(offset, offset + limit), limit, offset,
+      next_offset: offset + limit < all.length ? offset + limit : null });
   }),
 
   // ------------------------------------------------------------------ 0.15.2020: the AI write side (off by default; the model proposes, the asker approves, the existing doors run it as that person).

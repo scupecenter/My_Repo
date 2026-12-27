@@ -637,7 +637,7 @@ describe('hybrid mode list', () => {
       'GET /pmo-integration/error-states', 'GET /bi/dictionary', 'GET /integrations/erp/status', 'GET /integrations/erp/items', 'POST /integrations/erp/test', 'POST /integrations/erp/run', 'DELETE /integrations/erp/connection', 'GET /bi/datasets',
       'GET /bi/datasets/:key', 'GET /bi/odata', 'GET /bi/odata/:set',
       'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai',
-      'PUT /settings/ai/key', 'POST /settings/ai/key/clear', 'GET /settings/ai/calls', 'PUT /settings/ai/semantic',
+      'PUT /settings/ai/key', 'POST /settings/ai/key/clear', 'POST /settings/ai/provider/delete', 'GET /settings/ai/calls', 'PUT /settings/ai/semantic',
       'PUT /settings/ai/visual', 'POST /ai/visual-inspection', 'GET /ai/visual-inspection',
       'GET /ai/visual-inspection/stats', 'POST /ai/visual-inspection/:id/decision',
       'POST /ai/visual-inspection/:id/run', 'GET /ai/visual-inspection/:id', 'GET /ai/write',
