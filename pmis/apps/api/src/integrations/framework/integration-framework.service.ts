@@ -21,6 +21,10 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
+import {
+  buildItsmRequest, itsmConflictDecision, itsmFingerprint, mapItsmInbound,
+  normaliseItsmConfig, parseItsmPage, type ItsmConfig,
+} from './itsm-adapters';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -141,6 +145,9 @@ const configSchema = z.object({
   }).strict().optional(),
   circuit_breaker: circuitSettingsSchema.partial().strict().optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  username: z.string().trim().min(1).max(320).optional(),
+  table_name: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+  page_size: z.number().int().min(1).max(500).optional(),
   deployment_mode: z.enum(['cloud', 'embedded', 'self_hosted']).optional(),
   template_key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/).optional(),
   webhook_notification_url: httpsUrl.optional(),
@@ -706,6 +713,138 @@ export class IntegrationFrameworkService {
       ...(b.secret ? { secret: b.secret } : {}),
       reason: b.reason,
     });
+  }
+
+
+  // ---- ServiceNow / Zendesk (package 54): native ticket sync in-framework ----
+  private async itsmConnection(rawKey: string): Promise<{ key: string; cfg: ItsmConfig; secret: string }> {
+    const key = parse(keySchema, rawKey);
+    const c = await this.connectionFor(key);
+    const provider = typeof c.provider === 'string' ? c.provider : key;
+    let cfg: ItsmConfig;
+    try {
+      cfg = normaliseItsmConfig(provider, (c.config as Json | null) ?? {});
+    } catch (e) {
+      throw problems.validation([{ path: '/config', code: 'invalid',
+        message: e instanceof Error ? e.message : 'Invalid ITSM configuration.' }]);
+    }
+    const secret = this.decrypt(key, c.secret_enc) ?? '';
+    if (!secret) {
+      throw problems.validation([{ path: '/secret', code: 'required',
+        message: 'Enter the sealed secret in Settings before syncing.' }]);
+    }
+    if (c.enabled !== true) {
+      throw problems.validation([{ path: '/enabled', code: 'invalid',
+        message: 'This connection is OFF. Test it and enable it in Settings first.' }]);
+    }
+    return { key, cfg, secret };
+  }
+
+  private async itsmCall(cfg: ItsmConfig, secret: string,
+    action: 'test' | 'list' | 'create' | 'update' | 'close',
+    opts: Parameters<typeof buildItsmRequest>[3]): Promise<Json> {
+    const req = buildItsmRequest(cfg, secret, action, opts);
+    let lastError = '';
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const resolved = await resolveWebhookUrl(req.url);
+      if ('error' in resolved) {
+        throw problems.validation([{ path: '/config/base_url', code: 'invalid',
+          message: `The provider address was refused: ${resolved.error}.` }]);
+      }
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: req.method, headers: req.headers, body: req.body,
+          timeoutMs: 20_000, maxResponseBytes: 4 * 1024 * 1024,
+        });
+        if (res.status >= 200 && res.status < 300) {
+          try { return JSON.parse(res.body.toString('utf8')) as Json; } catch { return {}; }
+        }
+        lastError = `http_${res.status}`;
+        if (res.status < 500 && res.status !== 429) break;
+      } catch {
+        lastError = 'unreachable';
+      }
+      if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 500));
+    }
+    throw new ProblemException(422, 'validation_failed',
+      { detail: `${cfg.provider} refused the ${action} request (${lastError}); nothing was applied.` });
+  }
+
+  /**
+   * Inbound sync: page through every provider ticket (no 100 cap), map
+   * fields incl. custom fields, and apply each to the linked local support
+   * ticket through itsm_link_apply (dedupe provider+external_id, synced
+   * close, conflict policy honoured, audited, outbox event).
+   */
+  async itsmSync(rawKey: string, raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const { cfg, secret } = await this.itsmConnection(rawKey);
+    if (cfg.direction === 'outbound') {
+      throw problems.validation([{ path: '/config/direction', code: 'invalid',
+        message: 'This connection is outbound-only; inbound sync is off.' }]);
+    }
+    let offset = 0; let cursor: string | undefined;
+    let applied = 0; let skipped = 0; let pages = 0;
+    for (;;) {
+      const payload = await this.itsmCall(cfg, secret, 'list', { offset, cursor });
+      const page = parseItsmPage(cfg.provider, payload, cfg.page_size, offset);
+      pages += 1;
+      for (const ticket of page.items) {
+        let custom: Record<string, unknown>;
+        try {
+          custom = mapItsmInbound(cfg, ticket).custom;
+        } catch { skipped += 1; continue; }
+        const decision = itsmConflictDecision(cfg.conflict_policy, null,
+          typeof ticket.raw.sys_updated_on === 'string' ? ticket.raw.sys_updated_on
+            : typeof ticket.raw.updated_at === 'string' ? ticket.raw.updated_at : null);
+        if (decision === 'keep_local') { skipped += 1; continue; }
+        await this.door(Prisma.sql`SELECT itsm_link_apply(${cfg.provider}::text,
+          ${ticket.external_id}::text, ${ticket.title}::text, ${ticket.body}::text,
+          ${ticket.state}::text, ${ticket.priority}::text,
+          ${JSON.stringify(custom)}::jsonb, ${decision}::text, ${b.reason}::text) AS j`);
+        applied += 1;
+      }
+      if (page.next_offset !== null) { offset = page.next_offset; continue; }
+      if (page.next_cursor) { cursor = page.next_cursor; continue; }
+      break;
+    }
+    return { provider: cfg.provider, pages, applied, skipped,
+      config_fingerprint: itsmFingerprint(cfg) };
+  }
+
+  /** Outbound: create/update/close the provider ticket for a local ticket. */
+  async itsmPush(rawKey: string, raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      action: z.enum(['create', 'update', 'close']),
+      external_id: z.string().trim().max(200).optional(),
+      title: z.string().trim().min(1).max(300).optional(),
+      body: z.string().trim().max(20000).optional(),
+      reason,
+    }).strict(), raw);
+    const { cfg, secret } = await this.itsmConnection(rawKey);
+    if (cfg.direction === 'inbound') {
+      throw problems.validation([{ path: '/config/direction', code: 'invalid',
+        message: 'This connection is inbound-only; outbound push is off.' }]);
+    }
+    if (b.action !== 'create' && !b.external_id) {
+      throw problems.validation([{ path: '/external_id', code: 'required',
+        message: 'external_id is required to update or close.' }]);
+    }
+    const out = await this.itsmCall(cfg, secret, b.action,
+      { external_id: b.external_id, title: b.title, body: b.body });
+    const result = (out.result as Json | undefined) ?? (out.ticket as Json | undefined) ?? out;
+    const externalId = String(result.sys_id ?? result.id ?? b.external_id ?? '');
+    return { provider: cfg.provider, action: b.action, external_id: externalId,
+      config_fingerprint: itsmFingerprint(cfg) };
+  }
+
+  /** Full delete of this provider's ticket links (config/secret delete is the framework door). */
+  async itsmDeleteLinks(rawKey: string, raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const key = parse(keySchema, rawKey);
+    const c = await this.connectionFor(key);
+    const provider = typeof c.provider === 'string' ? c.provider : key;
+    return this.door(Prisma.sql`SELECT itsm_links_delete(${provider}::text, ${b.reason}::text) AS j`);
   }
 
   /** All webhook subscriptions with expiry (renewal watch). */

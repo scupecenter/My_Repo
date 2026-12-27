@@ -123,6 +123,24 @@ export class IntegrationFrameworkController {
     return this.svc.disable(key, body);
   }
 
+  @Post(':key/itsm/sync')
+  @HttpCode(200)
+  itsmSync(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.itsmSync(key, body);
+  }
+
+  @Post(':key/itsm/push')
+  @HttpCode(200)
+  itsmPush(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.itsmPush(key, body);
+  }
+
+  @Post(':key/itsm/delete-links')
+  @HttpCode(200)
+  itsmDeleteLinks(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.itsmDeleteLinks(key, body);
+  }
+
   @Post(':key/oauth/start')
   @HttpCode(200)
   oauthStart(@Param('key') key: string, @Body() body: unknown) {

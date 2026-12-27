@@ -239,6 +239,28 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
   }),
+  T({
+    key: 'servicenow', provider: 'servicenow', display_name: 'ServiceNow', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, table_name: 'incident', page_size: 100 },
+    required_config: ['base_url', 'username'],
+    secret_fields: ['secret'],
+    scopes: [{ name: 'table:incident:read', purpose: 'Read incidents and service requests for two-way sync.' }, { name: 'table:incident:write', purpose: 'Create, update and close incidents from the system.' }],
+    webhook_events: ['incident_created', 'incident_updated'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'zendesk', provider: 'zendesk', display_name: 'Zendesk', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, page_size: 100 },
+    required_config: ['base_url', 'username'],
+    secret_fields: ['secret'],
+    scopes: [{ name: 'tickets:read', purpose: 'Read tickets for two-way sync.' }, { name: 'tickets:write', purpose: 'Create, update and close tickets from the system.' }],
+    webhook_events: ['ticket_created', 'ticket_updated'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
 ];
 
 export const connectorTemplate = (key: string): ConnectorTemplate | null =>
