@@ -35801,6 +35801,27 @@ paths:
       responses:
         '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels/{key}/test-connection:
+    post:
+      tags: [settings]
+      operationId: customChannelTestConnection
+      summary: Test Connection for a custom channel before enabling (package 6, audited)
+      description: |
+        A real pinned-SSRF send through the saved admin-defined channel
+        (endpoint, auth, payload template, sealed secret), works while OFF.
+        On success returns a non-secret fingerprint and the activation proof
+        required to enable within 10 minutes without changing sender,
+        templates or secret. Secret never returned.
+      parameters: [{name: key, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Test result with fingerprint/proof., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/outbound/channels/{key}:
     delete:
       tags: [settings]

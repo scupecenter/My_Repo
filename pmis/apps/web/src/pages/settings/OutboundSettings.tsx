@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useArchiveOutboundDestination,
+  useDeleteOutboundDestination,
+  useTestOutboundConnection,
   useOutbound,
   useOutboundChannels,
   useOutboundDeliveries,
@@ -30,6 +32,8 @@ type Dlg =
   | { t: "dest"; dest: OutboundDestination | null }
   | { t: "archive"; dest: OutboundDestination }
   | { t: "test"; dest: OutboundDestination }
+  | { t: "testconn"; dest: OutboundDestination }
+  | { t: "delete"; dest: OutboundDestination }
   | { t: "requeue"; row: OutboundDelivery };
 
 /**
@@ -49,6 +53,9 @@ export function OutboundSettings() {
   const chq = useOutboundChannels();
   const test = useTestOutboundDestination();
   const requeue = useRequeueOutboundDelivery();
+  const testConn = useTestOutboundConnection();
+  const deleteDest = useDeleteOutboundDestination();
+  const [proofs, setProofs] = useState<Record<string, { v: 1; exp: number; mac: string }>>({});
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [kind, setKind] = useState<OutboundKind>("webhook");
   const [label, setLabel] = useState("");
@@ -133,6 +140,14 @@ export function OutboundSettings() {
                   </button>
                   <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
+                  </button>
+                  {(d.kind === "webhook" || d.kind === "chat" || d.kind.startsWith("custom_")) && (
+                    <button className="btn" aria-label={`${t("outbound.test_connection")}: ${d.label}`} data-testid={`outbound-testconn-${d.id}`} onClick={() => setDlg({ t: "testconn", dest: d })}>
+                      {t("outbound.test_connection")}
+                    </button>
+                  )}
+                  <button className="btn" aria-label={t("outbound.delete_destination")} data-testid={`outbound-delete-${d.id}`} onClick={() => setDlg({ t: "delete", dest: d })}>
+                    {t("outbound.delete_destination")}
                   </button>
                 </div>
               )}
@@ -220,6 +235,40 @@ export function OutboundSettings() {
         </FormDialog>
       )}
 
+      {dlg?.t === "testconn" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-testconn-dialog"
+          title={`${t("outbound.test_connection")}: ${dlg.dest.label}`}
+          busy={testConn.isPending}
+          error={testConn.isError ? errText(testConn.error, t) : null}
+          onSubmit={(reason) => testConn.mutate({ id: dlg.dest.id, reason }, { onSuccess: (r) => {
+            if (r.ok && r.activation_proof) {
+              setProofs((p) => ({ ...p, [dlg.dest.id]: r.activation_proof! }));
+              toast(t("outbound.test_connection_ok"));
+            } else toast(`${t("outbound.test_connection_failed")}: ${r.detail}`);
+            close();
+          } })}
+        >
+          <p className="text-sm">{t("outbound.test_connection_note")}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "delete" && (
+        <FormDialog
+          open
+          onClose={close}
+          testid="outbound-delete-dialog"
+          title={t("outbound.delete_destination")}
+          busy={deleteDest.isPending}
+          error={deleteDest.isError ? errText(deleteDest.error, t) : null}
+          onSubmit={(reason) => deleteDest.mutate({ id: dlg.dest.id, reason }, { onSuccess: done })}
+        >
+          <p className="text-sm">{t("outbound.confirm_delete_destination", { label: dlg.dest.label })}</p>
+        </FormDialog>
+      )}
+
       {dlg?.t === "requeue" && (
         <FormDialog
           open
@@ -245,7 +294,7 @@ export function OutboundSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
-              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, reason } },
+              { id: dlg.dest?.id, body: { kind, label: label.trim(), target: target.trim(), secret: secret || undefined, events, registers: hasRecordKind ? registers : [], active, activation_proof: dlg.dest ? proofs[dlg.dest.id] : undefined, reason } },
               { onSuccess: done },
             )
           }

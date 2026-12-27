@@ -82,6 +82,8 @@ export const outboundChannelSchema = z
     max_attempts: z.number().int().min(1).max(8),
     backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8),
     version: z.number().int().min(0).optional(),
+    /** Test-fingerprint proof (package 6): required to enable a custom channel. */
+    activation_proof: z.object({ v: z.literal(1), exp: z.number(), mac: z.string().regex(/^[0-9a-f]{64}$/) }).strict().optional(),
   })
   .strict();
 

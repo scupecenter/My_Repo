@@ -11,9 +11,11 @@ describe('connector packages 6 (Custom) and 9 (Webhooks)', () => {
   });
   it('destination proof binds id/kind/target/events and expires', () => {
     const cfg = { id: 'd1', kind: 'webhook', target: 'https://example.test/hook', events: ['task_assigned'] };
-    const proof = activationProof(key, 'webhook', cfg, '', Date.now() + 60_000);
-    expect(activationProofValid(key, proof, 'webhook', cfg, '')).toBe(true);
-    expect(activationProofValid(key, proof, 'webhook', { ...cfg, target: 'https://example.test/other' }, '')).toBe(false);
+    const proof = activationProof(key, 'webhook', cfg, 'sealed-secret-enc', Date.now() + 60_000);
+    expect(activationProofValid(key, proof, 'webhook', cfg, 'sealed-secret-enc')).toBe(true);
+    expect(activationProofValid(key, proof, 'webhook', { ...cfg, target: 'https://example.test/other' }, 'sealed-secret-enc')).toBe(false);
+    // Rotating the secret invalidates the proof.
+    expect(activationProofValid(key, proof, 'webhook', cfg, 'rotated-secret-enc')).toBe(false);
   });
   it('SSRF literal screen and DLQ decision', () => {
     expect(literalHostRefused('https://10.0.0.1/hook')).not.toBeNull();

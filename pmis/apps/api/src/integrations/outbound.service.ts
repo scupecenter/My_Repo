@@ -480,13 +480,21 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
     if (b.active && (b.kind === "webhook" || b.kind === "chat" || CUSTOM_KEY.test(b.kind))) {
-      // Test-fingerprint gate (packages 6 Custom / 9 Webhooks): activating needs a
-      // recent successful Test Connection of exactly this destination. Create OFF,
-      // test, then activate with the proof; changing target/events invalidates it.
-      const gateConfig = { id: did, kind: b.kind, target: b.target, events: [...b.events].sort() };
-      if (!!b.secret && activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, "")) {
+      // Test-fingerprint gate (packages 6 Custom / 9 Webhooks): activating, or changing
+      // target/events/secret while on, needs a recent successful Test Connection
+      // of exactly this destination. The proof is bound to the sealed secret, so
+      // rotating the secret invalidates it; an unchanged already-active save
+      // (label only) needs no new test. Create OFF, test, then activate.
+      const stored = id ? (await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; active: boolean; secret_enc: string | null } }[]>(Prisma.sql`
+        SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`))[0]!.j : null;
+      const effectiveEnc = enc ?? stored?.secret_enc ?? "";
+      const changed = !stored || !stored.active || stored.kind !== b.kind || stored.target !== target
+        || JSON.stringify([...stored.events].sort()) !== JSON.stringify([...b.events].sort())
+        || effectiveEnc !== (stored.secret_enc ?? "");
+      const gateConfig = { id: did, kind: b.kind, target, events: [...b.events].sort() };
+      if (changed && !activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, effectiveEnc)) {
         throw problems.validation([{ path: "/active", code: "invalid",
-          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes without changing target or events." }]);
+          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes without changing target, events or secret." }]);
       }
     }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
@@ -526,7 +534,38 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`);
     const t = rows[0]!.j;
     let error: string | null = null;
-    if (t.kind === "webhook" || t.kind === "chat" || CUSTOM_KEY.test(t.kind)) {
+    if (CUSTOM_KEY.test(t.kind)) {
+      // Package 6: the test is a real send through the admin-defined channel
+      // (endpoint, auth, payload template, sealed secret), pinned like a webhook;
+      // the destination target is the recipient, never the endpoint.
+      const ch = (await this.db.tx.$queryRaw<{ j: { definition: CustomChannelDefinition; secret_enc: string | null } }[]>(Prisma.sql`
+        SELECT admin_custom_channel_test_target(${t.kind}::text) AS j`))[0]!.j;
+      const def = ch.definition;
+      const errs = validateCustomChannel(def);
+      if (errs.length || def.key !== t.kind) error = "definition not valid";
+      else if (def.auth !== "none" && !ch.secret_enc) error = "no key";
+      else {
+        const secret = ch.secret_enc
+          ? decryptSecret(this.key(), `outbound-channel:${t.kind}`, ch.secret_enc).toString("utf8") : "";
+        const req = buildCustomRequest(def, {
+          to: t.target, text: "Test connection", key: did, title: "Test connection",
+          event: "test", link: "", at: new Date().toISOString(),
+        }, secret);
+        const bad = await checkWebhookUrl(req.url);
+        if (bad) error = `provider URL refused: ${bad}`;
+        else {
+          const resolved = await resolveWebhookUrl(req.url);
+          if ("error" in resolved) error = resolved.error;
+          else {
+            try {
+              const status = await requestPinnedHttps(resolved.target,
+                { method: req.method, headers: req.headers, body: req.body });
+              if (status < 200 || status >= 300) error = `provider answered ${status}`;
+            } catch { error = "provider request failed"; }
+          }
+        }
+      }
+    } else if (t.kind === "webhook" || t.kind === "chat") {
       const url = t.kind === "chat" && t.secret_enc
         ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : t.target;
       const bad = await checkWebhookUrl(url);
@@ -535,8 +574,8 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         const secret = t.kind === "webhook" && t.secret_enc
           ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : "";
         const body = JSON.stringify({ event: "test", title: "Test connection", at: new Date().toISOString() });
-        const headers: Record<string, string> = { "content-type": "application/json" };
-        if (secret) headers["x-signature"] = `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+        const headers: Record<string, string> = { "content-type": "application/json",
+          ...(secret ? webhookDeliveryHeaders(secret, randomUUID(), body) : {}) };
         const res = await this.postGuardedForTest(url, headers, body);
         if (!res.ok) error = res.error;
       }
@@ -546,7 +585,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (error) return { ok: false, detail: error, fingerprint: null, activation_proof: null };
     const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
     const proof = activationProof(this.key(), t.kind,
-      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, "", exp);
+      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, t.secret_enc ?? "", exp);
     return { ok: true, detail: "The provider accepted the test post.", fingerprint: proofFingerprint(proof),
       activation_proof: proof, activation_proof_expires_at: new Date(exp).toISOString(), reason: b.reason };
   }
@@ -580,6 +619,43 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_delete_custom_channel(${ck}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
+  }
+
+  /** POST /settings/integrations/outbound/channels/:key/test-connection: a real
+   *  pinned send through the saved custom definition while OFF; on success the
+   *  fingerprint proof enabling the channel requires. Secret never returned. */
+  async testCustomChannel(_auth: AuthContext, key: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const ck = parse(outboundChannelKeySchema, key);
+    if (!CUSTOM_KEY.test(ck)) throw problems.validation([{ path: "/key", code: "invalid", message: "Only a custom channel can be tested this way." }]);
+    parse(outboundReasonSchema, raw);
+    const ch = (await this.db.tx.$queryRaw<{ j: { definition: CustomChannelDefinition; sender: string; templates: Record<string, unknown>; secret_enc: string | null } }[]>(Prisma.sql`
+      SELECT admin_custom_channel_test_target(${ck}::text) AS j`))[0]!.j;
+    const def = ch.definition;
+    const errs = validateCustomChannel(def);
+    if (errs.length || def.key !== ck) return { ok: false, detail: "definition not valid", fingerprint: null, activation_proof: null };
+    if (def.auth !== "none" && !ch.secret_enc) return { ok: false, detail: "no key", fingerprint: null, activation_proof: null };
+    const secret = ch.secret_enc
+      ? decryptSecret(this.key(), `outbound-channel:${ck}`, ch.secret_enc).toString("utf8") : "";
+    const req = buildCustomRequest(def, {
+      to: def.sender || "test", text: "Test connection", key: ck, title: "Test connection",
+      event: "test", link: "", at: new Date().toISOString(),
+    }, secret);
+    const bad = await checkWebhookUrl(req.url);
+    if (bad) return { ok: false, detail: `provider URL refused: ${bad}`, fingerprint: null, activation_proof: null };
+    const resolved = await resolveWebhookUrl(req.url);
+    if ("error" in resolved) return { ok: false, detail: resolved.error, fingerprint: null, activation_proof: null };
+    let status = 0;
+    try {
+      status = await requestPinnedHttps(resolved.target, { method: req.method, headers: req.headers, body: req.body });
+    } catch { return { ok: false, detail: "provider request failed", fingerprint: null, activation_proof: null }; }
+    if (status < 200 || status >= 300) return { ok: false, detail: `provider answered ${status}`, fingerprint: null, activation_proof: null };
+    const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
+    const proof = activationProof(this.key(), ck,
+      { channel: ck, definition: def as unknown as Record<string, unknown>, sender: ch.sender, templates: ch.templates },
+      ch.secret_enc ?? "", exp);
+    return { ok: true, detail: "The provider accepted the test post.", fingerprint: proofFingerprint(proof),
+      activation_proof: proof, activation_proof_expires_at: new Date(exp).toISOString() };
   }
 
   /** Unified catalogue entries for packages 6/9 (ar/en, OFF, sealed fields). */
@@ -628,6 +704,23 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
     }
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${ck}`, Buffer.from(b.secret, "utf8")) : null;
+    if (b.enabled && CUSTOM_KEY.test(ck)) {
+      // Test-fingerprint gate (package 6): enabling a custom channel, or rotating
+      // its secret/sender/templates while on, needs a recent successful channel
+      // Test Connection bound to the definition and the sealed secret.
+      const ch = (await this.db.tx.$queryRaw<{ j: { enabled: boolean; definition: CustomChannelDefinition; sender: string; templates: Record<string, unknown>; secret_enc: string | null } }[]>(Prisma.sql`
+        SELECT admin_custom_channel_test_target(${ck}::text) AS j`))[0]!.j;
+      const effectiveEnc = b.clear_key ? "" : (enc ?? ch.secret_enc ?? "");
+      const changed = !ch.enabled || effectiveEnc !== (ch.secret_enc ?? "")
+        || b.sender !== ch.sender
+        || JSON.stringify(b.templates) !== JSON.stringify(ch.templates ?? {});
+      const gateConfig = { channel: ck, definition: ch.definition as unknown as Record<string, unknown>,
+        sender: b.sender, templates: b.templates };
+      if (changed && !activationProofValid(this.key(), b.activation_proof, ck, gateConfig, effectiveEnc)) {
+        throw problems.validation([{ path: "/enabled", code: "invalid",
+          message: "Test this custom channel successfully before enabling it. Run Test Connection, then enable within 10 minutes without changing sender, templates or secret." }]);
+      }
+    }
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
         ${JSON.stringify(b.templates)}::jsonb, ${b.max_attempts}::int, ${b.backoff_minutes}::int[], ${b.reason}::text, ${b.version ?? null}::int) AS j`);

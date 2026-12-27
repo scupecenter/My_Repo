@@ -83,6 +83,12 @@ export class OutboundController {
     return this.svc.deleteDestination(auth, id, { reason });
   }
 
+  @Post("channels/:key/test-connection")
+  @HttpCode(200)
+  testCustomChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
+    return this.svc.testCustomChannel(auth, key, body);
+  }
+
   @Delete("channels/:key")
   @HttpCode(200)
   deleteCustomChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Query("reason") reason?: string) {
