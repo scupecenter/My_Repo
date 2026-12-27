@@ -18991,6 +18991,7 @@
     "jira_retry_base_seconds": "تأخير إعادة الإرسال الأساسي (ثوانٍ)",
     "jira_dead_letter_enabled": "الرسائل الميتة بعد المحاولات",
     "jira_delete_propagation": "نقل الحذف إلى Jira",
+    "jira_pull_window_minutes": "نافذة سحب Jira (دقائق)",
     "jira_projects": "مشاريع Jira",
     "jira_projects_hint": "كل مشروع تزامنه هذه الوصلة، ولكل مشروع ربط حقوله واتجاهه وسياسة تعارضه. المشروع الأول هو الافتراضي.",
     "jira_project_add": "إضافة مشروع",

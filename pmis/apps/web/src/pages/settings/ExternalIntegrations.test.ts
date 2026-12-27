@@ -12,7 +12,9 @@ describe('External integrations settings fields', () => {
   it('exposes the fields the server requires to enable each kind', () => {
     expect(keys('esign')).toContain('base_url');
     expect(keys('erp')).toContain('base_url');
-    expect(keys('jira')).toEqual(expect.arrayContaining(['base_url', 'project_key']));
+    expect(keys('jira')).toEqual(expect.arrayContaining(['base_url', 'field_mapping', 'pull_window_minutes', 'max_items_per_run', 'delete_propagation']));
+    // Native REST: no generic push_path, project keys live in the multi-project editor.
+    expect(keys('jira')).not.toContain('push_path');
     expect(keys('teams')).toContain('channel');
     // Teams Graph (99986): every activation field is on the card, secrets are password fields.
     expect(keys('teams')).toEqual(expect.arrayContaining(['graph_enabled', 'tenant_id', 'client_id', 'organizer_upn',
@@ -41,7 +43,7 @@ describe('External integrations settings fields', () => {
       expect(field(kind, 'direction')?.options?.map((o) => o.value)).toEqual(['two_way', 'inbound', 'outbound']);
       expect(field(kind, 'conflict_policy')?.options?.map((o) => o.value)).toEqual(['manual', 'external_wins', 'local_wins']);
       expect(field(kind, 'sync_interval_minutes')?.type).toBe('number');
-      expect(field(kind, 'push_path')).toBeDefined();
+      if (kind === 'erp') expect(field(kind, 'push_path')).toBeDefined();
     }
     expect(field('erp', 'company_code')).toBeDefined();
     expect(field('scim', 'issuer')).toBeDefined();
@@ -72,7 +74,7 @@ describe('External integrations settings fields', () => {
       project_key: 'OPS',
       project_keys: ['OPS', 'DEV'],
     });
-    expect(jiraProjectsConfig([])).toEqual({ projects: undefined, project_keys: undefined });
+    expect(jiraProjectsConfig([])).toEqual({ projects: undefined, project_keys: undefined, project_key: undefined });
   });
 
   it('omits empty fields so the server schema never sees an empty URL or enum', () => {

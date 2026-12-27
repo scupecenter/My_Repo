@@ -76,9 +76,25 @@ export function adfToText(node: unknown): string {
   const n = obj(node);
   if (n.type === 'text') return str(n.text);
   if (n.type === 'hardBreak') return '\n';
+  if (n.type === 'mention') return str(obj(n.attrs).text) || str(obj(n.attrs).displayName);
+  if (n.type === 'emoji') return str(obj(n.attrs).shortName);
+  if (n.type === 'inlineCard' || n.type === 'blockCard') return str(obj(n.attrs).url);
+  if (n.type === 'rule') return '\n---\n';
   const inner = arr(n.content).map(adfToText).join('');
-  return ['paragraph', 'heading', 'listItem', 'blockquote'].includes(str(n.type))
+  return ['paragraph', 'heading', 'listItem', 'blockquote', 'tableRow', 'codeBlock'].includes(str(n.type))
     ? `${inner}\n` : inner;
+}
+
+/** Deterministic short hash so two local ids that sanitize to the same label
+ *  text can never share an idempotency label (create dedupe collision). */
+export function jiraIdempotencyLabel(idem: string): string {
+  let h1 = 0x811c9dc5; let h2 = 0x01000193;
+  for (let i = 0; i < idem.length; i += 1) {
+    h1 = Math.imul(h1 ^ idem.charCodeAt(i), 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + idem.charCodeAt(i), 0x85ebca6b) >>> 0;
+  }
+  const clean = idem.replace(/[^A-Za-z0-9_.-]+/g, '-').slice(0, 80);
+  return `sync-${clean}-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
 }
 
 const adf = (v: unknown): Json | undefined => {
@@ -96,9 +112,9 @@ function mappedValue(spec: string, value: unknown): { field: string; value: unkn
   if (value === undefined || value === null || value === '') return null;
   switch (kind) {
     case 'number': { const n = Number(value); return Number.isFinite(n) ? { field, value: n } : null; }
-    case 'boolean': return { field, value: value === true || value === 'true' };
-    case 'user': return { field, value: { accountId: str(value) } };
-    case 'option': return { field, value: { value: str(value) } };
+    case 'boolean': return { field, value: value === true || value === 'true' || value === 1 };
+    case 'user': return str(value) ? { field, value: { accountId: str(value) } } : null;
+    case 'option': return str(value) ? { field, value: { value: str(value) } } : null;
     case 'array': return { field, value: arr(value).length ? arr(value) : [value] };
     case 'date': { const d = str(value).slice(0, 10);
       return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { field, value: d } : null; }
@@ -134,8 +150,9 @@ export function buildJiraFields(
   if (reporter) fields.reporter = { accountId: reporter };
   const priority = str(payload.priority);
   if (priority) fields.priority = { name: priority };
+  else if (payload.priority === null && !creating) fields.priority = null;
   const labels = arr(payload.labels).map((l) => str(l).replace(/\s+/g, '-')).filter(Boolean);
-  if (labels.length) fields.labels = labels;
+  if (labels.length || (Array.isArray(payload.labels) && !creating)) fields.labels = labels;
   const components = names(payload.components);
   if (components.length) fields.components = components;
   const versions = names(payload.fix_versions ?? payload.versions);
@@ -147,6 +164,7 @@ export function buildJiraFields(
   else if (payload.due_date === null) fields.duedate = null;
   const parent = str(payload.parent_key) || str(payload.epic_key) || str(obj(payload.parent).key);
   if (parent) fields.parent = { key: parent };
+  else if ((payload.parent_key === null || payload.parent === null) && !creating) fields.parent = null;
   const environment = adf(payload.environment);
   if (environment) fields.environment = environment;
   const estimate = Number(payload.original_estimate_seconds);
@@ -156,8 +174,7 @@ export function buildJiraFields(
   // Idempotency label: a retried create finds the issue it already made.
   const idem = str(payload.idempotency_key);
   if (creating && idem) {
-    const label = `sync-${idem.replace(/[^A-Za-z0-9_.-]+/g, '-').slice(0, 120)}`;
-    fields.labels = [...new Set([...(arr(fields.labels) as string[]), label])];
+    fields.labels = [...new Set([...(arr(fields.labels) as string[]), jiraIdempotencyLabel(idem)])];
   }
   for (const [local, spec] of Object.entries(project?.field_mapping ?? {})) {
     const mapped = mappedValue(spec, payload[local]);
@@ -218,7 +235,7 @@ export async function executeJiraPush(
       || project?.issue_type_map?.[input.entity_type] || 'Task';
     if (!key && !id) {
       const idem = str(payload.idempotency_key) || `${input.entity_type}:${input.local_id}`;
-      const label = `sync-${idem.replace(/[^A-Za-z0-9_.-]+/g, '-').slice(0, 120)}`;
+      const label = jiraIdempotencyLabel(idem);
       const jql = `project = ${projectKey} AND labels = "${label}"`;
       const found = await call('GET',
         `/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=1&fields=key`);
@@ -254,12 +271,22 @@ export async function executeJiraPush(
       return { error: null, external_id: id, external_key: key, created, applied };
     }
     if (payload.archived === true || payload.archive === true) {
-      const archived = await call('PUT', `/rest/api/3/issue/${issueRef}/archive`);
+      const archived = await call('PUT', '/rest/api/3/issue/archive',
+        { issueIdsOrKeys: [key || id] });
       if (!ok(archived.status)) return fail(`Jira archive answered ${archived.status}`);
       applied.push('archive');
     }
     const wanted = str(input.status) || str(payload.status);
     if (wanted) {
+      // Already in the wanted status is success, not a missing transition:
+      // Jira offers no self-transition, so without this check every retry
+      // of a synced issue failed visibly forever.
+      const currentIssue = await call('GET', `/rest/api/3/issue/${issueRef}?fields=status`);
+      if (!ok(currentIssue.status)) return fail(`Jira issue status answered ${currentIssue.status}`);
+      const currentStatus = str(obj(obj(currentIssue.json.fields).status).name);
+      if (currentStatus.toLowerCase() === wanted.toLowerCase()) {
+        applied.push('transition-current');
+      } else {
       const list = await call('GET', `/rest/api/3/issue/${issueRef}/transitions`);
       if (!ok(list.status)) return fail(`Jira transitions answered ${list.status}`);
       const transitions = arr(list.json.transitions).map(obj);
@@ -275,26 +302,65 @@ export async function executeJiraPush(
         { transition: { id: match.id } });
       if (!ok(moved.status)) return fail(`Jira transition answered ${moved.status}`);
       applied.push('transition');
+      }
+    }
+    // Retry dedupe: a partial failure after a comment/worklog/link/attachment
+    // landed must not duplicate it on the next attempt. Existing children are
+    // read once per kind and matched by content, never by position.
+    const existingTexts = new Set<string>();
+    if (arr(payload.comments).some((r) => !obj(r).external_id && !obj(r).id)) {
+      const got = await call('GET', `/rest/api/3/issue/${issueRef}/comment?maxResults=100`);
+      if (!ok(got.status)) return fail(`Jira comments answered ${got.status}`);
+      for (const c of arr(got.json.comments)) existingTexts.add(adfToText(obj(c).body).trim());
     }
     for (const raw of arr(payload.comments)) {
       const comment = obj(raw);
       const body = adf(comment.body ?? comment.text);
       if (!body || comment.external_id || comment.id) continue; // already mirrored
+      const text = adfToText(body).trim();
+      if (existingTexts.has(text)) { applied.push('comment-deduped'); continue; }
       const made = await call('POST', `/rest/api/3/issue/${issueRef}/comment`, { body });
       if (!ok(made.status)) return fail(`Jira comment answered ${made.status}`);
+      existingTexts.add(text);
       applied.push('comment');
+    }
+    const existingLogs = new Set<string>();
+    if (arr(payload.worklogs).some((r) => !obj(r).external_id && !obj(r).id)) {
+      const got = await call('GET', `/rest/api/3/issue/${issueRef}/worklog?maxResults=100`);
+      if (!ok(got.status)) return fail(`Jira worklogs answered ${got.status}`);
+      for (const w of arr(got.json.worklogs)) {
+        const log = obj(w);
+        existingLogs.add(`${Math.round(Number(log.timeSpentSeconds) || 0)}|${str(log.started).slice(0, 16)}|${adfToText(log.comment).trim()}`);
+      }
     }
     for (const raw of arr(payload.worklogs)) {
       const log = obj(raw);
       const seconds = Number(log.time_spent_seconds ?? log.timeSpentSeconds);
       if (!Number.isFinite(seconds) || seconds <= 0 || log.external_id || log.id) continue;
+      const startedRaw = str(log.started);
+      // Jira wants yyyy-MM-dd'T'HH:mm:ss.SSSZ; an ISO Z instant is converted.
+      const started = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?Z$/.test(startedRaw)
+        ? `${startedRaw.replace(/Z$/, '').replace(/(\.\d{3})\d*$/, '$1')}${startedRaw.includes('.') ? '' : '.000'}+0000`
+        : startedRaw;
+      const dedupeKey = `${Math.round(seconds)}|${started.slice(0, 16)}|${adfToText(adf(log.comment)).trim()}`;
+      if (existingLogs.has(dedupeKey)) { applied.push('worklog-deduped'); continue; }
       const made = await call('POST', `/rest/api/3/issue/${issueRef}/worklog`, {
         timeSpentSeconds: Math.round(seconds),
-        ...(str(log.started) ? { started: str(log.started) } : {}),
+        ...(started ? { started } : {}),
         ...(adf(log.comment) ? { comment: adf(log.comment) } : {}),
       });
       if (!ok(made.status)) return fail(`Jira worklog answered ${made.status}`);
+      existingLogs.add(dedupeKey);
       applied.push('worklog');
+    }
+    const existingLinks = new Set<string>();
+    if (arr(payload.issue_links).length) {
+      const got = await call('GET', `/rest/api/3/issue/${issueRef}?fields=issuelinks`);
+      if (!ok(got.status)) return fail(`Jira issue links answered ${got.status}`);
+      for (const l of arr(obj(got.json.fields).issuelinks)) {
+        const link = obj(l);
+        existingLinks.add(`${str(obj(link.type).name)}|${str(obj(link.inwardIssue).key)}|${str(obj(link.outwardIssue).key)}`);
+      }
     }
     for (const raw of arr(payload.issue_links)) {
       const link = obj(raw);
@@ -302,23 +368,45 @@ export async function executeJiraPush(
       const inward = str(link.inward_key) || str(obj(link.inwardIssue).key);
       const type = str(link.type) || str(obj(link.type).name) || 'Relates';
       if (!outward && !inward) continue;
+      if ((inward || key) === (outward || key)) continue; // never link an issue to itself
+      const dedupeKey = `${type}|${inward || key}|${outward || key}`;
+      const reverseKey = `${type}|${outward || key}|${inward || key}`;
+      if (existingLinks.has(dedupeKey) || existingLinks.has(reverseKey)) {
+        applied.push('issue-link-deduped'); continue;
+      }
       const made = await call('POST', '/rest/api/3/issueLink', {
         type: { name: type },
         inwardIssue: { key: inward || key },
         outwardIssue: { key: outward || key },
       });
       if (!ok(made.status)) return fail(`Jira issue link answered ${made.status}`);
+      existingLinks.add(dedupeKey);
       applied.push('issue-link');
+    }
+    const existingFiles = new Set<string>();
+    if (arr(payload.attachments).some((r) => !obj(r).external_id && !obj(r).id)) {
+      const got = await call('GET', `/rest/api/3/issue/${issueRef}?fields=attachment`);
+      if (!ok(got.status)) return fail(`Jira attachments answered ${got.status}`);
+      for (const a of arr(obj(got.json.fields).attachment)) {
+        const file = obj(a);
+        existingFiles.add(`${str(file.filename)}|${Number(file.size) || 0}`);
+      }
     }
     for (const raw of arr(payload.attachments)) {
       const file = obj(raw);
-      const content = str(file.content_base64);
-      const filename = str(file.filename).replace(/["\r\n]/g, '');
+      const content = str(file.content_base64).replace(/\s+/g, '');
+      const filename = str(file.filename).split(/[\\/]/).pop()?.replace(/["\r\n]/g, '') ?? '';
       if (!content || !filename || file.external_id || file.id) continue;
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(content)) return fail(`Jira attachment ${filename} is not valid base64`);
+      const byteLength = Math.floor((content.length * 3) / 4);
+      if (byteLength > 25 * 1024 * 1024) return fail(`Jira attachment ${filename} exceeds 25 MB`);
+      if (existingFiles.has(`${filename}|${byteLength}`) || existingFiles.has(`${filename}|${Buffer.from(content, 'base64').length}`)) {
+        applied.push('attachment-deduped'); continue;
+      }
       const boundary = `----jira-sync-${Date.now().toString(36)}`;
       const body = Buffer.concat([
         Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\n`
-          + `Content-Type: ${str(file.mime_type) || 'application/octet-stream'}\r\n\r\n`),
+          + `Content-Type: ${/^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/.test(str(file.mime_type)) ? str(file.mime_type) : 'application/octet-stream'}\r\n\r\n`),
         Buffer.from(content, 'base64'),
         Buffer.from(`\r\n--${boundary}--\r\n`),
       ]);
@@ -327,6 +415,7 @@ export async function executeJiraPush(
         body,
       });
       if (!ok(made.status)) return fail(`Jira attachment answered ${made.status}`);
+      existingFiles.add(`${filename}|${Buffer.from(content, 'base64').length}`);
       applied.push('attachment');
     }
     return { error: null, external_id: id, external_key: key, created, applied };
@@ -403,13 +492,32 @@ export function parseJiraIssue(issue: Json, config: Json): Json {
     }),
   };
   for (const [local, spec] of Object.entries(project?.field_mapping ?? {})) {
-    const field = spec.split(':')[0] ?? '';
-    if (field && fields[field] !== undefined) out[local] = fields[field];
+    const [field, kind] = spec.split(':');
+    if (!field || fields[field] === undefined || fields[field] === null) continue;
+    const v = fields[field];
+    // Reverse the outbound shaping so the local value round-trips typed.
+    if (kind === 'user') out[local] = str(obj(v).accountId) || null;
+    else if (kind === 'option') out[local] = str(obj(v).value) || str(v) || null;
+    else if (kind === 'number') out[local] = Number.isFinite(Number(v)) ? Number(v) : null;
+    else if (kind === 'boolean') out[local] = v === true || v === 'true';
+    else if (kind === 'adf') out[local] = adfToText(v).trim();
+    else if (kind === 'date') out[local] = str(v).slice(0, 10) || null;
+    else if (kind === 'array') out[local] = arr(v).map((x) => (typeof x === 'string' ? x : str(obj(x).value) || str(obj(x).name) || x));
+    else out[local] = v;
   }
   return out;
 }
 
 /** Fields requested on every pull page (full semantic read, item 263). */
+/** Pull field list for one project: the standard set plus every mapped
+ *  custom field, so a mapped value is never silently absent inbound. */
+export function jiraPullFields(config: Json, projectKey?: string): string {
+  const project = jiraProjectFor(config, projectKey);
+  const custom = Object.values(project?.field_mapping ?? {})
+    .map((spec) => spec.split(':')[0] ?? '').filter((f) => /^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(f));
+  return [...new Set([...JIRA_PULL_FIELDS.split(','), ...custom])].join(',');
+}
+
 export const JIRA_PULL_FIELDS = [
   'summary', 'description', 'issuetype', 'status', 'assignee', 'reporter',
   'priority', 'labels', 'components', 'fixVersions', 'versions', 'duedate',

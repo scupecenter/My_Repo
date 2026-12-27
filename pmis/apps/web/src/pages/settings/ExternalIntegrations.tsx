@@ -121,6 +121,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'retry_base_seconds', label: 'extint.jira_retry_base_seconds', type: 'number' },
     { key: 'dead_letter_enabled', label: 'extint.jira_dead_letter_enabled', type: 'bool' },
     { key: 'delete_propagation', label: 'extint.jira_delete_propagation', type: 'bool' },
+    { key: 'pull_window_minutes', label: 'extint.jira_pull_window_minutes', type: 'number' },
+    { key: 'max_items_per_run', label: 'extint.max_items_per_run', type: 'number' },
   ],
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
@@ -312,7 +314,7 @@ export function jiraProjectsConfig(rows: JiraProjectRow[]): Record<string, unkno
     .filter((r) => r.project_key);
   return clean.length
     ? { projects: clean, project_key: clean[0]?.project_key, project_keys: clean.map((r) => r.project_key) }
-    : { projects: undefined, project_keys: undefined };
+    : { projects: undefined, project_keys: undefined, project_key: undefined };
 }
 
 /** Multi-project editor (items 260-265): add, edit and remove Jira projects
@@ -421,11 +423,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
   // project key or secret while on, needs a successful test of exactly this draft, still fresh.
   // Any change to those fields makes the snapshot differ and invalidates the proof at once.
-  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', config.projects ?? config.project_keys ?? [], partsSecret, clearSecret]);
-  const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
-    || (config.project_key ?? '') !== (item.config.project_key ?? '')
-    || JSON.stringify(config.projects ?? config.project_keys ?? [])
-      !== JSON.stringify(item.config.projects ?? item.config.project_keys ?? [])
+  // Fingerprint mirrors the server proof: base, projects+maps, auth email,
+  // webhook identity/events/JQL, direction/conflict and delete propagation.
+  const jiraFingerprint = (c: Record<string, unknown>) => JSON.stringify([
+    c.base_url ?? '', c.project_key ?? '', c.projects ?? c.project_keys ?? [],
+    c.issue_type_map ?? {}, c.status_map ?? {}, c.field_mapping ?? {},
+    c.auth_email ?? '', c.webhook_enabled === true, c.webhook_url ?? '',
+    c.webhook_events ?? [], c.webhook_jql ?? '', c.direction ?? '',
+    c.conflict_policy ?? '', c.delete_propagation === true]);
+  const jiraSnapshot = JSON.stringify([jiraFingerprint(config), partsSecret, clearSecret]);
+  const jiraConnectionChanged = jiraFingerprint(config) !== jiraFingerprint(item.config)
     || partsSecret !== '' || clearSecret;
   const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
   // The proof expires on a timer (the server enforces the same expiry), so render stays pure.

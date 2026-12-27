@@ -31,8 +31,20 @@ describe('jira activation proof identity binding', () => {
     }
   });
 
-  it('refuses an expired proof and a legacy v1 proof', () => {
+  it('refuses an expired proof and a legacy proof', () => {
     expect(jiraActivationProofValid(key, proof, 'https://example.atlassian.net', 'OPS', 'token-1', identity, exp + 1)).toBe(false);
-    expect(jiraActivationProofValid(key, { ...proof, v: 1 }, 'https://example.atlassian.net', 'OPS', 'token-1', identity)).toBe(false);
+    expect(jiraActivationProofValid(key, { ...proof, v: 2 }, 'https://example.atlassian.net', 'OPS', 'token-1', identity)).toBe(false);
+  });
+  it('refuses changed webhook events, JQL, direction or project mapping', () => {
+    const variants = [
+      jiraProofIdentity({ ...config, webhook_events: ['jira:issue_created'] }, secret),
+      jiraProofIdentity({ ...config, webhook_jql: 'project = NET' }, secret),
+      jiraProofIdentity({ ...config, direction: 'inbound' }, secret),
+      jiraProofIdentity({ ...config, projects: [{ project_key: 'OPS', field_mapping: { sev: 'customfield_1' } }] }, secret),
+      jiraProofIdentity({ ...config, delete_propagation: true }, secret),
+    ];
+    for (const variant of variants) {
+      expect(jiraActivationProofValid(key, proof, 'https://example.atlassian.net', 'OPS', 'token-1', variant)).toBe(false);
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adfToText, buildJiraFields, executeJiraPush, jiraProjects, parseJiraIssue,
+  adfToText, buildJiraFields, executeJiraPush, jiraIdempotencyLabel, jiraProjects, jiraPullFields, parseJiraIssue,
   type JiraCall,
 } from '../src/integrations/jira-rest';
 
@@ -96,5 +96,62 @@ describe('jira complete REST (260-265)', () => {
       { projects: [{ project_key: 'NET', field_mapping: { site_code: 'customfield_10010:date' } }] },
       'NET', 'Task', true);
     expect(f.customfield_10010).toBe('2026-12-31');
+  });
+  it('treats already-in-status as success and dedupes a retried comment', async () => {
+    const calls: string[] = [];
+    const call: JiraCall = async (method, path) => {
+      calls.push(`${method} ${path}`);
+      if (path.includes('fields=status')) {
+        return { status: 200, json: { fields: { status: { name: 'Done' } } } };
+      }
+      if (path.includes('/comment') && method === 'GET') {
+        return { status: 200, json: { comments: [{ id: 'c1', body: {
+          type: 'doc', version: 1,
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'note' }] }],
+        } }] } };
+      }
+      return { status: 204, json: {} };
+    };
+    const r = await executeJiraPush(call, config, {
+      entity_type: 'task', local_id: 't2', external_id: '10002', external_key: 'OPS-2',
+      payload: { summary: 'S', status: 'Done', comments: [{ body: 'note' }] },
+    });
+    expect(r.error).toBeNull();
+    expect(r.applied).toContain('transition-current');
+    expect(r.applied).toContain('comment-deduped');
+    expect(calls.some((c) => c.includes('/transitions'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('POST') && c.includes('/comment'))).toBe(false);
+  });
+
+  it('archives through the bulk endpoint and hashes idempotency labels', async () => {
+    const calls: { method: string; path: string; data?: unknown }[] = [];
+    const call: JiraCall = async (method, path, data) => {
+      calls.push({ method, path, data });
+      return { status: 204, json: {} };
+    };
+    const r = await executeJiraPush(call, config, {
+      entity_type: 'task', local_id: 't3', external_id: '10003', external_key: 'OPS-3',
+      payload: { archived: true },
+    });
+    expect(r.error).toBeNull();
+    expect(calls.some((c) => c.method === 'PUT' && c.path === '/rest/api/3/issue/archive')).toBe(true);
+    expect(jiraIdempotencyLabel('task:a/b')).not.toBe(jiraIdempotencyLabel('task:a-b'));
+    expect(jiraIdempotencyLabel('task:a/b')).toBe(jiraIdempotencyLabel('task:a/b'));
+  });
+
+  it('round-trips typed field mapping and requests mapped pull fields', () => {
+    const cfg = { projects: [{ project_key: 'OPS', field_mapping: {
+      effort: 'customfield_10002:number', owner: 'customfield_10003:user',
+      sev: 'customfield_10004:option', when: 'customfield_10005:date',
+    } }] };
+    const p = parseJiraIssue({ id: '1', key: 'OPS-1', fields: {
+      summary: 'S', customfield_10002: '5', customfield_10003: { accountId: 'a9' },
+      customfield_10004: { value: 'Major' }, customfield_10005: '2026-12-31T00:00:00.000+0000',
+    } }, cfg);
+    expect(p.effort).toBe(5);
+    expect(p.owner).toBe('a9');
+    expect(p.sev).toBe('Major');
+    expect(p.when).toBe('2026-12-31');
+    expect(jiraPullFields(cfg, 'OPS')).toContain('customfield_10003');
   });
 });

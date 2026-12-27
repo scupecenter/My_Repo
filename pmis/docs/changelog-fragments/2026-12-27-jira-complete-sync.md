@@ -14,3 +14,15 @@ complete the activation-only surface. Multiple projects are edited on the
 Settings screen itself (add/edit/remove, per-project mapping, direction
 and conflict policy). Migration 9999992 (renumbered from 9999991, which
 belongs to #3451). Jira stays off by default.
+
+Independent audit repair: the activation proof now fingerprints the full
+project/map/webhook/direction identity and the generic connector
+save/test/enable doors can no longer bypass it; already-in-status is a
+successful transition, retried comments/worklogs/links/attachments dedupe
+by content, archive uses the bulk endpoint, idempotency labels are hashed,
+typed field mapping round-trips inbound and is applied locally, the mirror
+gains a sync-link foreign key kept current by trigger, comment/worklog/link
+deletions no longer pause a link, outbound/project-mismatched inbound is
+refused, import and webhook registration cover every configured project,
+deleting the connection also deletes the framework mirror, and idempotent
+REST calls retry 429/5xx honouring Retry-After over the pinned transport.

@@ -36,6 +36,41 @@ ALTER TABLE public.sync_events DROP CONSTRAINT IF EXISTS sync_events_status_chec
 ALTER TABLE public.sync_events ADD CONSTRAINT sync_events_status_check
   CHECK (status IN ('received', 'queued', 'processed', 'sent', 'failed', 'conflict', 'dead_letter'));
 
+-- 263: the mirror row is tied to its sync link by a real foreign key (the
+-- external identity alone was a loose text match). Deleting a link unlinks
+-- the mirror row, never deletes the mirrored issue record.
+ALTER TABLE public.jira_issues
+  ADD COLUMN IF NOT EXISTS external_id text,
+  ADD COLUMN IF NOT EXISTS link_id uuid;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'jira_issues_link_fk') THEN
+    ALTER TABLE public.jira_issues ADD CONSTRAINT jira_issues_link_fk
+      FOREIGN KEY (link_id) REFERENCES public.sync_links(id) ON DELETE SET NULL;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS jira_issues_link_idx ON public.jira_issues (link_id);
+UPDATE public.jira_issues i SET link_id = l.id, external_id = COALESCE(i.external_id, l.external_id)
+  FROM public.sync_links l
+ WHERE l.system = 'jira' AND l.external_key = i.issue_key AND i.link_id IS NULL;
+ALTER TABLE public.jira_issues ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.jira_issues FORCE ROW LEVEL SECURITY;
+
+-- Keep the mirror FK current when a link is created/bound after the mirror
+-- row already exists (create-from-local binds the key after the pull).
+CREATE OR REPLACE FUNCTION public.jira_mirror_link_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.system = 'jira' AND NEW.external_key IS NOT NULL THEN
+    UPDATE public.jira_issues SET link_id = NEW.id,
+      external_id = COALESCE(external_id, NEW.external_id)
+     WHERE issue_key = NEW.external_key AND link_id IS DISTINCT FROM NEW.id;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS zz_jira_mirror_link ON public.sync_links;
+CREATE TRIGGER zz_jira_mirror_link AFTER INSERT OR UPDATE OF external_key, external_id
+  ON public.sync_links FOR EACH ROW EXECUTE FUNCTION public.jira_mirror_link_trg();
+
 -- Settings registry declarations (OFF/default values; the screen is the one
 -- External Integrations settings surface, owner door ext_setting_save).
 INSERT INTO public.settings_registry
@@ -99,6 +134,7 @@ CREATE OR REPLACE FUNCTION public.jira_link_bind(p_link uuid, p_external_id text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.sync_links%ROWTYPE;
 BEGIN
+  PERFORM public.ext_require_enabled('jira');
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'jira_sync' THEN
     PERFORM public.ext_require_write();
   END IF;
@@ -124,15 +160,17 @@ BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'jira_sync' THEN PERFORM public.ext_require_write(); END IF;
   IF p_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
   SELECT config INTO cfg FROM public.ext_integration_settings WHERE kind = 'jira';
-  v_max := LEAST(20, GREATEST(1, COALESCE((cfg->>'retry_max_attempts')::int, 5)));
-  v_base := LEAST(3600, GREATEST(5, COALESCE((cfg->>'retry_base_seconds')::int, 60)));
-  v_dead := COALESCE((cfg->>'dead_letter_enabled')::boolean, false);
+  v_max := LEAST(20, GREATEST(1, CASE WHEN cfg->>'retry_max_attempts' ~ '^[0-9]+$'
+    THEN (cfg->>'retry_max_attempts')::int ELSE 5 END));
+  v_base := LEAST(3600, GREATEST(5, CASE WHEN cfg->>'retry_base_seconds' ~ '^[0-9]+$'
+    THEN (cfg->>'retry_base_seconds')::int ELSE 60 END));
+  v_dead := COALESCE(cfg->>'dead_letter_enabled' = 'true', false);
   -- The attempt budget lives on the link: every push writes a fresh event,
   -- so counting from the event alone would restart at 1 forever and the
   -- dead-letter budget would never be reached.
   SELECT COALESCE(l.attempt_count, 0) + 1 INTO v_attempt
     FROM public.sync_events e LEFT JOIN public.sync_links l ON l.id = e.link_id
-   WHERE e.id = p_event;
+   WHERE e.id = p_event FOR UPDATE OF e;
   IF v_attempt IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_status = 'failed' THEN
     v_next := now() + make_interval(secs => LEAST(86400, v_base * power(2, v_attempt - 1)::int));
@@ -174,7 +212,14 @@ BEGIN
   END IF;
   PERFORM public.ext_require_enabled('jira');
   PERFORM set_config('app.jira_inbound', '1', true);
-  v_data := jsonb_strip_nulls(jsonb_build_object(
+  -- Mapped/custom local fields ride along (field_mapping reverse already
+  -- typed them in the payload); reserved sync keys never land in local data.
+  v_data := COALESCE((SELECT jsonb_object_agg(k, v) FROM jsonb_each(p_payload) AS t(k, v)
+    WHERE k NOT IN ('external_id', 'external_key', 'project_key', 'issue_type',
+      'event_type', 'changelog', 'comment', 'worklog', 'issue_link', 'user',
+      'timestamp', 'webhook_identifier', 'dedup_key', 'comments', 'worklogs',
+      'issue_links', 'attachments', 'status', 'local_status')), '{}'::jsonb);
+  v_data := v_data || jsonb_strip_nulls(jsonb_build_object(
     'summary', p_payload->'summary', 'title', p_payload->'title',
     'description', p_payload->'description', 'status', p_payload->'local_status',
     'jira_status', p_payload->'status', 'assignee', p_payload->'assignee',
@@ -243,7 +288,9 @@ BEGIN
   END IF;
   INSERT INTO public.sync_events (system, direction, event_type, external_id, dedup_key, payload)
   VALUES ('jira', 'inbound', COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'update'),
-          NULLIF(btrim(COALESCE(p_json->>'external_id', '')), ''), btrim(p_json->>'dedup_key'),
+          NULLIF(btrim(COALESCE(p_json->>'external_id', '')), ''),
+          COALESCE(NULLIF(btrim(COALESCE(p_json->>'dedup_key', '')), ''),
+                   'jira-inbound:' || md5(p_json::text)),
           v_payload)
   ON CONFLICT (dedup_key) DO NOTHING RETURNING * INTO ev;
   IF ev.id IS NULL THEN RETURN jsonb_build_object('duplicate', true); END IF;
@@ -266,6 +313,14 @@ BEGIN
   END IF;
   IF link.id IS NULL THEN
     v_note := 'unlinked: no sync link for this external id';
+  ELSIF link.direction = 'outbound' THEN
+    v_status := 'conflict';
+    v_note := 'link is outbound only; inbound payload not applied';
+  ELSIF link.project_key IS NOT NULL
+        AND NULLIF(btrim(COALESCE(p_json->>'project_key', v_payload->>'project_key', '')), '') IS NOT NULL
+        AND link.project_key <> btrim(COALESCE(p_json->>'project_key', v_payload->>'project_key')) THEN
+    v_status := 'conflict';
+    v_note := 'inbound project does not match the link project; not applied';
   ELSE
     IF v_existed THEN
       IF link.status = 'conflict' THEN
@@ -299,7 +354,9 @@ BEGIN
   END IF;
   IF v_apply AND link.id IS NOT NULL THEN
     v_applied := public.jira_apply_local(link, v_payload);
-    IF (p_json->>'event_type') LIKE '%deleted%' THEN
+    -- Only an issue deletion pauses the link; a deleted comment/worklog/link
+    -- is an ordinary update (the old LIKE '%deleted%' paused on all three).
+    IF (p_json->>'event_type') IN ('jira:issue_deleted', 'issue_deleted') THEN
       UPDATE public.sync_links SET status = 'paused',
         last_error = 'Jira issue deleted; link paused', updated_at = now() WHERE id = link.id;
       v_note := v_note || '; Jira issue deleted, link paused';
@@ -329,13 +386,21 @@ BEGIN
   IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN PERFORM public.wf_err('validation_failed'); END IF;
   FOR e IN SELECT * FROM jsonb_array_elements(p_items) LOOP
     CONTINUE WHEN COALESCE(e->>'issue_key', '') = '' OR COALESCE(e->>'jira_updated_at', '') = '';
-    INSERT INTO public.jira_issues (issue_key, project_key, summary, status, assignee, jira_updated_at)
+    INSERT INTO public.jira_issues (issue_key, project_key, summary, status, assignee, jira_updated_at,
+      external_id, link_id)
     VALUES (left(e->>'issue_key', 40), e->>'project_key', left(COALESCE(e->>'summary', ''), 500),
             left(COALESCE(NULLIF(e->>'status', ''), 'unknown'), 100), e->>'assignee',
-            (e->>'jira_updated_at')::timestamptz)
+            (e->>'jira_updated_at')::timestamptz,
+            NULLIF(e->>'external_id', ''),
+            (SELECT l.id FROM public.sync_links l WHERE l.system = 'jira'
+              AND (l.external_key = e->>'issue_key'
+                   OR (NULLIF(e->>'external_id', '') IS NOT NULL AND l.external_id = e->>'external_id'))
+              LIMIT 1))
     ON CONFLICT (issue_key) DO UPDATE SET
       project_key = EXCLUDED.project_key, summary = EXCLUDED.summary, status = EXCLUDED.status,
       assignee = EXCLUDED.assignee, jira_updated_at = EXCLUDED.jira_updated_at,
+      external_id = COALESCE(EXCLUDED.external_id, public.jira_issues.external_id),
+      link_id = COALESCE(EXCLUDED.link_id, public.jira_issues.link_id),
       synced_at = clock_timestamp();
     n := n + 1;
   END LOOP;
@@ -362,7 +427,10 @@ BEGIN
   IF v_local IS NULL THEN RETURN NEW; END IF;
   SELECT * INTO link FROM public.sync_links
    WHERE system = 'jira' AND local_id = v_local AND direction <> 'inbound'
-     AND status <> 'paused'
+     AND status NOT IN ('paused', 'conflict')
+     AND dead_letter_at IS NULL
+     AND (TG_TABLE_NAME <> 'task_instances' OR entity_type = 'task')
+     AND (TG_TABLE_NAME <> 'sites' OR entity_type = 'site')
    ORDER BY updated_at DESC LIMIT 1;
   IF NOT FOUND THEN RETURN NEW; END IF;
   v_version := COALESCE(v_row->>'version', v_row->>'version_no', v_row->>'updated_at', '');
@@ -377,7 +445,9 @@ BEGIN
     'components', v_data->'components', 'fix_versions', v_data->'fix_versions',
     'due_date', COALESCE(v_data->>'due_date', left(COALESCE(v_row->>'due_date', ''), 10)),
     'assignee_account_id', v_data->'assignee_account_id',
-    'parent_key', v_data->'parent_key', 'comments', v_data->'comments',
+    'parent_key', v_data->'parent_key',
+    'comments', CASE WHEN jsonb_typeof(v_data->'comments') = 'array' THEN v_data->'comments'
+                     WHEN jsonb_typeof(v_data->'jira_comments') = 'array' THEN v_data->'jira_comments' END,
     'worklogs', v_data->'worklogs', 'issue_links', v_data->'issue_links',
     'attachments', v_data->'attachments',
     'idempotency_key', link.entity_type || ':' || link.local_id,
@@ -418,7 +488,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['sync_link_json(sync_links)', 'jira_link_claim(jsonb,text)',
       'jira_link_bind(uuid,text,text,text)', 'jira_sync_event_mark(uuid,text,text)',
       'jira_apply_local(sync_links,jsonb)', 'jira_sync_inbound(jsonb,text)',
-      'jira_mirror_upsert(jsonb)', 'jira_derive_trg()'] LOOP
+      'jira_mirror_upsert(jsonb)', 'jira_derive_trg()', 'jira_mirror_link_trg()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -456,8 +526,16 @@ BEGIN
     external_id = COALESCE(EXCLUDED.external_id, public.sync_links.external_id),
     external_key = COALESCE(EXCLUDED.external_key, public.sync_links.external_key),
     project_key = COALESCE(EXCLUDED.project_key, public.sync_links.project_key),
-    direction = EXCLUDED.direction, local_version = EXCLUDED.local_version,
-    payload = EXCLUDED.payload, status = 'linked', last_error = NULL, updated_at = now()
+    direction = EXCLUDED.direction,
+    local_version = COALESCE(EXCLUDED.local_version, public.sync_links.local_version),
+    external_version = COALESCE(EXCLUDED.external_version, public.sync_links.external_version),
+    payload = public.sync_links.payload || EXCLUDED.payload,
+    status = CASE WHEN public.sync_links.status IN ('conflict', 'paused')
+                   OR public.sync_links.dead_letter_at IS NOT NULL
+                  THEN public.sync_links.status ELSE 'linked' END,
+    last_error = CASE WHEN public.sync_links.status IN ('conflict', 'paused')
+                      THEN public.sync_links.last_error ELSE NULL END,
+    updated_at = now()
   RETURNING * INTO row;
   PERFORM public.ext_audit('sync_link_save', 'sync_link', row.id::text, NULL,
     jsonb_build_object('system', row.system, 'entity_type', row.entity_type,

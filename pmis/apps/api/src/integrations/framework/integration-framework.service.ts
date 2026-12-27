@@ -160,6 +160,30 @@ const configSchema = z.object({
   oauth_base_url: httpsUrl.optional(),
   workspace_name: z.string().trim().max(200).optional(),
   timezone: z.string().trim().max(100).optional(),
+  // Jira complete config round-trips through the framework surface.
+  projects: z.array(z.object({
+    project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+    issue_type_map: z.record(z.string(), z.string()).optional(),
+    status_map: z.record(z.string(), z.string()).optional(),
+    field_mapping: z.record(z.string(), z.string()).optional(),
+    direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
+    conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  }).strict()).max(50).optional(),
+  project_keys: z.array(z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/)).max(50).optional(),
+  issue_type_map: z.record(z.string(), z.string()).optional(),
+  status_map: z.record(z.string(), z.string()).optional(),
+  field_mapping: z.record(z.string(), z.string()).optional(),
+  auth_email: z.string().trim().email().max(320).optional(),
+  webhook_enabled: z.boolean().optional(),
+  webhook_url: httpsUrl.optional(),
+  webhook_events: z.array(z.string().trim().min(1).max(120)).max(11).optional(),
+  webhook_jql: z.string().trim().min(1).max(1000).optional(),
+  retry_max_attempts: z.number().int().min(1).max(20).optional(),
+  retry_base_seconds: z.number().int().min(5).max(3600).optional(),
+  dead_letter_enabled: z.boolean().optional(),
+  delete_propagation: z.boolean().optional(),
+  pull_window_minutes: z.number().int().min(5).max(10080).optional(),
+  max_items_per_run: z.number().int().min(1).max(500).optional(),
   sync_attendance: z.boolean().optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
   auto_create_meetings: z.boolean().optional(),
@@ -308,6 +332,12 @@ export class IntegrationFrameworkService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
+    // Jira activation is proof-gated in its own settings door (fingerprinted
+    // connection test); the generic framework save must never enable it.
+    if (b.key === 'jira' && b.enabled) {
+      throw problems.validation([{ path: '/enabled', code: 'invalid',
+        message: 'Enable Jira from Settings > External integrations after a successful Jira connection test; the generic connector save cannot activate it.' }]);
+    }
     // Smoke Test Gate (99979): a templated connector may be enabled only after
     // the gate passed on this exact configuration; changing the config after
     // a pass re-arms the gate, so a broken edit never goes live silently.
@@ -407,6 +437,12 @@ export class IntegrationFrameworkService {
     'calendar_id', 'organizer_email', 'send_updates', 'auth_mode', 'account_id',
     'host_email', 'api_base_url', 'oauth_base_url', 'workspace_name',
     'deployment_mode', 'secret_expires_at', 'webhook_notification_url',
+    // Jira complete surface: multi-project, maps, webhook and retry policy
+    // round-trip through the framework list/test instead of being dropped.
+    'projects', 'project_keys', 'issue_type_map', 'status_map', 'field_mapping',
+    'auth_email', 'webhook_enabled', 'webhook_url', 'webhook_events', 'webhook_jql',
+    'retry_max_attempts', 'retry_base_seconds', 'dead_letter_enabled',
+    'delete_propagation', 'pull_window_minutes', 'max_items_per_run',
   ];
 
   private extConfig(ext: Json): Json {
@@ -775,6 +811,13 @@ export class IntegrationFrameworkService {
   async test(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
+    // The generic probe would send the sealed Jira envelope to the base URL
+    // root and prove nothing about projects/permissions; Jira has its own
+    // fingerprinted test door.
+    if (key === 'jira') {
+      throw problems.validation([{ path: '/key', code: 'invalid',
+        message: 'Test Jira from Settings > External integrations (Jira test-connection); the generic connector test cannot prove a Jira connection.' }]);
+    }
     // AUTO-01: an expiring OAuth token is refreshed before use, never sent
     // stale; a failed refresh is recorded by oauthRefresh itself.
     await this.refreshIfDue(key, b.reason).catch(() => undefined);
@@ -887,6 +930,10 @@ export class IntegrationFrameworkService {
   async enable(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
+    if (key === 'jira') {
+      throw problems.validation([{ path: '/enabled', code: 'invalid',
+        message: 'Enable Jira from Settings > External integrations after a successful Jira connection test; the generic smoke gate cannot activate it.' }]);
+    }
     const smoke = await this.smokeTest(key, { reason: b.reason });
     if (smoke.passed !== true) {
       const checks = (smoke.smoke as Json).checks as { status: string; detail: string }[];
