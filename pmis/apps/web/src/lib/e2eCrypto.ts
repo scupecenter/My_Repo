@@ -35,7 +35,7 @@ function b64url(bytes: ArrayBuffer | Uint8Array): string {
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
-export function unb64url(s: string): Uint8Array {
+function unb64url(s: string): Uint8Array {
   const norm = s.replaceAll('-', '+').replaceAll('_', '/');
   const bin = atob(norm + '='.repeat((4 - (norm.length % 4)) % 4));
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));

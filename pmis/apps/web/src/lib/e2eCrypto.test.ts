@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createRecoveryBackup, decryptMessage, encryptMessage, generateChannelKeyBytes, generateDeviceKeys,
   generateIdentityKey, generateRecoveryCode, getChannelKey, getDeviceKey, getIdentityKey, importIdentityKey,
-  openRecoveryBackup, storeChannelKey, storeDeviceKey, storeIdentityKey, supportsE2e, unb64url,
+  openRecoveryBackup, storeChannelKey, storeDeviceKey, storeIdentityKey, supportsE2e,
   unwrapChannelKey, verifyDeviceCertificate, wrapChannelKey,
 } from './e2eCrypto';
 
@@ -40,7 +40,7 @@ describe('Connect E2E client crypto (PR #3806 profile)', () => {
     // the wrong version, the wrong thread, and a tampered byte all refuse
     await expect(decryptMessage(raw, THREAD, 2, wire, subtle)).rejects.toThrow();
     await expect(decryptMessage(raw, '00000000-0000-0000-0000-000000000000', 1, wire, subtle)).rejects.toThrow();
-    const tampered = unb64url(wire);
+    const tampered = new Uint8Array(Buffer.from(wire.replaceAll('-', '+').replaceAll('_', '/'), 'base64'));
     tampered[tampered.length - 1] ^= 1;
     const b64 = Buffer.from(tampered).toString('base64').replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
     await expect(decryptMessage(raw, THREAD, 1, b64, subtle)).rejects.toThrow();

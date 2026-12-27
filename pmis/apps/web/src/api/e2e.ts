@@ -12,7 +12,7 @@ export interface E2eMessageThread extends Omit<MessageThread, 'original' | 'repl
 export interface E2eMessageThreadSummary extends MessageThreadSummary { e2e: boolean }
 
 export interface E2eSettings { enabled: boolean; default_for_new_threads: boolean; allow_plain_threads: boolean; scope_direct: boolean; scope_channels: boolean; recovery_policy: 'required' | 'optional' | 'off' }
-export interface E2eSettingsState extends E2eSettings {
+interface E2eSettingsState extends E2eSettings {
   version: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
@@ -110,7 +110,7 @@ export function useE2eDirectoryTest() {
   });
 }
 
-export interface E2eDirectoryLogRow { id: number; action: string; actor_id: string; subject_user_id: string | null; key_fingerprint: string | null; thread_id: string | null; created_at: string }
+interface E2eDirectoryLogRow { id: number; action: string; actor_id: string; subject_user_id: string | null; key_fingerprint: string | null; thread_id: string | null; created_at: string }
 export const useE2eDirectoryLog = (enabled = true) => useQuery({
   queryKey: ['e2e-directory-log'], enabled,
   queryFn: () => api.get<{ rows: E2eDirectoryLogRow[]; next_cursor: string | null }>('/settings/connect-e2e/log', { query: { limit: 20 } }),
