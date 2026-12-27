@@ -46,7 +46,7 @@ export function OutboundChannelsCard() {
   const labelOf = (c: OutboundChannel) => isCustom(c) ? ((i18n.language === "ar" ? defOf(c).label_ar : defOf(c).label_en) || c.channel) : t(`outbound.channel_${c.channel}`);
   const [ch, setCh] = useState<OutboundChannel | null>(null);
   const [enabled, setEnabled] = useState(false);
-  const [provider, setProvider] = useState("default");
+  const [provider, setProvider] = useState<OutboundChannel["provider"]>("default");
   const [sender, setSender] = useState("");
   const [secret, setSecret] = useState("");
   const [clearKey, setClearKey] = useState(false);
@@ -190,7 +190,7 @@ export function OutboundChannelsCard() {
             {ch.channel === "sms" && (
               <label className="block text-sm">
                 {bi("outbound.sms_provider", "SMS provider", "مزوّد الرسائل النصية")}
-                <Select className="input mt-1 w-full" data-testid="outbound-sms-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
+                <Select className="input mt-1 w-full" data-testid="outbound-sms-provider" value={provider} onChange={(e) => setProvider(e.target.value as OutboundChannel["provider"])}>
                   <option value="default">Twilio (default)</option>
                   <option value="twilio">Twilio</option>
                   <option value="vonage">Vonage</option>

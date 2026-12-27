@@ -5,10 +5,11 @@
 -- queued deliveries (dead-letter, never sent) and archives its destinations;
 -- historical deliveries and audit stay. Built-in channels are reset to the OFF
 -- empty row so they can be configured again; custom channels are removed.
+-- cur is record, not the row type: 12742 sorts before 4038 creates outbound_channels
 CREATE OR REPLACE FUNCTION public.admin_delete_outbound_channel(p_key text, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cur public.outbound_channels; cancelled integer := 0; archived integer := 0;
+DECLARE cur record; cancelled integer := 0; archived integer := 0;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
