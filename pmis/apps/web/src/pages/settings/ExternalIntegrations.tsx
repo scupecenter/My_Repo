@@ -1421,6 +1421,10 @@ function ErpActivity() {
         await deleteConnection.mutateAsync({ reason });
         toast(t('extint.erp_connection_deleted'));
         setDeleteOpen(false);
+      }} />
+    </div>
+  );
+}
 
 function CalendarActivity({ item }: { item: ExtIntegrationSetting }) {
   const { t, i18n } = useTranslation();
@@ -1522,18 +1526,15 @@ function CalendarActivity({ item }: { item: ExtIntegrationSetting }) {
   );
 }
 
-function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {  if (kind === 'teams') return <TeamsActivity ar={ar} />;
-  if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
-function KindActivity({ item, ar }: { item: ExtIntegrationSetting; ar: boolean }) {
-  const kind = item.kind;
+function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {
   if (kind === 'teams') return <TeamsActivity ar={ar} />;
-  if (kind === 'zoom') return <ZoomActivity ar={ar} />;
+  if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
-  if (kind === 'google_calendar' || kind === 'outlook_calendar') return <CalendarActivity item={item} />;
+  if ((kind === 'google_calendar' || kind === 'outlook_calendar') && item) return <CalendarActivity item={item} />;
   // __MORE_ACTIVITIES__
   return null;
 }
@@ -1552,7 +1553,6 @@ export function ExternalIntegrations() {
       </div>
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
       {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} item={item} />)}
-      {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} item={item} ar={ar} />)}
       <IntegrationFramework />
     </section>
   );
