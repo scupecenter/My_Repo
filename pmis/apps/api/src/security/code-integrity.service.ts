@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
+import { ActivationService } from '../settings/activation.service';
 import {
   assessUpdateDescriptor,
   buildIntegrityAlert,
@@ -36,6 +37,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     private readonly db: DbService,
     private readonly runs: JobRunsService,
     private readonly syslog: SyslogService,
+    private readonly activation: ActivationService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -98,14 +100,14 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
   }
 
   /** The vendor key entered on screen: security.code_integrity.public_key_pem
-   * (Registry screen) or the fixed /etc/sham file the Activation screen
-   * writes. No embedded placeholder and no environment key. */
-  private publicKey(settings: CodeIntegritySettings, _root: string): string | null {
+   * (Registry screen) or the sealed license.vendor_key from Settings >
+   * Activation, unsealed by ActivationService. No server file, no embedded
+   * placeholder and no environment key. */
+  private async publicKey(settings: CodeIntegritySettings): Promise<string | null> {
     const pem = (settings as CodeIntegritySettings & { public_key_pem?: string }).public_key_pem;
     if (pem && pem.includes('BEGIN PUBLIC KEY')) return pem;
     try {
-      const path = '/etc/sham/integrity-public-key.pub';
-      return existsSync(path) ? readFileSync(path, 'utf8') : null;
+      return await this.activation.vendorKeyPem();
     } catch {
       return null;
     }
@@ -126,7 +128,8 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       const manifestPath =
         integrity.manifest_path || process.env.SHAM_INTEGRITY_MANIFEST || join(root, 'pmis', 'integrity-manifest.json');
       const manifest = readManifest(manifestPath);
-      const findings = verifyIntegrity(root, manifest, this.publicKey(integrity, root), integrity.exclusions);
+      const publicKey = await this.publicKey(integrity);
+      const findings = verifyIntegrity(root, manifest, publicKey, integrity.exclusions);
       // An update descriptor left by an update attempt must carry the vendor signature.
       const descriptorPath = process.env.SHAM_UPDATE_DESCRIPTOR;
       if (descriptorPath && existsSync(descriptorPath)) {
@@ -136,7 +139,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
         } catch {
           descriptor = null;
         }
-        findings.push(...assessUpdateDescriptor(descriptor, this.publicKey(integrity, root)));
+        findings.push(...assessUpdateDescriptor(descriptor, publicKey));
       }
       const unsignedUpdate = findings.filter((f) => f.kind === 'unsigned_update');
       const tamper = findings.filter((f) => f.kind !== 'unsigned_update');
@@ -171,7 +174,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       const root = this.codeRoot(integrity);
       const manifestPath =
         integrity.manifest_path || process.env.SHAM_INTEGRITY_MANIFEST || join(root, 'pmis', 'integrity-manifest.json');
-      const findings = verifyIntegrity(root, readManifest(manifestPath), this.publicKey(integrity, root), integrity.exclusions);
+      const findings = verifyIntegrity(root, readManifest(manifestPath), await this.publicKey(integrity), integrity.exclusions);
       if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0 };
       return {
         status: 'mismatch',

@@ -88,6 +88,38 @@ describe('activation settings', () => {
     expect(privResult.detail).toContain('private key');
   });
 
+  it('stores the vendor key sealed only and reads it back unsealed (no server file)', async () => {
+    const { publicKey } = generateKeyPairSync('ed25519');
+    const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    let stored: Record<string, unknown> = { enabled: false };
+    const door = {
+      rawDoorJ: async () => ({ value: stored, version: 1 }),
+      doorJ: async (sql: { strings: string[]; values: unknown[] }) => {
+        const text = sql.strings.join('?');
+        if (text.includes('sales_update_trust_settings_state')) return { settings: {} };
+        if (text.includes('admin_save_activation_setting')) {
+          stored = JSON.parse(String(sql.values[1])) as Record<string, unknown>;
+          return { value: stored, version: 2 };
+        }
+        throw new Error(`unexpected door call: ${text}`);
+      },
+    };
+    const service = new ActivationService(door as never,
+      { requireAdmin: async () => undefined } as never,
+      { totpEncKey: 'a'.repeat(64) } as never,
+      { require: async () => undefined } as never);
+    const saved = await service.putLicenseKey({} as never, '"1"',
+      { enabled: true, public_key_pem: pem, confirm_replace: true, reason: 'sealed only test' });
+    expect(saved.has_key).toBe(true);
+    expect('key_file_written' in saved).toBe(false);
+    expect(typeof stored.public_key_enc).toBe('string');
+    expect(stored.public_key_enc).not.toContain('BEGIN PUBLIC KEY');
+    expect(stored.public_key_pem).toBeUndefined();
+    // The sealed setting is the only source callers (sales-readiness,
+    // code-integrity) read the vendor key from.
+    expect(await service.vendorKeyPem()).toBe(pem);
+  });
+
   it('tests a language pack and rejects unbalanced placeholders', async () => {
     // One translated key is a draft only: incomplete against the English reference.
     const draft = await svc().testLanguage({ pack: { code: 'fr', name: 'Français', dir: 'ltr',

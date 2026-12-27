@@ -1,7 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHmac, createPublicKey, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -1969,28 +1968,11 @@ export class ActivationService {
     if (enc) { try { return this.unseal('license:vendor_key', enc); } catch { return ''; } }
     return jsonStr(value.public_key_pem);
   }
-  private licenseDto(value: Json, version: number, keyFileWritten?: boolean) {
+  private licenseDto(value: Json, version: number) {
     let fingerprint: string | null = null;
     const pem = this.licensePem(value);
     if (pem) { try { fingerprint = publicKeyFingerprint(pem); } catch { fingerprint = null; } }
-    return { enabled: value.enabled === true, has_key: Boolean(pem), fingerprint, version,
-      ...(keyFileWritten === undefined ? {} : { key_file_written: keyFileWritten }) };
-  }
-  /** Transport the screen-entered public key to the fixed verifier path
-   * (/etc/sham, fingerprint beside it). Best effort: the sealed setting is
-   * the truth; the shell verifier fails closed while the file is absent. */
-  private writeVendorKeyFile(pem: string): boolean {
-    try {
-      if (!pem) return false;
-      mkdirSync('/etc/sham', { recursive: true });
-      writeFileSync('/etc/sham/trusted-update-key.pub', `${pem.trim()}\n`, { mode: 0o644 });
-      writeFileSync('/etc/sham/trusted-update-key.fingerprint',
-        `${publicKeyFingerprint(pem)}\n`, { mode: 0o644 });
-      writeFileSync('/etc/sham/integrity-public-key.pub', `${pem.trim()}\n`, { mode: 0o644 });
-      writeFileSync('/etc/sham/integrity-public-key.fingerprint',
-        `${publicKeyFingerprint(pem)}\n`, { mode: 0o644 });
-      return true;
-    } catch { return false; }
+    return { enabled: value.enabled === true, has_key: Boolean(pem), fingerprint, version };
   }
   async getLicenseKey() {
     await this.access.requireAdmin('admin.settings', 'view');
@@ -2076,7 +2058,7 @@ export class ActivationService {
     const saved = await this.save('license.vendor_key',
       { enabled: b.enabled, public_key_enc: pem ? this.seal('license:vendor_key', pem) : '',
         fingerprint: pem ? publicKeyFingerprint(pem) : null }, b.reason, version);
-    return this.licenseDto(saved.value, saved.version, this.writeVendorKeyFile(pem));
+    return this.licenseDto(saved.value, saved.version);
   }
   /** The Settings vendor key while enabled; signed-license verification uses this key only, with no server fallback. */
   async vendorKeyPem(): Promise<string | null> {

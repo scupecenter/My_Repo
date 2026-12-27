@@ -16,6 +16,7 @@ import {
 import { parse } from "../common/zod";
 import { inGrace, seatState } from "./license-entitlements.rules";
 import { DbDoorService } from "../platform/db-door";
+import { ActivationService } from "../settings/activation.service";
 import {
   activateLicenseSchema,
   auditExportResponseSchema,
@@ -70,6 +71,7 @@ export class SalesReadinessService {
     private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
+    private readonly activation: ActivationService,
   ) {}
 
   private call(sql: Prisma.Sql): Promise<unknown> {
@@ -107,17 +109,14 @@ export class SalesReadinessService {
 
 
   /** The vendor public key entered and enabled in Settings (license.vendor_key,
-   * activation) is the only key signed-license verification uses. Disabling or
-   * wiping it in Settings stops verification (fail closed; existing use keeps
-   * working), with no server-environment or server-file fallback. */
+   * activation) is the only key signed-license verification uses. It is stored
+   * sealed (public_key_enc), so it is read through ActivationService, which
+   * unseals it; reading a plain field here would never see the saved key.
+   * Disabling or wiping it in Settings stops verification (fail closed;
+   * existing use keeps working), with no environment or server-file fallback. */
   private async vendorKeyPem(): Promise<string | null> {
     try {
-      const j = (await this.call(Prisma.sql`SELECT activation_setting_json('license.vendor_key'::text) AS j`)) as {
-        value?: { enabled?: unknown; public_key_pem?: unknown };
-      };
-      if (j.value?.enabled === true && typeof j.value.public_key_pem === "string" && j.value.public_key_pem) {
-        return j.value.public_key_pem;
-      }
+      return await this.activation.vendorKeyPem();
     } catch { /* no readable Settings key: fail closed below */ }
     return null;
   }
