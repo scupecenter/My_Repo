@@ -779,7 +779,7 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
     const resolved = await resolveWebhookUrl(`${base}${path}`);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     const res = await requestPinnedHttpsBody(resolved.target, {
-      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': b.dedup_key, Authorization: jiraAuthHeader(config, secret) },
+      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: jiraAuthHeader(config, secret) },
       ...(data ? { body: JSON.stringify(data) } : {}), timeoutMs: 15_000, maxResponseBytes: 1_000_000,
     });
     let json: Json = {};
@@ -3785,8 +3785,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json', Accept: 'application/json',
-            Authorization: `Bearer ${apiToken}`, 'Idempotency-Key': b.dedup_key,
+            'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': b.dedup_key,
+            Authorization: `Bearer ${apiToken}`,
           },
           body: JSON.stringify({
             from: fromExtension, to: b.destination,
