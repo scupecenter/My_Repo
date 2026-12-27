@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  useAutomationTower, useEvaluateSlo, useRetryTowerJob, useSaveObservabilityExporterSecret,
+  useAutomationTower, useDeleteObservabilityExporter, useEvaluateSlo, useRetryTowerJob, useSaveObservabilityExporterSecret,
   useSaveObservabilitySettings, useTestObservabilityConnection,
   useSaveTowerSettings, useSilentScan, useToggleTowerJob,
 } from '@/api/automationTower';
@@ -31,6 +31,7 @@ export function AutomationControlTower() {
   const evaluateSlo = useEvaluateSlo();
   const testOtel = useTestObservabilityConnection();
   const saveOtelSecret = useSaveObservabilityExporterSecret();
+  const deleteOtelExporter = useDeleteObservabilityExporter();
   const [otelSecret, setOtelSecret] = useState('');
   const [otelTest, setOtelTest] = useState('');
   const [reason, setReason] = useState('');
@@ -272,6 +273,10 @@ export function AutomationControlTower() {
                 {t('automationTower.otel_secret_clear')}
               </button>
             )}
+            <button className="btn" data-testid="at-otel-exporter-delete"
+              onClick={() => { if (window.confirm(t('automationTower.otel_exporter_delete_confirm'))) act(() => deleteOtelExporter.mutateAsync({ reason }).then(() => { setOtelDraft({}); setOtelSecret(''); })); }}>
+              {t('automationTower.otel_exporter_delete')}
+            </button>
             <button className="btn" data-testid="at-otel-test-connection"
               onClick={() => act(() => testOtel.mutateAsync({
                 reason,

@@ -25599,6 +25599,20 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability/exporter:
+    delete:
+      tags: [settings]
+      operationId: deleteObservabilityExporter
+      summary: Full delete of the OTLP exporter (admin.settings edit, reason, audited)
+      description: Disables the exporter, clears its endpoint and wipes the sealed exporter secret through the one settings-engine door; stored traces and SLO state stay.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}}}}}
+      responses:
+        '200': {description: The deleted exporter state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/observability/evaluate:
     post:
       tags: [settings]

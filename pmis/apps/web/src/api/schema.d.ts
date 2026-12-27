@@ -18753,6 +18753,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/observability/exporter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Full delete of the OTLP exporter (admin.settings edit, reason, audited)
+         * @description Disables the exporter, clears its endpoint and wipes the sealed exporter secret through the one settings-engine door; stored traces and SLO state stay.
+         */
+        delete: operations["deleteObservabilityExporter"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/observability/evaluate": {
         parameters: {
             query?: never;
@@ -118595,6 +118615,37 @@ export interface operations {
         };
         responses: {
             /** @description Whether a secret is configured. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteObservabilityExporter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The deleted exporter state. */
             200: {
                 headers: {
                     [name: string]: unknown;

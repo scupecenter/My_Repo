@@ -80,6 +80,9 @@ export const useTestObservabilityConnection = () =>
 export const useSaveObservabilityExporterSecret = () =>
   useTowerMutation<{ reason: string; secret?: string; clear?: boolean }>(
     (b) => api.post('/settings/observability/exporter-secret', { body: b }));
+export const useDeleteObservabilityExporter = () =>
+  useTowerMutation<{ reason: string }>(
+    (b) => api.del('/settings/observability/exporter', { body: b }));
 export const useEvaluateSlo = () =>
   useTowerMutation<{ reason: string }>(
     (b) => api.post('/settings/observability/evaluate', { body: b }));

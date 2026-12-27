@@ -620,6 +620,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/observability/settings'],
   ['post', '/settings/observability/test-connection'],
   ['post', '/settings/observability/exporter-secret'],
+  ['delete', '/settings/observability/exporter'],
   ['post', '/settings/observability/evaluate'],
   ['get', '/settings/observability/traces/:traceId'],
   ['get', '/settings/automation-suite'],

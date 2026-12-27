@@ -22755,6 +22755,8 @@
     "otel_secret_save": "Seal secret",
     "otel_secret_clear": "Clear secret",
     "otel_test_connection": "Test connection",
+    "otel_exporter_delete": "Delete exporter",
+    "otel_exporter_delete_confirm": "Delete the exporter configuration and its sealed secret? Stored traces and SLO state stay.",
     "otel_exporter_note": "Empty endpoint = database store only (offline/on-prem). The exporter secret is sealed from this screen and never shown; connections are pinned to validated addresses, private collectors need the explicit opt-in, metadata/link-local endpoints are always refused, and failed batches retry durably then dead-letter."
   },
   "documentEngine": {
