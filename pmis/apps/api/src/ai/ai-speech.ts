@@ -16,13 +16,15 @@ export function transcriptionForm(input: {
   model: string; language?: string; fileName: string; contentType: string; bytes: Buffer;
 }): { body: Buffer; contentType: string } {
   const boundary = `----pmis${randomBytes(16).toString("hex")}`;
+  const clean = (v: string) => v.replace(/["\r\n]/g, "_").slice(0, 200);
   const field = (name: string, value: string) => Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`, "utf8");
-  const safeName = input.fileName.replace(/["\r\n]/g, "_").slice(0, 120) || "audio.webm";
+    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${clean(value)}\r\n`, "utf8");
+  const safeName = clean(input.fileName).slice(0, 120) || "audio.webm";
+  const safeType = /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(input.contentType.trim()) ? input.contentType.trim() : "audio/webm";
   const parts: Buffer[] = [field("model", input.model), field("response_format", "json")];
   if (input.language) parts.push(field("language", input.language));
   parts.push(Buffer.from(
-    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${input.contentType}\r\n\r\n`, "utf8"));
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${safeType}\r\n\r\n`, "utf8"));
   parts.push(input.bytes, Buffer.from(`\r\n--${boundary}--\r\n`, "utf8"));
   return { body: Buffer.concat(parts), contentType: `multipart/form-data; boundary=${boundary}` };
 }

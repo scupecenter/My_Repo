@@ -49,6 +49,24 @@ interface AiDiscoverResult { ok: true; provider: 'local' | 'external'; style: st
 export const useDiscoverAiModels = () => useMutation<AiDiscoverResult, ApiError, { provider: 'local' | 'external' }>({
   mutationFn: (body) => api.post('/settings/ai/discover-models', { body }),
 });
+export const useDeleteAiConfig = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/ai/delete-config', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export const useTestAiSpeech = () => useMutation<{ ok: true; provider: 'local' | 'external'; model: string; ms: number }, ApiError, { provider: 'local' | 'external' }>({
+  mutationFn: (body) => api.post('/settings/ai/speech/test', { body }),
+});
+export const useAiTranscribe = () => useMutation<{ text: string; language: string | null }, ApiError, { audio_base64: string; file_name?: string; content_type?: string; language?: string; translate?: boolean }>({
+  mutationFn: (body) => api.post('/settings/ai/speech/transcribe', { body }),
+});
+export const useAiSynthesize = () => useMutation<{ audio_base64: string; content_type: string }, ApiError, { text: string; voice?: string }>({
+  mutationFn: (body) => api.post('/settings/ai/speech/synthesize', { body }),
+});
+export const useAiTranslate = () => useMutation<{ text: string; target_language: string }, ApiError, { text: string; target_language: string }>({
+  mutationFn: (body) => api.post('/settings/ai/translate', { body }),
+});
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });

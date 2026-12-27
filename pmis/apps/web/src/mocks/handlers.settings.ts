@@ -1785,6 +1785,41 @@ export const settingsHandlers = [
     const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.post(`${B}/settings/ai/delete-config`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    Object.assign(cur, { access: 'off', external_allowed: false, fallback: false, has_key: { local: false, external: false }, has_embeddings_key: { local: false, external: false }, version: cur.version + 1 });
+    save();
+    return HttpResponse.json({ ...cur, enabled: false, can_edit: true, usage: { today: 0, mine_today: 0 } }, tag(cur.version));
+  }),
+  http.post(`${B}/settings/ai/speech/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string }>(request);
+    if (!stepUpValid()) return stepUp();
+    return HttpResponse.json({ ok: true, provider: b.provider ?? 'local', model: 'whisper-1', ms: 1 });
+  }),
+  http.post(`${B}/settings/ai/speech/transcribe`, async () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c.features as Record<string, boolean>).speech) return problem(403, 'forbidden', 'Speech is off.');
+    return HttpResponse.json({ text: 'Mock transcript.', language: null });
+  }),
+  http.post(`${B}/settings/ai/speech/synthesize`, async () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c.features as Record<string, boolean>).speech) return problem(403, 'forbidden', 'Speech is off.');
+    return HttpResponse.json({ audio_base64: '', content_type: 'audio/mpeg' });
+  }),
+  http.post(`${B}/settings/ai/translate`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !(c.features as Record<string, boolean>).live_translation) return problem(403, 'forbidden', 'Live translation is off.');
+    const b = await body<{ text?: string; target_language?: string }>(request);
+    return HttpResponse.json({ text: b.text ?? '', target_language: b.target_language ?? 'en' });
+  }),
   http.get(`${B}/settings/ai/calls`, () => {
     const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });

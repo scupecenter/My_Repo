@@ -528,6 +528,10 @@ interface AiProviderCfg {
   /** 12411: explicit same-origin fallback to the provider key when no dedicated embeddings key
    * is sealed (default on; the provider key never travels to another origin). */
   embeddings_key_fallback?: boolean;
+  speech_model?: string;
+  tts_model?: string;
+  tts_voice?: string;
+  local_fallbacks?: { endpoint_url: string; default_model: string }[];
 }
 export interface AiConfig {
   access: 'off' | 'read' | 'read_write';
@@ -535,7 +539,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; doc_pdf: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean; report_summary: boolean; report_anomaly: boolean; report_variance: boolean; report_nl_query: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; doc_pdf: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean; report_summary: boolean; report_anomaly: boolean; report_variance: boolean; report_nl_query: boolean; speech: boolean; live_translation: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;

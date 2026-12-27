@@ -514,10 +514,8 @@ export class AiService {
 
   /** Package 43 speech gate: feature switch OFF by default, ai.view, external lock. */
   private async speechContext(feature: "speech" | "live_translation") {
+    await this.assertFeatureOn(feature);
     const { cfg, keys } = await this.connection();
-    if (cfg.features?.[feature] !== true) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
-    const can = await this.one<boolean>(Prisma.sql`SELECT app_has_permission(app_actor(), 'ai', 'view') AS r`);
-    if (!can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
     const kind = cfg.provider;
     if (kind === "external" && !cfg.external_allowed)
       throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
@@ -542,10 +540,18 @@ export class AiService {
     const bytes = Buffer.from(b.audio_base64, "base64");
     if (!bytes.length || bytes.length > 25 * 1024 * 1024)
       throw problems.validation([{ path: "/audio_base64", code: "invalid", message: "Audio must be 1 byte to 25 MB." }]);
-    const r = await callTranscribe(kind, p, model, keys[kind], {
-      bytes, fileName: b.file_name, contentType: b.content_type, language: b.language, translate: b.translate,
-    });
-    return { text: r.text, language: r.language, model, provider: kind, attempts: r.attempts,
+    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('speech'::text, ${kind}::text, ${model}::text, ${bytes.length}::int, ${''}::text) AS r`);
+    let r: Awaited<ReturnType<typeof callTranscribe>>;
+    try {
+      r = await callTranscribe(kind, p, model, keys[kind], {
+        bytes, fileName: b.file_name, contentType: b.content_type, language: b.language, translate: b.translate,
+      });
+    } catch (e) {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
+      throw e;
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${Buffer.byteLength(r.text)}::int, ${null}::text, ${null}::text)`);
+    return { text: r.text, language: r.language, model, provider: kind, attempts: r.attempts, ai_call_id: callId,
       meeting_id: b.meeting_id ?? null, voice_note_id: b.voice_note_id ?? null };
   }
 
@@ -558,9 +564,17 @@ export class AiService {
     const model = p.tts_model || "";
     if (!p.endpoint_url || !model)
       throw problems.validation([{ path: `/providers/${kind}/tts_model`, code: "invalid", message: "Save an endpoint and a TTS model first." }]);
-    const r = await callSpeech(kind, p, model, keys[kind], { text: b.text, voice: b.voice });
+    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin('speech'::text, ${kind}::text, ${model}::text, ${Buffer.byteLength(b.text)}::int, ${''}::text) AS r`);
+    let r: Awaited<ReturnType<typeof callSpeech>>;
+    try {
+      r = await callSpeech(kind, p, model, keys[kind], { text: b.text, voice: b.voice });
+    } catch (e) {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'error'::text, ${0}::int, ${'speech_failed'}::text, ${null}::text)`);
+      throw e;
+    }
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${r.audio.length}::int, ${null}::text, ${null}::text)`);
     return { audio_base64: r.audio.toString("base64"), content_type: r.contentType,
-      model, provider: kind, attempts: r.attempts };
+      model, provider: kind, attempts: r.attempts, ai_call_id: callId };
   }
 
   /** Package 43: live text translation through the configured chat model. */
@@ -586,7 +600,13 @@ export class AiService {
       throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
     const started = Date.now();
     // 0.1s of silence (WAV header + samples) proves the real transcription door.
-    const wav = Buffer.concat([Buffer.from("RIFF$\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00\x00\x00\x00", "latin1")]);
+    const samples = Buffer.alloc(3200); // 0.1s of 16kHz 16-bit mono silence
+    const wav = Buffer.alloc(44 + samples.length);
+    wav.write("RIFF", 0); wav.writeUInt32LE(36 + samples.length, 4); wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(samples.length, 40);
+    samples.copy(wav, 44);
     await callTranscribe(b.provider, p, p.speech_model, keys[b.provider],
       { bytes: wav, fileName: "probe.wav", contentType: "audio/wav" }).catch((e: Error) => {
         if (/empty reply/.test(e.message)) return null; // door answered, silence has no text
@@ -1143,9 +1163,20 @@ export class AiService {
     const attemptPrices: number[] = [];
     let lastKind: AiProviderKind = beginKind;
     let lastModel = beginModel;
+    // Package 13: extra local endpoints are tried in order after the main local
+    // provider (same local kind, own endpoint/model, no key leaves the local slot).
+    const attempts: { kind: AiProviderKind; p: typeof cfg.providers.local; model: string }[] = [];
     for (const kind of order) {
-      const p = cfg.providers[kind];
-      const model = modelFor(kind);
+      attempts.push({ kind, p: cfg.providers[kind], model: modelFor(kind) });
+      if (kind === "local" && !opts.forceProvider) {
+        for (const fb of cfg.providers.local.local_fallbacks ?? []) {
+          if (fb.endpoint_url && fb.default_model) {
+            attempts.push({ kind, p: { ...cfg.providers.local, endpoint_url: fb.endpoint_url, default_model: fb.default_model, models: [fb.default_model] }, model: fb.default_model });
+          }
+        }
+      }
+    }
+    for (const { kind, p, model } of attempts) {
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }

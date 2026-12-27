@@ -12,7 +12,7 @@ BEGIN
   SELECT value INTO cfg FROM public.settings WHERE key = 'ai.config';
   BEGIN
     DELETE FROM public.ai_provider;
-    had_key := true;
+    had_key := FOUND;
   EXCEPTION WHEN undefined_table THEN NULL;
   END;
   BEGIN
