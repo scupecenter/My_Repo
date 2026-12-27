@@ -1102,7 +1102,10 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Test result with config fingerprint } }
+      responses:
+        '200': { description: Test result with config fingerprint }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/ingest:
     post:
       operationId: omConnectorIngest
@@ -1112,7 +1115,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Ingested and rejected rows } }
+      responses:
+        '200': { description: Ingested and rejected rows }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/collector:
     post:
       operationId: omConnectorCollector
@@ -1122,12 +1128,18 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Ingested alarm } }
+      responses:
+        '200': { description: Ingested alarm }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/unmapped:
     get:
       operationId: omConnectorUnmapped
       summary: Unmapped alarm queue
-      responses: { '200': { description: Unmapped alarms } }
+      responses:
+        '200': { description: Unmapped alarms }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/unmapped/resolve:
     post:
       operationId: omConnectorResolveUnmapped
@@ -1137,7 +1149,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Resolution result } }
+      responses:
+        '200': { description: Resolution result }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/bridge-payload:
     post:
       operationId: omConnectorBridgePayload
@@ -1147,12 +1162,18 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Bridge payload } }
+      responses:
+        '200': { description: Bridge payload }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/config:
     get:
       operationId: omConnectorConfig
       summary: Connector configs, secret presence only (never values), tested state
-      responses: { '200': { description: Configs with fingerprints } }
+      responses:
+        '200': { description: Configs with fingerprints }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       operationId: omConnectorSaveConfig
       summary: Save/enable a connector; secrets write-only and sealed; enabling probes the exact config and stores its tested fingerprint
@@ -1161,7 +1182,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Saved configs } }
+      responses:
+        '200': { description: Saved configs }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/wipe:
     post:
       operationId: omConnectorWipe
@@ -1171,7 +1195,10 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Wiped } }
+      responses:
+        '200': { description: Wiped }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/telemetry:
     post:
       operationId: omConnectorTelemetry
@@ -1181,12 +1208,18 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Ingested and rejected readings } }
+      responses:
+        '200': { description: Ingested and rejected readings }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/deliveries:
     get:
       operationId: omConnectorDeliveries
       summary: Bridge delivery ledger including dead-letters
-      responses: { '200': { description: Deliveries } }
+      responses:
+        '200': { description: Deliveries }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/deliveries/requeue:
     post:
       operationId: omConnectorDeliveryRequeue
@@ -1196,7 +1229,10 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { id: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Requeued delivery } }
+      responses:
+        '200': { description: Requeued delivery }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/board:
     get:
       tags: [registers]
