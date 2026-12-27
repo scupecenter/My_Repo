@@ -67,6 +67,11 @@ export interface OtelSettings {
     emit_outbox_events: boolean;
   };
   correlation: { propagate_traceparent: boolean; link_request_id: boolean };
+  /** Custom attribute field mapping (package 40, point 6): local attribute
+   * name -> collector attribute name, applied to every exported span/log. */
+  field_map: Record<string, string>;
+  /** Duplicate span (same trace_id+span_id) conflict policy in the buffer. */
+  conflict_policy: 'keep_first' | 'newest_wins';
 }
 
 export const OTEL_DEFAULTS: OtelSettings = {
@@ -103,6 +108,8 @@ export const OTEL_DEFAULTS: OtelSettings = {
     emit_outbox_events: true,
   },
   correlation: { propagate_traceparent: true, link_request_id: true },
+  field_map: {},
+  conflict_policy: 'keep_first',
 };
 
 const clamp = (v: unknown, lo: number, hi: number, dflt: number): number => {
@@ -211,7 +218,42 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
       propagate_traceparent: bool(corr.propagate_traceparent, d.correlation.propagate_traceparent),
       link_request_id: bool(corr.link_request_id, d.correlation.link_request_id),
     },
+    field_map: normaliseFieldMap(v.field_map),
+    conflict_policy: v.conflict_policy === 'newest_wins' ? 'newest_wins' : 'keep_first',
   };
+}
+
+/** Admin field map, sanitised: safe attribute names only, bounded size. */
+export function normaliseFieldMap(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
+  for (const [k, val] of Object.entries(raw as Record<string, unknown>).slice(0, 100)) {
+    if (/^[a-z][a-z0-9_.-]{0,80}$/i.test(k) && typeof val === 'string' &&
+        /^[a-z][a-z0-9_.-]{0,80}$/i.test(val)) out[k] = val;
+  }
+  return out;
+}
+
+/** Apply the custom field map to one attribute set (unmapped names pass). */
+export function applyFieldMap(
+  attrs: Record<string, string | number | boolean>, fieldMap: Record<string, string>,
+): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(attrs)) out[fieldMap[k] ?? k] = v;
+  return out;
+}
+
+/**
+ * Duplicate-span conflict decision (point 6): one trace_id+span_id keeps one
+ * record; keep_first preserves the first outcome, newest_wins replaces it.
+ */
+export function dedupeSpans(spans: SpanRecord[], policy: 'keep_first' | 'newest_wins'): SpanRecord[] {
+  const byKey = new Map<string, SpanRecord>();
+  for (const s of spans) {
+    const key = `${s.trace_id}:${s.span_id}`;
+    if (policy === 'newest_wins' || !byKey.has(key)) byKey.set(key, s);
+  }
+  return [...byKey.values()];
 }
 
 /**
@@ -572,13 +614,13 @@ export function otlpTracePayload(spans: SpanRecord[], settings: OtelSettings): R
           kind: SPAN_KIND_OTLP[s.kind],
           startTimeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n),
           endTimeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n + BigInt(Math.round(s.duration_ms * 1_000_000))),
-          attributes: otlpAttributes({
+          attributes: otlpAttributes(applyFieldMap({
             ...s.attributes,
             ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
             ...(s.job_run_id ? { 'sham.job_run_id': s.job_run_id } : {}),
             ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
             ...(s.dlq_item_id ? { 'sham.dlq_item_id': s.dlq_item_id } : {}),
-          }),
+          }, settings.field_map ?? {})),
           links: s.links.map((l) => ({
             traceId: s.trace_id, spanId: s.span_id,
             attributes: otlpAttributes({ 'sham.link.kind': l.kind, 'sham.link.id': l.id }),
@@ -655,13 +697,13 @@ export function otlpLogsPayload(spans: SpanRecord[], settings: OtelSettings): Re
           severityNumber: s.status === 'error' ? 17 : 9,
           severityText: s.status === 'error' ? 'ERROR' : 'INFO',
           body: { stringValue: `${s.name} ${s.status}` },
-          attributes: otlpAttributes({
+          attributes: otlpAttributes(applyFieldMap({
             ...s.attributes,
             'sham.span.kind': s.kind,
             'sham.duration_ms': Math.round(s.duration_ms * 100) / 100,
             ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
             ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
-          }),
+          }, settings.field_map ?? {})),
           traceId: s.trace_id,
           spanId: s.span_id,
         })),

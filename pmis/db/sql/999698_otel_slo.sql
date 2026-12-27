@@ -607,6 +607,34 @@ BEGIN
         WHERE trace_id = p_trace_id AND dlq_item_id IS NOT NULL), '[]'::jsonb)));
 END $$;
 
+-- Root traces, cursor-paginated (package 40, point 6): newest first, the
+-- cursor is the last start_at served; next_cursor is null on the last page.
+CREATE OR REPLACE FUNCTION otel_traces_page(p_before timestamptz, p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE lim integer := least(greatest(coalesce(p_limit, 50), 1), 500);
+BEGIN
+  IF NOT public.app_actor_is_admin('settings', 'view') THEN
+    RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'items', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.start_at DESC) FROM (
+        SELECT s.trace_id, s.name, s.kind, s.start_at, s.duration_ms, s.status,
+               s.request_id, s.job_run_id, s.connector_key, s.dlq_item_id,
+               (SELECT count(*) FROM public.otel_spans c WHERE c.trace_id = s.trace_id)::int AS spans
+          FROM public.otel_spans s
+         WHERE s.parent_span_id IS NULL
+           AND (p_before IS NULL OR s.start_at < p_before)
+         ORDER BY s.start_at DESC LIMIT lim) x), '[]'::jsonb),
+    'next_cursor', (SELECT min(start_at)::text FROM (
+        SELECT s.start_at FROM public.otel_spans s
+         WHERE s.parent_span_id IS NULL
+           AND (p_before IS NULL OR s.start_at < p_before)
+         ORDER BY s.start_at DESC LIMIT lim) y
+       WHERE (SELECT count(*) FROM public.otel_spans s2
+               WHERE s2.parent_span_id IS NULL
+                 AND (p_before IS NULL OR s2.start_at < p_before)) > lim));
+END $$;
+
 -- The health word for GET /health (no session, one word only): disabled
 -- while the feature flag is off, else the worst open SLO state.
 CREATE OR REPLACE FUNCTION slo_health_word() RETURNS text
@@ -639,7 +667,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['otel_cfg()', 'otel_record_batch(jsonb)',
     'slo_observations_json()', 'slo_record_evaluation(jsonb)',
-    'otel_dashboard_json()', 'otel_trace_json(text)', 'otel_purge()', 'slo_health_word()',
+    'otel_dashboard_json()', 'otel_trace_json(text)', 'otel_traces_page(timestamptz,integer)', 'otel_purge()', 'slo_health_word()',
     'otel_exporter_secret_set(text, text)', 'otel_exporter_secret_clear(text)',
     'otel_exporter_secret_envelope()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -650,13 +678,13 @@ BEGIN
      AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION otel_cfg(), otel_record_batch(jsonb), '
       || 'slo_observations_json(), slo_record_evaluation(jsonb), otel_dashboard_json(), '
-      || 'otel_trace_json(text), otel_purge(), slo_health_word(), '
+      || 'otel_trace_json(text), otel_traces_page(timestamptz,integer), otel_purge(), slo_health_word(), '
       || 'otel_exporter_secret_set(text, text), otel_exporter_secret_clear(text), '
       || 'otel_exporter_secret_envelope() TO sham_app, pmis_app';
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION otel_cfg(), otel_record_batch(jsonb), '
       || 'slo_observations_json(), slo_record_evaluation(jsonb), otel_dashboard_json(), '
-      || 'otel_trace_json(text), otel_purge(), slo_health_word(), '
+      || 'otel_trace_json(text), otel_traces_page(timestamptz,integer), otel_purge(), slo_health_word(), '
       || 'otel_exporter_secret_set(text, text), otel_exporter_secret_clear(text), '
       || 'otel_exporter_secret_envelope() TO sham_app';
   END IF;

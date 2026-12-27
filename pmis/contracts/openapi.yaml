@@ -25627,6 +25627,14 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/observability/traces:
+    get:
+      summary: Root traces, cursor-paginated (admin settings view).
+      parameters:
+        - {name: cursor, in: query, required: false, schema: {type: string}, description: Last start_at of the previous page.}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200': {description: One page of root traces with next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
   /settings/observability/traces/{traceId}:
     get:
       tags: [settings]

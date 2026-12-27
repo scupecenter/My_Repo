@@ -15,7 +15,7 @@ import { makeVault } from '../common/secret-vault';
 import { DurableJobsService, NonRetryableJobError } from '../jobs/durable-jobs.service';
 import { SettingsEngineService } from '../platform/settings-engine.service';
 import {
-  OTEL_DEFAULTS, evaluateSlo, exporterFingerprint, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
+  OTEL_DEFAULTS, dedupeSpans, evaluateSlo, exporterFingerprint, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
   normalizeOtelSettings, otelReadiness,
   otlpLogsPayload, otlpMetricsPayload, otlpTracePayload, red, setOtelRuntime,
   type OtelSettings, type SloObservation, type SpanRecord,
@@ -69,6 +69,8 @@ const settingsBody = z.object({
       propagate_traceparent: z.boolean().optional(),
       link_request_id: z.boolean().optional(),
     }).strict().optional(),
+    field_map: z.record(z.string().max(81), z.string().max(81)).optional(),
+    conflict_policy: z.enum(['keep_first', 'newest_wins']).optional(),
   }).strict(),
 }).strict();
 const evaluateBody = z.object({ reason }).strict();
@@ -177,7 +179,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
   }
 
   private enqueueSpans(spans: SpanRecord[]): void {
-    for (const span of spans) {
+    for (const span of dedupeSpans(spans, this.cfg.conflict_policy ?? 'keep_first')) {
       if (this.buffer.length >= this.cfg.max_buffer_spans) {
         this.buffer.shift();
         this.droppedSpans += 1;
@@ -627,6 +629,19 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       SELECT log_audit_write('slo_evaluate_now', 'slo_state', NULL, NULL,
         ${JSON.stringify({ by: auth.user.id })}::jsonb, ${b.reason}::text) AS j`);
     return this.evaluate('manual');
+  }
+
+  /**
+   * GET /settings/observability/traces?cursor=&limit= — root traces page by
+   * page (point 6 pagination, no fixed cap): cursor is the last start_at of
+   * the previous page, limit clamps to 1..500, next_cursor null at the end.
+   */
+  async tracesPage(auth: AuthContext, cursor?: string, limitRaw?: string) {
+    await this.access.requireAnyModuleView(auth, ['admin.settings']);
+    const limit = Math.min(500, Math.max(1, Number(limitRaw) || 50));
+    const before = cursor && !Number.isNaN(Date.parse(cursor)) ? new Date(cursor).toISOString() : null;
+    return this.door.json(Prisma.sql`
+      SELECT otel_traces_page(${before}::timestamptz, ${limit}::int) AS j`);
   }
 
   buffered(): { spans: number } {

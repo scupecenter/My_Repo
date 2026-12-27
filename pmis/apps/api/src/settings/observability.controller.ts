@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { ObservabilityService } from '../observability/observability.service';
@@ -44,6 +44,11 @@ export class ObservabilityController {
   @Post('evaluate')
   evaluate(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.evaluateNow(auth, body);
+  }
+
+  @Get('traces')
+  traces(@Auth() auth: AuthContext, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.svc.tracesPage(auth, cursor, limit);
   }
 
   @Get('traces/:traceId')

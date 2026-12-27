@@ -233,6 +233,17 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
+    key: 'otel_monitoring', provider: 'opentelemetry', display_name: 'OpenTelemetry / SLO monitoring', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { enabled: false, protocol: 'http/json', logs_enabled: true, sample_rate_percent: 10, field_map: {}, conflict_policy: 'keep_first' },
+    required_config: ['endpoint'],
+    secret_fields: ['exporter_secret'],
+    scopes: [],
+    webhook_events: ['slo.burn_warning', 'slo.breached', 'slo.recovered'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},

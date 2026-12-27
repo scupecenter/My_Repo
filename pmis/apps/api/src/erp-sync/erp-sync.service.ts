@@ -26,6 +26,8 @@ export interface ErpRunResult {
   conflicts: number;
   pushed: number;
   push_status: "skipped" | "sent" | "failed";
+  /** Named failure of the run, or null. Callers (link pull/reconciliation) finish on this, never on counts. */
+  error: string | null;
 }
 
 interface ErpApplyResult {
@@ -328,27 +330,29 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** The job: apply the saved direction and conflict policy. One job_runs row (`erp_sync`) per run. Never throws. */
-  sync(job = false): Promise<ErpRunResult> {
+  sync(job = false, pullOnly = false): Promise<ErpRunResult> {
     if (this.busy) return this.busy;
-    const p = this.drain(job).finally(() => {
+    const p = this.drain(job, pullOnly).finally(() => {
       this.busy = null;
     });
     this.busy = p;
     return p;
   }
 
-  private async drain(job: boolean): Promise<ErpRunResult> {
+  private async drain(job: boolean, pullOnly = false): Promise<ErpRunResult> {
     const cfg = await this.ext.erpConnection(job).catch(() => null);
     const out: ErpRunResult = {
       provider: cfg?.provider ?? "generic",
       protocol: cfg?.native.protocol ?? "generic_rest",
       push_errors: [],
       direction: cfg?.direction ?? "inbound",
-      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
+      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", error: null, error: null,
     };
     const run = await this.runs.start("erp_sync");
     if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)
       || (isNativeErpProvider(cfg.provider) && (!cfg.secret || cfg.authType === "none"))) {
+      out.error = cfg && !cfg.enabled ? "erp_integration_off" : "erp_not_configured_or_unreachable";
+      out.error = cfg && !cfg.enabled ? "erp_integration_off" : "erp_not_configured_or_unreachable";
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
@@ -358,6 +362,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!gate.allowed) {
       // Open circuit: fail fast, touch nothing, and do not retry on the next minute tick.
       this.lastRunAt = Date.now();
+      out.error = "erp_circuit_open";
       await this.runs.finish(run, "failed", 0, `ERP circuit open; retry after ${gate.retryAfter}s`, {
         ...out,
         circuit: "open",
@@ -368,9 +373,10 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     let snapshot!: ErpItem[];
     try {
-      if (erpAllowsInbound(cfg.direction)) {
+      if (pullOnly || erpAllowsInbound(cfg.direction)) {
         const items = await this.fetchItems(job, cfg);
         if (!items) {
+          out.error = "erp_fetch_failed";
           await this.circuitRecord(circuitKey, circuitCfg, false, "ERP fetch failed");
           this.lastRunAt = Date.now();
           await this.runs.finish(run, "failed", 0, "ERP not configured or not reachable", {
@@ -398,6 +404,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split("\n")[0]! : "unknown";
+      out.error = "erp_apply_failed";
       await this.circuitRecord(circuitKey, circuitCfg, false, msg);
       this.lastRunAt = Date.now();
       await this.runs.finish(run, "failed", 0, msg, {
@@ -406,12 +413,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       });
       return out;
     }
-    if (erpAllowsOutbound(cfg.direction)) {
+    if (!pullOnly && erpAllowsOutbound(cfg.direction)) {
       const sent = await this.pushItems(cfg, snapshot);
       out.push_status = sent.ok ? "sent" : "failed";
       out.pushed = sent.pushed;
       out.push_errors = sent.errors;
       if (!sent.ok) {
+        out.error = "erp_push_failed";
         await this.circuitRecord(circuitKey, circuitCfg, false, "ERP push failed");
         this.lastRunAt = Date.now();
         await this.runs.finish(run, "failed", out.stored, "ERP push failed", {

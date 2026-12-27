@@ -13,7 +13,7 @@ import { connect as netConnect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
 import type { ResolvedWebhookUrl } from '../common/pinned-https';
 import type { OtelSettings, RedSnapshot, SpanRecord } from './otel';
-import { RED_BUCKETS_MS } from './otel';
+import { applyFieldMap, RED_BUCKETS_MS } from './otel';
 
 /* ---------------- protobuf wire encoding ---------------- */
 
@@ -74,7 +74,7 @@ const nanoOf = (ms: number): bigint => BigInt(Math.round(ms)) * 1_000_000n;
 
 const SPAN_KIND: Record<SpanRecord['kind'], number> = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 };
 
-function encodeSpan(s: SpanRecord): Buffer {
+function encodeSpan(s: SpanRecord, settings: OtelSettings): Buffer {
   const parts: Buffer[] = [
     lenField(2, Buffer.from(s.trace_id, 'hex')),
     lenField(3, Buffer.from(s.span_id, 'hex')),
@@ -83,13 +83,13 @@ function encodeSpan(s: SpanRecord): Buffer {
   parts.push(strField(6, s.name), varField(7, SPAN_KIND[s.kind]));
   parts.push(fixed64Field(8, nanoOf(s.start_unix_ms)));
   parts.push(fixed64Field(9, nanoOf(s.start_unix_ms) + BigInt(Math.round(s.duration_ms * 1_000_000))));
-  parts.push(...attributesAt(10, {
+  parts.push(...attributesAt(10, applyFieldMap({
     ...s.attributes,
     ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
     ...(s.job_run_id ? { 'sham.job_run_id': s.job_run_id } : {}),
     ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
     ...(s.dlq_item_id ? { 'sham.dlq_item_id': s.dlq_item_id } : {}),
-  }));
+  }, settings.field_map ?? {})));
   parts.push(lenField(15, varField(3, s.status === 'error' ? 2 : s.status === 'ok' ? 1 : 0)));
   return Buffer.concat(parts);
 }
@@ -98,7 +98,7 @@ function encodeSpan(s: SpanRecord): Buffer {
 export function encodeOtlpGrpcTraces(spans: SpanRecord[], settings: OtelSettings): Buffer {
   const scopeSpans = Buffer.concat([
     scope(),
-    ...spans.map((s) => lenField(2, encodeSpan(s))),
+    ...spans.map((s) => lenField(2, encodeSpan(s, settings))),
   ]);
   const resourceSpans = Buffer.concat([resource(settings), lenField(2, scopeSpans)]);
   return lenField(1, resourceSpans);
@@ -161,12 +161,12 @@ export function encodeOtlpGrpcLogs(spans: SpanRecord[], settings: OtelSettings):
     varField(3, s.status === 'error' ? 17 : 9),
     strField(5, s.status === 'error' ? 'ERROR' : 'INFO'),
     lenField(6, anyValue(`${s.name} ${s.status}`)),
-    ...attributesAt(7, {
+    ...attributesAt(7, applyFieldMap({
       ...s.attributes,
       'sham.span.kind': s.kind,
       ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
       ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
-    }),
+    }, settings.field_map ?? {})),
     lenField(9, Buffer.from(s.trace_id, 'hex')),
     lenField(10, Buffer.from(s.span_id, 'hex')),
     fixed64Field(12, nanoOf(s.start_unix_ms)),
