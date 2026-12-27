@@ -12,9 +12,6 @@ export class UpdaterMarketplaceRemoteController {
   @Post("updater/feed/check")
   check(@Body() body: never) { return this.svc.checkUpdate(body); }
 
-  @Post("marketplace/remote-catalog")
-  catalog() { return this.svc.remoteCatalog(); }
-
   @Post("updater/wipe")
   wipe(@Body() body: { key?: string }) { return this.svc.wipe(String(body?.key ?? "updater.feed")); }
 }

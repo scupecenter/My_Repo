@@ -9,10 +9,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('updater.feed',
    '{"enabled":false,"host":null,"feed_url":null,"support_centre_url":null}'::jsonb,
-   'Updater + Support centre (999762, package 34): Test feed, pinning per request, host fixed from Settings, no config file. Off by default.', now()),
-  ('marketplace.remote_catalog',
-   '{"enabled":false,"host":null,"catalog_url":null}'::jsonb,
-   'Remote App Marketplace catalog (999762, package 41): signed catalog, download and remote update check; seller/vendor key from Settings. Off by default.', now())
+   'Updater + Support centre (999762, package 34): Test feed, pinning per request, host fixed from Settings, no config file. Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings_registry
@@ -24,15 +21,6 @@ INSERT INTO public.settings_registry
    'updater marketplace remote (999762)', now(), ARRAY['global'],
    '{"required_keys":["enabled","host","feed_url","support_centre_url"]}'::jsonb,
    '{"control":"json","section":"screens/marketplace","label_en":"Updater feed","label_ar":"موجز التحديث","order":764}'::jsonb,
-   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-   '[{"surface":"web","route":"/settings/marketplace","en":"App Marketplace","ar":"سوق التطبيقات"}]'::jsonb),
-  ('marketplace.remote_catalog', 'integrations', 'object',
-   '{"enabled":false,"host":null,"catalog_url":null}'::jsonb,
-   'admin_save_setting', '/settings/marketplace',
-   'Remote marketplace catalog (999762): enable switch, pinned host, catalog URL.',
-   'updater marketplace remote (999762)', now(), ARRAY['global'],
-   '{"required_keys":["enabled","host","catalog_url"]}'::jsonb,
-   '{"control":"json","section":"screens/marketplace","label_en":"Remote catalog","label_ar":"الكتالوج عن بعد","order":765}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/settings/marketplace","en":"App Marketplace","ar":"سوق التطبيقات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;

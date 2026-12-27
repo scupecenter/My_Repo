@@ -3,7 +3,9 @@
 Activation-only inside carrier #3345: settings `updater.feed`,
 `marketplace.remote_catalog` OFF by default; host fixed from Settings, no
 config file and zero env in the activation path; Test feed bound to the
-config fingerprint; every external request pinned (SSRF-safe); anti-rollback
-remote update check; Ed25519-signed remote catalog verified with the vendor
-key from Settings, entry checksum + pinned download host verdicts before
-the existing marketplace package install door; full delete wipes config.
+config fingerprint; feed_url itself must be https on the pinned host before
+any fetch; anti-rollback remote update check; full delete wipes only
+`updater.feed`. The remote catalog (package 41) has exactly one config and
+door, in MarketplaceService (`/settings/marketplace/remote/*`): sealed
+secret sent only to the catalog origin, sha256 checksum required before
+install through the existing package door.

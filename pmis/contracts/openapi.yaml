@@ -24259,11 +24259,34 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses: { '200': { description: Update verdict and feed } }
-  /settings/marketplace/remote-catalog:
+  /settings/marketplace/remote:
+    get:
+      operationId: marketplaceRemoteGet
+      summary: Remote catalog config summary (secret presence and fingerprint only)
+      responses: { '200': { description: Remote catalog config } }
+    put:
+      operationId: marketplaceRemoteSave
+      summary: Save remote catalog config; enabling probes the catalog in the same save
+      responses: { '200': { description: Saved config } }
+    delete:
+      operationId: marketplaceRemoteDelete
+      summary: Full delete of remote catalog config and sealed secret
+      responses: { '200': { description: Deleted } }
+  /settings/marketplace/remote/test:
     post:
-      operationId: marketplaceRemoteCatalog
-      summary: Signed remote marketplace catalog with entry verdicts
-      responses: { '200': { description: Verified catalog entries } }
+      operationId: marketplaceRemoteTest
+      summary: Test the remote catalog without enabling it
+      responses: { '200': { description: Probe result } }
+  /settings/marketplace/remote/browse:
+    post:
+      operationId: marketplaceRemoteBrowse
+      summary: Browse the signed remote catalog, cursor-paged, with update flags
+      responses: { '200': { description: Catalog page } }
+  /settings/marketplace/remote/install:
+    post:
+      operationId: marketplaceRemoteInstall
+      summary: Download, checksum-verify and install one remote catalog package
+      responses: { '200': { description: Installed package } }
   /settings/updater/wipe:
     post:
       operationId: updaterWipe

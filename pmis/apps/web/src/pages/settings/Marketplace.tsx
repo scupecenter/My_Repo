@@ -10,6 +10,7 @@ import { useOutbound, useSetOutboundEnabled } from '@/api/outbound';
 import { useSaveUiFeatures, useUiFeaturesSetting, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { UpdaterRemote } from './UpdaterRemote';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { applyLanguagePack, forgetMarketplacePackage, rememberMarketplacePackage } from '@/i18n';
@@ -200,6 +201,7 @@ export function Marketplace() {
           ))}
         </div>
         <InstallFromFile />
+        <UpdaterRemote />
         <p className="text-xs text-mute" data-testid="mp-counts">{t('marketplace.counts', { on: q.data.counts.on, off: q.data.counts.off, restricted: q.data.counts.restricted, total: q.data.counts.total })}</p>
         <KillSwitch suspended={q.data.external_suspended.suspended} version={q.data.external_suspended.version} canEdit={q.data.external_suspended.can_edit} />
       </section>

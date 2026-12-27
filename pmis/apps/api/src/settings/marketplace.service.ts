@@ -480,13 +480,19 @@ export class MarketplaceService {
     try { return decryptSecret(this.remoteKey(), 'marketplace.remote', cfg.secret_enc).toString('utf8'); }
     catch { return ''; }
   }
-  private async fetchRemote(url: string, secret: string, maxBytes: number): Promise<Buffer> {
+  private async fetchRemote(url: string, secret: string, maxBytes: number, secretOrigin?: string): Promise<Buffer> {
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) {
       throw new ProblemException(422, 'validation_failed', { detail: `The catalog address was refused: ${resolved.error}.` });
     }
     const headers: Record<string, string> = { accept: 'application/json' };
-    if (secret) headers.authorization = `Bearer ${secret}`;
+    // The catalog secret is only ever sent to the catalog's own origin:
+    // a download_url on another host must not receive it.
+    let sameOrigin = true;
+    if (secretOrigin) {
+      try { sameOrigin = new URL(url).origin === new URL(secretOrigin).origin; } catch { sameOrigin = false; }
+    }
+    if (secret && sameOrigin) headers.authorization = `Bearer ${secret}`;
     const res = await requestPinnedHttpsBody(resolved.target,
       { method: 'GET', headers, timeoutMs: 20_000, maxResponseBytes: maxBytes });
     if (res.status < 200 || res.status >= 300) {
@@ -597,10 +603,12 @@ export class MarketplaceService {
       cursor = next.next_cursor;
     }
     if (!item) throw new ProblemException(404, 'not_found', { detail: 'This package is not in the remote catalog.' });
+    if (!item.checksum_sha256) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'This catalog entry carries no sha256 checksum; the download was refused.' });
+    }
     const cfg = await this.remoteConfig();
-    const body = await this.fetchRemote(item.download_url, this.remoteSecret(cfg), 5 * 1024 * 1024);
-    if (item.checksum_sha256
-        && createHash('sha256').update(body).digest('hex') !== item.checksum_sha256) {
+    const body = await this.fetchRemote(item.download_url, this.remoteSecret(cfg), 5 * 1024 * 1024, cfg.catalog_url);
+    if (createHash('sha256').update(body).digest('hex') !== item.checksum_sha256) {
       throw new ProblemException(422, 'validation_failed', { detail: 'The downloaded package checksum does not match the catalog; it was refused.' });
     }
     return this.installPackage({ buffer: body, size: body.length }, { reason: b.reason });
