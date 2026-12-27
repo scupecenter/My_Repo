@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -52,6 +52,12 @@ export class OutboundController {
   @Put("channels/:key")
   saveChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
     return this.svc.saveChannel(auth, key, body);
+  }
+
+  @Delete("channels/:key")
+  @HttpCode(200)
+  deleteChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
+    return this.svc.deleteChannel(auth, key, body);
   }
 
   @Post("channels/:key/test-connection")

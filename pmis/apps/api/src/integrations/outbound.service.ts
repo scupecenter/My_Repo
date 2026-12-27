@@ -246,6 +246,18 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     };
   }
 
+  /** DELETE /settings/integrations/outbound/channels/:key (package 16): complete delete
+   * from the screen - configuration and sealed secret removed, queued deliveries
+   * dead-lettered, destinations archived; history and audit stay. */
+  async deleteChannel(_auth: AuthContext, key: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const ck = parse(outboundChannelKeySchema, key);
+    const b = parse(outboundReasonSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_delete_outbound_channel(${ck}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
   /** POST /settings/integrations/outbound/destinations/:id/test: one test message through the real queue (refused while the channel is off; the pre-enable proof is testChannel above). */
   async test(_auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");

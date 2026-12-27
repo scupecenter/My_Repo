@@ -42548,6 +42548,22 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteOutboundChannel
+      summary: Delete one channel completely (package 16)
+      description: admin.settings edit, reason in body, audited outbound_channel_delete. Configuration and sealed secret removed, queued deliveries dead-lettered, destinations archived; history stays. Built-in channels reset to the OFF empty row; custom channels are removed.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/integrations/outbound/channels/{key}/test-connection:
     post:
       tags: [settings]

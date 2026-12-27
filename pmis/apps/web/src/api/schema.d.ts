@@ -31709,11 +31709,15 @@ export interface paths {
         get?: never;
         /**
          * Save one channel (reason, audited, key write-only)
-         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock), for whatsapp and sms a sender, and (0.15.999990) a fresh successful Test Connection of the saved configuration, refused 422 `test_required` otherwise; the mock is exempt. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
          */
         put: operations["saveOutboundChannel"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete one channel completely (package 16)
+         * @description admin.settings edit, reason in body, audited outbound_channel_delete. Configuration and sealed secret removed, queued deliveries dead-lettered, destinations archived; history stays. Built-in channels reset to the OFF empty row; custom channels are removed.
+         */
+        delete: operations["deleteOutboundChannel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -141231,6 +141235,36 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteOutboundChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     testOutboundChannelConnection: {

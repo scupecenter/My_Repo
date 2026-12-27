@@ -8,6 +8,7 @@ import {
   type ProviderAdapter,
 } from "../notifications/channel-registry";
 import { createSmsAdapter } from "../notifications/sms.adapter";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
 /**
  * N-063: the provider adapters of the notification channels (WhatsApp, SMS, Telegram) and the mock.
  * The one central notifications unit (`notifications/channel-registry.ts`) owns the channel keys,
@@ -82,8 +83,36 @@ function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
   return createSmsAdapter(fetchFn);
 }
 
+/** The one delivery vocabulary (package 16): provider statuses map onto it, unknown stays queued. */
+export function channelDeliveryState(channel: string, providerStatus: string): "queued" | "sent" | "delivered" | "read" | "failed" {
+  const v = providerStatus.trim().toLowerCase();
+  if (["failed", "undelivered", "error", "rejected", "expired"].includes(v)) return "failed";
+  if (v === "read" || v === "seen") return "read";
+  if (v === "delivered") return "delivered";
+  if (["sent", "ok", "accepted", "success"].includes(v)) return "sent";
+  void channel;
+  return "queued";
+}
+
+/** Default provider transport (package 16): pinned-https only. The fixed provider host is
+ * resolved once, every address validated public, the socket connects only to those
+ * addresses and redirects are never followed, so the secret in the header/URL path
+ * can never be steered to another host by a DNS change. */
+export const pinnedChannelFetch: FetchLike = async (url, init) => {
+  const resolved = await resolveWebhookUrl(url);
+  if ("error" in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: init.method, headers: init.headers, body: init.body, timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+  });
+  return {
+    status: res.status,
+    json: async () => JSON.parse(res.body.toString("utf8")) as unknown,
+    headers: { get: (name: string) => res.headers[name.toLowerCase()] ?? null },
+  };
+};
+
 export type AdapterRegistry = Record<MessengerChannelKey, ProviderAdapter>;
-export function createAdapters(fetchFn: FetchLike = (url, init) => fetch(url, init) as ReturnType<FetchLike>, mock: MockAdapter = new MockAdapter()): AdapterRegistry {
+export function createAdapters(fetchFn: FetchLike = pinnedChannelFetch, mock: MockAdapter = new MockAdapter()): AdapterRegistry {
   return { whatsapp: whatsappAdapter(fetchFn), sms: smsAdapter(fetchFn), telegram: telegramAdapter(fetchFn), mock };
 }
 

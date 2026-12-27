@@ -9,6 +9,7 @@ import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
+import { m365Config, m365ConfigFingerprint } from './m365-files-graph';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -1019,7 +1020,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         && b.config.auth_mode !== 'delegated_refresh') {
         missing.push({ path: '/config/user_principal_name', code: 'invalid', message: 'A drive owner (or a drive ID) is required to enable OneDrive.' });
       }
-      if (missing.length > 0) throw problems.validation(missing);    }
+      if (missing.length > 0) throw problems.validation(missing);
+      // Test gate (package 15): enabling requires a fresh (<24h) successful connection
+      // test bound to this exact configuration fingerprint. Test runs while OFF.
+      const status = await this.integrationDoor(
+        Prisma.sql`SELECT m365_connection_status_json(${kind}::text) AS r`).catch(() => null);
+      const last = status && typeof status.last_test === 'object' && status.last_test !== null
+        ? status.last_test as Json : null;
+      const detail = last && typeof last.detail === 'object' && last.detail !== null
+        ? last.detail as Json : null;
+      const fresh = last !== null && last.ok === true
+        && typeof last.tested_at === 'string'
+        && Date.now() - Date.parse(last.tested_at) < 24 * 60 * 60 * 1000;
+      const fingerprint = m365ConfigFingerprint(kind, m365Config(b.config as Record<string, unknown>));
+      if (!fresh || detail?.fingerprint !== fingerprint) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Run Test connection successfully for this exact configuration before enabling.' }]);
+      }
+    }
     if (b.enabled && kind === 'teams' && b.config.graph_enabled && b.config.client_id && !/^[0-9a-fA-F-]{36}$/.test(b.config.client_id)) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid', message: 'A Teams Graph client_id must be a GUID.' }]);
     }

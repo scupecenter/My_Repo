@@ -173,3 +173,12 @@ export function useAddCustomChannel() {
 
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
+
+/** DELETE channels/:key (package 16): complete channel delete from the screen. */
+export function useDeleteOutboundChannel() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; channel: string }, ApiError, { key: ChannelKey; reason: string }>({
+    mutationFn: ({ key, reason }) => api.del(`${BASE}/channels/${key}`, { body: { reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
+  });
+}

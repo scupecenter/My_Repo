@@ -2092,6 +2092,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/outbound/channels'],
   ['put', '/settings/integrations/outbound/channels/:key'],
   ['post', '/settings/integrations/outbound/channels/:key/test-connection'],
+  ['delete', '/settings/integrations/outbound/channels/:key'],
   ['post', '/settings/integrations/outbound/channels/custom'],
   ['post', '/settings/integrations/outbound/destinations/:id/test'],
   ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],

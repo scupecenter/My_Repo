@@ -11,6 +11,8 @@ const stripTrailingDots = (s: string): string => { let e = s.length; while (e > 
  * needed to go live: no code change, no environment variable, no restart.
  */
 
+import { createHash } from 'node:crypto';
+
 export type M365Kind = 'sharepoint' | 'onedrive';
 export const M365_KINDS: readonly M365Kind[] = ['sharepoint', 'onedrive'];
 
@@ -677,4 +679,46 @@ export function m365SyncPlan(input: {
     }
   }
   return actions;
+}
+
+/** Follow @odata.nextLink until exhausted (package 15): no 200-item ceiling.
+ * A page cap guards a looping nextLink; incomplete is reported, never hidden. */
+export async function m365CollectPages(
+  fetchPage: (path: string) => Promise<Record<string, unknown>>,
+  firstPath: string,
+  maxPages = 50,
+): Promise<{ value: unknown[]; complete: boolean; pages: number }> {
+  const value: unknown[] = [];
+  let path: string | null = firstPath;
+  let pages = 0;
+  while (path !== null && pages < maxPages) {
+    const data = await fetchPage(path);
+    pages += 1;
+    if (Array.isArray(data.value)) value.push(...data.value);
+    const next = data['@odata.nextLink'];
+    path = typeof next === 'string' && next ? next : null;
+  }
+  return { value, complete: path === null, pages };
+}
+
+/** Transient Graph statuses worth a bounded retry; auth/not-found/conflict never retry. */
+export function m365RetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+/** Backoff for one retry attempt: Retry-After honoured up to 30s, else 1s/2s/4s exponential. */
+export function m365RetryDelayMs(attempt: number, retryAfterSeconds: number | undefined): number {
+  if (retryAfterSeconds !== undefined && Number.isFinite(retryAfterSeconds)) {
+    return Math.min(Math.max(0, retryAfterSeconds * 1000), 30_000);
+  }
+  return Math.min(1000 * 2 ** Math.max(0, attempt), 30_000);
+}
+
+/** Fingerprint of the connection-defining config (package 15): a successful test is
+ * bound to it, and enabling requires a fresh successful test with the same fingerprint. */
+export function m365ConfigFingerprint(kind: M365Kind, cfg: M365Config): string {
+  return createHash('sha256').update(JSON.stringify([
+    kind, cfg.tenant_id ?? '', cfg.client_id ?? '', cfg.auth_mode, cfg.cloud,
+    cfg.site_hostname ?? '', cfg.site_path ?? '', cfg.drive_id ?? '', cfg.user_id ?? '',
+  ])).digest('hex');
 }
