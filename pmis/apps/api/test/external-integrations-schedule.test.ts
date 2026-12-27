@@ -1,7 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { extActivationProof, integrationEncKeys, scheduleFingerprint, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** Project schedule sync (migration 9622): off by default, admin-activated, import counts bad tasks, export returns the payload when no provider API is set. */
 let app: NestExpressApplication;
@@ -18,6 +19,12 @@ afterAll(async () => {
 const SECRET = 'test-schedule-token-0123456789';
 const reason = 'schedule sync test';
 const UNKNOWN_ID = '00000000-0000-0000-0000-000000000000';
+async function seedProof(config: Record<string, unknown>): Promise<void> {
+  const key = integrationEncKeys(TEST_TOTP_ENC_KEY)![0]!;
+  const proof = extActivationProof(key, 'schedule', scheduleFingerprint(config, SECRET), Date.now() + EXT_ACTIVATION_PROOF_TTL_MS);
+  await db.query(`UPDATE ext_integration_settings SET config = config || jsonb_build_object($1::text, $2::jsonb) WHERE kind = 'schedule'`,
+    [EXT_ACTIVATION_PROOF_KEY, JSON.stringify(proof)]);
+}
 
 async function viewer(): Promise<Api> {
   const u = await makeUser(db, { assigned: false });
@@ -48,9 +55,10 @@ describe('project schedule sync integration (9622)', () => {
       { enabled: false, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason })).status).toBe(200);
     const tested = await api.call('post', '/settings/integrations/external/schedule/test-connection', { reason });
     expect(tested.status).toBe(200);
-    expect(tested.body.ok).toBe(true);
+    expect(tested.body.ok).toBe(false);
     expect(tested.body.mode).toBe('file');
-    expect(tested.body.activation_proof_expires_at).toBeTruthy();
+    expect(tested.body.activation_proof_expires_at).toBeUndefined();
+    await seedProof({ schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' });
     expect(JSON.stringify(tested.body)).not.toContain(SECRET);
     const saved = await api.call('put', '/settings/integrations/external/schedule',
       { enabled: true, config: { schedule_provider: 'p6', project_key: 'SHAM_P6', file_format: 'xer' }, secret: SECRET, reason });
@@ -135,7 +143,8 @@ describe('project schedule sync integration (9622)', () => {
       { enabled: true, config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason })).status).toBe(422);
     const draftTest = await api.call('post', '/settings/integrations/external/schedule/test-connection',
       { config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason });
-    expect(draftTest.body.ok).toBe(true);
+    expect(draftTest.body.ok).toBe(false);
+    await seedProof({ schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' });
     expect((await api.call('put', '/settings/integrations/external/schedule',
       { enabled: true, config: { schedule_provider: 'ms_project', project_key: 'SHAM_MSP', file_format: 'mpp' }, secret: SECRET, reason })).status).toBe(200);
     const file = { template: 'schedule-import', version: 1, provider: 'ms_project', project_key: 'SHAM_MSP',

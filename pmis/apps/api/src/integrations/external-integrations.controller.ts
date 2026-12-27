@@ -209,8 +209,8 @@ export class ScheduleSettingsController {
 
   @Get('links')
   @Header('Cache-Control', 'no-store')
-  listLinks() {
-    return this.svc.listScheduleLinks();
+  listLinks(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listScheduleLinks(limit, offset);
   }
 
   @Get('import-template')

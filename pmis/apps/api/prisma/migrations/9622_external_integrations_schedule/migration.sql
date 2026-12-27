@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS public.schedule_runs (
   direction    text NOT NULL CHECK (direction IN ('import', 'export')),
   file_ref     text,
   status       text NOT NULL DEFAULT 'queued'
-               CHECK (status IN ('queued', 'processed', 'sent', 'failed', 'conflict')),
+               CHECK (status IN ('queued', 'processed', 'sent', 'failed', 'conflict', 'dead_letter')),
   counts       jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(counts) = 'object'),
   note         text,
   payload      jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
@@ -238,24 +238,38 @@ BEGIN
   RETURN public.schedule_link_json(row);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.schedule_links_json(p_provider text, p_project text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.schedule_links_json(p_provider text, p_project text, p_limit integer DEFAULT 100, p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
-  RETURN jsonb_build_object('items', COALESCE((
-    SELECT jsonb_agg(public.schedule_link_json(l) ORDER BY l.updated_at DESC)
-    FROM public.schedule_links l
-    WHERE (p_provider IS NULL OR l.provider = p_provider)
-      AND (p_project IS NULL OR l.project_key = p_project)), '[]'::jsonb),
+  RETURN jsonb_build_object(
+    'items', COALESCE((
+      SELECT jsonb_agg(public.schedule_link_json(l) ORDER BY l.updated_at DESC, l.id DESC)
+      FROM (SELECT * FROM public.schedule_links
+        WHERE (p_provider IS NULL OR provider = p_provider)
+          AND (p_project IS NULL OR project_key = p_project)
+        ORDER BY updated_at DESC, id DESC
+        LIMIT greatest(1, least(coalesce(p_limit, 100), 500)) OFFSET greatest(0, coalesce(p_offset, 0))) l), '[]'::jsonb),
     'runs', COALESCE((
-    SELECT jsonb_agg(public.schedule_run_json(r) ORDER BY r.received_at DESC)
-    FROM (SELECT * FROM public.schedule_runs
-      WHERE (p_provider IS NULL OR provider = p_provider)
-        AND (p_project IS NULL OR project_key = p_project)
-      ORDER BY received_at DESC LIMIT 20) r), '[]'::jsonb));
+      SELECT jsonb_agg(public.schedule_run_json(r) ORDER BY r.received_at DESC, r.id DESC)
+      FROM (SELECT * FROM public.schedule_runs
+        WHERE (p_provider IS NULL OR provider = p_provider)
+          AND (p_project IS NULL OR project_key = p_project)
+        ORDER BY received_at DESC, id DESC
+        LIMIT greatest(1, least(coalesce(p_limit, 100), 500)) OFFSET greatest(0, coalesce(p_offset, 0))) r), '[]'::jsonb),
+    'total', (SELECT count(*)::int FROM public.schedule_links
+      WHERE (p_provider IS NULL OR provider = p_provider) AND (p_project IS NULL OR project_key = p_project)),
+    'runs_total', (SELECT count(*)::int FROM public.schedule_runs
+      WHERE (p_provider IS NULL OR provider = p_provider) AND (p_project IS NULL OR project_key = p_project)),
+    'limit', greatest(1, least(coalesce(p_limit, 100), 500)),
+    'offset', greatest(0, coalesce(p_offset, 0)),
+    'next_offset', CASE WHEN greatest(0, coalesce(p_offset, 0)) + greatest(1, least(coalesce(p_limit, 100), 500)) <
+        (SELECT count(*) FROM public.schedule_links
+          WHERE (p_provider IS NULL OR provider = p_provider) AND (p_project IS NULL OR project_key = p_project))
+      THEN greatest(0, coalesce(p_offset, 0)) + greatest(1, least(coalesce(p_limit, 100), 500)) ELSE NULL END);
 END $$;
 
 -- Export run record (System Admin): the API then posts the payload to the provider (or returns it for file
@@ -291,7 +305,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE run public.schedule_runs%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
-  IF p_status NOT IN ('processed', 'sent', 'failed', 'conflict') THEN
+  IF p_status NOT IN ('processed', 'sent', 'failed', 'conflict', 'dead_letter') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   UPDATE public.schedule_runs SET status = p_status, note = p_note,
@@ -504,7 +518,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['schedule_link_json(schedule_links)', 'schedule_run_json(schedule_runs)',
       'schedule_local_exists(text,text)', 'schedule_link_save(jsonb,text)',
-      'schedule_links_json(text,text)', 'schedule_run_start(text,text,text,text,text)',
+      'schedule_links_json(text,text,integer,integer)', 'schedule_run_start(text,text,text,text,text)',
       'schedule_run_mark(uuid,text,text,jsonb)', 'schedule_export_json(text,text)',
       'schedule_import_apply(jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

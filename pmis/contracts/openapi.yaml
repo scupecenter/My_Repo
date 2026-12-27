@@ -3788,7 +3788,10 @@ paths:
       operationId: listScheduleLinks
       summary: The schedule links and runs
       description: |
-        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+        0.15.9622. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated with limit/offset; response carries total, runs_total and next_offset.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
       responses:
         '200':
           description: The schedule links and runs.

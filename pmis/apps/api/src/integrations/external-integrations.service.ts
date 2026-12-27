@@ -2959,8 +2959,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (missing.length) throw problems.validation(missing);
     const baseUrl = typeof config.base_url === 'string' ? config.base_url.replace(/\/+$/, '') : '';
     const mode = baseUrl ? 'api' : 'file';
-    let ok = true;
-    let error: string | null = null;
+    let ok = Boolean(baseUrl);
+    let error: string | null = baseUrl ? null
+      : 'A provider base_url is required for a real connection test; file-only settings cannot prove activation.';
     let status: number | null = null;
     if (baseUrl) {
       const testPath = typeof config.test_path === 'string' && config.test_path ? config.test_path : '/';
@@ -2996,11 +2997,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT schedule_link_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 
-  async listScheduleLinks(): Promise<Json> {
+  async listScheduleLinks(limitRaw?: string, offsetRaw?: string): Promise<Json> {
     const s = await this.setting('schedule');
     const provider = typeof s.config.schedule_provider === 'string' ? s.config.schedule_provider : null;
     const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : null;
-    return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text) AS r`);
+    const limit = Math.min(500, Math.max(1, Number(limitRaw ?? 100) || 100));
+    const offset = Math.max(0, Number(offsetRaw ?? 0) || 0);
+    return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text, ${limit}::int, ${offset}::int) AS r`);
+  }
+
+  private async allScheduleLinks(): Promise<Json[]> {
+    const out: Json[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const page = await this.listScheduleLinks('500', String(offset));
+      const items = (page.items as Json[] | undefined) ?? [];
+      out.push(...items);
+      if (page.next_offset === null || page.next_offset === undefined || items.length === 0) return out;
+    }
   }
 
   /** The system-generated schedule import template for the configured provider (MS Project and
@@ -3041,8 +3054,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (b.provider !== provider || b.project_key !== projectKey) {
       throw problems.validation([{ path: '/provider', code: 'invalid', message: 'The file belongs to another schedule provider or project; nothing was applied.' }]);
     }
-    const stored = await this.listScheduleLinks();
-    const storedLinks = ((stored.items as Json[]) ?? []).map((l) => ({
+    const storedLinks = (await this.allScheduleLinks()).map((l) => ({
       entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
     }));
     const seen = new Map<string, string>(); const tasks: typeof b.tasks = []; const items: Json[] = [];
@@ -3084,10 +3096,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // site (pmo_evm_status, migration 9923) unless the admin turned it off in
     // Settings (evm_in_export). Imported planned dates feed the same EVM doors.
     if (config.evm_in_export !== false) {
-      const links = await this.listScheduleLinks();
-      const siteIds = [...new Set(((links.items as Json[] | undefined) ?? [])
+      const links = await this.allScheduleLinks();
+      const siteIds = [...new Set(links
         .filter((l) => l.entity_type === 'site' && typeof l.local_id === 'string')
-        .map((l) => l.local_id as string))].slice(0, 200);
+        .map((l) => l.local_id as string))];
       const evm: Json[] = [];
       for (const siteId of siteIds) {
         try {
@@ -3104,21 +3116,29 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const url = baseUrl.replace(/\/$/, '');
     let error: string | null = null;
-    try {
-      // Pinned https only: resolve once, refuse any non-public answer, connect
-      // only to the validated addresses, never follow a redirect with the secret.
-      const res = await this.pinnedFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) error = `provider answered ${res.status}`;
-    } catch (e) {
-      error = e instanceof Error ? e.message : 'provider request failed';
+    let attempts = 0;
+    for (attempts = 1; attempts <= 3; attempts++) {
+      error = null;
+      let transient = false;
+      try {
+        const res = await this.pinnedFetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}`,
+            'Idempotency-Key': String(run.id) },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) { error = `provider answered ${res.status}`; transient = res.status === 429 || res.status >= 500; }
+      } catch (e) {
+        error = e instanceof Error ? e.message : 'provider request failed';
+        transient = true;
+      }
+      if (!error || !transient || attempts === 3) break;
+      await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempts - 1)));
     }
+    const counts = JSON.stringify({ attempts, dead_letter: Boolean(error) });
     const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
-      ${error ? 'failed' : 'sent'}::text, ${error ?? 'exported'}::text, NULL::jsonb) AS r`);
-    return { ...run, ...marked };
+      ${error ? 'dead_letter' : 'sent'}::text, ${error ?? 'exported'}::text, ${counts}::jsonb) AS r`);
+    return { ...run, ...marked, attempts };
   }
 
   // ---- Release management (FT-43) ----
