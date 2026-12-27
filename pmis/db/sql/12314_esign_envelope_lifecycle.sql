@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS public.esign_envelopes (
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   version             integer NOT NULL DEFAULT 1
+);
 CREATE OR REPLACE FUNCTION public.ext_guarded() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
