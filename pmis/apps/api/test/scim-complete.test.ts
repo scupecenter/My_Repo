@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import {
+  scimAttrsOf, scimEtag, scimFilterMatches, scimPage, scimProject, scimSort,
+} from '../src/common/scim-resource';
+
+const users = [
+  { id: '1', userName: 'a@x.io', displayName: 'Ann', active: true, emails: [{ value: 'a@x.io', primary: true }], title: 'Engineer', meta: { version: 'v1' } },
+  { id: '2', userName: 'b@x.io', displayName: 'Bob', active: false, emails: [{ value: 'b@x.io', primary: true }], title: 'Manager', meta: { version: 'v2' } },
+  { id: '3', userName: 'c@y.io', displayName: 'Cat', active: true, emails: [{ value: 'c@y.io', primary: true }], meta: { version: 'v3' } },
+];
+
+describe('SCIM complete (package 14)', () => {
+  it('filter operators eq/ne/co/sw/ew/pr/and/or/not', () => {
+    expect(users.filter((u) => scimFilterMatches(u, 'active eq true')).map((u) => u.id)).toEqual(['1', '3']);
+    expect(users.filter((u) => scimFilterMatches(u, 'userName co "@x.io" and title pr')).map((u) => u.id)).toEqual(['1', '2']);
+    expect(users.filter((u) => scimFilterMatches(u, 'displayName sw "A" or displayName ew "b"')).map((u) => u.id)).toEqual(['1', '2']);
+    expect(users.filter((u) => scimFilterMatches(u, 'not (active eq false)')).map((u) => u.id)).toEqual(['1', '3']);
+    expect(users.filter((u) => scimFilterMatches(u, 'title ne "Engineer"')).map((u) => u.id)).toEqual(['2']);
+    expect(() => scimFilterMatches(users[0], 'userName eq')).toThrow();
+  });
+  it('pagination startIndex/count with totalResults preserved', () => {
+    expect(scimPage(users, '2', '1')).toEqual({ items: [users[1]], totalResults: 3, startIndex: 2, itemsPerPage: 1 });
+    expect(scimPage(users, undefined, '0').items).toEqual([]);
+    expect(scimPage(users, '99', '10').items).toEqual([]);
+    expect(scimPage(users, 'x', '-1').startIndex).toBe(1);
+  });
+  it('sorting by attribute both directions', () => {
+    expect(scimSort(users, 'displayName', 'descending').map((u) => u.id)).toEqual(['3', '2', '1']);
+    expect(scimSort(users, 'userName', 'ascending').map((u) => u.id)).toEqual(['1', '2', '3']);
+  });
+  it('attributes / excludedAttributes projection keeps id and schemas', () => {
+    const r = { schemas: ['s'], ...users[0] };
+    expect(scimProject(r, 'displayName,title', undefined)).toEqual({ schemas: ['s'], id: '1', displayName: 'Ann', title: 'Engineer' });
+    expect(scimProject(r, undefined, 'title,meta')).not.toHaveProperty('title');
+  });
+  it('full attribute set is captured, secrets and unknown keys dropped', () => {
+    const attrs = scimAttrsOf({
+      name: { givenName: 'Ann', familyName: 'Lee', formatted: 'Ann Lee' },
+      phoneNumbers: [{ value: '+2181', type: 'mobile', primary: true }],
+      title: 'Engineer', userType: 'Employee', preferredLanguage: 'ar', locale: 'ar-LY',
+      timezone: 'Africa/Tripoli', profileUrl: 'https://x.io/a', password: 'nope', evil: 1,
+      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': { department: 'IT', employeeNumber: 'E1', manager: { value: 'm1' } },
+    });
+    expect(attrs).toMatchObject({ title: 'Engineer', department: 'IT', employeeNumber: 'E1' });
+    expect(attrs).not.toHaveProperty('password');
+    expect(attrs).not.toHaveProperty('evil');
+  });
+  it('etag is stable and changes with updated_at', () => {
+    expect(scimEtag('1', '2026-01-01T00:00:00Z')).toBe(scimEtag('1', '2026-01-01T00:00:00Z'));
+    expect(scimEtag('1', '2026-01-01T00:00:00Z')).not.toBe(scimEtag('1', '2026-01-02T00:00:00Z'));
+  });
+});

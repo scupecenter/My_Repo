@@ -1,0 +1,49 @@
+-- 12741_scim_complete (package 14: SCIM completeness).
+-- Mirror: db/sql/12741_scim_complete.sql (kept identical).
+-- The identity json now carries the stored attribute set (name, phoneNumbers,
+-- title, enterprise fields, ...); scim_delete is the actual delete door: the
+-- identity link row is removed and the local account disabled in one audited
+-- transaction. Additive, OFF by default (scim kind unchanged). SAFE TO REPEAT.
+
+CREATE OR REPLACE FUNCTION public.scim_identity_json(p public.scim_identities) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('id', p.id, 'external_id', p.external_id, 'user_id', p.user_id,
+    'user_name', p.user_name, 'email', p.email, 'display_name', p.display_name, 'active', p.active,
+    'attrs', COALESCE(p.attrs, '{}'::jsonb),
+    'status', (SELECT u.status::text FROM public.users u WHERE u.id = p.user_id),
+    'created_at', p.created_at, 'updated_at', p.updated_at)
+$$;
+
+CREATE OR REPLACE FUNCTION public.scim_delete(p_id text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ident public.scim_identities%ROWTYPE;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_require_enabled('scim');
+  SELECT * INTO ident FROM public.scim_identities
+   WHERE external_id = p_id OR id::text = p_id LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  UPDATE public.users SET status = 'disabled'::"UserStatus", updated_at = now() WHERE id = ident.user_id;
+  DELETE FROM public.scim_identities WHERE id = ident.id;
+  PERFORM public.ext_audit('scim_identity_delete', 'scim_identity', ident.id::text,
+    jsonb_build_object('external_id', ident.external_id, 'email', ident.email), NULL,
+    'SCIM actual delete: identity link removed, account disabled.');
+  RETURN jsonb_build_object('deleted', true, 'id', ident.id, 'external_id', ident.external_id);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['scim_identity_json(scim_identities)', 'scim_delete(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
+  END LOOP;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.scim_identities TO pmis_identity_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.scim_delete(text) TO pmis_app;
+    REVOKE ALL ON FUNCTION public.scim_identity_json(scim_identities) FROM pmis_app;
+  END IF;
+END $$;
