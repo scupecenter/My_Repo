@@ -244,9 +244,10 @@ function vertexJwt(sa: ServiceAccount, now: Date): string {
 
 const tokenCache = new Map<string, { token: string; expiresAt: number }>();
 /** A Vertex bearer token: a bare key is already an access token; a service-account JSON is exchanged via
- * OAuth2 and cached until a minute before expiry. fetchImpl/clock are injectable for the fake-provider tests. */
+ * OAuth2 and cached until a minute before expiry. fetchImpl is required (no bare-fetch
+ * default): production passes the pinned OAuth fetch, tests inject their fake. */
 export async function vertexAccessToken(apiKey: string | null, timeoutMs: number,
-  fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<string> {
+  fetchImpl: typeof fetch, now: Date = new Date()): Promise<string> {
   const sa = parseServiceAccount(apiKey);
   if (!sa) {
     if (apiKey?.trim()) return apiKey.trim();
@@ -358,7 +359,7 @@ export function chatRequest(p: AiProviderAdapterCfg, model: string, apiKey: stri
 /** chatRequest with the Vertex OAuth exchange done first when the key slot holds a service account. */
 export async function resolveChatRequest(p: AiProviderAdapterCfg, model: string, apiKey: string | null, prompt: string,
   images: AiImage[] = [], temperature: number | undefined, timeoutMs: number,
-  fetchImpl: typeof fetch = fetch, now: Date = new Date()): Promise<AiWireRequest> {
+  fetchImpl: typeof fetch, now: Date = new Date()): Promise<AiWireRequest> {
   if (aiProviderStyleOf(p) === "vertex")
     return chatRequest(p, model, await vertexAccessToken(apiKey, timeoutMs, fetchImpl, now), prompt, images, temperature, now);
   return chatRequest(p, model, apiKey, prompt, images, temperature, now);
@@ -460,7 +461,7 @@ export function embeddingsRequest(p: AiProviderAdapterCfg, model: string, apiKey
 
 /** embeddingsRequest with the Vertex OAuth exchange done first when needed. */
 export async function resolveEmbeddingsRequest(p: AiProviderAdapterCfg, model: string, apiKey: string | null,
-  input: string, timeoutMs: number, fetchImpl: typeof fetch = fetch, now: Date = new Date(),
+  input: string, timeoutMs: number, fetchImpl: typeof fetch, now: Date = new Date(),
   embeddingsKey: string | null = null): Promise<AiWireRequest> {
   if (aiProviderStyleOf(p) === "vertex" && !(p.embeddings_endpoint_url ?? "").trim())
     return embeddingsRequest(p, model, await vertexAccessToken(apiKey, timeoutMs, fetchImpl, now), input, now);
@@ -562,7 +563,7 @@ export function discoveryNextCursor(style: AiProviderStyle, json: unknown): stri
 
 /** discoveryRequest with the Vertex OAuth exchange done first when needed. */
 export async function resolveDiscoveryRequest(p: AiProviderAdapterCfg, apiKey: string | null, timeoutMs: number,
-  fetchImpl: typeof fetch = fetch, now: Date = new Date(), cursor?: string): Promise<AiWireRequest> {
+  fetchImpl: typeof fetch, now: Date = new Date(), cursor?: string): Promise<AiWireRequest> {
   if (aiProviderStyleOf(p) === "vertex")
     return discoveryRequest(p, await vertexAccessToken(apiKey, timeoutMs, fetchImpl, now), now, cursor);
   return discoveryRequest(p, apiKey, now, cursor);
@@ -683,7 +684,3 @@ export function mergeDiscoveryPage(into: { models: AiDiscoveredModel[]; conflict
   }
 }
 
-/** The model names of a discovery reply: deduplicated, bounded, in the provider's own order. */
-export function discoveryModels(style: AiProviderStyle, json: unknown): string[] {
-  return discoveryCatalogue(style, json).models.map((m) => m.id);
-}

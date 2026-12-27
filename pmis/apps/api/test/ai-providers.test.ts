@@ -1,11 +1,11 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { callEmbeddings, callModel, checkAiEndpoint, dedupeHeaders, discoverProviderModels, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
 import { resolvePinnedUrl, retryAfterOf } from '../src/integrations/pinned-https';
 import {
   AI_PROVIDER_PRESETS, aiProviderStyleOf, bedrockCredentials, chatRequest, clearVertexTokenCache, discoveryCatalogue,
-  discoveryModels, discoveryNextCursor, mergeDiscoveryPage, validDiscoveryFieldMap,
+  discoveryNextCursor, mergeDiscoveryPage, validDiscoveryFieldMap,
   discoveryRequest, embeddingsKeySource, embeddingsRequest, embeddingsVector, signSigV4, vertexAccessToken, vertexTarget,
 } from '../src/ai/ai-providers';
 
@@ -53,16 +53,18 @@ async function fakeProvider(handler: (url: string, init: Seen['init']) => Respon
   return seen;
 }
 /** The Vertex OAuth exchange seam: stub only that (the client pins the real exchange). */
-function stubFetch(handler: (url: string, init: RequestInit) => Response): { url: string; init: RequestInit }[] {
+function stubFetch(handler: (url: string, init: RequestInit) => Response):
+  { seen: { url: string; init: RequestInit }[]; fetchImpl: typeof fetch } {
   const seen: { url: string; init: RequestInit }[] = [];
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+  const fetchImpl = (async (url: string, init: RequestInit = {}) => {
     seen.push({ url: String(url), init });
     return handler(String(url), init);
-  });
-  return seen;
+  }) as typeof fetch;
+  return { seen, fetchImpl };
 }
+/** fetchImpl for the refusal cases: the exchange must never be attempted. */
+const noFetch = (async () => { throw new Error('fetch must not be called'); }) as typeof fetch;
 afterEach(async () => {
-  vi.unstubAllGlobals();
   clearVertexTokenCache();
   if (server) await new Promise<void>((r) => server!.close(() => r()));
   server = undefined;
@@ -166,8 +168,8 @@ describe('Google Vertex OAuth', () => {
     token_uri: 'https://oauth2.googleapis.com/token',
   });
   it('exchanges the service-account JWT for a token, caches it, and shapes generateContent as Bearer', async () => {
-    const seen = stubFetch(() => jsonRes({ access_token: 'ya29.fake', expires_in: 3600 }));
-    const token = await vertexAccessToken(sa, 5000);
+    const { seen, fetchImpl } = stubFetch(() => jsonRes({ access_token: 'ya29.fake', expires_in: 3600 }));
+    const token = await vertexAccessToken(sa, 5000, fetchImpl);
     expect(token).toBe('ya29.fake');
     expect(seen).toHaveLength(1);
     expect(new URL(seen[0]!.url).hostname).toBe('oauth2.googleapis.com');
@@ -177,7 +179,7 @@ describe('Google Vertex OAuth', () => {
     expect(claims.iss).toBe('svc@proj.iam.gserviceaccount.com');
     expect(claims.scope).toContain('cloud-platform');
     // Second mint reuses the cached token: no second OAuth exchange.
-    expect(await vertexAccessToken(sa, 5000)).toBe('ya29.fake');
+    expect(await vertexAccessToken(sa, 5000, fetchImpl)).toBe('ya29.fake');
     expect(seen).toHaveLength(1);
     const p = cfg({ style: 'vertex', vertex_project: 'my-proj', vertex_location: 'europe-west1' });
     const shape = chatRequest(p, 'gemini-x', token, 'hi');
@@ -191,11 +193,11 @@ describe('Google Vertex OAuth', () => {
     // The constructed googleapis host is public, so the local address rule refuses before
     // any prompt or secret leaves (the external provider is the Vertex door).
     await expect(callModel('local', p, 'gemini-x', 'ya29.ready', 'hi')).rejects.toThrow(/endpoint:/);
-    await expect(vertexAccessToken(null, 1000)).rejects.toThrow(/service-account|access token/);
+    await expect(vertexAccessToken(null, 1000, noFetch)).rejects.toThrow(/service-account|access token/);
   });
   it('an OAuth refusal surfaces as an error, never a silent unauthenticated call', async () => {
-    stubFetch(() => jsonRes({ error: 'invalid_grant' }, 400));
-    await expect(vertexAccessToken(sa, 5000)).rejects.toThrow(/oauth http 400/);
+    const { fetchImpl } = stubFetch(() => jsonRes({ error: 'invalid_grant' }, 400));
+    await expect(vertexAccessToken(sa, 5000, fetchImpl)).rejects.toThrow(/oauth http 400/);
   });
 });
 
@@ -299,20 +301,20 @@ describe('model discovery', () => {
     expect(azure.headers['api-key']).toBe('k');
     const gemini = discoveryRequest(cfg({ endpoint_url: 'https://generativelanguage.googleapis.com/v1beta' }), 'k');
     expect(gemini.headers['x-goog-api-key']).toBe('k');
-    expect(discoveryModels('gemini', { models: [
+    expect(discoveryCatalogue('gemini', { models: [
       { name: 'models/gemini-x', supportedGenerationMethods: ['generateContent'] },
       { name: 'models/embed-y', supportedGenerationMethods: ['embedContent'] },
-    ] })).toEqual(['gemini-x']);
+    ] }).models.map((m) => m.id)).toEqual(['gemini-x']);
     const bedrock = discoveryRequest(cfg({ endpoint_url: 'https://bedrock-runtime.us-east-1.amazonaws.com', access_key_id: 'AKID' }), 'secret');
     expect(bedrock.url).toBe('https://bedrock.us-east-1.amazonaws.com/foundation-models');
     expect(bedrock.headers.authorization).toContain('AWS4-HMAC-SHA256');
-    expect(discoveryModels('bedrock', { modelSummaries: [
+    expect(discoveryCatalogue('bedrock', { modelSummaries: [
       { modelId: 'anthropic.claude-x', outputModalities: ['TEXT'] },
       { modelId: 'amazon.titan-embed', outputModalities: ['EMBEDDING'] },
-    ] })).toEqual(['anthropic.claude-x']);
+    ] }).models.map((m) => m.id)).toEqual(['anthropic.claude-x']);
     const vertex = discoveryRequest(cfg({ style: 'vertex', vertex_project: 'p1', vertex_location: 'us-central1' }), 'ya29.ready');
     expect(vertex.url).toContain('/publishers/google/models');
-    expect(discoveryModels('vertex', { publisherModels: [{ name: 'publishers/google/models/gemini-x' }] })).toEqual(['gemini-x']);
+    expect(discoveryCatalogue('vertex', { publisherModels: [{ name: 'publishers/google/models/gemini-x' }] }).models.map((m) => m.id)).toEqual(['gemini-x']);
   });
   it('discovery failures are errors: http refusal and an empty list', async () => {
     await fakeProvider(() => jsonRes({ error: 'unauthorized' }, 401));
@@ -335,9 +337,9 @@ describe('malformed adapter input fails closed (SKILLS-FIX-20261218-27)', () => 
     expect(bedrockCredentials(cfg({ access_key_id: 'AKID' }), null)).toBeNull();
   });
   it('a Vertex key that is neither service-account JSON nor a token is refused', async () => {
-    await expect(vertexAccessToken(null, 1000)).rejects.toThrow(/no service-account/);
-    await expect(vertexAccessToken('   ', 1000)).rejects.toThrow(/no service-account/);
-    await expect(vertexAccessToken('{"client_email":"a@b.c"}', 1000)).resolves.toBe('{"client_email":"a@b.c"}');
+    await expect(vertexAccessToken(null, 1000, noFetch)).rejects.toThrow(/no service-account/);
+    await expect(vertexAccessToken('   ', 1000, noFetch)).rejects.toThrow(/no service-account/);
+    await expect(vertexAccessToken('{"client_email":"a@b.c"}', 1000, noFetch)).resolves.toBe('{"client_email":"a@b.c"}');
   });
 });
 

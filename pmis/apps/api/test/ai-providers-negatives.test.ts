@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   aiProviderStyleOf, bedrockCredentials, bedrockRegion, chatReplyText,
-  discoveryModels, discoverySupported, embeddingsVector, streamPiece, vertexTarget,
+  discoveryCatalogue, discoverySupported, embeddingsVector, streamPiece, vertexTarget,
   type AiProviderAdapterCfg,
 } from '../src/ai/ai-providers';
 
@@ -56,16 +56,16 @@ describe('provider adapter negatives', () => {
 
   it('discovery drops unusable names and unsupported endpoints stay unsupported', () => {
     expect(discoverySupported(cfg({ endpoint_url: '' }))).toBe(false);
-    expect(discoveryModels('openai_compatible', { data: [{ id: '' }, { id: '  ' }, {}] })).toEqual([]);
-    expect(discoveryModels('gemini', {
+    expect(discoveryCatalogue('openai_compatible', { data: [{ id: '' }, { id: '  ' }, {}] }).models.map((m) => m.id)).toEqual([]);
+    expect(discoveryCatalogue('gemini', {
       models: [
         { name: 'models/embed-only', supportedGenerationMethods: ['embedContent'] },
         { name: 'models/chat', supportedGenerationMethods: ['generateContent'] },
         { name: 'models/chat', supportedGenerationMethods: ['generateContent'] },
       ],
-    })).toEqual(['chat']);
-    expect(discoveryModels('bedrock', {
+    }).models.map((m) => m.id)).toEqual(['chat']);
+    expect(discoveryCatalogue('bedrock', {
       modelSummaries: [{ modelId: 'img', outputModalities: ['IMAGE'] }, { modelId: 'txt', outputModalities: ['TEXT'] }],
-    })).toEqual(['txt']);
+    }).models.map((m) => m.id)).toEqual(['txt']);
   });
 });
