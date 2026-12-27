@@ -1289,6 +1289,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (b.config.oauth_client_id && !b.config.oauth_redirect_uri) {
         throw problems.validation([{ path: '/config/oauth_redirect_uri', code: 'invalid', message: 'An OAuth redirect URI is required with an OAuth client ID.' }]);
+      }
+    }
     if (b.enabled && kind === 'esign' && b.config.base_url) {
       // Provider-specific auth (migration 12314): an OAuth mode needs the fields that mode needs, and
       // the JWT mode is DocuSign-only (Dropbox Sign has no JWT grant).

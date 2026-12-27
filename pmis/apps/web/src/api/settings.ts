@@ -1578,7 +1578,7 @@ export const useSaveEsignPolicy = () => {
     onSettled: () => refresh(qc, 'esign-policies'),
   });
 };
-export type EsignDeliveryRow = { id: string; envelope_id: string | null; provider: string; operation: string; attempt: number; status: string; http_status: number | null; error_class: string | null; next_retry_at: string | null; created_at: string };
+type EsignDeliveryRow = { id: string; envelope_id: string | null; provider: string; operation: string; attempt: number; status: string; http_status: number | null; error_class: string | null; next_retry_at: string | null; created_at: string };
 export const useEsignDelivery = () => useQuery({ queryKey: ['esign-delivery'], queryFn: () => api.get<{ items: EsignDeliveryRow[] }>('/integrations/esign/delivery') });
 export const useEsignSync = () => {
   const qc = useQueryClient();
