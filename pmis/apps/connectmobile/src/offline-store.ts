@@ -11,7 +11,6 @@
 import { evictable, mayStore, type BriefcaseEntry, type BriefcaseState } from './offline.js';
 import type { ConnectMobileSettings } from './settings.js';
 import type { ConnectMobileAction, SyncStore } from './sync.js';
-import { wipeRevokedDevice, type RevocationReport } from './device-revocation.js';
 
 /** The plain storage the shell supplies. Values are always sealed records, never plaintext. */
 export interface KeyValueBackend {
@@ -184,20 +183,6 @@ export class EncryptedOfflineStore implements SyncStore {
       return;
     }
     await this.backend.set(storageKey, await seal(await this.key(), storageKey, action));
-  }
-
-  /**
-   * Server revocation wipe (trust item 20): removes every sealed briefcase
-   * entry and queued action plus the index, then reports the wipe counts to
-   * the server door the shell supplies. Nothing plaintext is read.
-   */
-  async wipeRevoked(
-    deviceId: string,
-    report: (r: RevocationReport) => Promise<void>,
-  ): Promise<RevocationReport> {
-    const r = await wipeRevokedDevice(this.backend, deviceId, report);
-    await this.backend.remove(INDEX_KEY);
-    return r;
   }
 
   /** Explicit sign-out wipe. The kill switch never calls this: it preserves data and pending work. */
