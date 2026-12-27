@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  scimAttrsOf, scimEtag, scimFilterMatches, scimPage, scimProject, scimSort,
+  scimApplyFieldMapping, scimAttrsOf, scimEtag, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort,
 } from '../src/common/scim-resource';
 
 const users = [
@@ -44,6 +44,21 @@ describe('SCIM complete (package 14)', () => {
     expect(attrs).toMatchObject({ title: 'Engineer', department: 'IT', employeeNumber: 'E1' });
     expect(attrs).not.toHaveProperty('password');
     expect(attrs).not.toHaveProperty('evil');
+  });
+  it('custom field mapping stores provider attrs under local names, drops forbidden keys', () => {
+    const attrs = scimApplyFieldMapping(
+      { jobTitle: 'Engineer', deptCode: 'IT', password: 'nope' },
+      { title: 'jobTitle', department: 'deptCode', password: 'password', '__proto__': 'jobTitle' },
+      { title: 'Old' });
+    expect(attrs).toEqual({ title: 'Engineer', department: 'IT' });
+    expect(scimApplyFieldMapping({ a: 1 }, null, { x: 1 })).toEqual({ x: 1 });
+  });
+  it('secret fingerprint is stable, 16 hex chars, never the secret', () => {
+    const fp = scimSecretFingerprint('test-integration-secret-0123456789');
+    expect(fp).toMatch(/^[0-9a-f]{16}$/);
+    expect(fp).toBe(scimSecretFingerprint('test-integration-secret-0123456789'));
+    expect(fp).not.toBe(scimSecretFingerprint('other-secret-0123456789'));
+    expect(scimSecretFingerprint(null)).toBeNull();
   });
   it('etag is stable and changes with updated_at', () => {
     expect(scimEtag('1', '2026-01-01T00:00:00Z')).toBe(scimEtag('1', '2026-01-01T00:00:00Z'));

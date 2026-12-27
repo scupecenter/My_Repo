@@ -1549,13 +1549,23 @@ export const useSetPmiCommunications = () => {
 
 export interface ScimTestResult {
   ok: boolean; code: string; message: string; users: number; checked_at: string;
-  checks: { enabled: boolean; has_secret: boolean; token_valid: boolean; endpoint_ok: boolean };
+  fingerprint: string | null;
+  checks: { enabled: boolean; has_secret: boolean; token_valid: boolean; endpoint_ok: boolean; fingerprint_match: boolean };
 }
 /** SCIM Test/Verify (package 14): proves the sealed token against the real SCIM door. */
 export const useTestScim = () => {
   const qc = useQueryClient();
   return useMutation<ScimTestResult, ApiError, Record<string, never>>({
     mutationFn: () => api.post('/settings/integrations/external/scim/test', { body: {} }),
+    onSettled: () => refresh(qc, 'external-integrations'),
+  });
+};
+
+/** SCIM full delete (package 14): removes the setting, sealed secret and identity links. */
+export const useDeleteScim = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
+    mutationFn: (b) => api.del('/settings/integrations/external/scim', { body: b }),
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
@@ -18,6 +18,13 @@ export class ExternalSettingsController {
   @HttpCode(200)
   testScim() {
     return this.svc.testScim();
+  }
+
+  /** SCIM full delete (package 14): setting, sealed secret and identity links removed, reason audited. */
+  @Delete('scim')
+  @HttpCode(200)
+  deleteScim(@Body() body: unknown) {
+    return this.svc.deleteScimSetting(body);
   }
 
   @Put(':kind')

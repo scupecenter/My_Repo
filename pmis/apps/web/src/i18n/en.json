@@ -18775,6 +18775,8 @@
     "direction_inbound": "Inbound only",
     "direction_outbound": "Outbound only",
     "conflict_policy": "Conflict policy",
+      "scim_field_mapping": "Field mapping (local attribute → provider attribute)",
+      "scim_secret_fingerprint": "Imposed secret fingerprint",
     "conflict_manual": "Manual review",
     "conflict_external_wins": "External wins",
     "conflict_local_wins": "This system wins",

@@ -78,4 +78,37 @@ describe('scim test/verify (9628)', () => {
     expect(off.body.ok).toBe(false);
     expect(off.body.code).toBe('scim_disabled');
   });
+
+  it('fingerprint is imposed: mismatch fails the test; full delete removes setting, secret and identities', async () => {
+    const { api } = await adminApi(app, db);
+    const saved = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: true, config: { issuer: 'test-idp', secret_fingerprint: '0000000000000000' }, secret: SECRET, reason,
+    });
+    expect(saved.status).toBe(200);
+    const mismatch = await api.call('post', '/settings/integrations/external/scim/test', {});
+    expect(mismatch.body.ok).toBe(false);
+    expect(mismatch.body.code).toBe('fingerprint_mismatch');
+    expect(mismatch.body.fingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(JSON.stringify(mismatch.body)).not.toContain(SECRET);
+
+    const fixed = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: true, config: { issuer: 'test-idp', secret_fingerprint: mismatch.body.fingerprint }, reason,
+    });
+    expect(fixed.status).toBe(200);
+    const ok = await api.call('post', '/settings/integrations/external/scim/test', {});
+    expect(ok.body.ok).toBe(true);
+    expect(ok.body.checks.fingerprint_match).toBe(true);
+
+    const deleted = await api.call('delete', '/settings/integrations/external/scim', { reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deleted).toBe(true);
+    const after = await api.call('post', '/settings/integrations/external/scim/test', {});
+    expect(after.body.code).toBe('scim_disabled');
+    expect(after.body.fingerprint).toBeNull();
+    const list = await api.call('get', '/settings/integrations/external');
+    const scim = (list.body.items as { kind: string; enabled: boolean; has_secret: boolean }[])
+      .find((i) => i.kind === 'scim');
+    expect(scim?.enabled).toBe(false);
+    expect(scim?.has_secret).toBe(false);
+  });
 });

@@ -118,9 +118,9 @@ export class FleetService {
     return { items };
   }
 
-  /** GET /registers/procurement/records/{id}/readiness : the derived readiness of the assignment, with the bookings and advances it waits for. */
-  async readiness(auth: AuthContext, id: string): Promise<unknown> {
-    const rec = await this.registers.get(auth, 'procurement', id);
+  /** GET /registers/{field_assignments|procurement}/records/{id}/readiness : the derived readiness of the assignment (999641: its own register; procurement for legacy assignments), with the bookings and advances it waits for. */
+  async readiness(auth: AuthContext, id: string, key: 'field_assignments' | 'procurement'): Promise<unknown> {
+    const rec = await this.registers.get(auth, key, id);
     return this.registers.call<unknown>(auth, Prisma.sql`SELECT fleet_readiness(${rec.entity_id as string}::uuid) AS r`);
   }
 }

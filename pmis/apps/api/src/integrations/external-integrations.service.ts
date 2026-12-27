@@ -16,7 +16,7 @@ import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
-import { scimAttrsOf, scimAttrsOnto, scimEtag, scimFilterMatches, scimPage, scimProject, scimSort } from '../common/scim-resource';
+import { scimApplyFieldMapping, scimAttrsOf, scimAttrsOnto, scimEtag, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort } from '../common/scim-resource';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -200,6 +200,11 @@ const configSchema = z.object({
   // Connector activation framework (99979): deployment choice, template,
   // credential expiry watch, webhook notification URL, Meet import/sync.
   deployment_mode: z.enum(['cloud', 'embedded', 'self_hosted']).optional(),
+  // SCIM (package 14): custom field mapping (localAttr -> provider attr) and the
+  // imposed secret fingerprint the Settings test must match. No secret in config.
+  field_mapping: z.record(z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,80}$/),
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,80}$/)).refine((m) => Object.keys(m).length <= 50).optional(),
+  secret_fingerprint: z.string().trim().regex(/^[0-9a-f]{16}$/).optional(),
   template_key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/).optional(),
   secret_expires_at: z.string().trim().max(40).optional(),
   webhook_notification_url: httpsUrl.optional(),
@@ -1173,12 +1178,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
-  private async requireScim(authHeader: string | undefined, ip: string | null): Promise<void> {
+  private async requireScim(authHeader: string | undefined, ip: string | null):
+    Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     const wait = await this.limiter.hit(`scim:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting('scim', true);
     const ok = this.scimTokenMatches(s, authHeader);
     if (!ok) throw problems.unauthenticated('SCIM is off or the bearer token does not match.');
+    return s;
   }
 
   private scimResource(r: Json): Json {
@@ -1203,24 +1210,55 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async testScim(): Promise<Json> {
     const at = new Date().toISOString();
     const s = await this.setting('scim');
-    const checks = { enabled: s.enabled, has_secret: s.secret !== null, token_valid: false, endpoint_ok: false };
-    if (!s.enabled) return { ok: false, code: 'scim_disabled', message: 'SCIM is off. A System Admin enables it in Settings first.', checks, users: 0, checked_at: at };
-    if (!s.secret) return { ok: false, code: 'secret_missing', message: 'SCIM is on but no bearer token is saved. Save the token in Settings first.', checks, users: 0, checked_at: at };
+    const fingerprint = scimSecretFingerprint(s.secret);
+    const checks = { enabled: s.enabled, has_secret: s.secret !== null, token_valid: false, endpoint_ok: false, fingerprint_match: false };
+    if (!s.enabled) return { ok: false, code: 'scim_disabled', message: 'SCIM is off. A System Admin enables it in Settings first.', checks, fingerprint, users: 0, checked_at: at };
+    if (!s.secret) return { ok: false, code: 'secret_missing', message: 'SCIM is on but no bearer token is saved. Save the token in Settings first.', checks, fingerprint, users: 0, checked_at: at };
+    const expected = typeof s.config.secret_fingerprint === 'string' ? s.config.secret_fingerprint : null;
+    checks.fingerprint_match = expected === null || expected === fingerprint;
+    if (!checks.fingerprint_match) return { ok: false, code: 'fingerprint_mismatch', message: 'The stored token fingerprint does not match the imposed fingerprint in Settings. Save the correct token or update the fingerprint.', checks, fingerprint, users: 0, checked_at: at };
     checks.token_valid = this.scimTokenMatches(s, `Bearer ${s.secret}`);
-    if (!checks.token_valid) return { ok: false, code: 'token_invalid', message: 'The stored bearer token does not pass the SCIM check. Save the token again in Settings.', checks, users: 0, checked_at: at };
+    if (!checks.token_valid) return { ok: false, code: 'token_invalid', message: 'The stored bearer token does not pass the SCIM check. Save the token again in Settings.', checks, fingerprint, users: 0, checked_at: at };
     const r = await this.doorJob(Prisma.sql`SELECT scim_list(NULL::text) AS r`, 'scim_inbound');
     const users = ((r.items as Json[]) ?? []).length;
     checks.endpoint_ok = true;
-    return { ok: true, code: 'ok', message: `SCIM is on, the bearer token is valid, and the SCIM endpoint answered (${users} provisioned users).`, checks, users, checked_at: at };
+    return { ok: true, code: 'ok', message: `SCIM is on, the bearer token is valid (fingerprint ${fingerprint}), and the SCIM endpoint answered (${users} provisioned users).`, checks, fingerprint, users, checked_at: at };
+  }
+
+  /** Full delete (package 14): the SCIM setting row (config + sealed secret),
+   * every identity link and group link are removed in one audited door and the
+   * provisioned accounts are disabled; audit/history stay. Reason required. */
+  async deleteScimSetting(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.door(Prisma.sql`SELECT scim_setting_delete(${b.reason}::text) AS r`);
   }
 
   async scimUpsert(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
-    await this.requireScim(auth, ip);
+    const s = await this.requireScim(auth, ip);
     const b = parse(scimBody, raw);
     const email = (b.emails?.find((e) => e.primary)?.value ?? b.emails?.[0]?.value ?? b.userName).trim().toLowerCase();
+    const externalId = b.externalId ?? b.userName;
+    // Conflict policy (Settings): external_wins (default) applies the push;
+    // local_wins keeps the stored identity unchanged; manual refuses a push
+    // that would change an existing identity with 409 for an admin decision.
+    // Inbound is idempotent by external_id (dedupe): a retried identical push
+    // lands on the same row through the door's unique external_id/user_id FKs.
+    const policy = s.config.conflict_policy === 'manual' || s.config.conflict_policy === 'local_wins'
+      ? s.config.conflict_policy : 'external_wins';
+    if (policy !== 'external_wins') {
+      const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${externalId}::text) AS r`, 'scim_inbound')
+        .catch(() => null);
+      if (cur && (cur.email !== email || cur.display_name !== (b.displayName ?? cur.display_name)
+        || cur.active !== b.active)) {
+        if (policy === 'local_wins') return this.scimResource(cur);
+        throw new ProblemException(409, 'conflict', {
+          detail: 'This SCIM identity differs from the stored one and conflict_policy is manual; an admin decides in Settings.' });
+      }
+    }
     const payload = {
-      external_id: b.externalId ?? b.userName, user_name: b.userName, email,
-      display_name: b.displayName ?? '', active: b.active, attrs: scimAttrsOf(raw as Json),
+      external_id: externalId, user_name: b.userName, email,
+      display_name: b.displayName ?? '', active: b.active,
+      attrs: scimApplyFieldMapping(raw as Json, s.config.field_mapping, scimAttrsOf(raw as Json)),
     };
     const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
     return this.scimResource(r);

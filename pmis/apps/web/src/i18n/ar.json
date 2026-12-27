@@ -18775,6 +18775,8 @@
     "direction_inbound": "وارد فقط",
     "direction_outbound": "صادر فقط",
     "conflict_policy": "سياسة التعارض",
+      "scim_field_mapping": "ربط الحقول (الحقل المحلي ← حقل المزود)",
+      "scim_secret_fingerprint": "بصمة السر المفروضة",
     "conflict_manual": "مراجعة يدوية",
     "conflict_external_wins": "الخارجي يفوز",
     "conflict_local_wins": "هذا النظام يفوز",

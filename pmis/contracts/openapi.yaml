@@ -4080,6 +4080,50 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/scim/test:
+    post:
+      tags: [settings]
+      operationId: testScim
+      summary: Test the SCIM connection (sealed token, imposed fingerprint, real list door)
+      description: |
+        Package 14. System Admin (403 `action_forbidden` otherwise). Writes nothing, never returns the token.
+        Always 200 (except 401/403) with `ok`, `code` (`ok`/`scim_disabled`/`secret_missing`/`fingerprint_mismatch`/`token_invalid`),
+        per-check flags, the secret `fingerprint` (sha256, 16 hex chars), provisioned-user count and `checked_at`.
+      responses:
+        '200':
+          description: The test result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/scim:
+    delete:
+      tags: [settings]
+      operationId: deleteScim
+      summary: Delete the SCIM connection completely (setting, sealed secret, identity links)
+      description: |
+        Package 14. System Admin (403 `action_forbidden` otherwise), `reason` required and audited.
+        Provisioned accounts are disabled; audit/history stay. SCIM returns OFF and unconfigured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/{kind}/sync/links:
     get:
       tags: [settings]
@@ -7540,12 +7584,6 @@ paths:
       security: []
       parameters:
       - {name: filter, in: query, required: false, schema: {type: string}}
-      - {name: startIndex, in: query, required: false, schema: {type: string}}
-      - {name: count, in: query, required: false, schema: {type: string}}
-      - {name: sortBy, in: query, required: false, schema: {type: string}}
-      - {name: sortOrder, in: query, required: false, schema: {type: string, enum: [ascending, descending]}}
-      - {name: attributes, in: query, required: false, schema: {type: string}}
-      - {name: excludedAttributes, in: query, required: false, schema: {type: string}}
       responses:
         '200':
           description: The users.
@@ -7553,36 +7591,6 @@ paths:
             application/json:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
-  /scim/v2/Bulk:
-    post:
-      tags: [integrations]
-      operationId: scimBulk
-      summary: SCIM 2.0 - bulk operations (bearer token, public, package 14)
-      description: |
-        Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
-        Each operation runs through the same user/group doors with a per-operation status;
-        `failOnErrors` and `bulkId:` references are honoured. DELETE removes the identity link.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/scim+json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: The bulk response., content: {application/scim+json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-  /settings/integrations/external/scim/test:
-    post:
-      tags: [settings]
-      operationId: scimTestConnection
-      summary: Test the SCIM configuration and sealed token (package 14)
-      description: |
-        System Admin. Proves enabled, sealed token present and valid, and the real SCIM list
-        door answering; writes nothing and never returns the token.
-      responses:
-        '200': {description: The test result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /scim/v2/Groups:
     get:
       tags: [integrations]

@@ -14,12 +14,15 @@ import { useStructureProposals } from '@/api/structureProposals';
 import { ItemColumns } from './ItemColumns';
 import { StructureChangesTab } from './StructureByTemplate';
 import { RegisterStatePanel } from './RegisterStatePanel';
+import { LinkDerivePanel } from './LinkDerivePanel';
 import { LinkFills } from './LinkFills';
 import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { SiteMasterColumns } from './SiteMasterColumns';
 import { LoadingSkeleton } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -66,7 +69,7 @@ function ColumnsPicker({ value, onChange }: { value: string; onChange: (k: strin
   const defs = useRegisterDefs();
   const lang = i18n.language;
   return (
-    <select className="input w-auto" aria-label={t('regcols.register')} data-testid="regcols-register" value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select className="input w-auto" aria-label={t('regcols.register')} data-testid="regcols-register" value={value} onChange={(e) => onChange(e.target.value)}>
       <optgroup label={t('regcols.group_streams')}>
         {STREAM_MENUS.map((m) => <option key={m} value={STREAM_PREFIX + m}>{t(`studio.columns.menu_${m}`)}</option>)}
       </optgroup>
@@ -76,7 +79,7 @@ function ColumnsPicker({ value, onChange }: { value: string; onChange: (k: strin
       <optgroup label={t('regcols.group_registers')}>
         {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(lang === 'ar' && d.name_ar) || d.name_en}</option>)}
       </optgroup>
-    </select>
+    </Select>
   );
 }
 
@@ -88,6 +91,7 @@ function ItemsPage() {
       <RegisterStatePanel />
       <RegisterRulesPanel />
       <RegisterLinksPanel />
+      <LinkDerivePanel />
       <LinkFills />
       <TaskSourceRules />
       <div className="card space-y-3 p-4">
@@ -108,6 +112,10 @@ function StreamPage({ menu }: { menu: StreamMenu }) {
         <h2 className="font-bold">{t('regcols.title')}</h2>
         <ColumnsPicker value={STREAM_PREFIX + menu} onChange={(k) => setSp({ register: k }, { replace: true })} />
         <StreamColumns menu={menu} />
+      </div>
+      {/* The Master column menus (formerly Workflow > Columns) live in this one register editor. */}
+      <div className="card space-y-3 p-4">
+        <SiteMasterColumns />
       </div>
     </section>
   );
@@ -203,6 +211,7 @@ function RegisterColumnsOf() {
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="regcols-table">
+            <caption className="sr-only">{t('regcols.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
               <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />

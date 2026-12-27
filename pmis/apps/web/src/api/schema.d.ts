@@ -3028,6 +3028,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/scim/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the SCIM connection (sealed token, imposed fingerprint, real list door)
+         * @description Package 14. System Admin (403 `action_forbidden` otherwise). Writes nothing, never returns the token.
+         */
+        post: operations["testScim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/scim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the SCIM connection completely (setting, sealed secret, identity links)
+         * @description Package 14. System Admin (403 `action_forbidden` otherwise), `reason` required and audited.
+         */
+        delete: operations["deleteScim"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/{kind}/sync/links": {
         parameters: {
             query?: never;
@@ -5169,49 +5209,6 @@ export interface paths {
          *     Runs only as the signed job context of the door.
          */
         post: operations["scimCreateUser"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/scim/v2/Bulk": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * SCIM 2.0 - bulk operations (bearer token, public, package 14)
-         * @description Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
-         *     Each operation runs through the same user/group doors with a per-operation status;
-         *     `failOnErrors` and `bulkId:` references are honoured. DELETE removes the identity link.
-         */
-        post: operations["scimBulk"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/external/scim/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Test the SCIM configuration and sealed token (package 14)
-         * @description System Admin. Proves enabled, sealed token present and valid, and the real SCIM list
-         *     door answering; writes nothing and never returns the token.
-         */
-        post: operations["scimTestConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -91864,6 +91861,61 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    testScim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteScim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listExternalSyncLinks: {
         parameters: {
             query?: never;
@@ -95686,12 +95738,6 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: string;
-                startIndex?: string;
-                count?: string;
-                sortBy?: string;
-                sortOrder?: "ascending" | "descending";
-                attributes?: string;
-                excludedAttributes?: string;
             };
             header?: never;
             path?: never;
@@ -95741,59 +95787,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    scimBulk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The bulk response. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    scimTestConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The test result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     scimListGroups: {

@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf } from '../src/common/totp';
 import { Api, makeUser, startApp, superDb, TestUser } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 import { authenticator } from './webauthn-authenticator';
@@ -13,7 +13,7 @@ import { authenticator } from './webauthn-authenticator';
  * of the code; the code path, replay, counter rollback, revoke and the admin recovery all hold; turning the setting off changes nothing for the code path.
  */
 const BASE = 'https://sham.example.test';
-const rp = { rpId: 'sham.example.test', rpName: 'Sham PMIS', origins: [BASE] };
+const rp = { rpId: 'sham.example.test', rpName: 'Sham EPM', origins: [BASE] };
 const REASON = 'Owner decision for the test';
 let app: NestExpressApplication;
 let db: Pg;
@@ -163,7 +163,7 @@ describe('with passkeys on', () => {
     expect((await api.pendingCall('/auth/local/2fa/passkey', { response: good })).status).toBe(200);
     // replay of the same signed response on a fresh sign-in (old challenge is spent)
     api = await startSignIn(e);
-    o = await api.pendingCall('/auth/local/2fa/passkey/options', {});
+    await api.pendingCall('/auth/local/2fa/passkey/options', {});
     expect((await api.pendingCall('/auth/local/2fa/passkey', { response: good })).status).toBe(401);
     // counter not forward
     api = await startSignIn(e);

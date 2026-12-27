@@ -47,3 +47,46 @@ BEGIN
     REVOKE ALL ON FUNCTION public.scim_identity_json(scim_identities) FROM pmis_app;
   END IF;
 END $$;
+
+-- Full delete of the SCIM connection (package 14): one audited door removes the
+-- setting row (config + sealed secret), every identity link and group link, and
+-- disables the provisioned accounts. Audit/history rows stay; nothing resurrects
+-- until an admin re-enters the data and re-activates from Settings.
+CREATE OR REPLACE FUNCTION public.scim_setting_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_identities integer := 0; v_groups integer := 0;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  UPDATE public.users u SET status = 'disabled'::"UserStatus", updated_at = now()
+   WHERE u.id IN (SELECT i.user_id FROM public.scim_identities i);
+  DELETE FROM public.scim_identities;
+  GET DIAGNOSTICS v_identities = ROW_COUNT;
+  IF to_regclass('public.sso_scim_group_links') IS NOT NULL THEN
+    DELETE FROM public.sso_scim_group_links;
+    GET DIAGNOSTICS v_groups = ROW_COUNT;
+  END IF;
+  DELETE FROM public.ext_integration_settings WHERE kind = 'scim';
+  PERFORM public.ext_audit('scim_setting_delete', 'ext_integration_setting', 'scim', NULL,
+    jsonb_build_object('identities_removed', v_identities, 'group_links_removed', v_groups),
+    btrim(p_reason));
+  RETURN jsonb_build_object('kind', 'scim', 'deleted', true,
+    'identities_removed', v_identities, 'group_links_removed', v_groups);
+END $$;
+
+DO $$
+DECLARE t text;
+BEGIN
+  -- FORCE RLS re-asserted (9178): definer doors only, no app-role table access.
+  FOREACH t IN ARRAY ARRAY['ext_integration_settings', 'scim_identities'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+  END LOOP;
+  EXECUTE 'ALTER FUNCTION public.scim_setting_delete(text) OWNER TO pmis_identity_owner';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.scim_setting_delete(text) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.scim_setting_delete(text) TO pmis_identity_owner';
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.ext_integration_settings TO pmis_identity_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.scim_setting_delete(text) TO pmis_app;
+  END IF;
+END $$;

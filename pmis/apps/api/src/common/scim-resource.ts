@@ -152,6 +152,32 @@ export function scimProject(resource: Json, attributes: string | undefined, excl
   return resource;
 }
 
+/** Imposed secret fingerprint: sha256 of the sealed token, first 16 hex chars.
+ * Shown in the Settings test so the admin proves WHICH token is stored; the
+ * token itself is never returned. A configured expected fingerprint that does
+ * not match fails the test (fingerprint_mismatch). */
+export function scimSecretFingerprint(secret: string | null): string | null {
+  if (!secret) return null;
+  return createHash('sha256').update(secret).digest('hex').slice(0, 16);
+}
+
+/** Custom field mapping (Settings config.field_mapping: localAttr -> SCIM attr).
+ * The admin maps a local attribute name onto the attribute the identity
+ * provider sends (e.g. { title: "jobTitle" }); the mapped value is stored
+ * under the local name and returned under it. Unknown/forbidden names and
+ * secret-bearing keys are dropped, never stored. */
+export function scimApplyFieldMapping(body: Json, mapping: unknown, attrs: Json): Json {
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) return attrs;
+  const out: Json = { ...attrs };
+  for (const [local, remote] of Object.entries(mapping as Json)) {
+    if (typeof remote !== 'string') continue;
+    if (!/^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(local) || !/^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(remote)) continue;
+    if (['__proto__', 'constructor', 'prototype', 'password', 'secret', 'token'].includes(local.toLowerCase())) continue;
+    if (body[remote] !== undefined) out[local] = body[remote];
+  }
+  return out;
+}
+
 /** Weak etag over identity + last modification; changes exactly when the resource changes. */
 export function scimEtag(id: unknown, updatedAt: unknown): string {
   const digest = createHash('sha256').update(`${String(id)}|${String(updatedAt ?? '')}`).digest('hex').slice(0, 32);

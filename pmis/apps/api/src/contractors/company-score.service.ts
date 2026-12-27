@@ -73,7 +73,7 @@ export class CompanyScoreService {
        WHERE t.external_party_id IS NOT NULL AND NOT t.is_na AND coalesce(r.pending_confirmation, false) = false
          AND coalesce(t.due_date, t.sla_target_date) IS NOT NULL AND (${party}::uuid IS NULL OR t.external_party_id = ${party}::uuid)`);
     const access = await this.db.tx.$queryRaw<{ site_id: string; d: string }[]>(Prisma.sql`
-      SELECT p.site_id::text AS site_id, min(p.valid_from)::text AS d FROM permit_records p JOIN permit_types pt ON pt.code = p.permit_type
+      SELECT p.site_id::text AS site_id, min(p.valid_from)::text AS d FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'permit_type' AS permit_type, NULLIF(r.data ->> 'applied_date', '')::date AS applied_date, r.data ->> 'status' AS status, NULLIF(r.data ->> 'valid_from', '')::date AS valid_from, NULLIF(r.data ->> 'valid_to', '')::date AS valid_to, coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT t.has_expiry FROM permit_types t WHERE t.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, coalesce(NULLIF(r.data ->> 'stop_work', '')::boolean, false) AS stop_work, NULLIF(r.data ->> 'stop_lifted_date', '')::date AS stop_lifted_date, NULLIF(jsonb_strip_nulls(jsonb_build_object('jsa_tra', r.data -> 'jsa_tra', 'toolbox_talk', r.data -> 'toolbox_talk', 'work_at_height', r.data -> 'work_at_height', 'lifting_plan', r.data -> 'lifting_plan', 'loto', r.data -> 'loto', 'rescue_plan', r.data -> 'rescue_plan')), '{}'::jsonb) AS hse_checks, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'permits_hse' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) p JOIN permit_types pt ON pt.code = p.permit_type
        WHERE pt.kind = 'access' AND lower(coalesce(p.status, '')) = 'approved' AND p.valid_from IS NOT NULL GROUP BY p.site_id`);
     const assigned = await this.db.tx.$queryRaw<{ task_id: string; assigned_at: Date }[]>(Prisma.sql`SELECT task_id::text AS task_id, assigned_at FROM company_score_assign_dates()`);
     const accessBy = new Map(access.map((a) => [a.site_id, a.d]));
@@ -107,11 +107,14 @@ export class CompanyScoreService {
     }
     const avg = (xs: number[] | undefined) => (xs?.length ? Math.round((xs.reduce((p, c) => p + c, 0) / xs.length) * 10) / 10 : null);
     for (const [id, f] of out) { f.avg_days_access_to_start = avg(toStart.get(id)); f.avg_days_assigned_to_access = avg(toAccess.get(id)); }
-    // PO value of the orders (column added by K2b) and the daily penalty rate (setting of the SLA penalty), when they exist
-    const col = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name = 'procurement_records' AND column_name = 'po_value'`);
+    // PO value of the orders (the data key of the procurement register, typed from K2b on) and the daily penalty rate (the SLA penalty setting), when they exist
+    const col = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM register_records WHERE register_key = 'procurement' AND state = 'approved' AND data ? 'po_value'`);
     if (col[0]!.n > 0) {
       const po = await this.db.tx.$queryRaw<{ party_id: string; v: string }[]>(Prisma.sql`
-        SELECT external_party_id::text AS party_id, sum(po_value)::text AS v FROM procurement_records WHERE external_party_id IS NOT NULL AND po_value IS NOT NULL GROUP BY external_party_id`);
+        SELECT external_party_id::text AS party_id, sum((data ->> 'po_value')::numeric)::text AS v
+        FROM (SELECT DISTINCT ON (entity_id) entity_id, external_party_id, data FROM register_records
+              WHERE register_key = 'procurement' AND state = 'approved' ORDER BY entity_id, version_no DESC) pr
+        WHERE external_party_id IS NOT NULL AND data ? 'po_value' GROUP BY external_party_id`);
       for (const r of po) if (out.has(r.party_id)) out.get(r.party_id)!.po_value = Number(r.v);
     }
     const pen = (thresholds as { penalty?: { rate_per_day?: number; currency?: string; overrides?: Record<string, number | { rate_per_day?: number }> } } | null)?.penalty;

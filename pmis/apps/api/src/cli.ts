@@ -1,8 +1,8 @@
 import { stdin } from 'node:process';
 import { PASSWORD_MAX, PASSWORD_MIN, passwordPolicyErrors } from './auth/password.policy';
 import { hashPassword } from './auth/password.service';
-import { generateEnrolCode, hashEnrolCode, normaliseEnrolCode, parseEncKey } from './auth/totp';
-import { readEnvWithFallback } from './config/env-fallback';
+import { generateEnrolCode, hashEnrolCode, normaliseEnrolCode, parseEncKey } from './common/totp';
+import { readEnvWithFallback } from './common/env-fallback';
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
