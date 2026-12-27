@@ -202,6 +202,18 @@ export function buildInitiationAiDraft(
   const hash = cfg.hashIdempotency
     ? `:${[...JSON.stringify(diff)].reduce((h, c) => ((h * 31 + c.charCodeAt(0)) >>> 0), 7).toString(16)}`
     : '';
+  return assembleInitiationAiDraft(input, diff,
+    `${cfg.idempotencyPrefix}:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}${hash}`,
+    `${cfg.auditPrefix}.ai_draft_created`);
+}
+
+/** The one draft shape every initiation slice assembles the same way. */
+export function assembleInitiationAiDraft(
+  input: InitiationDraftInput,
+  diff: InitiationAiDraft['diff'],
+  idempotencyKey: string,
+  auditEvent: string,
+): InitiationAiDraft {
   return {
     status: 'draft',
     official: false,
@@ -221,8 +233,8 @@ export function buildInitiationAiDraft(
     sources: { ...input.sources },
     diff,
     base_version: input.base_version,
-    idempotency_key: `${cfg.idempotencyPrefix}:${input.initiation_card_ref}:${input.target_ref}:v${input.base_version}${hash}`,
-    audit_event: `${cfg.auditPrefix}.ai_draft_created`,
+    idempotency_key: idempotencyKey,
+    audit_event: auditEvent,
     proposed_by: input.proposed_by,
     reviewed_by: null,
     approved_by: null,

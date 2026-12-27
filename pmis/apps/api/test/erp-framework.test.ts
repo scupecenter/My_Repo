@@ -8,11 +8,11 @@ import {
   parseErpOAuthSecret, parseErpOAuthToken,
 } from '../src/erp-sync/erp-sync.framework';
 import { erpEntityConfigsFromConfig } from '../src/erp-sync/erp-sync.entities';
-import { erpAuthFromConfig, erpAuthHeaders, erpIsOAuth } from '../src/erp-sync/erp-sync.providers';
+import { erpAuthFromConfig, erpAuthHeaders, erpIsOAuth } from '../src/common/erp-providers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12318_erp_central_framework', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12318_erp_central_framework.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999503_erp_central_framework', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '999503_erp_central_framework.sql'), 'utf8');
 const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
 const ctl = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.controller.ts'), 'utf8');
 

@@ -115,7 +115,7 @@ describe('ask_ask', () => {
     expect(audit.rows[0]?.actor_id).toBe(q.v.id);
   });
 
-  it('follow-ups keep the conversation; the daily cap refuses 422', async () => {
+  it('follow-ups keep the conversation; the daily cap refuses 429', async () => {
     await askOn({ daily_questions_per_user: 2 });
     const q = await viewerPair();
     const first = await ask(q.vApi, 'first question');
@@ -124,7 +124,7 @@ describe('ask_ask', () => {
     expect(second.status).toBe(200);
     expect(second.body.thread_id).toBe(first.body.thread_id);
     const third = await ask(q.vApi, 'one too many');
-    expect(third.status).toBe(422);
+    expect(third.status).toBe(429); // the one Ask daily-cap refusal, identical on every door
     const threads = (await q.vApi.call('get', '/connect/ask/threads')).body as { id: string; message_count: number }[];
     expect(threads.find((t) => t.id === first.body.thread_id)?.message_count).toBe(4); // 2 questions + 2 engine answers (9939)
     await askOn();

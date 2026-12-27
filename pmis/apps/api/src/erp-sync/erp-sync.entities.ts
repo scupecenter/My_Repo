@@ -3,7 +3,7 @@
  * Settings > External integrations), every path/format/field name is admin-mappable from the
  * screen (custom field mapping, including arbitrary custom fields), and the same mapping reads
  * and writes JSON, CSV, XML, EDIFACT and X12. Pure functions, no I/O, no secret ever carried. */
-import { erpFieldPath, erpProviderFromConfig, type ErpProvider } from "./erp-sync.providers";
+import { erpFieldPath, erpProviderFromConfig, type ErpProvider } from "../common/erp-providers";
 import { erpLocalApplyFromConfig, type ErpLocalApplyConfig } from "./erp-sync.framework";
 
 export const ERP_ENTITIES = [

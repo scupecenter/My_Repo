@@ -1,4 +1,4 @@
-# ERP central framework (#3336, migration 12318)
+# ERP central framework (#3336, migration 999503)
 
 The ERP sync now registers in the central integration engine (connector `erp`,
 link `erp-sync`), enqueues `integration_outbox` rows, resends dead letters

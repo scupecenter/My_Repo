@@ -30,10 +30,16 @@ export async function runDbDoor<T>(
 ): Promise<T> {
   if (ownTransaction && !db.inRequestTx) {
     try {
-      return await db.client.$transaction(async (tx) => {
+      // In deferred mode (@ExternalCall) the statement still carries the
+      // caller's signed context; on a public endpoint there is none and the
+      // door runs context-free exactly as before.
+      const run = async (tx: Tx) => {
         const rows = await tx.$queryRaw<Record<string, T | null>[]>(sql);
         return rows[0]?.[column] ?? fallback;
-      });
+      };
+      return db.inDeferred
+        ? await db.inDeferredTx(run)
+        : await db.client.$transaction(run);
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
@@ -193,6 +199,11 @@ export class DbDoorService extends DoorService {
     return this.db;
   }
 
+  /** The savepoint `AS r` door shape with the caller's savepoint name, answering {} when no row answers. */
+  callSavepoint(savepoint: string, sql: Prisma.Sql): Promise<Record<string, unknown>> {
+    return runDbDoor(this.db, savepoint, sql, {});
+  }
+
   /** The savepoint `AS j` door shape with the caller's savepoint name, answering null when no row answers. */
   callJSavepoint(savepoint: string, sql: Prisma.Sql): Promise<unknown> {
     return runDbDoor(this.db, savepoint, sql, null, false, 'j');
@@ -242,6 +253,116 @@ export class DbDoorService extends DoorService {
   async rawDoorResult<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ result: T }[]>(sql);
     return rows[0]!.result;
+  }
+
+  /**
+   * The `AS r` door in its own transaction after a prepare step: public
+   * callback doors whose signed job context the caller sets in prepare
+   * before the statement runs. Error mapping is the shared door mapping.
+   */
+  async doorRInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        const rows = await tx.$queryRaw<{ r: T }[]>(sql);
+        return rows[0]?.r ?? null;
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+  }
+
+  /**
+   * A void door in its own transaction after a prepare step: the statement
+   * runs through $executeRaw, never $queryRaw, so a void result column is
+   * never deserialized by the driver adapter. Error mapping is the shared
+   * door mapping, exactly like doorRInOwnTransaction.
+   */
+  async doorExecuteInOwnTransaction(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        await tx.$executeRaw(sql);
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+  }
+
+  /**
+   * A proof-checked session creation in its own transaction: prepare sets
+   * the verified context, the proof statement records the sign-in result,
+   * the sign-in pause gate is read, the caller creates the session inside
+   * the same transaction, and the optional audit statement runs last.
+   */
+  async proofCheckedSessionInOwnTransaction<T>(
+    prepare: (tx: Tx) => Promise<void>,
+    proofSql: Prisma.Sql,
+    auditSql: Prisma.Sql | null,
+    create: () => Promise<T>,
+    paused: () => ProblemException,
+  ): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      await tx.$executeRaw(proofSql);
+      return this.db.runIn(tx, async () => {
+        const blocked = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
+        if (blocked[0]?.b === true) throw paused();
+        const session = await create();
+        if (auditSql) await tx.$executeRaw(auditSql);
+        return session;
+      });
+    });
+  }
+
+  /**
+   * Raw rows on the plain client, no request or job context, no error
+   * mapping: background passes and public-intake reads that must not
+   * inherit an ambient request transaction (its context and row
+   * security) read through here instead of adding a raw-query file
+   * outside the door (decision 520 area 4).
+   */
+  async clientRows<T>(sql: Prisma.Sql): Promise<T[]> {
+    return this.db.client.$queryRaw<T[]>(sql);
+  }
+
+  /**
+   * The raw `AS j` shape in its own transaction after a prepare step, no
+   * error mapping (door errors surface as-is): job-context doors whose
+   * callers catch and log the database error themselves, exactly as the
+   * inline own-transaction call did.
+   */
+  async rawDoorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await prepare(tx);
+      const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+      return rows[0]!.j;    });
+  }
+
+  /**
+   * The `AS j` door in its own transaction after a prepare step: public
+   * callback doors whose signed state is the proof, where the caller sets
+   * the job context in prepare before the statement runs.
+   */
+  async doorJInOwnTransaction<T>(prepare: (tx: Tx) => Promise<void>, sql: Prisma.Sql): Promise<T | null> {
+    try {
+      return await this.db.client.$transaction(async (tx) => {
+        await prepare(tx);
+        const rows = await tx.$queryRaw<{ j: T }[]>(sql);
+        return rows[0]?.j ?? null;
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
   }
 
   /**

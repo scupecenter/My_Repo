@@ -6,11 +6,11 @@
  * surface descriptors. The service executes these through the pinned-https
  * door and the central integration engine (integration_links/connectors,
  * integration_outbox, sync_events dead letters, integration_conflicts). */
-import type { ErpProvider } from "./erp-sync.providers";
+import type { ErpProvider } from "../common/erp-providers";
 import type { ErpEntity } from "./erp-sync.entities";
 
 // ------------------------------------------------------------ central frame
-/** The one central registration of this connector (migration 12318 seeds it). */
+/** The one central registration of this connector (migration 999503 seeds it). */
 export const ERP_FRAMEWORK = {
   connector_kind: "erp",
   link_code: "erp-sync",

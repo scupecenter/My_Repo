@@ -1,7 +1,7 @@
-## 2026-12-02 (إضافة): دفعات العقود وتذكيرات الانتهاء (R13 وR14)
-**إضافة**
-- جدول دفعات العقود (كل 6 أو 12 شهراً) وتذكيرات قبل انتهاء التفويضات والأدوار وعضوية المجموعات، مع تاريخ نهاية لعضوية المجموعة عبر `PATCH /groups/{id}/members/{userId}`. كلها مغلقة افتراضياً، وتُحرَّر من الإعدادات > التنبيهات > رادار انتهاء الصلاحية (التشغيل ومدد التنبيه وخيارات أنواع الانتهاء)، وحفظ الشاشة لا يحذفها أبداً.
-**أمان**
-- دالتان جديدتان محروستان: تحديد نهاية عضوية المجموعة، وحفظ مصدري التذكير في الإعدادات، بصلاحيتي تنفيذ موثقتين في الهجرة 4731 (مرآتها في db/sql مطابقة بايتاً): `GRANT EXECUTE ON FUNCTION idm_group_set_member_end(uuid, uuid, date, text) TO pmis_app` و`GRANT EXECUTE ON FUNCTION admin_set_expiry_radar_reminders(jsonb, jsonb, text) TO pmis_app`.
-**مفتوح**
-- لا يوجد.
+## 2026-12-02 (added): Contract batches and expiry reminders (R13 and R14)
+**Added**
+- A contract batch table (every 6 or 12 months) and reminders before delegations, roles and group membership expire, with an end date for group membership through `PATCH /groups/{id}/members/{userId}`. All off by default, edited from Settings > Alerts > Expiry radar (on/off, alert periods and expiry-type options), and saving the screen never deletes them.
+**Security**
+- Two new guarded functions: setting a group membership end, and saving the reminder sources in settings, with two execute permissions documented in migration 4731 (its db/sql mirror is byte-identical): `GRANT EXECUTE ON FUNCTION idm_group_set_member_end(uuid, uuid, date, text) TO pmis_app` and `GRANT EXECUTE ON FUNCTION admin_set_expiry_radar_reminders(jsonb, jsonb, text) TO pmis_app`.
+**Open**
+- None.

@@ -8,7 +8,8 @@ import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { loadPref, savePref } from '@/lib/localPref';
 import { headingIcon, headingName, keysOf, NO_PAGE_GROUPS, resolveLayout, type NavHead, type NavSub } from '@/lib/navLayout';
 import { applySidebarOverlay, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
-import { SITE_MASTER_SUBMENUS } from '@/lib/siteMasterMenus';
+import { SITE_MASTER_SUBMENUS, isSiteHubBuiltin, siteHubName, siteHubSubmenus } from '@/lib/siteMasterMenus';
+import { useUiFeatures } from '@/api/uiFeatures';
 import { NavLayoutEditor } from './NavLayoutEditor';
 import { SidebarRecords } from './SidebarRecords';
 import type { NavItem } from './navItems';
@@ -29,9 +30,10 @@ function siteSelection(pathname: string, search: string): { stream: string; view
   return { stream: p.get('stream') ?? '', view: p.get('view') ?? '', section: p.get('section') ?? '' };
 }
 
-/** The six Site Master sub-menus under "Site Master" (owner decision 2026-11-15, F15; the Master parent is the entry itself). Each opens `/sites?section=`. */
+/** The Site Master sub-menus under "Site Master" (the Master parent is the entry itself), Dismantle seventh and last as project execution work. The saved name rows decide which show and in what order: a deleted row leaves, an admin-added custom row opens the Hub. Each built-in opens `/sites?section=`; in the Site Hub the same keys are the scope filter. */
 function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   const { t, i18n } = useTranslation();
+  const hubNames = useUiFeatures().site_hub?.names;
   const loc = useLocation();
   const sel = siteSelection(loc.pathname, loc.search);
   const item = (testid: string, to: string, on: boolean, text: string) => (
@@ -40,7 +42,7 @@ function SiteSubmenus({ onNavigate }: { onNavigate?: () => void }) {
   );
   return (
     <div className="carbon-nav-submenu ms-6 ps-1" role="group" aria-label={t('siteMaster.menus')} data-testid="nav-site-master-menus">
-      {SITE_MASTER_SUBMENUS.map((m) => item(`nav-site-master-${m.key}`, `/sites?section=${m.key}`, sel.section === m.key, i18n.language === 'ar' ? m.ar : m.en))}
+      {siteHubSubmenus(hubNames).map((m) => item(`nav-site-master-${m.key}`, isSiteHubBuiltin(m.key) ? `/sites?section=${m.key}` : `/sites?layout=hub&scope=${m.key}`, sel.section === m.key, siteHubName(hubNames, m.key, i18n.language === 'ar')))}
     </div>
   );
 }
@@ -174,7 +176,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   // dedupe by path: a screen reachable under two keys (or a stale doubled key in storage) shows once
   const recentItems = recent.filter((k) => k !== activeKey).map(byKey).filter((x): x is NavItem => !!x).filter((x, i, a) => a.findIndex((y) => y.to === x.to) === i);
 
-  /** A screen of a heading. The Site Register entry "Site Master" carries the six Site Master sub-menus (no Dismantle); every other screen, Dismantle included, is a plain row (under Registers & Logs). */
+  /** A screen of a heading. The Site Register entry "Site Master" carries the seven Site Master sub-menus, Dismantle included; Dismantle has no plain row of its own under Registers & Logs. */
   const itemNode = (k: string) => {
     const n = byKey(k);
     if (!n) return null;
@@ -202,9 +204,9 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const renderHeading = (h: NavHead | NavSub, sub: boolean): ReactNode => {
     const visible = keysOf(h).filter((k) => byKey(k));
     if (!visible.length) return null;
-    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the six sub-menus.
+    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the seven sub-menus.
     // A heading with one screen and nothing else is still drawn as that single row (Dashboard has its own first row above and is not in any heading).
-    const siteGroup = !sub && NO_PAGE_GROUPS.includes(h.id);
+    const siteGroup = NO_PAGE_GROUPS.includes(h.id); // 144: category sub-headings are labels too, no page of their own
     const solo = !sub && h.children.length === 1 && h.id === 'home';
     const open = compact || solo || !collapsed.includes(h.id);
     const hasActive = visible.some((k) => k === activeKey) || (visible.includes('sites') && loc.pathname.startsWith('/sites'));

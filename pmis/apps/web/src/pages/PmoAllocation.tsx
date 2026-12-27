@@ -9,6 +9,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 const TONE: Record<string, string> = { requested: 'bg-waitBg text-waitInk', committed: 'bg-openBg text-openInk', released: 'bg-card2 text-mute', cancelled: 'bg-card2 text-mute', over: 'bg-lateBg text-lateInk', tight: 'bg-waitBg text-waitInk', ok: 'bg-openBg text-openInk' };
 
@@ -190,11 +191,11 @@ export function PmoAllocation() {
                 {resolveId === a.id && (
                   <span className="mt-2 flex flex-wrap items-end gap-2" data-testid={`pmoalloc-resolve-form-${a.id}`}>
                     <label className="text-xs font-semibold text-mute">{t('pmo_allocation.resolve_action')}
-                      <select className="input mt-1" data-testid={`pmoalloc-resolve-action-${a.id}`} value={resolveAction} onChange={(e) => setResolveAction(e.target.value as 'move' | 'reduce' | 'reassign')}>
+                      <Select className="input mt-1" data-testid={`pmoalloc-resolve-action-${a.id}`} value={resolveAction} onChange={(e) => setResolveAction(e.target.value as 'move' | 'reduce' | 'reassign')}>
                         <option value="move">{t('pmo_allocation.resolve_move')}</option>
                         <option value="reduce">{t('pmo_allocation.resolve_reduce')}</option>
                         <option value="reassign">{t('pmo_allocation.resolve_reassign')}</option>
-                      </select>
+                      </Select>
                     </label>
                     {resolveAction === 'move' && (<>
                       <label className="text-xs font-semibold text-mute">{t('pmo_allocation.start')}<input type="date" className="input mt-1" data-testid={`pmoalloc-resolve-start-${a.id}`} value={rStart} onChange={(e) => setRStart(e.target.value)} /></label>
@@ -220,14 +221,14 @@ export function PmoAllocation() {
         <p className="text-sm text-mute">{t('pmo_allocation.subtitle')}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <select className="input" aria-label={t('pmo_allocation.region')} data-testid="pmoalloc-region" value={region} onChange={(e) => setRegion(e.target.value)}>
+        <Select className="input" aria-label={t('pmo_allocation.region')} data-testid="pmoalloc-region" value={region} onChange={(e) => setRegion(e.target.value)}>
           <option value="">{t('pmo_allocation.all_regions')}</option>
           {(regions.data ?? []).map((r) => <option key={r.id} value={r.id}>{(lang === 'ar' && r.name_ar) || r.name_en}</option>)}
-        </select>
-        <select className="input" aria-label={t('pmo_allocation.status')} data-testid="pmoalloc-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        </Select>
+        <Select className="input" aria-label={t('pmo_allocation.status')} data-testid="pmoalloc-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('pmo_allocation.all_statuses')}</option>
           {(['requested', 'committed', 'released', 'cancelled'] as const).map((s) => <option key={s} value={s}>{t(`pmo_allocation.status_${s}`)}</option>)}
-        </select>
+        </Select>
         <label className="flex items-center gap-1 text-xs font-semibold text-mute">{t('pmo_allocation.reason')}
           <input className="input" data-testid="pmoalloc-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         </label>
@@ -266,16 +267,16 @@ export function PmoAllocation() {
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.person')}<input className="input mt-1 w-full" data-testid="pmoalloc-req-person" value={fPerson} onChange={(e) => setFPerson(e.target.value)} /></label>
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.person_id')}<input className="input mt-1 w-full" dir="ltr" data-testid="pmoalloc-req-person-id" value={fPersonId} onChange={(e) => setFPersonId(e.target.value)} /></label>
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.skill')}
-            <select className="input mt-1 w-full" data-testid="pmoalloc-req-skill" value={fSkill} onChange={(e) => setFSkill(e.target.value)}>
+            <Select className="input mt-1 w-full" data-testid="pmoalloc-req-skill" value={fSkill} onChange={(e) => setFSkill(e.target.value)}>
               <option value="">{t('pmo_allocation.choose_skill')}</option>
               {skills.map((s) => <option key={s.code} value={s.code}>{(lang === 'ar' && s.name_ar) || s.name_en}</option>)}
-            </select>
+            </Select>
           </label>
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.mode')}
-            <select className="input mt-1 w-full" data-testid="pmoalloc-req-mode" value={fMode} onChange={(e) => setFMode(e.target.value as 'hours' | 'percentages')}>
+            <Select className="input mt-1 w-full" data-testid="pmoalloc-req-mode" value={fMode} onChange={(e) => setFMode(e.target.value as 'hours' | 'percentages')}>
               <option value="hours">{t('pmo_allocation.mode_hours')}</option>
               <option value="percentages">{t('pmo_allocation.mode_percentages')}</option>
-            </select>
+            </Select>
           </label>
           {fMode === 'hours'
             ? <label className="text-xs font-semibold text-mute">{t('pmo_allocation.hours')}<input type="number" min={1} className="input mt-1 w-full" data-testid="pmoalloc-req-hours" value={fHours} onChange={(e) => setFHours(e.target.value)} /></label>
@@ -321,7 +322,7 @@ export function PmoAllocation() {
               <span className="font-semibold">{t('pmo_allocation.qual_waiver_title')}</span>
               <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_from')}<input type="date" className="input mt-1" data-testid="pmoalloc-waiver-from" value={wFrom} onChange={(e) => setWFrom(e.target.value)} /></label>
               <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_until')}<input type="date" className="input mt-1" data-testid="pmoalloc-waiver-until" value={wUntil} onChange={(e) => setWUntil(e.target.value)} /></label>
-              <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_authority')}<select className="input mt-1" data-testid="pmoalloc-waiver-authority" value={wAuthority} onChange={(e) => setWAuthority(e.target.value)}><option value="steering_board">{t('pmo_allocation.qual_authority_steering_board')}</option><option value="executive_sponsor">{t('pmo_allocation.qual_authority_executive_sponsor')}</option></select></label>
+              <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_authority')}<Select className="input mt-1" data-testid="pmoalloc-waiver-authority" value={wAuthority} onChange={(e) => setWAuthority(e.target.value)}><option value="steering_board">{t('pmo_allocation.qual_authority_steering_board')}</option><option value="executive_sponsor">{t('pmo_allocation.qual_authority_executive_sponsor')}</option></Select></label>
               <label className="text-xs font-semibold text-mute">{t('pmo_allocation.qual_waiver_reason')}<input className="input mt-1" data-testid="pmoalloc-waiver-reason" value={wReason} onChange={(e) => setWReason(e.target.value)} /></label>
               <button type="button" className="btn" data-testid="pmoalloc-waiver-approve" onClick={() => void approveWaiver()}>{t('pmo_allocation.qual_waiver_approve')}</button>
             </div>

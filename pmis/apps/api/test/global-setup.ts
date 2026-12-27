@@ -55,8 +55,21 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   assertName(tplName);
   const admin = new Client({ connectionString: adminUrl });
   await admin.connect();
-  await admin.query(`DROP DATABASE IF EXISTS ${tplName} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${tplName}`);
+  // CI snapshot reuse: the fresh-migration gate already replayed every
+  // migration into mig_probe and cloned it to this template; replaying
+  // them again here was a second full migration pass per API job.
+  // TEST_TEMPLATE_PREBUILT=1 reuses that snapshot (seeds below still run,
+  // idempotently). Without the flag, or if the snapshot is absent, the
+  // template is built from scratch exactly as before.
+  let prebuilt = false;
+  if (process.env.TEST_TEMPLATE_PREBUILT === '1') {
+    const found = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [tplName]);
+    prebuilt = (found.rowCount ?? 0) > 0;
+  }
+  if (!prebuilt) {
+    await admin.query(`DROP DATABASE IF EXISTS ${tplName} WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE ${tplName}`);
+  }
   const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
   if (role.rowCount === 0) {
     await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
@@ -72,6 +85,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   const db = new Client({ connectionString: urlFor(adminUrl, tplName) });
   await db.connect();
   try {
+    if (!prebuilt) {
     const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
     const dirs = readdirSync(migrationsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d/.test(d.name))
@@ -85,6 +99,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    }
     // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions, 0948 gives them the generic
     // names Region 1 to Region 7 (codes unchanged) and 5060 trims a fresh install to one placeholder; the suites use regions 1 to 7
     // under the generic names, so this insert sets all seven exactly as 0013 + 0948 leave them.
@@ -468,6 +483,13 @@ process.env.TEST_DATABASE_URL_CSETUP = csetupDb.appUrl;
   // and the rl_reset door other suites call on the shared database is an unfiltered DELETE, so a parallel suite
   // wipes this suite's windows mid-assertion and the exact limit never answers 429 (the confirm red of
   // 2026-12-16, the same lesson as the rate-limiter database above). It shares no database.
+  // The SSO database (migrations 9632-9634): the suites enable OIDC/SAML/SCIM and Enforce SSO on the
+  // one shared security.m365_sso row; on the shared database that window refuses invitations and
+  // local sign-ins in parallel suites and leaves SSO on for the next suite. It shares no database.
+  const sso = `${dbName}_sso`;
+  const ssoDb = await buildDatabase(adminUrl, sso, appPassword);
+  process.env.TEST_DATABASE_URL_SSO = ssoDb.appUrl;
+  process.env.TEST_SUPER_URL_SSO = ssoDb.superUrl;
   const pwreset = `${dbName}_pwreset`;
   const pwresetDb = await buildDatabase(adminUrl, pwreset, appPassword);
 process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
@@ -546,12 +568,14 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
-    await a.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`);
+    // Keep a CI prebuilt snapshot for the next suite invocation in the job.
+    if (process.env.TEST_TEMPLATE_PREBUILT !== '1') await a.query(`DROP DATABASE IF EXISTS ${templateName} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${csetup} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${pwreset} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${sso} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
     for (const name of connectDbs) await a.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     await a.end();

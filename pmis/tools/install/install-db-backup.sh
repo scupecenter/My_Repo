@@ -107,8 +107,21 @@ fi
 
 echo "==> Packages"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq pgbackrest restic python3 >/dev/null
+# ARCH46-42: with OFFLINE_BUNDLE set (exported by install-ubuntu.sh) packages come from the
+# verified bundle only (--no-download, named package proven present); no network fallback.
+apt_install_offline() {
+  if [[ -n ${OFFLINE_BUNDLE:-} ]]; then
+    apt-get install -y -qq --no-download "$OFFLINE_BUNDLE"/apt/*.deb >/dev/null || { echo "Installing the bundled packages failed (a dependency is missing from $OFFLINE_BUNDLE/apt). Nothing was downloaded." >&2; exit 1; }
+    local pkg
+    for pkg in "$@"; do
+      dpkg -s "$pkg" >/dev/null 2>&1 || { echo "The offline bundle does not provide the package $pkg. Rebuild the bundle including it, or run the online install." >&2; exit 1; }
+    done
+  else
+    apt-get update -qq
+    apt-get install -y -qq "$@" >/dev/null
+  fi
+}
+apt_install_offline pgbackrest restic python3
 command -v pgbackrest >/dev/null || { echo "pgbackrest did not install" >&2; exit 1; }
 
 echo "==> Directories and keys (created once, never printed)"

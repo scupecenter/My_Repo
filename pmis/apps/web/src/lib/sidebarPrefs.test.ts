@@ -45,6 +45,13 @@ describe('applySidebarOverlay', () => {
     expect(l.headings[1]!.children).toEqual(['dashboard']);
   });
 
+  it('an order saved before the steering committee entry existed keeps it immediately above PMO', () => {
+    const home: Layout = { headings: [{ id: 'home', name_en: 'Home', name_ar: 'الرئيسية', icon: null, children: ['dashboard', 'steering_committee', 'pmo'] }] };
+    expect(applySidebarOverlay(home, { order: ['pmo', 'dashboard'] }).headings[0]!.children).toEqual(['steering_committee', 'pmo', 'dashboard']);
+    // an explicit order naming the committee is respected as saved
+    expect(applySidebarOverlay(home, { order: ['pmo', 'steering_committee'] }).headings[0]!.children).toEqual(['pmo', 'steering_committee', 'dashboard']);
+  });
+
   it('ignores keys the menu does not have', () => {
     expect(applySidebarOverlay(layout(), { order: ['nope'], hidden: ['nope'] })).toEqual(layout());
   });

@@ -1,11 +1,22 @@
 import { resetVoiceMock } from '@/mocks/handlers.voice';
 import '@testing-library/jest-dom/vitest';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
 import { resetAttendanceMock } from '@/mocks/handlers.attendance';
+import { resetDailyPlanMock } from '@/mocks/handlers.dailyPlan';
+import i18n from '@/i18n';
+import ar from '@/i18n/ar.json';
+import en from '@/i18n/en.json';
+import { withArabicPlurals } from '@/i18n/arPlurals';
+
+// Production loads each language catalogue as a lazy chunk (SKILLS-FIX-20261218-18); tests switch
+// language synchronously (renderApp locale: 'ar'), so both bundles are registered here, before any
+// test file runs. Test-only code: setup.ts is never in the production bundle.
+i18n.addResourceBundle('en', 'translation', en, true, true);
+i18n.addResourceBundle('ar', 'translation', withArabicPlurals(ar), true, true);
 
 // A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
 // default starves its first findBy/waitFor, so the dashboard-settings tests fail with "element not found" while the server
@@ -52,5 +63,21 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); localStorage.clear(); sessionStorage.clear(); });
+// The settings change preview is a per-device personal switch, on by default in production: every settings
+// save would wait for its confirm dialog, so screen tests would each have to confirm a preview they do not
+// test. Default it off here; settingsChangePreview.test.tsx turns it on and covers both states.
+beforeEach(() => { localStorage.setItem('sham.settingsPreview', 'off'); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); resetVoiceMock(); resetDailyPlanMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());
+
+// Radix primitives (Select/Tabs/Dropdown/Switch, DS-4) call browser APIs jsdom does
+// not implement: scrollIntoView for the highlighted option, pointer capture for
+// menu/select presses, ResizeObserver for popper sizing. The tests assert roles,
+// keyboard behaviour and values, never scroll or capture, so no-op stubs are exact.
+Element.prototype.scrollIntoView = () => undefined;
+if (!Element.prototype.hasPointerCapture) Element.prototype.hasPointerCapture = () => false;
+if (!Element.prototype.setPointerCapture) Element.prototype.setPointerCapture = () => undefined;
+if (!Element.prototype.releasePointerCapture) Element.prototype.releasePointerCapture = () => undefined;
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+}

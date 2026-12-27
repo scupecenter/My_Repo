@@ -941,4 +941,45 @@ export class SitesService {
     const inputs = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), undefined, { healthOnly: true });
     return { placed, inputs };
   }
+
+  /**
+   * Site health score detail and weights (contract 0.15.0884, migration 0884): the four factors of one site and the editable
+   * weights setting, read and written through the guarded database doors. Owned here with the sites queries so the dashboard
+   * service adds no new raw SQL file. The list colour stays the thresholds store (0.15.9999); this score is a second reading.
+   */
+  private async siteHealthOne<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]?.r as T;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  async siteHealthDetail(siteId: string, regions: number[] | null) {
+    return this.siteHealthOne<unknown>(Prisma.sql`SELECT site_health_detail(${siteId}::uuid, ${regions}::int[]) AS r`);
+  }
+
+  private async siteHealthWeightsDto(j: Record<string, unknown>) {
+    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
+    if (j.updated_by) {
+      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by as string}::uuid`;
+      updated_by = { id: j.updated_by as string, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
+    }
+    return { version: j.version as number, tasks: j.tasks as number, docs: j.docs as number, snags: j.snags as number, delay: j.delay as number, updated_at: (j.updated_at as string | null) ?? null, updated_by };
+  }
+
+  async siteHealthWeights() {
+    return this.siteHealthWeightsDto(await this.siteHealthOne<Record<string, unknown>>(Prisma.sql`SELECT site_health_weights_json() AS r`));
+  }
+
+  async saveSiteHealthWeights(b: { tasks: number; docs: number; snags: number; delay: number; reason: string }, version: number | null) {
+    return this.siteHealthWeightsDto(
+      await this.siteHealthOne<Record<string, unknown>>(
+        Prisma.sql`SELECT admin_save_site_health_weights(${b.tasks}::int, ${b.docs}::int, ${b.snags}::int, ${b.delay}::int, ${b.reason}::text, ${version}::int) AS r`,
+      ),
+    );
+  }
 }

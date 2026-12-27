@@ -1,17 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeader, erpAuthHeaders, erpCompanyMismatch, erpConflictPolicy, erpDirection, erpEffectiveMapping, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpProviderFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/erp-sync/erp-sync.providers';
+import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeader, erpAuthHeaders, erpCompanyMismatch, erpConflictPolicy, erpDirection, erpEffectiveMapping, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpProviderFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/common/erp-providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12316_erp_item_mirror', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12316_erp_item_mirror.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999501_erp_item_mirror', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '999501_erp_item_mirror.sql'), 'utf8');
 
 describe('erp sync', () => {
   it('the migration and its mirror are identical', () => {
     expect(mig).toBe(mirror);
+  });
+
+  it('the outbound door keeps the 96311 ext_sync_tick guard (999501 sorts after 96311 and must not wipe it)', () => {
+    expect(mig).toContain("public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick'");
+  });
+
+  it('the mark door keeps the 96311 ext_sync_tick guard over the 9633 restatement (9633 sorts after 96311 and wipes it; 999501 sorts after 9633)', () => {
+    const mark = mig.slice(mig.indexOf('CREATE OR REPLACE FUNCTION public.sync_event_mark'));
+    expect(mark).toContain("public.app_ctx_get('job_name') IS DISTINCT FROM 'ext_sync_tick'");
+    expect(mark).toContain("PERFORM public.calc_require_admin('admin.settings', true);");
+    expect(mark).toContain('PERFORM public.ext_require_enabled(ev.system);');
   });
 
   it('direct activation only: no catalogue replacement, no environment connection, job seeded on', () => {
@@ -175,7 +186,7 @@ describe('erp sync', () => {
     }
     expect(ext).toContain('Basic auth needs the secret as user:password.');
     expect(ext).toContain('erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)');
-    expect(ext).toContain('requestPinnedHttps(resolved.target');
+    expect(ext).toContain('requestPinnedHttpsBody(resolved.target');
   });
 
   it('the connection test proves the mapping with a sample, before and after enabling', () => {
@@ -198,6 +209,7 @@ describe('erp sync', () => {
 
   it('a manual run needs a reason', () => {
     expect(erpRunSchema.safeParse({ reason: 'Sync now', confirm: true }).success).toBe(true);
+    expect(erpRunSchema.safeParse({ reason: 'Sync now' }).success).toBe(false);
     expect(erpRunSchema.safeParse({}).success).toBe(false);
     expect(erpRunSchema.safeParse({ reason: 'x', extra: 1 }).success).toBe(false);
   });
@@ -205,17 +217,17 @@ describe('erp sync', () => {
   it('each named ERP provider independently: 9616 pack map, company identity, preview', () => {
     const cases = [
       { provider: 'sap', pack: 'sap_s4hana', companyField: 'CompanyCode',
-        payload: { value: [{ Product: 'SAP-1', ProductDescription: 'Valve', BaseUnit: 'EA', CompanyCode: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
-        foreign: { value: [{ Product: 'SAP-2', ProductDescription: 'Other', BaseUnit: 'EA', CompanyCode: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+        payload: { value: [{ Product: 'SAP-1', ProductDescription: 'Valve', BaseUnit: 'EA', CompanyCode: 'HQ', LastChangeDateTime: '2026-12-05T10:00:00Z' }] },
+        foreign: { value: [{ Product: 'SAP-2', ProductDescription: 'Other', BaseUnit: 'EA', CompanyCode: 'OTHER', LastChangeDateTime: '2026-12-05T10:00:00Z' }] } },
       { provider: 'oracle', pack: 'oracle_fusion', companyField: 'BusinessUnitId',
-        payload: { items: [{ ItemNumber: 'ORA-1', ItemDescription: 'Pump', PrimaryUOMValue: 'EA', BusinessUnitId: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
-        foreign: { items: [{ ItemNumber: 'ORA-2', ItemDescription: 'Other', PrimaryUOMValue: 'EA', BusinessUnitId: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+        payload: { items: [{ ItemNumber: 'ORA-1', ItemDescription: 'Pump', PrimaryUOMValue: 'EA', BusinessUnitId: 'HQ', LastUpdateDate: '2026-12-05T10:00:00Z' }] },
+        foreign: { items: [{ ItemNumber: 'ORA-2', ItemDescription: 'Other', PrimaryUOMValue: 'EA', BusinessUnitId: 'OTHER', LastUpdateDate: '2026-12-05T10:00:00Z' }] } },
       { provider: 'dynamics', pack: 'dynamics365_fno', companyField: 'dataAreaId',
-        payload: { value: [{ ItemNumber: 'DYN-1', ProductName: 'Cable', UnitSymbol: 'm', dataAreaId: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
-        foreign: { value: [{ ItemNumber: 'DYN-2', ProductName: 'Other', UnitSymbol: 'm', dataAreaId: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+        payload: { value: [{ ItemNumber: 'DYN-1', ProductName: 'Cable', UnitSymbol: 'm', dataAreaId: 'HQ', ModifiedDateTime: '2026-12-05T10:00:00Z' }] },
+        foreign: { value: [{ ItemNumber: 'DYN-2', ProductName: 'Other', UnitSymbol: 'm', dataAreaId: 'OTHER', ModifiedDateTime: '2026-12-05T10:00:00Z' }] } },
       { provider: 'odoo', pack: 'odoo', companyField: 'company_id',
-        payload: { result: [{ default_code: 'ODO-1', name: 'Antenna', company_id: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
-        foreign: { result: [{ default_code: 'ODO-2', name: 'Other', company_id: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
+        payload: { result: [{ default_code: 'ODO-1', name: 'Antenna', company_id: 'HQ', write_date: '2026-12-05T10:00:00Z' }] },
+        foreign: { result: [{ default_code: 'ODO-2', name: 'Other', company_id: 'OTHER', write_date: '2026-12-05T10:00:00Z' }] } },
       { provider: 'generic', pack: 'generic_rest_json', companyField: 'company_code',
         payload: { items: [{ item_code: 'GEN-1', name: 'Bracket', unit: 'pc', company_code: 'HQ', updated_at: '2026-12-05T10:00:00Z' }] },
         foreign: { items: [{ item_code: 'GEN-2', name: 'Other', unit: 'pc', company_code: 'OTHER', updated_at: '2026-12-05T10:00:00Z' }] } },
@@ -252,5 +264,36 @@ describe('erp sync', () => {
     const openapi = readFileSync(join(root, 'contracts', 'openapi.yaml'), 'utf8');
     expect(openapi).toContain('required: [reason, confirm]');
     expect(openapi).toContain('confirm: {type: boolean, enum: [true]}');
+  });
+});
+
+describe('erp sync circuit breaker and dead-letter', () => {
+  const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+
+  it('the run is gated and recorded through the one breaker engine (99994), no parallel engine', () => {
+    expect(svc).toContain('integration_circuit_allow');
+    expect(svc).toContain('integration_circuit_record');
+    expect(svc).toContain('erp-sync:${cfg.provider}');
+    expect(svc).toContain("value -> 'circuit'");
+    expect(svc).not.toContain('CREATE TABLE');
+  });
+
+  it('an open circuit fails fast and a failed fetch/push parks a visible dead letter for full-state replay', () => {
+    expect(svc).toContain('ERP circuit open; retry after');
+    expect(svc).toContain('kind: "erp_sync_deferred"');
+    expect(svc).toContain('kind: "erp_sync_fetch"');
+    expect(svc).toContain('kind: "erp_sync_push"');
+    expect(svc).toContain('next successful sync re-pushes the full mirror');
+  });
+});
+
+describe('circuit doors admit the ERP jobs (999991 delta over 99994)', () => {
+  it('migration and mirror are byte-identical and admit the signed erp_sync/external_monitor jobs', () => {
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999991_erp_circuit_job_allowlist', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root, 'db', 'sql', '999991_erp_circuit_job_allowlist.sql'), 'utf8');
+    expect(mig).toBe(mirror);
+    expect(mig).toContain("'erp_sync', 'external_monitor'");
+    expect(mig).toContain('integration_circuit_allow');
+    expect(mig).toContain('integration_circuit_record');
   });
 });

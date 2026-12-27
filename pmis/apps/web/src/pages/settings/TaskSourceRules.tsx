@@ -4,9 +4,10 @@ import { useSaveTaskSourceRules, useTaskSourceRules, type TaskSourceRule } from 
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldErrorId } from '@/lib/fields';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { Switch } from '@/components/ui';
+import { Switch, Select } from '@/components/ui';
+import { StandardTable, type StdCol } from '@/components/StandardTable';
 
 /**
  * Settings > Registers > Task source rules (automation item 4, migration 0770). A rule says: a record of this register that matches the condition (for example Order Status
@@ -34,6 +35,16 @@ export function TaskSourceRules() {
   const set = (x: TaskSourceRule, p: Partial<TaskSourceRule>) => setRows(list.map((y) => (key(y) === key(x) ? { ...y, ...p } : y)));
   const body = (reason: string) => ({ version: q.data.version, body: { reason, rows: list } });
   const condText = (x: TaskSourceRule) => [...Object.entries(x.data_eq).map(([f, v]) => `${fieldName(x.register_key, f)} = ${v}`), ...Object.entries(x.data_in).map(([f, v]) => `${fieldName(x.register_key, f)}: ${v.join(', ')}`)].join('; ') || t('taskSrc.always');
+  const cols: StdCol<TaskSourceRule>[] = [
+    { id: 'register', label: t('taskSrc.register'), w: 180, pinned: true, text: (x) => regName(x.register_key), cell: (x) => regName(x.register_key) },
+    { id: 'task', label: t('taskSrc.task'), w: 240, text: (x) => taskName(x.task_code), cell: (x) => taskName(x.task_code) },
+    { id: 'when', label: t('taskSrc.when'), w: 240, multi: true, text: condText, cell: (x) => <span className="text-mute">{condText(x)}</span> },
+    { id: 'date', label: t('taskSrc.date_field'), w: 200, edit: true, text: (x) => fieldName(x.register_key, x.date_field), cell: (x) => (
+      <Select className="input" disabled={!can} aria-label={t('taskSrc.date_field')} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
+        {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
+      </Select>) },
+    { id: 'active', label: t('taskSrc.active'), w: 90, edit: true, text: (x) => (x.is_active ? t('wh.yes') : t('wh.no')), cell: (x) => <Switch aria-label={t('taskSrc.active')} disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /> },
+  ];
   const dates = fieldsOf(n.register_key).filter((f) => f.field_type === 'date');
   const condFields = fieldsOf(n.register_key).filter((f) => f.field_type === 'list' || f.field_type === 'yes_no' || f.field_type === 'text');
   const condOpts = condFields.find((f) => f.code === n.cond_field)?.options ?? null;
@@ -43,48 +54,29 @@ export function TaskSourceRules() {
     <section className="card space-y-3 p-4" data-testid="page-task-source-rules">
       <h2 className="font-bold">{t('taskSrc.title')}</h2>
       <p className="text-sm text-mute">{t('taskSrc.note')}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><th className="text-start">{t('taskSrc.register')}</th><th className="text-start">{t('taskSrc.task')}</th><th className="text-start">{t('taskSrc.when')}</th><th className="text-start">{t('taskSrc.date_field')}</th><th className="text-start">{t('taskSrc.active')}</th></tr></thead>
-          <tbody>
-            {list.map((x) => (
-              <tr key={key(x)} data-testid={`tsr-row-${key(x)}`} className={x.is_active ? '' : 'opacity-60'}>
-                <td>{regName(x.register_key)}</td>
-                <td>{taskName(x.task_code)}</td>
-                <td className="text-mute">{condText(x)}</td>
-                <td>
-                  <select className="input" disabled={!can} data-testid={`tsr-date-${key(x)}`} value={x.date_field} onChange={(e) => set(x, { date_field: e.target.value })}>
-                    {fieldsOf(x.register_key).filter((f) => f.field_type === 'date' || f.code === x.date_field).map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-                  </select>
-                </td>
-                <td><Switch aria-label={t('taskSrc.active')} disabled={!can} data-testid={`tsr-active-${key(x)}`} checked={x.is_active} onChange={(e) => set(x, { is_active: e.target.checked })} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StandardTable<TaskSourceRule> screen="task-source-rules" testid="tsr-table" cols={cols} rows={list} rowId={key} rowTestId={(x) => `tsr-row-${key(x)}`} rowAttrs={(x) => ({ 'data-active': String(x.is_active) })} noun="items" exportName="task-source-rules" />
       {can && (
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t('taskSrc.add_title')}>
           <label className="text-sm font-semibold">{t('taskSrc.register')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-register" value={n.register_key} onChange={(e) => setN({ ...n, register_key: e.target.value, date_field: '', cond_field: '', cond_values: '' })}>
+            <Select className="input mt-1 font-normal" data-testid="tsr-new-register" value={n.register_key} onChange={(e) => setN({ ...n, register_key: e.target.value, date_field: '', cond_field: '', cond_values: '' })}>
               <option value="">{t('taskSrc.pick')}</option>
               {q.data.registers.map((r) => <option key={r.register_key} value={r.register_key}>{(ar && r.name_ar) || r.name_en}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('taskSrc.task')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-task" value={n.task_code} onChange={(e) => setN({ ...n, task_code: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="tsr-new-task" value={n.task_code} onChange={(e) => setN({ ...n, task_code: e.target.value })}>
               <option value="">{t('taskSrc.pick')}</option>
               {q.data.tasks.map((x) => <option key={x.code} value={x.code}>{x.code} {(ar && x.name_ar) || x.name_en}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('taskSrc.date_field')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-date" value={n.date_field} onChange={(e) => setN({ ...n, date_field: e.target.value })}>
+            <Select className="input mt-1 font-normal" data-testid="tsr-new-date" value={n.date_field} onChange={(e) => setN({ ...n, date_field: e.target.value })}>
               <option value="">{t('taskSrc.pick')}</option>
               {dates.map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-            </select></label>
+            </Select></label>
           <label className="text-sm font-semibold">{t('taskSrc.cond_field')}
-            <select className="input mt-1 font-normal" data-testid="tsr-new-cond" value={n.cond_field} onChange={(e) => setN({ ...n, cond_field: e.target.value, cond_values: '' })}>
+            <Select className="input mt-1 font-normal" data-testid="tsr-new-cond" value={n.cond_field} onChange={(e) => setN({ ...n, cond_field: e.target.value, cond_values: '' })}>
               <option value="">{t('taskSrc.no_condition')}</option>
               {condFields.map((f) => <option key={f.code} value={f.code}>{(ar && f.label_ar) || f.label_en}</option>)}
-            </select></label>
+            </Select></label>
           {n.cond_field && (condOpts ? (
             <fieldset className="flex flex-wrap gap-2 text-sm" data-testid="tsr-new-values">
               {condOpts.map((o) => (
@@ -102,7 +94,7 @@ export function TaskSourceRules() {
             }}>{t('taskSrc.add')}</button>
         </div>
       )}
-      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
+      {Object.entries(errs).map(([p, c]) => <p key={p} role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{p}: {t(`fieldError.${c}`, { defaultValue: c })}</p>)}
       <p className="mono text-xs text-mute" data-testid="tsr-version">{t('scopeMatch.version', { version: q.data.version })}</p>
       <button className="btn btn-accent" data-testid="tsr-save" data-sui-save="" disabled={!can || !rows} onClick={() => setOpen(true)}>{t('common.save')}</button>
       <UnsavedGuard scope="settings" dirty={!!rows} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate(body(reason), { onSuccess: () => res(true), onError: () => res(false) }))} />

@@ -5,8 +5,10 @@ import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
-import { classifyErpPreview, ERP_MAX_ATTEMPTS, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpIdempotencyKey, erpItemsUrl, erpPushPayload, erpPushUrl, erpRetryDelayMs, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { classifyErpPreview, ERP_MAX_ATTEMPTS, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpIdempotencyKey, erpItemsUrl, erpPushPayload, erpPushUrl, erpRetryDelayMs, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "../common/erp-providers";
+import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
+import { fetchNativeErpItems, probeNativeErp, pushNativeErpItems } from "../integrations/erp-native-client";
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { classifyErpEntityPreview, erpEntityCompanyMismatch, erpEntityUrl, parseErpEdi, serializeErpEdi,
   type ErpEntityConfig, type ErpEntityRecord } from "./erp-sync.entities";
@@ -21,6 +23,8 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 export interface ErpRunResult {
   provider: string;
+  protocol: string;
+  push_errors: string[];
   direction: ErpDirection;
   fetched: number;
   stored: number;
@@ -49,7 +53,7 @@ interface ErpApplyResult {
  * a System Admin enters the base URL and secret in Settings > External integrations (kind `erp`,
  * secret sealed, never returned), tests the connection and enables it; the interval, the
  * per-run cap, the direction, the conflict policy and the push path ride in the same config and
- * are applied by every run: inbound reads the item master into erp_items (migration 12316),
+ * are applied by every run: inbound reads the item master into erp_items (migration 999501),
  * outbound pushes the mirror state to the saved push path, two_way does both in that order, and
  * the conflict policy decides what a differing row does (external wins overwrites, local wins
  * keeps the mirror row, manual parks the difference and counts it for the admin to resolve by
@@ -60,7 +64,14 @@ interface ErpApplyResult {
  * follows activation. No environment variable and no restart. The doors need
  * admin.settings; the job_runs row `erp_sync` is the run record. The connection is pinned to the
  * validated public addresses (resolveWebhookUrl + requestPinnedHttpsBody), https only, redirects
- * never followed; a failure leaves the old mirror in place.
+ * never followed; a failure leaves the old mirror in place. SAP/Oracle speak their native
+ * protocols through the native adapters (999501); every other provider uses the generic
+ * paginated read/push and its native request shaping (erp-sync.framework.ts). The run is
+ * circuit-gated through the one breaker engine (99994, key erp-sync:<provider>, settings
+ * integrations.global.circuit): an open circuit fails fast without touching the ERP, every
+ * outcome is recorded (audited/alerted transitions), and a failed fetch or push is parked
+ * as a visible dead letter in the job_runs detail and the delivery log — nothing is lost,
+ * because the mirror persists and the next successful run replays the full state.
  */
 @Injectable()
 export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -216,7 +227,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (claimed.entity === "items") {
       const applied = await this.door.jobDoorJ<ErpApplyResult>("erp_sync",
         Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`);
-      sent = await this.pushItems(cfg, applied.items, claimed.dedup_key);
+      sent = (await this.pushItems(cfg, applied.items, claimed.dedup_key)).ok;
     } else {
       const c = cfg.entityConfigs.find((x) => x.entity === claimed.entity);
       if (c) {
@@ -264,7 +275,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection();
-    const mirror = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_sync_info_json() AS j`);
+    const mirror = await this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT erp_sync_info_json() AS j`);
     const entity_mirror = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_entities_info_json() AS j`).catch(() => ({ entities: [] }));
     return {
       enabled: cfg.enabled,
@@ -285,6 +296,26 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       company_field: ERP_PROVIDER_PRESETS[cfg.provider].companyField,
       connected: Boolean(cfg.baseUrl && (cfg.secret || cfg.authType === "none")),
       base_url: cfg.baseUrl,
+      protocol: cfg.native.protocol,
+      sync_mode: cfg.native.syncMode,
+      native: {
+        sap_client: cfg.native.sapClient, sap_language: cfg.native.sapLanguage,
+        sap_odata_version: cfg.native.sapOdataVersion, sap_service_path: cfg.native.sapServicePath,
+        sap_entity_set: cfg.native.sapEntitySet, oracle_api_version: cfg.native.oracleApiVersion,
+        oracle_organization_code: cfg.native.oracleOrganizationCode, oracle_resource: cfg.native.oracleResource,
+      },
+      health: erpHealth({
+        enabled: cfg.enabled,
+        configured: Boolean(cfg.baseUrl && cfg.companyCode && (cfg.secret || cfg.authType === "none")),
+        lastRunOutcome: typeof mirror.last_run_outcome === "string" ? mirror.last_run_outcome : null,
+        lastRunAt: typeof mirror.last_run_at === "string" ? mirror.last_run_at : null,
+        lastSuccessAt: typeof mirror.last_success_at === "string" ? mirror.last_success_at : null,
+        lastError: typeof mirror.last_error === "string" ? mirror.last_error : null,
+        consecutiveFailures: typeof mirror.consecutive_failures === "number" ? mirror.consecutive_failures : 0,
+      }),
+      last_sync_at: typeof mirror.last_run_at === "string" ? mirror.last_run_at : null,
+      last_success_at: typeof mirror.last_success_at === "string" ? mirror.last_success_at : null,
+      last_error: typeof mirror.last_error === "string" ? mirror.last_error : null,
       entities: cfg.entityConfigs,
       framework: { ...ERP_FRAMEWORK, protocol: ERP_NATIVE_PROTOCOLS[cfg.provider].protocol },
       oauth: cfg.oauth ? { grant: cfg.oauth.grant, token_url: cfg.oauth.tokenUrl, scope: cfg.oauth.scope } : null,
@@ -325,7 +356,20 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async testConnection() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection().catch(() => null);
-    const fetched = await this.fetchRaw(false);
+    // Native adapters prove the credential through the provider protocol itself
+    // (SAP OData $metadata, Oracle Fusion items page): a wrong secret answers
+    // 401/403 and the test fails, even before any item read. OAuth2 presents
+    // the exchanged access token, never the sealed client credential.
+    const presented = cfg ? await this.presentedSecret(cfg) : null;
+    const probe = cfg && isNativeErpProvider(cfg.provider)
+      ? cfg.baseUrl && presented && cfg.authType !== "none"
+        ? await probeNativeErp(cfg.native, cfg.baseUrl,
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented))
+        : { ok: false, status: "not_configured", http_status: null,
+            detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
+            protocol: cfg.native.protocol }
+      : null;
+    const fetched = probe && !probe.ok ? null : await this.fetchRaw(false);
     const items = fetched?.items ?? null;
     const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
     const preview = items ? classifyErpPreview(items, mirror?.items ?? []) : null;
@@ -339,7 +383,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         preview: records ? classifyErpEntityPreview(records, existing?.records ?? []) : null,
         field_map: c.field_map, custom_fields: c.custom_fields };
     })) : [];
-    const testOk = items !== null && !fetched?.companyMismatch && entityTests.every((e) => e.ok);
+    const testOk = items !== null && !fetched?.companyMismatch && (probe?.ok ?? true) && entityTests.every((e) => e.ok);
     // Record the result against the current configuration fingerprint: a later edit or
     // secret change invalidates it at the save/activation/run doors (erpTestGate).
     if (cfg) {
@@ -347,6 +391,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     return {
       ok: testOk,
+      protocol: cfg?.native.protocol ?? "generic_rest",
+      sync_mode: cfg?.native.syncMode ?? "full",
+      probe,
+      checks: [
+        ...(probe ? [{ name: cfg?.provider === "sap" ? "sap_odata_metadata" : "oracle_fusion_items", ok: probe.ok, detail: probe.detail }] : []),
+        { name: "item_read", ok: items !== null, detail: items !== null ? `${items.length} items read` : "The item read did not answer as expected." },
+        { name: "company_match", ok: !fetched?.companyMismatch, detail: fetched?.companyMismatch ? "A foreign company row was refused." : "Company matches the configured company." },
+      ],
       test_gate: cfg ? { ...cfg.testGate, ok: testOk, tested_at: new Date().toISOString() } : null,
       entities: entityTests,
       provider: cfg?.provider ?? "generic",
@@ -400,6 +452,22 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!cfg?.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
     const presented = await this.presentedSecret(cfg);
     if (cfg.authType !== "none" && !presented) return null;
+    if (isNativeErpProvider(cfg.provider)) {
+      if (!presented || cfg.authType === "none") return null;
+      // SAP OData / Oracle Fusion REST paged read; delta mode filters from the
+      // last successful sync recorded in job_runs (erp_sync_info_json).
+      let since: string | null = null;
+      if (cfg.native.syncMode === "delta") {
+        const info = await (job
+          ? this.door.jobDoorJ<Record<string, unknown>>("erp_sync", Prisma.sql`SELECT erp_sync_info_json() AS j`)
+          : this.door.doorJ<Record<string, unknown>>(Prisma.sql`SELECT erp_sync_info_json() AS j`)).catch(() => null);
+        since = typeof info?.last_success_at === "string" ? info.last_success_at : null;
+      }
+      const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented),
+        cfg.maxItemsPerRun, since);
+      return items ? { items, companyMismatch: false } : null;
+    }
     // Full pagination inside the per-run cap: provider-native offset parameter
     // ($skip/offset/startposition/page), page size 100, until a short page or the cap.
     const pageSize = Math.min(100, cfg.maxItemsPerRun);
@@ -531,16 +599,27 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** One outbound push of the mirror state to the saved push path, pinned like the read.
    *  Retry/backoff, stable idempotency key, delivery/dead-letter log row. Never throws. */
-  private async pushItems(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, items: ErpItem[], existingKey?: string): Promise<boolean> {
-    if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
+  private async pushItems(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, items: ErpItem[], existingKey?: string):
+    Promise<{ ok: boolean; pushed: number; errors: string[] }> {
+    if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return { ok: false, pushed: 0, errors: ["ERP not configured"] };
     const presented = await this.presentedSecret(cfg);
-    if (cfg.authType !== "none" && !presented) return false;
+    if (cfg.authType !== "none" && !presented) return { ok: false, pushed: 0, errors: ["ERP credential could not be presented"] };
+    const body0 = JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping));
+    const key0 = existingKey ?? erpIdempotencyKey([cfg.provider, "items", body0]);
+    if (isNativeErpProvider(cfg.provider)) {
+      if (!presented || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
+      // SAP/Oracle upsert entity by entity through the native adapter (never POST /sync).
+      const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented), items);
+      await this.recordDelivery(key0, "items", r.failed === 0, items.length);
+      return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
+    }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
-    if (!url) return false;
+    if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };
     const resolved = await resolveWebhookUrl(url);
-    if ("error" in resolved) return false;
-    const body = JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping));
-    const key = existingKey ?? erpIdempotencyKey([cfg.provider, "items", body]);
+    if ("error" in resolved) return { ok: false, pushed: 0, errors: [`provider URL refused: ${resolved.error}`] };
+    const body = body0;
+    const key = key0;
     const sent = await this.withRetry(async () => {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
@@ -557,7 +636,40 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
     });
     await this.recordDelivery(key, "items", sent === true, items.length);
-    return sent === true;
+    return { ok: sent === true, pushed: sent === true ? items.length : 0,
+      errors: sent === true ? [] : ["ERP push failed"] };
+  }
+
+  /** Circuit settings: integrations.global.circuit, the same settings outbound destinations use (99994). */
+  private async circuitCfg(): Promise<Record<string, unknown>> {
+    try {
+      const j = await this.door.jobDoorJ<Record<string, unknown> | null>(
+        "erp_sync",
+        Prisma.sql`SELECT coalesce(value -> 'circuit', '{}'::jsonb) AS j FROM settings WHERE key = 'integrations.global'`,
+      );
+      return j ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Fail fast while the ERP circuit is open; a database error never blocks the sync (fail open, like outbound). */
+  private async circuitGate(key: string, cfg: Record<string, unknown>): Promise<{ allowed: boolean; retryAfter: number }> {
+    try {
+      const j = await this.door.jobDoorJ<{ allowed?: boolean; retry_after_seconds?: number }>(
+        "erp_sync",
+        Prisma.sql`SELECT integration_circuit_allow(${key}::text, ${JSON.stringify(cfg)}::jsonb) AS j`,
+      );
+      return { allowed: j.allowed === true, retryAfter: Number(j.retry_after_seconds ?? 60) };
+    } catch {
+      return { allowed: true, retryAfter: 0 };
+    }
+  }
+
+  private async circuitRecord(key: string, cfg: Record<string, unknown>, ok: boolean, error: string | null): Promise<void> {
+    await this.door
+      .jobDoorJ("erp_sync", Prisma.sql`SELECT integration_circuit_record(${key}::text, ${JSON.stringify(cfg)}::jsonb, ${ok}::boolean, ${error}::text) AS j`)
+      .catch((e) => this.log.warn(`circuit record failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
   }
 
   /** The job: apply the saved direction and conflict policy. One job_runs row (`erp_sync`) per run. Never throws. */
@@ -574,17 +686,34 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const cfg = await this.ext.erpConnection(job).catch(() => null);
     const out: ErpRunResult = {
       provider: cfg?.provider ?? "generic",
+      protocol: cfg?.native.protocol ?? "generic_rest",
+      push_errors: [],
       direction: cfg?.direction ?? "inbound",
       fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", entities: [],
       outbox_enqueued: false,
     };
     const run = await this.runs.start("erp_sync");
-    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)) {
+    if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)
+      || (isNativeErpProvider(cfg.provider) && (!cfg.secret || cfg.authType === "none"))) {
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
     if (!cfg.testGate.ok) {
       await this.runs.finish(run, "failed", 0, cfg.testGate.reason, { ...out });
+      return out;
+    }
+    const circuitKey = `erp-sync:${cfg.provider}`;
+    const circuitCfg = await this.circuitCfg();
+    const gate = await this.circuitGate(circuitKey, circuitCfg);
+    if (!gate.allowed) {
+      // Open circuit: fail fast, touch nothing, and do not retry on the next minute tick.
+      this.lastRunAt = Date.now();
+      await this.runs.finish(run, "failed", 0, `ERP circuit open; retry after ${gate.retryAfter}s`, {
+        ...out,
+        circuit: "open",
+        retry_after_seconds: gate.retryAfter,
+        dead_letter: { kind: "erp_sync_deferred", replay: "next successful sync replays the full mirror state" },
+      });
       return out;
     }
     let snapshot: ErpItem[] = [];
@@ -615,9 +744,10 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     if (!failure && erpAllowsOutbound(cfg.direction)) {
       const sent = await this.pushItems(cfg, snapshot);
-      out.push_status = sent ? "sent" : "failed";
-      out.pushed = sent ? snapshot.length : 0;
-      if (!sent) failure = "ERP push failed";
+      out.push_status = sent.ok ? "sent" : "failed";
+      out.pushed = sent.pushed;
+      out.push_errors = sent.errors;
+      if (!sent.ok) failure = "ERP push failed";
     }
     // Complete entities: every admin-enabled entity runs in the same direction/conflict
     // policy, sequentially (bounded), even when the legacy item mirror failed.
@@ -654,9 +784,19 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       out.entities.push(row);
     }
     if (failure) {
-      await this.runs.finish(run, "failed", out.stored, failure, { ...out });
+      await this.circuitRecord(circuitKey, circuitCfg, false, failure);
+      this.lastRunAt = Date.now();
+      await this.runs.finish(run, "failed", out.stored, failure, {
+        ...out,
+        dead_letter: out.push_status === "failed"
+          ? { kind: "erp_sync_push", items: snapshot.length,
+              replay: "mirror persists; next successful sync re-pushes the full mirror" }
+          : { kind: "erp_sync_fetch", items: snapshot.length,
+              replay: "mirror unchanged; next successful sync re-reads the item master" },
+      });
       return out;
     }
+    await this.circuitRecord(circuitKey, circuitCfg, true, null);
     this.lastRunAt = Date.now();
     await this.runs.finish(run, "ok", out.stored + out.pushed + out.entities.reduce((n, e) => n + e.stored + e.pushed, 0), null, { ...out });
     return out;

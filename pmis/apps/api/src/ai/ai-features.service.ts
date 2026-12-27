@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
+import { likePattern } from "../common/cursor";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
@@ -145,7 +146,7 @@ export class AiFeaturesService {
     if (filter.overall_status) where.push(Prisma.sql`s.overall_status::text = ${filter.overall_status}`);
     if (filter.region_id) where.push(Prisma.sql`s.region_id = ${filter.region_id}`);
     if (filter.overdue) where.push(Prisma.sql`EXISTS (SELECT 1 FROM task_instances t WHERE t.site_id = s.id AND t.planned_date < current_date AND t.state IN ('open','entry','in_review','in_approval'))`);
-    if (filter.q) where.push(Prisma.sql`(s.site_code ILIKE ${"%" + filter.q + "%"} OR s.name ILIKE ${"%" + filter.q + "%"} OR coalesce(s.name_ar, '') ILIKE ${"%" + filter.q + "%"})`);
+    if (filter.q) where.push(Prisma.sql`(s.site_code ILIKE ${likePattern(filter.q)} OR s.name ILIKE ${likePattern(filter.q)} OR coalesce(s.name_ar, '') ILIKE ${likePattern(filter.q)})`);
     const cond = where.length ? Prisma.sql`WHERE ${Prisma.join(where, " AND ")}` : Prisma.empty;
     const totalRow = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM sites s ${cond}`);
     const sample = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string }[]>(Prisma.sql`SELECT s.id::text, s.site_code, s.name FROM sites s ${cond} ORDER BY s.site_code LIMIT 6`);
