@@ -123,7 +123,7 @@ export function ReportCenter() {
       <ReportExternalSourcesPanel />
       {!!allItems.length && (
         <ReportJoinPanel
-          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
+          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack', 'itsm_tickets'].includes(i.key) && i.source_kind !== 'board_pack' && i.source_kind !== 'itsm').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
           columns={result ? result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en })) : [{ code: 'site_code', label: ar ? 'رقم الموقع' : 'Site ID' }, { code: 'state', label: ar ? 'الحالة' : 'State' }, { code: 'region', label: ar ? 'المنطقة' : 'Region' }]}
           join={join} onChange={setJoin} />
       )}
