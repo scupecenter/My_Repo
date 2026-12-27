@@ -24,7 +24,7 @@ import { makeVault } from '../integrations/framework/secret-vault';
 import { loginLimits } from '../common/ops-limits';
 import { createSocket } from 'node:dgram';
 import { connect as netConnect } from 'node:net';
-import { ssoActivationVerdict, ssoCertificateDaysLeft, ssoDeletePlan, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
+import { SSO_CONNECTOR_REGISTRATION, ssoActivationVerdict, ssoCertificateDaysLeft, ssoDeletePlan, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
 import { SSO_CATALOG, mapSsoInboundRow, ssoConflictDecision, ssoReportRows, ssoMobileStatus, ssoRetryDecision } from './sso-inbound';
 import {
   aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaDeletePlan, aaaFingerprint, aaaRetryPlan,
@@ -34,7 +34,6 @@ import {
   verifyRadiusResponse, type AaaConfig,
 } from './radius-tacacs';
 
-export { SSO_CONNECTOR_REGISTRATION } from './sso-activation-gate';
 export { AAA_CONNECTOR_REGISTRATION } from './radius-tacacs';
 
 type Json = Record<string, unknown>;
@@ -1814,7 +1813,7 @@ export class SsoService {
     const states = (report.states ?? {}) as Record<string, { enabled?: boolean; deadLetters?: number }>;
     return { tab: 3, tab_key: 'identity_security',
       tab_label_en: 'Identity & security', tab_label_ar: 'الهوية والأمن',
-      packages: SSO_CATALOG, report_rows: ssoReportRows(states),
+      packages: SSO_CATALOG, connector: SSO_CONNECTOR_REGISTRATION, report_rows: ssoReportRows(states),
       mobile_status: ssoMobileStatus(states, 'en'), mobile_status_ar: ssoMobileStatus(states, 'ar'),
       report };
   }
