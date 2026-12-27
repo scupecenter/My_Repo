@@ -9,7 +9,7 @@ import { join } from "node:path";
  * screen (configureVendorPublicKeys, sealed server-side), else the embedded
  * tools/install/trusted-update-key.pub shipped with the release. No environment
  * variable is read. The private key stays offline with the vendor and never
- * reaches an installation. While the placeholder key is in place every import is refused (fail
+ * reaches an installation. While no vendor key is entered every import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned
  * documents are refused here before anything reaches the database.
  */
@@ -56,7 +56,7 @@ const KEY_CANDIDATES = [
   "../../../tools/install/trusted-update-key.pub",
 ];
 
-/** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
+/** The vendor public key PEM, or null when no key is entered and no shipped key file is present. */
 let configuredVendorPem: string | undefined;
 let configuredLicensePem: string | undefined;
 
@@ -80,6 +80,7 @@ export function loadVendorPublicKey(): string | null {
   return null;
 }
 
+/**
  * Trust item 16: the licence key is its own purpose — the licence PEM entered in
  * Trust settings first, the shared vendor key only as the packaging fallback. The update key
  * (trusted-update-key.pub) never has to be the licence key. */
@@ -144,7 +145,7 @@ export function verifySignedLicense(
   if (!publicKeyPem)
     throw new SignedLicenseError(
       "no_vendor_key",
-      "No vendor public key is installed yet (the release placeholder is still in place), so a signed license cannot be verified. Existing use keeps working.",
+      "No vendor public key is entered yet, so a signed license cannot be verified. Existing use keeps working.",
     );
   let keyFingerprint: string;
   try {

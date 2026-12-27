@@ -11,7 +11,7 @@ export interface KeyProviderSettings {
 }
 export const KEY_PROVIDER_DEFAULTS: KeyProviderSettings = { imposed: false, by_purpose: {} };
 export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings {
-  const out: KeyProviderSettings = { imposed: false, by_purpose: {} };
+  const out: KeyProviderSettings = { imposed: KEY_PROVIDER_DEFAULTS.imposed, by_purpose: {} };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   const r = raw as Record<string, unknown>;
   if (typeof r.imposed === 'boolean') out.imposed = r.imposed;

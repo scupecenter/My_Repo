@@ -1,7 +1,7 @@
 -- 12524_trust_conditional: trust items 4,6,7,16,17,20,21 — conditional slices, each behind its
 -- settings switch (off unless its condition is imposed): key registry by purpose with rotation
 -- alerts, optional HSM/KMS provider choice, VC external consumer, OAuth service clients with
--- quota and idempotency, Excel legacy deadline. Mirror: db/sql/12524_trust_conditional.sql. Contract 0.15.12524: /trust/* doors.
+-- quota, Excel legacy deadline. Mirror: db/sql/12524_trust_conditional.sql. Contract 0.15.12524: /trust/* doors.
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE IF NOT EXISTS trust_keys (
@@ -34,16 +34,6 @@ CREATE TABLE IF NOT EXISTS oauth_service_clients (
 );
 COMMENT ON TABLE oauth_service_clients IS 'Trust item 21: OAuth client-credentials service clients; secret stored as hash only.';
 
-CREATE TABLE IF NOT EXISTS api_idempotency_keys (
-  client_id uuid NOT NULL REFERENCES oauth_service_clients (id) ON DELETE CASCADE,
-  idempotency_key text NOT NULL CHECK (char_length(idempotency_key) BETWEEN 1 AND 200),
-  body_hash text NOT NULL CHECK (body_hash ~ '^[0-9a-f]{64}$'),
-  result jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (client_id, idempotency_key)
-);
-COMMENT ON TABLE api_idempotency_keys IS 'Trust item 21: a retried service write runs once and replays its first result.';
-
 CREATE TABLE IF NOT EXISTS mobile_device_revocations (
   device_id text PRIMARY KEY CHECK (char_length(device_id) BETWEEN 1 AND 128),
   user_id uuid REFERENCES users (id),
@@ -64,14 +54,12 @@ COMMENT ON TABLE mobile_device_revocations IS 'Trust item 20: revoked mobile dev
 -- app role: it is never granted for SELECT, and the token door verifies a
 -- presented secret through trust_oauth_client_verify (owner pmis_definer),
 -- which returns the client facts and a boolean, never the stored hash.
--- api_idempotency_keys has no app door yet, so the app role gets no grant and
--- no policy on it (deny-all under FORCE); only the definer and seed paths
--- reach it. No app DELETE or TRUNCATE anywhere; app_grants.sql repeats the
+-- No app DELETE or TRUNCATE anywhere; app_grants.sql repeats the
 -- same narrowing after its blanket grant.
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['trust_keys','oauth_service_clients','api_idempotency_keys','mobile_device_revocations'] LOOP
+  FOREACH t IN ARRAY ARRAY['trust_keys','oauth_service_clients','mobile_device_revocations'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_select ON %I', t);
@@ -165,10 +153,9 @@ BEGIN
   END LOOP;
 END $$;
 
--- Data reset classification (0152 coverage guard): all four tables are KEEP.
+-- Data reset classification (0152 coverage guard): all three tables are KEEP.
 -- The key registry and the OAuth clients are access configuration and
--- evidence (like api_tokens), the idempotency entries are transient request
--- state (like idempotency_keys), and a device revocation is identity
+-- evidence (like api_tokens), and a device revocation is identity
 -- evidence; none holds project data. The plan stored text is patched in
 -- place (first occurrence only) and idempotently, after the latest keep
 -- anchor present at replay time; docs/ops/data-reset.md carries the same
@@ -184,7 +171,7 @@ BEGIN
     pos := position(anchor IN def);
     IF pos = 0 THEN RAISE EXCEPTION '12524: data_reset_plan keep anchor not found'; END IF;
     def := substring(def, 1, pos + length(anchor) - 1)
-        || ', ''trust_keys'', ''oauth_service_clients'', ''api_idempotency_keys'', ''mobile_device_revocations'''
+        || ', ''trust_keys'', ''oauth_service_clients'', ''mobile_device_revocations'''
         || substring(def, pos + length(anchor));
     EXECUTE def;
   END IF;
@@ -198,7 +185,7 @@ INSERT INTO settings (key, value, description, updated_at) VALUES
  ('trust.verifiable_credential', '{"external_consumer_enabled": false, "issuer_did": "", "status_path": "/api/v1/qr-labels/verify"}'::jsonb,
   'Verifiable credentials (trust item 4): only for a named external consumer; signed QR stays the default.', now()),
  ('trust.oauth_service', '{"enabled": false, "token_ttl_seconds": 900, "default_quota_per_minute": 120}'::jsonb,
-  'OAuth client-credentials service API (trust item 21): off by default; scopes, quota, idempotency per client.', now())
+  'OAuth client-credentials service API (trust item 21): off by default; scopes and quota per client.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Trust activation secrets (quota 3): ONE sealed secret slot per activation

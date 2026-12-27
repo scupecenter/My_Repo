@@ -3189,6 +3189,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/trust/oauth/clients'], ['post', '/trust/oauth/clients/revoke'], ['post', '/trust/oauth/token'],
   ['post', '/trust/oauth/test'], ['post', '/trust/devices/revoke'], ['post', '/trust/devices/wipe-report'],
   ['post', '/trust/settings'], ['post', '/trust/key-provider/test'], ['post', '/trust/secrets/wipe'],
+  ['post', '/trust/seal/setup'], ['post', '/trust/seal/unlock'], ['post', '/trust/seal/lock'],
   ['post', '/trust/vc/issue'], ['post', '/trust/vc/verify'], ['post', '/trust/vc/test'],
   // Migrations 12526-12527: unified PMO requests and the Daily Plan PMO cycle.
   ['get', '/pmo-requests'],

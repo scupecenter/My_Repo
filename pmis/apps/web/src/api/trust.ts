@@ -9,8 +9,8 @@ export interface TrustStatus {
   key_provider: { imposed: boolean; by_purpose: Record<string, { provider: string; key_id?: string; endpoint?: string; key_version?: number }> };
   verifiable_credential: { external_consumer_enabled: boolean; issuer_did: string; status_path: string };
   oauth_service: { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number };
-  activation_secrets?: { key_provider: boolean; verifiable_credential: boolean; excel_signing?: boolean; vendor_keys?: boolean; seal_vault?: boolean; legacy_secrets?: number };
-  seal_vault?: { configured: boolean; unlocked: boolean; fingerprint: string | null; legacy_secrets: number; file_key_source: string };
+  activation_secrets?: { key_provider: boolean; verifiable_credential: boolean; excel_signing?: boolean; vendor_keys?: boolean; seal_vault?: boolean };
+  seal_vault?: { configured: boolean; unlocked: boolean; fingerprint: string | null; file_key_source: string };
 }
 
 export const useTrustStatus = () =>

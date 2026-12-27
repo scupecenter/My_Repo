@@ -65,13 +65,13 @@ export function TrustSettings() {
   const [licensePem, setLicensePem] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="trust-loading" />;
   const s = q.data;
-  const busy = save.isPending || register.isPending || revoke.isPending || rotate.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending || testOAuth.isPending;
+  const busy = save.isPending || register.isPending || revoke.isPending || rotate.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending || testOAuth.isPending || sealSetup.isPending || sealUnlock.isPending || sealLock.isPending;
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); toast(ok); } catch { /* error shown below */ }
   };
   const saveSettings = (patch: Record<string, unknown>) =>
     run(() => save.mutateAsync({ ...patch, reason: reason.trim() }), t('trust.saved'));
-  const err = errText((save.error || register.error || revoke.error || rotate.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error || testOAuth.error) as ApiError | null);
+  const err = errText((save.error || register.error || revoke.error || rotate.error || oauthClient.error || oauthRevoke.error || device.error || test.error || wipe.error || issueVc.error || testVc.error || testOAuth.error || sealSetup.error || sealUnlock.error || sealLock.error) as ApiError | null);
   return (
     <section className="card space-y-4 p-4" data-testid="page-trust-settings">
       <div>
@@ -88,7 +88,7 @@ export function TrustSettings() {
         <p className="text-sm" data-testid="trust-seal-state">
           {s.seal_vault?.configured
             ? t(s.seal_vault.unlocked ? 'trust.seal_unlocked' : 'trust.seal_locked',
-                { fingerprint: s.seal_vault.fingerprint ?? '', legacy: s.seal_vault.legacy_secrets })
+                { fingerprint: s.seal_vault.fingerprint ?? '' })
             : t('trust.seal_not_configured')}
         </p>
         <label className="block text-sm">{t('trust.seal_passphrase')}
@@ -140,9 +140,9 @@ export function TrustSettings() {
                 <select className="input w-auto" data-testid={`trust-provider-kind-${p}`} value={d.provider} onChange={(e) => setD({ provider: e.target.value })}>
                   {['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault'].map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
-                <input className="input w-36" data-testid={`trust-provider-key-${p}`} placeholder={t('trust.provider_key_id')} value={d.key_id} onChange={(e) => setD({ key_id: e.target.value })} />
-                <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} placeholder="https://… / local" value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
-                <input className="input w-24" type="number" min={1} data-testid={`trust-provider-key-version-${p}`} placeholder={t('trust.key_version')} value={d.key_version} onChange={(e) => setD({ key_version: e.target.value })} />
+                <input className="input w-36" data-testid={`trust-provider-key-${p}`} value={d.key_id} onChange={(e) => setD({ key_id: e.target.value })} />
+                <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
+                <input className="input w-24" type="number" min={1} data-testid={`trust-provider-key-version-${p}`} value={d.key_version} onChange={(e) => setD({ key_version: e.target.value })} />
                 <button type="button" className="btn" data-testid={`trust-provider-save-${p}`} disabled={busy || reason.trim().length < 3}
                   onClick={() => void saveSettings({ key_provider: { ...s.key_provider, by_purpose: { ...s.key_provider.by_purpose, [p]: { provider: d.provider, key_id: d.key_id, endpoint: d.endpoint, ...(d.key_version ? { key_version: Number(d.key_version) } : {}) } } }, ...(providerSecret ? { key_provider_secret: providerSecret } : {}) })}>
                   {t('trust.save')}</button>
@@ -170,9 +170,9 @@ export function TrustSettings() {
         <p className="text-sm text-mute" data-testid="trust-vc-did">{s.verifiable_credential.issuer_did || t('trust.vc_no_did')}</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm font-semibold">{t('trust.vc_did')}
-            <input className="input mt-1 font-normal" data-testid="trust-vc-did-input" placeholder="did:web:example.org" value={did} onChange={(e) => setDid(e.target.value)} /></label>
+            <input className="input mt-1 font-normal" data-testid="trust-vc-did-input" value={did} onChange={(e) => setDid(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('trust.vc_status_path')}
-            <input className="input mt-1 font-normal" data-testid="trust-vc-status-path" placeholder={s.verifiable_credential.status_path} value={statusPath} onChange={(e) => setStatusPath(e.target.value)} /></label>
+            <input className="input mt-1 font-normal" data-testid="trust-vc-status-path" value={statusPath} onChange={(e) => setStatusPath(e.target.value)} /></label>
           <button type="button" className="btn" data-testid="trust-vc-save" disabled={busy || reason.trim().length < 3}
             onClick={() => void saveSettings({ verifiable_credential: { ...s.verifiable_credential, issuer_did: did.trim() || s.verifiable_credential.issuer_did, status_path: statusPath.trim() || s.verifiable_credential.status_path }, ...(vcKey ? { vc_signing_key_pem: vcKey } : {}) })}>
             {t('trust.save')}</button>

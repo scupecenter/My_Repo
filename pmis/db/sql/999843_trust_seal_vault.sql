@@ -1,10 +1,9 @@
--- 999843_trust_seal_vault (package 39, carrier #4051): the trust seal key
--- moves off the environment. A random seal key is wrapped under a scrypt
--- key from the System Admin's screen-entered passphrase and stored as the
--- seal_vault row of trust_activation_secrets (salt + wrapped key +
--- fingerprint only). Legacy v1 secret envelopes keep opening through the
--- compatibility path and are re-sealed as v2 after unlock; no existing
--- secret breaks. FILE_ENC_KEY is no longer required to boot.
+-- 999843_trust_seal_vault (package 39, carrier #4051): the one trust seal
+-- vault. A random seal key is wrapped under a scrypt key from the System
+-- Admin's screen-entered passphrase and stored as the seal_vault row of
+-- trust_activation_secrets (salt + wrapped key + fingerprint only). It is
+-- also the file master key while unlocked; locking removes it from the
+-- file-key ring. No second vault and no environment key seals trust secrets.
 -- Mirror: db/sql/999843_trust_seal_vault.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -46,9 +45,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog,
     'verifiable_credential', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'verifiable_credential'),
     'excel_signing', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'excel_signing'),
     'vendor_keys', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'vendor_keys'),
-    'seal_vault', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'seal_vault'),
-    'legacy_secrets', (SELECT count(*)::int FROM public.trust_activation_secrets
-      WHERE kind <> 'seal_vault' AND secret_enc LIKE 'v1:%'))
+    'seal_vault', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'seal_vault'))
 $$;
 
 DO $$

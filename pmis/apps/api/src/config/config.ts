@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseEncKey } from '../common/totp';
-import { MasterKeys, parseMasterKeys } from './file-crypto';
+import type { MasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/env-fallback';
 
@@ -41,13 +41,9 @@ const schema = z.object({
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
   STORAGE_DIR: z.string().optional(),
-  // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
-  // Optional since package 39: no env key is required to boot. Existing installs may keep
-  // FILE_ENC_KEY for files already wrapped under it (compatibility); new installs unlock the
-  // screen-entered trust seal vault, whose key then serves as the file master key (vault1).
-  FILE_ENC_KEY: z.string().optional(),
-  FILE_ENC_KEY_ID: z.string().optional(),
-  FILE_ENC_OLD_KEYS: z.string().optional(),
+  // Encryption at rest: the file master key is the screen-entered trust
+  // seal vault key (vault1), installed in memory on unlock and removed on
+  // lock. No environment value carries a file key.
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
   // FT-42 Jira sync (0.15.7230): the connection of the inbound mirror. All four must be set for the sync to run; the system-values group
@@ -163,7 +159,7 @@ export interface AppConfig {
   mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
-  /** Master keys of stored files: legacy FILE_ENC_KEY when present, else the unlocked screen seal vault (vault1). */
+  /** Master keys of stored files: empty until the screen seal vault is unlocked (vault1). */
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
@@ -235,18 +231,11 @@ function storageFrom(v: z.infer<typeof schema>): StorageConfig {
   return { driver: 'local', localDir };
 }
 
-function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
-  if (!v.FILE_ENC_KEY || v.FILE_ENC_KEY.trim() === '') {
-    // No env master key: empty until the trust seal vault is unlocked from
-    // Settings (its key is then installed as vault1). File encryption fails
-    // closed in storage until one of the two exists; nothing is weakened.
-    return { activeId: '', keys: new Map() };
-  }
-  try {
-    return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
-  } catch (e) {
-    throw new Error(`Invalid configuration:\n  FILE_ENC_KEY: ${e instanceof Error ? e.message : 'invalid'}`, { cause: e });
-  }
+function fileEncFrom(): MasterKeys {
+  // Empty until the trust seal vault is unlocked from Settings (its key is
+  // then installed as vault1 and removed again on lock). File encryption
+  // fails closed in storage while the vault is locked.
+  return { activeId: '', keys: new Map() };
 }
 
 function scanFrom(v: z.infer<typeof schema>): ScanConfig {
@@ -300,7 +289,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
     jira: jiraFrom(v),
     storage: storageFrom(v),
-    fileEnc: fileEncFrom(v),
+    fileEnc: fileEncFrom(),
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),

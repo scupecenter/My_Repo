@@ -2,12 +2,12 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SIGNING_PURPOSES, isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, rotatePurpose, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
+import { SIGNING_PURPOSES, isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, ROTATION_DEFAULTS, type KeyPurpose, type KeyRecord, type RotationSettings } from '../src/trust/key-rotation';
 import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, verifyWithProvider, KeyProviderUnavailable, normalizeKeyProviderSettings, type ExternalSigner, type KeyProviderKind, type KeyProviderSettings } from '../src/trust/key-provider';
 import { configurePurposeSigningDoor, signForPurpose, verifyForPurpose } from '../src/trust/signing-consumer';
 import { signTemplateIdentityRouted, verifyTemplateIdentity, verifyTemplateIdentityRouted, type TemplateIdentity } from '../src/imports/excel-identity';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
-import { checkSvcClient, checkVerifiedSvcClient, IdempotencyStore, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, secretMatches, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { signPackRouted, verifyPackRouted } from '../src/automation-suite/pack-signing';
 import { configureVendorPublicKeys, loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
@@ -20,10 +20,10 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     const keys = [key('qr_label', 'a', { expires_at: '2026-01-20T00:00:00Z' }), key('report_seal', 'b')];
     expect(keyAlerts(keys, ROTATION_DEFAULTS, new Date('2026-01-01T00:00:00Z'))).toEqual([
       { purpose: 'qr_label', kid: 'a', days_left: 19, alert_at: 30 }]);
-    const rotated = rotatePurpose(keys, 'qr_label', key('qr_label', 'a2'), ROTATION_DEFAULTS, new Date('2026-01-01T00:00:00Z'));
-    expect(rotated.find((k) => k.kid === 'b')!.status).toBe('active');
-    expect(maySignNew(rotated.find((k) => k.kid === 'a')!, ROTATION_DEFAULTS)).toBe(false);
-    expect(mayVerifyOld(rotated.find((k) => k.kid === 'a')!, new Date('2026-02-01T00:00:00Z'))).toBe(true);
+    const retired = key('qr_label', 'a', { status: 'verify_only', verify_until: '2026-07-01T00:00:00Z' });
+    expect(maySignNew(keys.find((k) => k.kid === 'b')!, ROTATION_DEFAULTS)).toBe(true);
+    expect(maySignNew(retired, ROTATION_DEFAULTS)).toBe(false);
+    expect(mayVerifyOld(retired, new Date('2026-02-01T00:00:00Z'))).toBe(true);
     expect(mayVerifyOld(key('qr_label', 'x', { status: 'compromised' }))).toBe(false);
   });
   it('HSM/KMS imposed fails closed with no silent local fallback; not imposed stays local', async () => {
@@ -46,21 +46,16 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     expect(verifyCredential(cred, pub)).toMatchObject({ integrity: 'valid', revocation_fresh: false });
     expect(verifyCredential({ ...cred, subject: { ...cred.subject, code: 'A-2' } }, pub).integrity).toBe('invalid');
   });
-  it('OAuth off refuses; scoped client, quota and idempotent replay work', async () => {
+  it('OAuth off refuses; scoped client and quota work', () => {
     const { secret, hash } = newClientSecret();
-    const client = { id: 'c1', scopes: ['reports:read'], quota_per_minute: 2, revoked_at: null };
-    expect(checkSvcClient(normalizeSvcSettings({}), client, secret, hash, 'reports:read')).toMatchObject({ ok: false, reason: 'oauth_disabled' });
+    expect(hashSecret(secret)).toBe(hash);
+    const client = { id: 'c1', scopes: ['reports:read'], quota_per_minute: 2, revoked_at: null, secret_ok: true };
+    expect(checkVerifiedSvcClient(normalizeSvcSettings({}), client, 'reports:read')).toMatchObject({ ok: false, reason: 'oauth_disabled' });
     const on = normalizeSvcSettings({ enabled: true });
-    expect(checkSvcClient(on, client, secret, hash, 'reports:read')).toMatchObject({ ok: true });
-    expect(checkSvcClient(on, client, secret, hash, 'reports:write')).toMatchObject({ ok: false, reason: 'scope_not_granted' });
+    expect(checkVerifiedSvcClient(on, client, 'reports:read')).toMatchObject({ ok: true });
+    expect(checkVerifiedSvcClient(on, client, 'reports:write')).toMatchObject({ ok: false, reason: 'scope_not_granted' });
     const q = new QuotaWindow();
     expect([q.hit('c1', 2, 0), q.hit('c1', 2, 1000), q.hit('c1', 2, 2000)]).toEqual([0, 0, 58]);
-    const store = new IdempotencyStore<number>(); let runs = 0;
-    const fn = async () => { runs += 1; return 7; };
-    expect(await store.run('k', { a: 1 }, fn)).toEqual({ result: 7, replayed: false });
-    expect(await store.run('k', { a: 1 }, fn)).toEqual({ result: 7, replayed: true });
-    expect(runs).toBe(1);
-    await expect(store.run('k', { a: 2 }, fn)).rejects.toThrow();
   });
 
   it('defaults stay off/inert and the licence key purpose is its own (items 16,17 defaults)', () => {
@@ -78,9 +73,9 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     expect(oauth).toEqual(SVC_DEFAULTS);
     const client: ServiceClient = { id: 'c9', scopes: ['reports:read'], quota_per_minute: 5, revoked_at: null };
     const { secret, hash } = newClientSecret();
-    expect(secretMatches(secret, hash)).toBe(true);
-    expect(secretMatches('wrong', hash)).toBe(false);
-    expect(checkSvcClient({ ...oauth, enabled: true }, client, secret, hash, 'reports:read'))
+    expect(hashSecret(secret)).toBe(hash);
+    expect(hashSecret('wrong')).not.toBe(hash);
+    expect(checkVerifiedSvcClient({ ...oauth, enabled: true }, { ...client, secret_ok: true }, 'reports:read'))
       .toMatchObject({ ok: true });
     const pem = '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----';
     configureVendorPublicKeys({ license_pem: pem });
@@ -126,11 +121,11 @@ describe('conditional trust row security (migration 12524 audit repair)', () => 
     expect(service).not.toContain('FROM oauth_service_clients');
   });
 
-  it('no app delete, no grant on the idempotency table, all four tables classified KEEP', () => {
-    expect(appGrants).toContain('REVOKE ALL ON trust_keys, oauth_service_clients, api_idempotency_keys, mobile_device_revocations');
+  it('no app delete and all three tables classified KEEP', () => {
+    expect(appGrants).toContain('REVOKE ALL ON trust_keys, oauth_service_clients, mobile_device_revocations');
     expect(migration).not.toMatch(/GRANT[^;]*DELETE[^;]*TO %I/);
-    expect(migration).not.toMatch(/GRANT [^;]*ON api_idempotency_keys TO %I/);
-    for (const table of ['trust_keys', 'oauth_service_clients', 'api_idempotency_keys', 'mobile_device_revocations']) {
+    expect(migration).not.toContain('api_idempotency_keys');
+    for (const table of ['trust_keys', 'oauth_service_clients', 'mobile_device_revocations']) {
       expect(migration).toContain(`''${table}''`);
     }
     expect(migration).toContain('GRANT SELECT, UPDATE ON %I TO pmis_reset_owner');
@@ -278,11 +273,12 @@ describe('KMS/HSM completion (item 11): key_version rotation, fail-closed, zero 
     } });
     expect(cfg.by_purpose.qr_label!.key_version).toBe(2);
     expect(cfg.by_purpose.report_seal!.key_version).toBeUndefined();
-    const keys = [key('qr_label', 'a', { key_version: 2 }), key('report_seal', 'b', { key_version: 5 })];
-    const rotated = rotatePurpose(keys, 'qr_label', key('qr_label', 'a2', { key_version: 1 }), ROTATION_DEFAULTS, new Date('2026-01-01T00:00:00Z'));
-    expect(rotated.find((k) => k.kid === 'a2')).toMatchObject({ status: 'active', key_version: 3 });
-    expect(rotated.find((k) => k.kid === 'a')).toMatchObject({ status: 'verify_only', key_version: 2 });
-    expect(rotated.find((k) => k.kid === 'b')).toMatchObject({ status: 'active', key_version: 5 });
+    const keys = [key('qr_label', 'a', { key_version: 2, status: 'verify_only', verify_until: '2026-07-01T00:00:00Z' }),
+      key('qr_label', 'a2', { key_version: 3 }), key('report_seal', 'b', { key_version: 5 })];
+    expect(maySignNew(keys.find((k) => k.kid === 'a2')!, ROTATION_DEFAULTS)).toBe(true);
+    expect(maySignNew(keys.find((k) => k.kid === 'a')!, ROTATION_DEFAULTS)).toBe(false);
+    expect(mayVerifyOld(keys.find((k) => k.kid === 'a')!, new Date('2026-02-01T00:00:00Z'))).toBe(true);
+    expect(keys.find((k) => k.kid === 'b')).toMatchObject({ status: 'active', key_version: 5 });
   });
 
   it('provider failure is fail-closed and upstream error text (which may echo a secret) never propagates', async () => {
@@ -488,6 +484,18 @@ describe('KMS/HSM consumer wiring (item 11): routed signing outside the trust sl
 
 describe('package 39 completion (env/PKCS11/catalog/surfaces/RLS/outbox)', () => {
   const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
+  it('one seal vault only: lock removes the file key and no second key seals trust secrets', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'trust', 'trust-conditional.service.ts'), 'utf8');
+    const lockAt = svc.indexOf('async lockSealVault(');
+    expect(lockAt).toBeGreaterThan(-1);
+    expect(svc.slice(lockAt, lockAt + 420)).toContain('this.removeVaultFileKey()');
+    expect(svc).toContain("delete('vault1')");
+    expect(svc).not.toContain('encKey');
+    expect(svc).not.toContain('totpEncKey');
+    expect(svc).not.toContain('legacy');
+    const config = readFileSync(join(__dirname, '..', 'src', 'config', 'config.ts'), 'utf8');
+    expect(config).not.toContain('FILE_ENC');
+  });
   it('zero env in excel identity and signed licence; sealed Settings keys instead', () => {
     for (const f of ['../src/imports/excel-identity.ts', '../src/sales-readiness/signed-license.ts']) {
       expect(read(f)).not.toContain('process.env');

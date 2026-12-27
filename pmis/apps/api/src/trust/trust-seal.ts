@@ -3,12 +3,11 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync }
 /**
  * Trust seal vault (package 39): the key that seals trust activation secrets
  * is a random 32-byte seal key wrapped under a key derived (scrypt) from a
- * passphrase the System Admin enters on the Settings screen. No environment
- * variable and no installer step creates or holds it; the database stores
+ * passphrase the System Admin enters on the Settings screen. This is the
+ * one vault for trust secrets and the file master key; the database stores
  * only {salt, wrapped_key, fingerprint}. Unlocking keeps the seal key in
- * process memory only. Legacy v1 envelopes (sealed under the old platform
- * env key) still open through the compatibility path in the service and are
- * re-sealed as v2 on first read after unlock, so existing data never breaks.
+ * process memory only, and locking removes it from memory and from the
+ * file-key ring. Secrets sealed under any other key are refused.
  * Losing the passphrase means wiping and re-entering the trust secrets —
  * that is the physical remainder no software can remove.
  */
