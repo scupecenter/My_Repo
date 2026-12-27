@@ -10,6 +10,8 @@ export interface CustomChannelDefinition { key: string; label_en: string; label_
 export interface OutboundDestination {
   id: string;
   kind: OutboundKind;
+  /** 0.15.2785: signed, or slack / teams for a chat destination (worked out from the URL host). */
+  format: "signed" | "slack" | "teams";
   label: string;
   target: string;
   has_secret: boolean;
@@ -87,6 +89,7 @@ export interface OutboundChannelInput {
 }
 export interface OutboundDestinationInput {
   kind: OutboundKind;
+  format?: "signed" | "slack" | "teams";
   label: string;
   target: string;
   secret?: string;

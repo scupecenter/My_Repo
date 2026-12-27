@@ -1,12 +1,14 @@
 /**
- * Human-in-the-loop policy for AI write proposals (99985).
+ * Human-in-the-loop policy for AI write proposals (99985; items 130-131,
+ * decision 562).
  *
- * A scope may be relaxed by an admin (approval_required=false) so routine,
- * low-risk proposals run at once. That relaxation must never silently execute
- * a sensitive action: a status move, a document attachment, or a record whose
- * fields carry money, identity, credentials or personal data always waits for
- * the asker's explicit approval, whatever the scope setting and whatever QC
- * says. QC is a quality gate, not a human decision.
+ * can_execute is false, hard, server-side: no scope relaxation, QC pass or
+ * low-risk classification ever lets a proposal run by itself. Every AI
+ * proposal waits for the asker's explicit human approval, whatever the
+ * scope setting says. QC is a quality gate, not a human decision. The
+ * sensitive classification below only adds reasons and scrutiny; it is no
+ * longer a gate between auto-execution and approval, because there is no
+ * auto-execution.
  */
 export interface HitlVerdict {
   sensitive: boolean;
@@ -42,18 +44,6 @@ export function classifyProposal(scope: string, proposal: Record<string, unknown
   const text = typeof proposal.text === 'string' ? proposal.text : '';
   if (text && SENSITIVE_TEXT.test(text)) reasons.push('sensitive_text');
   const sensitive = reasons.length > 0;
-  return { sensitive, reasons, approvalRequired: sensitive };
+  return { sensitive, reasons, approvalRequired: true };
 }
 
-/**
- * The one decision propose() makes: auto-execute only when the scope is
- * relaxed AND QC passed AND the proposal is not sensitive. Anything else
- * stays `proposed` for the human.
- */
-export function mayAutoExecute(args: {
-  scopeApprovalRequired: boolean;
-  qcDecision: string;
-  verdict: HitlVerdict;
-}): boolean {
-  return !args.scopeApprovalRequired && args.qcDecision === 'pass' && !args.verdict.approvalRequired;
-}

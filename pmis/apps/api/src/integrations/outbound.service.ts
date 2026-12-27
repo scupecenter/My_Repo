@@ -20,7 +20,6 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
-export { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
 
 const EVERY_MS = 30_000;
 
@@ -511,4 +510,20 @@ export function maskChatUrl(raw: string): string {
 
 export function isMaskedChatTarget(t: string): boolean {
   return /^https:\/\/[^/\s]+\/\u2026$/.test(t);
+}
+/** "slack", "teams" or "signed" (an HMAC webhook or an email): worked out from the kind and the host, so no column is needed (N-094 format, 0.15.2785+). */
+export function destinationFormat(kind: string, target: string): "signed" | "slack" | "teams" {
+  if (kind !== "chat") return "signed";
+  try {
+    return new URL(target).hostname.toLowerCase() === "hooks.slack.com" ? "slack" : "teams";
+  } catch {
+    return "teams";
+  }
+}
+
+/** Adds `format` to each destination of an overview result. */
+export function withFormat<T extends { [k: string]: unknown }>(j: T): T {
+  const ds = (j as { destinations?: unknown }).destinations;
+  if (!Array.isArray(ds)) return j;
+  return { ...j, destinations: ds.map((d) => (d && typeof d === "object" ? { ...(d as Record<string, unknown>), format: destinationFormat(String((d as { kind?: unknown }).kind ?? ""), String((d as { target?: unknown }).target ?? "")) } : d)) };
 }

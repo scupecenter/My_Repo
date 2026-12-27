@@ -59,6 +59,7 @@ interface LookupRow {
   must_change: boolean;
   locked_until: Date | null;
   status: UserStatus;
+  sso_blocked: boolean;
 }
 
 /** Login answer when the password was right but a code (or enrolment) is still needed. No session exists yet. */
@@ -184,16 +185,28 @@ export class AuthService {
   private async loginChecked(identifier: string, password: string, masked: string, ctx: ReturnType<typeof signInCtx>, ip: string | null,
     userAgent: string | undefined, requestId: string, failed: () => Promise<void>, deviceCookie?: string): Promise<LoginResult> {
 
-    const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT user_id::text AS user_id, password_hash, must_change, locked_until, status::text AS status
-      FROM auth_local_lookup(${identifier})`);
+    const rows = await this.db.client.$queryRaw<LookupRow[]>(Prisma.sql`SELECT l.user_id::text AS user_id, l.password_hash, l.must_change, l.locked_until, l.status::text AS status,
+        sso_local_blocked(l.user_id) AS sso_blocked
+      FROM auth_local_lookup(${identifier}) l`);
     const row = rows[0];
     const locked = !!row?.locked_until && row.locked_until.getTime() > Date.now();
     const statusOk = row?.status === 'active' || row?.status === 'pending_assignment';
     const eligible = !!row && !locked && statusOk;
 
+    // Enforce SSO (9633, slice 2): a linked account's local password is never checked at all. The
+    // dummy verify pays the same argon2 cost and the answer below is the same 401 as a wrong
+    // password or an unknown identifier, so neither timing nor body says the account is linked,
+    // enforced, or that the password typed was right. No lockout bookkeeping runs either.
+    const ssoBlocked = eligible && row?.sso_blocked === true;
     let ok = false;
-    if (eligible && row) ok = await this.passwords.verify(row.password_hash, password);
+    if (eligible && row && !ssoBlocked) ok = await this.passwords.verify(row.password_hash, password);
     else await this.passwords.dummyVerify(password);
+    if (ssoBlocked && row) {
+      await failed();
+      await this.syslog.write('warn', 'local_sign_in_sso_enforced', { identifier_hmac: masked, ip }, row.user_id, requestId);
+      await this.securityLog.write({ event: 'sign_in_failed', outcome: 'failure', userId: row.user_id, identifier, ctx, detail: { reason: 'sso_enforced' } });
+      throw problems.invalidCredentials();
+    }
 
     if (!row) {
       await failed();

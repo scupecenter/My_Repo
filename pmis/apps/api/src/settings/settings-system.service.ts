@@ -5,8 +5,8 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { DbCallService } from '../db/db-call.service';
 
-/** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. */
-function split(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
+/** A body of a settings save: an object; the reason is sent to the database apart from the closed rest. One owner for every settings save door. */
+export function splitSettingsBody(raw: unknown): { reason: string | null; rest: Record<string, unknown> } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
     throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
   }
@@ -57,7 +57,7 @@ export class SettingsSystemService {
   async setSystem(ifMatch: string | undefined, raw: unknown): Promise<SettingsSystem> {
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
-    const { reason, rest } = split(raw);
+    const { reason, rest } = splitSettingsBody(raw);
 return this.db.doorJson<SettingsSystem>(Prisma.sql`SELECT admin_set_settings_system(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 }
