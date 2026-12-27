@@ -1,0 +1,279 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+
+/**
+ * Packages 11 / 32 / 52 (GitHub inbound, Release publishing,
+ * GitLab/Bitbucket): signed-webhook verification, event normalisation to
+ * the local entity, API pull pagination without a 100 cap, write-back
+ * request builders, native release publishing, and the
+ * test-before-activate / complete-delete contract. The inbound door and
+ * repo tables live in github.service.ts; this module is the provider
+ * protocol half. Pure functions; the sealed token only ever appears in
+ * the Authorization header the caller sends through pinned-https.
+ */
+export type RepoProvider = 'github' | 'gitlab' | 'bitbucket';
+
+export const REPO_HOSTS: Record<RepoProvider, string> = {
+  github: 'api.github.com', gitlab: 'gitlab.com', bitbucket: 'api.bitbucket.org',
+};
+
+function safeEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a); const bb = Buffer.from(b);
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
+/**
+ * Webhook signature verification. GitHub: X-Hub-Signature-256 HMAC.
+ * GitLab: X-Gitlab-Token shared secret (constant-time compare).
+ * Bitbucket: X-Hub-Signature HMAC-SHA256. Empty secret always refuses.
+ */
+export function verifyRepoWebhook(
+  provider: RepoProvider, secret: string, rawBody: string,
+  headers: Record<string, string | undefined>,
+): boolean {
+  if (!secret) return false;
+  if (provider === 'gitlab') {
+    const token = headers['x-gitlab-token'];
+    return Boolean(token) && safeEqual(token!, secret);
+  }
+  const header = provider === 'github'
+    ? headers['x-hub-signature-256'] : headers['x-hub-signature'];
+  if (!header?.startsWith('sha256=')) return false;
+  const expected = 'sha256=' + createHmac('sha256', secret).update(rawBody).digest('hex');
+  return safeEqual(expected, header);
+}
+
+export interface RepoEvent {
+  provider: RepoProvider;
+  kind: 'ping' | 'push' | 'pull_request' | 'issue' | 'release' | 'pipeline' | 'unknown';
+  repoFullName: string | null;
+  externalId: string | null;
+  title: string | null;
+  /** Local entity the event applies to (point 6), never a parallel table. */
+  localEntity: 'task' | 'release' | 'none';
+  dedupeKey: string;
+}
+
+function str(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
+}
+function finish(provider: RepoProvider, kind: RepoEvent['kind'],
+  repo: string | null, id: string | null, title: string | null): RepoEvent {
+  return {
+    provider, kind, repoFullName: repo, externalId: id, title,
+    localEntity: kind === 'release' ? 'release'
+      : kind === 'issue' || kind === 'pull_request' ? 'task' : 'none',
+    dedupeKey: createHash('sha256')
+      .update([provider, kind, repo ?? '', id ?? ''].join('|')).digest('hex'),
+  };
+}
+
+/** One verified webhook payload to the normalised local event. */
+export function parseRepoEvent(
+  provider: RepoProvider, eventName: string, payload: unknown,
+): RepoEvent {
+  const o = (payload ?? {}) as Record<string, unknown>;
+  if (provider === 'github') {
+    const repo = str((o.repository as Record<string, unknown>)?.full_name);
+    if (eventName === 'ping') return finish(provider, 'ping', repo, str(o.hook_id), null);
+    if (eventName === 'push') return finish(provider, 'push', repo, str(o.after), null);
+    if (eventName === 'pull_request') {
+      const pr = (o.pull_request ?? {}) as Record<string, unknown>;
+      return finish(provider, 'pull_request', repo, String(pr.number ?? ''), str(pr.title));
+    }
+    if (eventName === 'issues') {
+      const issue = (o.issue ?? {}) as Record<string, unknown>;
+      return finish(provider, 'issue', repo, String(issue.number ?? ''), str(issue.title));
+    }
+    if (eventName === 'release') {
+      const rel = (o.release ?? {}) as Record<string, unknown>;
+      return finish(provider, 'release', repo, str(rel.tag_name), str(rel.name));
+    }
+    return finish(provider, 'unknown', repo, null, null);
+  }
+  if (provider === 'gitlab') {
+    const project = (o.project ?? {}) as Record<string, unknown>;
+    const repo = str(project.path_with_namespace);
+    const attrs = (o.object_attributes ?? {}) as Record<string, unknown>;
+    const kind = eventName.includes('Merge Request') ? 'pull_request'
+      : eventName.includes('Issue') ? 'issue'
+      : eventName.includes('Pipeline') ? 'pipeline'
+      : eventName.includes('Push') ? 'push'
+      : eventName.includes('Release') ? 'release' : 'unknown';
+    return finish(provider, kind, repo,
+      attrs.iid !== undefined ? String(attrs.iid) : str(o.checkout_sha), str(attrs.title));
+  }
+  const repo = str((o.repository as Record<string, unknown>)?.full_name);
+  const kind = eventName.startsWith('pullrequest:') ? 'pull_request'
+    : eventName.startsWith('issue:') ? 'issue'
+    : eventName.startsWith('repo:push') ? 'push'
+    : eventName.startsWith('repo:commit_status') ? 'pipeline' : 'unknown';
+  const pr = (o.pullrequest ?? o.issue ?? {}) as Record<string, unknown>;
+  return finish(provider, kind, repo,
+    pr.id !== undefined ? String(pr.id) : null, str(pr.title));
+}
+
+/**
+ * API pull pagination (point 6, no 100 cap): next page URL from the
+ * provider's own headers/body. GitHub/GitLab: Link rel="next".
+ * Bitbucket: JSON `next` field. Null means the last page.
+ */
+export function repoNextPage(
+  provider: RepoProvider,
+  headers: Record<string, string | undefined>,
+  body: unknown,
+): string | null {
+  if (provider === 'bitbucket') {
+    const next = (body as { next?: unknown } | null)?.next;
+    return typeof next === 'string' && next.startsWith('https://') ? next : null;
+  }
+  const link = headers.link ?? headers.Link;
+  if (!link) return null;
+  for (const part of link.split(',')) {
+    const match = part.match(/<([^>]+)>\s*;\s*rel="next"/);
+    if (match && match[1]!.startsWith('https://')) return match[1]!;
+  }
+  return null;
+}
+
+/** Collect every page through an injected transport (mock HTTP in tests). */
+export async function pullAllPages<T>(
+  provider: RepoProvider,
+  firstUrl: string,
+  fetchPage: (url: string) => Promise<{
+    headers: Record<string, string | undefined>; body: unknown; items: T[];
+  }>,
+  maxPages = 1000,
+): Promise<T[]> {
+  const out: T[] = [];
+  let url: string | null = firstUrl;
+  for (let page = 0; url && page < maxPages; page++) {
+    const res = await fetchPage(url);
+    out.push(...res.items);
+    url = repoNextPage(provider, res.headers, res.body);
+  }
+  return out;
+}
+
+/** Write-back: comment on the linked issue/PR (point 6). */
+export function repoCommentCall(
+  provider: RepoProvider, repoFullName: string, externalId: string,
+  token: string, text: string,
+): { method: string; url: string; headers: Record<string, string>; body: string } {
+  const repo = repoFullName.split('/').map(encodeURIComponent).join('/');
+  const id = encodeURIComponent(externalId);
+  if (provider === 'github') {
+    return {
+      method: 'POST', url: `https://${REPO_HOSTS.github}/repos/${repo}/issues/${id}/comments`,
+      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' },
+      body: JSON.stringify({ body: text }),
+    };
+  }
+  if (provider === 'gitlab') {
+    return {
+      method: 'POST',
+      url: `https://${REPO_HOSTS.gitlab}/api/v4/projects/${encodeURIComponent(repoFullName)}/issues/${id}/notes`,
+      headers: { 'private-token': token },
+      body: JSON.stringify({ body: text }),
+    };
+  }
+  return {
+    method: 'POST',
+    url: `https://${REPO_HOSTS.bitbucket}/2.0/repositories/${repo}/pullrequests/${id}/comments`,
+    headers: { authorization: `Bearer ${token}` },
+    body: JSON.stringify({ content: { raw: text } }),
+  };
+}
+
+/** Connection test probe (point 4): the provider's own identity door. */
+export function repoProbeCall(provider: RepoProvider, token: string): {
+  url: string; headers: Record<string, string>;
+} {
+  if (provider === 'github') {
+    return { url: `https://${REPO_HOSTS.github}/user`,
+      headers: { authorization: `Bearer ${token}` } };
+  }
+  if (provider === 'gitlab') {
+    return { url: `https://${REPO_HOSTS.gitlab}/api/v4/user`,
+      headers: { 'private-token': token } };
+  }
+  return { url: `https://${REPO_HOSTS.bitbucket}/2.0/user`,
+    headers: { authorization: `Bearer ${token}` } };
+}
+
+// ------------------------------------------------------- release publishing
+export interface ReleasePublishInput {
+  repoFullName: string;
+  tag: string;
+  name: string;
+  notes: string;
+  prerelease: boolean;
+  /** Stable idempotency key: republishing the same release is a no-op. */
+  idempotencyKey: string;
+}
+
+export function releaseIdempotencyKey(repoFullName: string, tag: string): string {
+  return createHash('sha256').update(`release|${repoFullName}|${tag}`).digest('hex');
+}
+
+/** Native GitHub Releases publish call (package 32, not a generic webhook). */
+export function githubReleaseCall(token: string, input: ReleasePublishInput): {
+  method: string; url: string; headers: Record<string, string>; body: string;
+} {
+  const repo = input.repoFullName.split('/').map(encodeURIComponent).join('/');
+  return {
+    method: 'POST',
+    url: `https://${REPO_HOSTS.github}/repos/${repo}/releases`,
+    headers: {
+      authorization: `Bearer ${token}`, accept: 'application/vnd.github+json',
+      'idempotency-key': input.idempotencyKey,
+    },
+    body: JSON.stringify({
+      tag_name: input.tag, name: input.name, body: input.notes,
+      prerelease: input.prerelease, generate_release_notes: false,
+    }),
+  };
+}
+
+export function parseReleaseResult(status: number, payload: unknown): {
+  ok: boolean; alreadyExists: boolean; releaseId: string | null; retryable: boolean;
+} {
+  const o = (payload ?? {}) as Record<string, unknown>;
+  const alreadyExists = status === 422
+    && JSON.stringify(o).includes('already_exists');
+  return {
+    ok: (status >= 200 && status < 300) || alreadyExists,
+    alreadyExists,
+    releaseId: o.id !== undefined ? String(o.id) : null,
+    retryable: status === 429 || status >= 500,
+  };
+}
+
+// ------------------------------------------------------------- gate/delete
+export function repoFingerprint(cfg: {
+  provider: RepoProvider; repoFullName: string; secretSealed: boolean;
+}): string {
+  return createHash('sha256').update(JSON.stringify({
+    p: cfg.provider, r: cfg.repoFullName.toLowerCase(), s: cfg.secretSealed,
+  })).digest('hex');
+}
+
+/** Activation requires a verified ping/test for the exact fingerprint. */
+export function repoActivationVerdict(input: {
+  enabled: boolean; fingerprint: string;
+  testedFingerprint: string | null; testOk: boolean;
+}): { allowed: boolean; reason: string } {
+  if (!input.enabled) return { allowed: true, reason: 'off' };
+  if (!input.testOk || input.testedFingerprint !== input.fingerprint) {
+    return { allowed: false, reason: 'ping_or_test_required' };
+  }
+  return { allowed: true, reason: 'tested' };
+}
+
+export function repoDeletePlan(provider: RepoProvider): string[] {
+  return [
+    `delete ${provider} repository configuration`,
+    `delete sealed ${provider} token and webhook secret`,
+    `unregister ${provider} webhook and remove record links`,
+    'keep historical delivery log read-only',
+  ];
+}
