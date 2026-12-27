@@ -7,7 +7,9 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, type KeyPurpose, type KeyRecord } from './key-rotation';
-import { KeyProviderUnavailable, normalizeKeyProviderSettings, pinnedExternalSigner, signWithProvider, verifyWithProvider, type KeyProviderSettings } from './key-provider';
+import { KeyProviderUnavailable, normalizeKeyProviderSettings, pinnedExternalSigner, signWithProvider, verifyWithProvider, type ExternalSigner, type KeyProviderSettings } from './key-provider';
+import { nativeKeySigner, NATIVE_KEY_PROVIDERS } from './kms-adapters';
+import { createHash } from 'node:crypto';
 import { configurePurposeSigningDoor, type RoutedSignature } from './signing-consumer';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
@@ -34,9 +36,27 @@ export class TrustConditionalService implements OnModuleInit {
     });
   }
 
-  private externalSigner(secret: string | null) {
-    return pinnedExternalSigner(
-      { resolve: resolveWebhookUrl, request: (target, opts) => requestPinnedHttpsBody(target as never, opts) }, secret);
+  private externalSigner(secret: string | null): ExternalSigner {
+    const transport = { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) };
+    const legacy = pinnedExternalSigner(transport as never, secret);
+    const native = nativeKeySigner(transport as never, secret);
+    const route = (provider: string, endpoint: string) =>
+      (NATIVE_KEY_PROVIDERS as string[]).includes(provider)
+        && !(provider === 'pkcs11' && /^https:\/\//.test(endpoint)) ? native : legacy;
+    return {
+      sign: (input) => route(input.provider, input.endpoint).sign(input),
+      verify: (input) => route(input.provider, input.endpoint).verify!(input),
+    };
+  }
+
+  /** Config fingerprint (package 39, point 4): a test result is bound to the exact provider/key/endpoint/algorithm/region it probed. */
+  private keyProviderFingerprint(cfg: KeyProviderSettings, purpose: string): string {
+    const c = cfg.by_purpose[purpose];
+    return createHash('sha256').update(JSON.stringify({
+      purpose, provider: c?.provider ?? null, key_id: c?.key_id ?? null,
+      endpoint: c?.endpoint ?? null, key_version: c?.key_version ?? null,
+      algorithm: c?.algorithm ?? null, region: c?.region ?? null,
+    })).digest('hex').slice(0, 32);
   }
 
   /**
@@ -282,10 +302,16 @@ export class TrustConditionalService implements OnModuleInit {
     if (!choice.key_id || !choice.endpoint) throw problems.badRequest(`Key provider for ${purpose} needs key_id and endpoint before it can be tested.`);
     const signer = this.externalSigner(secret);
     try {
+      const message = Buffer.from(`trust-key-provider-test:${purpose}:${new Date().toISOString()}`, 'utf8');
       const signature = await signer.sign({ provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
-        keyVersion: choice.key_version,
-        message: Buffer.from(`trust-key-provider-test:${purpose}:${new Date().toISOString()}`, 'utf8') });
-      return { provider: choice.provider, key_version: choice.key_version ?? null, signature_bytes: signature.length };
+        keyVersion: choice.key_version, algorithm: choice.algorithm, region: choice.region, message });
+      const verified = signer.verify
+        ? await signer.verify({ provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
+          keyVersion: choice.key_version, algorithm: choice.algorithm, region: choice.region, message, signature })
+        : false;
+      if (!verified) throw problems.badRequest(`Key provider test for ${purpose} signed but did not verify; signing stays fail-closed.`);
+      return { provider: choice.provider, key_version: choice.key_version ?? null, signature_bytes: signature.length,
+        verified: true, config_fingerprint: this.keyProviderFingerprint(cfg, purpose) };
     } catch { throw problems.badRequest(`Key provider test failed for ${purpose}; signing stays fail-closed.`); }
   }
 
@@ -294,7 +320,7 @@ export class TrustConditionalService implements OnModuleInit {
     const b = parse(z.object({
       purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
       kid: z.string().trim().min(1).max(128),
-      provider: z.enum(['local', 'hsm', 'kms', 'pkcs11']).default('local'),
+      provider: z.enum(['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).default('local'),
       key_version: z.number().int().min(1).max(1000000).optional(),
       expires_at: z.string().datetime().nullable().optional(),
     }).strict(), raw);
@@ -323,7 +349,7 @@ export class TrustConditionalService implements OnModuleInit {
     const b = parse(z.object({
       purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
       kid: z.string().trim().min(1).max(128),
-      provider: z.enum(['local', 'hsm', 'kms', 'pkcs11']).optional(),
+      provider: z.enum(['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).optional(),
       key_id: z.string().trim().min(1).max(200).optional(),
       endpoint: z.string().trim().min(1).max(500).optional(),
       key_version: z.number().int().min(1).max(1000000).optional(),
@@ -594,19 +620,23 @@ export class TrustConditionalService implements OnModuleInit {
     this.requireAdmin(auth);
     const b = parse(z.object({
       purpose: z.enum(['report_seal', 'qr_label', 'excel_template', 'vendor_update', 'vendor_license', 'mobile_signing', 'file_encryption', 'context']),
-      provider: z.enum(['hsm', 'kms', 'pkcs11']).optional(),
+      provider: z.enum(['hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).optional(),
       key_id: z.string().trim().min(1).max(200).optional(),
       endpoint: z.string().trim().min(1).max(500).optional(),
       key_version: z.number().int().min(1).max(1000000).optional(),
+      algorithm: z.string().trim().regex(/^[A-Za-z0-9_.-]{1,80}$/).optional(),
+      region: z.string().trim().regex(/^[a-z]{2}-[a-z]+-\d$/).optional(),
       key_provider_secret: z.string().trim().min(1).max(4000).optional(),
     }).strict(), raw);
     this.assertSigningPurpose(b.purpose);
     const stored = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
-    const draft = b.provider || b.key_id || b.endpoint || b.key_version
+    const draft = b.provider || b.key_id || b.endpoint || b.key_version || b.algorithm || b.region
       ? { provider: b.provider ?? stored.by_purpose[b.purpose]?.provider ?? 'kms',
           key_id: b.key_id ?? stored.by_purpose[b.purpose]?.key_id,
           endpoint: b.endpoint ?? stored.by_purpose[b.purpose]?.endpoint,
-          key_version: b.key_version ?? stored.by_purpose[b.purpose]?.key_version }
+          key_version: b.key_version ?? stored.by_purpose[b.purpose]?.key_version,
+          algorithm: b.algorithm ?? stored.by_purpose[b.purpose]?.algorithm,
+          region: b.region ?? stored.by_purpose[b.purpose]?.region }
       : stored.by_purpose[b.purpose];
     if (!draft || draft.provider === 'local') {
       throw problems.badRequest(`Purpose ${b.purpose} has no external key provider configured to test.`);
@@ -628,6 +658,7 @@ export class TrustConditionalService implements OnModuleInit {
     const secret = b.key_provider_secret ?? (await this.readSecret('key_provider'));
     const r = await this.probeKeyProvider(cfg, b.purpose, secret);
     return { purpose: b.purpose, provider: r.provider, key_version: r.key_version, signature_bytes: r.signature_bytes,
+      verified: r.verified, config_fingerprint: r.config_fingerprint,
       imposed: stored.imposed, tested_at: new Date().toISOString() };
   }
 

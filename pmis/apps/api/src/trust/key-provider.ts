@@ -4,10 +4,10 @@
  * process; when the provider is unreachable signing stops (fail closed) — there is no silent
  * fallback to a local key. Settings choose the provider per purpose.
  */
-export type KeyProviderKind = 'local' | 'hsm' | 'kms' | 'pkcs11';
+export type KeyProviderKind = 'local' | 'hsm' | 'kms' | 'pkcs11' | 'aws_kms' | 'azure_key_vault' | 'gcp_kms' | 'vault';
 export interface KeyProviderSettings {
   imposed: boolean;
-  by_purpose: Record<string, { provider: KeyProviderKind; key_id?: string; endpoint?: string; key_version?: number }>;
+  by_purpose: Record<string, { provider: KeyProviderKind; key_id?: string; endpoint?: string; key_version?: number; algorithm?: string; region?: string }>;
 }
 export const KEY_PROVIDER_DEFAULTS: KeyProviderSettings = { imposed: false, by_purpose: {} };
 export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings {
@@ -19,7 +19,7 @@ export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings 
     for (const [purpose, v] of Object.entries(r.by_purpose as Record<string, unknown>).slice(0, 50)) {
       if (!v || typeof v !== 'object' || Array.isArray(v)) continue;
       const s = v as Record<string, unknown>;
-      const provider = (['local', 'hsm', 'kms', 'pkcs11'] as const).find((p) => p === s.provider);
+      const provider = (['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault'] as const).find((p) => p === s.provider);
       if (!provider) continue;
       out.by_purpose[purpose.slice(0, 80)] = {
         provider,
@@ -27,6 +27,8 @@ export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings 
         endpoint: typeof s.endpoint === 'string' ? s.endpoint.slice(0, 500) : undefined,
         key_version: typeof s.key_version === 'number' && Number.isInteger(s.key_version) && s.key_version >= 1
           ? Math.min(s.key_version, 1000000) : undefined,
+        algorithm: typeof s.algorithm === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(s.algorithm) ? s.algorithm : undefined,
+        region: typeof s.region === 'string' && /^[a-z]{2}-[a-z]+-\d$/.test(s.region) ? s.region : undefined,
       };
     }
   }
@@ -34,9 +36,9 @@ export function normalizeKeyProviderSettings(raw: unknown): KeyProviderSettings 
 }
 export interface ExternalSigner {
   /** Sign inside the provider; implementations must never return or accept private key material. */
-  sign(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; message: Buffer }): Promise<Buffer>;
+  sign(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; algorithm?: string; region?: string; message: Buffer }): Promise<Buffer>;
   /** Verify inside the provider (old artefacts after rotation); absent means verification fails closed. */
-  verify?(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; message: Buffer; signature: Buffer }): Promise<boolean>;
+  verify?(input: { provider: Exclude<KeyProviderKind, 'local'>; keyId: string; endpoint: string; keyVersion?: number; algorithm?: string; region?: string; message: Buffer; signature: Buffer }): Promise<boolean>;
 }
 export class KeyProviderUnavailable extends Error {}
 export async function signWithProvider(
@@ -52,7 +54,7 @@ export async function signWithProvider(
   if (!choice?.key_id || !choice?.endpoint) throw new KeyProviderUnavailable(`Key provider for ${purpose} needs key_id and endpoint.`);
   if (!deps.external) throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} is not connected; signing stops.`);
   try {
-    const signature = await deps.external.sign({ provider, keyId: choice.key_id, endpoint: choice.endpoint, keyVersion: choice.key_version, message });
+    const signature = await deps.external.sign({ provider, keyId: choice.key_id, endpoint: choice.endpoint, keyVersion: choice.key_version, algorithm: choice.algorithm, region: choice.region, message });
     return { signature, provider, key_version: choice.key_version ?? null };
   } catch {
     throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; signing stops without local fallback.`);
@@ -80,7 +82,7 @@ export async function verifyWithProvider(
   if (!deps.external?.verify) throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} is not connected; verification stops.`);
   const keyVersion = deps.keyVersion ?? choice.key_version;
   try {
-    const valid = await deps.external.verify({ provider, keyId: choice.key_id, endpoint: choice.endpoint, keyVersion, message, signature });
+    const valid = await deps.external.verify({ provider, keyId: choice.key_id, endpoint: choice.endpoint, keyVersion, algorithm: choice.algorithm, region: choice.region, message, signature });
     return { valid: valid === true, provider, key_version: keyVersion ?? null };
   } catch {
     throw new KeyProviderUnavailable(`Key provider ${provider} for ${purpose} failed; verification stops without local fallback.`);

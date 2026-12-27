@@ -100,7 +100,7 @@ export function TrustSettings() {
               <li key={p} className="flex flex-wrap items-center gap-2" data-testid={`trust-provider-${p}`}>
                 <span className="mono w-36">{p}</span>
                 <select className="input w-auto" data-testid={`trust-provider-kind-${p}`} value={d.provider} onChange={(e) => setD({ provider: e.target.value })}>
-                  {['local', 'hsm', 'kms', 'pkcs11'].map((k) => <option key={k} value={k}>{k}</option>)}
+                  {['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault'].map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
                 <input className="input w-36" data-testid={`trust-provider-key-${p}`} placeholder={t('trust.provider_key_id')} value={d.key_id} onChange={(e) => setD({ key_id: e.target.value })} />
                 <input className="input flex-1" data-testid={`trust-provider-endpoint-${p}`} placeholder="https://…" value={d.endpoint} onChange={(e) => setD({ endpoint: e.target.value })} />
@@ -219,7 +219,7 @@ export function TrustSettings() {
             <input className="input mt-1 font-normal" data-testid="trust-key-kid" value={kid} onChange={(e) => setKid(e.target.value)} /></label>
           <label className="text-sm font-semibold">{t('trust.provider_kind')}
             <select className="input mt-1 font-normal" data-testid="trust-key-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
-              {['local', 'hsm', 'kms', 'pkcs11'].map((p) => <option key={p} value={p}>{p}</option>)}
+              {['local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault'].map((p) => <option key={p} value={p}>{p}</option>)}
             </select></label>
           <button type="button" className="btn btn-primary" data-testid="trust-key-register" disabled={busy || !kid.trim()}
             onClick={() => void run(async () => { await register.mutateAsync({ purpose, kid: kid.trim(), provider, expires_at: null }); setKid(''); }, t('trust.key_registered'))}>
