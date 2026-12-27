@@ -10,8 +10,6 @@
   "omconn.tested": "Test passed for this config",
   "omconn.untested": "Test required",
   "omconn.sealed": "sealed",
-  "omconn.deliveries": "Bridge deliveries / dead-letters",
-  "omconn.requeue": "Requeue",
   "omconn.unmapped": "Unmapped alarms",
   "omconn.siteId": "site_id (local site)",
   "omconn.resolve": "Map to site",

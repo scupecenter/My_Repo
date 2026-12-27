@@ -373,6 +373,52 @@ BEGIN
   RETURN public.om_bom_json(b);
 END $$;
 
+
+-- Entity deletion (full CRUD): delete one BOM (lines cascade, movement-line
+-- tags null out) or remove one item's spare-part policy (the warehouse item
+-- itself stays). Warehouse-items delete grant + a reason, audited.
+CREATE OR REPLACE FUNCTION public.om_delete_bom(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE b public.wh_boms%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.om_actor_can('warehouse_items', 'delete', NULL) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a warehouse-items deleter deletes a BOM.'));
+  END IF;
+  PERFORM public.calc_require_reason(p ->> 'reason');
+  SELECT * INTO b FROM public.wh_boms WHERE id = nullif(p ->> 'id', '')::uuid FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  DELETE FROM public.wh_boms WHERE id = b.id;
+  PERFORM public.log_audit_write('om_bom_delete', 'wh_bom', b.id::text, to_jsonb(b),
+    jsonb_build_object('deleted', true), btrim(p ->> 'reason'));
+  RETURN jsonb_build_object('ok', true, 'entity', 'bom', 'id', b.id, 'deleted', true);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_delete_spare_part(p_item uuid, p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE it public.warehouse_items%ROWTYPE; before jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.om_actor_can('warehouse_items', 'delete', NULL) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a warehouse-items deleter removes spare-part policy.'));
+  END IF;
+  PERFORM public.calc_require_reason(p ->> 'reason');
+  SELECT * INTO it FROM public.warehouse_items WHERE id = p_item FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  before := jsonb_build_object('is_spare_part', it.is_spare, 'spare_category', it.criticality,
+                               'min_qty', it.min_stock, 'max_qty', it.max_stock);
+  UPDATE public.warehouse_items SET
+    is_spare = false, criticality = NULL, min_stock = NULL, max_stock = NULL,
+    version = version + 1, updated_at = clock_timestamp()
+   WHERE id = p_item RETURNING * INTO it;
+  IF to_regprocedure('public.admin_save_reorder_limit(uuid,numeric,numeric,text,integer)') IS NOT NULL THEN
+    PERFORM public.admin_save_reorder_limit(p_item, NULL, NULL, btrim(p ->> 'reason'), NULL);
+  END IF;
+  PERFORM public.log_audit_write('om_spare_part_delete', 'warehouse_item', p_item::text, before,
+    jsonb_build_object('deleted', true, 'is_spare_part', false), btrim(p ->> 'reason'));
+  RETURN jsonb_build_object('ok', true, 'entity', 'spare_part', 'id', p_item, 'deleted', true);
+END $$;
+
 -- ---------------------------------------------------------------- function grants
 DO $$
 DECLARE f text; r text;
@@ -384,7 +430,8 @@ BEGIN
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'om_tag_movement_lines(uuid,jsonb)', 'om_set_spare_part(uuid,jsonb)',
-    'om_save_bom(jsonb)', 'om_boms_json()'] LOOP
+    'om_save_bom(jsonb)', 'om_boms_json()',
+    'om_delete_bom(jsonb)', 'om_delete_spare_part(uuid,jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

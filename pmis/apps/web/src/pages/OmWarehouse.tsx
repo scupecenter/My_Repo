@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOmBoms, useOmDispatchBoard, useOmReconciliation, useOmSpareParts } from '@/api/omWarehouse';
+import { useOmBoms, useOmDeleteBom, useOmDeleteSparePart, useOmDispatchBoard, useOmReconciliation, useOmSpareParts } from '@/api/omWarehouse';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { Select } from '@/components/ui/Select';
 
@@ -17,6 +17,8 @@ export function OmWarehouse() {
   const spares = useOmSpareParts();
   const recon = useOmReconciliation();
   const boms = useOmBoms();
+  const deleteBom = useOmDeleteBom();
+  const deleteSpare = useOmDeleteSparePart();
   if (board.isLoading || spares.isLoading) return <LoadingSkeleton rows={4} />;
   const rows = board.data?.items ?? [];
   const parts = spares.data?.items ?? [];
@@ -65,6 +67,7 @@ export function OmWarehouse() {
                 <span role="cell" className="flex-1 text-end">{p.min_qty ?? '—'}</span><span role="cell" className="flex-1 text-end">{p.max_qty ?? '—'}</span>
                 <span role="cell" className="flex-1 text-end">{p.needs_reorder ? p.suggested_qty : '—'}</span>
                 <span role="cell" className="flex-1">{p.contracts.join(', ')}</span>
+              <span role="cell"><button type="button" className="btn" onClick={() => deleteSpare.mutate(p.item_id)}>Delete</button></span>
               </div>))}
             </div></div></div>
         )}
@@ -93,7 +96,8 @@ export function OmWarehouse() {
         {(boms.data?.items ?? []).length === 0 ? <EmptyState title={t('wh.om_no_boms')} /> :
           (boms.data?.items ?? []).map((b) => (
             <p key={b.id} className="text-sm"><span className="mono">{b.code}</span> {b.name_en} — {b.lines.length} {t('wh.om_bom_lines')}
-              {' · '}<span className={b.covered ? '' : 'font-semibold text-lateInk'}>{b.covered ? t('wh.om_covered') : t('wh.om_short')}</span></p>
+              {' · '}<span className={b.covered ? '' : 'font-semibold text-lateInk'}>{b.covered ? t('wh.om_covered') : t('wh.om_short')}</span>
+              {' '}<button type="button" className="btn" onClick={() => deleteBom.mutate(b.id)}>Delete</button></p>
           ))}
       </section>
     </div>

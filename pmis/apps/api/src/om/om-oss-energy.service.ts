@@ -5,7 +5,9 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
-  omDecommissionRefreshSchema, omEnergySummarySchema, omOssAlarmSchema,
+  OM_OSS_ENERGY_CAN_EXECUTE, omDecommissionRefreshSchema,
+  omDecommissionRefreshVerdict, omDegradationVerdict, omEnergyAnomaly,
+  omEnergySummarySchema, omOssAlarmSchema, omSpecificConsumption,
   omTelemetryDegradationSchema, omTelemetryReadingSchema,
 } from "./om-oss-energy.schema";
 
@@ -31,6 +33,7 @@ export class OmOssEnergyService {
       om_energy_summary: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_energy_summary(${j}::jsonb) AS j`,
       om_telemetry_degradation_sweep: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_degradation_sweep(${j}::jsonb) AS j`,
       om_decommission_refresh_propose: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_decommission_refresh_propose(${j}::jsonb) AS j`,
+      om_telemetry_delete: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_delete(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om oss/energy door ${fn}`);
     const r = await q();
@@ -46,24 +49,67 @@ export class OmOssEnergyService {
   /** POST /om/operations/telemetry-readings: one reading (telemetry/manual/invoice/OSS). */
   async ingestReading(auth: AuthContext, raw: unknown) {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
-    return this.door("om_telemetry_reading_ingest", parse(omTelemetryReadingSchema, raw));
+    const b = parse(omTelemetryReadingSchema, raw);
+    const settings = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_energy_settings() AS j`;
+    const anomaly = omEnergyAnomaly(b.metric_code, b.value, {
+      fuel_anomaly_pct: Number(settings[0]?.j?.fuel_anomaly_pct ?? 20),
+      battery_low_pct: Number(settings[0]?.j?.battery_low_pct ?? 30),
+    });
+    const result = (await this.door("om_telemetry_reading_ingest", b)) as Record<string, unknown>;
+    return { ...result, anomaly, can_execute: OM_OSS_ENERGY_CAN_EXECUTE };
   }
 
   /** POST /om/operations/telemetry-degradation/sweep: item 18 proposals only. */
   async degradationSweep(auth: AuthContext, raw: unknown) {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
-    return this.door("om_telemetry_degradation_sweep", parse(omTelemetryDegradationSchema, raw ?? {}));
+    const b = parse(omTelemetryDegradationSchema, raw ?? {});
+    const result = (await this.door("om_telemetry_degradation_sweep", b)) as {
+      proposals?: Record<string, unknown>[];
+    };
+    const proposals = (result.proposals ?? []).map((proposal) => ({
+      ...proposal,
+      verdict: omDegradationVerdict(
+        typeof proposal.baseline_avg === "number" ? proposal.baseline_avg : null,
+        typeof proposal.recent_avg === "number" ? proposal.recent_avg : null,
+        Number(proposal.threshold_pct ?? b.degradation_pct ?? 20),
+        proposal.direction === "rise" ? "rise" : "drop",
+      ),
+    }));
+    return { ...result, proposals, can_execute: OM_OSS_ENERGY_CAN_EXECUTE };
   }
 
   /** POST /om/operations/decommission-refresh: items 15/16 proposal to Portfolio/Steering, HITL only. */
   async decommissionRefresh(auth: AuthContext, raw: unknown) {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
-    return this.door("om_decommission_refresh_propose", parse(omDecommissionRefreshSchema, raw));
+    const result = (await this.door(
+      "om_decommission_refresh_propose", parse(omDecommissionRefreshSchema, raw),
+    )) as Record<string, unknown>;
+    return {
+      ...result,
+      verdict: omDecommissionRefreshVerdict(Number(result.open_tickets ?? 0)),
+      can_execute: OM_OSS_ENERGY_CAN_EXECUTE,
+    };
   }
 
   /** GET /om/operations/energy-summary: fuel/energy/specific consumption for #4462. */
   async energySummary(auth: AuthContext, raw: unknown) {
     await this.access.requireModuleView(auth, "corrective_work_orders");
-    return this.door("om_energy_summary", parse(omEnergySummarySchema, raw ?? {}));
+    const result = (await this.door(
+      "om_energy_summary", parse(omEnergySummarySchema, raw ?? {}),
+    )) as { rows?: Record<string, unknown>[] };
+    const rows = (result.rows ?? []).map((row) => ({
+      ...row,
+      specific_consumption_l_per_kwh: omSpecificConsumption(
+        typeof row.fuel_litres === "number" ? row.fuel_litres : null,
+        typeof row.energy_kwh === "number" ? row.energy_kwh : null,
+      ),
+    }));
+    return { ...result, rows, can_execute: OM_OSS_ENERGY_CAN_EXECUTE };
+  }
+
+  /** DELETE /om/operations/telemetry-readings/:id */
+  async deleteReading(auth: AuthContext, id: string) {
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "delete"))) throw problems.forbidden();
+    return this.door("om_telemetry_delete", { id });
   }
 }

@@ -198,7 +198,7 @@ export function parseSyslog(line: string, regionId: number): OmAlarmEnvelope {
 }
 
 /** Unmapped queue: no invented link; a human maps site/asset, then it resolves. */
-export function unmappedResolution(_a: OmAlarmEnvelope, mappedSiteId: string | null): "mapped" | "unmapped" {
+export function unmappedResolution(mappedSiteId: string | null): "mapped" | "unmapped" {
   // A site_code string alone is not a link: only a human-chosen site/asset id maps.
   return mappedSiteId ? "mapped" : "unmapped";
 }
@@ -255,14 +255,8 @@ export function configFingerprint(config: Record<string, unknown>): string {
   return createHash("sha256").update(JSON.stringify(stable(config))).digest("hex");
 }
 
-/** Retry/backoff schedule shared by the bridge doors (seconds, capped). */
-export function backoffSeconds(attempt: number): number {
-  return Math.min(3600, 5 * 2 ** Math.max(0, attempt - 1));
-}
-
-
 /* ---- Repair (packages 29/44/56): field mapping, telemetry, SNMP wire,
- * MQTT consumer framing and delivery verdicts. Pure layer, unit-tested. ---- */
+ * MQTT consumer framing. Pure layer, unit-tested. ---- */
 
 /** Field Mapping (Settings `field_mapping`): source path -> envelope field,
  * plus optional severity value translation. Applied before validation, so a
@@ -379,16 +373,6 @@ export function parseTelemetryReadings(
     });
   });
   return { readings, rejected };
-}
-
-/** Delivery / dead-letter verdict for the bridge + consumer ledger. */
-export function deliveryVerdict(
-  attempts: number, maxAttempts: number,
-): { state: "retry" | "dead"; backoffSeconds: number } {
-  const max = Math.min(20, Math.max(1, Math.floor(maxAttempts) || 5));
-  return attempts >= max
-    ? { state: "dead", backoffSeconds: 0 }
-    : { state: "retry", backoffSeconds: backoffSeconds(attempts) };
 }
 
 /* ---- Collector source allowlist + MQTT transport + OSS paging ---- */

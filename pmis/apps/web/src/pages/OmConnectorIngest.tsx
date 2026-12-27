@@ -2,14 +2,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useOmConnectorConfig, useOmConnectorSave, useOmConnectorTest, useOmConnectorWipe,
-  useOmDeliveries, useOmDeliveryRequeue, useOmResolveUnmapped, useOmUnmapped,
+  useOmResolveUnmapped, useOmUnmapped,
 } from "../api/omConnector";
 
 const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as const;
 
 /** Packages 29/44/56 settings surface: OFF by default, sealed write-only
  * secrets, Test before enable (fingerprint enforced server-side), full
- * delete, unmapped queue and delivery dead-letters with requeue. */
+ * delete and the unmapped-alarm mapping queue. No parallel delivery
+ * queue exists: bridge publishes are synchronous. */
 export function OmConnectorIngest() {
   const { t } = useTranslation();
   const unmapped = useOmUnmapped();
@@ -17,8 +18,6 @@ export function OmConnectorIngest() {
   const config = useOmConnectorConfig();
   const save = useOmConnectorSave();
   const wipe = useOmConnectorWipe();
-  const deliveries = useOmDeliveries();
-  const requeue = useOmDeliveryRequeue();
   const resolve = useOmResolveUnmapped();
   const [link, setLink] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -88,27 +87,13 @@ export function OmConnectorIngest() {
         {(unmapped.data ?? []).map((row) => (
           <li key={row.id}>
             {row.source_ref} · {row.severity} · {row.alarm_code ?? ""} · ×{row.occurrence_count}{" "}
-            <input className="input" placeholder={t("omconn.siteId")}
+            <input className="input" aria-label={t("omconn.siteId")}
               aria-label={`${row.source_ref} site_id`} value={link[row.id] ?? ""}
               onChange={(e) => setLink({ ...link, [row.id]: e.target.value })} />
             <button type="button" className="btn" disabled={!link[row.id]}
               onClick={() => resolve.mutate({ id: row.id, site_id: link[row.id] })}>
               {t("omconn.resolve")}
             </button>
-          </li>
-        ))}
-      </ul>
-      <h3 className="font-semibold">{t("omconn.deliveries")}</h3>
-      <ul>
-        {(deliveries.data ?? []).map((d) => (
-          <li key={d.id}>
-            {d.direction} {d.protocol} {d.topic} · {d.status} · {d.attempts}/{d.max_attempts}
-            {d.last_error ? ` · ${d.last_error}` : ""}
-            {d.status === "dead" && (
-              <button type="button" className="btn" onClick={() => requeue.mutate(d.id)}>
-                {t("omconn.requeue")}
-              </button>
-            )}
           </li>
         ))}
       </ul>

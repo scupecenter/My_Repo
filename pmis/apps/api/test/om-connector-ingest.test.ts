@@ -6,7 +6,7 @@ import {
 } from "../src/om/kafka-native";
 import {
   OM_METRICS_CATALOG, allowedSourcesValid, applyFieldMapping, clearOnRestore, configFingerprint, decodeSnmpMessage,
-  dedupeKeyOf, deliveryVerdict, machineAuthOk, mqttConnectPacket,
+  dedupeKeyOf, machineAuthOk, mqttConnectPacket,
   mqttPublishPacket, mqttSubscribePacket, parseCsvAlarms, parseJsonAlarms, parseMqttPacket,
   mqttTransportVerdict, ossNextOffset, parseSyslog, parseTelemetryReadings, parseTmf642Alarm, rateVerdict, snmpGetPacket, sourceAllowed,
   snmpTrapToAlarm, stormVerdict, unmappedResolution,
@@ -57,8 +57,8 @@ describe("om connector ingest 29/44/56", () => {
   it("SNMP trap and Syslog land in the same envelope, unmapped stays unmapped", () => {
     const trap = snmpTrapToAlarm({ enterprise: "1.3.6.1.4.1.9", genericTrap: 2, specificTrap: 0, agentAddress: "10.0.0.9", varbinds: [{ oid: "1.3.6.1.2.1.1.5.0", value: "rtr-9" }] }, 2, "2026-12-27T10:00:00Z");
     expect(trap.source_system).toBe("nms");
-    expect(unmappedResolution(trap, null)).toBe("unmapped");
-    expect(unmappedResolution(trap, "site-uuid")).toBe("mapped");
+    expect(unmappedResolution(null)).toBe("unmapped");
+    expect(unmappedResolution("site-uuid")).toBe("mapped");
     const sys = parseSyslog("<134>1 2026-12-27T10:00:00Z host1 app 123 ID1 - link down", 2);
     expect(sys.severity).toBe("low");
     expect(sys.source_ref).toContain("host1");
@@ -121,7 +121,8 @@ describe("om connector ingest 29/44/56", () => {
     expect(pkt[0]).toBe(0x10);
     expect(pkt.includes(Buffer.from("MQTT"))).toBe(true);
     const a = parseSyslog("<134>1 2026-12-27T10:00:00Z host1 app 1 ID1 - down", 1);
-    expect(unmappedResolution({ ...a, site_code: "S1" }, null)).toBe("unmapped");
+    expect(a.site_code).toBeDefined();
+    expect(unmappedResolution(null)).toBe("unmapped");
   });
   it("metrics catalog and config fingerprint are stable and secret-free", () => {
     expect(OM_METRICS_CATALOG.length).toBeGreaterThanOrEqual(8);
@@ -152,10 +153,6 @@ describe("om connector ingest 29/44/56", () => {
     expect(out.rejected).toHaveLength(1);
   });
 
-  it("delivery verdict retries with backoff then dead-letters (package 56)", () => {
-    expect(deliveryVerdict(1, 5)).toEqual({ state: "retry", backoffSeconds: 5 });
-    expect(deliveryVerdict(5, 5).state).toBe("dead");
-  });
 
   it("SNMP polling packet decodes; a wrong community is refused (package 44)", () => {
     const pkt = snmpGetPacket("sealed-community", "1.3.6.1.2.1.1.5.0", 7);

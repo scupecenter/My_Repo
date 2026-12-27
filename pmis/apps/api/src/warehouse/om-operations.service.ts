@@ -391,4 +391,19 @@ export class OmOperationsService {
     const items = all.items.filter((i) => i.needs_reorder);
     return { items, counts: { total: items.length, suggested_qty: items.reduce((a, i) => a + i.suggested_qty, 0) } };
   }
+  /** DELETE /warehouse/om/boms/:id: delete one BOM (lines cascade), audited door. */
+  async deleteBom(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin('warehouse_items', 'delete');
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('Unknown BOM.');
+    const b = parse(z.object({ reason }).strict(), raw ?? {});
+    return this.call(Prisma.sql`SELECT om_delete_bom(${JSON.stringify({ id, reason: b.reason })}::jsonb) AS r`);
+  }
+
+  /** DELETE /warehouse/om/spare-parts/:itemId: remove the spare-part policy; the item stays. */
+  async deleteSparePart(auth: AuthContext, itemId: string, raw: unknown) {
+    await this.access.requireAdmin('warehouse_items', 'delete');
+    if (!uuidSchema.safeParse(itemId).success) throw problems.notFound('Unknown item.');
+    const b = parse(z.object({ reason }).strict(), raw ?? {});
+    return this.call(Prisma.sql`SELECT om_delete_spare_part(${itemId}::uuid, ${JSON.stringify(b)}::jsonb) AS r`);
+  }
 }

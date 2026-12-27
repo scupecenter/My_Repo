@@ -137,14 +137,20 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     REVOKE ALL ON public.om_telemetry_readings FROM sham_app, pmis_app;
   END IF;
-  GRANT SELECT, INSERT, UPDATE ON public.om_telemetry_readings TO pmis_definer;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.om_telemetry_readings TO pmis_definer;
 END $$;
 
 -- History guard: readings/alarms are evidence, never silently deleted.
+-- Evidence rows delete only through the audited entity-delete doors
+-- (om_ops_delete / om_telemetry_delete set app.om_entity_delete inside the
+-- transaction); every direct DELETE stays refused.
 CREATE OR REPLACE FUNCTION public.om_oss_energy_no_delete() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION 'om oss/energy: % rows are operational evidence and cannot be deleted', TG_TABLE_NAME
+  IF coalesce(current_setting('app.om_entity_delete', true), '') = '1' THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'om oss/energy: % rows are operational evidence; delete only through the audited entity-delete door', TG_TABLE_NAME
     USING ERRCODE = 'restrict_violation';
 END $$;
 DO $$ BEGIN
@@ -426,10 +432,34 @@ BEGIN
       GROUP BY site_id, asset_id) x), '[]'::jsonb));
 END $$;
 
+
+-- Entity deletion (full CRUD): one telemetry reading, delete grant inside
+-- the row's region scope, snapshot in audit_log.
+CREATE OR REPLACE FUNCTION public.om_telemetry_delete(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.om_telemetry_readings%ROWTYPE;
+BEGIN
+  SELECT * INTO r FROM public.om_telemetry_readings
+   WHERE id = nullif(p ->> 'id', '')::uuid FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'om telemetry: reading not found' USING ERRCODE = 'no_data_found';
+  END IF;
+  PERFORM public.om_ops_guard(r.region_id, 'delete', false);
+  PERFORM set_config('app.om_entity_delete', '1', true);
+  DELETE FROM public.om_telemetry_readings WHERE id = r.id;
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('om_entity_delete', 'om_telemetry_readings', r.id::text,
+          jsonb_build_object('deleted', true, 'snapshot', to_jsonb(r)),
+          coalesce(nullif(btrim(p ->> 'reason'), ''), 'entity deleted from O&M telemetry'));
+  RETURN jsonb_build_object('ok', true, 'entity', 'telemetry_reading', 'id', r.id,
+                            'deleted', true, 'can_execute', false);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'om_oss_settings()', 'om_energy_settings()', 'om_oss_alarm_ingest(jsonb)',
-    'om_telemetry_reading_ingest(jsonb)', 'om_energy_summary(jsonb)'] LOOP
+    'om_telemetry_reading_ingest(jsonb)', 'om_energy_summary(jsonb)',
+    'om_telemetry_delete(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -557,6 +587,8 @@ DO $$ BEGIN
       FOR EACH ROW EXECUTE FUNCTION public.om_oss_energy_no_delete();
   END IF;
 END $$;
+
+GRANT DELETE ON public.om_tickets, public.om_noc_events TO pmis_definer;
 
 CREATE OR REPLACE FUNCTION public.om_telemetry_settings() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

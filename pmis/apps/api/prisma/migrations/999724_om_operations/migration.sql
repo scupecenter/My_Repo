@@ -244,7 +244,7 @@ DO $$ DECLARE t text; BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
 END $$;
 
@@ -712,6 +712,94 @@ BEGIN
                                   OR x.region_id::text = ANY (string_to_array(v, ',')))), '[]'::jsonb));
 END $$;
 
+
+-- Dispatch pre-check context: ticket gate inputs + assignee credentials, so
+-- the API dispatchErrors rule runs on real rows before the transition door
+-- re-checks the same gate in the database.
+CREATE OR REPLACE FUNCTION public.om_ops_dispatch_context(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE t public.om_tickets%ROWTYPE;
+BEGIN
+  SELECT * INTO t FROM public.om_tickets WHERE id = (p ->> 'ticket_id')::uuid;
+  IF NOT FOUND THEN RAISE EXCEPTION 'om operations: ticket not found' USING ERRCODE = 'no_data_found'; END IF;
+  PERFORM public.om_ops_guard(t.region_id, 'edit', false);
+  RETURN jsonb_build_object(
+    'required_skills', to_jsonb(t.required_skills),
+    'safety_checks', to_jsonb(t.safety_checks),
+    'runbook_ref', t.runbook_ref,
+    'credentials', coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'code', k.code, 'kind', k.kind, 'expires_at', k.expires_at))
+      FROM public.om_technician_skills k
+      WHERE k.user_id = nullif(p ->> 'assignee_user_id', '')::uuid), '[]'::jsonb));
+END $$;
+
+-- Entity deletion (full CRUD): one audited door per entity kind. The caller
+-- needs the corrective_work_orders delete grant inside the row's region
+-- scope; children that are evidence of the deleted row go with it, links
+-- from surviving rows are nulled, and the deleted snapshot lands in
+-- audit_log. Direct table DELETE stays refused for every app role.
+CREATE OR REPLACE FUNCTION public.om_ops_delete(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_entity text := p ->> 'entity';
+  v_id uuid := nullif(p ->> 'id', '')::uuid;
+  v_region int; v_before jsonb; v_table text;
+BEGIN
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'om operations: delete needs an id' USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_entity = 'ticket' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_tickets t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_tickets';
+  ELSIF v_entity = 'pm_plan' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_pm_plans t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_pm_plans';
+  ELSIF v_entity = 'noc_event' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_noc_events t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_noc_events';
+  ELSIF v_entity = 'oncall_shift' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_oncall_shifts t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_oncall_shifts';
+  ELSIF v_entity = 'runbook' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_runbooks t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_runbooks';
+  ELSIF v_entity = 'skill' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_technician_skills t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_technician_skills';
+  ELSE
+    RAISE EXCEPTION 'om operations: unknown deletable entity %', v_entity USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_before IS NULL THEN
+    RAISE EXCEPTION 'om operations: % not found', v_entity USING ERRCODE = 'no_data_found';
+  END IF;
+  PERFORM public.om_ops_guard(v_region, 'delete', false);
+  PERFORM set_config('app.om_entity_delete', '1', true);
+  IF v_entity = 'ticket' THEN
+    DELETE FROM public.om_sla_pauses WHERE ticket_id = v_id;
+    DELETE FROM public.om_dispatches WHERE ticket_id = v_id;
+    UPDATE public.om_pm_dues SET ticket_id = NULL WHERE ticket_id = v_id;
+    UPDATE public.om_noc_events SET ticket_id = NULL WHERE ticket_id = v_id;
+    DELETE FROM public.om_tickets WHERE id = v_id;
+  ELSIF v_entity = 'pm_plan' THEN
+    DELETE FROM public.om_pm_dues WHERE plan_id = v_id;
+    DELETE FROM public.om_pm_plans WHERE id = v_id;
+  ELSIF v_entity = 'noc_event' THEN
+    UPDATE public.om_tickets SET noc_event_id = NULL WHERE noc_event_id = v_id;
+    DELETE FROM public.om_noc_events WHERE id = v_id;
+  ELSIF v_entity = 'oncall_shift' THEN
+    DELETE FROM public.om_oncall_shifts WHERE id = v_id;
+  ELSIF v_entity = 'runbook' THEN
+    DELETE FROM public.om_runbooks WHERE id = v_id;
+  ELSE
+    DELETE FROM public.om_technician_skills WHERE id = v_id;
+  END IF;
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('om_entity_delete', v_table, v_id::text,
+          jsonb_build_object('deleted', true, 'snapshot', v_before),
+          coalesce(nullif(btrim(p ->> 'reason'), ''), 'entity deleted from O&M operations'));
+  RETURN jsonb_build_object('ok', true, 'entity', v_entity, 'id', v_id, 'deleted', true, 'can_execute', false);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'om_ops_settings()', 'om_ops_guard(int,text,boolean)', 'om_ops_severity(text)',
@@ -719,7 +807,8 @@ DO $$ DECLARE f text; BEGIN
     'om_ops_ticket_create(jsonb)', 'om_ops_ticket_transition(jsonb)', 'om_ops_sla_sweep()',
     'om_ops_pm_plan_save(jsonb)', 'om_ops_pm_plan_due(jsonb)', 'om_ops_pm_generate(jsonb)',
     'om_ops_noc_ingest(jsonb)', 'om_ops_oncall_save(jsonb)', 'om_ops_oncall_ack(jsonb)',
-    'om_ops_runbook_save(jsonb)', 'om_ops_skill_save(jsonb)', 'om_ops_board()'] LOOP
+    'om_ops_runbook_save(jsonb)', 'om_ops_skill_save(jsonb)', 'om_ops_board()',
+    'om_ops_dispatch_context(jsonb)', 'om_ops_delete(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

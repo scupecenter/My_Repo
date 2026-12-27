@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
 /** 999729 (O&M 5/8): PM/CM/EM dispatch + SLA, spare parts in Warehouse, reconciliation, BOM, reorder. */
@@ -42,3 +42,18 @@ export const useOmBoms = () => useQuery({
   queryKey: ['om-boms'],
   queryFn: () => api.get<{ items: OmBom[] }>('/warehouse/om/boms'),
 });
+
+export const useOmDeleteBom = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.del(`/warehouse/om/boms/${id}`, { body: { reason: 'deleted from O&M warehouse board' } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['om-boms'] }); },
+  });
+};
+export const useOmDeleteSparePart = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) => api.del(`/warehouse/om/spare-parts/${itemId}`, { body: { reason: 'spare policy removed from O&M warehouse board' } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['om-spare-parts'] }); },
+  });
+};

@@ -54,9 +54,9 @@ export interface OmEnergyRow {
 export interface OmPermitsBoard {
   can_execute: false;
   settings: Record<string, { enabled?: boolean }>;
-  obligations: { id: string; kind: string; site_id: string; valid_to: string | null; status: string; mandatory: boolean }[];
-  ptw: { id: string; site_id: string; status: string; requires_loto: boolean; ttl_expires_at: string | null }[];
-  windows: { id: string; scope_kind: string; starts_at: string; ends_at: string; freeze: boolean; status: string }[];
+  obligations: { id: string; kind: string; site_id: string; valid_to: string | null; status: string; mandatory: boolean; gate?: { allowed: boolean; exception: boolean } }[];
+  ptw: { id: string; site_id: string; status: string; requires_loto: boolean; ttl_expires_at: string | null; gate?: { allowed: boolean; reason?: string } }[];
+  windows: { id: string; scope_kind: string; starts_at: string; ends_at: string; freeze: boolean; freeze_enabled?: boolean; status: string; gate?: { allowed: boolean; exception: boolean } }[];
 }
 export const useOmEnergySummary = () =>
   useQuery({ queryKey: ["om-energy-summary"],
@@ -78,3 +78,21 @@ export const useOmWindow = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/windows", { body }));
 export const useOmDecommissionRefresh = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/decommission-refresh", { body }));
+
+/** Entity deletion (full CRUD) over the same doors. */
+export const useOmDeleteTicket = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/tickets/${id}`));
+export const useOmDeletePmPlan = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/pm-plans/${id}`));
+export const useOmDeleteNocEvent = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/noc-events/${id}`));
+export const useOmDeleteOncall = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/oncall-shifts/${id}`));
+export const useOmDeleteRunbook = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/runbooks/${id}`));
+export const useOmDeletePermit = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/permits/${id}`));
+export const useOmDeletePtw = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/ptw/${id}`));
+export const useOmDeleteWindow = () => useOmMutation<string>(
+  (id) => api.del(`/om/operations/windows/${id}`));

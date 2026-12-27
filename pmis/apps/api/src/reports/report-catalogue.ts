@@ -48,7 +48,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'warehouse_stock', register: 'warehouse', group: 'warehouse', title_en: 'Warehouse by region', title_ar: 'المخزن حسب المنطقة', group_by: 'region', default_view: 'grouped' },
   { key: 'equipment_status', register: 'tools_equipment', group: 'equipment', title_en: 'Tools and equipment', title_ar: 'الأدوات والمعدات', group_by: 'state', default_view: 'grouped' },
   { key: 'invoices_overview', register: 'invoices', group: 'finance', title_en: 'Invoices', title_ar: 'الفواتير', group_by: 'state', default_view: 'grouped' },
-  { key: 'om_noc_alarms', register: 'corrective_work_orders', group: 'equipment', title_en: 'O&M alarms and connector deliveries', title_ar: 'إنذارات التشغيل والصيانة وتسليمات الموصلات', group_by: 'state', default_view: 'table' },
+  { key: 'om_noc_alarms', register: 'corrective_work_orders', group: 'equipment', title_en: 'O&M alarms', title_ar: 'إنذارات التشغيل والصيانة', group_by: 'state', default_view: 'table' },
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
 ];
 

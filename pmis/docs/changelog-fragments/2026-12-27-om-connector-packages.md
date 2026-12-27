@@ -1,3 +1,4 @@
 - Packages 29/44/56: OSS/NMS+Telemetry (TMF642/JSON/CSV, HMAC, storm/rate, unmapped, metrics), SNMP/Syslog collector and Kafka/MQTT bridge over om_noc_events, OFF by default (999760).
 - Audit repair 29/44/56: fail-closed allowed_sources for Syslog/SNMP, MQTT TLS required with a sealed password, OSS offset/limit polling, immediate listener/consumer close on wipe.
 - FINAL-AUDIT-60: native Kafka wire protocol (no REST proxy), custom field mapping + conflict policy, asset_ref resolution to asset_lifecycle, mobile/report surfaces.
+- Frozen repair: no parallel delivery queue (synchronous bridge publish, poison rows via automation_event_outbox alone); audited entity deletion for every O&M entity.

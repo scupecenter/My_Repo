@@ -5,7 +5,8 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
-  omPermitObligationSchema, omPermitsBoardSchema, omPtwSchema, omWindowSchema,
+  OM_PERMITS_CAN_EXECUTE, omFreezeGate, omPermitGate, omPermitObligationSchema,
+  omPermitsBoardSchema, omPtwGate, omWindowSchema,
 } from "./om-permits.schema";
 
 /**
@@ -29,6 +30,7 @@ export class OmPermitsService {
       om_permits_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_save(${j}::jsonb) AS j`,
       om_ptw_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ptw_save(${j}::jsonb) AS j`,
       om_windows_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_windows_save(${j}::jsonb) AS j`,
+      om_permits_delete: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_delete(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om permits door ${fn}`);
     const r = await q();
@@ -38,7 +40,49 @@ export class OmPermitsService {
   /** GET /om/operations/permits-board: obligations, PTW and windows in scope. */
   async board(auth: AuthContext, raw: unknown) {
     await this.access.requireModuleView(auth, "corrective_work_orders");
-    return this.door("om_permits_board", parse(omPermitsBoardSchema, raw ?? {}));
+    const result = (await this.door(
+      "om_permits_board", parse(omPermitsBoardSchema, raw ?? {}),
+    )) as {
+      obligations?: Record<string, unknown>[]; ptw?: Record<string, unknown>[];
+      windows?: Record<string, unknown>[];
+    };
+    const today = new Date().toISOString().slice(0, 10);
+    const now = new Date().toISOString();
+    // Gate verdicts the board displays (same rules the DB triggers enforce
+    // on the work paths): expired mandatory permit, PTW/LOTO state, freeze.
+    return {
+      ...result,
+      can_execute: OM_PERMITS_CAN_EXECUTE,
+      obligations: (result.obligations ?? []).map((o) => ({
+        ...o,
+        gate: omPermitGate({
+          mandatory: o.mandatory === true,
+          validTo: typeof o.valid_to === "string" ? o.valid_to : null,
+          today, emergency: false,
+        }),
+      })),
+      ptw: (result.ptw ?? []).map((row) => ({
+        ...row,
+        gate: omPtwGate({
+          status: String(row.status ?? ""),
+          ttlExpiresAt: typeof row.ttl_expires_at === "string" ? row.ttl_expires_at : null,
+          now,
+          requiresLoto: row.requires_loto === true,
+          lockOwnerId: typeof row.lock_owner_id === "string" ? row.lock_owner_id : null,
+          lockReleasedBy: typeof row.lock_released_by === "string" ? row.lock_released_by : null,
+          breakGlassReason: typeof row.break_glass_reason === "string" ? row.break_glass_reason : null,
+        }),
+      })),
+      windows: (result.windows ?? []).map((w) => ({
+        ...w,
+        gate: omFreezeGate({
+          freeze: (w.freeze_enabled === true || w.freeze === true)
+            && ["approved", "active"].includes(String(w.status ?? ""))
+            && String(w.starts_at ?? "") <= now && String(w.ends_at ?? "") > now,
+          emergency: false, approved: false,
+        }),
+      })),
+    };
   }
 
   /** POST /om/operations/permits: one lease/permit obligation (item 43). */
@@ -64,5 +108,10 @@ export class OmPermitsService {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_expiry_sweep() AS j`;
     return r[0]?.j;
+  }
+  /** DELETE /om/operations/{permits|ptw|windows}/:id */
+  async deleteEntity(auth: AuthContext, entity: string, id: string) {
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "delete"))) throw problems.forbidden();
+    return this.door("om_permits_delete", { entity, id });
   }
 }

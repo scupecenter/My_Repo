@@ -135,7 +135,7 @@ DO $$ DECLARE t text; BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
 END $$;
 
@@ -450,13 +450,62 @@ BEGIN
     'region_id', p_region, 'from', d_from, 'to', d_to, 'rows', rows);
 END $$;
 
+
+-- Entity deletion (full CRUD): assessment (with its Hypercare window),
+-- Hypercare window or SLA measurement, inside the caller's region scope,
+-- snapshot in audit_log. Direct table DELETE stays refused for app roles.
+CREATE OR REPLACE FUNCTION public.om_readiness_delete(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_entity text := p ->> 'entity';
+  v_id uuid := nullif(p ->> 'id', '')::uuid;
+  v_region int; v_before jsonb; v_table text;
+BEGIN
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'om readiness: delete needs an id' USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_entity = 'assessment' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_readiness_assessments t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_readiness_assessments';
+  ELSIF v_entity = 'hypercare' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_hypercare_windows t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_hypercare_windows';
+  ELSIF v_entity = 'sla_measurement' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_sla_measurements t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_sla_measurements';
+  ELSE
+    RAISE EXCEPTION 'om readiness: unknown deletable entity %', v_entity USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_before IS NULL THEN
+    RAISE EXCEPTION 'om readiness: % not found', v_entity USING ERRCODE = 'no_data_found';
+  END IF;
+  PERFORM public.om_readiness_region_guard(v_region);
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'om readiness requires a session or a job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF v_entity = 'assessment' THEN
+    DELETE FROM public.om_hypercare_windows WHERE assessment_id = v_id;
+    DELETE FROM public.om_readiness_assessments WHERE id = v_id;
+  ELSIF v_entity = 'hypercare' THEN
+    DELETE FROM public.om_hypercare_windows WHERE id = v_id;
+  ELSE
+    DELETE FROM public.om_sla_measurements WHERE id = v_id;
+  END IF;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('om_entity_delete', v_table, v_id::text,
+          jsonb_build_object('deleted', true, 'snapshot', v_before),
+          coalesce(nullif(btrim(p ->> 'reason'), ''), 'entity deleted from O&M readiness'));
+  RETURN jsonb_build_object('ok', true, 'entity', v_entity, 'id', v_id, 'deleted', true);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'om_readiness_region_guard(int)', 'om_readiness_settings()',
     'om_readiness_evaluate(jsonb)', 'om_readiness_record(jsonb)',
     'om_hypercare_exit(jsonb)',
     'om_sla_evaluate(text,timestamptz,timestamptz,timestamptz,numeric,boolean,timestamptz)',
-    'om_sla_record(jsonb)', 'om_readiness_json(int,date,date)'] LOOP
+    'om_sla_record(jsonb)', 'om_readiness_json(int,date,date)',
+    'om_readiness_delete(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

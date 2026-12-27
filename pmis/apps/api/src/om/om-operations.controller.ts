@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { OmOperationsService } from "./om-operations.service";
@@ -95,5 +95,54 @@ export class OmOperationsController {
   @Post("windows")
   saveWindow(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.permits.saveWindow(auth, body);
+  }
+  @Delete("tickets/:id")
+  deleteTicket(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.deleteEntity(auth, "ticket", id);
+  }
+
+  @Delete("pm-plans/:id")
+  deletePmPlan(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.deleteEntity(auth, "pm_plan", id);
+  }
+
+  @Delete("noc-events/:id")
+  deleteNocEvent(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.deleteEntity(auth, "noc_event", id);
+  }
+
+  @Delete("oncall-shifts/:id")
+  deleteOncall(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.deleteEntity(auth, "oncall_shift", id);
+  }
+
+  @Delete("runbooks/:id")
+  deleteRunbook(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.deleteEntity(auth, "runbook", id);
+  }
+
+  @Delete("skills/:id")
+  deleteSkill(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.deleteEntity(auth, "skill", id);
+  }
+
+  @Delete("telemetry-readings/:id")
+  deleteReading(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.ossEnergy.deleteReading(auth, id);
+  }
+
+  @Delete("permits/:id")
+  deletePermit(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.permits.deleteEntity(auth, "permit", id);
+  }
+
+  @Delete("ptw/:id")
+  deletePtw(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.permits.deleteEntity(auth, "ptw", id);
+  }
+
+  @Delete("windows/:id")
+  deleteWindow(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.permits.deleteEntity(auth, "window", id);
   }
 }

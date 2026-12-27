@@ -10,8 +10,6 @@
   "omconn.tested": "الاختبار ناجح لهذه الإعدادات",
   "omconn.untested": "الاختبار مطلوب",
   "omconn.sealed": "مختوم",
-  "omconn.deliveries": "تسليمات الجسر / الرسائل الميتة",
-  "omconn.requeue": "إعادة إرسال",
   "omconn.unmapped": "إنذارات غير مربوطة",
   "omconn.siteId": "معرف الموقع المحلي",
   "omconn.resolve": "ربط بالموقع",

@@ -6,7 +6,9 @@ import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { RegistersService } from "../registers/registers.service";
 import {
-  OM_AI_CAN_EXECUTE, OM_PRIORITY_WO, OM_WORK_TYPE_WO, omOperationsSettings,
+  OM_AI_CAN_EXECUTE, OM_PRIORITY_SEVERITY, OM_PRIORITY_WO, OM_WORK_TYPE_WO,
+  dispatchErrors, nextPmDue, omOperationsSettings, pauseErrors,
+  pmDueGeneratable, slaVerdict, type OmPause, type OmPriority,
 } from "./om-operations.rules";
 import {
   omFaultSchema, omNocEventSchema, omOncallSchema, omPmPlanSchema,
@@ -58,6 +60,8 @@ export class OmOperationsService {
       om_ops_oncall_ack: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_oncall_ack(${j}::jsonb) AS j`,
       om_ops_runbook_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_runbook_save(${j}::jsonb) AS j`,
       om_ops_skill_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_skill_save(${j}::jsonb) AS j`,
+      om_ops_dispatch_context: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_dispatch_context(${j}::jsonb) AS j`,
+      om_ops_delete: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_delete(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om_ops door ${fn}`);
     const r = await q();
@@ -69,7 +73,48 @@ export class OmOperationsService {
     await this.access.requireModuleView(auth, "corrective_work_orders");
     const s = await this.settings();
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_ops_board() AS j`;
-    return { enabled: s.enabled, can_execute: OM_AI_CAN_EXECUTE, settings: s, ...(r[0]?.j ?? {}) };
+    const board = (r[0]?.j ?? {}) as Record<string, unknown>;
+    // The TS SLA rule is the display verdict (same formulas the SQL door
+    // enforces): paused time is rebuilt from the ticket's closed total plus
+    // its open pause, severity from the priority mapping.
+    const now = new Date().toISOString();
+    const tickets = (Array.isArray(board.tickets) ? board.tickets : []).map((raw) => {
+      const t = raw as Record<string, unknown>;
+      const opened = String(t.opened_at ?? now);
+      const closedSec = Number(t.paused_total_seconds ?? 0);
+      const pauses: OmPause[] = [];
+      if (closedSec > 0) {
+        pauses.push({
+          paused_at: opened,
+          resumed_at: new Date(Date.parse(opened) + closedSec * 1000).toISOString(),
+          reason_code: "documented", note: "closed documented pauses",
+        });
+      }
+      if (typeof t.paused_at === "string" && t.paused_at) {
+        pauses.push({ paused_at: t.paused_at, resumed_at: null, reason_code: "documented", note: "open documented pause" });
+      }
+      const priority = (["P1", "P2", "P3", "P4"].includes(String(t.priority)) ? t.priority : "P3") as OmPriority;
+      return {
+        ...t,
+        severity: OM_PRIORITY_SEVERITY[priority],
+        sla: slaVerdict(s, {
+          priority, opened_at: opened,
+          first_response_at: typeof t.first_response_at === "string" ? t.first_response_at : null,
+          resolved_at: typeof t.resolved_at === "string" ? t.resolved_at : null,
+          pauses, now,
+        }),
+      };
+    });
+    const pmPlans = (Array.isArray(board.pm_plans) ? board.pm_plans : []).map((raw) => {
+      const plan = raw as Record<string, unknown>;
+      const dueAt = String(plan.next_due_at ?? plan.first_due_at ?? "");
+      return {
+        ...plan,
+        generatable: dueAt ? pmDueGeneratable(s, dueAt, now) : false,
+        following_due_at: dueAt ? nextPmDue(dueAt, Number(plan.interval_days ?? 0)) : null,
+      };
+    });
+    return { enabled: s.enabled, can_execute: OM_AI_CAN_EXECUTE, settings: s, ...board, tickets, pm_plans: pmPlans };
   }
 
   /** POST /om/operations/faults: fault/CM/EM -> work order record + ticket envelope with the SLA clock started. */
@@ -91,9 +136,37 @@ export class OmOperationsService {
 
   /** POST /om/operations/tickets/:id/transition: respond/dispatch/pause/resume/resolve/close/cancel/reopen. */
   async transition(auth: AuthContext, id: string, raw: unknown) {
-    await this.requireEnabled();
+    const s = await this.requireEnabled();
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
     const b = parse(omTransitionSchema, raw);
+    if (b.action === "pause") {
+      const errors = pauseErrors(s, b.pause_reason ?? "", b.note ?? "");
+      if (errors.length) {
+        throw problems.validation(errors.map((code) => ({ path: "/pause_reason", code, message: code })));
+      }
+    }
+    if (b.action === "dispatch") {
+      if (!b.assignee_user_id) {
+        throw problems.validation([{ path: "/assignee_user_id", code: "required", message: "dispatch needs an assignee" }]);
+      }
+      const ctx = (await this.door("om_ops_dispatch_context", {
+        ticket_id: id, assignee_user_id: b.assignee_user_id,
+      })) as {
+        required_skills?: string[]; safety_checks?: string[]; runbook_ref?: string | null;
+        credentials?: { code: string; kind: "skill" | "safety"; expires_at: string | null }[];
+      };
+      const errors = dispatchErrors(s, {
+        required_skills: ctx.required_skills ?? [],
+        safety_checks: ctx.safety_checks ?? [],
+        runbook_ref: ctx.runbook_ref ?? null,
+        runbook_acknowledged: b.runbook_acknowledged,
+        credentials: ctx.credentials ?? [],
+        now: new Date().toISOString(),
+      });
+      if (errors.length) {
+        throw problems.validation(errors.map((code) => ({ path: "/assignee_user_id", code, message: code })));
+      }
+    }
     return this.door("om_ops_ticket_transition", { ticket_id: id, ...b });
   }
 
@@ -117,15 +190,22 @@ export class OmOperationsService {
    * a Preventive work order + PM ticket; the cadence advances from that due.
    */
   async generatePm(auth: AuthContext, id: string) {
-    await this.requireEnabled();
+    const s = await this.requireEnabled();
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
     const plan = (await this.door("om_ops_pm_plan_due", { plan_id: id })) as {
       code: string; job_title: string; priority: keyof typeof OM_PRIORITY_WO;
       site_id: string | null; due_at: string; region_id: number;
       project_id: string | null; required_skills: string[]; safety_checks: string[];
       runbook_ref: string | null;
+      interval_days?: number;
     } | null;
     if (!plan) throw problems.notFound();
+    if (!pmDueGeneratable(s, plan.due_at, new Date().toISOString())) {
+      throw problems.validation([{
+        path: "/due_at", code: "outside_lead_window",
+        message: `PM due ${plan.due_at} is outside the ${s.pm_lead_days} day lead window`,
+      }]);
+    }
     const rec = await this.registers.create(auth, "corrective_work_orders", {
       ...(plan.site_id ? { site_id: plan.site_id } : {}),
       data: {
@@ -134,7 +214,13 @@ export class OmOperationsService {
         status: "Reported", reported_date: new Date().toISOString().slice(0, 10),
       },
     });
-    return this.door("om_ops_pm_generate", { plan_id: id, work_order_record_id: String(rec.id) });
+    const generated = (await this.door("om_ops_pm_generate", {
+      plan_id: id, work_order_record_id: String(rec.id),
+    })) as Record<string, unknown>;
+    return {
+      ...generated,
+      following_due_at: nextPmDue(plan.due_at, Number(plan.interval_days ?? 0)),
+    };
   }
 
   /** POST /om/operations/noc-events: NOC/alarm evidence ingest (idempotent by source_ref). */
@@ -168,5 +254,10 @@ export class OmOperationsService {
     await this.requireEnabled();
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
     return this.door("om_ops_skill_save", parse(omSkillSchema, raw));
+  }
+  /** DELETE /om/operations/{tickets|pm-plans|noc-events|oncall-shifts|runbooks|skills}/:id */
+  async deleteEntity(auth: AuthContext, entity: string, id: string, reason?: string) {
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "delete"))) throw problems.forbidden();
+    return this.door("om_ops_delete", { entity, id, reason: reason ?? null });
   }
 }

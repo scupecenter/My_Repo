@@ -104,7 +104,7 @@ DO $$ DECLARE t text; BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE ON public.%I TO pmis_definer', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
 END $$;
 
@@ -137,10 +137,16 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- Evidence rows delete only through the audited om_permits_delete door
+-- (it sets app.om_entity_delete inside the transaction); direct DELETE
+-- stays refused.
 CREATE OR REPLACE FUNCTION public.om_permits_no_delete() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION 'om permits/ptw/windows: % rows are evidence; terminate or cancel, do not delete', TG_TABLE_NAME
+  IF coalesce(current_setting('app.om_entity_delete', true), '') = '1' THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'om permits/ptw/windows: % rows are evidence; delete only through the audited entity-delete door', TG_TABLE_NAME
     USING ERRCODE = 'restrict_violation';
 END $$;
 DO $$ BEGIN
@@ -364,12 +370,57 @@ BEGIN
   RETURN jsonb_build_object('alerts_considered', n, 'can_execute', false);
 END $$;
 
+
+-- Entity deletion (full CRUD): lease/permit obligation, PTW/LOTO or
+-- maintenance window, delete grant inside the row's region scope,
+-- snapshot in audit_log.
+CREATE OR REPLACE FUNCTION public.om_permits_delete(p jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_entity text := p ->> 'entity';
+  v_id uuid := nullif(p ->> 'id', '')::uuid;
+  v_region int; v_before jsonb; v_table text;
+BEGIN
+  IF v_id IS NULL THEN
+    RAISE EXCEPTION 'om permits: delete needs an id' USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_entity = 'permit' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_lease_permit_obligations t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_lease_permit_obligations';
+  ELSIF v_entity = 'ptw' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_ptw_loto t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_ptw_loto';
+  ELSIF v_entity = 'window' THEN
+    SELECT region_id, to_jsonb(t) INTO v_region, v_before FROM public.om_maintenance_windows t WHERE t.id = v_id FOR UPDATE;
+    v_table := 'om_maintenance_windows';
+  ELSE
+    RAISE EXCEPTION 'om permits: unknown deletable entity %', v_entity USING ERRCODE = 'check_violation';
+  END IF;
+  IF v_before IS NULL THEN
+    RAISE EXCEPTION 'om permits: % not found', v_entity USING ERRCODE = 'no_data_found';
+  END IF;
+  PERFORM public.om_ops_guard(v_region, 'delete', false);
+  PERFORM set_config('app.om_entity_delete', '1', true);
+  IF v_entity = 'permit' THEN
+    DELETE FROM public.om_lease_permit_obligations WHERE id = v_id;
+  ELSIF v_entity = 'ptw' THEN
+    DELETE FROM public.om_ptw_loto WHERE id = v_id;
+  ELSE
+    DELETE FROM public.om_maintenance_windows WHERE id = v_id;
+  END IF;
+  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('om_entity_delete', v_table, v_id::text,
+          jsonb_build_object('deleted', true, 'snapshot', v_before),
+          coalesce(nullif(btrim(p ->> 'reason'), ''), 'entity deleted from O&M permits'));
+  RETURN jsonb_build_object('ok', true, 'entity', v_entity, 'id', v_id, 'deleted', true, 'can_execute', false);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'om_permits_settings(text)', 'om_permit_gate(uuid,boolean)',
     'om_freeze_gate(uuid,uuid,timestamptz,boolean,boolean,text,int)',
     'om_permits_board(jsonb)', 'om_permits_save(jsonb)', 'om_ptw_save(jsonb)',
-    'om_windows_save(jsonb)', 'om_permits_expiry_sweep()'] LOOP
+    'om_windows_save(jsonb)', 'om_permits_expiry_sweep()', 'om_permits_delete(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN

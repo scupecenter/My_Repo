@@ -41,12 +41,4 @@ export class OmConnectorIngestController {
 
   @Post("bridge-payload")
   bridge(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.bridgePayload(auth, body); }
-
-  @Get("deliveries")
-  deliveries(@Auth() auth: AuthContext) { return this.svc.deliveries(auth); }
-
-  @Post("deliveries/requeue")
-  requeue(@Auth() auth: AuthContext, @Body() body: { id?: string }) {
-    return this.svc.requeueDelivery(auth, String(body?.id ?? ""));
-  }
 }

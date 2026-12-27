@@ -5,6 +5,10 @@ import { problems, ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { Prisma } from '../generated/prisma/client';
 import { DbDoorService } from '../platform/db-door';
+import {
+  OM_READINESS_METRICS, compliancePct, evaluateReadiness, evaluateSla,
+  firstPassYieldPct, hypercareExitOk,
+} from './om-readiness.rules';
 
 const criterion = z.object({
   key: z.string().min(1).max(80),
@@ -93,9 +97,10 @@ export class OmReadinessService {
     await this.requireReady();
     const p = parse(recordBody, body);
     const payload = { ...p, assessed_by: auth.user.id };
-    const r = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`
+    const evaluation = evaluateReadiness(p.criteria);
+    const r = await this.door.queryRows<{ r: Record<string, unknown> }[]>(Prisma.sql`
       SELECT om_readiness_record(${JSON.stringify(payload)}::jsonb) AS r`);
-    return r[0]?.r;
+    return { ...(r[0]?.r ?? {}), evaluation };
   }
 
   async hypercareExit(auth: AuthContext, body: unknown) {
@@ -103,27 +108,71 @@ export class OmReadinessService {
     await this.requireReady();
     const p = parse(hypercareExitBody, body);
     const payload = { ...p, exited_by: auth.user.id };
-    const r = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`
+    const exitOk = hypercareExitOk({
+      critical_open: p.critical_open, uptime_pct: p.uptime_pct ?? null,
+    });
+    const r = await this.door.queryRows<{ r: Record<string, unknown> }[]>(Prisma.sql`
       SELECT om_hypercare_exit(${JSON.stringify(payload)}::jsonb) AS r`);
-    return r[0]?.r;
+    return { ...(r[0]?.r ?? {}), exit_ok: exitOk };
   }
 
   async slaRecord(auth: AuthContext, body: unknown) {
     this.internal(auth);
     await this.requireReady();
     const p = parse(slaBody, body);
-    const r = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`
+    const evaluation = evaluateSla({
+      priority: p.priority, opened_at: p.opened_at,
+      first_ack_at: p.first_ack_at ?? null, restored_at: p.restored_at ?? null,
+      paused_minutes: p.paused_minutes ?? 0, hypercare: p.hypercare ?? false,
+    });
+    const r = await this.door.queryRows<{ r: Record<string, unknown> }[]>(Prisma.sql`
       SELECT om_sla_record(${JSON.stringify(p)}::jsonb) AS r`);
-    return r[0]?.r;
+    return { ...(r[0]?.r ?? {}), evaluation };
   }
 
   async indicators(auth: AuthContext, query: unknown) {
     this.internal(auth);
     await this.requireReady();
     const p = parse(indicatorsQuery, query);
-    const r = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ r: Record<string, unknown> }[]>(Prisma.sql`
       SELECT om_readiness_json(${p.region_id ?? null}::int,
         ${p.from ?? null}::date, ${p.to ?? null}::date) AS r`);
+    const result = r[0]?.r ?? {};
+    // Only catalogued metrics leave; ratios are recomputed by the TS rules
+    // from the counts (NULL when N=0), never trusted from a stale row.
+    const rows = (Array.isArray(result.rows) ? result.rows : [])
+      .filter((row) => (OM_READINESS_METRICS as readonly string[])
+        .includes(String((row as Record<string, unknown>).metric)));
+    const valueOf = (metric: string) => {
+      const row = rows.find((x) => (x as Record<string, unknown>).metric === metric) as
+        Record<string, unknown> | undefined;
+      return typeof row?.value === 'number' ? row.value : 0;
+    };
+    const nOf = (metric: string) => {
+      const row = rows.find((x) => (x as Record<string, unknown>).metric === metric) as
+        Record<string, unknown> | undefined;
+      return typeof row?.n === 'number' ? row.n : 0;
+    };
+    const withinOf = (metric: string) => Math.round((valueOf(metric) * nOf(metric)) / 100);
+    return {
+      ...result,
+      rows,
+      metrics: OM_READINESS_METRICS,
+      first_pass_yield_pct: firstPassYieldPct(
+        valueOf('readiness_go'), valueOf('readiness_assessments')),
+      sla_response_compliance_pct: compliancePct(
+        withinOf('sla_response_pct'), nOf('sla_response_pct')),
+      sla_resolution_compliance_pct: compliancePct(
+        withinOf('sla_resolution_pct'), nOf('sla_resolution_pct')),
+    };
+  }
+  /** DELETE /om/readiness/assessments/:id, /om/readiness/hypercare/:id, /om/sla/measurements/:id */
+  async deleteEntity(auth: AuthContext, entity: string, id: string) {
+    this.internal(auth);
+    await this.requireReady();
+    const payload = { entity, id };
+    const r = await this.door.queryRows<{ r: unknown }[]>(Prisma.sql`
+      SELECT om_readiness_delete(${JSON.stringify(payload)}::jsonb) AS r`);
     return r[0]?.r;
   }
 }

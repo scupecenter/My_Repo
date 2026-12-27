@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { OmReadinessService } from './om-readiness.service';
@@ -29,5 +29,19 @@ export class OmReadinessController {
   @Get('om/readiness/indicators')
   indicators(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.svc.indicators(auth, query);
+  }
+  @Delete('om/readiness/assessments/:id')
+  deleteAssessment(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.deleteEntity(auth, 'assessment', id);
+  }
+
+  @Delete('om/readiness/hypercare/:id')
+  deleteHypercare(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.deleteEntity(auth, 'hypercare', id);
+  }
+
+  @Delete('om/sla/measurements/:id')
+  deleteSlaMeasurement(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.deleteEntity(auth, 'sla_measurement', id);
   }
 }

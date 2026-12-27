@@ -12,12 +12,13 @@ import { APP_CONFIG, type AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import {
-  OM_METRICS_CATALOG, configFingerprint, decodeSnmpMessage, deliveryVerdict,
+  OM_METRICS_CATALOG, clearOnRestore, configFingerprint, decodeSnmpMessage,
   machineAuthOk, mqttConnectPacket, mqttPubackPacket,
   allowedSourcesValid, mqttPublishPacket, mqttSubscribePacket, mqttTransportVerdict,
   ossNextOffset, parseCsvAlarms, parseJsonAlarms,
   parseMqttPacket, parseSyslog, parseTelemetryReadings, parseTmf642Alarm,
-  rateVerdict, snmpGetPacket, snmpTrapToAlarm, sourceAllowed,
+  rateVerdict, snmpGetPacket, snmpTrapToAlarm, sourceAllowed, stormVerdict,
+  unmappedResolution,
   type FieldMapping, type OmAlarmEnvelope, type SnmpTrap,
 } from "./om-connector-ingest.rules";
 import { KafkaNativeClient, kafkaTransportVerdict, type KafkaConfig } from "./kafka-native";
@@ -36,8 +37,9 @@ import { KafkaNativeClient, kafkaTransportVerdict, type KafkaConfig } from "./ka
  *   SNMP polling, native Kafka consumer-group poll and MQTT subscriber run in-process
  *   while enabled (reconciled every 30 s, jobs process only).
  * 5 Field Mapping from Settings applied to JSON/CSV/telemetry/consumer rows.
- * 6 Delivery ledger om_connector_deliveries: publish/consume retry with
- *   backoff, dead-letter after max attempts, list + human requeue.
+ * 6 No parallel delivery queue: a bridge publish is attempted
+ *   synchronously and failure surfaces to the caller; a poison consumer
+ *   row is reported through automation_event_outbox alone.
  * 7 Telemetry ingest into the one om_telemetry_readings door.
  * 8 Alarms land only through om_oss_alarm_ingest into om_noc_events;
  *   automation_event_outbox stays the only system event queue.
@@ -350,8 +352,26 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       : raw.format === "tmf642" ? { alarms: [parseTmf642Alarm((raw.body ?? {}) as Cfg, regionId)], rejected: [] }
       : parseJsonAlarms(raw.body, regionId, this.mapping(s));
     const results: unknown[] = [];
-    for (const alarm of batch.alarms) results.push(await this.ingest(alarm));
-    return { ingested: results.length, rejected: batch.rejected, results };
+    // Storm window: repeats of one dedupe key inside the configured window
+    // collapse into the first row instead of re-ingesting every repeat.
+    const stormWindow = Number(s.storm_window_minutes ?? 15);
+    const seenAt = new Map<string, { at: number; count: number }>();
+    let collapsed = 0;
+    let cleared = 0;
+    for (const alarm of batch.alarms) {
+      const at = Date.parse(alarm.started_at);
+      const seen = seenAt.get(alarm.dedupe_key);
+      if (seen && Number.isFinite(at)) {
+        seen.count += 1;
+        const verdict = stormVerdict((at - seen.at) / 60000, stormWindow, seen.count);
+        if (verdict.collapse && !clearOnRestore(alarm)) { collapsed += 1; continue; }
+      } else if (Number.isFinite(at)) {
+        seenAt.set(alarm.dedupe_key, { at, count: 1 });
+      }
+      if (clearOnRestore(alarm)) cleared += 1;
+      results.push(await this.ingest(alarm));
+    }
+    return { ingested: results.length, collapsed, cleared, rejected: batch.rejected, results };
   }
 
   /** Telemetry readings (catalog metrics, field-mapped) into the one door. */
@@ -399,7 +419,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
   async resolveUnmapped(auth: AuthContext, raw: { id?: string; site_id?: string; asset_id?: string }): Promise<unknown> {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
-    if (!raw?.id || (!raw.site_id && !raw.asset_id)) {
+    if (!raw?.id || unmappedResolution(raw.site_id ?? raw.asset_id ?? null) !== "mapped") {
       throw problems.badRequest("id and a real site_id or asset_id link are required; an unmapped alarm is never marked mapped without a link");
     }
     const j = JSON.stringify(raw ?? {});
@@ -407,55 +427,20 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     return r[0]?.j;
   }
 
-  /* ---------- package 56: delivery ledger + publish ---------- */
-  async deliveries(auth: AuthContext): Promise<unknown> {
-    void auth; await this.settingsAdmin("view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_delivery_list() AS j`;
-    return r[0]?.j;
-  }
-  async requeueDelivery(auth: AuthContext, id: string): Promise<unknown> {
-    void auth; await this.settingsAdmin("edit");
-    const j = JSON.stringify({ id });
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_delivery_requeue(${j}::jsonb) AS j`;
-    return r[0]?.j;
-  }
-  private async enqueueDelivery(s: Cfg, topic: string, event: Cfg, direction: "publish" | "consume"): Promise<Cfg> {
-    const protocol = (s.protocol ?? "kafka") === "mqtt" ? "mqtt" : "kafka";
-    const dedupe = `${direction}:${protocol}:${topic}:${String(event.dedupe_key ?? JSON.stringify(event)).slice(0, 180)}`;
-    const j = JSON.stringify({
-      dedupe_key: dedupe, direction, protocol, topic, payload: event,
-      max_attempts: Number(s.delivery_max_attempts ?? 5),
-    });
-    const r = await this.db.tx.$queryRaw<{ j: Cfg }[]>`SELECT om_connector_delivery_enqueue(${j}::jsonb) AS j`;
-    return r[0]?.j ?? {};
-  }
-  /** Publish = enqueue in the delivery ledger, then attempt now; failures
-   * retry with backoff from the worker and dead-letter after max attempts. */
+  /* ---------- package 56: synchronous bridge publish (no queue) ---------- */
+  /** Publish now over native Kafka/MQTT; failure surfaces to the caller.
+   * Nothing is parked in a parallel delivery table: system events travel
+   * automation_event_outbox alone. */
   async bridgePayload(auth: AuthContext, raw: { topic?: string; event?: Cfg }): Promise<unknown> {
     const s = await this.gate(auth, "om.kafka_mqtt_bridge");
     const topic = String(raw.topic ?? s.topic ?? "om.alarms");
-    const delivery = await this.enqueueDelivery(s, topic, raw.event ?? {}, "publish");
-    const attempted = await this.attemptDelivery(s, delivery);
-    return { protocol: s.protocol ?? "kafka", topic, delivery: attempted };
-  }
-  private async finishDelivery(id: string, ok: boolean, error?: string): Promise<Cfg> {
-    const j = JSON.stringify({ id, ok, error: error ?? null });
-    const r = await this.db.tx.$queryRaw<{ j: Cfg }[]>`SELECT om_connector_delivery_finish(${j}::jsonb) AS j`;
-    return r[0]?.j ?? {};
-  }
-  private async attemptDelivery(s: Cfg, delivery: Cfg): Promise<Cfg> {
-    const id = String(delivery.id ?? "");
-    if (!id || delivery.status === "delivered" || delivery.status === "dead") return delivery;
     try {
-      await this.publishNow(s, String(delivery.topic), (delivery.payload ?? {}) as Cfg);
-      return this.finishDelivery(id, true);
+      await this.publishNow(s, topic, raw.event ?? {});
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "publish failed";
-      const done = await this.finishDelivery(id, false, msg);
-      const verdict = deliveryVerdict(Number(done.attempts ?? 1), Number(done.max_attempts ?? 5));
-      this.log.warn(`bridge delivery ${id} ${verdict.state}: ${msg}`);
-      return done;
+      throw problems.badRequest(
+        `bridge publish to ${topic} failed: ${e instanceof Error ? e.message : "publish failed"}`);
     }
+    return { protocol: s.protocol ?? "kafka", topic, published: true };
   }
   private async publishNow(s: Cfg, topic: string, event: Cfg): Promise<void> {
     if ((s.protocol ?? "kafka") === "mqtt") {
@@ -548,7 +533,6 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         await this.pollOss(oss);
         await this.pollAgents(collector);
         await this.consumeBridge(bridge, oss);
-        await this.drainDeliveries(bridge);
       });
     } catch (e) {
       this.log.warn(`om connector reconcile: ${e instanceof Error ? e.message : "failed"}`);
@@ -709,7 +693,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     }
   }
   /** Consumer: native Kafka group poll or MQTT subscribe; rows field-mapped into
-   * alarms/telemetry; a poison row dead-letters instead of blocking. */
+   * alarms/telemetry; a poison row is reported through the Outbox instead of blocking. */
   private async consumeBridge(bridge: Cfg, oss: Cfg): Promise<void> {
     if (!this.runtimeOk("om.kafka_mqtt_bridge", bridge) || bridge.consume_enabled !== true) {
       this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = "";
@@ -735,16 +719,15 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         }
       } catch (e) {
         const msg = e instanceof Error ? e.message : "consume failed";
-        const delivery = await this.enqueueDelivery(bridge, topic,
-          { dedupe_key: `poison:${payload.slice(0, 120)}`, payload: payload.slice(0, 2000) }, "consume");
-        if (delivery.id) {
-          // Poison rows go straight through the ledger attempts to dead-letter.
-          for (let i = 0; i < Number(delivery.max_attempts ?? 5); i++) {
-            const done = await this.finishDelivery(String(delivery.id), false, msg);
-            if (done.status === "dead") break;
-          }
-        }
-        this.log.warn(`bridge consume dead-lettered: ${msg}`);
+        // Poison rows are reported once through the one Outbox; no
+        // parallel delivery queue parks them.
+        const j = JSON.stringify({
+          dedupe_key: createHash("sha256").update(payload).digest("hex"),
+          topic, protocol: bridge.protocol ?? "kafka",
+          error: msg, payload: payload.slice(0, 2000),
+        });
+        await this.db.tx.$queryRaw`SELECT om_connector_consume_failed(${j}::jsonb) AS j`;
+        this.log.warn(`bridge consume reported to outbox: ${msg}`);
       }
     };
     if ((bridge.protocol ?? "kafka") === "mqtt") {
@@ -781,7 +764,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       return;
     }
     // Native Kafka consumer group: join/sync/fetch/commit/leave per poll;
-    // offsets live in the group, poison rows dead-letter in handle().
+    // offsets live in the group, poison rows are reported in handle().
     const cfg = this.kafkaConfig(bridge);
     const verdict = kafkaTransportVerdict(cfg);
     if (!verdict.ok) { this.log.warn(`kafka consumer: ${verdict.detail}`); return; }
@@ -792,14 +775,6 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         async (rec) => { await handle(rec.value); });
     } catch (e) {
       this.log.warn(`kafka consumer: ${e instanceof Error ? e.message : "failed"}`);
-    }
-  }
-  private async drainDeliveries(bridge: Cfg): Promise<void> {
-    if (!this.runtimeOk("om.kafka_mqtt_bridge", bridge)) return;
-    const r = await this.db.tx.$queryRaw<{ j: Cfg[] }[]>`SELECT om_connector_delivery_claim(20) AS j`;
-    for (const delivery of r[0]?.j ?? []) {
-      if (delivery.direction !== "publish") continue;
-      await this.attemptDelivery(bridge, delivery);
     }
   }
 }

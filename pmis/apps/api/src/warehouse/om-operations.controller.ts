@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { OmOperationsService } from './om-operations.service';
@@ -61,5 +61,14 @@ export class OmOperationsController {
   @Get('reorder-candidates')
   reorder(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.om.reorderCandidates(auth, q);
+  }
+  @Delete('boms/:id')
+  deleteBom(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.om.deleteBom(auth, id, body);
+  }
+
+  @Delete('spare-parts/:itemId')
+  deleteSparePart(@Auth() auth: AuthContext, @Param('itemId') itemId: string, @Body() body: unknown) {
+    return this.om.deleteSparePart(auth, itemId, body);
   }
 }
