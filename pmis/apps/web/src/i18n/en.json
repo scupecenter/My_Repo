@@ -18944,6 +18944,7 @@
     "message_text": "Message text",
     "slack_bot_user_id": "Bot user ID",
     "slack_events_enabled": "Events enabled",
+    "slack_field_map": "Inbound field map (channel, entity_type, local_id, event_type, text, workspace_name)",
     "slack_actions_enabled": "Actions enabled",
     "slack_thread_replies_enabled": "Thread replies enabled",
     "slack_thread_reply_text": "Thread reply text",

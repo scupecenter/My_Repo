@@ -21,3 +21,17 @@ export function connectorMobileStatus(
     enabled: states[c.key]?.enabled === true,
   }));
 }
+
+/** Package 5 mobile summary door: state only, secrets never reach the phone. */
+export const SLACK_MOBILE_SUMMARY = {
+  method: 'GET', path: '/settings/integrations/external/slack/mobile-summary',
+  tab: 2, secretsOnDevice: false,
+} as const;
+export function slackMobileSummaryView(input: {
+  items?: { key?: unknown; label?: unknown; enabled?: unknown }[];
+}, lang: 'ar' | 'en'): { key: 'slack'; label: string; enabled: boolean } {
+  const row = (input.items ?? []).find((i) => i.key === 'slack');
+  return { key: 'slack',
+    label: typeof row?.label === 'string' ? row.label : (lang === 'ar' ? 'سلاك' : 'Slack'),
+    enabled: row?.enabled === true };
+}

@@ -196,9 +196,11 @@ BEGIN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'The OAuth state is unknown or already used.'));
   END IF;
+  -- OAuth changed the secret and identity fields: any earlier Test
+  -- proof is stripped, so enabling needs a fresh fingerprint Test.
   UPDATE public.ext_integration_settings SET
     secret_enc = p_json->>'secret_enc',
-    config = config || jsonb_strip_nulls(jsonb_build_object(
+    config = (config - '_slack_activation_proof') || jsonb_strip_nulls(jsonb_build_object(
       'workspace_name', NULLIF(btrim(COALESCE(p_json->>'workspace_name', '')), ''),
       'team_id', NULLIF(btrim(COALESCE(p_json->>'team_id', '')), ''),
       'bot_user_id', NULLIF(btrim(COALESCE(p_json->>'bot_user_id', '')), ''))),
@@ -361,8 +363,10 @@ BEGIN
 END $$;
 
 -- Complete delete (point 5): the ext row itself (config + sealed secret
--- + proof), every pending/dead Slack outbox row, and the settings
--- registry entry go; nothing can send or receive until re-entry + Test.
+-- + proof) and EVERY Slack outbox row (pending, dead and done log) go;
+-- the settings-registry catalog declaration stays (it declares the
+-- connector, it is not the connection). Nothing can send or receive
+-- until re-entry + Test.
 CREATE OR REPLACE FUNCTION public.slack_connection_delete(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_outbox integer := 0; v_ext integer := 0;
@@ -370,8 +374,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   DELETE FROM public.automation_event_outbox
-   WHERE source = 'connector' AND subject_key = 'connector:slack'
-     AND status IN ('pending', 'dead');
+   WHERE source = 'connector' AND subject_key = 'connector:slack';
   GET DIAGNOSTICS v_outbox = ROW_COUNT;
   DELETE FROM public.ext_integration_settings WHERE kind = 'slack';
   GET DIAGNOSTICS v_ext = ROW_COUNT;

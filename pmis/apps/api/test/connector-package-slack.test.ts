@@ -95,5 +95,9 @@ describe('Slack completion: OAuth fingerprint, inbound mapping, one outbox', () 
     expect(migration).toContain('integrations.connector.slack');
     expect(migration).toContain('"tab": 2');
     expect(migration).not.toContain('INSERT INTO public.slack_messages');
+    // Full delete removes every Slack outbox row, and OAuth strips any
+    // earlier Test proof so enabling needs a fresh fingerprint Test.
+    expect(migration).not.toContain("AND status IN ('pending', 'dead')");
+    expect(migration).toContain("config - '_slack_activation_proof'");
   });
 });

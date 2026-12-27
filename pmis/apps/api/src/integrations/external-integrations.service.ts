@@ -4222,9 +4222,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /** Full-delete lifecycle (package 5, point 5): the ext row itself
-   *  (config, sealed secret, test proof) and every pending/dead Slack
-   *  outbox row are deleted in one audited door; nothing can send or
-   *  receive until an admin re-enters settings and tests again. */
+   *  (config, sealed secret, test proof) and every Slack outbox row
+   *  (pending, dead and done) are deleted in one audited door; nothing
+   *  can send or receive until an admin re-enters settings and tests. */
   async slackDeleteConnection(raw: unknown): Promise<Json> {
     const b = parse(z.object({ reason }).strict(), raw);
     return this.door(Prisma.sql`SELECT slack_connection_delete(${b.reason}::text) AS r`);

@@ -18944,6 +18944,7 @@
     "message_text": "نص الرسالة",
     "slack_bot_user_id": "معرف مستخدم البوت",
     "slack_events_enabled": "تفعيل الأحداث",
+    "slack_field_map": "خريطة حقول الوارد (channel, entity_type, local_id, event_type, text, workspace_name)",
     "slack_actions_enabled": "تفعيل الإجراءات",
     "slack_thread_replies_enabled": "تفعيل الردود في السلاسل",
     "slack_thread_reply_text": "نص الرد في السلسلة",

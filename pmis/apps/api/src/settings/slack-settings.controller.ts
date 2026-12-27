@@ -42,7 +42,7 @@ export class SlackSettingsController {
     return this.svc.slackDispatch(body);
   }
 
-  /** Full-delete lifecycle: ext row and pending/dead outbox rows deleted (audited). */
+  /** Full-delete lifecycle: ext row and every Slack outbox row deleted (audited). */
   @Delete('connection')
   @HttpCode(200)
   deleteConnection(@Query('reason') reason: string | undefined) {

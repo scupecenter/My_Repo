@@ -1331,6 +1331,19 @@ export const useGoogleMeetImported = () => useQuery({ queryKey: ['google-meet-im
 
 /** Channel chat (migration 9986): message log + post a notification now. */
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
+/** Package 5 catalog surface: Slack in tab 2, OFF by default, presence only. */
+export interface SlackCatalog {
+  surface: 'catalog'; tab: 2; label_en: string; label_ar: string;
+  connector: { id: 'slack'; package: 5; tab: 2; default_enabled: false; settings_key: string; screen: string; label_en: string; label_ar: string };
+  enabled: boolean; has_secret: boolean; channel: string | null; outbox: 'automation_event_outbox';
+}
+export const useSlackCatalog = () => useQuery({ queryKey: ['slack-catalog'], queryFn: () => api.get<SlackCatalog>('/settings/integrations/external/slack/catalog') });
+/** Package 5 Report Center row: live state, pending and dead-letter counts, no secret. */
+export interface SlackReportCenter {
+  surface: 'report_center';
+  rows: { key: string; tab: 2; enabled: boolean; has_secret: boolean; channel: string | null; pending: number; dead_letters: number; outbox: 'automation_event_outbox' }[];
+}
+export const useSlackReportCenter = () => useQuery({ queryKey: ['slack-report-center'], queryFn: () => api.get<SlackReportCenter>('/settings/integrations/external/slack/report-center') });
 export const useSlackNotify = () => {
   const qc = useQueryClient();
   return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; channel?: string; thread_ts?: string; reason: string }>({
