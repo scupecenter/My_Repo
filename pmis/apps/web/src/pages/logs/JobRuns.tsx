@@ -261,6 +261,10 @@ function LoopActivationPanel() {
       {q.data.can_edit && (
         <input className="input w-full" data-testid="loop-activation-reason" placeholder={t('logs.job_registry_reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
       )}
+    </div>
+  );
+}
+
 /** Point 26: job monitor — outcomes, running now, loops, operator controls. */
 function JobMonitorPanel() {
   const { t } = useTranslation();
