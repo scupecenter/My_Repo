@@ -13,6 +13,24 @@ export class ExternalSettingsController {
     return this.svc.listSettings();
   }
 
+  @ExternalCall()
+  @Post('pbx/test-connection')
+  pbxTest(@Body() body: unknown) {
+    return this.svc.pbxTestConnection(body);
+  }
+
+  @ExternalCall()
+  @Post('pbx/calls')
+  pbxCall(@Body() body: unknown) {
+    return this.svc.pbxOriginate(body);
+  }
+
+  @Get('pbx/calls')
+  @Header('Cache-Control', 'no-store')
+  pbxCalls() {
+    return this.svc.pbxCalls();
+  }
+
   @Put(':kind')
   save(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.saveSetting(kind, body);

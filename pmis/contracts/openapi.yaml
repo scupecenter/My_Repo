@@ -4055,7 +4055,7 @@ paths:
         earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
-        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive]}}
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [scim, esign, erp, jira, release, teams, slack, zoom, google_meet, sharepoint, onedrive, pbx]}}
       requestBody:
         required: true
         content:
@@ -4209,6 +4209,98 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/test-connection:
+    post:
+      tags: [settings]
+      operationId: pbxTestConnection
+      summary: Test the PBX connection before activation (reason, audited)
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). Tests the draft config/secret from the settings screen when given, else the stored ones, with one pinned-https GET to base_url + test_path carrying the sealed api_token as Bearer. The secret is never returned; a provider failure answers 200 with ok false and the reason and revokes any earlier proof for that exact connection. A success stores a server-only activation proof bound to the tested provider, base URL, paths, extension, caller, trunk, direction, switches and credentials for 10 minutes and answers activation_proof_expires_at; enabling PBX without such a fresh proof is refused. Missing provider, base_url, extension or api_token is 422. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                config: {type: object, additionalProperties: true}
+                secret: {type: string, maxLength: 8000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The test result (ok true or false with the reason).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/pbx/calls:
+    post:
+      tags: [settings]
+      operationId: pbxOriginateCall
+      summary: Originate a PBX click-to-call (reason, audited)
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off or direction is inbound). One deduped call row is written, then one pinned-https POST to base_url + originate_path with the sealed api_token and the dedup_key as Idempotency-Key. A duplicate dedup_key returns the existing call and never originates twice. Provider failure is recorded failed with its reason and attempt count. The secret is never returned. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destination, dedup_key, reason]
+              properties:
+                destination: {type: string, pattern: '^\+?[0-9*#]{2,24}$'}
+                from_extension: {type: string, pattern: '^[0-9*#]{2,20}$'}
+                dedup_key: {type: string, minLength: 8, maxLength: 200}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: The call row (sent or failed, duplicate flag).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: pbxListCalls
+      summary: The PBX call log
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. The latest 200 originated and webhook-recorded calls; no secrets.
+      responses:
+        '200':
+          description: The call log.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/pbx/webhook:
+    post:
+      tags: [integrations]
+      operationId: pbxWebhook
+      summary: Signed PBX inbound call-event webhook
+      description: |
+        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, no secret is stored, or the signature does not match. A verified event is deduped by provider event id (else a hash of the signed bytes) into the call log; a replay answers duplicate true and writes nothing twice.
+      parameters:
+      - {name: x-pbx-signature, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Recorded (duplicate flag).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/integrations/external/jira/test-connection:
     post:
       tags: [settings]

@@ -1,0 +1,180 @@
+import { createHmac } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as Pg } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import {
+  extActivationProof, extActivationProofValid, integrationEncKeys, pbxFingerprint,
+  EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS,
+} from '../src/integrations/external-integrations.service';
+
+/** PBX telephony (migration 999989, point 53): off by default, activation only
+ *  after a fresh successful connection test of exactly the saved values, sealed
+ *  envelope secret, click-to-call with dedupe, signed inbound webhook with
+ *  dedupe, call log, delete wipes config/secret/proof with no resurrection.
+ *  The provider is unreachable in tests, so the proof a successful test would
+ *  store is seeded directly to prove the gate; the failed-test path through
+ *  the real door is exercised below. */
+let app: NestExpressApplication;
+let db: Pg;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await app.close();
+  await db.end();
+});
+
+const reason = 'pbx integration test';
+const CONFIG = {
+  pbx_provider: 'generic',
+  base_url: 'https://pbx.example.com',
+  test_path: '/health',
+  originate_path: '/calls',
+  extension: '100',
+  caller_id: '+218210000000',
+  trunk: 'main-trunk',
+  direction: 'two_way',
+  recording_enabled: false,
+  webhook_enabled: true,
+  timezone: 'Africa/Tripoli',
+};
+const API_TOKEN = 'pbx-api-token-0123456789';
+const WEBHOOK_SECRET = 'pbx-webhook-secret-0123456789';
+const SECRET = JSON.stringify({ api_token: API_TOKEN, webhook_secret: WEBHOOK_SECRET });
+
+async function seedProof(): Promise<void> {
+  const key = integrationEncKeys(TEST_TOTP_ENC_KEY)![0]!;
+  const proof = extActivationProof(key, 'pbx', pbxFingerprint(CONFIG, API_TOKEN, WEBHOOK_SECRET),
+    Date.now() + EXT_ACTIVATION_PROOF_TTL_MS);
+  await db.query(
+    `UPDATE ext_integration_settings SET config = config || jsonb_build_object($1::text, $2::jsonb) WHERE kind = 'pbx'`,
+    [EXT_ACTIVATION_PROOF_KEY, JSON.stringify(proof)]);
+}
+
+async function viewer(): Promise<Api> {
+  const u = await makeUser(db, { assigned: false });
+  await grantProfile(db, u.id, [['sites', 'view']]);
+  await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
+  return loggedIn(app, u);
+}
+
+describe('pbx integration (999989)', () => {
+  it('proof helpers bind kind, fingerprint and expiry', () => {
+    const key = integrationEncKeys(TEST_TOTP_ENC_KEY)![0]!;
+    const fp = pbxFingerprint(CONFIG, API_TOKEN, WEBHOOK_SECRET);
+    const proof = extActivationProof(key, 'pbx', fp, Date.now() + EXT_ACTIVATION_PROOF_TTL_MS);
+    expect(extActivationProofValid(key, proof, 'pbx', fp)).toBe(true);
+    expect(extActivationProofValid(key, proof, 'pbx', pbxFingerprint({ ...CONFIG, extension: '101' }, API_TOKEN, WEBHOOK_SECRET))).toBe(false);
+    expect(extActivationProofValid(key, proof, 'calendar', fp)).toBe(false);
+    expect(extActivationProofValid(key, proof, 'pbx', fp, Date.now() + EXT_ACTIVATION_PROOF_TTL_MS + 1)).toBe(false);
+  });
+
+  it('off refuses calls; enabling without a test is 422; a failed test leaves no proof; delete wipes all', async () => {
+    const { api } = await adminApi(app, db);
+    const v = await viewer();
+    expect((await v.call('get', '/settings/integrations/external/pbx/calls')).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/pbx/test-connection', { reason })).status).toBe(403);
+    expect((await api.call('post', '/settings/integrations/external/pbx/calls',
+      { destination: '+218910000000', dedup_key: 'pbx-test-off-1', reason })).status).toBe(403);
+
+    // Enabling names missing fields, then the missing test.
+    expect((await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: {}, secret: SECRET, reason })).status).toBe(422);
+    expect((await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: CONFIG, secret: SECRET, reason })).status).toBe(422);
+
+    const configured = await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: false, config: CONFIG, secret: SECRET, reason });
+    expect(configured.status).toBe(200);
+    expect(configured.body.enabled).toBe(false);
+    expect(configured.body.has_secret).toBe(true);
+    expect(JSON.stringify(configured.body)).not.toContain(API_TOKEN);
+    expect(JSON.stringify(configured.body)).not.toContain(WEBHOOK_SECRET);
+    expect(JSON.stringify(configured.body)).not.toContain(EXT_ACTIVATION_PROOF_KEY);
+
+    // Real door, unreachable provider: ok:false, never a silent pass, no proof.
+    const tested = await api.call('post', '/settings/integrations/external/pbx/test-connection', { reason });
+    expect(tested.status).toBe(200);
+    expect(tested.body.ok).toBe(false);
+    expect(JSON.stringify(tested.body)).not.toContain(API_TOKEN);
+    expect((await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: CONFIG, reason })).status).toBe(422);
+
+    await seedProof();
+    const enabled = await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: CONFIG, reason });
+    expect(enabled.status).toBe(200);
+    expect(enabled.body.enabled).toBe(true);
+    expect(JSON.stringify(enabled.body)).not.toContain(EXT_ACTIVATION_PROOF_KEY);
+
+    // Changing the tested connection while enabled needs a new test.
+    expect((await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: { ...CONFIG, extension: '101' }, reason })).status).toBe(422);
+    // Unchanged connection saves other fields without a retest.
+    expect((await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: { ...CONFIG, timezone: 'Africa/Tripoli' }, reason })).status).toBe(200);
+  });
+
+  it('click-to-call dedupes and records provider failure; signed webhook dedupes; unsigned is refused', async () => {
+    const { api } = await adminApi(app, db);
+    const first = await api.call('post', '/settings/integrations/external/pbx/calls',
+      { destination: '+218910000000', dedup_key: 'pbx-test-call-1', reason });
+    expect(first.status).toBe(200);
+    expect(first.body.status).toBe('failed');
+    expect(first.body.attempts).toBe(1);
+    const again = await api.call('post', '/settings/integrations/external/pbx/calls',
+      { destination: '+218910000000', dedup_key: 'pbx-test-call-1', reason });
+    expect(again.status).toBe(200);
+    expect(again.body.id).toBe(first.body.id);
+    expect(again.body.attempts).toBe(1);
+
+    const log = await api.call('get', '/settings/integrations/external/pbx/calls');
+    expect(log.status).toBe(200);
+    expect(log.body.items.filter((c: { dedup_key: string }) => c.dedup_key === 'pbx-test-call-1')).toHaveLength(1);
+    expect(JSON.stringify(log.body)).not.toContain(API_TOKEN);
+
+    const payload = JSON.stringify({
+      event_id: 'evt-1', provider_call_id: 'call-1', event_type: 'call_completed',
+      direction: 'inbound', from: '+218920000000', to: '100', status: 'completed', duration_seconds: 42,
+    });
+    const signature = `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(payload).digest('hex')}`;
+    const hook = (sig: string) => fetch(`${app.getUrl()}/integrations/pbx/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-pbx-signature': sig },
+      body: payload,
+    });
+    expect((await hook('sha256=' + '0'.repeat(64))).status).toBe(401);
+    const ok = await hook(signature);
+    expect(ok.status).toBe(200);
+    const okBody = await ok.json() as { duplicate?: boolean };
+    expect(okBody.duplicate).toBe(false);
+    const dup = await hook(signature);
+    expect(dup.status).toBe(200);
+    expect((await dup.json() as { duplicate?: boolean }).duplicate).toBe(true);
+
+    const log2 = await api.call('get', '/settings/integrations/external/pbx/calls');
+    const inbound = log2.body.items.filter((c: { provider_call_id: string }) => c.provider_call_id === 'call-1');
+    expect(inbound).toHaveLength(1);
+    expect(inbound[0].duration_seconds).toBe(42);
+  });
+
+  it('delete wipes config, secret and proof; nothing revives', async () => {
+    const { api } = await adminApi(app, db);
+    const deleted = await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: false, config: {}, clear_secret: true, reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.has_secret).toBe(false);
+    expect(deleted.body.config).toEqual({});
+    expect((await api.call('put', '/settings/integrations/external/pbx',
+      { enabled: true, config: CONFIG, reason })).status).toBe(422);
+    expect((await api.call('post', '/settings/integrations/external/pbx/calls',
+      { destination: '+218910000000', dedup_key: 'pbx-test-after-delete', reason })).status).toBe(403);
+    const list = await api.call('get', '/settings/integrations/external');
+    const item = list.body.items.find((i: { kind: string }) => i.kind === 'pbx');
+    expect(item.enabled).toBe(false);
+    expect(item.has_secret).toBe(false);
+    expect(JSON.stringify(item)).not.toContain(EXT_ACTIVATION_PROOF_KEY);
+  });
+});

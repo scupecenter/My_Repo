@@ -2253,6 +2253,11 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/jira/webhook-registrations'],
   ['delete', '/settings/integrations/external/jira/webhook-registrations/:id'],
   ['post', '/integrations/jira/webhook'],
+  // PBX telephony (migration 999989).
+  ['post', '/settings/integrations/external/pbx/test-connection'],
+  ['post', '/settings/integrations/external/pbx/calls'],
+  ['get', '/settings/integrations/external/pbx/calls'],
+  ['post', '/integrations/pbx/webhook'],
   // Team chat (migration 9619).
   ['get', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],

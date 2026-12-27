@@ -27,12 +27,13 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'pbx'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
+  pbx: ['api_token', 'webhook_secret'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Connector registrations live in the one framework registry
@@ -205,6 +206,13 @@ const configSchema = z.object({
   webhook_notification_url: httpsUrl.optional(),
   sync_attendance: z.boolean().optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
+  // PBX telephony (999989): provider identity and call routing are data; the
+  // api_token/webhook_secret live in the sealed envelope, never in config.
+  pbx_provider: z.enum(['generic', 'asterisk', 'freepbx', '3cx']).optional(),
+  originate_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  extension: z.string().trim().regex(/^[0-9*#]{2,20}$/).optional(),
+  caller_id: z.string().trim().regex(/^\+?[0-9]{3,20}$/).optional(),
+  trunk: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$/).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -271,6 +279,17 @@ const pushBody = z.object({ payload: z.record(z.string(), z.unknown()).default({
 const jiraTestBody = z.object({
   config: configSchema.optional(),
   secret: z.string().min(16).max(2000).optional(),
+  reason,
+}).strict();
+const pbxTestBody = z.object({
+  config: configSchema.optional(),
+  secret: z.string().trim().min(1).max(8000).optional(),
+  reason,
+}).strict();
+const pbxCallBody = z.object({
+  destination: z.string().trim().regex(/^\+?[0-9*#]{2,24}$/),
+  from_extension: z.string().trim().regex(/^[0-9*#]{2,20}$/).optional(),
+  dedup_key: z.string().trim().min(8).max(200),
   reason,
 }).strict();
 const jiraImportRow = z.object(linkFields).strict();
@@ -422,6 +441,91 @@ function withoutJiraActivationProof(config: Json): Json {
   if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
   const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
   return rest;
+}
+
+/** Generic activation proof (PBX 999989; same pattern as Jira above): a
+ *  successful connection test leaves this server-only entry in the stored
+ *  config, an HMAC keyed with the secret-sealing key over the kind and the
+ *  exact connection fingerprint tested, with a short expiry. The client can
+ *  neither supply it (configSchema is strict) nor read it (settings responses
+ *  strip it); changing any tested value invalidates it. */
+export const EXT_ACTIVATION_PROOF_KEY = '_activation_proof';
+export const EXT_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+
+function extProofMac(key: Buffer, kind: string, fingerprint: string, exp: number): string {
+  return createHmac('sha256', key)
+    .update(['ext-activation-proof-v1', kind, fingerprint, String(exp)].join('\n'))
+    .digest('hex');
+}
+
+export function extActivationProof(key: Buffer, kind: string, fingerprint: string, exp: number): Json {
+  return { v: 1, exp, mac: extProofMac(key, kind, fingerprint, exp) };
+}
+
+export function extActivationProofValid(key: Buffer, proof: unknown, kind: string, fingerprint: string,
+  now: number = Date.now()): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (exp <= now || exp - now > EXT_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
+  const expected = Buffer.from(extProofMac(key, kind, fingerprint, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export function withoutExtActivationProof(config: Json): Json {
+  if (!(EXT_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [EXT_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+const pbxBaseUrl = (v: unknown): string => {
+  if (typeof v !== 'string') return '';
+  let out = v.trim();
+  while (out.endsWith('/')) out = out.slice(0, -1);
+  return out;
+};
+const pbxStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** The exact PBX connection a test proves: provider, API base and paths,
+ *  extension, caller id, trunk, direction, recording/webhook switches and
+ *  both sealed credentials. */
+export function pbxFingerprint(config: Json, apiToken: string, webhookSecret: string): string {
+  return JSON.stringify([
+    pbxStr(config.pbx_provider), pbxBaseUrl(config.base_url),
+    pbxStr(config.test_path) || '/', pbxStr(config.originate_path) || '/calls',
+    pbxStr(config.extension), pbxStr(config.caller_id), pbxStr(config.trunk),
+    pbxStr(config.direction) || 'two_way',
+    config.recording_enabled === true, config.webhook_enabled === true,
+    apiToken, webhookSecret,
+  ]);
+}
+
+/** PBX credentials from the sealed envelope {api_token, webhook_secret}. */
+function pbxSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
+  if (!raw) return { apiToken: '', webhookSecret: '' };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const env = parsed as Json;
+      return {
+        apiToken: typeof env.api_token === 'string' ? env.api_token : '',
+        webhookSecret: typeof env.webhook_secret === 'string' ? env.webhook_secret : '',
+      };
+    }
+  } catch { /* not an envelope: no PBX credential */ }
+  return { apiToken: '', webhookSecret: '' };
+}
+
+/** Verifies a PBX webhook delivery: x-pbx-signature is sha256=<HMAC-SHA256
+ *  of the raw body with the sealed webhook secret>. */
+export function pbxWebhookSignatureValid(webhookSecret: string, rawBody: Buffer | undefined,
+  signature: string | undefined): boolean {
+  if (!webhookSecret) return false;
+  const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
+  const expected = createHmac('sha256', webhookSecret).update(rawBody ?? Buffer.alloc(0)).digest('hex');
+  return /^[0-9a-f]{64}$/.test(given)
+    && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
 }
 
 /** Jira credentials from the sealed secret: the envelope {api_token, webhook_secret},
@@ -907,7 +1011,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
-      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) }
+      : { ...i, config: withoutExtActivationProof((i.config as Json) ?? {}) })) : r.items;
     return { ...r, items };
   }
 
@@ -1157,6 +1262,45 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
     }
+    if (kind === 'pbx') {
+      // Activation gate (fail closed, point 53): enabling PBX, or changing
+      // the tested connection while it is on, needs every required field, the
+      // sealed api_token (and webhook_secret when the webhook is on), and a
+      // fresh successful test of exactly those values. Saving other fields
+      // of an already-enabled, unchanged connection needs no retest. Delete
+      // (disabled, empty config, cleared secret) drops the proof with the
+      // config, so nothing revives.
+      const stored = await this.setting('pbx');
+      const apiToken = typeof effectiveEnv.api_token === 'string' ? effectiveEnv.api_token : '';
+      const webhookSecret = typeof effectiveEnv.webhook_secret === 'string' ? effectiveEnv.webhook_secret : '';
+      if (b.enabled) {
+        const missing: { path: string; code: string; message: string }[] = [];
+        if (!b.config.pbx_provider) missing.push({ path: '/config/pbx_provider', code: 'invalid', message: 'A PBX provider is required to enable this integration.' });
+        const base: URL | null = (() => { try { return new URL(String(b.config.base_url ?? '')); } catch { return null; } })();
+        if (!base || base.protocol !== 'https:' || base.username || base.password) {
+          missing.push({ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to enable this integration.' });
+        }
+        if (!b.config.extension) missing.push({ path: '/config/extension', code: 'invalid', message: 'A default extension is required to enable this integration.' });
+        if (!apiToken) missing.push({ path: '/secret/api_token', code: 'invalid', message: 'A PBX API token is required to enable this integration.' });
+        if ((b.config.webhook_enabled === true || b.config.direction === 'inbound') && !webhookSecret) {
+          missing.push({ path: '/secret/webhook_secret', code: 'invalid', message: 'A webhook secret is required when the PBX webhook is on or direction is inbound.' });
+        }
+        if (b.config.direction === 'inbound' && b.config.webhook_enabled !== true) {
+          missing.push({ path: '/config/webhook_enabled', code: 'invalid', message: 'The webhook must be on for inbound PBX direction.' });
+        }
+        if (missing.length) throw problems.validation(missing);
+      }
+      const fingerprint = pbxFingerprint(b.config as Json, apiToken, webhookSecret);
+      const storedSecrets = pbxSecrets(stored.secret);
+      const storedFingerprint = pbxFingerprint(stored.config, storedSecrets.apiToken, storedSecrets.webhookSecret);
+      const proof = stored.config[EXT_ACTIVATION_PROOF_KEY];
+      const proofValid = extActivationProofValid(this.encKey(), proof, 'pbx', fingerprint);
+      if (b.enabled && !(stored.enabled && fingerprint === storedFingerprint) && !proofValid) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Test the PBX connection successfully before enabling it; the test must match the provider, base URL, extension and credentials being saved and be less than 10 minutes old.' }]);
+      }
+      if (proofValid) configToSave = { ...configToSave, [EXT_ACTIVATION_PROOF_KEY]: proof };
+    }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
@@ -1169,7 +1313,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    if (kind === 'jira') return { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) };
+    return { ...saved, config: withoutExtActivationProof((saved.config as Json) ?? {}) };
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -3349,6 +3494,210 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  settings screen when given, else the stored ones, against the Jira project endpoint over
    *  the same pinned-https, public-address-checked path the sync uses. The secret is never
    *  returned; a provider failure answers ok:false with the reason, never a silent pass. */
+  // ---- PBX telephony (999989, point 53): activation only. The admin enters
+  // provider/base URL/paths/extension/caller/trunk/direction on screen and
+  // seals api_token/webhook_secret; a real pinned-https test must succeed
+  // before enabling; then click-to-call originates through the provider API
+  // and signed inbound webhooks land in the deduped call log. No further code
+  // is needed after activation, and nothing works while off. ----
+
+  /** Tests the PBX connection for real before activation: draft config/secret
+   *  from the screen when given, else stored, one pinned-https GET to
+   *  base_url + test_path with the sealed api_token as Bearer. Success stores
+   *  the activation proof and records the test; failure revokes a matching
+   *  earlier proof and answers ok:false. Secrets are never returned. */
+  async pbxTestConnection(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(pbxTestBody, raw);
+    const s = await this.setting('pbx');
+    const config: Json = { ...withoutExtActivationProof(s.config), ...(b.config ?? {}) };
+    let env: Json = s.secret ? this.secretEnvelope(s.secret) : {};
+    if (b.secret) {
+      let draft: Json;
+      try { draft = this.secretEnvelope(b.secret); } catch {
+        throw problems.validation([{ path: '/secret', code: 'invalid', message: 'Enter each pbx credential in its own field.' }]);
+      }
+      env = { ...env };
+      for (const k of ['api_token', 'webhook_secret']) {
+        const v = draft[k];
+        if (typeof v === 'string' && v.trim()) env[k] = v.trim();
+        else if (typeof v === 'string') delete env[k];
+      }
+    }
+    const apiToken = typeof env.api_token === 'string' ? env.api_token : '';
+    const webhookSecret = typeof env.webhook_secret === 'string' ? env.webhook_secret : '';
+    const missing: { path: string; code: string; message: string }[] = [];
+    if (!config.pbx_provider) missing.push({ path: '/config/pbx_provider', code: 'invalid', message: 'A PBX provider is required to test this integration.' });
+    const base: URL | null = (() => { try { return new URL(pbxBaseUrl(config.base_url)); } catch { return null; } })();
+    if (!base || base.protocol !== 'https:' || base.username || base.password) {
+      missing.push({ path: '/config/base_url', code: 'invalid', message: 'An https base URL without embedded credentials is required to test this integration.' });
+    }
+    if (!config.extension) missing.push({ path: '/config/extension', code: 'invalid', message: 'A default extension is required to test this integration.' });
+    if (!apiToken) missing.push({ path: '/secret/api_token', code: 'invalid', message: 'A PBX API token is required to test this integration.' });
+    if (missing.length) throw problems.validation(missing);
+    const testedAt = new Date().toISOString();
+    const testPath = pbxStr(config.test_path) || '/';
+    const url = `${pbxBaseUrl(config.base_url)}${testPath}`;
+    let status: number | null = null;
+    let error: string | null = null;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      error = `provider URL refused: ${resolved.error}`;
+    } else {
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
+          timeoutMs: 10_000, maxResponseBytes: 1_000_000,
+        });
+        status = res.status;
+        if (res.status < 200 || res.status >= 300) error = `provider answered ${res.status}`;
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    const fingerprint = pbxFingerprint(config, apiToken, webhookSecret);
+    const exp = Date.now() + EXT_ACTIVATION_PROOF_TTL_MS;
+    try {
+      const fresh = await this.setting('pbx');
+      const freshConfig: Json = { ...withoutExtActivationProof(fresh.config) };
+      if (error === null) {
+        freshConfig[EXT_ACTIVATION_PROOF_KEY] = extActivationProof(this.encKey(), 'pbx', fingerprint, exp);
+      } else if (!extActivationProofValid(this.encKey(), fresh.config[EXT_ACTIVATION_PROOF_KEY], 'pbx', fingerprint)) {
+        // A failed draft that does not match the stored proof keeps it.
+        if (fresh.config[EXT_ACTIVATION_PROOF_KEY]) freshConfig[EXT_ACTIVATION_PROOF_KEY] = fresh.config[EXT_ACTIVATION_PROOF_KEY];
+      }
+      await this.door(Prisma.sql`SELECT ext_setting_save('pbx'::text, ${fresh.enabled}::boolean,
+        ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
+      await this.door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
+        ok: error === null, provider: config.pbx_provider, status, error,
+      })}::jsonb, ${b.reason}::text) AS r`);
+    } catch {
+      if (error === null) {
+        return { ok: false, provider: config.pbx_provider, status, tested_at: testedAt,
+          error: 'the connection test succeeded but its activation proof could not be stored; test again' };
+      }
+    }
+    return {
+      ok: error === null, provider: config.pbx_provider, extension: config.extension,
+      status, error, tested_at: testedAt,
+      ...(error === null ? { activation_proof_expires_at: new Date(exp).toISOString() } : {}),
+    };
+  }
+
+  /** Click-to-call: one deduped call row, then one pinned-https POST to the
+   *  provider originate path with the sealed token. A duplicate dedup_key
+   *  returns the existing row and never originates twice. Provider failure
+   *  is recorded failed with its reason and attempt count, never hidden. */
+  async pbxOriginate(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(pbxCallBody, raw);
+    const s = await this.setting('pbx');
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is off. A System Admin enables it in Settings first.' });
+    }
+    if (s.config.direction === 'inbound') {
+      throw problems.validation([{ path: '/destination', code: 'invalid', message: 'PBX direction is inbound; outbound calls are off.' }]);
+    }
+    const { apiToken } = pbxSecrets(s.secret);
+    const baseUrl = pbxBaseUrl(s.config.base_url);
+    if (!baseUrl || !apiToken) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is not configured. A System Admin enters the base URL and API token in Settings first.' });
+    }
+    const fromExtension = b.from_extension ?? pbxStr(s.config.extension);
+    const begun = await this.door(Prisma.sql`SELECT pbx_call_begin(${JSON.stringify({
+      dedup_key: b.dedup_key, direction: 'outbound', from_number: fromExtension,
+      to_number: b.destination, extension: fromExtension,
+      caller_id: pbxStr(s.config.caller_id) || null, trunk: pbxStr(s.config.trunk) || null,
+      recording_enabled: s.config.recording_enabled === true,
+    })}::jsonb, ${b.reason}::text) AS r`);
+    const call = (begun.call as Json) ?? {};
+    if (begun.duplicate === true) return { ...call, duplicate: true };
+    const originatePath = pbxStr(s.config.originate_path) || '/calls';
+    let providerCallId: string | null = null;
+    let error: string | null = null;
+    const resolved = await resolveWebhookUrl(`${baseUrl}${originatePath}`);
+    if ('error' in resolved) {
+      error = `provider URL refused: ${resolved.error}`;
+    } else {
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json', Accept: 'application/json',
+            Authorization: `Bearer ${apiToken}`, 'Idempotency-Key': b.dedup_key,
+          },
+          body: JSON.stringify({
+            from: fromExtension, to: b.destination,
+            caller_id: pbxStr(s.config.caller_id) || undefined,
+            trunk: pbxStr(s.config.trunk) || undefined,
+            recording_enabled: s.config.recording_enabled === true,
+            dedup_key: b.dedup_key,
+          }),
+          timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+        });
+        if (res.status < 200 || res.status >= 300) {
+          error = `provider answered ${res.status}`;
+        } else {
+          try {
+            const data = JSON.parse(res.body.toString('utf8')) as Json;
+            const id = data.provider_call_id ?? data.call_id ?? data.id;
+            if (typeof id === 'string' && id) providerCallId = id;
+            else if (typeof id === 'number') providerCallId = String(id);
+          } catch { /* a 2xx without JSON still proves the provider accepted */ }
+        }
+      } catch {
+        error = 'provider request failed';
+      }
+    }
+    const marked = await this.door(Prisma.sql`SELECT pbx_call_mark(${String(call.id)}::uuid,
+      ${JSON.stringify({ status: error === null ? 'sent' : 'failed', provider_call_id: providerCallId, error })}::jsonb,
+      ${b.reason}::text) AS r`);
+    return { ...marked, duplicate: false };
+  }
+
+  /** Admin call log: every originated and webhook-recorded call, no secrets. */
+  async pbxCalls(): Promise<Json> {
+    await this.listSettings();
+    return this.door(Prisma.sql`SELECT pbx_calls_list() AS r`);
+  }
+
+  /** Inbound PBX webhook (public): x-pbx-signature HMAC over the raw body
+   *  with the sealed webhook secret. Fail closed when PBX or its webhook is
+   *  off, no secret is stored, or the signature does not match. Replay-safe:
+   *  the dedup key is the provider event id, else a hash of the signed bytes. */
+  async pbxWebhook(rawBody: Buffer | undefined, signature: string | undefined,
+    body: Json, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`ext-webhook:pbx:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('pbx', true);
+    const { webhookSecret } = pbxSecrets(s.secret);
+    if (!s.enabled || s.config.webhook_enabled !== true || !webhookSecret) {
+      throw problems.unauthenticated('The PBX webhook is off.');
+    }
+    if (!pbxWebhookSignatureValid(webhookSecret, rawBody, signature)) {
+      throw problems.unauthenticated('The webhook signature does not match.');
+    }
+    const str = (v: unknown, max: number): string | null =>
+      (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : null);
+    const eventId = str(body.event_id ?? body.id, 200);
+    const payload = {
+      dedup_key: eventId ? `pbx-event:${eventId}`
+        : `pbx-hash:${createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex')}`,
+      provider_call_id: str(body.provider_call_id ?? body.call_id, 200),
+      event_type: str(body.event_type ?? body.type, 120) ?? 'call_event',
+      direction: body.direction === 'outbound' ? 'outbound' : 'inbound',
+      from_number: str(body.from ?? body.from_number, 40),
+      to_number: str(body.to ?? body.to_number, 40),
+      status: str(body.status, 60) ?? 'received',
+      duration_seconds: typeof body.duration_seconds === 'number' && Number.isFinite(body.duration_seconds)
+        ? Math.max(0, Math.min(86400, Math.round(body.duration_seconds))) : null,
+    };
+    return this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify(payload)}::jsonb) AS r`, 'pbx_webhook');
+  }
+
   async jiraTestConnection(raw: unknown): Promise<Json> {
     await this.listSettings();
     const b = parse(jiraTestBody, raw);

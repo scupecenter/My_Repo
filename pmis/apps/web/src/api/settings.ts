@@ -1173,6 +1173,20 @@ export const useDeleteJiraWebhookRegistration = () => {
     onSettled: () => refresh(qc, 'jira-webhook-registrations'),
   });
 };
+/** PBX telephony (999989): connection test with activation proof, click-to-call, call log. */
+type PbxTestResult = { ok: boolean; provider?: string; extension?: string; status?: number | null; error?: string | null; tested_at: string; activation_proof_expires_at?: string };
+export const usePbxTestConnection = () => useMutation<PbxTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/pbx/test-connection', { body }),
+});
+export type PbxCall = { id: string; dedup_key: string; provider_call_id: string | null; direction: string; status: string; event_type: string | null; from_number: string | null; to_number: string | null; extension: string | null; caller_id: string | null; trunk: string | null; recording_enabled: boolean; duration_seconds: number | null; attempts: number; error: string | null; created_at: string; updated_at: string; duplicate?: boolean };
+export const usePbxCalls = () => useQuery({ queryKey: ['pbx-calls'], retry: false, queryFn: () => api.get<{ items: PbxCall[] }>('/settings/integrations/external/pbx/calls') });
+export const usePbxOriginate = () => {
+  const qc = useQueryClient();
+  return useMutation<PbxCall, ApiError, { destination: string; from_extension?: string; dedup_key: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/pbx/calls', { body }),
+    onSettled: () => refresh(qc, 'pbx-calls'),
+  });
+};
 export const useJiraSyncNow = () => {
   const qc = useQueryClient();
   return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({

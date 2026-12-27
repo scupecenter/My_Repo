@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult, usePbxTestConnection, usePbxCalls, usePbxOriginate } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -209,6 +209,25 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'registration_required', label: 'extint.zoom_registration', type: 'boolean' },
     { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
   ],
+  pbx: [
+    { key: 'pbx_provider', label: 'extint.pbx_provider', type: 'select', options: [
+      { value: 'generic', label: 'extint.provider_generic' },
+      { value: 'asterisk', label: 'Asterisk' },
+      { value: 'freepbx', label: 'FreePBX' },
+      { value: '3cx', label: '3CX' },
+    ] },
+    { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'test_path', label: 'intfw.test_path', type: 'text' },
+    { key: 'originate_path', label: 'extint.pbx_originate_path', type: 'text' },
+    { key: 'extension', label: 'extint.pbx_extension', type: 'text' },
+    { key: 'caller_id', label: 'extint.pbx_caller_id', type: 'text' },
+    { key: 'trunk', label: 'extint.pbx_trunk', type: 'text' },
+    { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+    { key: 'recording_enabled', label: 'extint.pbx_recording', type: 'bool' },
+    { key: 'webhook_enabled', label: 'extint.pbx_webhook_enabled', type: 'bool' },
+    { key: 'timezone', label: 'extint.timezone', type: 'text' },
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+  ],
 };
 
 // Kinds whose sealed secret is a JSON envelope entered part by part: one password field per
@@ -220,6 +239,7 @@ const SECRET_PARTS: Record<string, string[]> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
+  pbx: ['api_token', 'webhook_secret'],
 };
 
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
@@ -282,6 +302,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const [clearSecret, setClearSecret] = useState(false);
   const [reasonOpen, setReasonOpen] = useState(false);
   const jiraTest = useJiraTestConnection();
+  const pbxTest = usePbxTestConnection();
   const jiraDelete = useDeleteJiraConnection();
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -309,6 +330,15 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   }, [testProof]);
   const jiraTestFresh = testProof !== null && testProof.snapshot === jiraSnapshot;
   const jiraBlocked = jiraNeedsTest && !jiraTestFresh;
+  // PBX activation gate (the server enforces it too): enabling, or changing
+  // the tested connection while on, needs a successful test of this draft.
+  const pbxSnapshot = JSON.stringify([config, partsSecret, clearSecret]);
+  const pbxConnectionChanged = JSON.stringify(pruneConfig(config)) !== JSON.stringify(pruneConfig(item.config))
+    || partsSecret !== '' || clearSecret;
+  const pbxNeedsTest = item.kind === 'pbx' && enabled && (!item.enabled || pbxConnectionChanged);
+  const pbxTestFresh = testProof !== null && testProof.snapshot === pbxSnapshot;
+  const pbxBlocked = pbxNeedsTest && !pbxTestFresh;
+  const activationBlocked = jiraBlocked || pbxBlocked;
   const setField = (key: string, value: unknown) => setConfig((c) => ({ ...c, [key]: value }));
   return (
     <div className="rounded border border-border p-3" data-testid={`extint-card-${item.kind}`}>
@@ -396,13 +426,16 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <button className="btn btn-secondary" disabled={jiraDelete.isPending} onClick={() => setDeleteOpen(true)}>{t('extint.delete_connection')}</button>
           </>
         )}
+        {item.kind === 'pbx' && (
+          <button className="btn btn-secondary" disabled={pbxTest.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
+        )}
         {partKeys.length > 0 && item.kind !== 'jira' && (
           <button type="button" className="btn text-sm" data-testid={`extint-${item.kind}-delete`} disabled={save.isPending}
             onClick={() => { if (window.confirm(t(item.kind === 'slack' ? 'extint.delete_confirm_slack' : 'extint.delete_confirm'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
         )}
-        <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
+        <button className="btn btn-primary" disabled={!dirty || save.isPending || activationBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
-      {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
+      {activationBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
@@ -411,6 +444,13 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         setTestProof(r.ok && r.activation_proof_expires_at
           ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
+        setTestOpen(false);
+      }} />
+      <FormDialog open={testOpen && item.kind === 'pbx'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-pbx-test" onSubmit={async (reason) => {
+        const r = await pbxTest.mutateAsync({ config: pruneConfig(config), secret: partsSecret || undefined, reason });
+        setTestProof(r.ok && r.activation_proof_expires_at
+          ? { snapshot: pbxSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
+        setTestResult(r.ok ? t('extint.test_ok') : `${t('extint.test_failed')} · ${r.error ?? ''}`);
         setTestOpen(false);
       }} />
       <FormDialog open={deleteOpen && item.kind === 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_connection')} testid="extint-jira-delete" onSubmit={async (reason) => {
@@ -1389,6 +1429,52 @@ function ErpActivity() {
   );
 }
 
+function PbxActivity() {
+  const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const calls = usePbxCalls();
+  const originate = usePbxOriginate();
+  const [destination, setDestination] = useState('');
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [result, setResult] = useState('');
+  return (
+    <div className="rounded border border-border p-3" data-testid="extint-activity-pbx">
+      <h3 className="font-semibold">{t('extint.kind_pbx')}</h3>
+      <p className="text-sm text-mute">{t('extint.desc_pbx')}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input className="input" data-testid="extint-pbx-destination" value={destination}
+          onChange={(e) => setDestination(e.target.value)} placeholder={t('extint.pbx_destination')} aria-label={t('extint.pbx_destination')} />
+        <button className="btn btn-primary" data-testid="extint-pbx-call" disabled={!destination.trim() || originate.isPending}
+          onClick={() => setReasonOpen(true)}>{t('extint.pbx_call')}</button>
+        {result && <span className="text-sm" role="status">{result}</span>}
+      </div>
+      {(calls.data?.items.length ?? 0) > 0 && (
+        <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-calls">
+          {calls.data!.items.slice(0, 20).map((c) => (
+            <li key={c.id}>
+              {c.direction} · {c.from_number ?? ''} → {c.to_number ?? ''} · {c.status}
+              {c.duration_seconds !== null && <> · {c.duration_seconds}s</>}
+              {c.error && <span className="text-danger"> · {c.error}</span>}
+              <span className="text-mute"> · {fmtDateTime(c.created_at, i18n.language)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {originate.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(originate.error, t)}</p>}
+      <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.pbx_call')} testid="extint-pbx-originate" onSubmit={async (reason) => {
+        const r = await originate.mutateAsync({
+          destination: destination.trim(),
+          dedup_key: `pbx-ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+          reason,
+        });
+        setResult(`${r.status}${r.error ? ` · ${r.error}` : ''}`);
+        toast(t('settings.audited'));
+        setReasonOpen(false);
+      }} />
+    </div>
+  );
+}
+
 function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: ExtIntegrationSetting }) {  if (kind === 'teams') return <TeamsActivity ar={ar} />;
   if (kind === 'sharepoint' || kind === 'onedrive') return <M365Activity kind={kind} ar={ar} item={item} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
@@ -1396,6 +1482,7 @@ function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
   if (kind === 'google_meet') return <GoogleMeetActivity />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
+  if (kind === 'pbx') return <PbxActivity />;
   // __MORE_ACTIVITIES__
   return null;
 }
