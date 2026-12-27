@@ -1095,6 +1095,7 @@ tags:
 paths:
   /om/operations/connector/test:
     post:
+      tags: [registers]
       operationId: omConnectorTest
       summary: Test Connection for OSS/NMS, SNMP/Syslog or Kafka/MQTT (fingerprint-bound)
       requestBody:
@@ -1108,6 +1109,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/ingest:
     post:
+      tags: [registers]
       operationId: omConnectorIngest
       summary: TMF642/JSON/CSV alarm ingestion (machine HMAC, storm dedupe, rate limit)
       requestBody:
@@ -1121,6 +1123,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/collector:
     post:
+      tags: [registers]
       operationId: omConnectorCollector
       summary: SNMP trap or Syslog line into om_noc_events
       requestBody:
@@ -1134,6 +1137,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/unmapped:
     get:
+      tags: [registers]
       operationId: omConnectorUnmapped
       summary: Unmapped alarm queue
       responses:
@@ -1142,6 +1146,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/unmapped/resolve:
     post:
+      tags: [registers]
       operationId: omConnectorResolveUnmapped
       summary: Map an unmapped alarm to a site/asset
       requestBody:
@@ -1155,6 +1160,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/bridge-payload:
     post:
+      tags: [registers]
       operationId: omConnectorBridgePayload
       summary: Kafka/MQTT bridge payload (OFF by default)
       requestBody:
@@ -1168,6 +1174,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/config:
     get:
+      tags: [registers]
       operationId: omConnectorConfig
       summary: Connector configs, secret presence only (never values), tested state
       responses:
@@ -1175,6 +1182,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
     put:
+      tags: [registers]
       operationId: omConnectorSaveConfig
       summary: Save/enable a connector; secrets write-only and sealed; enabling probes the exact config and stores its tested fingerprint
       requestBody:
@@ -1188,6 +1196,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/wipe:
     post:
+      tags: [registers]
       operationId: omConnectorWipe
       summary: Full delete of one connector config and its sealed secrets
       requestBody:
@@ -1201,6 +1210,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/telemetry:
     post:
+      tags: [registers]
       operationId: omConnectorTelemetry
       summary: Telemetry readings (catalog metrics, field mapping, machine HMAC) into om_telemetry_readings
       requestBody:
@@ -1214,6 +1224,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/deliveries:
     get:
+      tags: [registers]
       operationId: omConnectorDeliveries
       summary: Bridge delivery ledger including dead-letters
       responses:
@@ -1222,6 +1233,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
   /om/operations/connector/deliveries/requeue:
     post:
+      tags: [registers]
       operationId: omConnectorDeliveryRequeue
       summary: Requeue one dead-letter delivery
       requestBody:
