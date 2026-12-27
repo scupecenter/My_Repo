@@ -110,8 +110,40 @@ BEGIN
   RETURN jsonb_build_object('deleted',true,'protocol',p_protocol);
 END $$;
 
+
+-- Complete SSO delete (packages 10/57): removes the SSO configuration row
+-- (sealed OIDC secret, SAML certificate and LDAP bind password inside it),
+-- recorded Test Connection results, identity links, pending auth states,
+-- sign-in proofs, SAML/LDAP group links and used assertions. Local users,
+-- local groups, SCIM provisioning and the audit log stay; with no row the
+-- settings door serves the OFF-by-default preset again.
+CREATE OR REPLACE FUNCTION public.sso_config_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE n_id int; n_state int; n_proof int; n_saml int; n_ldap int; n_assert int;
+BEGIN
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.sso_identities; GET DIAGNOSTICS n_id=ROW_COUNT;
+  DELETE FROM public.sso_auth_states; GET DIAGNOSTICS n_state=ROW_COUNT;
+  DELETE FROM public.sso_signin_proofs; GET DIAGNOSTICS n_proof=ROW_COUNT;
+  DELETE FROM public.sso_saml_group_links; GET DIAGNOSTICS n_saml=ROW_COUNT;
+  DELETE FROM public.sso_ldap_group_links; GET DIAGNOSTICS n_ldap=ROW_COUNT;
+  DELETE FROM public.sso_used_assertions; GET DIAGNOSTICS n_assert=ROW_COUNT;
+  DELETE FROM public.settings WHERE key='security.m365_sso';
+  UPDATE public.settings SET value=value-'oidc'-'saml'-'ldap'-'scim',
+    updated_by=public.app_actor(),updated_at=clock_timestamp()
+    WHERE key='security.sso.test';
+  PERFORM public.log_audit_write('sso_config_delete','setting','security.m365_sso',NULL,
+    jsonb_build_object('identities',n_id,'auth_states',n_state,'signin_proofs',n_proof,
+      'saml_group_links',n_saml,'ldap_group_links',n_ldap,'used_assertions',n_assert),
+    btrim(p_reason));
+  RETURN jsonb_build_object('deleted',true,'identities',n_id,'auth_states',n_state,
+    'signin_proofs',n_proof,'saml_group_links',n_saml,'ldap_group_links',n_ldap,
+    'used_assertions',n_assert);
+END $$;
+
 DO $$ DECLARE f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['sso_record_test(text,text,boolean,text)','sso_last_test(text)',
+  FOREACH f IN ARRAY ARRAY['sso_record_test(text,text,boolean,text)','sso_last_test(text)','sso_config_delete(text)',
     'aaa_config_json()','aaa_config_save(jsonb,text)','aaa_config_for_test(text)',
     'aaa_config_delete(text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);

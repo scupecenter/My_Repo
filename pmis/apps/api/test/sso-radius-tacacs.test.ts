@@ -6,8 +6,10 @@ import {
   radiusHidePassword, tacacsObfuscate, verifyRadiusResponse,
 } from '../src/sso/radius-tacacs';
 import {
-  ssoActivationVerdict, ssoCertificateDaysLeft, ssoConfigProblems, ssoDeletePlan,
+  ssoActivationVerdict, ssoCertificateDaysLeft, ssoConfigProblems, ssoDeletePlan, ssoFingerprint,
 } from '../src/sso/sso-activation-gate';
+import { AAA_CONNECTOR_REGISTRATION } from '../src/sso/radius-tacacs';
+import { SSO_CONNECTOR_REGISTRATION } from '../src/sso/sso-activation-gate';
 
 /** Packages 10/57: SSO gate and RADIUS/TACACS+ native packets (mock vectors). */
 describe('sso and aaa packages', () => {
@@ -81,5 +83,22 @@ describe('sso and aaa packages', () => {
     expect(ssoActivationVerdict({ cfg, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(ssoCertificateDaysLeft('2027-01-27T00:00:00Z', new Date('2026-12-27T00:00:00Z'))).toBe(31);
     expect(ssoDeletePlan('saml')).toHaveLength(4);
+  });
+  it('registers SSO (incl. Passkeys) and AAA in the identity catalog', () => {
+    expect(SSO_CONNECTOR_REGISTRATION).toMatchObject({ kind: 'sso', category: 'identity' });
+    expect(SSO_CONNECTOR_REGISTRATION.capabilities).toEqual(
+      expect.arrayContaining(['oidc', 'saml', 'ldap', 'scim', 'passkeys']));
+    expect(AAA_CONNECTOR_REGISTRATION.capabilities).toEqual(['radius', 'tacacs']);
+  });
+  it('proves the Passkeys gate: no secret, no env, OFF allowed, ON needs the tested fingerprint', () => {
+    const cfg = { protocol: 'passkeys' as const, enabled: true, endpoint: '', clientId: '',
+      secretSealed: false, envFallback: false, certificateExpiresAt: null };
+    expect(ssoConfigProblems(cfg)).toEqual([]);
+    expect(ssoConfigProblems({ ...cfg, envFallback: true })).toEqual(['env_fallback_refused']);
+    expect(ssoActivationVerdict({ cfg: { ...cfg, enabled: false },
+      testedFingerprint: null, testOk: false }).allowed).toBe(true);
+    expect(ssoActivationVerdict({ cfg, testedFingerprint: null, testOk: false }).allowed).toBe(false);
+    expect(ssoActivationVerdict({ cfg, testedFingerprint: ssoFingerprint(cfg), testOk: true }).allowed).toBe(true);
+    expect(ssoDeletePlan('passkeys')).toHaveLength(4);
   });
 });

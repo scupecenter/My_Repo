@@ -24,6 +24,9 @@ export interface AaaConfig {
 
 export const AAA_DEFAULT_PORT = { radius: 1812, tacacs: 49 } as const;
 
+/** Catalog registration (package 57): RADIUS/TACACS+ AAA, identity-owned, OFF by default. */
+export const AAA_CONNECTOR_REGISTRATION = { kind: 'aaa', category: 'identity', owner_engine: 'identity', capabilities: ['radius', 'tacacs'] } as const;
+
 /** Configuration refusal reasons; empty means the config may be tested. */
 export function aaaConfigProblems(cfg: AaaConfig, allowlist: string[]): string[] {
   const problems: string[] = [];

@@ -225,4 +225,61 @@ describe('SSO settings (9632)', () => {
     expect(direct.body.ldap_bind_mode).toBe('direct');
     expect(direct.body.ldap_group_sync_enabled).toBe(true);
   });
+
+  it('AAA config is OFF by default, secret never returned, delete removes it (package 57)', async () => {
+    const { api } = await adminApi(app, db);
+    const got = await api.call('get', '/settings/sso/aaa');
+    expect(got.status).toBe(200);
+    expect(got.body.radius).toMatchObject({ enabled: false, host: '', port: 1812, has_secret: false });
+    expect(got.body.tacacs).toMatchObject({ enabled: false, host: '', port: 49, has_secret: false });
+    expect(got.body.catalog.capabilities).toEqual(['radius', 'tacacs']);
+    const saved = await api.call('put', '/settings/sso/aaa', {
+      protocol: 'radius', enabled: false, host: '10.0.0.10', port: 1812,
+      allowlist: ['10.0.0.10'], secret: 'test-aaa-shared-secret', reason: 'aaa settings test',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.radius).toMatchObject({ enabled: false, host: '10.0.0.10', has_secret: true });
+    expect(JSON.stringify(saved.body)).not.toContain('test-aaa-shared-secret');
+    // Enabling without a recorded test for the exact fingerprint is refused.
+    const enable = await api.call('put', '/settings/sso/aaa', {
+      protocol: 'radius', enabled: true, host: '10.0.0.10', port: 1812,
+      allowlist: ['10.0.0.10'], reason: 'aaa enable without test',
+    });
+    expect(enable.status).toBe(422);
+    const deleted = await api.call('delete', '/settings/sso/aaa', { protocol: 'radius', reason: 'aaa delete test' });
+    expect(deleted.status).toBe(200);
+    const after = await api.call('get', '/settings/sso/aaa');
+    expect(after.body.radius).toMatchObject({ enabled: false, host: '', has_secret: false });
+  });
+
+  it('SCIM sync paginates Users and Groups with totalResults (package 10)', async () => {
+    const users = await request(app.getHttpServer())
+      .get(`${API}/scim/v2/Users?startIndex=1&count=1`).set('Authorization', `Bearer ${SECRET}`);
+    expect(users.status).toBe(200);
+    expect(users.body.startIndex).toBe(1);
+    expect(users.body.itemsPerPage).toBeLessThanOrEqual(1);
+    expect(users.body.totalResults).toBeGreaterThanOrEqual(users.body.itemsPerPage);
+    const groups = await request(app.getHttpServer())
+      .get(`${API}/scim/v2/Groups?startIndex=2&count=1`).set('Authorization', `Bearer ${SECRET}`);
+    expect(groups.status).toBe(200);
+    expect(groups.body.startIndex).toBe(2);
+    expect(groups.body.itemsPerPage).toBeLessThanOrEqual(1);
+  });
+
+  it('complete SSO delete returns everything to OFF and keeps the audit log', async () => {
+    const { api } = await adminApi(app, db);
+    const deleted = await api.call('delete', '/settings/sso', { reason: 'sso complete delete test' });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deleted).toBe(true);
+    const got = await api.call('get', '/settings/sso');
+    expect(got.body.enabled).toBe(false);
+    expect(got.body.oidc_enabled).toBe(false);
+    expect(got.body.saml_enabled).toBe(false);
+    expect(got.body.ldap_enabled).toBe(false);
+    expect(got.body.client_secret_set).toBe(false);
+    expect(got.body.saml_idp_cert_set).toBe(false);
+    const audit = await db.query(
+      "SELECT count(*)::int AS n FROM audit_log WHERE action = 'sso_config_delete'");
+    expect(audit.rows[0].n).toBeGreaterThanOrEqual(1);
+  });
 });

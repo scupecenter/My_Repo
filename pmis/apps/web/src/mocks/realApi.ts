@@ -644,6 +644,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/sso'],
   ['post', '/settings/sso/test-connection'],
   ['get', '/settings/sso/public'],
+  ['delete', '/settings/sso'],
+  ['get', '/settings/sso/aaa'],
+  ['put', '/settings/sso/aaa'],
+  ['post', '/settings/sso/aaa/test'],
+  ['delete', '/settings/sso/aaa'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],

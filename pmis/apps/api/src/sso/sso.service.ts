@@ -26,7 +26,7 @@ import { createSocket } from 'node:dgram';
 import { connect as netConnect } from 'node:net';
 import { ssoActivationVerdict, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
 import {
-  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaFingerprint,
+  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaFingerprint, AAA_CONNECTOR_REGISTRATION,
   buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
   verifyRadiusResponse, type AaaConfig,
 } from './radius-tacacs';
@@ -40,7 +40,8 @@ export const SAML_STATE_COOKIE = 'sham_saml_state';
 /** One integration engine: SSO registers in the connector registry (#3862, kind sso, identity-owned);
  *  SCIM provisioning stays the ext-integrations kind scim (ext_enabled/ext_require_enabled), and this
  *  carrier only adds the group side over the same doors — no second SCIM config or token store. */
-export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml', 'ldap'] } as const;
+export { SSO_CONNECTOR_REGISTRATION } from './sso-activation-gate';
+export { AAA_CONNECTOR_REGISTRATION } from './radius-tacacs';
 
 const reason = z.string().trim().min(3).max(1000);
 const tenantId = z.string().trim().max(253);
@@ -134,6 +135,7 @@ const aaaTestBody = z.object({
   reason,
 }).strict();
 const aaaDeleteBody = z.object({ protocol: z.enum(['radius', 'tacacs']), reason }).strict();
+const ssoDeleteBody = z.object({ reason }).strict();
 const ldapLoginBody = z.object({
   username: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(512),
@@ -401,10 +403,21 @@ export class SsoService {
     return { fingerprint: fresh ? (t?.fingerprint ?? null) : null, ok: t?.ok === true };
   }
 
+  /** DELETE /settings/sso: complete delete — configuration, sealed secrets,
+   * identity links, states, proofs and group links; users/groups/audit stay. */
+  async deleteSso(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const b = parse(ssoDeleteBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+      Prisma.sql`SELECT sso_config_delete(${b.reason}::text) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
   // ---- RADIUS / TACACS+ (package 57) ----
   async aaaConfig(): Promise<Json> {
     const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_json() AS r`);
-    return rows[0]?.r ?? {};
+    return { ...(rows[0]?.r ?? {}), catalog: AAA_CONNECTOR_REGISTRATION };
   }
 
   async saveAaa(auth: AuthContext, raw: unknown): Promise<Json> {

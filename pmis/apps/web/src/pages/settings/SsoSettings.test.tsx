@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { sso } from '@/mocks/sso';
+import { aaa, sso } from '@/mocks/sso';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -49,12 +49,25 @@ describe('SSO settings', () => {
     expect(st).not.toHaveProperty('client_secret');
   });
 
-  it('the SAML toggle is disabled and the boundary is shown', async () => {
+  it('SAML, Passkeys and the AAA section are shown; AAA is OFF by default and saves off', async () => {
     await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
     renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
     await screen.findByTestId('page-sso-settings');
-    expect(screen.getByTestId('sso-saml-enabled')).toBeDisabled();
-    expect(screen.getByTestId('sso-saml-boundary')).toHaveTextContent('not available yet');
+    expect(screen.getByTestId('sso-saml-enabled')).toBeEnabled();
+    expect(screen.getByTestId('sso-passkeys')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-aaa-radius-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('sso-aaa-tacacs-enabled')).not.toBeChecked();
+    await u.type(screen.getByTestId('sso-aaa-radius-host'), '10.0.0.10');
+    await u.type(screen.getByTestId('sso-aaa-radius-allowlist'), '10.0.0.10');
+    await u.type(screen.getByTestId('sso-aaa-radius-secret'), 'demo-aaa-secret');
+    await u.type(screen.getByTestId('sso-aaa-radius-reason'), 'AAA registration');
+    await u.click(screen.getByTestId('sso-aaa-radius-save'));
+    await screen.findByTestId('toast');
+    expect(aaa.radius).toMatchObject({ enabled: false, host: '10.0.0.10', has_secret: true });
+    expect(JSON.stringify(aaa)).not.toContain('demo-aaa-secret');
+    Object.assign(aaa.radius, { enabled: false, host: '', port: 1812, allowlist: [], has_secret: false });
   });
 
   it('is listed under the Security tab for a System Admin', async () => {

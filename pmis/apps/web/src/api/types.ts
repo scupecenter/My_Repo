@@ -263,6 +263,16 @@ export interface SsoTestResult {
   metadata_url?: string | null;
   endpoint?: string;
 }
+/** RADIUS/TACACS+ AAA (package 57): OFF by default; the shared secret is write-only and never appears here. */
+export interface AaaProtocolConfig {
+  enabled: boolean; host: string; port: number; allowlist: string[]; has_secret: boolean;
+}
+export interface AaaConfig { radius: AaaProtocolConfig; tacacs: AaaProtocolConfig }
+export interface AaaSaveInput {
+  protocol: 'radius' | 'tacacs'; enabled: boolean; host: string; port: number;
+  allowlist: string[]; secret?: string; clear_secret?: boolean; reason: string;
+}
+export interface AaaTestResult { ok: boolean; protocol: 'radius' | 'tacacs'; fingerprint: string; detail: string }
 export interface SsoPublic {
   oidc_enabled: boolean;
   saml_enabled: boolean;

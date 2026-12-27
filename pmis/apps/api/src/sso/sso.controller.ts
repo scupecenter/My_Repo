@@ -39,6 +39,11 @@ export class SsoSettingsController {
     return r;
   }
 
+  @Delete()
+  async deleteSso(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.deleteSso(auth, body);
+  }
+
   @Post('test-connection')
   async testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
     return this.svc.testConnection(auth, body);

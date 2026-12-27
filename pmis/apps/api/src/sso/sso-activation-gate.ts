@@ -11,6 +11,9 @@ import { createHash } from 'node:crypto';
  */
 export type SsoProtocol = 'oidc' | 'saml' | 'ldap' | 'entra' | 'passkeys';
 
+/** Catalog registration (package 10): one identity-owned SSO connector. */
+export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml', 'ldap', 'scim', 'passkeys'] } as const;
+
 export interface SsoGateConfig {
   protocol: SsoProtocol;
   enabled: boolean;

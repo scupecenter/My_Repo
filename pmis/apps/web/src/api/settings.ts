@@ -7,7 +7,7 @@ import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSet
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
+import type { AaaConfig, AaaSaveInput, AaaTestResult, DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SigninBlockPublic, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
 
 const refresh = (qc: QueryClient, ...ks: string[]) => ks.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
 type Snap = { rollback: () => void };
@@ -137,6 +137,32 @@ export const useSetSsoSettings = () => {
 export const useTestSsoConnection = () => {
   return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' | 'ldap' }>({
     mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),
+  });
+};
+/** Complete SSO delete: configuration, sealed secrets and identity links; users and audit stay. */
+export const useDeleteSsoSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/settings/sso', { body }),
+    onSettled: () => refresh(qc, 'sso-settings', 'sso-public'),
+  });
+};
+/** RADIUS/TACACS+ AAA (package 57): Settings > Security > SSO, off by default; shared secret write-only. */
+export const useAaaConfig = () => useQuery({ queryKey: ['aaa-config'], queryFn: () => api.get<AaaConfig>('/settings/sso/aaa') });
+export const useSaveAaaConfig = () => {
+  const qc = useQueryClient();
+  return useMutation<AaaConfig, ApiError, AaaSaveInput>({
+    mutationFn: (body) => api.put('/settings/sso/aaa', { body }), onSettled: () => refresh(qc, 'aaa-config'),
+  });
+};
+export const useTestAaaConfig = () => useMutation<AaaTestResult, ApiError,
+  { protocol: 'radius' | 'tacacs'; username: string; password: string; reason: string }>({
+  mutationFn: (body) => api.post<AaaTestResult>('/settings/sso/aaa/test', { body }),
+});
+export const useDeleteAaaConfig = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { protocol: 'radius' | 'tacacs'; reason: string }>({
+    mutationFn: (body) => api.del('/settings/sso/aaa', { body }), onSettled: () => refresh(qc, 'aaa-config'),
   });
 };
 export const useSetLoginPage = () => {

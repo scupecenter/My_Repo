@@ -43,6 +43,9 @@ const scimBody = z.object({
   displayName: z.string().trim().max(200).optional(),
   active: z.boolean().default(true),
   emails: z.array(z.object({ value: z.string().trim().max(320), primary: z.boolean().optional() }).passthrough()).max(10).optional(),
+  name: z.object({ givenName: z.string().trim().max(120).optional(), familyName: z.string().trim().max(120).optional() }).passthrough().optional(),
+  title: z.string().trim().max(200).optional(),
+  department: z.string().trim().max(200).optional(),
 }).passthrough();
 const scimPatchBody = z.object({
   Operations: z.array(z.object({
@@ -266,9 +269,17 @@ export class ExternalIntegrationsService {
     await this.requireScim(auth, ip);
     const b = parse(scimBody, raw);
     const email = (b.emails?.find((e) => e.primary)?.value ?? b.emails?.[0]?.value ?? b.userName).trim().toLowerCase();
+    // Field mapping: SCIM core attributes land on the local user through the
+    // one scim_upsert door (inbound applied locally, deduped by external_id;
+    // a conflicting email/external_id pair is refused by the door, never merged).
+    const attrs: Json = {};
+    if (b.name?.givenName) attrs.given_name = b.name.givenName;
+    if (b.name?.familyName) attrs.family_name = b.name.familyName;
+    if (b.title) attrs.title = b.title;
+    if (b.department) attrs.department = b.department;
     const payload = {
       external_id: b.externalId ?? b.userName, user_name: b.userName, email,
-      display_name: b.displayName ?? '', active: b.active, attrs: {},
+      display_name: b.displayName ?? '', active: b.active, attrs,
     };
     const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
     return this.scimResource(r);
@@ -279,15 +290,24 @@ export class ExternalIntegrationsService {
     return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound'));
   }
 
-  async scimList(auth: string | undefined, ip: string | null, filter: string | undefined): Promise<Json> {
+  /** SCIM pagination (RFC 7644 §3.4.2): 1-based startIndex, count bounded 1..200. */
+  private scimPage<T>(items: T[], startIndex?: string, count?: string): Json {
+    const start = Math.max(1, Number.parseInt(startIndex ?? '1', 10) || 1);
+    const size = Math.min(200, Math.max(1, Number.parseInt(count ?? '200', 10) || 200));
+    const page = items.slice(start - 1, start - 1 + size);
+    return {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
+      totalResults: items.length, startIndex: start, itemsPerPage: page.length, Resources: page,
+    };
+  }
+
+  async scimList(auth: string | undefined, ip: string | null, filter: string | undefined,
+    startIndex?: string, count?: string): Promise<Json> {
     await this.requireScim(auth, ip);
     const email = /userName eq "([^"]+)"/.exec(filter ?? '')?.[1] ?? null;
     const r = await this.doorJob(Prisma.sql`SELECT scim_list(${email}::text) AS r`, 'scim_inbound');
     const items = ((r.items as Json[]) ?? []).map((i) => this.scimResource(i));
-    return {
-      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
-      totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
-    };
+    return this.scimPage(items, startIndex, count);
   }
 
   /** SCIM PATCH (the deprovision/reactivate form Entra ID sends): replace/add of active, displayName, userName, emails. */
@@ -325,18 +345,19 @@ export class ExternalIntegrationsService {
     return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_deactivate(${id}::text) AS r`, 'scim_inbound'));
   }
 
-  async scimGroups(auth: string | undefined, ip: string | null): Promise<Json> {
+  async scimGroups(auth: string | undefined, ip: string | null, filter?: string,
+    startIndex?: string, count?: string): Promise<Json> {
     await this.requireScim(auth, ip);
     const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
-    const items = ((r.items as Json[]) ?? []).map((g) => ({
-      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
-      id: g.id, externalId: g.external_id ?? null, displayName: g.display_name,
-      members: ((g.members as string[]) ?? []).map((m) => ({ value: m })),
-    }));
-    return {
-      schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
-      totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
-    };
+    const name = /displayName eq "([^"]+)"/.exec(filter ?? '')?.[1] ?? null;
+    const items = ((r.items as Json[]) ?? [])
+      .filter((g) => name === null || g.display_name === name)
+      .map((g) => ({
+        schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+        id: g.id, externalId: g.external_id ?? null, displayName: g.display_name,
+        members: ((g.members as string[]) ?? []).map((m) => ({ value: m })),
+      }));
+    return this.scimPage(items, startIndex, count);
   }
 
   // ---- SCIM groups (9632): provisioned on top of the local groups, linked by external_id ----

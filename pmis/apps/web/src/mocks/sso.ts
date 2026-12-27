@@ -33,3 +33,11 @@ export const sso: {
   ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
   version: 1, updated_at: null, updated_by: null,
 };
+
+/** RADIUS/TACACS+ AAA (package 57), in memory, off by default. The shared secret is write-only and never stored here. */
+export const aaa: Record<'radius' | 'tacacs', {
+  enabled: boolean; host: string; port: number; allowlist: string[]; has_secret: boolean;
+}> = {
+  radius: { enabled: false, host: '', port: 1812, allowlist: [], has_secret: false },
+  tacacs: { enabled: false, host: '', port: 49, allowlist: [], has_secret: false },
+};

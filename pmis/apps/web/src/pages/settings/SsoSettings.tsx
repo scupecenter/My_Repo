@@ -1,7 +1,7 @@
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSetSsoSettings, useSsoSettings, useTestSsoConnection } from '@/api/settings';
+import { useAaaConfig, useDeleteAaaConfig, useDeleteSsoSettings, useSaveAaaConfig, useSetSsoSettings, useSsoSettings, useTestAaaConfig, useTestSsoConnection } from '@/api/settings';
 import type { SsoTestResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -40,10 +40,119 @@ const NAMEID_FORMATS = [
  * fallback. Secrets are write-only: they are stored encrypted and never shown again. A System Admin changes this
  * with a reason and a step-up (audited).
  */
+
+/** RADIUS/TACACS+ AAA (package 57): one fieldset per protocol, OFF by default,
+ * allowlisted host, write-only shared secret, test before enable, full delete. */
+function AaaSection({ ro }: { ro: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useAaaConfig(), save = useSaveAaaConfig(), test = useTestAaaConfig(), del = useDeleteAaaConfig();
+  const [draft, setDraft] = useState<Partial<Record<'radius' | 'tacacs', {
+    enabled: boolean; host: string; port: number; allowlist: string; secret: string;
+    clear_secret: boolean; username: string; password: string; reason: string;
+  }>>>({});
+  const [results, setResults] = useState<Partial<Record<'radius' | 'tacacs', string>>>({});
+  if (!q.data) return null;
+  return (
+    <fieldset data-testid="sso-aaa">
+      <legend className="mb-1 text-sm font-semibold">{t('sso.aaa_title')}</legend>
+      <p className="mb-2 text-xs text-mute">{t('sso.aaa_note')}</p>
+      {(['radius', 'tacacs'] as const).map((protocol) => {
+        const cur = q.data[protocol];
+        const v = draft[protocol] ?? { enabled: cur.enabled, host: cur.host, port: cur.port,
+          allowlist: cur.allowlist.join(', '), secret: '', clear_secret: false, username: '', password: '', reason: '' };
+        const patch = (p: Partial<typeof v>) => setDraft({ ...draft, [protocol]: { ...v, ...p } });
+        const allowlist = v.allowlist.split(',').map((x) => x.trim()).filter(Boolean);
+        return (
+          <div key={protocol} className="mb-4 space-y-2" data-testid={`sso-aaa-${protocol}`}>
+            <p className="text-sm font-semibold">{t(protocol === 'radius' ? 'sso.aaa_radius' : 'sso.aaa_tacacs')}</p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid={`sso-aaa-${protocol}-enabled`} checked={v.enabled} disabled={ro}
+                onChange={(e) => patch({ enabled: e.target.checked })} />{t('sso.aaa_enabled')}
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-host`}>{t('sso.aaa_host')}</label>
+                <input id={`aaa-${protocol}-host`} dir="ltr" maxLength={253} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-host`} value={v.host} disabled={ro}
+                  onChange={(e) => patch({ host: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-port`}>{t('sso.aaa_port')}</label>
+                <input id={`aaa-${protocol}-port`} type="number" min={1} max={65535} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-port`} value={v.port} disabled={ro}
+                  onChange={(e) => patch({ port: Number(e.target.value) })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-allowlist`}>{t('sso.aaa_allowlist')}</label>
+                <input id={`aaa-${protocol}-allowlist`} dir="ltr" maxLength={500} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-allowlist`} value={v.allowlist} disabled={ro}
+                  onChange={(e) => patch({ allowlist: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-secret`}>{t('sso.aaa_secret')}</label>
+                <input id={`aaa-${protocol}-secret`} dir="ltr" type="password" autoComplete="new-password" maxLength={500}
+                  className="input mt-1 w-full" data-testid={`sso-aaa-${protocol}-secret`} value={v.secret} disabled={ro}
+                  placeholder={t(cur.has_secret ? 'sso.aaa_secret_set' : 'sso.aaa_secret_empty')}
+                  onChange={(e) => patch({ secret: e.target.value, clear_secret: false })} />
+                {cur.has_secret && (
+                  <label className="mt-1 flex items-center gap-2 text-xs">
+                    <input type="checkbox" data-testid={`sso-aaa-${protocol}-secret-clear`} checked={v.clear_secret}
+                      disabled={ro || !!v.secret} onChange={(e) => patch({ clear_secret: e.target.checked })} />
+                    {t('sso.aaa_secret_clear')}
+                  </label>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-user`}>{t('sso.aaa_test_user')}</label>
+                <input id={`aaa-${protocol}-user`} dir="ltr" maxLength={254} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-test-user`} value={v.username} disabled={ro}
+                  onChange={(e) => patch({ username: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-password`}>{t('sso.aaa_test_password')}</label>
+                <input id={`aaa-${protocol}-password`} dir="ltr" type="password" autoComplete="new-password" maxLength={500}
+                  className="input mt-1 w-full" data-testid={`sso-aaa-${protocol}-test-password`} value={v.password} disabled={ro}
+                  onChange={(e) => patch({ password: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-reason`}>{t('sso.aaa_reason')}</label>
+                <input id={`aaa-${protocol}-reason`} maxLength={1000} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-reason`} value={v.reason} disabled={ro}
+                  onChange={(e) => patch({ reason: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn" data-testid={`sso-aaa-${protocol}-save`} disabled={ro || save.isPending || v.reason.trim().length < 3}
+                onClick={() => save.mutate({ protocol, enabled: v.enabled, host: v.host.trim(), port: v.port, allowlist,
+                  ...(v.secret ? { secret: v.secret } : {}), ...(v.clear_secret ? { clear_secret: true } : {}),
+                  reason: v.reason.trim() },
+                  { onSuccess: () => { toast(t('settings.audited')); setDraft({ ...draft, [protocol]: undefined }); } })}>
+                {t('sso.aaa_save')}</button>
+              <button className="btn" data-testid={`sso-aaa-${protocol}-test`}
+                disabled={ro || test.isPending || !v.username || !v.password || v.reason.trim().length < 3}
+                onClick={() => test.mutate({ protocol, username: v.username, password: v.password, reason: v.reason.trim() },
+                  { onSuccess: (r) => setResults({ ...results, [protocol]: `${r.ok ? t('sso.test_ok') : t('sso.test_fail')} ${r.detail}` }) })}>
+                {t('sso.aaa_test')}</button>
+              <button className="btn" data-testid={`sso-aaa-${protocol}-delete`}
+                disabled={ro || del.isPending || v.reason.trim().length < 3}
+                onClick={() => del.mutate({ protocol, reason: v.reason.trim() },
+                  { onSuccess: () => { toast(t('settings.audited')); setDraft({ ...draft, [protocol]: undefined }); } })}>
+                {t('sso.aaa_delete')}</button>
+              {results[protocol] && <span className="text-sm" role="status" data-testid={`sso-aaa-${protocol}-result`}>{results[protocol]}</span>}
+            </div>
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
 export function SsoSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const q = useSsoSettings(), set = useSetSsoSettings(), test = useTestSsoConnection();
+  const q = useSsoSettings(), set = useSetSsoSettings(), test = useTestSsoConnection(), deleteSso = useDeleteSsoSettings();
+  const [deleteReason, setDeleteReason] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<Partial<Record<'oidc' | 'saml' | 'scim' | 'ldap', SsoTestResult>>>({});
@@ -460,6 +569,27 @@ export function SsoSettings() {
           <span dir="ltr" data-testid="sso-scim-endpoint" className="break-all text-mute">{cur.callback_paths.scim_users}</span></p>
         <p className="mt-1 text-xs text-mute">{t('sso.scim_manage_note')}</p>
         <div className="mt-2">{testRow('scim', t('sso.test_scim'))}</div>
+      </fieldset>
+
+      <AaaSection ro={ro} />
+
+      <fieldset data-testid="sso-passkeys">
+        <legend className="mb-1 text-sm font-semibold">{t('sso.passkeys_title')}</legend>
+        <p className="text-xs text-mute">{t('sso.passkeys_note')}</p>
+      </fieldset>
+
+      <fieldset data-testid="sso-delete">
+        <legend className="mb-1 text-sm font-semibold">{t('sso.delete_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('sso.delete_note')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input maxLength={1000} className="input" data-testid="sso-delete-reason" value={deleteReason} disabled={ro}
+            placeholder={t('sso.aaa_reason')} onChange={(e) => setDeleteReason(e.target.value)} />
+          <button className="btn" data-testid="sso-delete-button"
+            disabled={ro || deleteSso.isPending || deleteReason.trim().length < 3}
+            onClick={() => deleteSso.mutate({ reason: deleteReason.trim() },
+              { onSuccess: () => { toast(t('settings.audited')); setDraft(null); setDeleteReason(''); } })}>
+            {t('sso.delete_button')}</button>
+        </div>
       </fieldset>
 
       <p className="text-xs text-mute" data-testid="sso-updated">

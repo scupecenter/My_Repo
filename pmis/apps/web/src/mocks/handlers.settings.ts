@@ -4,7 +4,7 @@ import { threadCfg } from './commentThreads';
 // staff visibility, security log, integrity, online now. Synthetic data; validation mirrors the contract.
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { sblock } from './signinBlock';
-import { sso } from './sso';
+import { aaa, sso } from './sso';
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
 import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLogEntry, SlaPublishPreview, SlaRuleSet, SlaTaskRule, TeamScopeMatch, TeamScopeMatchInput, TeamSpecialization, WeightSet } from '@/api/types';
@@ -1787,6 +1787,51 @@ export const settingsHandlers = [
     ? problem(401, 'invalid_credentials', 'The identifier or the password is not correct.')
     : problem(403, 'action_forbidden', 'LDAP sign-in is off.'))),
   http.get(`${B}/settings/sso`, () => { const g = needAdmin(); if (g) return g; const j = ssoView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.delete(`${B}/settings/sso`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    Object.assign(sso, { enabled: false, tenant_id: '', oidc_enabled: false, saml_enabled: false,
+      jit_provision: false, allowed_domains: [], oidc_client_id: '', client_secret_set: false,
+      saml_entity_id: '', saml_idp_sso_url: '', saml_idp_entity_id: '', saml_idp_cert_set: false,
+      saml_idp_metadata_url: '', saml_idp_metadata_xml_set: false, ldap_enabled: false, ldap_url: '',
+      ldap_bind_dn: '', ldap_bind_password_set: false, version: sso.version + 1 });
+    return HttpResponse.json({ deleted: true });
+  }),
+  http.get(`${B}/settings/sso/aaa`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(aaa); }),
+  http.put(`${B}/settings/sso/aaa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; enabled?: boolean; host?: string; port?: number;
+      allowlist?: string[]; secret?: string; clear_secret?: boolean; reason?: string }>(request);
+    if (b.protocol !== 'radius' && b.protocol !== 'tacacs') return fields({ path: '/protocol', code: 'invalid' });
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = aaa[b.protocol];
+    const hasSecret = b.clear_secret ? false : cur.has_secret || !!(b.secret ?? '').trim();
+    if (b.enabled && (!(b.host ?? '').trim() || !hasSecret || !(b.allowlist ?? []).includes((b.host ?? '').trim()))) {
+      return fields({ path: '/host', code: 'host_not_allowlisted' });
+    }
+    Object.assign(cur, { enabled: b.enabled === true, host: (b.host ?? '').trim(),
+      port: b.port ?? cur.port, allowlist: b.allowlist ?? [], has_secret: hasSecret });
+    return HttpResponse.json(aaa);
+  }),
+  http.post(`${B}/settings/sso/aaa/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; username?: string; password?: string; reason?: string }>(request);
+    if (b.protocol !== 'radius' && b.protocol !== 'tacacs') return fields({ path: '/protocol', code: 'invalid' });
+    const cur = aaa[b.protocol];
+    const ok = !!cur.host && cur.has_secret && cur.allowlist.includes(cur.host);
+    return HttpResponse.json({ ok, protocol: b.protocol, fingerprint: '0'.repeat(64),
+      detail: ok ? 'The AAA server answered.' : 'Save an allowlisted host and a shared secret first.' });
+  }),
+  http.delete(`${B}/settings/sso/aaa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; reason?: string }>(request);
+    if (b.protocol !== 'radius' && b.protocol !== 'tacacs') return fields({ path: '/protocol', code: 'invalid' });
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    Object.assign(aaa[b.protocol], { enabled: false, host: '', allowlist: [], has_secret: false,
+      port: b.protocol === 'radius' ? 1812 : 49 });
+    return HttpResponse.json({ deleted: true, protocol: b.protocol });
+  }),
   http.put(`${B}/settings/sso`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ enabled?: unknown; tenant_id?: unknown; oidc_enabled?: unknown; saml_enabled?: unknown; jit_provision?: unknown; allowed_domains?: unknown; oidc_client_id?: unknown; oidc_scopes?: unknown; client_secret?: unknown; clear_client_secret?: unknown; saml_entity_id?: unknown; saml_idp_sso_url?: unknown; saml_idp_entity_id?: unknown; saml_nameid_format?: unknown; saml_idp_cert?: unknown; clear_saml_cert?: unknown; ldap_enabled?: unknown; ldap_url?: unknown; ldap_start_tls?: unknown; ldap_bind_dn?: unknown; ldap_bind_password?: unknown; clear_ldap_bind_password?: unknown; ldap_base_dn?: unknown; ldap_user_filter?: unknown; ldap_username_attribute?: unknown; ldap_email_attribute?: unknown; ldap_display_name_attribute?: unknown; ldap_group_base_dn?: unknown; ldap_group_filter?: unknown; ldap_timeout_ms?: unknown; ldap_tls_reject_unauthorized?: unknown; ldap_bind_mode?: unknown; ldap_direct_bind_dn?: unknown; ldap_group_sync_enabled?: unknown; ldap_group_name_attribute?: unknown; reason?: string }>(request);
