@@ -8,7 +8,6 @@
  * unlock.
  */
 import type { ConnectMobileSettings } from './settings.js';
-import { connectorMobileStatus } from './connector-status.js';
 
 export type ShellScreen =
   | 'signIn'
@@ -44,32 +43,6 @@ export type SessionState =
   | { kind: 'locked'; deviceId: string; userId: string }
   | { kind: 'revoked'; reason: 'kill_switch' | 'device_limit' | 'admin' };
 
-/** Connect-screen restore intent: server connector states + language, passed only when
- * the shell restores/deep-links the connect screen; the connect model gates landing there. */
-export interface ConnectRestore {
-  states: Record<string, { enabled?: unknown }>;
-  lang: 'ar' | 'en';
-}
-
-/** The first screen a session state lands on; the shell never routes around it. */
-export function homeScreenFor(
-  state: SessionState, settings: ConnectMobileSettings, connect?: ConnectRestore,
-): ShellScreen {
-  if (!settings.enabled || settings.killSwitch || state.kind === 'revoked') return 'killed';
-  switch (state.kind) {
-    case 'signedOut':
-    case 'signingIn':
-      return 'signIn';
-    case 'registeringDevice':
-      return 'deviceSetup';
-    case 'locked':
-      return 'locked';
-    case 'active':
-      return connect && connectScreenModel(settings, connect.states, connect.lang).available
-        ? 'connect' : 'home';
-  }
-}
-
 /** Device cap: a new registration is refused when the user is already at the limit (oldest must be retired first). */
 export function canRegisterDevice(
   settings: ConnectMobileSettings,
@@ -95,34 +68,3 @@ export function idleLockAt(settings: ConnectMobileSettings, lastActiveAt: string
   return new Date(Date.parse(lastActiveAt) + settings.auth.sessionIdleLockMinutes * 60_000).toISOString();
 }
 
-/**
- * Connect screen model: the connector status strip (Teams, Zoom, Google
- * Meet, extra messaging) the shell renders on the 'connect' screen. The
- * states come from the server surface
- * GET /settings/integrations/external/extra-messaging/packages; the shell
- * only labels and gates them. Fail-closed: while Connect Mobile is off,
- * kill-switched, or every connect feature (chat, meetings, video calls)
- * is off, no connector may show enabled on the phone, whatever the
- * server state says. Status only: no secret or activation proof field
- * exists in the row shape.
- */
-export function connectScreenModel(
-  settings: ConnectMobileSettings,
-  states: Record<string, { enabled?: unknown }>,
-  lang: 'ar' | 'en',
-): {
-  screen: Extract<ShellScreen, 'connect' | 'killed'>;
-  available: boolean;
-  connectors: ReturnType<typeof connectorMobileStatus>;
-} {
-  const available = settings.enabled && !settings.killSwitch
-    && (settings.connect.chatEnabled || settings.connect.meetingsEnabled
-      || settings.connect.videoCallsEnabled);
-  const connectors = connectorMobileStatus(states, lang)
-    .map((c) => (available ? c : { ...c, enabled: false }));
-  return {
-    screen: settings.enabled && !settings.killSwitch ? 'connect' : 'killed',
-    available,
-    connectors,
-  };
-}

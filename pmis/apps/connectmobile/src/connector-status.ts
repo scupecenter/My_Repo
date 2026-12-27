@@ -5,8 +5,8 @@
  * activation proofs never reach the phone. The server surface is
  * GET /settings/integrations/external/extra-messaging/packages.
  */
-export interface ConnectorMobileState { key: string; labelAr: string; labelEn: string; enabled: boolean; tab: 2; reportKey: string }
-export const CONNECTOR_MOBILE_DEFAULTS: ConnectorMobileState[] = [
+interface ConnectorMobileState { key: string; labelAr: string; labelEn: string; enabled: boolean; tab: 2; reportKey: string }
+const CONNECTOR_MOBILE_DEFAULTS: ConnectorMobileState[] = [
   { key: 'teams', labelAr: 'مايكروسوفت تيمز', labelEn: 'Microsoft Teams', enabled: false, tab: 2, reportKey: 'connector_teams' },
   { key: 'zoom', labelAr: 'زووم', labelEn: 'Zoom', enabled: false, tab: 2, reportKey: 'connector_zoom' },
   { key: 'google_meet', labelAr: 'جوجل ميت', labelEn: 'Google Meet', enabled: false, tab: 2, reportKey: 'connector_google_meet' },
