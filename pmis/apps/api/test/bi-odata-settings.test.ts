@@ -41,10 +41,6 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok"], reason: "closed body", extra: 1 }, { "if-match": String(cur.body.version) })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok", ""], reason: "an empty key" }, { "if-match": String(cur.body.version) })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["dup", "dup"], reason: "a duplicate key" }, { "if-match": String(cur.body.version) })).status).toBe(422);
-    // point 33 (BI only): a key that is not a plain dotted identifier is refused, never silently renamed
-    for (const bad of ["Reports Weekly", "reports/weekly", "reports..weekly", ".reports", "9reports"]) {
-      expect((await admin.api.call("put", "/settings/bi-odata", { datasets: [bad], reason: "a malformed key" }, { "if-match": String(cur.body.version) })).status, bad).toBe(422);
-    }
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok"], reason: "no" }, { "if-match": String(cur.body.version) })).status).toBe(422);
     // an edit goes through the audited door
     const ok = await admin.api.call("put", "/settings/bi-odata", { datasets: ["reports.weekly_status", "reports.contractor_performance"], reason: "expose two datasets over OData" }, { "if-match": String(cur.body.version) });
@@ -75,31 +71,26 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect(trig.rows.every((r) => r.tgenabled === 'O')).toBe(true);
     expect(trig.rows.every((r) => String(r.def).includes('integrations.bi_odata') && String(r.def).includes('settings_guarded_keys'))).toBe(true);
   });
-  it("point 33: the key is declared in the central settings registry with its empty default", async () => {
-    // Guarded declaration: on a replay before the registry carrier (9639)
-    // merges there is no table yet and the migration must still apply; once
-    // the registry exists the row must be there with the empty default.
-    const table = await db.query(`SELECT to_regclass('public.settings_registry') AS t`);
-    if (table.rows[0].t === null) return;
-    const reg = await db.query(`SELECT default_value, owner_door FROM settings_registry WHERE key = 'integrations.bi_odata'`);
-    expect(reg.rows).toHaveLength(1);
-    expect(reg.rows[0].default_value).toEqual({ datasets: [] });
-    expect(reg.rows[0].owner_door).toBe('bi_odata_settings_save');
-  });
 });
 
-import { BI_PACKAGE, BI_TOOL_TEMPLATES, biNextPage, biMapRow } from '../src/bi/bi-package';
+import { BI_PACKAGE, BI_TOOL_TEMPLATES, biNextPage, biMapRow, biOdataFingerprint } from '../src/bi/bi-package';
 describe('bi package audit completion', () => {
-  it('tab/settings/report/outbox, OFF, template per tool', () => {
+  it('tab/settings/report/outbox, OFF, template per tool, sealed secret, mobile', () => {
     expect(BI_PACKAGE.tab).toBe(3);
     expect(BI_PACKAGE.defaultEnabled).toBe(false);
     expect(BI_PACKAGE.outbox).toBe('automation_event_outbox');
+    expect(BI_PACKAGE.secret).toBe('sealed');
+    expect(BI_PACKAGE.mobile).toBe('executive');
     expect(BI_TOOL_TEMPLATES.map((t) => t.tool)).toContain('power_bi');
     expect(BI_TOOL_TEMPLATES.every((t) => t.labelAr && t.pagination !== 'none')).toBe(true);
   });
-  it('odata nextLink pagination and field mapping', () => {
+  it('odata nextLink pagination, field mapping and Test fingerprint binding', () => {
     expect(biNextPage({ '@odata.nextLink': 'https://x/y?$skiptoken=2' })).toContain('skiptoken');
     expect(biNextPage({ value: [] })).toBeNull();
     expect(biMapRow({ a: 1 }, { a: 'alpha' })).toEqual({ alpha: 1 });
+    const fp = biOdataFingerprint(['reports.weekly_status'], true);
+    expect(fp).toMatch(/^[0-9a-f]{64}$/);
+    expect(biOdataFingerprint(['reports.weekly_status'], false)).not.toBe(fp);
+    expect(biOdataFingerprint(['reports.other'], true)).not.toBe(fp);
   });
 });

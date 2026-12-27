@@ -5,14 +5,12 @@ import type { components } from './schema';
 type S = components['schemas'];
 export type DataResetState = S['DataResetState'];
 export type DataResetRequest = S['DataResetRequest'];
-export type DataResetSettings = S['DataResetSettings'];
 export type DataResetPlanTable = S['DataResetPlanTable'];
 export type DataResetPlan = S['DataResetPlan'];
 export type DataResetPart = S['DataResetPart'];
 export type DataResetScope = S['DataResetScope'];
 export type DataResetNarrow = S['DataResetNarrow'];
 export type DataResetNarrowOptions = S['DataResetNarrowOptions'];
-export type DataResetArchiveInfo = S['DataResetArchiveInfo'];
 export type ArchiveMode = 'none' | 'download' | 'keep_90';
 
 /** Contract 0.15.266 (migration 0371): the archive mode of a request (absent on a request made before: none) and the state of its archive. */
@@ -48,7 +46,7 @@ export function closureOf(chosen: readonly string[], catalogue: readonly Pick<Da
     grew = false;
     for (const p of catalogue) if (!s.has(p.code) && p.depends_on.some((d) => s.has(d))) { s.add(p.code); grew = true; }
   }
-  return [...s].sort();
+  return [...s].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
 }
 
 /** The dry run of a chosen scope (null = everything): counts per part and per table. */

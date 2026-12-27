@@ -1,16 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { DATA_SHEET, TPL_SHEET } from '../common/template-sheets';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCellValue, type ExcelDataValidation, type ExcelWorkbook, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, problems } from '../common/problem';
 import { boolParam, isCalendarDate, oneParam } from '../common/query';
-import { importMaxRows } from './upload.interceptor';
+import { importMaxRows } from '../imports/upload.interceptor';
 import { uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { SitesService } from '../sites/sites.service';
 import { writeStructureSheet, type StructureField } from './structure-sheet';
-import { limit } from '../ops/ops-limits';
+import { limit } from '../common/ops-limits';
+import { columnToFieldDef, type TemplateDef } from '../template-engine/template-engine';
+import { signTemplateIdentity } from '../imports/excel-identity';
+import { enforceExcelDownloadRateLimit } from '../imports/excel-upload-gate';
 
 /** One column of a template (the JSON that tpl_columns() stores with every version). */
 export interface TplColumn {
@@ -85,8 +89,6 @@ export const MASTER_INFO_PREFILLED = new Set(['m:A', 'm:D', 'm:E', 'm:X', 'm:Y',
 export const STREAM_INFO_PREFILLED = new Set(['site_name', 'region', 'scenario']);
 
 export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-export const DATA_SHEET = 'Data';
-export const TPL_SHEET = '_tpl';
 export const LISTS_SHEET = '_lists';
 /** Rows below the pre-filled ones that are formatted and validated for typing. */
 const BLANK_ROWS = 300;
@@ -105,14 +107,14 @@ export interface TplCompat {
 @Injectable()
 export class TemplatesService {
   constructor(
-    private readonly db: DbService,
+    private readonly door: DbDoorService,
     private readonly access: AccessService,
     private readonly sitesSvc: SitesService,
   ) {}
 
   /** The current version of a template (active ones only). */
   async current(templateId: string): Promise<TemplateRow | null> {
-    const rows = await this.db.tx.$queryRaw<TemplateRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<TemplateRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.template_id, d.name, d.name_ar, d.kind, d.register_key, d.stream_code, d.module_key, d.current_version, d.is_active, d.updated_at,
         v.field_set_version, v.columns, v.header_checksum, v.field_set_hash, d.custom_entity
       FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
@@ -122,14 +124,14 @@ export class TemplatesService {
 
   /** 0156: the template that an old ID (from before the rename) stands for, active ones only. */
   async byPreviousId(oldId: string): Promise<{ template_id: string; name: string; current_version: number } | null> {
-    const rows = await this.db.tx.$queryRaw<{ template_id: string; name: string; current_version: number }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ template_id: string; name: string; current_version: number }[]>(Prisma.sql`
       SELECT template_id, name, current_version FROM template_definitions WHERE ${oldId}::text = ANY(previous_ids) AND is_active`);
     return rows[0] ?? null;
   }
 
   /** The versions of one template: the lookup an upload makes. */
   async version(templateId: string, version: number): Promise<{ id: string; is_current: boolean; columns: TplColumn[]; header_checksum: string } | null> {
-    const rows = await this.db.tx.$queryRaw<{ id: string; is_current: boolean; columns: TplColumn[]; header_checksum: string }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ id: string; is_current: boolean; columns: TplColumn[]; header_checksum: string }[]>(Prisma.sql`
       SELECT v.id::text AS id, v.is_current, v.columns, v.header_checksum FROM template_versions v
       JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = ${templateId} AND v.version = ${version}`);
     return rows[0] ?? null;
@@ -137,7 +139,7 @@ export class TemplatesService {
 
   /** D112: the column-level diff between an issued version and the current one (null when the version was never issued). */
   async compat(templateId: string, version: number): Promise<TplCompat | null> {
-    const rows = await this.db.tx.$queryRaw<{ r: TplCompat | null }[]>(Prisma.sql`SELECT tpl_version_compat(${templateId}::text, ${version}::int) AS r`);
+    const rows = await this.door.queryRows<{ r: TplCompat | null }[]>(Prisma.sql`SELECT tpl_version_compat(${templateId}::text, ${version}::int) AS r`);
     return rows[0]?.r ?? null;
   }
 
@@ -179,12 +181,12 @@ export class TemplatesService {
 
   // ------------------------------------------------------------------ GET /templates
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
-    const rows = await this.db.tx.$queryRaw<TemplateRow[]>(Prisma.sql`
+    const rows = await this.door.queryRows<TemplateRow[]>(Prisma.sql`
       SELECT d.id::text AS id, d.template_id, d.name, d.name_ar, d.kind, d.register_key, d.stream_code, d.module_key, d.current_version, d.is_active, d.updated_at,
         v.field_set_version, '[]'::jsonb AS columns, v.header_checksum, v.field_set_hash, d.custom_entity
       FROM template_definitions d JOIN template_versions v ON v.template_def_id = d.id AND v.is_current
       WHERE d.is_active ORDER BY d.sort_order, d.template_id COLLATE "C"`);
-    const versions = await this.db.tx.$queryRaw<{ def: string; version: number; published_at: Date; reason: string | null }[]>(Prisma.sql`
+    const versions = await this.door.queryRows<{ def: string; version: number; published_at: Date; reason: string | null }[]>(Prisma.sql`
       SELECT v.template_def_id::text AS def, v.version, v.published_at, v.reason FROM template_versions v ORDER BY v.version DESC`);
     const items: unknown[] = [];
     for (const t of rows) {
@@ -214,7 +216,7 @@ export class TemplatesService {
     const t = await this.current(templateId);
     if (!t || !t.is_active || !(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
     const to = toQ ?? t.current_version;
-    const rows = await this.db.tx.$queryRaw<{ version: number; columns: { code: string; label: string }[]; published_at: Date; reason: string | null }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ version: number; columns: { code: string; label: string }[]; published_at: Date; reason: string | null }[]>(Prisma.sql`
       SELECT v.version, v.columns, v.published_at, v.reason FROM template_versions v WHERE v.template_def_id = ${t.id}::uuid AND v.version IN (${to}, ${fromQ ?? to - 1})`);
     const b = rows.find((r) => r.version === to);
     if (!b) throw problems.notFound('This version does not exist.');
@@ -223,8 +225,13 @@ export class TemplatesService {
     const cols = (x?: { columns: { code: string; label: string }[] }) => (Array.isArray(x?.columns) ? x!.columns : []);
     const prev = new Map(cols(a).map((c) => [c.code, c.label]));
     const next = new Map(cols(b).map((c) => [c.code, c.label]));
+    // One template/form engine (10900): the current columns also read as the library template definition.
+    const template_def: TemplateDef = {
+      kind: 'library', code: templateId, name_en: t.name, name_ar: t.name_ar ?? '', enabled: t.is_active,
+      fields: cols(b).map((c) => columnToFieldDef({ code: c.code, label_en: c.label })),
+    };
     return {
-      template_id: templateId, from: a?.version ?? null, to, issued_at: b.published_at, reason: b.reason,
+      template_id: templateId, template_def, from: a?.version ?? null, to, issued_at: b.published_at, reason: b.reason,
       added: a ? [...next].filter(([c]) => !prev.has(c)).map(([code, label]) => ({ code, label })) : [],
       removed: a ? [...prev].filter(([c]) => !next.has(c)).map(([code, label]) => ({ code, label })) : [],
       renamed: a ? [...next].filter(([c, l]) => prev.has(c) && prev.get(c) !== l).map(([code, l]) => ({ code, from_label: prev.get(code)!, to_label: l })) : [],
@@ -235,6 +242,8 @@ export class TemplatesService {
   async download(auth: AuthContext, templateId: string, ip: string | null, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     const t = await this.current(templateId);
     if (!t || !t.is_active) throw problems.notFound('This template does not exist.');
+    // EXCEL-07: template downloads count against the Excel settings download rate limit.
+    enforceExcelDownloadRateLimit(auth.user.id, 'template-download');
     if (t.kind === 'stream' || t.kind === 'master') return this.downloadSite(auth, t, q);
     if (t.kind === 'sites') return this.downloadNewSites(auth, t);
     if (t.kind === 'list_values') return this.downloadListValues(auth, t, q);
@@ -243,7 +252,7 @@ export class TemplatesService {
     if (t.kind === 'company_contacts' || t.kind === 'company_documents' || t.kind === 'company_onboarding') return this.downloadCompany(auth, t, q);
     if (t.kind !== 'register' || !t.register_key || !t.module_key) throw problems.notFound('This template cannot be downloaded yet.');
     const regs = await this.access.requireRegions(t.module_key, 'view');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
 
     const taskId = oneParam(q, 'task_id');
     const siteIds = this.siteIds(q);
@@ -252,7 +261,7 @@ export class TemplatesService {
     let site: string[] = siteIds;
     if (taskId !== undefined) {
       if (!uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
-      const task = await this.db.tx.$queryRaw<{ site_id: string; used: boolean }[]>(Prisma.sql`
+      const task = await this.door.queryRows<{ site_id: string; used: boolean }[]>(Prisma.sql`
         SELECT ti.site_id::text AS site_id,
           EXISTS (SELECT 1 FROM register_task_sources s WHERE s.task_code = td.code AND s.register_key = ${t.register_key} AND s.is_active) AS used
         FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id WHERE ti.id = ${taskId}::uuid`);
@@ -261,35 +270,58 @@ export class TemplatesService {
       site = [task[0].site_id];
       prefill = true;
     }
-    for (const s of site) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/site_ids', code: 'invalid', message: 'site_ids are uuids.' }]);
-    let region: number | null = null;
-    if (regionParam !== undefined) {
-      if (!/^[0-9]{1,2}$/.test(regionParam)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
-      region = Number(regionParam);
-    }
+    const region = this.regionOf(site, regionParam);
 
     // the columns as issued (stored with the version); the lists are read again so a new permit type or list value shows at once
-    const fresh = await this.db.tx.$queryRaw<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${t.register_key}) AS cols, tpl_header_checksum(tpl_columns(${t.register_key})) AS sum`);
+    const fresh = await this.door.queryRows<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${t.register_key}) AS cols, tpl_header_checksum(tpl_columns(${t.register_key})) AS sum`);
     const cols = fresh[0] && fresh[0].sum === t.header_checksum ? fresh[0].cols : t.columns;
 
     const rows = prefill ? await this.prefillRows(t.register_key, regs, site, region, cols) : [];
 
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
+    const me = await this.door.queryRows<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
     const issuedAt = new Date();
     // 0560: who may edit the columns gets the Structure sheet, written from the live definition at the moment of the download
     let structure: StructureField[] | undefined;
     if (await this.access.isAdmin('fields', 'edit')) {
-      const sj = await this.db.tx.$queryRaw<{ r: { fields: StructureField[] } }[]>(Prisma.sql`SELECT reg_fields_admin_json(${t.register_key}::text) AS r`);
+      const sj = await this.door.queryRows<{ r: { fields: StructureField[] } }[]>(Prisma.sql`SELECT reg_fields_admin_json(${t.register_key}::text) AS r`);
       structure = sj[0]?.r.fields;
     }
     const buffer = await this.build(t, cols, rows, { prefill, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt, structure });
 
     // migration 0045: sham_app writes no log row itself; the ip and the device come from the request context
     void ip;
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify({ version: t.current_version, prefill, rows: rows.length, task_id: taskId ?? null, site_ids: site, region_id: region, register_key: t.register_key })}::jsonb, NULL)`);
     const name = `${t.template_id}_v${t.current_version}${prefill ? '_prefilled' : ''}_${issuedAt.toISOString().slice(0, 10)}.xlsx`;
     return { buffer, fileName: name };
+  }
+
+  /** The site ids checked as uuids, and the region_id query param as a number (null when absent). */
+  private regionOf(siteIds: string[], regionParam: string | undefined): number | null {
+    for (const s of siteIds) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/site_ids', code: 'invalid', message: 'site_ids are uuids.' }]);
+    if (regionParam === undefined) return null;
+    if (!/^[0-9]{1,2}$/.test(regionParam)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
+    return Number(regionParam);
+  }
+
+  /** The download_documents grant every template download needs, after its own gate. */
+  private async requireDownloadGrant(auth: AuthContext): Promise<void> {
+    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+  }
+
+  /** Build, audit and name one template download; the audit payload and file name stay the caller's. */
+  private async finishDownload(
+    t: TemplateRow,
+    rows: Record<string, unknown>[],
+    opts: { prefill: boolean; employeeId: string | null },
+    audit: Record<string, unknown>,
+    fileName: (issuedAt: Date) => string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const issuedAt = new Date();
+    const buffer = await this.build(t, t.columns, rows, { prefill: opts.prefill, employeeId: opts.employeeId, issuedAt });
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+        ${JSON.stringify(audit)}::jsonb, NULL)`);
+    return { buffer, fileName: fileName(issuedAt) };
   }
 
   /**
@@ -298,13 +330,11 @@ export class TemplatesService {
    */
   private async downloadNewSites(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireRegions('sites', 'create');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, [], { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: false, rows: 0, kind: t.kind })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    await authorizeExcelSurface(this.access, auth, 'templates');
+    const me = await this.door.queryRows<{ employee_id: string | null }[]>(Prisma.sql`SELECT employee_id FROM users WHERE id = ${auth.user.id}::uuid`);
+    return this.finishDownload(t, [], { prefill: false, employeeId: me[0]?.employee_id?.trim() ?? null },
+      { version: t.current_version, prefill: false, rows: 0, kind: t.kind },
+      (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /** 0105 (F17): the approved template of a list's values. One row per value; the import reads it back (list-catalogues service). */
@@ -314,24 +344,22 @@ export class TemplatesService {
    */
   private async downloadListValues(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireAdmin('fields', 'edit');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const list = oneParam(q, 'list');
     let rows: Record<string, unknown>[] = [];
     if (list !== undefined) {
       if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(list)) throw problems.validation([{ path: '/list', code: 'invalid', message: 'list is the code of a dropdown list.' }]);
-      const cat = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`SELECT code FROM list_catalogues WHERE code = ${list}`);
+      const cat = await this.door.queryRows<{ code: string }[]>(Prisma.sql`SELECT code FROM list_catalogues WHERE code = ${list}`);
       if (!cat[0]) throw problems.notFound('The list does not exist.');
-      const vals = await this.db.tx.$queryRaw<{ code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; parent_code: string | null; sort_order: number }[]>(Prisma.sql`
+      const vals = await this.door.queryRows<{ code: string; label_en: string; label_ar: string | null; aliases: string[]; colour: string | null; parent_code: string | null; sort_order: number }[]>(Prisma.sql`
         SELECT v.code, v.label_en, v.label_ar, v.aliases, v.colour, p.code AS parent_code, v.sort_order
         FROM list_values v LEFT JOIN list_values p ON p.id = v.parent_value_id
         WHERE v.catalogue_code = ${list} AND v.is_active ORDER BY v.sort_order, v.code COLLATE "C" LIMIT 5000`);
       rows = vals.map((v) => ({ code: v.code, label_en: v.label_en, label_ar: v.label_ar, aliases: (v.aliases ?? []).join(';'), colour: v.colour, parent_code: v.parent_code, sort_order: v.sort_order }));
     }
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, rows, { prefill: list !== undefined, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: list !== undefined, rows: rows.length, kind: t.kind, list: list ?? null })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}${list ? `_${list}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, rows, { prefill: list !== undefined, employeeId: null },
+      { version: t.current_version, prefill: list !== undefined, rows: rows.length, kind: t.kind, list: list ?? null },
+      (issuedAt) => `${t.template_id}${list ? `_${list}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /**
@@ -340,14 +368,14 @@ export class TemplatesService {
    */
   private async downloadDailyPlan(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     if (!(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const date = oneParam(q, 'date');
     let rows: Record<string, unknown>[] = [];
     if (date !== undefined) {
       if (!isCalendarDate(date)) throw problems.validation([{ path: '/date', code: 'invalid', message: 'A date YYYY-MM-DD.' }]);
       const rid = oneParam(q, 'region_id');
       if (rid !== undefined && !/^[1-9][0-9]{0,2}$/.test(rid)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a region number.' }]);
-      const day = await this.db.tx.$queryRaw<{ j: { rows: { site_code: string; values: Record<string, string | null>; reason: string | null; remark: string | null; frozen: boolean }[] } }[]>(Prisma.sql`
+      const day = await this.door.queryRows<{ j: { rows: { site_code: string; values: Record<string, string | null>; reason: string | null; remark: string | null; frozen: boolean }[] } }[]>(Prisma.sql`
         SELECT daily_plan_json(${date}::date, ${rid === undefined ? null : [Number(rid)]}::integer[]) AS j`);
       rows = (day[0]?.j.rows ?? []).slice(0, importMaxRows()).map((r) => ({
         plan_date: date, site_code: r.site_code, site_name: r.values.site_name, region: r.values.region,
@@ -356,11 +384,9 @@ export class TemplatesService {
         actual_work: r.values.actual_work, reason: r.reason, remark: r.remark, remove: '',
       }));
     }
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, rows, { prefill: date !== undefined, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: date !== undefined, rows: rows.length, kind: t.kind, date: date ?? null })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}${date ? `_${date}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, rows, { prefill: date !== undefined, employeeId: null },
+      { version: t.current_version, prefill: date !== undefined, rows: rows.length, kind: t.kind, date: date ?? null },
+      (issuedAt) => `${t.template_id}${date ? `_${date}` : ''}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /**
@@ -369,7 +395,7 @@ export class TemplatesService {
    */
   private async downloadCompany(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     if (!(await this.usable(t, auth))) throw problems.notFound('This template does not exist.');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const raw = q.party_ids ?? q['party_ids[]'];
     const parties = raw === undefined ? [] : (Array.isArray(raw) ? raw : [raw]).flatMap((x) => (typeof x === 'string' ? x.split(',') : [])).map((s) => s.trim()).filter(Boolean);
     if (parties.length > 200) throw problems.validation([{ path: '/party_ids', code: 'too_many', message: 'At most 200 companies.' }]);
@@ -377,26 +403,22 @@ export class TemplatesService {
     const prefill = boolParam(q, 'prefill') === true || parties.length > 0;
     let rows: Record<string, unknown>[] = [];
     if (prefill) {
-      const r = await this.db.tx.$queryRaw<{ r: Record<string, unknown>[] | null }[]>(Prisma.sql`
+      const r = await this.door.queryRows<{ r: Record<string, unknown>[] | null }[]>(Prisma.sql`
         SELECT company_export_rows(${t.kind}::text, ${parties.length ? parties : null}::uuid[]) AS r`);
       rows = (r[0]?.r ?? []).slice(0, importMaxRows());
     }
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, rows, { prefill, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill, rows: rows.length, kind: t.kind, companies: parties.length })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    return this.finishDownload(t, rows, { prefill, employeeId: null },
+      { version: t.current_version, prefill, rows: rows.length, kind: t.kind, companies: parties.length },
+      (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /** 0145 (B12, ADR 0011): the empty TPL-HOLIDAYS workbook, for a System Admin or a delegate of the calendar. */
   private async downloadHolidays(auth: AuthContext, t: TemplateRow): Promise<{ buffer: Buffer; fileName: string }> {
     await this.access.requireAdmin('calendars', 'edit');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
-    const issuedAt = new Date();
-    const buffer = await this.build(t, t.columns, [], { prefill: false, employeeId: null, issuedAt });
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
-        ${JSON.stringify({ version: t.current_version, prefill: false, rows: 0, kind: t.kind })}::jsonb, NULL)`);
-    return { buffer, fileName: `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
+    await authorizeExcelSurface(this.access, auth, 'templates');
+    return this.finishDownload(t, [], { prefill: false, employeeId: null },
+      { version: t.current_version, prefill: false, rows: 0, kind: t.kind },
+      (issuedAt) => `${t.template_id}_v${t.current_version}_${issuedAt.toISOString().slice(0, 10)}.xlsx`);
   }
 
   /** The ids of the sites the Sites list shows for these filters (JSON object of the list's query), at most the prefill.max_sites limit. */
@@ -430,7 +452,7 @@ export class TemplatesService {
 
   /** The records in force (approved, else the open draft), inside the caller's regions. Row level security applies as well. */
   private async prefillRows(key: string, regs: number[] | null, sites: string[], region: number | null, cols: TplColumn[]): Promise<Record<string, unknown>[]> {
-    const rows = await this.db.tx.$queryRaw<{ entity_id: string; site_code: string | null; record_type: string | null; data: Record<string, unknown>; custom: Record<string, unknown> }[]>(Prisma.sql`
+    const rows = await this.door.queryRows<{ entity_id: string; site_code: string | null; record_type: string | null; data: Record<string, unknown>; custom: Record<string, unknown> }[]>(Prisma.sql`
       SELECT DISTINCT ON (r.entity_id) r.entity_id::text AS entity_id, s.site_code, r.record_type, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data, r.custom
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
       WHERE r.register_key = ${key} AND r.state IN ('approved', 'entry', 'in_review', 'in_approval')
@@ -465,10 +487,10 @@ export class TemplatesService {
         if (c.type === 'child_list' && Array.isArray(v)) for (const row of v as Record<string, unknown>[]) { if (typeof row.owner === 'string') userIds.add(row.owner); if (typeof row.user_id === 'string') userIds.add(row.user_id); }
       }
     }
-    const sitesById = siteIds.size ? await this.db.tx.$queryRaw<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...siteIds]}::uuid[])`) : [];
-    const itemsById = itemIds.size ? await this.db.tx.$queryRaw<{ id: string; item_code: string }[]>(Prisma.sql`SELECT id::text AS id, item_code FROM warehouse_items WHERE id = ANY(${[...itemIds]}::uuid[])`) : [];
-    const teams = teamIds.size ? await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM external_teams WHERE id = ANY(${[...teamIds]}::uuid[])`) : [];
-    const users = userIds.size ? await this.db.tx.$queryRaw<{ id: string; employee_id: string | null; email: string }[]>(Prisma.sql`SELECT id::text AS id, employee_id, email FROM users WHERE id = ANY(${[...userIds]}::uuid[])`) : [];
+    const sitesById = siteIds.size ? await this.door.queryRows<{ id: string; site_code: string }[]>(Prisma.sql`SELECT id::text AS id, site_code FROM sites WHERE id = ANY(${[...siteIds]}::uuid[])`) : [];
+    const itemsById = itemIds.size ? await this.door.queryRows<{ id: string; item_code: string }[]>(Prisma.sql`SELECT id::text AS id, item_code FROM warehouse_items WHERE id = ANY(${[...itemIds]}::uuid[])`) : [];
+    const teams = teamIds.size ? await this.door.queryRows<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM external_teams WHERE id = ANY(${[...teamIds]}::uuid[])`) : [];
+    const users = userIds.size ? await this.door.queryRows<{ id: string; employee_id: string | null; email: string }[]>(Prisma.sql`SELECT id::text AS id, employee_id, email FROM users WHERE id = ANY(${[...userIds]}::uuid[])`) : [];
     return page.map((r) => {
       const out: Record<string, unknown> = { record_id: r.entity_id, site_code: r.site_code, record_type: r.record_type };
       for (const c of cols) {
@@ -481,7 +503,7 @@ export class TemplatesService {
           if (c.type === 'multi_site' && Array.isArray(v)) v = v.map((id) => sitesById.find((x) => x.id === id)?.site_code ?? String(id)).join('; ');
           if (c.type === 'multi_list' && Array.isArray(v)) v = v.join('; ');
           if (c.type === 'warehouse_item' && typeof v === 'string') v = itemsById.find((x) => x.id === v)?.item_code ?? v;
-          // a child list is shown, one row per line, and never read back (the rows are entered in Sham PMIS, so an action is never entered twice)
+          // a child list is shown, one row per line, and never read back (the rows are entered in Sham EPM, so an action is never entered twice)
           if (c.code === 'members' && Array.isArray(v)) {
             // Q519: the members are typed back as "employee ID:role[:lead]" (read on upload)
             v = (v as Record<string, unknown>[]).map((m) => `${person(m.user_id)}:${String(m.member_role ?? '')}${m.is_lead === true ? ':lead' : ''}`).join('; ');
@@ -503,7 +525,7 @@ export class TemplatesService {
    */
   private async downloadSite(auth: AuthContext, t: TemplateRow, q: Record<string, unknown>): Promise<{ buffer: Buffer; fileName: string }> {
     const regs = await this.access.requireRegions('sites', 'view');
-    if (!(await this.access.hasGrant(auth, 'templates', 'download_documents'))) throw problems.forbidden('action_forbidden', 'You need to download documents on templates.');
+    await authorizeExcelSurface(this.access, auth, 'templates');
     const taskId = oneParam(q, 'task_id');
     const siteIds = this.siteIds(q);
     const regionParam = oneParam(q, 'region_id');
@@ -519,7 +541,7 @@ export class TemplatesService {
     }
     if (taskId !== undefined) {
       if (!uuidSchema.safeParse(taskId).success) throw problems.validation([{ path: '/task_id', code: 'invalid', message: 'task_id is a uuid.' }]);
-      const task = await this.db.tx.$queryRaw<{ site_id: string; stream_code: string | null }[]>(Prisma.sql`
+      const task = await this.door.queryRows<{ site_id: string; stream_code: string | null }[]>(Prisma.sql`
         SELECT ti.site_id::text AS site_id, sd.stream_code
         FROM task_instances ti JOIN task_definitions td ON td.id = ti.task_def_id JOIN stage_definitions sd ON sd.id = td.stage_id WHERE ti.id = ${taskId}::uuid`);
       if (!task[0]) throw problems.notFound('The task does not exist or is not visible to you.');
@@ -529,12 +551,7 @@ export class TemplatesService {
       sites = [task[0].site_id];
       prefill = true;
     }
-    for (const s of sites) if (!uuidSchema.safeParse(s).success) throw problems.validation([{ path: '/site_ids', code: 'invalid', message: 'site_ids are uuids.' }]);
-    let region: number | null = null;
-    if (regionParam !== undefined) {
-      if (!/^[0-9]{1,2}$/.test(regionParam)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'region_id is a number.' }]);
-      region = Number(regionParam);
-    }
+    const region = this.regionOf(sites, regionParam);
 
     const parts: BookPart[] = [];
     const sheets: { sheet: string; rows: number }[] = [];
@@ -544,7 +561,7 @@ export class TemplatesService {
       parts.push({ sheet: DATA_SHEET, cols, rows });
       sheets.push({ sheet: DATA_SHEET, rows: rows.length });
     } else {
-      const modules = new Map((await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
+      const modules = new Map((await this.door.queryRows<{ register_key: string; module_key: string }[]>(Prisma.sql`
         SELECT register_key, module_key FROM register_definitions WHERE is_active AND enabled`)).map((r) => [r.register_key, r.module_key]));
       for (const p of t.columns as unknown as TplPart[]) {
         if (p.kind === 'master') {
@@ -558,7 +575,7 @@ export class TemplatesService {
         if (!p.ref || !module) continue;
         const rr = await this.access.regions(module, 'view');
         if (rr !== null && rr.length === 0) continue;
-        const fresh = await this.db.tx.$queryRaw<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${p.ref}) AS cols, tpl_header_checksum(tpl_columns(${p.ref})) AS sum`);
+        const fresh = await this.door.queryRows<{ cols: TplColumn[]; sum: string }[]>(Prisma.sql`SELECT tpl_columns(${p.ref}) AS cols, tpl_header_checksum(tpl_columns(${p.ref})) AS sum`);
         const cols = fresh[0] && fresh[0].sum === p.header_checksum ? fresh[0].cols : p.columns;
         const rows = prefill ? await this.prefillRows(p.ref, rr, sites, region, cols) : [];
         parts.push({ sheet: p.sheet, cols, rows });
@@ -566,7 +583,7 @@ export class TemplatesService {
       }
     }
 
-    const me = await this.db.tx.$queryRaw<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
+    const me = await this.door.queryRows<{ employee_id: string | null; display_name: string }[]>(Prisma.sql`SELECT employee_id, display_name FROM users WHERE id = ${auth.user.id}::uuid`);
     const issuedAt = new Date();
     const kv: [string, string | number][] = [];
     if (t.kind === 'master') {
@@ -575,7 +592,7 @@ export class TemplatesService {
     }
     const buffer = await this.buildBook(t, parts, { prefill, employeeId: me[0]?.employee_id?.trim() ?? null, issuedAt }, kv);
     const total = sheets.reduce((n, s) => n + s.rows, 0);
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
+    await this.door.queryRows(Prisma.sql`SELECT log_audit_write('template_download', 'template', ${t.template_id}::text, NULL,
         ${JSON.stringify({ version: t.current_version, prefill, rows: total, sheets, task_id: taskId ?? null, site_ids: sites, region_id: region, stream: t.stream_code, kind: t.kind })}::jsonb, NULL)`);
     return { buffer, fileName: `${t.template_id}_v${t.current_version}${prefill ? '_prefilled' : ''}_${issuedAt.toISOString().slice(0, 10)}.xlsx` };
   }
@@ -584,7 +601,7 @@ export class TemplatesService {
   private async siteRows(cols: TplColumn[], regs: number[] | null, siteIds: string[], region: number | null): Promise<Record<string, unknown>[]> {
     const codes = [...new Set(cols.filter((c) => c.kind === 'task' && c.task).map((c) => c.task as string))];
     if (codes.length === 0) return [];
-    const sites = await this.db.tx.$queryRaw<SiteRow[]>(Prisma.sql`
+    const sites = await this.door.queryRows<SiteRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.site_code, s.name, s.region_id, r.name_en AS region, s.delivery_scenario::text AS scenario, s.project_phase, s.delivery_batch, s.cw_delivery_model,
         s.scope_tower_erection::text AS sc_aa, s.scope_site_adaption::text AS sc_ab, s.scope_gecol_power::text AS sc_ac, s.scope_hlc_fiber::text AS sc_ad,
         s.scope_te_full::text AS sc_ae, s.scope_te_ip_router_only::text AS sc_af
@@ -598,7 +615,7 @@ export class TemplatesService {
       ORDER BY s.site_code COLLATE "C" LIMIT ${maxPrefillRows()}`);
     if (sites.length === 0) return [];
     const ids = sites.map((s) => s.id);
-    const tasks = await this.db.tx.$queryRaw<TaskCell[]>(Prisma.sql`
+    const tasks = await this.door.queryRows<TaskCell[]>(Prisma.sql`
       SELECT ti.site_id::text AS site_id, td.code, ti.planned_date::text AS planned_date, ti.planned_start::text AS planned_start, ti.actual_start::text AS actual_start,
         ti.actual_date::text AS actual_date, ti.submitted_date::text AS submitted_date, ti.approved_date::text AS approved_date, ti."values" AS "values", ep.name AS party
       FROM task_instances ti JOIN sites s ON s.id = ti.site_id JOIN task_definitions td ON td.id = ti.task_def_id AND td.workflow_id = s.workflow_version_id
@@ -615,11 +632,11 @@ export class TemplatesService {
     for (const key of regFields.keys()) {
       // a register's values are shown only to callers who may view that register in the record's region (security review of 0051);
       // otherwise the read-only cell stays empty
-      const def = await this.db.tx.$queryRaw<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = ${key}`);
+      const def = await this.door.queryRows<{ module_key: string }[]>(Prisma.sql`SELECT module_key FROM register_definitions WHERE register_key = ${key}`);
       if (!def[0]) continue;
       const allowed = await this.access.regions(def[0].module_key, 'view');
       if (allowed !== null && allowed.length === 0) continue;
-      const rec = await this.db.tx.$queryRaw<{ site_id: string; data: Record<string, unknown> }[]>(Prisma.sql`
+      const rec = await this.door.queryRows<{ site_id: string; data: Record<string, unknown> }[]>(Prisma.sql`
         SELECT DISTINCT ON (r.site_id) r.site_id::text AS site_id, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data FROM register_records r
         WHERE r.register_key = ${key} AND r.site_id = ANY(${ids}::uuid[]) AND r.state = 'approved' AND r.is_current
           ${allowed === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${allowed}::int[])`}
@@ -668,7 +685,7 @@ export class TemplatesService {
   }
 
   // ------------------------------------------------------------------ the workbook
-  private cellValue(c: TplColumn, v: unknown): ExcelJS.CellValue {
+  private cellValue(c: TplColumn, v: unknown): ExcelCellValue {
     if (v === undefined || v === null || v === '') return null;
     if (c.type === 'date' && typeof v === 'string' && ISO_DAY.test(v)) return isoToDate(v);
     if (c.type === 'number') return typeof v === 'number' ? v : Number.isFinite(Number(v)) ? Number(v) : String(v);
@@ -678,16 +695,16 @@ export class TemplatesService {
     return s;
   }
 
-  async build(t: TemplateRow, cols: TplColumn[], rows: Record<string, unknown>[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelJS.Workbook) => void; structure?: StructureField[] }): Promise<Buffer> {
+  async build(t: TemplateRow, cols: TplColumn[], rows: Record<string, unknown>[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelWorkbook) => void; structure?: StructureField[] }): Promise<Buffer> {
     return this.buildBook(t, [{ sheet: DATA_SHEET, cols, rows }], meta, []);
   }
 
   /** One sheet of the file: locked header row, grey locked columns for what is never read, drop-downs and date and number rules for the cells to type. */
-  private fillSheet(ws: ExcelJS.Worksheet, lists: ExcelJS.Worksheet, part: BookPart, state: { listCol: number; prefix: boolean }): void {
+  private fillSheet(ws: ExcelWorksheet, lists: ExcelWorksheet, part: BookPart, state: { listCol: number; prefix: boolean }): void {
     const { cols, rows } = part;
     const lastRow = 1 + Math.max(rows.length, 0) + BLANK_ROWS;
-    // exceljs writes a validation per range (sqref) but does not type the collection
-    const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelJS.DataValidation): void } }).dataValidations;
+    // the gateway writes a validation per range (sqref) but does not type the collection
+    const validations = (ws as unknown as { dataValidations: { add(range: string, v: ExcelDataValidation): void } }).dataValidations;
     const thin = { style: 'thin' as const, color: { argb: 'FFBDC8CC' } };
     const border = { top: thin, left: thin, bottom: thin, right: thin };
     cols.forEach((c, i) => {
@@ -744,10 +761,10 @@ export class TemplatesService {
 
   /** The approved-template workbook: the data sheet(s), an instructions sheet, a Columns sheet for the Site Register templates, the hidden lists and the hidden `_tpl`. */
   async buildBook(
-    t: TemplateRow, parts: BookPart[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelJS.Workbook) => void; structure?: StructureField[] }, extraKv: [string, string | number][],
+    t: TemplateRow, parts: BookPart[], meta: { prefill: boolean; employeeId: string | null; issuedAt: Date; extra?: (wb: ExcelWorkbook) => void; structure?: StructureField[] }, extraKv: [string, string | number][],
   ): Promise<Buffer> {
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'Sham PMIS';
+    const wb = createExcelWorkbook('templates');
+    wb.creator = 'Sham EPM';
     wb.created = meta.issuedAt;
     wb.title = `${t.template_id} v${t.current_version}`;
     const isSite = t.kind === 'stream' || t.kind === 'master';
@@ -763,7 +780,7 @@ export class TemplatesService {
     const tpl = wb.addWorksheet(TPL_SHEET);
 
     const state = { listCol: 0, prefix: parts.length > 1 };
-    parts.forEach((p, i) => this.fillSheet(sheets[i] as ExcelJS.Worksheet, lists, p, state));
+    parts.forEach((p, i) => this.fillSheet(sheets[i] as ExcelWorksheet, lists, p, state));
     for (const ws of sheets) {
       await ws.protect('', { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: false, insertRows: true, deleteRows: false, sort: true, autoFilter: true });
     }
@@ -781,6 +798,10 @@ export class TemplatesService {
       [14, 46, 14, 8, 36, 18].forEach((w, i) => { colsSheet.getColumn(i + 1).width = w; });
     }
 
+    // Audit gap EXCEL-ROOT-04: the caller's extra sheet (the error report's Errors sheet) is added
+    // BEFORE the identity is signed, so the signed sheet set is the issued sheet set and the
+    // re-uploadable error report verifies instead of being refused for an unsigned extra sheet.
+    meta.extra?.(wb);
     // the hidden sheet that makes the file an approved template
     const kv: [string, string | number][] = [
       ['template_id', t.template_id],
@@ -796,6 +817,22 @@ export class TemplatesService {
       ['issued_at', meta.issuedAt.toISOString()],
       ['prefilled', meta.prefill ? 'yes' : 'no'],
       ...extraKv,
+      // Item 4: the cryptographic identity — an HMAC over template/project scope/source/version,
+      // checksums and the exact sheet set, verified by the import engine before any row is read.
+      ...signTemplateIdentity({
+        template_id: t.template_id,
+        version: t.current_version,
+        kind: t.kind,
+        project_scope: t.register_key ?? t.stream_code ?? t.module_key ?? '',
+        source: 'template_engine',
+        header_checksum: t.header_checksum,
+        field_set_hash: t.field_set_hash ?? '',
+        sheets: wb.worksheets.map((w) => w.name),
+        parts: extraKv.filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`),
+        issued_by: meta.employeeId ?? '',
+        issued_at: meta.issuedAt.toISOString(),
+        prefilled: meta.prefill,
+      }),
     ];
     kv.forEach(([k, v], i) => { tpl.getCell(i + 1, 1).value = k; tpl.getCell(i + 1, 2).value = v; });
     tpl.state = 'veryHidden';
@@ -804,57 +841,55 @@ export class TemplatesService {
     ins.getColumn(1).width = 110;
     const lines = isSite
       ? [
-        `Sham PMIS approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
+        `Sham EPM approved template ${t.template_id}, version ${t.current_version}${t.kind === 'master' ? ' (the whole Master)' : ` (stream ${t.stream_code})`}.`,
         t.kind === 'master'
-          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Sham PMIS. Do not rename, move or delete the columns you use, and do not change the header row.'
-          : 'Fill the sheet "Data" (one row per site) and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
+          ? 'Fill the sheet "Master" (one row per site, the Master column order) and the register sheets, and upload the same file in Sham EPM. Do not rename, move or delete the columns you use, and do not change the header row.'
+          : 'Fill the sheet "Data" (one row per site) and upload the same file in Sham EPM. Do not rename, move, add or delete columns, and do not change the header row: Sham EPM refuses a changed file.',
+        'Files from an older version of the template are refused: download the template again when Sham EPM issues a new version.',
         'Grey columns are calculated, set by the workflow (submitted and approved dates), or owned by a register (for example As-Built): they are shown for information and are never read. Enter register data in its register.',
         'Leave a cell empty to keep the current value. An empty cell never clears a value.',
         'Submit for Review (the default): each task you fill is entered as the Data Entry holder (L1) and submitted; it needs its actual date and its mandatory documents (upload them on the task first), exactly as on the task screen. Save Draft / Planning (chosen at upload) saves the planned dates and values without submitting (Q206).',
         'A pending task is started with its Actual Start (or, for a task without an Actual Start column, its actual date); today is never used (Q209).',
         'A task that is locked by a closed gate, waits for a predecessor, or is already in review is held, never refused; send the batch again once it opens (Q208). Nothing is approved until L2 (Data Reviewer & Approver) decides each task.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas. The sheet "Columns" lists every header with its Master column and task.',
-        ...(t.kind === 'master' ? ['Columns that Sham PMIS does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
+        ...(t.kind === 'master' ? ['Columns that Sham EPM does not own are ignored with a warning. The upload is split into one batch per stream and per register sheet; each follows its own flow.'] : []),
         '',
-        'قالب معتمد من نظام Sham PMIS. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
+        'قالب معتمد من نظام Sham EPM. املأ الورقة وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'الأعمدة الرمادية محسوبة أو يحددها سير العمل أو يملكها سجل آخر: تظهر للعلم ولا تُقرأ. أدخل بيانات السجلات في سجلها. الخلية الفارغة لا تمسح قيمة موجودة.',
         'تُدخل كل مهمة تملؤها بصفة مُدخل البيانات (L1) وتُرسل، وتحتاج تاريخها الفعلي ومستنداتها الإلزامية كما في شاشة المهمة. المهمة المقفلة ببوابة مغلقة تُرفض، وتُعلَّق التي تنتظر سابقتها أو قيد المراجعة. لا يُعتمد شيء قبل قرار L2.',
       ]
       : t.kind === 'sites'
       ? [
-        `Sham PMIS approved template ${t.template_id}, version ${t.current_version} (New sites).`,
-        'Fill the sheet "Data" (one row per new site) and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
+        `Sham EPM approved template ${t.template_id}, version ${t.current_version} (New sites).`,
+        'Fill the sheet "Data" (one row per new site) and upload the same file in Sham EPM. Do not rename, move, add or delete columns, and do not change the header row: Sham EPM refuses a changed file.',
+        'Files from an older version of the template are refused: download the template again when Sham EPM issues a new version.',
         'Required: Site ID, Region, Site Name (EN) and Delivery Scenario. The Site ID is unique for ever: a Site ID that exists, also one of a cancelled site, is refused. The region may be a region name, its code or a known alias (for example "Tripoli Area").',
         'Scope columns take Yes, No or blank. A cluster that does not exist yet is created in the region of the site when L2 approves. Overall Status is Not Started (or blank) or Cancelled: a Cancelled row creates the site and then cancels it, so its history exists.',
         'Landlord and contact details (names, phones, e-mails) are not loaded: the template has no such columns.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas.',
         'The upload becomes a batch. No site exists until the rows have gone through L1 (you send the batch) and L2 (Data Reviewer & Approver approves each row or all at once, with step-up).',
         '',
-        'قالب معتمد من نظام Sham PMIS لإنشاء مواقع جديدة. املأ الورقة Data (صف لكل موقع) وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
+        'قالب معتمد من نظام Sham EPM لإنشاء مواقع جديدة. املأ الورقة Data (صف لكل موقع) وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'المطلوب: رقم الموقع والمنطقة والاسم بالإنجليزية وسيناريو التسليم. رقم الموقع لا يتكرر أبدا حتى لموقع ملغى. لا تُحمَّل بيانات المالك وجهات الاتصال.',
         'لا يُنشأ أي موقع قبل أن يعتمده مراجع البيانات (L2) بعد إرسال الدفعة منك (L1).',
       ]
       : [
-        `Sham PMIS approved template ${t.template_id}, version ${t.current_version}.`,
-        'Fill the sheet "Data" and upload the same file in Sham PMIS. Do not rename, move, add or delete columns, and do not change the header row: Sham PMIS refuses a changed file.',
-        'Files from an older version of the template are refused: download the template again when Sham PMIS issues a new version.',
-        'Grey columns are calculated or fixed by Sham PMIS. They are shown for information and are never read.',
+        `Sham EPM approved template ${t.template_id}, version ${t.current_version}.`,
+        'Fill the sheet "Data" and upload the same file in Sham EPM. Do not rename, move, add or delete columns, and do not change the header row: Sham EPM refuses a changed file.',
+        'Files from an older version of the template are refused: download the template again when Sham EPM issues a new version.',
+        'Grey columns are calculated or fixed by Sham EPM. They are shown for information and are never read.',
         'Leave a cell empty to keep the current value. An empty cell never clears a value.',
         'The Record ID column is filled in a pre-filled copy. A row with a Record ID updates that record; a row without one is matched by its key (see the register), or creates a new record.',
         'Dates are typed as dates (yyyy-mm-dd). Cells must hold values, not formulas.',
         'The upload becomes a batch. Nothing reaches the register until each row has gone through the normal Entry then Review / Approve levels of its register.',
         '',
-        'قالب معتمد من نظام Sham PMIS. املأ الورقة Data وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
+        'قالب معتمد من نظام Sham EPM. املأ الورقة Data وأعد رفع الملف نفسه. لا تغيّر صف العناوين ولا الأعمدة، فالنظام يرفض الملف المعدَّل أو القديم.',
         'تبقى الخلية الفارغة بلا تغيير ولا تمسح قيمة موجودة. تمرّ كل صفوف الرفع على مستويات الإدخال والمراجعة والاعتماد المعتادة.',
       ];
     lines.forEach((l, i) => { const cell = ins.getCell(i + 1, 1); cell.value = l; cell.alignment = { wrapText: true, vertical: 'top' }; });
     ins.getCell(1, 1).font = { bold: true, size: 13 };
     wb.views = [{ x: 0, y: 0, width: 12000, height: 8000, firstSheet: 0, activeTab: 0, visibility: 'visible' }];
-    meta.extra?.(wb);   // P4 (migration 0365): the error report adds its Errors sheet to the re-uploadable copy
 
-    const out = await wb.xlsx.writeBuffer();
-    return Buffer.from(out as ArrayBuffer);
+    return writeExcelWorkbookBuffer('templates', wb);
   }
 }

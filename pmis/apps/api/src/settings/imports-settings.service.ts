@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -8,6 +8,8 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { applyExcelSecuritySettings, EXCEL_SECURITY_BOUNDS, type ExcelSecuritySettings } from '../imports/excel-security';
+import { resolveUpdatedBy } from '../platform/rules-setting.service';
 
 const putSchema = z.object({ reason: z.string().trim().min(3).max(1000), async_rows: z.number().int().min(10).max(500) }).strict();
 
@@ -56,19 +58,74 @@ interface ImportsJson {
   can_edit: boolean;
 }
 
+
+const numIn = (key: string) => z.number().int().min(EXCEL_SECURITY_BOUNDS[key]![0]).max(EXCEL_SECURITY_BOUNDS[key]![1]);
+/** Item 8 (10910): the complete Excel security settings, bounds mirrored in the database door. */
+const excelSecuritySchema = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  enabled: z.boolean(),
+  require_signed_template: z.boolean(),
+  allow_legacy_unsigned: z.boolean(),
+  accept_compatible_versions: z.boolean(),
+  compatible_version_lag: numIn('compatible_version_lag'),
+  max_file_bytes: numIn('max_file_bytes'),
+  max_uncompressed_bytes: numIn('max_uncompressed_bytes'),
+  max_entries: numIn('max_entries'),
+  max_sheets: numIn('max_sheets'),
+  max_rows_per_sheet: numIn('max_rows_per_sheet'),
+  max_columns_per_sheet: numIn('max_columns_per_sheet'),
+  max_cell_chars: numIn('max_cell_chars'),
+  max_cells_total: numIn('max_cells_total'),
+  worker_enabled: z.boolean(),
+  worker_timeout_ms: numIn('worker_timeout_ms'),
+  worker_cpu_ms: numIn('worker_cpu_ms'),
+  worker_memory_mb: numIn('worker_memory_mb'),
+  worker_rss_mb: numIn('worker_rss_mb'),
+  worker_max_concurrent: numIn('worker_max_concurrent'),
+  worker_queue_max: numIn('worker_queue_max'),
+  worker_queue_timeout_ms: numIn('worker_queue_timeout_ms'),
+  virus_scan_required: z.boolean(),
+  scan_failure: z.enum(['fail_closed', 'fail_open']),
+  rate_limit_per_minute: numIn('rate_limit_per_minute'),
+  download_rate_limit_per_minute: numIn('download_rate_limit_per_minute'),
+  retention_days: numIn('retention_days'),
+  audit_rejections: z.boolean(),
+  audit_acceptances: z.boolean(),
+}).strict();
+
+interface ExcelSecurityJson extends ExcelSecuritySettings {
+  updated_at: string | null;
+  updated_by: string | null;
+  version: number;
+  can_edit: boolean;
+}
+
 /**
  * Settings, Imports (migration 0075, contract 0.14.6): `imports.async_rows`, the number of rows above which a send or a decision of a batch runs in the background.
  * Read by every signed-in user; changed by a System Admin or a delegate of `settings` edit for all regions, with a reason and If-Match, audited by the database
  * (admin_set_imports_async_rows, the rule of the calendar confirmation of 0072).
  */
 @Injectable()
-export class ImportsSettingsService {
+export class ImportsSettingsService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  private async who(id: string | null) {
-    if (!id) return null;
-    const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${id}::uuid`);
-    return { id, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
+  private refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+  /** The engine's process cache starts from the stored settings and re-reads them every 30 seconds, so a change saved on another instance applies here too. */
+  async onModuleInit(): Promise<void> {
+    const refresh = async () => {
+      try {
+        const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT excel_security_cfg() AS j`);
+        if (r[0]) applyExcelSecuritySettings(r[0].j);
+      } catch { /* before migration 10910 the defaults apply */ }
+    };
+    await refresh();
+    this.refreshTimer = setInterval(() => { void refresh(); }, 30_000);
+    this.refreshTimer.unref?.();
+  }
+
+  private who(id: string | null) {
+    return resolveUpdatedBy(this.db, id);
   }
 
   private async policyDto(j: PolicyJson) {
@@ -91,12 +148,7 @@ export class ImportsSettingsService {
   }
 
   private async dto(j: ImportsJson) {
-    let updated_by: { id: string; display_name: string; employee_id: string | null } | null = null;
-    if (j.updated_by) {
-      const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`);
-      updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? '', employee_id: u[0]?.employee_id?.trim() ?? null };
-    }
-    return { async_rows: j.async_rows, default_async_rows: j.default_async_rows, min: j.min, max: j.max, updated_at: j.updated_at, updated_by, version: j.version, can_edit: j.can_edit };
+    return { async_rows: j.async_rows, default_async_rows: j.default_async_rows, min: j.min, max: j.max, updated_at: j.updated_at, updated_by: await this.who(j.updated_by), version: j.version, can_edit: j.can_edit };
   }
 
   /** GET /settings/imports */
@@ -166,5 +218,26 @@ export class ImportsSettingsService {
       }
       throw p;
     }
+  }
+
+  private async excelDto(j: ExcelSecurityJson) {
+    applyExcelSecuritySettings(j);
+    return { ...j, updated_by: await this.who(j.updated_by) };
+  }
+
+  /** GET /settings/imports/excel-security (10910) */
+  async getExcelSecurity() {
+    const r = await this.db.tx.$queryRaw<{ j: ExcelSecurityJson }[]>(Prisma.sql`SELECT excel_security_json() AS j`);
+    return this.excelDto(r[0]!.j);
+  }
+
+  /** PUT /settings/imports/excel-security (10910): System Admin or settings-edit delegate, reason, If-Match, audited. */
+  async putExcelSecurity(ifMatch: string | undefined, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const version = parseIfMatch(ifMatch);
+    const { reason, ...value } = parse(excelSecuritySchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: ExcelSecurityJson }[]>(Prisma.sql`
+      SELECT admin_set_excel_security(${JSON.stringify(value)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    return this.excelDto(r[0]!.j);
   }
 }

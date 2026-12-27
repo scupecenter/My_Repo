@@ -1,12 +1,11 @@
 # Contributing
 
-The system lives in `pmis/`. The binding rules are in this file and [`pmis/docs/adr/0018-delivery-process.md`](pmis/docs/adr/0018-delivery-process.md), the owner decisions are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md), the current state is in [`pmis/HANDOVER.md`](pmis/HANDOVER.md), and the reason for every change is in [`pmis/CHANGELOG.md`](pmis/CHANGELOG.md). Read those first. This file only lists what a pull request must do.
+The system lives in `pmis/`. The binding rules are in this file and [`pmis/docs/adr/0018-delivery-process.md`](pmis/docs/adr/0018-delivery-process.md), the owner decisions are in [`pmis/docs/spec/owner-answers-2026-11-04.md`](pmis/docs/spec/owner-answers-2026-11-04.md), the implementation guidance is in [`pmis/HANDOVER.md`](pmis/HANDOVER.md), and the reason for every change is in [`pmis/CHANGELOG.md`](pmis/CHANGELOG.md). Read those first. This file only lists what a pull request must do.
 
 ## Before you start
 
 - Work on a branch and open a pull request to `main`. Keep it small and focused.
 - **Contract first.** An endpoint, a field or an error code is added to `pmis/contracts/openapi.yaml` before the code that uses it. Add a line to the Versions list and set the version at the top of the file.
-- Use the term **Site Master** only.
 - Test data is synthetic. Never commit a secret, a real person's data or a real server address.
 
 ## What every pull request carries
@@ -28,7 +27,9 @@ Updating a server and recovering from a failed migration are in [`pmis/docs/ops/
 
 ## CI
 
-Nine checks run on every pull request and must pass before a merge: Installer scripts, OpenAPI lint, RLS coverage, API tests, SAST, Dependencies, Web, IaC and Secrets. How to run each one locally is in [`pmis/infra/README.md`](pmis/infra/README.md).
+GitHub branch protection on `main` requires exactly eight status checks (measured live on 2026-12-25): `OpenAPI contract lint`, `Installer scripts (syntax and shellcheck)`, `API (typecheck, lint, build, tests on PostgreSQL 16)`, `Web (typecheck, lint, unit tests, build, Playwright e2e)`, `SAST (semgrep)`, `Dependencies (grype)`, `Secrets (gitleaks)` and `RLS coverage`. IaC (checkov) is report only and is not a required check; the other quality and security gates run on pushes to `main` and nightly, as recorded in [`.github/BRANCH_PROTECTION.md`](.github/BRANCH_PROTECTION.md).
+
+The [CI workflow](.github/workflows/ci.yml) also runs a Changed areas job. Changed areas decides whether the API and Web jobs are needed for a pull request; GitHub counts a skipped job as passing for its required check. RLS coverage is one of the eight required status checks in branch protection. See [`pmis/infra/README.md`](pmis/infra/README.md) for local commands.
 
 ## Reporting a problem
 

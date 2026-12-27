@@ -59,8 +59,9 @@ for (const c of CASES) {
       await expect(page.getByTestId('batch-done')).toBeVisible();
       await expect(page.getByTestId('batch-status')).toContainText(c.approved);
 
-      // the batch is in the Templates page list
-      await page.getByTestId('nav-templates').click();
+      // the batch is in the Templates page list (the Templates tab of the Data hub, decision 4)
+      await page.getByTestId('nav-data_hub').click();
+      await page.getByTestId('dhub-tab-templates').click();
       await expect(page.getByTestId('page-templates')).toBeVisible();
       await expect(page.locator('[data-testid^="batch-list-row-"][data-status="approved"]')).toHaveCount(1);
       await expect(page.getByTestId('tpl-version-TPL-PROCUREMENT')).toContainText('v1');

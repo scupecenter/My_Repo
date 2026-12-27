@@ -5,7 +5,8 @@ export const BI_PACKAGE = {
   key: "bi_odata", tab: 3, tabKey: "data", settingsKey: "integrations.bi_odata",
   reportKey: "connector_bi_odata", outbox: "automation_event_outbox",
   direction: "outbound", conflictPolicy: "manual", fieldMapping: true,
-  defaultEnabled: false,
+  defaultEnabled: false, secret: "sealed", secretAad: "bi.odata",
+  testConnection: "fingerprint", mobile: "executive",
   labelEn: "BI / Power BI / OData", labelAr: "ذكاء الأعمال وPower BI وOData",
 } as const;
 
@@ -36,4 +37,13 @@ export function biMapRow(
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(row)) out[fieldMap[k] ?? k] = v;
   return out;
+}
+
+import { createHash } from "node:crypto";
+/** Test-connection fingerprint: binds datasets + secret presence (never the
+ *  secret value); enabling/saving after a config change needs a fresh Test. */
+export function biOdataFingerprint(datasets: string[], secretConfigured: boolean): string {
+  return createHash("sha256")
+    .update(`bi-odata|${[...datasets].sort().join(",")}|${secretConfigured ? "secret" : "none"}`, "utf8")
+    .digest("hex");
 }
