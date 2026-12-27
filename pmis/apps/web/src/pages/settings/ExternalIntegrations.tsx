@@ -109,7 +109,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'project_key', label: 'extint.project_key', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
-    ...SYNC_FIELDS,
+    ...SYNC_FIELDS.filter((f) => f.key !== 'push_path'),
     { key: 'issue_type_map', label: 'extint.issue_type_map', type: 'map', options: ENTITY_TYPES.map((e) => ({ value: e, label: `extint.ent_${e}` })) },
     { key: 'status_map', label: 'extint.status_map', type: 'map' },
     { key: 'auth_email', label: 'extint.jira_auth_email', type: 'text' },
@@ -117,6 +117,11 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'webhook_url', label: 'extint.jira_webhook_url', type: 'text' },
     { key: 'webhook_events', label: 'extint.jira_webhook_events', type: 'multi', options: ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'].map((v) => ({ value: v, label: v })) },
     { key: 'webhook_jql', label: 'extint.jira_webhook_jql', type: 'text' },
+    { key: 'field_mapping', label: 'extint.jira_field_mapping', type: 'map' },
+    { key: 'retry_max_attempts', label: 'extint.jira_retry_max_attempts', type: 'number' },
+    { key: 'retry_base_seconds', label: 'extint.jira_retry_base_seconds', type: 'number' },
+    { key: 'dead_letter_enabled', label: 'extint.jira_dead_letter_enabled', type: 'bool' },
+    { key: 'delete_propagation', label: 'extint.jira_delete_propagation', type: 'bool' },
   ],
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
@@ -488,7 +493,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.external_id')}</span>
-          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} required />
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} />
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.external_key')}</span>
@@ -503,12 +508,12 @@ function JiraActivity({ ar }: { ar: boolean }) {
           </Select>
         </label>
         <div className="flex items-end justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
+          <button className="btn btn-primary" type="submit" disabled={!localId || saveLink.isPending}>{t('extint.new_link')}</button>
         </div>
       </form>
       {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-jira-new-link" onSubmit={async (reason) => {
-        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, external_key: extKey || undefined, direction, reason });
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId || undefined, external_key: extKey || undefined, direction, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />

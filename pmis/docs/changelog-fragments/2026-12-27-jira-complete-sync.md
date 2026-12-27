@@ -1,0 +1,13 @@
+# Jira complete sync (items 260-265)
+
+Manual push, scheduled sync and create-from-local now share one real Jira
+REST API v3 executor (full fields, ADF, field mapping, comments, worklogs,
+issue links, attachments, delete/archive, visible transition failure).
+Create-from-local is idempotent and binds the returned Jira key on the link.
+Pull is paginated with the full semantic field set, applies onto the local
+entity under the declared conflict policy, and keeps the legacy issue-mirror
+read inside the same engine. Local changes derive the outbound payload via
+triggers into automation_event_outbox. Multiple projects, a general field
+mapping from Settings, a connection test proving project/issue read, create,
+transition and webhook, and retry/backoff/dead-letter with a delivery record
+complete the activation-only surface. Jira stays off by default.

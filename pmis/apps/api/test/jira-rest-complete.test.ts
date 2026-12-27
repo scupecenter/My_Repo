@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import {
+  adfToText, buildJiraFields, executeJiraPush, jiraProjects, parseJiraIssue,
+  type JiraCall,
+} from '../src/integrations/jira-rest';
+
+const config = {
+  project_key: 'OPS',
+  projects: [{ project_key: 'OPS' }, { project_key: 'NET', field_mapping: { site_code: 'customfield_10010' } }],
+  field_mapping: { severity: 'customfield_10001', effort: 'customfield_10002:number', owner: 'customfield_10003:user' },
+  status_map: { open: 'To Do' },
+};
+
+describe('jira complete REST (260-265)', () => {
+  it('builds full create fields: ADF, assignee, priority, labels, components, versions, due, parent, custom', () => {
+    const f = buildJiraFields({
+      summary: 'Fix site', description: 'Line one\nLine two', assignee_account_id: 'acc-1',
+      priority: 'High', labels: ['urgent'], components: ['RAN'], fix_versions: ['1.0'],
+      due_date: '2026-12-31', parent_key: 'OPS-1', severity: 'Major', effort: '5', owner: 'acc-2',
+    }, config, 'OPS', 'Task', true);
+    expect(f.project).toEqual({ key: 'OPS' });
+    expect(f.issuetype).toEqual({ name: 'Task' });
+    expect((f.description as { type: string }).type).toBe('doc');
+    expect(adfToText(f.description)).toContain('Line two');
+    expect(f.assignee).toEqual({ accountId: 'acc-1' });
+    expect(f.priority).toEqual({ name: 'High' });
+    expect(f.labels).toEqual(['urgent']);
+    expect(f.components).toEqual([{ name: 'RAN' }]);
+    expect(f.fixVersions).toEqual([{ name: '1.0' }]);
+    expect(f.duedate).toBe('2026-12-31');
+    expect(f.parent).toEqual({ key: 'OPS-1' });
+    expect(f.customfield_10001).toBe('Major');
+    expect(f.customfield_10002).toBe(5);
+    expect(f.customfield_10003).toEqual({ accountId: 'acc-2' });
+  });
+
+  it('parses a full inbound issue semantically', () => {
+    const p = parseJiraIssue({
+      id: '10001', key: 'OPS-9',
+      fields: {
+        summary: 'S', issuetype: { name: 'Task' }, status: { name: 'To Do' },
+        assignee: { accountId: 'a1', displayName: 'A' }, priority: { name: 'High' },
+        labels: ['x'], components: [{ name: 'RAN' }], fixVersions: [{ name: '1.0' }],
+        duedate: '2026-12-31', parent: { key: 'OPS-1' }, updated: '2026-12-27T00:00:00.000+0000',
+        description: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hello' }] }] },
+        comment: { comments: [{ id: 'c1', body: { type: 'doc', version: 1, content: [{ type: 'paragraph', content: [{ type: 'text', text: 'note' }] }] } }] },
+        worklog: { worklogs: [{ id: 'w1', timeSpentSeconds: 3600 }] },
+        issuelinks: [{ id: 'l1', type: { name: 'Blocks' }, outwardIssue: { key: 'OPS-2' } }],
+        attachment: [{ id: 'at1', filename: 'a.pdf', size: 10 }],
+        customfield_10001: 'Major',
+      },
+    }, config);
+    expect(p.local_status).toBe('open');
+    expect(p.description).toBe('hello');
+    expect(p.comments).toHaveLength(1);
+    expect(p.worklogs).toHaveLength(1);
+    expect(p.issue_links).toHaveLength(1);
+    expect(p.attachments).toHaveLength(1);
+    expect(p.severity).toBe('Major');
+  });
+
+  it('fails visibly when no transition matches, and creates idempotently by search label', async () => {
+    const calls: string[] = [];
+    const call: JiraCall = async (method, path) => {
+      calls.push(`${method} ${path}`);
+      if (path.includes('/search')) return { status: 200, json: { issues: [{ id: '7', key: 'OPS-7' }] } };
+      if (path.includes('/transitions') && method === 'GET') return { status: 200, json: { transitions: [{ id: '1', name: 'Start', to: { name: 'In Progress' } }] } };
+      return { status: 204, json: {} };
+    };
+    const r = await executeJiraPush(call, config, {
+      entity_type: 'task', local_id: 't1', external_id: '', external_key: '',
+      payload: { summary: 'S', status: 'Done', idempotency_key: 'task:t1' },
+    });
+    expect(r.error).toContain('no Jira transition');
+    expect(r.external_key).toBe('OPS-7');
+    expect(calls.some((c) => c.startsWith('POST /rest/api/3/issue '))).toBe(false);
+  });
+
+  it('supports multiple projects', () => {
+    expect(jiraProjects(config).map((p) => p.project_key)).toEqual(['OPS', 'NET']);
+  });
+});
