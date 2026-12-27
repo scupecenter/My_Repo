@@ -11,6 +11,7 @@ import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { EsignMobilePanel } from '@/components/mobile/EsignMobilePanel';
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'textarea' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[]; defaultOn?: boolean };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
@@ -900,6 +901,7 @@ function EsignActivity({ ar }: { ar: boolean }) {
         </button>
       </div>
       <p className="text-sm text-mute">{t('extint.test_send_hint')}</p>
+      <EsignMobilePanel />
       {lastTest?.trust_checks && (
         <div data-testid="extint-trust-checks">
           <h4 className="mt-4 font-semibold">{t('extint.trust_checks')}</h4>
