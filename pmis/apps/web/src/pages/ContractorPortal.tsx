@@ -25,17 +25,19 @@ export function ContractorPortal({ me }: { me: Me }) {
   const [selected, setSelected] = useState<PortalTask | null>(null);
   const [dates, setDates] = useState({ actual_start: '', actual_date: '', forecast_start: '', forecast_date: '', note: '' });
   const [message, setMessage] = useState<string | null>(null);
+  const [rfiForm, setRfiForm] = useState({ title: '', question: '' });
+  const [subForm, setSubForm] = useState({ title: '', description: '' });
 
   const workspace = useQuery({ queryKey: ['portal-workspace'], queryFn: portalApi.workspace });
   const settings = workspace.data?.settings;
   const identity = workspace.data?.me;
   const suspended = identity?.company_suspended || identity?.member_status !== 'active' || identity?.party_active === false;
-  const on = (key: 'tasks_enabled' | 'date_proposals_enabled' | 'documents_enabled' | 'related_enabled') =>
+  const on = (key: 'tasks_enabled' | 'date_proposals_enabled' | 'documents_enabled' | 'related_enabled' | 'ipc_enabled' | 'rfi_enabled' | 'submittal_enabled') =>
     Boolean(settings?.enabled && settings?.[key] && !suspended);
 
   const tasks = useQuery({ queryKey: ['portal-tasks'], queryFn: portalApi.tasks, enabled: on('tasks_enabled') });
   const proposals = useQuery({ queryKey: ['portal-proposals'], queryFn: portalApi.myProposals, enabled: on('date_proposals_enabled') });
-  const related = useQuery({ queryKey: ['portal-related'], queryFn: portalApi.related, enabled: on('related_enabled') });
+  const related = useQuery({ queryKey: ['portal-related'], queryFn: portalApi.related, enabled: on('related_enabled') || on('ipc_enabled') || on('rfi_enabled') || on('submittal_enabled') });
   const documents = useQuery({
     queryKey: ['portal-documents', selected?.id],
     queryFn: () => portalApi.documents(selected!.id),
@@ -52,6 +54,17 @@ export function ContractorPortal({ me }: { me: Me }) {
       setMessage(t('contractor_portal.proposal_sent'));
       void qc.invalidateQueries({ queryKey: ['portal-proposals'] });
     },
+    onError: (e) => setMessage(e instanceof Error ? e.message : String(e)),
+  });
+
+  const submitRfi = useMutation({
+    mutationFn: () => portalApi.submitRfi(rfiForm),
+    onSuccess: () => { setRfiForm({ title: '', question: '' }); void qc.invalidateQueries({ queryKey: ['portal-related'] }); },
+    onError: (e) => setMessage(e instanceof Error ? e.message : String(e)),
+  });
+  const submitSubmittal = useMutation({
+    mutationFn: () => portalApi.submitSubmittal(subForm),
+    onSuccess: () => { setSubForm({ title: '', description: '' }); void qc.invalidateQueries({ queryKey: ['portal-related'] }); },
     onError: (e) => setMessage(e instanceof Error ? e.message : String(e)),
   });
 
@@ -210,6 +223,49 @@ export function ContractorPortal({ me }: { me: Me }) {
           </ul>
         </section>
       )}
+
+      {(['ipc', 'rfi', 'submittal'] as const).map((kind) => {
+        const key = kind === 'ipc' ? 'ipc_enabled' : kind === 'rfi' ? 'rfi_enabled' : 'submittal_enabled';
+        if (!on(key)) return null;
+        const data = related.data?.[kind];
+        return (
+          <section className="mb-6" key={kind}>
+            <h2 className="mb-2 text-sm font-semibold">{kind === 'ipc' ? 'IPC' : kind === 'rfi' ? 'RFI' : 'Submittals'}</h2>
+            <ul className="space-y-1" data-testid={`portal-${kind}`}>
+              {(data?.items ?? []).map((r) => (
+                <li key={r.id} className="rounded border border-line px-3 py-2 text-sm">
+                  {r.ipc_no ? `${r.ipc_no} · ` : ''}{r.title}
+                  {r.record_state ? ` · ${r.record_state}` : ''}{r.state ? ` · ${r.state}` : ''}
+                  {r.amount != null ? ` · ${r.amount} ${r.currency ?? ''}` : ''}
+                  {r.due_date ? ` · ${r.due_date}` : ''}
+                </li>
+              ))}
+            </ul>
+            {kind === 'rfi' && (
+              <div className="mt-2 space-y-2">
+                <input className="block w-full rounded border border-line px-3 py-2 text-sm" placeholder="RFI title"
+                  value={rfiForm.title} onChange={(e) => setRfiForm({ ...rfiForm, title: e.target.value })} />
+                <textarea className="block w-full rounded border border-line px-3 py-2 text-sm" placeholder="Question"
+                  value={rfiForm.question} onChange={(e) => setRfiForm({ ...rfiForm, question: e.target.value })} />
+                <button type="button" className="rounded border border-line px-3 py-1 text-sm"
+                  disabled={!rfiForm.title.trim() || !rfiForm.question.trim() || submitRfi.isPending}
+                  onClick={() => submitRfi.mutate()}>RFI</button>
+              </div>
+            )}
+            {kind === 'submittal' && (
+              <div className="mt-2 space-y-2">
+                <input className="block w-full rounded border border-line px-3 py-2 text-sm" placeholder="Submittal title"
+                  value={subForm.title} onChange={(e) => setSubForm({ ...subForm, title: e.target.value })} />
+                <textarea className="block w-full rounded border border-line px-3 py-2 text-sm" placeholder="Description"
+                  value={subForm.description} onChange={(e) => setSubForm({ ...subForm, description: e.target.value })} />
+                <button type="button" className="rounded border border-line px-3 py-1 text-sm"
+                  disabled={!subForm.title.trim() || !subForm.description.trim() || submitSubmittal.isPending}
+                  onClick={() => submitSubmittal.mutate()}>Submittal</button>
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       {on('date_proposals_enabled') && (
         <section className="mb-6">

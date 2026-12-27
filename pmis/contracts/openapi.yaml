@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999997
+  version: 0.15.999696
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999696 (2026-12-27, migration 999696, mirror `db/sql/999696_portal_finance_event_coverage.sql`, items 256-259): contractors portal IPC/RFI/submittal executed (IPC read from the Invoices register invoice_kind IPC with company isolation and visible scope; RFI/submittal registers of the existing register engine; new `GET /portal/ipc`, `GET`/`POST /portal/rfi`, `GET`/`POST /portal/submittals`; switches OFF by default); Finance Hub totals use `pmo.finance.base_currency` (summary/controls/payment-milestones, other-currency amounts reported apart in `other_currency_totals`, never mixed); `finance_hub.block_payment` enforced at the database door on register_records so bulk import and every write path refuse a flagged Paid invoice with the same `payment_blocked` error and rollback; event-coverage registry completed to 19 units (sites, warehouse, snags, contractors_portal, wbs, field_forms, assignments) through the same `automation_emit_event` intake.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
@@ -384,7 +385,7 @@ info:
     - 0.15.2121 (2026-12-03): site-level reading of meeting minutes (migration 2121, mirror `db/sql/2121_meeting_site_minutes.sql`; owner decision 2026-12-03). Additive and behind the same `meetings.features` switch. Any caller whose session regions cover a site's region (the same rule the Site page itself uses) reads the meetings of that site and their minutes: `GET /meetings/site/{site_id}/minutes` (`listSiteMinutes`, x-db-path `meeting_site_minutes_list`: the headers of every meeting of the site, `mine` flags the caller's own) and `GET /meetings/{meeting_id}/site-view` (`getSiteMeetingView`, x-db-path `meeting_site_minutes_read`: the header and the minutes of one meeting; no participants or decisions, those stay participant-only). Every site-level read writes one `audit_log` row (`meeting_minutes_site_list` / `meeting_minutes_site_read`) through the doors; the RLS of 0.15.2120 is unchanged (participants and the organizer only for the ordinary reads) and the caller-scoped `GET /meetings` keeps its shape. No new table, permission key or role; EXECUTE on the three new doors goes to the application role, same shape as 0.15.2120.
     - 0.15.2110 (2026-12-02): M2 of the communication program, channels in Connect (migration 2110, mirror `db/sql/2110_msg_channels.sql`; plan `docs/plans/2026-12-02-m2-connect-channels.md`). Additive and OFF by default: the guarded setting `channels.features` (Settings > Connect > Channels) turns it on; while off, no channel can be created or changed and existing channels stay replyable until archived. A channel is a `message_thread` with `kind` = channel (3 to `max_members` members; the same messages, attachments, links, edit/delete, read state and search as a direct thread). New: `POST /messages/channels` (`startMessageChannel`: me plus at least 2 other active users; every member is notified), `POST`/`DELETE /messages/threads/{thread_id}/members[/{user_id}]` (`addChannelMember`/`removeChannelMember`: the creator or a holder of `channels.admin`; with `member_add` = any_member every member may add; a removed or left member loses access at once and the creator cannot be removed), `POST /messages/threads/{thread_id}/leave` (`leaveChannel`), `PATCH /messages/threads/{thread_id}` (`renameChannel`, while `allow_rename`), `POST /messages/threads/{thread_id}/archive` (`archiveChannel`, while `allow_archive`; an archived channel is read only), `PUT /messages/threads/{thread_id}/prefs` (`setThreadPrefs`: mute a thread for me, `message_thread_prefs`, skipped by reply notifications), `GET /messages/channels/features` (the switches) and `GET`/`PUT /settings/channels-features` (same door shape as messaging: reason, If-Match, step-up, audited `channels_features_update`; the PUT merges the sent keys). `MessageThread` gains `kind`, `archived` and `muted`; `MessageThreadSummary` gains `kind`, `archived` and `member_count`; the thread list shows channels once each with the creator as `other`. Membership changes are audited. One new permission key, seeded to System Admin only: `channels.admin` (owner decision 2026-12-02); no role and no other grant.
     - 0.15.2100 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 2100, mirror `db/sql/2100_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/actions/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/actions/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
-    - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
+    - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import was not covered until 0.15.999696 moved the check to the database door (every write path).
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
     - 0.15.997 (2026-11-29): the Site Hub (migration 0997, mirror `db/sql/997_site_hub_defaults.sql`). Additive. `ui.features` gains the section `site_hub` `{pinned: 0 to 6 (default 2), scopes: [Site Master menu keys, at most 20], default_scopes: [keys, at most 20], hidden_cols: [Master column numbers, at most 400], names: [{key, en, ar}]}` (Settings > Screens > Interface); `names` holds the display names of the Hub (`hub`, never deletable) and its sub-menus (Dismantle seventh and last) in the {key, en, ar} owner format of siteMasterMenus; an admin may rename any row, delete a sub-menu row and add a custom row with a new key (at most 20 rows), en/ar 1 to 60 characters and unique in each language. The Hub reads the existing `GET /site-master/master/rows`; no new path and no permission change.
@@ -1140,11 +1141,92 @@ paths:
       tags: [contractors]
       operationId: listPortalRelated
       summary: Related PO/WO, delivery, invoice and contract records of my assigned, actually-started scope (EntityRelated only, with 3-way match flags)
-      description: Rows come from EntityRelated's company anchor, filtered to the caller's visible scope (live assignment + work actually started); a same-company user with no such assignment gets an empty list. IPC/RFI/submittal have no register yet; their switches are off and IPC is a separate later carrier.
+      description: Rows come from EntityRelated's company anchor, filtered to the caller's visible scope (live assignment + work actually started); a same-company user with no such assignment gets an empty list. The answer also carries ipc/rfi/submittal sections (0.15.999696) - IPC from the Invoices register (invoice_kind IPC) and RFI/submittal from their registers in the existing register engine, each behind its switch (off by default) with company isolation and the same visible scope.
       responses:
         '200': { description: Related records., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/ipc:
+    get:
+      tags: [contractors]
+      operationId: listPortalIpc
+      summary: My company's IPC records from the Invoices register (invoice_kind IPC), visible scope only
+      description: 0.15.999696. Behind contractors_portal ipc_enabled (off by default); company isolation (external_party_id) plus live assignment with work actually started.
+      responses:
+        '200': { description: IPC records., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /portal/rfi:
+    get:
+      tags: [contractors]
+      operationId: listPortalRfi
+      summary: My company's RFI records from the RFI register, visible scope only
+      description: 0.15.999696. Behind contractors_portal rfi_enabled (off by default).
+      responses:
+        '200': { description: RFI records., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [contractors]
+      operationId: submitPortalRfi
+      summary: Submit an RFI into the existing register engine for my company
+      description: 0.15.999696. Behind rfi_enabled; requires a live assignment with work actually started; linked order/task must be in the visible scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, question]
+              properties:
+                title: { type: string, maxLength: 300 }
+                question: { type: string, maxLength: 4000 }
+                discipline: { type: string, maxLength: 120 }
+                procurement_record_id: { type: string, format: uuid }
+                task_id: { type: string, format: uuid }
+                site_id: { type: string, format: uuid }
+                due_date: { type: string, format: date }
+      responses:
+        '201': { description: RFI created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /portal/submittals:
+    get:
+      tags: [contractors]
+      operationId: listPortalSubmittals
+      summary: My company's submittal records from the Submittals register, visible scope only
+      description: 0.15.999696. Behind contractors_portal submittal_enabled (off by default).
+      responses:
+        '200': { description: Submittal records., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [contractors]
+      operationId: submitPortalSubmittal
+      summary: Submit a submittal into the existing register engine for my company
+      description: 0.15.999696. Behind submittal_enabled; requires a live assignment with work actually started; linked order/task must be in the visible scope.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, description]
+              properties:
+                title: { type: string, maxLength: 300 }
+                description: { type: string, maxLength: 4000 }
+                spec_ref: { type: string, maxLength: 200 }
+                revision: { type: string, maxLength: 40 }
+                procurement_record_id: { type: string, format: uuid }
+                task_id: { type: string, format: uuid }
+                site_id: { type: string, format: uuid }
+                due_date: { type: string, format: date }
+      responses:
+        '201': { description: Submittal created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /portal/tasks/{id}/documents:
     get:
       tags: [contractors]

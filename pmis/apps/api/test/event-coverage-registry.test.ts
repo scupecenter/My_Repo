@@ -60,7 +60,9 @@ describe('event coverage registry (99965)', () => {
       emitter_ref: u.emitterRef, table_name: u.tableName, sort_order: u.sortOrder,
     })));
     expect(EVENT_COVERAGE_SOURCES).toEqual(
-      ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar', 'settings', 'daily_plan']);
+      ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar', 'settings', 'daily_plan',
+        // Item 259 (999696): the core units the first registry missed.
+        'sites', 'warehouse', 'snags', 'contractors_portal', 'wbs', 'field_forms', 'assignments']);
 
     const triggers = (await db.query(
       `SELECT c.relname AS table_name FROM pg_trigger tr JOIN pg_class c ON c.oid = tr.tgrelid
@@ -73,7 +75,7 @@ describe('event coverage registry (99965)', () => {
     expect(list.status).toBe(200);
     expect(list.body.catalogue.engine_sources).toEqual(EVENT_COVERAGE_SOURCES);
     expect(list.body.event_coverage.intake).toBe('automation_emit_event');
-    expect(list.body.event_coverage.units).toHaveLength(12);
+    expect(list.body.event_coverage.units).toHaveLength(19);
     expect(list.body.event_coverage.units.every((u: { emitter_present: boolean }) => u.emitter_present)).toBe(true);
   });
 

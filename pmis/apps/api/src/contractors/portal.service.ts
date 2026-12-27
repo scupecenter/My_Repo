@@ -17,7 +17,8 @@ import { Prisma } from '../generated/prisma/client';
 import { EntityRelatedService } from '../relations/entity-related.service';
 import {
   classifyRelated, dateProposalErrors, normalizePortalSettings, portalFeatureOn,
-  relatedInScope, relatedKindVisible, type PortalSettings, type PortalVisibleScope,
+  portalRegisterErrors, relatedInScope, relatedKindVisible,
+  type PortalRegisterKind, type PortalSettings, type PortalVisibleScope,
 } from './portal.rules';
 
 type Json = Record<string, unknown>;
@@ -74,8 +75,10 @@ export interface PortalMe {
  * procurement records come from EntityRelated only, with the live 3-way match
  * of FinanceControls; signed links are re-checked at redemption, so a
  * suspension kills them; an offline flush is refused after suspension or a
- * PO/WO end. IPC/RFI/submittal have no register yet: switches off, IPC split
- * to a later carrier.
+ * PO/WO end. IPC is read from the Invoices register (invoice_kind IPC,
+ * 999997) and RFI/submittal are registers of the existing register engine
+ * (12733), each behind its own switch (off by default) and the same
+ * company + visible-scope isolation.
  */
 @Injectable()
 export class PortalService {
@@ -162,14 +165,19 @@ export class PortalService {
    * gets an empty list, never the company's records.
    */
   async relatedRecords(): Promise<Json> {
-    const s = await this.requireFeature('related_enabled', 'Portal related records');
+    const s = await this.settings();
+    if (!portalFeatureOn(s, 'related_enabled') && !portalFeatureOn(s, 'ipc_enabled')
+      && !portalFeatureOn(s, 'rfi_enabled') && !portalFeatureOn(s, 'submittal_enabled')) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Portal related records is switched off (Settings > Contractors > Portal).' });
+    }
     const me = await this.me();
     if (!me || me.member_status !== 'active' || me.company_suspended || !me.party_active) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Your portal access is suspended.' });
     }
     const scope = await this.door<PortalVisibleScope>(
       Prisma.sql`SELECT portal_visible_scope() AS r`, { task_ids: [], order_ids: [] });
-    const rows = await this.related.relatedForParty(me.party_id);
+    const rows = portalFeatureOn(s, 'related_enabled')
+      ? await this.related.relatedForParty(me.party_id) : [];
     const items = rows
       .map((r) => ({ ...r, kind: classifyRelated(r.group, r.register_key, r.record_type) }))
       .filter((r) => relatedKindVisible(r.kind, s) && relatedInScope(r, scope))
@@ -181,11 +189,56 @@ export class PortalService {
     const poIds = items.filter((r) => r.kind === 'po_wo').map((r) => r.id);
     const match = await this.finance.portalMatch(poIds);
     const flags = new Map((match?.rows ?? []).map((r) => [r.order_id, r.flags]));
+    const [ipc, rfi, submittal] = await Promise.all([
+      this.portalRegisterItems('ipc', s),
+      this.portalRegisterItems('rfi', s),
+      this.portalRegisterItems('submittal', s),
+    ]);
     return {
       items: items.map((r) => (r.kind === 'po_wo' ? { ...r, match_flags: flags.get(r.id) ?? [] } : r)),
       match: match ? { orders_checked: match.orders_checked, flagged: match.flagged, truncated: match.truncated } : null,
-      ipc: { available: false, note: 'IPC has no register yet; it is a separate later carrier and does not block the portal.' },
+      ipc, rfi, submittal,
     };
+  }
+
+  /**
+   * IPC/RFI/submittal rows of my company (12733): the DB door
+   * portal_register_items applies the feature switch, the company isolation
+   * (external_party_id = my party) and the visible scope (live assignment +
+   * work actually started); off means available:false and no rows.
+   */
+  private async portalRegisterItems(
+    kind: 'ipc' | PortalRegisterKind, s: PortalSettings,
+  ): Promise<{ available: boolean; items: Json[] }> {
+    const key = kind === 'ipc' ? 'ipc_enabled' : kind === 'rfi' ? 'rfi_enabled' : 'submittal_enabled';
+    if (!portalFeatureOn(s, key)) return { available: false, items: [] };
+    const items = await this.door<Json[]>(
+      Prisma.sql`SELECT portal_register_items(${kind}::text) AS r`, []);
+    return { available: true, items };
+  }
+
+  async registerItems(kind: 'ipc' | PortalRegisterKind): Promise<{ available: boolean; items: Json[] }> {
+    const key = kind === 'ipc' ? 'ipc_enabled' : kind === 'rfi' ? 'rfi_enabled' : 'submittal_enabled';
+    const label = kind === 'ipc' ? 'Portal IPC' : kind === 'rfi' ? 'Portal RFI' : 'Portal submittals';
+    const s = await this.requireFeature(key, label);
+    return this.portalRegisterItems(kind, s);
+  }
+
+  /** Submit an RFI/submittal into the existing register engine (12733). */
+  async submitRegister(kind: PortalRegisterKind, raw: unknown): Promise<Json> {
+    await this.requireFeature(kind === 'rfi' ? 'rfi_enabled' : 'submittal_enabled',
+      kind === 'rfi' ? 'Portal RFI' : 'Portal submittals');
+    const body = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const errs = portalRegisterErrors(kind, body);
+    if (errs.length) throw problems.validation(errs);
+    const clean: Record<string, unknown> = {};
+    for (const k of ['title', 'question', 'discipline', 'description', 'spec_ref', 'revision',
+      'procurement_record_id', 'task_id', 'site_id', 'due_date'] as const) {
+      const v = body[k];
+      if (typeof v === 'string' && v.trim() !== '') clean[k] = v.trim();
+    }
+    return this.door<Json>(
+      Prisma.sql`SELECT portal_register_submit(${kind}::text, ${JSON.stringify(clean)}::jsonb) AS r`, {});
   }
 
   async taskDocuments(taskId: string): Promise<{ items: Json[] }> {

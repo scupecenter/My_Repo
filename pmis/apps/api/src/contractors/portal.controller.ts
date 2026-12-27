@@ -56,6 +56,33 @@ export class PortalController {
     return this.svc.relatedRecords();
   }
 
+  @Get('portal/ipc')
+  ipc() {
+    return this.svc.registerItems('ipc');
+  }
+
+  @Get('portal/rfi')
+  rfi() {
+    return this.svc.registerItems('rfi');
+  }
+
+  @Post('portal/rfi')
+  @HttpCode(201)
+  submitRfi(@Body() body: unknown) {
+    return this.svc.submitRegister('rfi', body);
+  }
+
+  @Get('portal/submittals')
+  submittals() {
+    return this.svc.registerItems('submittal');
+  }
+
+  @Post('portal/submittals')
+  @HttpCode(201)
+  submitSubmittal(@Body() body: unknown) {
+    return this.svc.submitRegister('submittal', body);
+  }
+
   @Get('portal/tasks/:id/documents')
   documents(@Param('id') id: string) {
     return this.svc.taskDocuments(id);

@@ -10,6 +10,7 @@ import {
   paymentMilestoneShapeErrors, summarizePaymentMilestones,
 } from './payment-milestone.rules';
 import type { PaymentMilestoneRow } from './payment-milestone.rules';
+import { normalizeBaseCurrency, splitByCurrency } from './finance-currency';
 
 interface MatchRow {
   order_id: string; po_wo_no: string | null; ordered_qty: number; received_qty: number | null; ordered_value: number; received_value: number | null; invoiced: number | null;
@@ -36,13 +37,22 @@ export interface FinanceControls {
 export class FinanceControlsService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
+  /** Item 257: totals are labelled and summed in the PMO finance base
+   * currency (pmo.finance.base_currency); other-currency amounts are
+   * reported apart, never mixed into a base total. */
+  async baseCurrency(): Promise<string> {
+    const rows = await this.db.tx.$queryRaw<{ c: string | null }[]>(
+      Prisma.sql`SELECT public.pmo07_finance_settings_json() ->> 'base_currency' AS c`);
+    return normalizeBaseCurrency(rows[0]?.c);
+  }
+
   async controls(): Promise<FinanceControls> {
     const s = (await this.db.tx.$queryRaw<{ s: { match_tolerance_pct?: number; settle_warn_days?: number } | null }[]>(
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'finance_hub' AS s`))[0]?.s ?? null;
     const tol = typeof s?.match_tolerance_pct === 'number' && s.match_tolerance_pct >= 0 ? s.match_tolerance_pct : 5;
     const grace = typeof s?.settle_warn_days === 'number' && s.settle_warn_days >= 1 ? s.settle_warn_days : 30;
     const [match, duplicates, custody] = await Promise.all([this.match(tol, null), this.duplicates(), this.custody(grace)]);
-    return { tolerance_pct: tol, grace_days: grace, currency: 'LYD', match, duplicates, custody };
+    return { tolerance_pct: tol, grace_days: grace, currency: await this.baseCurrency(), match, duplicates, custody };
   }
 
   /**
@@ -105,10 +115,14 @@ export class FinanceControlsService {
       WHERE r.register_key = 'warehouse' AND ${wv} AND r.is_current AND r.state <> 'voided' AND r.record_type IN ('pl', 'open')
         AND nullif(r.data ->> 'procurement_order_id', '') IS NOT NULL AND ${one("r.data ->> 'procurement_order_id'")}
       GROUP BY 1, 2`);
+    // Item 257: only base-currency invoices enter the invoiced total; an
+    // invoice naming another currency is never mixed into it.
+    const baseCurrency = await this.baseCurrency();
     const invs = await this.db.tx.$queryRaw<{ po: string; amount: string }[]>(Prisma.sql`
       SELECT r.data ->> 'procurement_record_id' AS po, sum(coalesce(nullif(r.data ->> 'amount', '')::numeric, 0)) AS amount
       FROM public.register_records r
       WHERE r.register_key = 'invoices' AND ${iv} AND nullif(r.data ->> 'procurement_record_id', '') IS NOT NULL AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled' AND ${one("r.data ->> 'procurement_record_id'")}
+        AND coalesce(nullif(upper(btrim(r.data ->> 'currency')), ''), ${baseCurrency}::text) = ${baseCurrency}::text
         AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)
       GROUP BY 1`);
     const k = 1 + tol / 100;
@@ -256,14 +270,16 @@ export class FinanceControlsService {
    * The milestone weight counts computationally (earned_weight_pct) only while
    * finance_hub.payment_milestone_weight_computational is ON; OFF it stays display only.
    */
-  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; rows: PaymentMilestoneRow[] | null }> {
+  async paymentMilestones(): Promise<{ enabled: boolean; weight_computational: boolean; currency: string; other_currency_totals: Record<string, number>; rows: PaymentMilestoneRow[] | null }> {
     const cfg = await this.paymentMilestoneCfg();
     const iv = await regionVisibility(this.access, 'invoices', 'r');
-    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD', rows: null };
-    const rows = await this.db.tx.$queryRaw<{ milestone_code: string; pct: string; amount: string; approved: boolean; is_ipc: boolean; weight_value: string | null }[]>(Prisma.sql`
+    const baseCurrency = await this.baseCurrency();
+    if (iv === null) return { enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: baseCurrency, other_currency_totals: {}, rows: null };
+    const rows = await this.db.tx.$queryRaw<{ milestone_code: string; pct: string; amount: string; currency: string | null; approved: boolean; is_ipc: boolean; weight_value: string | null }[]>(Prisma.sql`
       SELECT r.data ->> 'milestone_code' AS milestone_code,
              (r.data ->> 'payment_milestone_pct')::numeric::text AS pct,
              coalesce(nullif(r.data ->> 'amount', '')::numeric, 0)::text AS amount,
+             nullif(upper(btrim(r.data ->> 'currency')), '') AS currency,
              coalesce(r.data ->> 'invoice_state', '') IN ('Approved', 'Paid') AS approved,
              coalesce(r.data ->> 'invoice_kind', '') = 'IPC' AS is_ipc,
              (SELECT s.weight_value::text FROM public.stage_definitions s
@@ -276,9 +292,15 @@ export class FinanceControlsService {
          AND r.data ->> 'payment_milestone_pct' ~ '^[0-9]+([.][0-9]+)?$'
          AND coalesce(r.data ->> 'invoice_state', '') <> 'Cancelled'
          AND NOT EXISTS (SELECT 1 FROM public.register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`);
+    // Item 257: a tranche naming another currency never enters the
+    // base-currency milestone amounts; its amount is totalled apart.
+    const inBase = rows.filter((r) => (r.currency ?? baseCurrency) === baseCurrency);
+    const split = splitByCurrency(
+      rows.map((r) => ({ amount: Number(r.amount), currency: r.currency })), baseCurrency);
     return {
-      enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: 'LYD',
-      rows: summarizePaymentMilestones(rows.map((r) => ({
+      enabled: cfg.enabled, weight_computational: cfg.weightComputational, currency: baseCurrency,
+      other_currency_totals: split.other_totals,
+      rows: summarizePaymentMilestones(inBase.map((r) => ({
         milestone_code: r.milestone_code, pct: Number(r.pct), amount: Number(r.amount),
         approved: r.approved, is_ipc: r.is_ipc,
         weight_value: r.weight_value == null ? null : Number(r.weight_value),

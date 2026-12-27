@@ -17,8 +17,9 @@ export interface PortalSettings {
   signed_links_enabled: boolean;
   notify_enabled: boolean;
   require_gps_for_photos: boolean;
-  /** IPC/RFI/submittal have no register yet (verified live 2026-12-24); the
-   * switches exist, default off, and IPC is a separate later carrier. */
+  /** IPC lives in the Invoices register (invoice_kind IPC, 999997) and
+   * RFI/submittal are registers of the existing register engine (12733);
+   * the switches stay default off until activation. */
   ipc_enabled: boolean;
   rfi_enabled: boolean;
   submittal_enabled: boolean;
@@ -102,15 +103,18 @@ export function dateProposalErrors(body: Record<string, unknown>): { path: strin
 
 /**
  * How a related record of the company is named in the workspace. The rows
- * themselves come from EntityRelated only; this only labels them. IPC/RFI/
- * submittal labels exist for when their registers land, gated by their
- * switches in the service (off today, so such rows are withheld, not shown).
+ * themselves come from EntityRelated only; this only labels them. IPC is an
+ * Invoices-register record (invoice_kind IPC) and RFI/submittal are registers
+ * of the existing register engine (12733), each gated by its switch in the
+ * service (off by default, so such rows are withheld, not shown).
  */
 export type RelatedKind = 'po_wo' | 'delivery' | 'invoice' | 'ipc' | 'rfi' | 'submittal' | 'contract' | 'task' | 'snag' | 'register';
 
-export function classifyRelated(group: string, registerKey: string | null, recordType?: string | null): RelatedKind {
+export function classifyRelated(group: string, registerKey: string | null, recordType?: string | null, invoiceKind?: string | null): RelatedKind {
   const rt = (recordType ?? '').toLowerCase();
-  if (rt === 'ipc' || rt === 'interim_payment_certificate') return 'ipc';
+  if (rt === 'ipc' || rt === 'interim_payment_certificate' || (invoiceKind ?? '').toUpperCase() === 'IPC') return 'ipc';
+  if (registerKey === 'rfi') return 'rfi';
+  if (registerKey === 'submittal') return 'submittal';
   if (rt === 'rfi') return 'rfi';
   if (rt === 'submittal') return 'submittal';
   if (group === 'task') return 'task';
@@ -197,4 +201,52 @@ export function relatedInScope(row: RelatedScopeRow, scope: PortalVisibleScope):
   if (row.task_id != null && tasks.has(row.task_id)) return true;
   if (row.order_ref != null && orders.has(row.order_ref)) return true;
   return false;
+}
+
+/** The two portal registers of the existing register engine (12733). */
+export type PortalRegisterKind = 'rfi' | 'submittal';
+
+/**
+ * Shape rules of a portal RFI/submittal submission; empty = valid. The DB
+ * door portal_register_submit re-checks membership, the feature switch and
+ * the visible scope, and writes the record into the existing register
+ * engine (register_records) with the caller's company as external party.
+ */
+export function portalRegisterErrors(
+  kind: PortalRegisterKind,
+  body: Record<string, unknown>,
+): { path: string; code: string; message: string }[] {
+  const errs: { path: string; code: string; message: string }[] = [];
+  const text = (k: string, max: number, required: boolean) => {
+    const v = body[k];
+    if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) {
+      if (required) errs.push({ path: `/${k}`, code: 'required', message: `${k} is required.` });
+      return;
+    }
+    if (typeof v !== 'string' || v.trim().length > max) {
+      errs.push({ path: `/${k}`, code: 'invalid', message: `${k} must be text of at most ${max} characters.` });
+    }
+  };
+  text('title', 300, true);
+  if (kind === 'rfi') {
+    text('question', 4000, true);
+    text('discipline', 120, false);
+  } else {
+    text('description', 4000, true);
+    text('spec_ref', 200, false);
+    text('revision', 40, false);
+  }
+  for (const k of ['procurement_record_id', 'task_id', 'site_id'] as const) {
+    const v = body[k];
+    if (v !== undefined && v !== null && v !== ''
+      && (typeof v !== 'string' || !/^[0-9a-fA-F-]{36}$/.test(v))) {
+      errs.push({ path: `/${k}`, code: 'invalid', message: `${k} must be a uuid.` });
+    }
+  }
+  const due = body.due_date;
+  if (due !== undefined && due !== null && due !== ''
+    && (typeof due !== 'string' || !DATE_RE.test(due) || Number.isNaN(Date.parse(due)))) {
+    errs.push({ path: '/due_date', code: 'invalid_date', message: 'due_date must be a date (YYYY-MM-DD).' });
+  }
+  return errs;
 }
