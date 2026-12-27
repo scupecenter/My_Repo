@@ -1,5 +1,4 @@
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
-import http from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
 
@@ -7,11 +6,11 @@ import { isIP } from "node:net";
  * Outbound connections to an address the system does not control (a webhook, a chat webhook, a push service) are checked twice: the host is
  * checked before the call, and the connection itself resolves the name, applies the same address rule to every answer and
  * connects to an address it has just checked. The second step closes the gap between the check and the connection (DNS
- * rebinding), which a check before `fetch` cannot. A literal address never reaches the lookup (Node connects to it
- * directly), so a literal host is checked against the rule before connecting, in `postGuarded` and in the agent alike.
+ * rebinding), which a check before connecting cannot. A literal address never reaches the lookup (Node connects to it
+ * directly), so a literal host is checked against the rule before connecting, in the agent.
  * A redirect is never followed.
  */
-export type AddressRule = (address: string) => boolean;
+type AddressRule = (address: string) => boolean;
 
 type LookupCb = (err: Error | null, address?: string | LookupAddress[], family?: number) => void;
 
@@ -24,7 +23,7 @@ function literalRefused(host: string, allowed: AddressRule): boolean {
 }
 
 /** A `lookup` for http(s).request or an https.Agent: refuses the connection when any answer fails the rule. */
-export function guardedLookup(allowed: AddressRule) {
+function guardedLookup(allowed: AddressRule) {
   return (hostname: string, options: { all?: boolean; family?: number } | undefined, cb: LookupCb): void => {
     const family = isIP(bareHost(hostname));
     if (family !== 0) {
@@ -63,24 +62,4 @@ export function guardedHttpsAgent(allowed: AddressRule): https.Agent {
     return createConnection(options as never, cb as never);
   }) as never;
   return agent;
-}
-
-/** One POST with the guarded lookup; resolves with the status code and drains the answer. Rejects on a connection error or timeout. Never follows a redirect. */
-export function postGuarded(url: string, headers: Record<string, string>, body: string, timeoutMs: number, allowed: AddressRule): Promise<{ status: number }> {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return reject(new Error("address not allowed"));
-    if (literalRefused(u.hostname, allowed)) return reject(new Error("address not allowed"));
-    const rq = (u.protocol === "https:" ? https : http).request(u, {
-      method: "POST", agent: false, lookup: guardedLookup(allowed) as never, timeout: timeoutMs,
-      headers: { ...headers, "content-length": String(Buffer.byteLength(body)) },
-    }, (res) => {
-      res.resume();
-      res.on("end", () => resolve({ status: res.statusCode ?? 0 }));
-      res.on("error", reject);
-    });
-    rq.on("timeout", () => rq.destroy(Object.assign(new Error("timeout"), { name: "TimeoutError" })));
-    rq.on("error", reject);
-    rq.end(body);
-  });
 }

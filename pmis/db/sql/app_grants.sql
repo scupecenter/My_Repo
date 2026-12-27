@@ -3,7 +3,7 @@
 -- Every narrowing names BOTH sham_app and pmis_app (P-M1): rights granted to the NOLOGIN alias pmis_app flow to
 -- sham_app through the 8853 membership, so a REVOKE of sham_app alone would leave an inherited grant in place.
 -- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
--- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
+-- before the grants, on every deployment (deployment, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
 -- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
 DO $$ BEGIN
   IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
@@ -335,7 +335,7 @@ REVOKE ALL ON jira_issues FROM sham_app, pmis_app;  -- 7230: the mirrored Jira i
 REVOKE EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) FROM PUBLIC;  -- 9506: explicit, not left on the PostgreSQL default; the door rule in the bodies is the gate
 GRANT EXECUTE ON FUNCTION issues_weekly_trend(integer[], integer), wh_stock_summary(date, date, integer[]), job_enabled(text), qc_geofence_calc(uuid, numeric, numeric) TO sham_app;  -- 9506: sham_app only (pmis_app rights flow to it through the 8853 membership)
 
--- 9998: the context signing key is the migration/installer session's alone. Re-tightened on every deployment so a
+-- 9998: the context signing key is the migration session's alone. Re-tightened on every deployment so a
 -- later blanket grant cannot hand app_ctx_key_install / app_ctx_key_purge back to the application role.
 DO $$ BEGIN
   IF to_regprocedure('public.app_ctx_key_install(text,interval)') IS NOT NULL THEN

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
@@ -29,30 +29,18 @@ export function signPayload(secret: string, timestamp: string, body: string): st
   return createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
 }
 
-export const OUTBOUND_REPLAY_WINDOW_SECONDS = 300;
 /** HMAC-SHA256 over `<timestamp>.<nonce>.<delivery>.<body>`, hex (ARCH46-27). */
-export function signDelivery(secret: string, timestamp: string, nonce: string, deliveryId: string, body: string): string {
+function signDelivery(secret: string, timestamp: string, nonce: string, deliveryId: string, body: string): string {
   return createHmac("sha256", secret).update(`${timestamp}.${nonce}.${deliveryId}.${body}`).digest("hex");
 }
-/** Signed headers of one attempt: fresh timestamp+nonce, stable delivery id (receiver dedup key). */
-export function webhookDeliveryHeaders(secret: string, deliveryId: string, body: string, nowMs: number = Date.now(), nonce: string = randomBytes(16).toString("hex")): Record<string, string> {
+/** Signed headers of one attempt: fresh timestamp+nonce, stable delivery id (receiver dedup key).
+ *  The receiver refuses a timestamp more than 300 seconds from its clock, recomputes the
+ *  signature over the raw body in constant time, and dedups on the delivery id. */
+function webhookDeliveryHeaders(secret: string, deliveryId: string, body: string, nowMs: number = Date.now(), nonce: string = randomBytes(16).toString("hex")): Record<string, string> {
   const ts = String(Math.floor(nowMs / 1000));
-  return { "x-sham-timestamp": ts, "x-sham-nonce": nonce, "x-sham-delivery": deliveryId,
-    "x-sham-signature": `sha256=${signDelivery(secret, ts, nonce, deliveryId, body)}` };
-}
-/** Receiver-side verification: window, well-formed nonce/delivery, constant-time signature. Never throws. */
-export function verifyDelivery(secret: string, headers: Record<string, string | undefined>, body: string, nowMs: number = Date.now(), windowSeconds: number = OUTBOUND_REPLAY_WINDOW_SECONDS): boolean {
-  const ts = headers["x-sham-timestamp"]; const nonce = headers["x-sham-nonce"];
-  const deliveryId = headers["x-sham-delivery"]; const sig = headers["x-sham-signature"];
-  if (!ts || !/^[0-9]{9,12}$/.test(ts)) return false;
-  if (!nonce || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return false;
-  if (!deliveryId || deliveryId.length > 128) return false;
-  const w = Number.isFinite(windowSeconds) && windowSeconds >= 60 && windowSeconds <= 900 ? windowSeconds : OUTBOUND_REPLAY_WINDOW_SECONDS;
-  if (Math.abs(nowMs / 1000 - Number(ts)) > w) return false;
-  if (!sig || !sig.startsWith("sha256=")) return false;
-  const got = Buffer.from(sig.slice(7), "utf8");
-  const want = Buffer.from(signDelivery(secret, ts, nonce, deliveryId, body), "utf8");
-  return got.length === want.length && timingSafeEqual(got, want);
+  return { "x-webhook-timestamp": ts, "x-webhook-nonce": nonce, "x-webhook-delivery": deliveryId,
+    "x-webhook-signature-version": "2",
+    "x-webhook-signature": `sha256=${signDelivery(secret, ts, nonce, deliveryId, body)}` };
 }
 
 interface OverviewJson {

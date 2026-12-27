@@ -138,8 +138,8 @@ export class EsignController {
   @Post('callback')
   @HttpCode(200)
   callback(@Req() req: RawRequest, @Headers('x-signature') signature: string | undefined,
-    @Headers('x-sham-timestamp') timestamp: string | undefined,
-    @Headers('x-sham-nonce') nonce: string | undefined) {
+    @Headers('x-webhook-timestamp') timestamp: string | undefined,
+    @Headers('x-webhook-nonce') nonce: string | undefined) {
     return this.svc.esignCallback(req.rawBody, signature, (req.body ?? {}) as Record<string, unknown>, req.ip ?? null, { timestamp, nonce });
   }
 }
@@ -155,8 +155,8 @@ export class SyncWebhookController {
   webhook(@Req() req: RawRequest, @Param('kind') kind: string,
     @Headers('x-signature') signature: string | undefined,
     @Headers('x-delivery-id') delivery: string | undefined,
-    @Headers('x-sham-timestamp') timestamp: string | undefined,
-    @Headers('x-sham-nonce') nonce: string | undefined) {
+    @Headers('x-webhook-timestamp') timestamp: string | undefined,
+    @Headers('x-webhook-nonce') nonce: string | undefined) {
     return this.svc.syncWebhook(kind, req.rawBody, signature, delivery,
       (req.body ?? {}) as Record<string, unknown>, req.ip ?? null, { timestamp, nonce });
   }

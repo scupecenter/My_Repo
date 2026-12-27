@@ -36,14 +36,14 @@ const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Fresh-signature headers of an inbound provider webhook (ARCH46-27). */
-export interface FreshWebhookHeaders { timestamp?: string; nonce?: string }
+interface FreshWebhookHeaders { timestamp?: string; nonce?: string }
 /**
  * Verify one inbound provider webhook signature with replay expiry. With fresh headers (or when
  * required) the signature covers `<timestamp>.<nonce>.<raw body>`, the timestamp sits inside the
  * window and the nonce is well-formed; without them the legacy body-only signature is checked.
  * Constant-time, never throws.
  */
-export function verifyProviderWebhook(secret: string, rawBody: Buffer | undefined, signature: string | undefined,
+function verifyProviderWebhook(secret: string, rawBody: Buffer | undefined, signature: string | undefined,
   fresh: FreshWebhookHeaders, requireFresh: boolean, windowSeconds: number, nowMs: number = Date.now()): boolean {
   const given = (signature ?? '').trim().toLowerCase().replace(/^sha256=/, '');
   if (!/^[0-9a-f]{64}$/.test(given)) return false;
@@ -772,7 +772,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * Release publish transport (9991): pinned https only — the target was
    * resolved once and every address validated public, redirects are never
    * followed, so the sealed secret cannot be steered to a private/internal
-   * host by a second DNS answer (SSRF/DNS rebinding). Tests stub this seam.
+   * host by a second DNS answer (SSRF/DNS rebinding). Tests replace this seam.
    */
   private releaseTransport: (target: ResolvedWebhookUrl, secret: string, body: string) => Promise<number> =
     (target, secret, body) => requestPinnedHttps(target, {
@@ -2515,7 +2515,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

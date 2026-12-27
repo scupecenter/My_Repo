@@ -70,7 +70,7 @@ function signedPost(path: string, payload: Record<string, unknown>, secret: stri
     } else {
       const ts = fresh.timestamp ?? String(Math.floor(Date.now() / 1000));
       const nonce = fresh.nonce ?? randomBytes(16).toString('hex');
-      req.set('X-Sham-Timestamp', ts).set('X-Sham-Nonce', nonce)
+      req.set('X-Webhook-Timestamp', ts).set('X-Webhook-Nonce', nonce)
         .set('X-Signature', createHmac('sha256', secret).update(`${ts}.${nonce}.`).update(raw).digest('hex'));
     }
   }

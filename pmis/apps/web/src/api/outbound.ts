@@ -156,7 +156,7 @@ export function useAddCustomChannel() {
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
 
-export interface OutboundTestConnectionResult {
+interface OutboundTestConnectionResult {
   ok: boolean; detail: string; fingerprint: string | null;
   activation_proof: { v: 1; exp: number; mac: string } | null;
   activation_proof_expires_at?: string;
@@ -187,20 +187,34 @@ export function useDeleteCustomChannel() {
 }
 
 /** Central catalogue tab 2 (packages 6/9): entries, report rows, mobile status. */
+export interface OutboundCataloguePackage {
+  key: string; packageNo: number; labelEn: string; labelAr: string;
+  catalogId: string; tab: 2; tabKey: "messaging_notifications";
+  tabLabelEn: string; tabLabelAr: string; direction: "inbound_outbound";
+  fieldMap: { source: string; target: string; required?: boolean; fk_entity?: string }[];
+  conflictPolicy: "manual" | "external_wins" | "local_wins" | "newest_wins";
+  defaultEnabled: false; secretFields: string[]; nativeFeatures: string[];
+  pagination: "none";
+}
 export interface OutboundCatalogue {
   tab: 2; tab_key: "messaging_notifications"; tab_label_en: string; tab_label_ar: string;
-  packages: { key: string; catalogId: string; tab: 2; labelEn: string; labelAr: string; defaultEnabled: false }[];
+  packages: OutboundCataloguePackage[];
   report_rows: Record<string, unknown>[];
-  mobile_status: { key: string; label: string; enabled: boolean }[];
-  mobile_status_ar: { key: string; label: string; enabled: boolean }[];
+  mobile_status: { key: string; catalog_id: string; tab: 2; label: string; enabled: boolean }[];
+  mobile_status_ar: { key: string; catalog_id: string; tab: 2; label: string; enabled: boolean }[];
 }
 export const useOutboundCatalogue = () =>
   useQuery({ queryKey: ["outboundCatalogue"], queryFn: () => api.get<OutboundCatalogue>(`${BASE}/catalogue`) });
 export interface OutboundInboundInput {
   reason: string; destination_id: string; external_id: string;
   row: Record<string, unknown>;
-  field_map: { source: string; target: string; required?: boolean; fk_entity?: string }[];
+  field_map: { source: string; target: string; required?: boolean;
+    transform?: "trim" | "lower" | "upper" | "number" | "boolean" | "iso_date";
+    fk_entity?: string; default_value?: unknown }[];
   conflict_policy?: "manual" | "external_wins" | "local_wins" | "newest_wins";
+  local?: Record<string, unknown> | null;
+  provider_updated_at?: string | null;
+  local_updated_at?: string | null;
   fk_links?: Record<string, Record<string, string>>;
 }
 export function useOutboundInboundApply() {
