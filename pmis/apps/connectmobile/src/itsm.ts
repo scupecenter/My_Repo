@@ -63,7 +63,7 @@ export interface ItsmRequest {
   body?: Record<string, unknown>;
 }
 
-export type ItsmRefusal = 'itsm_off' | 'direction_inbound' | 'direction_outbound'
+type ItsmRefusal = 'itsm_off' | 'direction_inbound' | 'direction_outbound'
   | 'reason_required' | 'external_id_required' | 'title_required';
 
 const directionOf = (state: ItsmConnectionState | null): string =>
