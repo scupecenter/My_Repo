@@ -27,7 +27,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 import {
   executeJiraPush, jiraBackfillDone, jiraBackfillPending, JIRA_BACKFILL_KEY, jiraProjects,
-  jiraPullFields, jiraSearchPage, parseJiraIssue, type JiraCall, type JiraPushResult,
+  enrichJiraIssue, jiraPullFields, jiraSearchPage, parseJiraIssue, type JiraCall, type JiraPushResult,
   type JiraSearchCursor,
 } from './jira-rest';
 
@@ -3735,6 +3735,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { ok: true, ignored: true, event_type: parsed.event_type };
     }
     const policy = (s.config.conflict_policy as string) ?? 'manual';
+    // Webhook payloads embed first-page comments/worklogs too: complete them
+    // through the same enrichment before the inbound door applies anything.
+    let fullParsed = parsed;
+    const rawIssue = (body as Json).issue as Json | undefined;
+    if (rawIssue && typeof rawIssue === 'object') {
+      const enriched = parseJiraIssue(
+        await enrichJiraIssue(jiraTransport(s.config, s.secret), rawIssue), s.config);
+      fullParsed = { ...parsed, comments: enriched.comments, worklogs: enriched.worklogs };
+    }
     const payload = {
       system: 'jira', event_type: parsed.event_type,
       external_id: parsed.external_id, external_key: parsed.external_key,
@@ -3742,7 +3751,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       entity_type: parsed.entity_type,
       external_version: parsed.updated,
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
-      payload: { ...parsed, webhook_identifier: identifier ?? null },
+      payload: { ...fullParsed, webhook_identifier: identifier ?? null },
     };
     return this.doorJob(Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(payload)}::jsonb, ${policy}::text) AS r`, 'sync_inbound');
   }
@@ -4155,6 +4164,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             counts.unchanged = (counts.unchanged ?? 0) + 1;
             continue;
           }
+          // Complete comments/worklogs: embedded lists are first-page only.
+          let full = parsed;
+          try {
+            full = parseJiraIssue(await enrichJiraIssue(call, issue), s.config);
+            counts.enriched = (counts.enriched ?? 0) + 1;
+          } catch {
+            counts.pull_error = (counts.pull_error ?? 0) + 1;
+            projectFailed = true;
+            continue;
+          }
           const body = {
             system: 'jira', event_type: 'issue_updated',
             external_id: issueId, external_key: parsed.external_key,
@@ -4165,7 +4184,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             external_version: updated,
             base_version: stored ? (stored.external_version as string | undefined) : undefined,
             dedup_key: `jira-pull:${issueId}:${updated ?? 'unknown'}`,
-            payload: parsed,
+            payload: full,
           };
           try {
             const r = await this.jiraSyncDoor(

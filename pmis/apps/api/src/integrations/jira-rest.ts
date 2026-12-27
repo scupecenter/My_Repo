@@ -638,3 +638,45 @@ export const JIRA_PULL_FIELDS = [
   'issuelinks', 'attachment', 'timetracking',
 ].join(',');
 
+
+/**
+ * Complete inbound enrichment: the search/webhook payload embeds only the
+ * first page of comments and worklogs (fields.comment / fields.worklog
+ * carry total + a truncated list), so everything past that page was lost.
+ * When the embedded total exceeds the embedded list (or no total is given
+ * for a non-empty list), fetch every page through jiraPagedList and
+ * replace the embedded list with the complete one, deduped by id. A failed
+ * page throws: the caller must not apply a partial issue.
+ */
+export async function enrichJiraIssue(call: JiraCall, issue: Json): Promise<Json> {
+  const fields = obj(issue.fields);
+  const ref = encodeURIComponent(str(issue.key) || str(issue.id));
+  if (!ref) return issue;
+  const complete = async (kind: 'comment' | 'worklog', listKey: string): Promise<unknown[] | null> => {
+    const embedded = obj(fields[kind]);
+    const list = arr(embedded[listKey]);
+    const total = typeof embedded.total === 'number' ? embedded.total : null;
+    if (total !== null && total <= list.length) return null;
+    if (total === null && !list.length) return null;
+    const page = await jiraPagedList(call, `/rest/api/3/issue/${ref}/${kind}`, listKey, 100);
+    if (!page.ok) throw new Error(`Jira ${kind} pages answered ${page.status} for ${str(issue.key)}`);
+    const seen = new Set<string>();
+    return page.items.filter((raw) => {
+      const id = str(obj(raw).id);
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  };
+  const comments = await complete('comment', 'comments');
+  const worklogs = await complete('worklog', 'worklogs');
+  if (!comments && !worklogs) return issue;
+  return {
+    ...issue,
+    fields: {
+      ...fields,
+      ...(comments ? { comment: { ...obj(fields.comment), total: comments.length, comments } } : {}),
+      ...(worklogs ? { worklog: { ...obj(fields.worklog), total: worklogs.length, worklogs } } : {}),
+    },
+  };
+}
