@@ -1,7 +1,20 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { calendarFingerprint, extActivationProof, integrationEncKeys, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+
+// The provider is unreachable in tests (bad key, 502), so a successful test
+// cannot be produced through the door here: seed the exact proof a successful
+// test would store, to prove the gate itself. The door's proof-writing path
+// is covered by the schedule/Jira pattern and the failed-test revocation below.
+async function seedProof(config: Record<string, unknown>, secretPart: string): Promise<void> {
+  const key = integrationEncKeys(TEST_TOTP_ENC_KEY)![0]!;
+  const proof = extActivationProof(key, 'calendar', calendarFingerprint(config, secretPart), Date.now() + EXT_ACTIVATION_PROOF_TTL_MS);
+  await db.query(
+    `UPDATE ext_integration_settings SET config = config || jsonb_build_object($1::text, $2::jsonb) WHERE kind = 'calendar'`,
+    [EXT_ACTIVATION_PROOF_KEY, JSON.stringify(proof)]);
+}
 
 /** Calendar sync (migration 9993): off by default, testable before activation, split credential fields with partial rotation, delete with no resurrection, links verify the local row, provider unreachable is 502. */
 let app: NestExpressApplication;
@@ -64,6 +77,10 @@ describe('calendar sync integration (9993)', () => {
     expect(testedOff.status).toBe(502);
     expect((await api.call('post', '/settings/integrations/external/calendar/pull', { reason })).status).toBe(403);
 
+    // Activation gate: the failed test above left no proof, so enabling is refused.
+    expect((await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, reason })).status).toBe(422);
+    await seedProof({ calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, GOOGLE_KEY);
     const saved = await api.call('put', '/settings/integrations/external/calendar',
       { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, reason });
     expect(saved.status).toBe(200);
@@ -120,10 +137,12 @@ describe('calendar sync integration (9993)', () => {
     expect(missing.status).toBe(422);
     expect(JSON.stringify(missing.body)).toContain('outlook_user_id');
     // With every field, the stored Outlook credential (rotated in above) enables it.
+    await seedProof({ calendar_provider: 'outlook', calendar_id: 'cal-1', client_id: 'client-1', tenant_id: 'tenant-1', outlook_user_id: 'owner@example.com' }, 'outlook-secret-0123456789');
     const outlook = await api.call('put', '/settings/integrations/external/calendar',
       { enabled: true, config: { calendar_provider: 'outlook', calendar_id: 'cal-1', client_id: 'client-1', tenant_id: 'tenant-1', outlook_user_id: 'owner@example.com' }, reason });
     expect(outlook.status).toBe(200);
     // And the Google credential survived the Outlook rotation: switching back needs no secret.
+    await seedProof({ calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, GOOGLE_KEY);
     const back = await api.call('put', '/settings/integrations/external/calendar',
       { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, reason });
     expect(back.status).toBe(200);

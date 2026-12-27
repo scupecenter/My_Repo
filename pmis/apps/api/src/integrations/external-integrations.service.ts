@@ -19,6 +19,56 @@ import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, google
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
+/** Activation proof (point 37): a successful connection test leaves this
+ *  server-only entry in the stored config. It is an HMAC (keyed with the
+ *  secret-sealing key) over the kind and the exact connection fingerprint
+ *  that was tested, with a short expiry, so saveSetting can refuse enabling
+ *  a connection that was never tested, was tested with different values, or
+ *  was tested too long ago. The client can neither supply it (configSchema
+ *  is strict) nor read it (settings responses strip it); changing any tested
+ *  value invalidates it because the HMAC no longer matches. */
+export const EXT_ACTIVATION_PROOF_KEY = '_activation_proof';
+export const EXT_ACTIVATION_PROOF_TTL_MS = 10 * 60 * 1000;
+
+function extProofMac(key: Buffer, kind: string, fingerprint: string, exp: number): string {
+  return createHmac('sha256', key)
+    .update(['ext-activation-proof-v1', kind, fingerprint, String(exp)].join('\n'))
+    .digest('hex');
+}
+
+export function extActivationProof(key: Buffer, kind: string, fingerprint: string, exp: number): Json {
+  return { v: 1, exp, mac: extProofMac(key, kind, fingerprint, exp) };
+}
+
+export function extActivationProofValid(key: Buffer, proof: unknown, kind: string, fingerprint: string,
+  now: number = Date.now()): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (exp <= now || exp - now > EXT_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
+  const expected = Buffer.from(extProofMac(key, kind, fingerprint, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+export function withoutExtActivationProof(config: Json): Json {
+  if (!(EXT_ACTIVATION_PROOF_KEY in config)) return config;
+  const { [EXT_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+/** The exact calendar connection a test proves: provider, calendar, app ids and credential part. */
+export function calendarFingerprint(config: Json, secretPart: string | null): string {
+  return JSON.stringify([
+    typeof config.calendar_provider === 'string' ? config.calendar_provider : '',
+    typeof config.calendar_id === 'string' ? config.calendar_id : '',
+    typeof config.client_id === 'string' ? config.client_id : '',
+    typeof config.tenant_id === 'string' ? config.tenant_id : '',
+    typeof config.outlook_user_id === 'string' ? config.outlook_user_id : '',
+    secretPart ?? '',
+  ]);
+}
+
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'google_meet', 'slack', 'zoom', 'calendar'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
@@ -472,7 +522,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Settings (System Admin) ----
   async listSettings(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
+    const items = Array.isArray(r.items) ? (r.items as Json[]) : [];
+    return { ...r, items: items.map((i) => ({ ...i, config: withoutExtActivationProof((i.config as Json) ?? {}) })) };
   }
 
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
@@ -583,9 +635,35 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw problems.validation([{ path: `/secret/${part}`, code: 'invalid', message: `${part} is required to enable Calendar sync; save it in its own field first.` }]);
       }
     }
-    const enc = secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
-    return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
-      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    // Calendar activation gate (point 37): enabling, or changing the tested
+    // connection while enabled, needs a fresh successful test of exactly
+    // these values. Saving other fields (direction, interval, timezone) of
+    // an already-enabled, unchanged connection needs no retest. Delete
+    // (disabled, empty config, cleared secret) drops the proof with the
+    // config and clears every cached provider token, so nothing revives.
+    let configToStore: Json = { ...(b.config as Json) };
+    if (kind === 'calendar') {
+      const stored = await this.setting('calendar');
+      const part = b.config.calendar_provider === 'outlook' ? 'outlook_client_secret' : 'google_service_account_key';
+      const effectiveParts = b.clear_secret ? {}
+        : secretToStore ? this.calendarSecretParts(secretToStore)
+        : this.calendarSecretParts(stored.secret);
+      const fingerprint = calendarFingerprint(b.config as Json, String(effectiveParts[part] ?? ''));
+      const storedPart = stored.config.calendar_provider === 'outlook' ? 'outlook_client_secret' : 'google_service_account_key';
+      const storedFingerprint = calendarFingerprint(stored.config, String(this.calendarSecretParts(stored.secret)[storedPart] ?? ''));
+      const proof = stored.config[EXT_ACTIVATION_PROOF_KEY];
+      const proofValid = extActivationProofValid(this.encKey(), proof, 'calendar', fingerprint);
+      if (b.enabled && !(stored.enabled && fingerprint === storedFingerprint) && !proofValid) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Test the calendar connection successfully before enabling it; the test must match the provider, calendar and credential being saved.' }]);
+      }
+      if (proofValid) configToStore[EXT_ACTIVATION_PROOF_KEY] = proof;
+    }
+    const enc = secretToStore && !b.clear_secret ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
+    const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
+      ${JSON.stringify(configToStore)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    if (kind === 'calendar') this.calTokenCache.clear();
+    return { ...saved, config: withoutExtActivationProof((saved.config as Json) ?? {}) };
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -2527,9 +2605,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     await this.door(Prisma.sql`SELECT calendar_test_record(${provider}::text, ${calendarId}::text,
       ${error === null}::boolean, ${error ?? 'connection test ok'}::text, ${enabled}::boolean, ${b.reason}::text) AS r`);
+    // Activation proof: success stores it for exactly this connection; a
+    // failure revokes any earlier proof so a stale success can never enable
+    // a connection that has just failed.
+    const part = provider === 'outlook' ? 'outlook_client_secret' : 'google_service_account_key';
+    const fingerprint = calendarFingerprint(config, String(parts[part] ?? ''));
+    const exp = Date.now() + EXT_ACTIVATION_PROOF_TTL_MS;
+    const storedConfig: Json = { ...withoutExtActivationProof(config) };
+    if (error === null) {
+      storedConfig[EXT_ACTIVATION_PROOF_KEY] = extActivationProof(this.encKey(), 'calendar', fingerprint, exp);
+    }
+    await this.door(Prisma.sql`SELECT ext_setting_save('calendar'::text, ${enabled}::boolean,
+      ${JSON.stringify(storedConfig)}::jsonb, ${null}::text, ${false}::boolean, ${b.reason}::text) AS r`);
     if (error) throw new ProblemException(502, 'service_unavailable', { detail: `The calendar provider could not be reached (${error}).` });
     return {
       ok: true, enabled, provider, calendar_id: calendarId, summary,
+      activation_proof_expires_at: new Date(exp).toISOString(),
       checks: [{ name: 'calendar_read', ok: true, detail: 'ok' }],
     };
   }
