@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { m365CollectPages, m365Config, m365ConfigFingerprint, m365RetryDelayMs, m365RetryableStatus, m365SyncLinkTarget } from '../src/integrations/m365-files-graph';
 import { CONNECTOR_TEMPLATES } from '../src/integrations/framework/connector-templates';
-import { channelDeliveryState, createAdapters } from '../src/integrations/channels';
+import { createAdapters } from '../src/integrations/channels';
 
 describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => {
   it('follows @odata.nextLink until exhausted, no 200-item ceiling', async () => {
@@ -62,16 +62,6 @@ describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => 
     expect(m365RetryDelayMs(0, 2)).toBe(2000);
     expect(m365RetryDelayMs(0, 9999)).toBe(30000);
     expect(m365RetryDelayMs(2, undefined)).toBe(4000);
-  });
-  it('provider delivery states map to the one delivery vocabulary', () => {
-    expect(channelDeliveryState('whatsapp', 'sent')).toBe('sent');
-    expect(channelDeliveryState('whatsapp', 'delivered')).toBe('delivered');
-    expect(channelDeliveryState('whatsapp', 'read')).toBe('read');
-    expect(channelDeliveryState('whatsapp', 'failed')).toBe('failed');
-    expect(channelDeliveryState('telegram', 'ok')).toBe('sent');
-    expect(channelDeliveryState('sms', 'queued')).toBe('queued');
-    expect(channelDeliveryState('sms', 'undelivered')).toBe('failed');
-    expect(channelDeliveryState('sms', 'whatever')).toBe('queued');
   });
   it('test fingerprint binds the sealed secret and the OneDrive owner', () => {
     const cfg = m365Config({ tenant_id: 't', client_id: 'c', user_principal_name: 'a@contoso.com' });

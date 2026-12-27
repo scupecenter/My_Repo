@@ -2500,17 +2500,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
   private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
+    const resolved = await resolveWebhookUrl(webhookUrl);
+    if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await requestPinnedHttpsBody(resolved.target, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
+        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
       });
-      return res.ok ? null : `provider answered ${res.status}`;
+      return res.status >= 200 && res.status < 300 ? null : `provider answered ${res.status}`;
     } catch {
       return 'provider request failed';
     }

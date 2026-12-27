@@ -86,17 +86,6 @@ function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
   return createSmsAdapter(fetchFn);
 }
 
-/** The one delivery vocabulary (package 16): provider statuses map onto it, unknown stays queued. */
-export function channelDeliveryState(channel: string, providerStatus: string): "queued" | "sent" | "delivered" | "read" | "failed" {
-  const v = providerStatus.trim().toLowerCase();
-  if (["failed", "undelivered", "error", "rejected", "expired"].includes(v)) return "failed";
-  if (v === "read" || v === "seen") return "read";
-  if (v === "delivered") return "delivered";
-  if (["sent", "ok", "accepted", "success"].includes(v)) return "sent";
-  void channel;
-  return "queued";
-}
-
 /** Default provider transport (package 16): pinned-https only. The fixed provider host is
  * resolved once, every address validated public, the socket connects only to those
  * addresses and redirects are never followed, so the secret in the header/URL path
