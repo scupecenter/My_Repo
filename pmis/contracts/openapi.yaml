@@ -74267,17 +74267,17 @@ paths:
   /settings/updater/config:
     get:
       operationId: updaterRemoteConfig
-      summary: Updater feed and remote catalog config (OFF by default, no secret values)
-      responses: { '200': { description: Both configs with fingerprints } }
+      summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+      responses: { '200': { description: The updater feed config with its fingerprint } }
     put:
       operationId: saveUpdaterRemoteConfig
-      summary: Save updater/remote catalog config (enabling probes the exact config in the same save; admin, reason, audited)
+      summary: Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, remote_catalog: { type: object, additionalProperties: true }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
-      responses: { '200': { description: The saved configs }, '422': { description: Refused, including a failed enable probe } }
+            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, tested_fingerprint: { type: string }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+      responses: { '200': { description: The saved config }, '422': { description: Refused, including a failed enable probe } }
   /settings/updater/feed/test:
     post:
       operationId: updaterFeedTest
@@ -74293,6 +74293,21 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
       responses: { '200': { description: Update verdict and feed } }
+  /settings/updater/feed/apply:
+    post:
+      operationId: updaterFeedApply
+      summary: Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason, fingerprint], properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, fingerprint: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Approved version and sha256 }, '422': { description: Refused, including an unsigned or tampered feed } }
+  /settings/updater/support-link:
+    get:
+      operationId: updaterSupportLink
+      summary: The validated support-centre link from updater.feed
+      responses: { '200': { description: Enabled flag and usable https support link } }
   /settings/updater/mobile-summary:
     get:
       operationId: getUpdaterMobileSummary
@@ -74386,7 +74401,7 @@ paths:
       responses: { '200': { description: Saved config } }
     delete:
       operationId: marketplaceRemoteDelete
-      summary: Full delete of remote catalog config and sealed secret
+      summary: Full delete of the remote catalog config row
       responses: { '200': { description: Deleted } }
   /settings/marketplace/remote/test:
     post:
@@ -74403,58 +74418,15 @@ paths:
       operationId: marketplaceRemoteInstall
       summary: Download, checksum-verify and install one remote catalog package
       responses: { '200': { description: Installed package } }
-  /settings/marketplace/payments:
-    get:
-      operationId: marketplacePaymentsGet
-      summary: Stripe/PayPal config summary (presence and fingerprints only) and checkouts
-      responses: { '200': { description: Payments config } }
-    put:
-      operationId: marketplacePaymentsSave
-      summary: Save Stripe/PayPal config; enabling requires the binding tested fingerprint
-      responses: { '200': { description: Saved config } }
-    delete:
-      operationId: marketplacePaymentsDelete
-      summary: Full delete of the payments settings row and its sealed secrets
-      responses: { '200': { description: Deleted } }
-  /settings/marketplace/payments/test:
-    post:
-      operationId: marketplacePaymentsTest
-      summary: Live-test Stripe/PayPal credentials; returns the binding fingerprints
-      responses: { '200': { description: Probe result } }
-  /settings/marketplace/payments/checkout:
-    post:
-      operationId: marketplacePaymentsCheckout
-      summary: Create a Stripe or PayPal checkout for a mapped paid package
-      responses: { '200': { description: Checkout with approve URL } }
-  /settings/marketplace/payments/paypal/capture:
-    post:
-      operationId: marketplacePaymentsPaypalCapture
-      summary: Capture an approved PayPal order
-      responses: { '200': { description: Capture result } }
-  /settings/marketplace/payments/refund:
-    post:
-      operationId: marketplacePaymentsRefund
-      summary: Refund a paid checkout at Stripe or PayPal
-      responses: { '200': { description: Refund result } }
-  /settings/marketplace/payments/webhook/stripe:
-    post:
-      operationId: marketplacePaymentsStripeWebhook
-      summary: Stripe webhook (public; HMAC signature over the raw body)
-      responses: { '200': { description: Applied } }
-  /settings/marketplace/payments/webhook/paypal:
-    post:
-      operationId: marketplacePaymentsPaypalWebhook
-      summary: PayPal webhook (public; verified through PayPal verify-webhook-signature)
-      responses: { '200': { description: Applied } }
   /settings/updater/wipe:
     post:
       operationId: updaterWipe
-      summary: Full delete of updater/remote catalog config
+      summary: Full delete of the updater feed config
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, properties: { key: { type: string, enum: [updater.feed, marketplace.remote_catalog] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+            schema: { type: object, properties: { key: { type: string, enum: [updater.feed] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: Wiped, back to OFF } }
   /settings/marketplace:
     get:
@@ -74554,7 +74526,7 @@ paths:
       operationId: testMarketplacePackage
       summary: Test a package file without installing it (FT-32)
       description: |
-        0.15.12423. System Admin only. Multipart `file`: a `sham-package/1` JSON package
+        0.15.12423. System Admin only. Multipart `file`: a `marketplace-package/1` JSON package
         (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
         every field except checksum and signature and the Ed25519 vendor signature over every
         field except the signature itself (checksum included) are verified offline against the

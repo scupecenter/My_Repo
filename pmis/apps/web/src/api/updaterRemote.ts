@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** Packages 34/41: updater feed + signed remote marketplace catalog (OFF default). */
+/** Package 34: updater feed (OFF default). The remote catalog (package 41)
+ * has exactly one door, /settings/marketplace/remote, used by the catalog
+ * hooks below; there is no catalog secret and no second vendor key. */
 export interface UpdaterRemoteConfig {
-  updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string; secret_configured: boolean; support_link?: string | null; fingerprint: string };
-  remote_catalog: { enabled: boolean; host: string; catalog_url: string; vendor_key_configured: boolean; secret_configured: boolean; fingerprint: string };
+  updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string;
+    secret_configured: boolean; support_link: { usable: boolean; url: string | null }; fingerprint: string };
 }
 export const useUpdaterRemoteConfig = () =>
   useQuery({ queryKey: ["updater-remote-config"], retry: false, queryFn: () => api.get<UpdaterRemoteConfig>("/settings/updater/config") });
@@ -23,9 +25,41 @@ export function useWipeUpdaterRemote() {
   });
 }
 export const useUpdaterFeedTest = () =>
-  useMutation({ mutationFn: () => api.post("/settings/updater/feed/test", { body: {} }) });
+  useMutation<{ ok: boolean; detail: string; fingerprint: string }, Error, { updater_feed: Record<string, unknown> }>({
+    mutationFn: (body) => api.post("/settings/updater/feed/test", { body }) });
+export const useUpdaterFeedCheck = () =>
+  useMutation({ mutationFn: (_v: void) => api.post("/settings/updater/feed/check", { body: {} }) });
+export const useUpdaterFeedApply = () =>
+  useMutation({ mutationFn: (body: { reason: string; fingerprint: string }) =>
+    api.post("/settings/updater/feed/apply", { body }) });
+export const useUpdaterSupportLink = () =>
+  useQuery({ queryKey: ["updater-support-link"], retry: false,
+    queryFn: () => api.get<{ enabled: boolean; usable: boolean; url: string | null }>("/settings/updater/support-link") });
+
+/** Package 41: the one signed remote catalog door in MarketplaceService. */
+export interface RemoteCatalogConfig {
+  enabled: boolean; catalog_url: string; version: number; config_fingerprint: string;
+}
+export const useRemoteCatalogConfig = () =>
+  useQuery({ queryKey: ["marketplace-remote-config"], retry: false,
+    queryFn: () => api.get<RemoteCatalogConfig>("/settings/marketplace/remote") });
+export function useSaveRemoteCatalog() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { enabled: boolean; catalog_url: string; reason: string }) =>
+      api.put<RemoteCatalogConfig>("/settings/marketplace/remote", { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["marketplace-remote-config"] }),
+  });
+}
+export function useDeleteRemoteCatalog() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string }) => api.del("/settings/marketplace/remote", { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["marketplace-remote-config"] }),
+  });
+}
 export const useRemoteCatalog = () =>
-  useMutation({ mutationFn: () => api.post("/settings/marketplace/remote-catalog", { body: {} }) });
+  useMutation({ mutationFn: (_v: void) => api.post("/settings/marketplace/remote/browse", { body: {} }) });
 
 /** Package 34 point 9: Updater/Support Mobile + Report Center (read-only, no secrets/URLs). */
 export interface UpdaterMobileSummary {

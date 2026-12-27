@@ -686,32 +686,36 @@ export const settingsHandlers = [
     return HttpResponse.json({ ...mpExternalSuspended, can_edit: !mpReadOnly }, tag(mpExternalSuspended.version));
   }),
   http.get(`${B}/settings/updater/config`, () => { const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ updater_feed: { enabled: false, host: '', feed_url: '', support_centre_url: '', secret_configured: updFeedSecretConfigured, fingerprint: 'mockfingerprint0' },
-      remote_catalog: { enabled: false, host: '', catalog_url: '', vendor_key_configured: false, secret_configured: false, fingerprint: 'mockfingerprint0' } }); }),
+    return HttpResponse.json({ updater_feed: { enabled: false, host: '', feed_url: '', support_centre_url: '', support_link: { usable: false, url: null }, secret_configured: updFeedSecretConfigured, fingerprint: 'mockfingerprint0' } }); }),
   http.put(`${B}/settings/updater/config`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = await body<{ updater_feed?: { secret?: string; clear_secret?: boolean }; reason?: string }>(request);
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.updater_feed?.secret) updFeedSecretConfigured = true;
     if (b.updater_feed?.clear_secret) updFeedSecretConfigured = false;
-    return HttpResponse.json({ updater_feed: { enabled: false, host: '', feed_url: '', support_centre_url: '', secret_configured: updFeedSecretConfigured, fingerprint: 'mockfingerprint0' },
-      remote_catalog: { enabled: false, host: '', catalog_url: '', vendor_key_configured: false, secret_configured: false, fingerprint: 'mockfingerprint0' } }); }),
+    return HttpResponse.json({ updater_feed: { enabled: false, host: '', feed_url: '', support_centre_url: '', support_link: { usable: false, url: null }, secret_configured: updFeedSecretConfigured, fingerprint: 'mockfingerprint0' } }); }),
   http.post(`${B}/settings/updater/feed/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: false, detail: 'feed host/url not configured in Settings', fingerprint: 'mockfingerprint0' }); }),
   http.post(`${B}/settings/updater/feed/check`, () => { const g = needAdmin(); if (g) return g;
     return problem(422, 'validation_failed', 'updater.feed is off in Settings.'); }),
+  http.post(`${B}/settings/updater/feed/apply`, () => { const g = needAdmin(); if (g) return g;
+    return problem(422, 'validation_failed', 'updater.feed is off in Settings.'); }),
+  http.get(`${B}/settings/updater/support-link`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ enabled: false, usable: false, url: null }); }),
   http.post(`${B}/settings/updater/wipe`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = await body<{ key?: string }>(request); updFeedSecretConfigured = false;
     return HttpResponse.json({ key: b.key ?? 'updater.feed', deleted: true, enabled: false }); }),
   http.get(`${B}/settings/marketplace/remote`, () => { const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ enabled: false, catalog_url: '', secret_configured: false, version: 0, config_fingerprint: 'mockfingerprint0' }); }),
+    return HttpResponse.json({ enabled: false, catalog_url: '', version: 0, config_fingerprint: 'mockfingerprint0' }); }),
   http.put(`${B}/settings/marketplace/remote`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string }>(request);
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    return HttpResponse.json({ enabled: false, catalog_url: '', secret_configured: false, version: 1, config_fingerprint: 'mockfingerprint0' }); }),
+    return HttpResponse.json({ enabled: false, catalog_url: '', version: 1, config_fingerprint: 'mockfingerprint0' }); }),
   http.post(`${B}/settings/marketplace/remote/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: false, detail: 'not configured', fingerprint: 'mockfingerprint0' }); }),
-  http.get(`${B}/settings/marketplace/remote/browse`, () => { const g = needAdmin(); if (g) return g;
+  http.post(`${B}/settings/marketplace/remote/browse`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: [] }); }),
+  http.delete(`${B}/settings/marketplace/remote`, () => { const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ deleted: true, row_deleted: false }); }),
   http.post(`${B}/settings/marketplace/remote/install`, () => { const g = needAdmin(); if (g) return g;
     return problem(422, 'validation_failed', 'remote catalog is off'); }),
   http.get(`${B}/settings/masked-fields`, () => { const g = needAdmin(); if (g) return g; const j = maskView(); return HttpResponse.json(j, tag(j.version)); }),

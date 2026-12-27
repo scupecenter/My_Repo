@@ -29,12 +29,13 @@ BEGIN
 END
 $$;
 
-/** Full delete: removes the updater/marketplace setting row itself. */
+/** Full delete: removes the updater.feed setting row itself. The remote
+ * catalog row is deleted only through admin_delete_marketplace_setting. */
 CREATE OR REPLACE FUNCTION public.updater_settings_delete(p_key text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_deleted int;
 BEGIN
-  IF p_key NOT IN ('updater.feed', 'marketplace.remote_catalog') THEN
+  IF p_key <> 'updater.feed' THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   DELETE FROM public.settings WHERE key = p_key;

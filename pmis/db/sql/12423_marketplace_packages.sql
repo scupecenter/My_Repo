@@ -46,9 +46,9 @@ END
 $$;
 
 -- Package 41: the remote catalog config (marketplace.remote_catalog):
--- enabled flag, https catalog URL and the sealed secret (secret_enc, never
--- returned to the screen; the summary door below is service-only and the
--- audit row records presence only). OFF by default.
+-- enabled flag and https catalog URL only. There is no catalog secret and
+-- no second vendor key: catalog pages are vendor-signed and verified
+-- against license.vendor_key. OFF by default.
 CREATE OR REPLACE FUNCTION marketplace_remote_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE s record; v jsonb;
@@ -59,7 +59,6 @@ BEGIN
   RETURN jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'catalog_url', coalesce(v ->> 'catalog_url', ''),
-    'secret_enc', coalesce(v ->> 'secret_enc', ''),
     'version', coalesce((v ->> 'version')::int,
       CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END));
 END
@@ -77,7 +76,7 @@ BEGIN
      AND coalesce(p_value ->> 'catalog_url', '') NOT LIKE 'https://%' THEN
     PERFORM public.wf_err('validation_failed'); END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('marketplace.remote_catalog', '{"enabled": false, "catalog_url": "", "secret_enc": ""}'::jsonb,
+  VALUES ('marketplace.remote_catalog', '{"enabled": false, "catalog_url": ""}'::jsonb,
     'Activation: remote App Marketplace catalog. Changed only through admin_save_marketplace_remote.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'marketplace.remote_catalog' FOR UPDATE;
@@ -87,16 +86,13 @@ BEGIN
   UPDATE public.settings SET value = jsonb_build_object(
       'enabled', coalesce((p_value ->> 'enabled')::boolean, false),
       'catalog_url', coalesce(p_value ->> 'catalog_url', ''),
-      'secret_enc', coalesce(p_value ->> 'secret_enc', ''),
       'version', v + 1),
     updated_by = public.app_actor(), updated_at = clock_timestamp()
    WHERE key = 'marketplace.remote_catalog';
   PERFORM public.log_audit_write('marketplace_remote_update', 'setting', 'marketplace.remote_catalog',
-    jsonb_build_object('enabled', cur -> 'enabled', 'catalog_url', cur -> 'catalog_url',
-      'secret_configured', coalesce(cur ->> 'secret_enc', '') <> ''),
+    jsonb_build_object('enabled', cur -> 'enabled', 'catalog_url', cur -> 'catalog_url'),
     jsonb_build_object('enabled', coalesce((p_value ->> 'enabled')::boolean, false),
-      'catalog_url', coalesce(p_value ->> 'catalog_url', ''),
-      'secret_configured', coalesce(p_value ->> 'secret_enc', '') <> ''),
+      'catalog_url', coalesce(p_value ->> 'catalog_url', '')),
     btrim(p_reason));
   RETURN jsonb_build_object('version', v + 1);
 END

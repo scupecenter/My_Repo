@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Post, Put } from "@nestjs/common";
 import { UpdaterMarketplaceRemoteService } from "./updater-marketplace-remote.service";
 
-/** Packages 34/41 doors under the existing settings surface. */
+/** Package 34 doors under the existing settings surface. The remote catalog
+ * (package 41) is served only by MarketplaceController; no parallel door here. */
 @Controller("settings")
 export class UpdaterMarketplaceRemoteController {
   constructor(private readonly svc: UpdaterMarketplaceRemoteService) {}
@@ -13,10 +14,16 @@ export class UpdaterMarketplaceRemoteController {
   saveConfig(@Body() body: never) { return this.svc.saveConfig(body); }
 
   @Post("updater/feed/test")
-  testFeed() { return this.svc.testFeed(); }
+  testFeed(@Body() body: never) { return this.svc.testFeed(body); }
 
   @Post("updater/feed/check")
   check(@Body() body: never) { return this.svc.checkUpdate(body); }
+
+  @Post("updater/feed/apply")
+  apply(@Body() body: never) { return this.svc.applyFeed(body); }
+
+  @Get("updater/support-link")
+  supportLink() { return this.svc.supportLink(); }
 
   @Get("updater/mobile-summary")
   mobileSummary() { return this.svc.mobileSummary(); }

@@ -21,10 +21,9 @@ describe('marketplace remote catalog (package 41)', () => {
     expect(page.items[1]).toMatchObject({ key: 'pack_b', update_available: false });
     expect(page.next_cursor).toBe('cur2');
   });
-  it('fingerprint binds url and secret presence, never the secret', () => {
-    const a = remoteCatalogFingerprint('https://cdn.example.com/cat', true);
-    expect(a).toBe(remoteCatalogFingerprint('https://cdn.example.com/cat', true));
-    expect(a).not.toBe(remoteCatalogFingerprint('https://cdn.example.com/cat', false));
-    expect(a).not.toContain('secret');
+  it('fingerprint binds the exact catalog url; no catalog secret exists', () => {
+    const a = remoteCatalogFingerprint('https://cdn.example.com/cat');
+    expect(a).toBe(remoteCatalogFingerprint('https://cdn.example.com/cat'));
+    expect(a).not.toBe(remoteCatalogFingerprint('https://cdn.example.com/other'));
   });
 });

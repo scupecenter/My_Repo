@@ -3,9 +3,9 @@ import { createHash, createPublicKey, timingSafeEqual, verify } from "node:crypt
 /**
  * Packages 34/41 marketplace side (carrier #3345): Updater + Support centre
  * feed test with per-request pinning and the host fixed from Settings (no
- * config file in the activation path), plus the signed remote App
- * Marketplace catalog: download and remote update check over the existing
- * marketplace package door. Pure verdict layer; secrets sealed, OFF default.
+ * config file in the activation path), signed-manifest apply verdicts, and
+ * the signed remote App Marketplace catalog signature check (one vendor key,
+ * license.vendor_key). Pure verdict layer; OFF default.
  */
 const semver = (v: string): number[] | null => {
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
@@ -57,33 +57,20 @@ export function remoteUpdateVerdict(current: string, candidate: string): { updat
   return { update: false, error: null };
 }
 
-/** Ed25519 vendor signature over the exact catalog bytes (same key as packages). */
+
+/** Ed25519 vendor signature over the exact catalog bytes (the one vendor key,
+ * license.vendor_key; same key as packages and signed licenses). */
 export function verifyCatalogSignature(catalogJson: string, signatureBase64: string, vendorPublicKeyPem: string): boolean {
   try {
     return verify(null, Buffer.from(catalogJson, "utf8"), createPublicKey(vendorPublicKeyPem), Buffer.from(signatureBase64, "base64"));
   } catch { return false; }
 }
 
-export function catalogEntryVerdict(
-  entry: { key?: string; version?: number; download_url?: string; sha256?: string },
-  pinnedHost: string,
-): { ok: boolean; error: string | null } {
-  if (!entry.key || !Number.isInteger(entry.version)) return { ok: false, error: "key and integer version required" };
-  if (!/^[0-9a-f]{64}$/.test(entry.sha256 ?? "")) return { ok: false, error: "sha256 required" };
-  try {
-    const u = new URL(entry.download_url ?? "");
-    if (u.protocol !== "https:" || u.hostname !== pinnedHost) return { ok: false, error: "download must be https on the pinned host" };
-  } catch { return { ok: false, error: "download_url must be a URL" }; }
-  return { ok: true, error: null };
-}
-
 export function feedConfigFingerprint(config: Record<string, unknown>): string {
   // Normalised shape only: tested_fingerprint/secret_enc never enter, secret
   // presence does, so a stored config fingerprints like the tested candidate.
   const n = normaliseFeedConfig(config);
-  const stable = JSON.stringify({ ...n, secret_configured: Boolean(config.secret_enc) || config.secret_configured === true,
-    catalog_url: String(config.catalog_url ?? "") || null,
-    vendor_key_configured: Boolean(config.vendor_public_key_pem) || config.vendor_key_configured === true });
+  const stable = JSON.stringify({ ...n, secret_configured: Boolean(config.secret_enc) || config.secret_configured === true });
   return createHash("sha256").update(stable).digest("hex");
 }
 
@@ -140,15 +127,6 @@ export function downloadVerdict(feed: { sha256: string; size: number | null }, p
   return { ok: true, error: null, sha256, bytes: pkg.length };
 }
 
-/** Bounded pagination over a feed releases list (point 6, native feature). */
-export function paginateReleases(releases: unknown, page: unknown, pageSize: unknown): { items: unknown[]; page: number; page_size: number; total: number; pages: number } {
-  const list = Array.isArray(releases) ? releases : [];
-  const size = Math.min(100, Math.max(1, Number.isSafeInteger(pageSize) ? (pageSize as number) : 20));
-  const pages = Math.max(1, Math.ceil(list.length / size));
-  const p = Math.max(1, Number.isSafeInteger(page) ? (page as number) : 1);
-  return { items: list.slice((p - 1) * size, p * size), page: p, page_size: size, total: list.length, pages };
-}
-
 /** Canonical JSON exactly as the host updater / updater-core sign it. */
 export function canonicalFeedJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value) as string;
@@ -158,13 +136,13 @@ export function canonicalFeedJson(value: unknown): string {
 }
 
 /** Apply authenticity: the feed must be a signed manifest (Ed25519 over the
- * canonical unsigned bytes, key from Settings updater.signing_public_key)
+ * canonical unsigned bytes, key = the one vendor key license.vendor_key)
  * with a declared package_size; an unsigned feed is never applied, however
  * well its sha256 matches bytes from the same unsigned source. */
 export function signedFeedVerdict(raw: Record<string, unknown>, feed: UpdateFeed, publicKeyPem: string): { ok: boolean; error: string | null } {
   if (!feed.signature) return { ok: false, error: "update feed is unsigned: apply refused" };
   if (feed.size === null) return { ok: false, error: "signed update manifest must declare package_size: apply refused" };
-  if (!publicKeyPem.trim()) return { ok: false, error: "no updater signing public key in Settings (updater.signing_public_key): apply refused" };
+  if (!publicKeyPem.trim()) return { ok: false, error: "no vendor public key in Settings (license.vendor_key): apply refused" };
   const { signature, ...unsigned } = raw;
   try {
     const ok = verify(null, Buffer.from(canonicalFeedJson(unsigned), "utf8"),

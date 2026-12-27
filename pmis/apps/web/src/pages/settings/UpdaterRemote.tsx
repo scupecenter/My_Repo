@@ -25,7 +25,7 @@ export function UpdaterRemote() {
     feed_enabled: cur.updater_feed.enabled, feed_host: cur.updater_feed.host,
     feed_url: cur.updater_feed.feed_url, support_centre_url: cur.updater_feed.support_centre_url,
     catalog_enabled: catalogConfig.data?.enabled ?? false,
-    catalog_url: catalogConfig.data?.catalog_url ?? "", catalog_secret: "", feed_secret: "",
+    catalog_url: catalogConfig.data?.catalog_url ?? "", feed_secret: "",
   };
   const set = (k: string, v: string | boolean) => { setDraft({ ...f, [k]: v }); setTestedFingerprint(null); };
   const feedDraft = { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url };
@@ -61,9 +61,6 @@ export function UpdaterRemote() {
           onChange={(e) => set("catalog_enabled", e.target.checked)} />{t("updremote.catalog_enabled")}</label>
       <div className="grid gap-2 sm:grid-cols-2">
         {field("catalog_url", "updremote.catalog_url")}
-        <label className="block text-sm">{t(catalogConfig.data?.secret_configured ? "updremote.catalog_secret_set" : "updremote.catalog_secret")}
-          <input type="password" className="input mt-1 w-full font-mono" dir="ltr" data-testid="updremote-catalog-secret"
-            value={String(f.catalog_secret)} onChange={(e) => set("catalog_secret", e.target.value)} autoComplete="new-password" /></label>
       </div>
       <label className="block text-sm">{t("updremote.reason")}
         <input className="input mt-1 w-full" data-testid="updremote-reason" value={reason}
@@ -91,8 +88,7 @@ export function UpdaterRemote() {
             { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.apply")}</button>
         <button type="button" className="btn" data-testid="updremote-catalog-save"
           disabled={saveCatalog.isPending || reason.trim().length < 3}
-          onClick={() => saveCatalog.mutate({ enabled: f.catalog_enabled === true, catalog_url: String(f.catalog_url),
-            ...(String(f.catalog_secret) ? { secret: String(f.catalog_secret) } : {}), reason },
+          onClick={() => saveCatalog.mutate({ enabled: f.catalog_enabled === true, catalog_url: String(f.catalog_url), reason },
             { onSuccess: () => { setDraft(null); setResult(t("updremote.saved")); }, onError: err })}>{t("updremote.catalog_save")}</button>
         <button type="button" className="btn" data-testid="updremote-catalog"
           onClick={() => catalog.mutate(undefined, { onSuccess: (r) => setResult(JSON.stringify(r)), onError: err })}>{t("updremote.catalog")}</button>

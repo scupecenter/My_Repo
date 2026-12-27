@@ -55024,7 +55024,7 @@ export type webhooks = Record<string, never>;
         put?: never;
         /**
          * Test a package file without installing it (FT-32)
-         * @description 0.15.12423. System Admin only. Multipart `file`: a `sham-package/1` JSON package
+         * @description 0.15.12423. System Admin only. Multipart `file`: a `marketplace-package/1` JSON package
          *     (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
          *     every field except checksum and signature and the Ed25519 vendor signature over every
          *     field except the signature itself (checksum included) are verified offline against the
@@ -55153,6 +55153,20 @@ export type webhooks = Record<string, never>;
             responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } } };
         get?: never; put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
+    "/settings/updater/feed/apply": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        post: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
+            requestBody?: { content: { "application/json": { [key: string]: unknown } } };
+            responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } } };
+        get?: never; put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/settings/updater/support-link": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
+            requestBody?: { content: { "application/json": { [key: string]: unknown } } };
+            responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } } };
+        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/updater/wipe": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
         post: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
@@ -55168,7 +55182,10 @@ export type webhooks = Record<string, never>;
         put: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
             requestBody?: { content: { "application/json": { [key: string]: unknown } } };
             responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } } };
-        post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+        delete: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
+            requestBody?: { content: { "application/json": { [key: string]: unknown } } };
+            responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } } };
+        post?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/settings/marketplace/remote/test": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
@@ -55179,10 +55196,10 @@ export type webhooks = Record<string, never>;
     };
     "/settings/marketplace/remote/browse": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };
-        get: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        post: { parameters: { query?: never; header?: never; path?: never; cookie?: never };
             requestBody?: { content: { "application/json": { [key: string]: unknown } } };
             responses: { 200: { headers: { [name: string]: unknown }; content: { "application/json": { [key: string]: unknown } } } } };
-        put?: never; post?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+        get?: never; put?: never; delete?: never; options?: never; head?: never; patch?: never; trace?: never;
     };
     "/settings/marketplace/remote/install": {
         parameters: { query?: never; header?: never; path?: never; cookie?: never };

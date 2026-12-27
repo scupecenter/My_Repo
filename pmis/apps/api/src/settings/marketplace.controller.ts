@@ -1,8 +1,7 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
-import type { Request, Response } from 'express';
-import { Public } from '../auth/decorators';
+import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { MarketplaceService } from './marketplace.service';
 
@@ -70,42 +69,6 @@ export class MarketplaceController {
   @Delete('marketplace/remote')
   deleteRemoteCatalog(@Body() body: unknown) { return this.svc.deleteRemoteCatalog(body); }
 
-
-  @Get('marketplace/payments')
-  getPayments() { return this.svc.getPayments(); }
-
-  @Put('marketplace/payments')
-  savePayments(@Body() body: unknown) { return this.svc.savePayments(body); }
-
-  @Post('marketplace/payments/test') @HttpCode(200)
-  testPayments(@Body() body: unknown) { return this.svc.testPayments(body); }
-
-  @Delete('marketplace/payments')
-  deletePayments(@Body() body: unknown) { return this.svc.deletePayments(body); }
-
-  @Post('marketplace/payments/checkout') @HttpCode(200)
-  createPaymentCheckout(@Body() body: unknown) { return this.svc.createPaymentCheckout(body); }
-
-  @Post('marketplace/payments/paypal/capture') @HttpCode(200)
-  capturePayPalOrder(@Body() body: unknown) { return this.svc.capturePayPalOrder(body); }
-
-  @Post('marketplace/payments/refund') @HttpCode(200)
-  refundPayment(@Body() body: unknown) { return this.svc.refundPayment(body); }
-
-  /** Stripe webhook (no session): HMAC over the raw body is the gate. */
-  @Public()
-  @Post('marketplace/payments/webhook/stripe') @HttpCode(200)
-  stripeWebhook(@Req() req: Request & { rawBody?: Buffer },
-    @Headers('stripe-signature') signature: string | undefined) {
-    return this.svc.stripeWebhook(req.rawBody, signature);
-  }
-
-  /** PayPal webhook (no session): verified through PayPal's verify API. */
-  @Public()
-  @Post('marketplace/payments/webhook/paypal') @HttpCode(200)
-  paypalWebhook(@Req() req: Request & { rawBody?: Buffer }, @Headers() headers: Record<string, string | undefined>) {
-    return this.svc.paypalWebhook(req.rawBody, headers);
-  }
 
   @Put('marketplace/external-suspended')
   async setExternalSuspended(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {

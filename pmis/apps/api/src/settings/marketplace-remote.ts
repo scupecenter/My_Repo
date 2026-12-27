@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Remote App Marketplace catalog mapping (package 41). Pure: the vendor
- * catalog page in, validated items with update flags out. Only https
+ * Remote App Marketplace catalog mapping (package 41). Pure: the signed
+ * vendor catalog page in, validated items with update flags out. Only https
  * download URLs and semver versions survive; pagination is cursor-based
- * with no 100-item ceiling.
+ * with no 100-item ceiling. There is no catalog secret: authenticity is the
+ * vendor signature verified by the caller against license.vendor_key.
  */
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json =>
@@ -56,9 +57,9 @@ export function normaliseRemoteCatalog(payload: Json, installed: Record<string, 
   return { items, next_cursor: cursor || null };
 }
 
-/** Binds the catalog URL and secret presence; the secret value never enters. */
-export function remoteCatalogFingerprint(catalogUrl: string, secretConfigured: boolean): string {
+/** Binds the exact catalog URL a Test probed; no secret exists to bind. */
+export function remoteCatalogFingerprint(catalogUrl: string): string {
   return createHash('sha256')
-    .update(`marketplace-remote|${catalogUrl}|${secretConfigured ? 'secret' : 'none'}`, 'utf8')
+    .update(`marketplace-remote|${catalogUrl}`, 'utf8')
     .digest('hex').slice(0, 32);
 }

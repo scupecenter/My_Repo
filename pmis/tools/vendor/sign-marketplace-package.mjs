@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// VENDOR SIDE ONLY — sign an App Marketplace package (sham-package/1) with the offline
+// VENDOR SIDE ONLY — sign an App Marketplace package (marketplace-package/1) with the offline
 // Ed25519 key (the same key pair as signed updates and licenses, see
 // generate-update-key.sh and sign-license.mjs). Run on the vendor's offline machine
 // only: the private key is read here and nowhere else, never committed and never
@@ -8,10 +8,10 @@
 // Install from file; migration 12423) - there is no embedded or server-file key.
 //
 // Usage:
-//   node sign-marketplace-package.mjs --private-key /secure/offline/sham-update-signing-key.pem \
+//   node sign-marketplace-package.mjs --private-key /secure/offline/vendor-update-signing-key.pem \
 //     --package french-pack.json [--out french-pack.signed.json]
 //
-// --package is the unsigned package JSON: { format: "sham-package/1", key, kind
+// --package is the unsigned package JSON: { format: "marketplace-package/1", key, kind
 // ("custom_register" | "language_pack"), name_en, name_ar?, version, payload }.
 // Any checksum/signature already present is discarded and recomputed: checksum is
 // SHA-256 over the canonical JSON of every field except checksum and signature, and
@@ -102,13 +102,13 @@ try {
   process.exit(1);
 }
 if (!unsigned || typeof unsigned !== "object" || Array.isArray(unsigned)
-  || unsigned.format !== "sham-package/1"
+  || unsigned.format !== "marketplace-package/1"
   || typeof unsigned.key !== "string" || !unsigned.key
   || !["custom_register", "language_pack"].includes(unsigned.kind)
   || typeof unsigned.name_en !== "string" || !unsigned.name_en
   || typeof unsigned.version !== "string" || !/^\d+\.\d+\.\d+$/.test(unsigned.version)
   || !unsigned.payload || typeof unsigned.payload !== "object" || Array.isArray(unsigned.payload)) {
-  console.error("Package must be sham-package/1 with key, kind, name_en, version and payload; refusing to sign.");
+  console.error("Package must be marketplace-package/1 with key, kind, name_en, version and payload; refusing to sign.");
   process.exit(1);
 }
 delete unsigned.checksum;

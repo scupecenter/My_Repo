@@ -1,23 +1,26 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../config/config";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { ProblemException } from "../common/problem";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import { DbDoorService } from "../platform/db-door";
 import {
-  feedConfigFingerprint, parseUpdateFeed, remoteUpdateVerdict, verifyCatalogSignature,
+  downloadVerdict, feedConfigFingerprint, parseUpdateFeed, remoteUpdateVerdict,
+  signedFeedVerdict, supportLinkVerdict, testFingerprintVerdict,
 } from "./updater-marketplace-remote.rules";
+import { readVendorKeyPem } from "./vendor-key";
 import { UPDATER_PACKAGE, updaterDeliveryStatus, updaterMobileSummary, updaterReportCenter } from "./updater-surfaces";
 
 /**
- * Packages 34/41 inside carrier #3345. Activation-only: settings keys
- * updater.feed / marketplace.remote_catalog OFF by default, host fixed from
- * Settings (no config file, zero env), every external request pinned,
- * Test feed bound to the config fingerprint and anti-rollback update
- * check. The remote catalog itself lives only in MarketplaceService
- * (package 41, one config door); no parallel catalog path here.
+ * Package 34 inside carrier #3345. Activation-only: settings key
+ * updater.feed OFF by default, host fixed from Settings (no config file,
+ * zero env), every external request pinned, Test feed bound to the config
+ * fingerprint, anti-rollback update check and signed-manifest apply
+ * approval. The remote catalog itself lives only in MarketplaceService
+ * (package 41, one config door, one vendor key); this door refuses any
+ * remote_catalog payload instead of writing a parallel catalog or key.
  */
 @Injectable()
 export class UpdaterMarketplaceRemoteService {
@@ -92,52 +95,85 @@ export class UpdaterMarketplaceRemoteService {
     return feedUrl;
   }
 
-  /** Package 34: Test feed (pinned host from Settings, fingerprint-bound). */
-  async testFeed(): Promise<unknown> {
+  /** Package 34: Test feed (pinned host from Settings, fingerprint-bound).
+   * A candidate config from the screen is tested as-is; the stored sealed
+   * secret is reused only while host and feed URL are unchanged. */
+  async testFeed(raw?: { updater_feed?: Record<string, unknown> }): Promise<unknown> {
     await this.admin();
-    const s = await this.settings("updater.feed");
+    const stored = await this.settings("updater.feed");
+    const c = raw?.updater_feed;
+    const s: Record<string, unknown> = c ? {
+      enabled: c.enabled === true,
+      host: String(c.host ?? ""), feed_url: String(c.feed_url ?? ""),
+      support_centre_url: String(c.support_centre_url ?? ""),
+      secret_enc: String(c.host ?? "") === String(stored.host ?? "")
+        && String(c.feed_url ?? "") === String(stored.feed_url ?? "")
+        ? String(stored.secret_enc ?? "") : "",
+    } : stored;
     const host = String(s.host ?? "");
     const feedUrl = String(s.feed_url ?? "");
     if (!host || !feedUrl) return { ok: false, detail: "feed host/url not configured in Settings", fingerprint: feedConfigFingerprint(s) };
-    const raw = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
-    const parsed = parseUpdateFeed(raw, host);
+    const rawFeed = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
+    const parsed = parseUpdateFeed(rawFeed, host);
     return { ok: parsed.ok, detail: parsed.error ?? `feed ${parsed.feed?.version} ok`, fingerprint: feedConfigFingerprint(s), feed: parsed.feed };
   }
 
-  /** Package 34/41: remote update check against the running version. */
+  /** Package 34: remote update check against the running version. */
   async checkUpdate(raw: { current_version?: string }): Promise<unknown> {
     await this.admin();
     const s = await this.settings("updater.feed");
     if (s.enabled !== true) throw new ProblemException(422, "validation_failed", { detail: "updater.feed is off in Settings." });
-    if (String(s.tested_fingerprint ?? "") !== feedConfigFingerprint(s)) {
+    const verdict = testFingerprintVerdict(feedConfigFingerprint(s), String(s.tested_fingerprint ?? ""));
+    if (!verdict.ok) {
       throw new ProblemException(422, "validation_failed", { detail: "updater.feed config changed since its connection test; re-test before checking updates." });
     }
     const feedRaw = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
     const parsed = parseUpdateFeed(feedRaw, String(s.host ?? ""));
     if (!parsed.ok || !parsed.feed) throw new ProblemException(422, "validation_failed", { detail: parsed.error ?? "bad feed" });
-    return { ...remoteUpdateVerdict(String(raw.current_version ?? "0.0.0"), parsed.feed.version), feed: parsed.feed };
+    let current = String(raw?.current_version ?? "");
+    if (!current) {
+      const rows = await this.door.queryRows<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM public.settings WHERE key = 'updater.current_version'`);
+      const v = rows[0]?.value;
+      current = typeof v === "string" ? v
+        : v && typeof v === "object" && typeof (v as { version?: unknown }).version === "string"
+          ? String((v as { version: string }).version) : "0.0.0";
+    }
+    return { ...remoteUpdateVerdict(current, parsed.feed.version), current_version: current, feed: parsed.feed };
   }
 
-  /** Screen read: both configs, OFF by default, no secret values. */
+  /** The validated support-centre link from updater.feed (usable https only). */
+  async supportLink(): Promise<unknown> {
+    await this.admin();
+    const feed = await this.settings("updater.feed");
+    const verdict = supportLinkVerdict(String(feed.support_centre_url ?? ""));
+    return { enabled: feed.enabled === true, usable: verdict.ok, url: verdict.url };
+  }
+
+  /** Screen read: the updater.feed config, OFF by default, no secret values.
+   * The remote catalog is read only through its own door in MarketplaceService. */
   async config(): Promise<unknown> {
     await this.admin();
     const feed = await this.settings("updater.feed");
-    const catalog = await this.settings("marketplace.remote_catalog");
+    const link = supportLinkVerdict(String(feed.support_centre_url ?? ""));
     return {
       updater_feed: { enabled: feed.enabled === true, host: String(feed.host ?? ""),
         feed_url: String(feed.feed_url ?? ""), support_centre_url: String(feed.support_centre_url ?? ""),
+        support_link: { usable: link.ok, url: link.url },
         secret_configured: Boolean(feed.secret_enc), fingerprint: feedConfigFingerprint(feed) },
-      remote_catalog: { enabled: catalog.enabled === true, host: String(catalog.host ?? ""),
-        catalog_url: String(catalog.catalog_url ?? ""),
-        vendor_key_configured: String(catalog.vendor_public_key_pem ?? "").length > 0,
-        secret_configured: Boolean(catalog.secret_enc),
-        fingerprint: feedConfigFingerprint(catalog) },
     };
   }
 
-  /** Screen save (point 4): enabling probes the exact config in this save. */
-  async saveConfig(raw: { updater_feed?: Record<string, unknown>; remote_catalog?: Record<string, unknown>; reason?: string }): Promise<unknown> {
+  /** Screen save: enabling probes the exact config in this save and requires
+   * the binding Test fingerprint for that exact config. A remote_catalog
+   * payload is refused: the catalog has exactly one door (MarketplaceService). */
+  async saveConfig(raw: { updater_feed?: Record<string, unknown>; remote_catalog?: unknown;
+    tested_fingerprint?: string; reason?: string }): Promise<unknown> {
     await this.admin();
+    if (raw?.remote_catalog !== undefined) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: "The remote catalog is configured only through its own door (/settings/marketplace/remote); this door never writes it." });
+    }
     const reason = String(raw?.reason ?? "").trim();
     if (reason.length < 3) throw new ProblemException(422, "validation_failed", { detail: "a reason of at least 3 characters is required" });
     const httpsOnHost = (url: string, host: string): boolean => {
@@ -147,12 +183,20 @@ export class UpdaterMarketplaceRemoteService {
       const f = raw.updater_feed;
       const currentFeed = await this.settings("updater.feed");
       const feedSecret = f.clear_secret === true ? "" : (String(f.secret ?? "") || this.feedSecret(currentFeed));
+      const supportUrl = String(f.support_centre_url ?? "");
+      if (supportUrl && !supportLinkVerdict(supportUrl).ok) {
+        throw new ProblemException(422, "validation_failed", { detail: "support_centre_url must be a usable https support link" });
+      }
       const value: Record<string, unknown> = { enabled: f.enabled === true, host: String(f.host ?? "") || null,
-        feed_url: String(f.feed_url ?? "") || null, support_centre_url: String(f.support_centre_url ?? "") || null,
+        feed_url: String(f.feed_url ?? "") || null, support_centre_url: supportUrl || null,
         secret_enc: feedSecret ? encryptSecret(this.secretKey(), "updater.feed", Buffer.from(feedSecret, "utf8")) : "" };
       if (value.enabled) {
-        if (!value.host || !value.feed_url || !httpsOnHost(value.feed_url, value.host)) {
+        if (!value.host || !value.feed_url || !httpsOnHost(String(value.feed_url), String(value.host))) {
           throw new ProblemException(422, "validation_failed", { detail: "updater.feed needs an https feed_url on the pinned host before it can be enabled" });
+        }
+        const binding = testFingerprintVerdict(feedConfigFingerprint(value), String(raw.tested_fingerprint ?? ""));
+        if (!binding.ok) {
+          throw new ProblemException(422, "validation_failed", { detail: `updater.feed was not enabled: ${binding.error}` });
         }
         const parsed = parseUpdateFeed(await this.pinnedJson(String(value.feed_url), feedSecret) as Record<string, unknown>, String(value.host));
         if (!parsed.ok) throw new ProblemException(422, "validation_failed", { detail: `updater.feed was not enabled: its connection test failed (${parsed.error}).` });
@@ -161,37 +205,62 @@ export class UpdaterMarketplaceRemoteService {
       await this.door.queryRows(Prisma.sql`SELECT admin_save_setting('updater.feed'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
         ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`);
     }
-    if (raw.remote_catalog) {
-      const c = raw.remote_catalog;
-      const current = await this.settings("marketplace.remote_catalog");
-      const vendorKey = String(c.vendor_public_key_pem ?? "") || String(current.vendor_public_key_pem ?? "");
-      const value = { enabled: c.enabled === true, host: String(c.host ?? "") || null,
-        catalog_url: String(c.catalog_url ?? "") || null,
-        secret_enc: String(current.secret_enc ?? ""),
-        ...(vendorKey ? { vendor_public_key_pem: vendorKey } : {}) };
-      if (value.enabled) {
-        if (!value.host || !value.catalog_url || !httpsOnHost(value.catalog_url, value.host) || !vendorKey) {
-          throw new ProblemException(422, "validation_failed", { detail: "marketplace.remote_catalog needs an https catalog_url on the pinned host and the vendor public key before it can be enabled" });
-        }
-        const fetched = await this.pinnedJson(value.catalog_url) as { catalog?: unknown; signature?: string };
-        if (!verifyCatalogSignature(JSON.stringify(fetched.catalog ?? []), String(fetched.signature ?? ""), vendorKey)) {
-          throw new ProblemException(422, "validation_failed", { detail: "marketplace.remote_catalog was not enabled: its signed catalog test failed." });
-        }
-      }
-      await this.door.queryRows(Prisma.sql`SELECT admin_save_setting('marketplace.remote_catalog'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
-        ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`);
-    }
     return this.config();
   }
 
-  /** Full delete: only these two keys, config wiped, back to OFF (point 5). */
+  /** Apply approval: the feed must be a vendor-signed manifest with a declared
+   * size, the downloaded bytes must match its sha256/size, and the approval is
+   * recorded on updater.feed with the reason. No code is executed here and
+   * nothing is written outside the database; the host updater claims the
+   * approved version through its own door. Unsigned or tampered feeds are
+   * refused and recorded on the one outbox. */
+  async applyFeed(raw: { reason?: string; fingerprint?: string }): Promise<unknown> {
+    await this.admin();
+    const reason = String(raw?.reason ?? "").trim();
+    if (reason.length < 3) throw new ProblemException(422, "validation_failed", { detail: "a reason of at least 3 characters is required" });
+    const s = await this.settings("updater.feed");
+    if (s.enabled !== true) throw new ProblemException(422, "validation_failed", { detail: "updater.feed is off in Settings." });
+    const binding = testFingerprintVerdict(feedConfigFingerprint(s), String(raw?.fingerprint ?? ""));
+    if (!binding.ok) throw new ProblemException(422, "validation_failed", { detail: binding.error ?? "fingerprint mismatch" });
+    const feedRaw = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
+    const parsed = parseUpdateFeed(feedRaw, String(s.host ?? ""));
+    if (!parsed.ok || !parsed.feed) throw new ProblemException(422, "validation_failed", { detail: parsed.error ?? "bad feed" });
+    const pem = await readVendorKeyPem(this.door, this.config);
+    const signed = signedFeedVerdict(feedRaw, parsed.feed, pem ?? "");
+    if (!signed.ok) {
+      await this.recordDelivery("feed_apply_refused", 422, 1, signed.error ?? "unsigned feed");
+      throw new ProblemException(422, "validation_failed", { detail: signed.error ?? "update feed is unsigned: apply refused" });
+    }
+    const resolved = await resolveWebhookUrl(parsed.feed.url);
+    if ("error" in resolved) throw new ProblemException(422, "validation_failed", { detail: resolved.error });
+    const out = await requestPinnedHttpsBody(resolved.target,
+      { method: "GET", headers: { accept: "application/octet-stream" }, timeoutMs: 60000, maxResponseBytes: 512 * 1024 * 1024 });
+    if (out.status < 200 || out.status >= 300) {
+      await this.recordDelivery("feed_download", out.status, 1, `download answered ${out.status}`);
+      throw new ProblemException(502, "validation_failed", { detail: `Update download answered ${out.status}; nothing was approved.` });
+    }
+    const verdict = downloadVerdict({ sha256: parsed.feed.sha256, size: parsed.feed.size }, out.body);
+    if (!verdict.ok) {
+      await this.recordDelivery("feed_download_refused", 422, 1, verdict.error ?? "checksum mismatch");
+      throw new ProblemException(422, "validation_failed", { detail: verdict.error ?? "downloaded package does not match the signed manifest; refused" });
+    }
+    const value = { ...s, approved_version: parsed.feed.version, approved_sha256: parsed.feed.sha256,
+      approved_at: new Date().toISOString() };
+    await this.door.queryRows(Prisma.sql`SELECT admin_save_setting('updater.feed'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+      ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`);
+    await this.recordDelivery("feed_apply_approved", 200, 1);
+    return { approved: true, version: parsed.feed.version, sha256: parsed.feed.sha256, bytes: verdict.bytes };
+  }
+
+  /** Full delete: only updater.feed, config wiped, back to OFF. The remote
+   * catalog is deleted only through its own door in MarketplaceService. */
   async wipe(key: string, reason = ""): Promise<unknown> {
     await this.admin();
-    if (key !== "updater.feed" && key !== "marketplace.remote_catalog") {
+    if (key !== "updater.feed") {
       throw new ProblemException(422, "validation_failed", { detail: `unknown updater key ${key}` });
     }
     const rows = await this.door.queryRows<{ j: unknown }[]>(Prisma.sql`SELECT updater_settings_delete(${key}::text,
-      ${reason.trim().length >= 3 ? reason.trim() : "updater/marketplace remote full delete"}::text) AS j`);
+      ${reason.trim().length >= 3 ? reason.trim() : "updater feed full delete"}::text) AS j`);
     return rows[0]?.j ?? { key, deleted: true, enabled: false };
   }
 

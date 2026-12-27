@@ -15,7 +15,7 @@ const fileOf = (pkg: unknown) => {
   return { buffer, size: buffer.length };
 };
 const signed = (over: Record<string, unknown> = {}, privateKey: KeyObject = vendor.privateKey) => {
-  const base = { format: 'sham-package/1', key: 'french', kind: 'language_pack',
+  const base = { format: 'marketplace-package/1', key: 'french', kind: 'language_pack',
     name_en: 'French', version: '1.0.0',
     payload: { code: 'fr', name: 'Français', dir: 'ltr', translations: { 'nav.home': 'Accueil' } },
     ...over };

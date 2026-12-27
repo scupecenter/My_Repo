@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import {
-  catalogEntryVerdict, downloadVerdict, feedConfigFingerprint, normaliseFeedConfig, paginateReleases,
+  downloadVerdict, feedConfigFingerprint, normaliseFeedConfig,
   canonicalFeedJson, parseUpdateFeed, remoteUpdateVerdict, signedFeedVerdict, supportLinkVerdict, testFingerprintVerdict, verifyCatalogSignature,
 } from "../src/settings/updater-marketplace-remote.rules";
 
@@ -21,14 +21,10 @@ describe("updater + marketplace remote 34/41", () => {
   it("signed remote catalog verifies with the vendor key, tamper fails", () => {
     const { publicKey, privateKey } = generateKeyPairSync("ed25519");
     const pem = publicKey.export({ type: "spki", format: "pem" }).toString();
-    const catalog = JSON.stringify([{ key: "pack-a", version: 2 }]);
+    const catalog = canonicalFeedJson([{ key: "pack-a", version: "2.0.0" }]);
     const sig = sign(null, Buffer.from(catalog), privateKey).toString("base64");
     expect(verifyCatalogSignature(catalog, sig, pem)).toBe(true);
-    expect(verifyCatalogSignature(catalog.replace("2", "3"), sig, pem)).toBe(false);
-  });
-  it("catalog entry verdict requires checksum and https download on pinned host", () => {
-    expect(catalogEntryVerdict({ key: "a", version: 1, download_url: "https://cdn.example/a.json", sha256: "b".repeat(64) }, "cdn.example").ok).toBe(true);
-    expect(catalogEntryVerdict({ key: "a", version: 1, download_url: "http://cdn.example/a.json", sha256: "b".repeat(64) }, "cdn.example").ok).toBe(false);
+    expect(verifyCatalogSignature(catalog.replace("2.0.0", "3.0.0"), sig, pem)).toBe(false);
   });
   it("feed fingerprint stable", () => {
     expect(feedConfigFingerprint({ enabled: true, host: "u.example" })).toMatch(/^[0-9a-f]{64}$/);
@@ -61,14 +57,6 @@ describe("updater + marketplace remote 34/41", () => {
     expect(downloadVerdict({ sha256: "a".repeat(64), size: pkg.length }, pkg).ok).toBe(false);
     expect(downloadVerdict({ sha256: sha, size: 999 }, pkg).ok).toBe(false);
     expect(downloadVerdict({ sha256: sha, size: null }, Buffer.alloc(0)).ok).toBe(false);
-  });
-  it("package 34 releases pagination is bounded", () => {
-    const rel = Array.from({ length: 25 }, (_, i) => ({ version: `1.0.${i}` }));
-    expect(paginateReleases(rel, 2, 10)).toMatchObject({ total: 25, pages: 3, page: 2, page_size: 10 });
-    expect(paginateReleases(rel, 2, 10).items).toHaveLength(10);
-    expect(paginateReleases(rel, 99, 10).items).toHaveLength(0);
-    expect(paginateReleases(rel, 1, 10000).page_size).toBe(100);
-    expect(paginateReleases("nope", 1, 10).total).toBe(0);
   });
   it("package 34 Test fingerprint is enforced on the normalised config", () => {
     const cfg = normaliseFeedConfig({ enabled: true, host: "updates.example", feed_url: "https://updates.example/feed.json", support_centre_url: "" });
