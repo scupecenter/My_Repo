@@ -17,9 +17,8 @@ import type { EmailApiConfig, EmailApiProvider } from '../mail/email-api';
  * channel is the authenticated data, the same pattern as outbound_channels.secret_enc)
  * and never returned over HTTP. At send time the runtime reads the enabled stored row
  * through the definer door notification_transport_runtime and unseals the secret inside
- * the server only; the server environment stays the fallback when the stored row is
- * off or incomplete, so entering values and activating is the whole job — no env file
- * edit and no restart.
+ * the server only; there is no environment fallback (package 7 repair): entering values in
+ * Settings, testing and activating is the whole job — no env file edit and no restart.
  */
 export type TransportChannel = 'smtp' | 'vapid';
 
@@ -119,7 +118,7 @@ export interface TransportRuntime {
 /**
  * The enabled stored row for the sender, secret unsealed in-server only. Returns
  * null when the row is off, incomplete, unreadable or the seal does not open —
- * the caller then falls back to the environment and says why in its status,
+ * the channel stays off and its status says so,
  * never silently pretending the stored settings are live.
  */
 export async function runtimeTransport(

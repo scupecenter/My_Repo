@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
-import { useMailStatus, useSendTestMail } from '@/api/logs';
+import { useMailStatus, useSendTestMail, useSaveMailWebhookSecret, useTestMailProvider, useDeleteMailProvider, type MailApiProvider } from '@/api/logs';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -20,6 +20,10 @@ export function EmailChannelSettings() {
   const toast = useToast();
   const q = useMailStatus();
   const test = useSendTestMail();
+  const saveWebhook = useSaveMailWebhookSecret();
+  const testProvider = useTestMailProvider();
+  const deleteProvider = useDeleteMailProvider();
+  const [webhookSecret, setWebhookSecret] = useState('');
   const stored = useTransportSetting('smtp');
   const saveStored = useSaveTransportSetting('smtp');
   const s = q.data?.settings ?? null;
@@ -185,6 +189,45 @@ export function EmailChannelSettings() {
           </div>
         )}
       </fieldset>
+
+      {isApi && (
+        <div className="space-y-2 rounded-md border border-line p-3" data-testid="emailchan-provider-panel">
+          <h3 className="text-sm font-semibold">{t('emailchan.provider_panel')}</h3>
+          <p className="text-xs text-mute">{t('emailchan.provider_panel_note')}</p>
+          <label className="block text-sm">{t('emailchan.webhook_secret')}
+            <input className="input mt-1 w-full" dir="ltr" type="password" data-testid="emailchan-webhook-secret" value={webhookSecret} maxLength={4000} autoComplete="new-password" onChange={(e) => setWebhookSecret(e.target.value)} />
+            <span className="text-xs text-mute">{t('emailchan.webhook_secret_hint')}</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" data-testid="emailchan-webhook-save" disabled={webhookSecret.trim().length < 8 || reason.trim().length < 3 || saveWebhook.isPending}
+              onClick={() => saveWebhook.mutate({ provider: provider as MailApiProvider, webhook_secret: webhookSecret.trim(), reason: reason.trim() },
+                { onSuccess: () => { setWebhookSecret(''); toast(t('emailchan.webhook_saved')); }, onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.webhook_save')}
+            </button>
+            <button className="btn" data-testid="emailchan-provider-test" disabled={reason.trim().length < 3 || testProvider.isPending}
+              onClick={() => testProvider.mutate({ provider: provider as MailApiProvider, reason: reason.trim() },
+                { onSuccess: (r) => toast(t(r.ok ? 'emailchan.provider_test_ok' : 'emailchan.provider_test_failed')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.provider_test')}
+            </button>
+            <button className="btn" data-testid="emailchan-provider-delete" disabled={reason.trim().length < 3 || deleteProvider.isPending}
+              onClick={() => deleteProvider.mutate({ provider: provider as MailApiProvider, reason: reason.trim() },
+                { onSuccess: () => toast(t('emailchan.provider_deleted')), onError: (err) => toast(errText(err, t)) })}>
+              {t('emailchan.provider_delete')}
+            </button>
+          </div>
+          {testProvider.data && <p className="text-xs" data-testid="emailchan-provider-test-result">{testProvider.data.detail}</p>}
+          <div className="text-xs text-mute" data-testid="emailchan-field-mapping">
+            <p className="font-semibold">{t('emailchan.field_mapping')}</p>
+            <ul className="list-disc ps-5">
+              <li>{t('emailchan.map_delivered')}</li>
+              <li>{t('emailchan.map_bounce')}</li>
+              <li>{t('emailchan.map_complaint')}</li>
+              <li>{t('emailchan.map_unsubscribe')}</li>
+            </ul>
+            <p>{t('emailchan.suppressed_counts', { suppressed: counts.suppressed_24h ?? 0 })}</p>
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2 rounded-md border border-line p-3">
         <h3 className="text-sm font-semibold">{t('emailchan.test_title')}</h3>

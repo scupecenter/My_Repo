@@ -230,3 +230,28 @@ export function sysQuery(f: SysFilter) {
   };
 }
 export const useSystemLog = (f: SysFilter) => usePaged<SystemLogEntry>('system-log', '/system-log', sysQuery(f));
+
+/** Package 7 repair: email API provider webhook secret (write-only), Test
+ * Connection while saved off, and complete delete. Settings only, no env. */
+export type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
+export function useSaveMailWebhookSecret() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { provider: MailApiProvider; webhook_secret: string; reason: string }>({
+    mutationFn: (body) => api.put('/admin/mail/provider/webhook-secret', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
+  });
+}
+export function useTestMailProvider() {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; provider: string; detail: string }, ApiError, { provider: MailApiProvider; reason: string }>({
+    mutationFn: (body) => api.post('/admin/mail/provider/test', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
+  });
+}
+export function useDeleteMailProvider() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { provider: MailApiProvider; reason: string }>({
+    mutationFn: (body) => api.del('/admin/mail/provider', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
+  });
+}

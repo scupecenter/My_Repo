@@ -6,6 +6,8 @@
  * environment and no code change at activation. Errors never quote the API
  * key or the provider body beyond a short status word.
  */
+import { allowlistPinnedFetch, MAIL_TRANSPORT_ALLOWLIST } from '../integrations/allowlist-pinned';
+
 export type EmailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
 
 export interface EmailApiConfig {
@@ -99,12 +101,19 @@ export type EmailApiFetch = (
 export async function emailApiSend(
   cfg: EmailApiConfig,
   m: EmailApiMessage,
-  fetchFn: EmailApiFetch = (url, init) => fetch(url, init),
+  fetchFn?: EmailApiFetch,
 ): Promise<{ messageId: string }> {
   const req = buildEmailApiRequest(cfg, m);
   let res: { status: number; text: () => Promise<string> };
   try {
-    res = await fetchFn(req.url, { ...req, signal: AbortSignal.timeout(cfg.timeoutMs) });
+    // Default transport is allowlist + DNS-pinned (package 7 repair); an
+    // injected fetchFn is the unit-test seam only.
+    res = fetchFn
+      ? await fetchFn(req.url, { ...req, signal: AbortSignal.timeout(cfg.timeoutMs) })
+      : await allowlistPinnedFetch(req.url,
+          { method: req.method, headers: req.headers, body: req.body, timeoutMs: cfg.timeoutMs },
+          MAIL_TRANSPORT_ALLOWLIST)
+          .then((r) => ({ status: r.status, text: async () => r.text }));
   } catch (e) {
     throw new EmailApiError(`the ${cfg.provider} API could not be reached: ${e instanceof Error ? e.message.slice(0, 160) : 'network error'}`, null, false);
   }

@@ -179,3 +179,22 @@ export function mailProviderDeletePlan(provider: MailDeliveryProvider): string[]
     'keep historical delivery log read-only',
   ];
 }
+
+/** Field Mapping (package 7 repair): provider delivery event -> local outcome.
+ * Hard bounce, complaint and unsubscribe suppress the recipient before any
+ * later provider send; delivered/open/click are recorded only. */
+export const MAIL_FIELD_MAPPING = [
+  { provider_event: 'delivered', local_outcome: 'delivered', suppress: false },
+  { provider_event: 'bounce', local_outcome: 'bounced', suppress: true },
+  { provider_event: 'dropped', local_outcome: 'bounced', suppress: true },
+  { provider_event: 'complaint', local_outcome: 'complained', suppress: true },
+  { provider_event: 'spamreport', local_outcome: 'complained', suppress: true },
+  { provider_event: 'unsubscribe', local_outcome: 'unsubscribed', suppress: true },
+  { provider_event: 'open', local_outcome: 'opened', suppress: false },
+  { provider_event: 'click', local_outcome: 'clicked', suppress: false },
+] as const;
+export function mailFieldMapping(providerEvent: string): { local_outcome: string; suppress: boolean } {
+  const row = MAIL_FIELD_MAPPING.find((r) => r.provider_event === providerEvent.toLowerCase());
+  return row ? { local_outcome: row.local_outcome, suppress: row.suppress }
+    : { local_outcome: 'recorded', suppress: false };
+}

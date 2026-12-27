@@ -18620,7 +18620,7 @@ paths:
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      description: System Admin or `view` on `admin.system_log`. Mail settings live in Settings only (package 7 repair, no env fallback); secrets are never shown.
       responses:
         '200':
           description: Status.
@@ -18734,6 +18734,87 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/mail/provider/webhook-secret:
+    put:
+      tags: [notifications]
+      operationId: saveMailProviderWebhookSecret
+      summary: Save the sealed delivery-webhook secret for Resend/SendGrid/Mailgun (write-only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, webhook_secret, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                webhook_secret: { type: string, minLength: 8, maxLength: 4000 }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/mail/provider/test:
+    post:
+      tags: [notifications]
+      operationId: testMailProvider
+      summary: Test Connection for the exact saved email API provider, while saved off; result recorded for its fingerprint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, provider, fingerprint, detail]
+                properties:
+                  ok: { type: boolean }
+                  provider: { type: string }
+                  fingerprint: { type: string }
+                  detail: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/mail/provider:
+    delete:
+      tags: [notifications]
+      operationId: deleteMailProvider
+      summary: Complete delete of one email API provider (webhook secret, recorded test, suppressions)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Deleted., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /integrations/mail/{provider}/webhook:
+    post:
+      tags: [notifications]
+      operationId: mailDeliveryWebhook
+      summary: Signed Resend/SendGrid/Mailgun delivery webhook (no session; bad signature answers 200 ignored)
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [resend, sendgrid, mailgun] } }
+      responses:
+        '200': { description: Recorded or ignored., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
   /admin/log-integrity/runs:
     get:
       tags: [system]

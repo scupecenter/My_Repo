@@ -15,6 +15,7 @@ import {
   effectiveInternalStamp, fromGoogleEvent, fromOutlookEvent, mapProviderCalendar,
   parseCalendarSecret, planCalendarSync, toGoogleEvent, toOutlookEvent,
 } from './calendar-sync';
+import { allowlistPinnedFetch, CALENDAR_TRANSPORT_ALLOWLIST } from '../integrations/allowlist-pinned';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -124,6 +125,20 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return { kind, cfg, secret };
   }
 
+  /** Allowlist + DNS-pinned provider transport (package 7 repair): fixed
+   * Google/Microsoft hosts only, redirects never followed, sealed tokens
+   * cannot be steered to another host. */
+  /** Replaced in tests with a mock provider; production is allowlist+pinned. */
+  transport: typeof allowlistPinnedFetch = allowlistPinnedFetch;
+  private async pinnedJson(url: string, init: { method?: string; headers?: Record<string, string>; body?: string }):
+    Promise<{ status: number; ok: boolean; data: Json }> {
+    const r = await this.transport(url,
+      { ...init, timeoutMs: PROVIDER_TIMEOUT_MS }, CALENDAR_TRANSPORT_ALLOWLIST);
+    let data: Json = {};
+    try { data = r.text ? (JSON.parse(r.text) as Json) : {}; } catch { data = {}; }
+    return { status: r.status, ok: r.ok, data };
+  }
+
   /** Access token from the sealed refresh token, renewed automatically and cached to expiry. */
   private async accessToken(ctx: {
     kind: CalendarKind; cfg: CalendarSyncConfig; secret: ReturnType<typeof parseCalendarSecret>;
@@ -140,17 +155,14 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       refreshToken: ctx.secret.refresh_token ?? '',
       tenant: ctx.cfg.tenant_id,
     });
-    let res: Response;
+    let res: { status: number; ok: boolean; data: Json };
     try {
-      res = await fetch(req.url, {
-        method: 'POST', headers: req.headers, body: req.body,
-        redirect: 'error', signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-      });
+      res = await this.pinnedJson(req.url, { method: 'POST', headers: req.headers, body: req.body });
     } catch {
       throw new ProblemException(502, 'service_unavailable',
         { detail: 'The calendar provider sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = res.data;
     if (!res.ok || typeof data.access_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -171,24 +183,21 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     json?: unknown,
   ): Promise<{ status: number; data: Json }> {
     const token = await this.accessToken(ctx);
-    let res: Response;
+    let res: { status: number; ok: boolean; data: Json };
     try {
-      res = await fetch(url, {
+      res = await this.pinnedJson(url, {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
           ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: json !== undefined ? JSON.stringify(json) : undefined,
-        redirect: 'error',
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
       });
     } catch {
       throw new ProblemException(502, 'service_unavailable',
         { detail: 'The calendar provider could not be reached.' });
     }
-    const text = await res.text().catch(() => '');
-    const data = (text ? (JSON.parse(text) as Json) : {}) as Json;
+    const data = res.data;
     if (!res.ok) {
       const err = (data.error as Json | undefined) ?? {};
       const code = typeof err.code === 'string' ? err.code
@@ -287,17 +296,14 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const cfg = calendarSyncConfig(s.config);
     const secret = parseCalendarSecret(s.secret);
     const req = calendarCodeExchangeRequest(calendarProviderOf(kind), cfg, secret, b.code);
-    let res: Response;
+    let res: { status: number; ok: boolean; data: Json };
     try {
-      res = await fetch(req.url, {
-        method: 'POST', headers: req.headers, body: req.body,
-        redirect: 'error', signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-      });
+      res = await this.pinnedJson(req.url, { method: 'POST', headers: req.headers, body: req.body });
     } catch {
       throw new ProblemException(502, 'service_unavailable',
         { detail: 'The calendar provider sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = res.data;
     if (!res.ok || typeof data.refresh_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {

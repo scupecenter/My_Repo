@@ -2,8 +2,9 @@ import { createHmac, generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   mailActivationVerdict, mailProviderDeletePlan, mailProviderFingerprint,
-  parseMailDeliveryEvents, verifyMailDeliverySignature,
+  parseMailDeliveryEvents, verifyMailDeliverySignature, mailFieldMapping, MAIL_FIELD_MAPPING,
 } from '../src/mail/mail-delivery-events';
+import { transportAllowlistProblem, MAIL_TRANSPORT_ALLOWLIST, CALENDAR_TRANSPORT_ALLOWLIST } from '../src/integrations/allowlist-pinned';
 
 /** Package 7: Resend/SendGrid/Mailgun signed delivery events (mock payloads, no network). */
 describe('mail delivery events', () => {
@@ -62,5 +63,24 @@ describe('mail delivery events', () => {
     expect(mailActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: fp, testOk: true }).allowed).toBe(true);
     expect(mailActivationVerdict({ enabled: false, fingerprint: fp, testedFingerprint: null, testOk: false }).allowed).toBe(true);
     expect(mailProviderDeletePlan('mailgun')).toHaveLength(4);
+  });
+  it('field mapping suppresses bounce/complaint/unsubscribe only', () => {
+    expect(mailFieldMapping('bounce')).toEqual({ local_outcome: 'bounced', suppress: true });
+    expect(mailFieldMapping('complaint').suppress).toBe(true);
+    expect(mailFieldMapping('unsubscribe').suppress).toBe(true);
+    expect(mailFieldMapping('delivered').suppress).toBe(false);
+    expect(mailFieldMapping('unknown-event')).toEqual({ local_outcome: 'recorded', suppress: false });
+    expect(MAIL_FIELD_MAPPING.length).toBeGreaterThanOrEqual(8);
+  });
+  it('transport allowlist: only fixed official https hosts, no credentials/port tricks', () => {
+    expect(transportAllowlistProblem('https://api.resend.com/emails', MAIL_TRANSPORT_ALLOWLIST)).toBeNull();
+    expect(transportAllowlistProblem('https://api.eu.mailgun.net/v3/x/messages', MAIL_TRANSPORT_ALLOWLIST)).toBeNull();
+    expect(transportAllowlistProblem('https://graph.microsoft.com/v1.0/me/calendars', CALENDAR_TRANSPORT_ALLOWLIST)).toBeNull();
+    expect(transportAllowlistProblem('https://evil.example/emails', MAIL_TRANSPORT_ALLOWLIST)).toBe('host_not_allowlisted');
+    expect(transportAllowlistProblem('https://api.resend.com.evil.example/emails', MAIL_TRANSPORT_ALLOWLIST)).toBe('host_not_allowlisted');
+    expect(transportAllowlistProblem('http://api.resend.com/emails', MAIL_TRANSPORT_ALLOWLIST)).toBe('https_only');
+    expect(transportAllowlistProblem('https://user:pass@api.resend.com/emails', MAIL_TRANSPORT_ALLOWLIST)).toBe('credentials_in_url');
+    expect(transportAllowlistProblem('https://api.resend.com:8443/emails', MAIL_TRANSPORT_ALLOWLIST)).toBe('port_not_allowed');
+    expect(transportAllowlistProblem('https://127.0.0.1/emails', MAIL_TRANSPORT_ALLOWLIST)).toBe('host_not_allowlisted');
   });
 });

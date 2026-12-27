@@ -17,6 +17,7 @@ import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
 import { emailApiFromTransport, getTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
 import { emailApiSend, EmailApiError, type EmailApiConfig } from './email-api';
+import { allowlistPinnedFetch, MAIL_TRANSPORT_ALLOWLIST } from '../integrations/allowlist-pinned';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import {
   mailActivationVerdict, mailProviderFingerprint, parseMailDeliveryEvents,
@@ -59,7 +60,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
  * Both write into the caller's request transaction, so a change that rolls back sends nothing. Mails leave the server from the worker (every minute
  * when JOBS_ENABLED is on, `processQueue()` in tests), with retry and back-off (setting `mail.retry_minutes`), then `dead` and an in-app notice to the
  * System Admins. Security alerts are queued by the database itself (sec_alert_raise) to every active System Admin.
- * With no SMTP_HOST the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
+ * With no mail channel enabled in Settings the worker marks each mail `logged`: the System Log records the kind, the masked address and the subject (never the body).
  */
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
@@ -69,7 +70,8 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private readonly cfg: MailConfig;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {
-    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
+    // Package 7 repair: Settings is the only mail configuration source; no env fallback.
+    this.cfg = { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
   get enabled(): boolean {
@@ -77,12 +79,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   }
 
   /**
-   * TEST2-20261218-28 (P01): the config a send actually uses — the enabled
-   * stored SMTP settings when complete, else the server environment. Read at
-   * send/status/test time, so activating in Settings needs no restart.
+   * The config a send actually uses: the enabled stored SMTP settings only
+   * (package 7 repair, zero env dependence). Read at send/status/test time,
+   * so activating in Settings needs no restart.
    */
   async effectiveCfg(): Promise<MailConfig> {
-    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? this.cfg;
+    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? this.cfg; // cfg is the disabled default, never env
   }
 
   /** Point 24: the enabled email API provider (Resend/SendGrid/Mailgun), when the admin chose one over SMTP. */
@@ -303,36 +305,44 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
    */
   async testProvider(raw: unknown) {
     const b = parse(providerBody, raw);
-    const rt = await runtimeTransport(this.db, this.config, 'smtp');
-    const api = emailApiFromTransport(rt ? { ...rt, enabled: true } : null);
-    // runtimeTransport only returns enabled rows; for a saved-off provider
-    // the admin door read below is the source of the exact configuration.
-    const stored = await getTransport(this.db, 'smtp').catch(() => null) as
-      { config?: Record<string, unknown>; has_secret?: boolean } | null;
-    const cfg = stored?.config ?? {};
+    // Package 7 repair: Test Connection must work while the provider is saved
+    // OFF (the activation gate requires a fresh pass before enabling), so the
+    // exact saved configuration and its sealed key are read through the admin
+    // door mail_transport_for_test (999990), never from env.
+    const rows0 = await this.db.tx.$queryRaw<{ j: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT mail_transport_for_test() AS j`);
+    const storedRow = rows0[0]?.j ?? {};
+    const cfg = (storedRow.config ?? {}) as Record<string, unknown>;
+    let apiKey: string | null = null;
+    if (typeof storedRow.secret_enc === 'string' && storedRow.secret_enc) {
+      const key = parseEncKey(this.config.totpEncKey);
+      if (!key) throw new ProblemException(500, 'internal_error', { detail: 'The encryption key is not configured.' });
+      try { apiKey = decryptSecret(key, 'notification-transport:smtp', storedRow.secret_enc).toString('utf8'); }
+      catch { apiKey = null; }
+    }
     const fingerprint = mailProviderFingerprint({
       provider: b.provider, fromAddress: String(cfg.from ?? ''),
       domain: String(cfg.api_domain ?? ''), apiBase: String(cfg.api_host ?? ''),
-      secretSealed: stored?.has_secret === true,
+      secretSealed: Boolean(apiKey),
     });
     let ok = false;
     let detail = 'Save the provider configuration off first, with its API key.';
-    if (api && api.provider === b.provider) {
+    if (cfg.provider === b.provider && apiKey) {
+      const domain = String(cfg.api_domain ?? '');
       const probe = b.provider === 'resend'
-        ? { url: 'https://api.resend.com/domains', headers: { authorization: `Bearer ${api.apiKey}` } }
+        ? { url: 'https://api.resend.com/domains', headers: { authorization: `Bearer ${apiKey}` } }
         : b.provider === 'sendgrid'
-          ? { url: 'https://api.sendgrid.com/v3/user/profile', headers: { authorization: `Bearer ${api.apiKey}` } }
-          : { url: `https://${api.apiHost === 'api.eu.mailgun.net' ? 'api.eu.mailgun.net' : 'api.mailgun.net'}/v3/domains/${encodeURIComponent(api.domain ?? '')}`,
-              headers: { authorization: `Basic ${Buffer.from(`api:${api.apiKey}`).toString('base64')}` } };
+          ? { url: 'https://api.sendgrid.com/v3/user/profile', headers: { authorization: `Bearer ${apiKey}` } }
+          : { url: `https://${cfg.api_host === 'api.eu.mailgun.net' ? 'api.eu.mailgun.net' : 'api.mailgun.net'}/v3/domains/${encodeURIComponent(domain)}`,
+              headers: { authorization: `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}` } };
       try {
-        const res = await fetch(probe.url, { headers: probe.headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+        const res = await allowlistPinnedFetch(probe.url,
+          { headers: probe.headers, timeoutMs: 15_000 }, MAIL_TRANSPORT_ALLOWLIST);
         ok = res.ok;
         detail = ok ? 'The provider accepted the sealed API key.' : `The provider answered ${res.status}.`;
       } catch (e) {
         detail = e instanceof Error ? e.message.slice(0, 200) : 'The provider could not be reached.';
       }
-    } else if (cfg.provider === b.provider && stored?.has_secret) {
-      detail = 'The provider is saved off; enablement stays locked until a test passes after saving on with the exact configuration.';
     }
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT mail_provider_record_test(${b.provider}::text, ${fingerprint}::text, ${ok}::boolean, ${b.reason}::text) AS j`);
@@ -397,7 +407,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test mail.' });
     const cfg = await this.effectiveCfg();
     const api = await this.effectiveApi();
-    if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or email API settings in Settings and switch the channel on, or set SMTP_HOST and SMTP_FROM in the server environment.' });
+    if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: enter the complete SMTP or email API settings in Settings, run Test Connection, and switch the channel on.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
     const via = api ? `${api.provider} API (from ${api.fromAddress})` : `${cfg.host}:${cfg.port} (${cfg.tls})`;
     const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nServer: ${via}\nTime: ${new Date().toISOString()}`;

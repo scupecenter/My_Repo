@@ -149,11 +149,13 @@ describe('Calendar sync journey with mock providers (migration 99990)', () => {
       saveSetting: vi.fn(async () => ({ kind: 'google_calendar' })),
     };
     const calls: { url: string; method: string }[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: { method?: string } = {}) => {
+    const transport = vi.fn(async (url: string, init: { method?: string } = {}) => {
       const u = String(url);
       calls.push({ url: u, method: init.method ?? 'GET' });
-      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
-        { status, headers: { 'Content-Type': 'application/json' } });
+      const json = (body: unknown, status = 200) => ({
+        status, ok: status >= 200 && status < 300, text: JSON.stringify(body),
+        host: new URL(u).hostname, pinnedAddresses: 1,
+      });
       if (u.includes('oauth2.googleapis.com/token') || u.includes('/oauth2/v2.0/token')) {
         return json({ access_token: 'at-1', refresh_token: 'rt-2', expires_in: 3600 });
       }
@@ -183,9 +185,10 @@ describe('Calendar sync journey with mock providers (migration 99990)', () => {
         });
       }
       return json({ items: [], value: [] });
-    }));
+    });
     const svc = new CalendarSyncService(ext as never, {} as never, { jobsEnabled: false } as never);
-    return { svc, ext, doors, calls };
+    svc.transport = transport as never;
+    return { svc, ext, doors, calls, transport };
   }
 
   it('link account, pick calendars, test, dry-run and two-way sync', async () => {
@@ -233,9 +236,10 @@ describe('Calendar sync journey with mock providers (migration 99990)', () => {
     expect(off.calls).toHaveLength(0);
 
     const { svc } = harness();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(
-      JSON.stringify({ error: 'invalid_grant' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } })));
+    svc.transport = (async () => ({
+      status: 400, ok: false, text: JSON.stringify({ error: 'invalid_grant' }),
+      host: 'oauth2.googleapis.com', pinnedAddresses: 1,
+    })) as never;
     await expect(svc.testConnection('google_calendar', { reason: REASON }))
       .rejects.toThrow(/refused the linked account/);
   });
