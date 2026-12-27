@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { OmConnectorIngest } from "./OmConnectorIngest";
 import {
   useOmBoard, useOmEnergySummary, useOmFault, useOmOncallAck, useOmPermitsBoard,
   useOmDecommissionRefresh, useOmPmGenerate, useOmSlaSweep,
@@ -176,6 +177,7 @@ export function OmOperations() {
           Propose decommission
         </button>
       </section>
+      <OmConnectorIngest />
     </main>
   );
 }

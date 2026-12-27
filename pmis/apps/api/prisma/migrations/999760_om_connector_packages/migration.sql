@@ -52,6 +52,9 @@ CREATE OR REPLACE FUNCTION public.om_connector_unmapped_resolve(p jsonb) RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_noc_events%ROWTYPE;
 BEGIN
+  IF nullif(p ->> 'site_id', '') IS NULL AND nullif(p ->> 'asset_id', '') IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'site_id_or_asset_id_required');
+  END IF;
   UPDATE public.om_noc_events
      SET site_id = coalesce(nullif(p ->> 'site_id', '')::uuid, site_id),
          asset_id = coalesce(nullif(p ->> 'asset_id', '')::uuid, asset_id),

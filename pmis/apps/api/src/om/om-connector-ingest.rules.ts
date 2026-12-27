@@ -174,8 +174,9 @@ export function parseSyslog(line: string, regionId: number): OmAlarmEnvelope {
 }
 
 /** Unmapped queue: no invented link; a human maps site/asset, then it resolves. */
-export function unmappedResolution(a: OmAlarmEnvelope, mappedSiteId: string | null): "mapped" | "unmapped" {
-  return mappedSiteId || a.site_code ? (mappedSiteId ? "mapped" : "unmapped") : "unmapped";
+export function unmappedResolution(_a: OmAlarmEnvelope, mappedSiteId: string | null): "mapped" | "unmapped" {
+  // A site_code string alone is not a link: only a human-chosen site/asset id maps.
+  return mappedSiteId ? "mapped" : "unmapped";
 }
 
 /** Metrics catalog: the only metric codes telemetry ingestion accepts. */
@@ -207,6 +208,24 @@ export function mqttPublishPacket(topic: string, payload: string, qos: 0 | 1, pa
 }
 
 /** Settings fingerprint: Test Connection success binds to this exact config. */
+/** MQTT 3.1.1 CONNECT packet (clean session, optional username/password). */
+export function mqttConnectPacket(clientId: string, username: string, password: string, keepAliveSeconds = 60): Buffer {
+  const field = (v: string): Buffer => {
+    const b = Buffer.from(v, "utf8");
+    return Buffer.concat([Buffer.from([b.length >> 8, b.length & 0xff]), b]);
+  };
+  const flags = 0x02 | (username ? 0x80 : 0) | (password ? 0x40 : 0);
+  const varHead = Buffer.concat([
+    field("MQTT"), Buffer.from([4, flags, keepAliveSeconds >> 8, keepAliveSeconds & 0xff]),
+  ]);
+  const payload = Buffer.concat([field(clientId), ...(username ? [field(username)] : []), ...(password ? [field(password)] : [])]);
+  const remaining = varHead.length + payload.length;
+  const lenBytes: number[] = [];
+  let n = remaining;
+  do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; lenBytes.push(b); } while (n > 0);
+  return Buffer.concat([Buffer.from([0x10, ...lenBytes]), varHead, payload]);
+}
+
 export function configFingerprint(config: Record<string, unknown>): string {
   const stable = JSON.stringify(Object.fromEntries(Object.entries(config).sort(([a], [b]) => a.localeCompare(b))));
   return createHash("sha256").update(stable).digest("hex");

@@ -3,8 +3,10 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { problems } from "../common/problem";
 import { DbService } from "../db/db.service";
+import { connect } from "node:net";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import {
-  OM_METRICS_CATALOG, configFingerprint, kafkaProducePayload, machineAuthOk,
+  OM_METRICS_CATALOG, configFingerprint, kafkaProducePayload, machineAuthOk, mqttConnectPacket, mqttPublishPacket,
   parseCsvAlarms, parseJsonAlarms, parseSyslog, parseTmf642Alarm, rateVerdict,
   snmpTrapToAlarm, type OmAlarmEnvelope, type SnmpTrap,
 } from "./om-connector-ingest.rules";
@@ -50,12 +52,26 @@ export class OmConnectorIngestService {
     return r[0]?.j;
   }
 
-  /** Test Connection: fingerprint of the exact saved config; enable refuses a stale test. */
+  /** Test Connection: real config completeness per key, fingerprint-bound. */
   async testConnection(auth: AuthContext, key: string): Promise<unknown> {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
+    const known = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"];
+    if (!known.includes(key)) throw problems.badRequest(`unknown connector key ${key}`);
     const s = await this.settings(key);
-    const { secret_envelope: _sealed, ...visible } = s;
-    return { key, ok: true, fingerprint: configFingerprint(visible), metrics: OM_METRICS_CATALOG.map((m) => m.code) };
+    const { secret_envelope: _sealed, machine_secret: _secret, ...visible } = s;
+    const missing: string[] = [];
+    if (key === "om.oss_ingestion" && !s.machine_secret) missing.push("machine_secret");
+    if (key === "om.snmp_syslog" && !s.snmp_version) missing.push("snmp_version");
+    if (key === "om.kafka_mqtt_bridge") {
+      if ((s.protocol ?? "kafka") === "mqtt") { if (!s.mqtt_host) missing.push("mqtt_host"); }
+      else if (!s.bridge_url) missing.push("bridge_url");
+      if (!s.topic) missing.push("topic");
+    }
+    return {
+      key, ok: missing.length === 0, enabled: s.enabled === true,
+      detail: missing.length ? `missing in Settings: ${missing.join(", ")}` : "configuration complete",
+      fingerprint: configFingerprint(visible), metrics: OM_METRICS_CATALOG.map((m) => m.code),
+    };
   }
 
   /** Package 29: TMF642 / JSON / CSV machine ingestion with HMAC auth. */
@@ -66,7 +82,8 @@ export class OmConnectorIngestService {
     if (!regionId) throw problems.badRequest("region_id is required");
     const rawBody = raw.format === "csv" ? String(raw.csv ?? "") : JSON.stringify(raw.body ?? {});
     const secret = typeof s.machine_secret === "string" ? s.machine_secret : "";
-    if (secret && !machineAuthOk(secret, String(raw.timestamp ?? ""), rawBody, String(raw.signature ?? ""), Math.floor(Date.now() / 1000))) {
+    if (!secret) throw problems.badRequest("om.oss_ingestion has no machine secret in Settings; ingestion is refused until one is sealed.");
+    if (!machineAuthOk(secret, String(raw.timestamp ?? ""), rawBody, String(raw.signature ?? ""), Math.floor(Date.now() / 1000))) {
       throw problems.forbidden("action_forbidden", "Machine signature is invalid or stale.");
     }
     const batch = raw.format === "csv" ? parseCsvAlarms(rawBody, regionId)
@@ -83,9 +100,19 @@ export class OmConnectorIngestService {
     this.rate("collector", 600);
     const regionId = Number(raw.region_id ?? 0);
     if (!regionId) throw problems.badRequest("region_id is required");
-    const alarm = raw.kind === "syslog"
-      ? parseSyslog(String(raw.line ?? ""), regionId)
-      : snmpTrapToAlarm(raw.trap as SnmpTrap, regionId, new Date().toISOString());
+    let alarm: OmAlarmEnvelope;
+    if (raw.kind === "syslog") {
+      if (!String(raw.line ?? "").trim()) throw problems.badRequest("syslog line is required");
+      alarm = parseSyslog(String(raw.line), regionId);
+      if (alarm.started_at.startsWith("1970-")) alarm = { ...alarm, started_at: new Date().toISOString() };
+    } else {
+      const trap = raw.trap;
+      if (!trap || typeof trap.enterprise !== "string" || typeof trap.agentAddress !== "string"
+        || !Number.isInteger(trap.genericTrap) || !Array.isArray(trap.varbinds)) {
+        throw problems.badRequest("a decoded SNMP trap (enterprise, agentAddress, genericTrap, varbinds) is required");
+      }
+      alarm = snmpTrapToAlarm(trap, regionId, new Date().toISOString());
+    }
     return this.ingest(alarm);
   }
 
@@ -98,15 +125,50 @@ export class OmConnectorIngestService {
 
   async resolveUnmapped(auth: AuthContext, raw: { id?: string; site_id?: string; asset_id?: string }): Promise<unknown> {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
+    if (!raw?.id || (!raw.site_id && !raw.asset_id)) {
+      throw problems.badRequest("id and a real site_id or asset_id link are required; an unmapped alarm is never marked mapped without a link");
+    }
     const j = JSON.stringify(raw ?? {});
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_unmapped_resolve(${j}::jsonb) AS j`;
     return r[0]?.j;
   }
 
-  /** Package 56: optional Kafka/MQTT bridge payload; OFF default, outbox unchanged. */
+  /** Package 56: optional Kafka/MQTT bridge, actually sent; OFF default. */
   async bridgePayload(auth: AuthContext, raw: { topic?: string; event?: Record<string, unknown> }): Promise<unknown> {
     const s = await this.gate(auth, "om.kafka_mqtt_bridge");
     const topic = String(raw.topic ?? s.topic ?? "om.alarms");
-    return { protocol: s.protocol ?? "kafka", topic, payload: kafkaProducePayload(topic, raw.event ?? {}) };
+    const event = raw.event ?? {};
+    if ((s.protocol ?? "kafka") === "mqtt") {
+      const host = String(s.mqtt_host ?? "");
+      if (!host) throw problems.badRequest("mqtt_host is not configured in Settings; nothing was sent");
+      const port = Number(s.mqtt_port ?? 1883);
+      const qos = (Number(s.qos ?? 1) === 0 ? 0 : 1) as 0 | 1;
+      await new Promise<void>((resolve, reject) => {
+        const sock = connect(port, host);
+        sock.setTimeout(15000, () => { sock.destroy(); reject(problems.badRequest("MQTT broker timed out")); });
+        sock.once("error", (e) => reject(problems.badRequest(`MQTT broker unreachable: ${e.message}`)));
+        sock.once("connect", () => {
+          sock.write(mqttConnectPacket("om-bridge", String(s.mqtt_username ?? ""), String(s.mqtt_password ?? "")));
+          sock.write(mqttPublishPacket(topic, JSON.stringify(event), qos, 1));
+          sock.write(Buffer.from([0xe0, 0x00])); // DISCONNECT
+          sock.end(() => resolve());
+        });
+      });
+      return { protocol: "mqtt", topic, sent: true };
+    }
+    const bridgeUrl = String(s.bridge_url ?? "");
+    if (!bridgeUrl) throw problems.badRequest("bridge_url is not configured in Settings; nothing was sent");
+    const resolved = await resolveWebhookUrl(`${bridgeUrl.replace(/\/$/, "")}/topics/${encodeURIComponent(topic)}`);
+    if ("error" in resolved) throw problems.badRequest(resolved.error);
+    const out = await requestPinnedHttpsBody(resolved.target, {
+      method: "POST",
+      headers: { "content-type": "application/vnd.kafka.json.v2+json", accept: "application/json" },
+      body: Buffer.from(JSON.stringify(kafkaProducePayload(topic, event)), "utf8"),
+      timeoutMs: 30000, maxResponseBytes: 1048576,
+    });
+    if (out.status < 200 || out.status >= 300) {
+      throw problems.badRequest(`Kafka bridge answered ${out.status}; the event was not accepted`);
+    }
+    return { protocol: "kafka", topic, sent: true, status: out.status };
   }
 }

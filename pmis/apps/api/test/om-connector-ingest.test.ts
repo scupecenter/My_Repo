@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import {
   OM_METRICS_CATALOG, clearOnRestore, configFingerprint, dedupeKeyOf, kafkaProducePayload,
-  machineAuthOk, mqttPublishPacket, parseCsvAlarms, parseJsonAlarms, parseSyslog,
+  machineAuthOk, mqttConnectPacket, mqttPublishPacket, parseCsvAlarms, parseJsonAlarms, parseSyslog,
   parseTmf642Alarm, rateVerdict, snmpTrapToAlarm, stormVerdict, unmappedResolution,
 } from "../src/om/om-connector-ingest.rules";
 
@@ -66,6 +66,13 @@ describe("om connector ingest 29/44/56", () => {
     expect(pkt.includes(Buffer.from("om/alarms"))).toBe(true);
   });
 
+  it("MQTT CONNECT packet frames protocol name and flags; unmapped needs a real link", () => {
+    const pkt = mqttConnectPacket("om-bridge", "user", "pass");
+    expect(pkt[0]).toBe(0x10);
+    expect(pkt.includes(Buffer.from("MQTT"))).toBe(true);
+    const a = parseSyslog("<134>1 2026-12-27T10:00:00Z host1 app 1 ID1 - down", 1);
+    expect(unmappedResolution({ ...a, site_code: "S1" }, null)).toBe("unmapped");
+  });
   it("metrics catalog and config fingerprint are stable and secret-free", () => {
     expect(OM_METRICS_CATALOG.length).toBeGreaterThanOrEqual(8);
     const fp = configFingerprint({ enabled: true, host: "oss.example" });
