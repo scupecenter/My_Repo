@@ -14796,6 +14796,53 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /calls/{call_id}/egress:
+    post:
+      tags: [calls]
+      operationId: setCallEgress
+      summary: Start or stop the Egress recording of one call
+      description: '9995691. Starter (or meeting organizer) only, and only while the recording switch is on (OFF by default). The service calls the LiveKit Egress server API over pinned https with retry/backoff; start is idempotent while a recording is live; the ledger row is connect_call_egress (definer-only, FORCE RLS). The output destination is the Egress service configured storage (external prerequisite); zero env.'
+      x-db-path: call_egress_authorize + call_egress_record
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action]
+              properties:
+                action: { type: string, enum: [start, stop] }
+      responses:
+        '200':
+          description: The recording state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallEgress' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /calls/webhook:
+    post:
+      tags: [calls]
+      operationId: livekitCallWebhook
+      summary: The signed LiveKit webhook receiver
+      description: '9995691. No session: the Authorization HS256 JWT signed with the sealed server secret, iss = the configured API key, the sha256 body claim and a live expiry are the proof, verified before any state is touched. Events are deduped by LiveKit event id in connect_call_webhook_events; room_finished ends the ledger call; egress_ended closes the recording row; lifecycle facts travel automation_event_outbox (IDs only).'
+      x-db-path: calls_webhook_record
+      security: []
+      parameters:
+        - { name: Authorization, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { description: Recorded (or an already-seen duplicate). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /settings/calls-features:
     get:
       tags: [settings]
@@ -84011,6 +84058,20 @@ components:
         ended_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         ended_at: { type: [string, 'null'], format: date-time }
         live: { type: boolean }
+        mine: { type: boolean }
+        video: { type: boolean }
+        screen_share: { type: boolean, description: '9995691. Screen-share switch in force.' }
+        recording: { type: boolean, description: '9995691. Recording switch in force.' }
+        egress_active: { type: boolean, description: '9995691. A recording is live for this call.' }
+    CallEgress:
+      type: object
+      additionalProperties: false
+      description: '9995691. The Egress recording state of one call.'
+      required: [call_id, egress_id, status]
+      properties:
+        call_id: { type: string, format: uuid }
+        egress_id: { type: [string, 'null'] }
+        status: { type: string, enum: [starting, active, ended, failed] }
     CallStartInput:
       type: object
       additionalProperties: false
@@ -84048,6 +84109,8 @@ components:
         direct: { type: boolean, description: 'Calls in a 1:1 thread.' }
         channels: { type: boolean, description: 'Group calls in a channel.' }
         meetings: { type: boolean, description: 'Calls on a meeting.' }
+        screen_share: { type: boolean, description: '9995691. Screen share in a call; OFF by default. The room token carries the screen_share publish source only while on.' }
+        recording: { type: boolean, description: '9995691. Egress recording by the call starter; OFF by default.' }
     CallsFeaturesState:
       allOf:
         - $ref: '#/components/schemas/CallsFeatures'

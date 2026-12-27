@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
-import { Auth } from '../auth/decorators';
+import { Auth, Public } from '../auth/decorators';
 import { CallsService } from './calls.service';
 
 // Calls (8064): start / read / token / end for voice, video and group calls in Connect.
@@ -37,6 +37,26 @@ export class CallsController {
   @HttpCode(200)
   token(@Auth() auth: AuthContext, @Param('id') id: string): Promise<{ token: string; url: string; room: string; ttl_seconds: number }> {
     return this.calls.token(auth, id);
+  }
+
+  /** Egress recording start/stop (9995691): starter/organizer only, only while recording is on. */
+  @Post('calls/:id/egress')
+  @HttpCode(200)
+  egress(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.calls.egress(auth, id, body);
+  }
+
+  /**
+   * The signed LiveKit webhook (9995691): no session -- the HS256 JWT
+   * signed with the sealed server secret plus the sha256 body claim is
+   * the proof, verified in the service before any state is touched.
+   */
+  @Public()
+  @Post('calls/webhook')
+  @HttpCode(200)
+  webhook(@Headers('authorization') authorization: string | undefined,
+          @Req() req: { rawBody?: Buffer }): Promise<Record<string, unknown>> {
+    return this.calls.webhook(authorization, req.rawBody);
   }
 
   @Post('calls/:id/end')

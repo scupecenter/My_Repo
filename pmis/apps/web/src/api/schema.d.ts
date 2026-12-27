@@ -11260,6 +11260,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calls/{call_id}/egress": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** Start or stop the Egress recording of one call */
+        post: operations["setCallEgress"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
+    "/calls/webhook": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get?: never; put?: never;
+        /** The signed LiveKit webhook receiver */
+        post: operations["livekitCallWebhook"];
+        delete?: never; options?: never; head?: never; patch?: never; trace?: never;
+    };
     "/settings/calls-features": {
         parameters: {
             query?: never;
@@ -64426,6 +64440,19 @@ export interface components {
             /** Format: date-time */
             ended_at: string | null;
             live: boolean;
+            mine?: boolean;
+            video?: boolean;
+            screen_share?: boolean;
+            recording?: boolean;
+            egress_active?: boolean;
+        };
+        /** @description 9995691. The Egress recording state of one call. */
+        CallEgress: {
+            /** Format: uuid */
+            call_id: string;
+            egress_id: string | null;
+            /** @enum {string} */
+            status: "starting" | "active" | "ended" | "failed";
         };
         CallStartInput: {
             /** @enum {string} */
@@ -64458,6 +64485,10 @@ export interface components {
             channels?: boolean;
             /** @description Calls on a meeting. */
             meetings?: boolean;
+            /** @description 9995691. Screen share in a call; OFF by default. */
+            screen_share?: boolean;
+            /** @description 9995691. Egress recording by the call starter; OFF by default. */
+            recording?: boolean;
         };
         CallsFeaturesState: components["schemas"]["CallsFeatures"] & {
             /** Format: date-time */
@@ -105749,6 +105780,18 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };
+    };
+    setCallEgress: {
+        parameters: { query?: never; header?: never; path: { call_id: string }; cookie?: never };
+        requestBody: { content: { "application/json": { action: "start" | "stop" } } };
+        responses: {
+            200: { headers: { [name: string]: unknown }; content: { "application/json": components["schemas"]["CallEgress"] } };
+        };
+    };
+    livekitCallWebhook: {
+        parameters: { query?: never; header: { Authorization: string }; path?: never; cookie?: never };
+        requestBody: { content: { "application/json": { [key: string]: unknown } } };
+        responses: { 200: { headers: { [name: string]: unknown }; content?: never } };
     };
     getCallToken: {
         parameters: {

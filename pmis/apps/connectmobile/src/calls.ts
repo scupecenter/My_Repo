@@ -28,6 +28,7 @@ export const CALL_ENDPOINTS = {
   state: 'GET /calls/:id',
   token: 'POST /calls/:id/token',
   end: 'POST /calls/:id/end',
+  egress: 'POST /calls/:id/egress',
 } as const;
 
 export type CallSurface = 'direct' | 'channel' | 'meeting';
@@ -40,6 +41,16 @@ export function callsSurfaceOn(settings: ConnectMobileSettings): boolean {
 /** Whether video shows on the phone: the calls surface plus the video switch (both off by default). */
 export function videoCallsOn(settings: ConnectMobileSettings): boolean {
   return callsSurfaceOn(settings) && settings.connect.videoCallsEnabled;
+}
+
+/** Screen share on the phone (9995691): the calls surface plus the server calls.features screen_share switch (OFF by default); the room token only carries the screen_share publish source when the admin enabled it. */
+export function screenShareOn(settings: ConnectMobileSettings, serverScreenShare: boolean): boolean {
+  return callsSurfaceOn(settings) && serverScreenShare === true;
+}
+
+/** Recording control on the phone (9995691): starter/organizer only, enforced again by the server door; shown only while the server recording switch is on (OFF by default). */
+export function recordingControlOn(settings: ConnectMobileSettings, serverRecording: boolean, mine: boolean): boolean {
+  return callsSurfaceOn(settings) && serverRecording === true && mine === true;
 }
 
 export type JoinGate = { ok: true } | { ok: false; reason: 'disabled' | 'killed' | 'calls_off' | 'offline' };
@@ -177,6 +188,12 @@ export class ConnectCallsClient {
     }
     if (u.username || u.password) throw new CallClientError('base_url_must_not_carry_credentials', null);
     this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
+  }
+
+  /** Start/stop the Egress recording of one call (9995691); the server door refuses non-starters and a recording switch that is off. */
+  async egress(callId: string, action: 'start' | 'stop'): Promise<{ call_id: string; egress_id: string | null; status: string }> {
+    this.gate();
+    return this.request('POST', `/calls/${callId}/egress`, { action });
   }
 
   /** The bounded delivery log (newest last); zero secrets by construction. */

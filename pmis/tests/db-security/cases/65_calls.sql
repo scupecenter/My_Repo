@@ -137,3 +137,39 @@ SELECT admin_clear_calls_config('carol must not delete this', NULL);
 -- @expect error P0001
 SELECT admin_record_calls_test(true, 'fake proof', repeat('a', 64));
 -- @end
+
+-- @case CA-16
+-- @title Carol counts the webhook ledger rows
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect output 0
+SELECT count(*) FROM connect_call_webhook_events;
+-- @end
+
+-- @case CA-17
+-- @title Carol records a fake webhook event without the signed job context
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error 42501
+SELECT calls_webhook_record('EV_fake', 'room_finished', 'call_fake', NULL, NULL);
+-- @end
+
+-- @case CA-18
+-- @title Carol counts the egress ledger rows
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect output 0
+SELECT count(*) FROM connect_call_egress WHERE call_id = '{{CALL_ALICE}}';
+-- @end
+
+-- @case CA-19
+-- @title Carol starts a recording on the call of Alice and Bob through the door
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT call_egress_authorize('{{CALL_ALICE}}');
+-- @end

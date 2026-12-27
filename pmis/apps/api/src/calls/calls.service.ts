@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -172,7 +172,7 @@ const TOKEN_TTL = 900;
 const b64url = (b: Buffer | string): string => Buffer.from(b).toString('base64url');
 
 /** The LiveKit access token: a plain HS256 JWT whose `video` claim carries the room grants. */
-export function mintCallToken(apiKey: string, secret: string, room: string, identity: string, name: string, ttlSeconds = TOKEN_TTL): string {
+export function mintCallToken(apiKey: string, secret: string, room: string, identity: string, name: string, ttlSeconds = TOKEN_TTL, screenShare = false): string {
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const payload = b64url(JSON.stringify({
@@ -181,7 +181,8 @@ export function mintCallToken(apiKey: string, secret: string, room: string, iden
     name,
     nbf: now - 10,
     exp: now + ttlSeconds,
-    video: { roomJoin: true, room, canPublish: true, canSubscribe: true },
+    video: { roomJoin: true, room, canPublish: true, canSubscribe: true,
+      canPublishSources: screenShare ? ['camera', 'microphone', 'screen_share', 'screen_share_audio'] : ['camera', 'microphone'] },
   }));
   const sig = createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
   return `${header}.${payload}.${sig}`;
@@ -238,6 +239,49 @@ export function cloudCallUrlError(raw: string): string | null {
   return null;
 }
 
+const egressBody = z.object({ action: z.enum(['start', 'stop']) }).strict();
+
+export interface LiveKitWebhookEvent { id: string; event: string; room: string | null; identity: string | null; egressId: string | null }
+
+/**
+ * Verify one LiveKit webhook delivery (9995691): HS256 JWT in the
+ * Authorization header, iss = the configured API key, sha256 claim =
+ * base64(sha256(raw body)), expiry live. Constant-time signature compare;
+ * returns the IDs-only event or null. The body is never trusted before
+ * the signature and digest both pass.
+ */
+export function verifyLiveKitWebhook(
+  authHeader: string | undefined, rawBody: Buffer | undefined, apiKey: string, secret: string,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): LiveKitWebhookEvent | null {
+  if (!authHeader || !rawBody || rawBody.length === 0 || rawBody.length > 262144) return null;
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const expected = createHmac('sha256', secret).update(`${parts[0]}.${parts[1]}`).digest();
+  let given: Buffer;
+  try { given = Buffer.from(parts[2]!, 'base64url'); } catch { return null; }
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  let header: { alg?: unknown }; let claims: { iss?: unknown; exp?: unknown; sha256?: unknown };
+  try {
+    header = JSON.parse(Buffer.from(parts[0]!, 'base64url').toString('utf8')) as { alg?: unknown };
+    claims = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as { iss?: unknown; exp?: unknown; sha256?: unknown };
+  } catch { return null; }
+  if (header.alg !== 'HS256' || claims.iss !== apiKey) return null;
+  if (typeof claims.exp !== 'number' || claims.exp < nowSeconds) return null;
+  const digest = createHash('sha256').update(rawBody).digest('base64');
+  if (typeof claims.sha256 !== 'string' || claims.sha256 !== digest) return null;
+  let body: { id?: unknown; event?: unknown; room?: { name?: unknown }; participant?: { identity?: unknown }; egress_info?: { egress_id?: unknown } };
+  try { body = JSON.parse(rawBody.toString('utf8')) as typeof body; } catch { return null; }
+  if (typeof body.id !== 'string' || !body.id || typeof body.event !== 'string' || !body.event) return null;
+  return {
+    id: body.id.slice(0, 200), event: body.event.slice(0, 64),
+    room: typeof body.room?.name === 'string' ? body.room.name.slice(0, 128) : null,
+    identity: typeof body.participant?.identity === 'string' ? body.participant.identity.slice(0, 200) : null,
+    egressId: typeof body.egress_info?.egress_id === 'string' ? body.egress_info.egress_id.slice(0, 200) : null,
+  };
+}
+
 interface CallsStoredConfig {
   mode: string; url: string; api_key: string; secret_enc: string | null;
   turn_url?: string; turn_secret_enc?: string | null;
@@ -290,6 +334,8 @@ export class CallsService {
         direct: typeof b.value.direct === 'boolean' ? b.value.direct : cur.direct !== false,
         channels: typeof b.value.channels === 'boolean' ? b.value.channels : cur.channels !== false,
         meetings: typeof b.value.meetings === 'boolean' ? b.value.meetings : cur.meetings !== false,
+        screen_share: typeof b.value.screen_share === 'boolean' ? b.value.screen_share : cur.screen_share === true,
+        recording: typeof b.value.recording === 'boolean' ? b.value.recording : cur.recording === true,
       };
       if (clean.enabled) {
         const cfg = await this.configState();
@@ -513,9 +559,95 @@ export class CallsService {
       Prisma.sql`SELECT calls_config_for_token() AS r`);
     const server = this.resolveServer(cfg);
     const name = auth.user.displayName ?? auth.user.id;
+    const feats = await this.features();
     const ice_servers = server.turnUrl && server.turnSecret
       ? [{ urls: server.turnUrl, ...turnCredential(server.turnSecret, auth.user.id) }]
       : [];
-    return { token: mintCallToken(server.apiKey, server.secret, room, auth.user.id, name), url: server.url, room, ttl_seconds: TOKEN_TTL, ice_servers };
+    return { token: mintCallToken(server.apiKey, server.secret, room, auth.user.id, name, TOKEN_TTL, feats.screen_share === true), url: server.url, room, ttl_seconds: TOKEN_TTL, ice_servers };
+  }
+
+  /**
+   * The signed LiveKit webhook (9995691): the Authorization JWT must be
+   * HS256-signed with the sealed server secret, carry iss = the configured
+   * API key, a sha256 claim equal to base64(sha256(raw body)) and a live
+   * expiry. Anything else is refused before any state is touched; a valid
+   * event is recorded deduped by its LiveKit event id through the signed
+   * calls_webhook job door (room_finished ends the ledger call).
+   */
+  async webhook(authHeader: string | undefined, rawBody: Buffer | undefined): Promise<Record<string, unknown>> {
+    const cfg = await this.door.ownTransactionDoorR<CallsStoredConfig | null>(
+      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
+      Prisma.sql`SELECT calls_config_for_token() AS r`);
+    const server = this.resolveServer(cfg);
+    const event = verifyLiveKitWebhook(authHeader, rawBody, server.apiKey, server.secret);
+    if (!event) throw new ProblemException(401, 'unauthenticated', { detail: 'The webhook signature is not accepted.' });
+    return this.door.ownTransactionDoorR<Record<string, unknown>>(
+      async (tx) => { await applyContext(tx, jobContext('calls_webhook')); },
+      Prisma.sql`SELECT calls_webhook_record(${event.id}::text, ${event.event}::text, ${event.room}::text, ${event.identity}::text, ${event.egressId}::text) AS r`);
+  }
+
+  /**
+   * Egress recording (9995691): start/stop the room-composite recording on
+   * the configured LiveKit server through the pinned-https server API.
+   * Starter/organizer only and only while recording is on (the database
+   * door decides); start is idempotent while a recording is live. The
+   * output destination is the Egress service's own configured storage
+   * (external prerequisite); no env value is read here.
+   */
+  async egress(auth: AuthContext, id: string, raw: unknown): Promise<Record<string, unknown>> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const b = parse(egressBody, raw);
+    let authz: { room: string; egress_id: string | null; status: string | null };
+    try {
+      authz = await this.door.rawDoorR<{ room: string; egress_id: string | null; status: string | null }>(Prisma.sql`SELECT call_egress_authorize(${id}::uuid) AS r`);
+    } catch (e) { throw mapDbError(e) ?? e; }
+    if (b.action === 'start' && authz.egress_id && (authz.status === 'active' || authz.status === 'starting')) {
+      return { call_id: id, egress_id: authz.egress_id, status: authz.status };
+    }
+    if (b.action === 'stop' && !authz.egress_id) {
+      return { call_id: id, egress_id: null, status: 'ended' };
+    }
+    const cfg = await this.door.ownTransactionDoorR<CallsStoredConfig | null>(
+      async (tx) => { await applyContext(tx, jobContext('calls_token')); },
+      Prisma.sql`SELECT calls_config_for_token() AS r`);
+    const server = this.resolveServer(cfg);
+    const path = b.action === 'start' ? 'StartRoomCompositeEgress' : 'StopEgress';
+    const payload = b.action === 'start'
+      ? { room_name: authz.room, layout: 'grid', audio_only: false,
+          file_outputs: [{ filepath: `calls/${id}.mp4` }] }
+      : { egress_id: authz.egress_id };
+    let egressId: string | null = authz.egress_id;
+    let failure: string | null = null;
+    for (let attempt = 1; attempt <= CALL_TEST_MAX_ATTEMPTS; attempt++) {
+      let status: number | null = null;
+      try {
+        const resolved = await this.resolvePinned(`${server.httpBase}/twirp/livekit.Egress/${path}`);
+        if ('error' in resolved) throw new Error(`The call server address is not a public address (${resolved.error}).`);
+        const res = await this.requestPinned(resolved.target, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(server.apiKey, server.secret)}` },
+          body: JSON.stringify(payload), timeoutMs: 8000, maxResponseBytes: 65536,
+        });
+        status = res.status;
+        if (res.status >= 200 && res.status < 300) {
+          try {
+            const info = JSON.parse(res.body.toString('utf8')) as { egress_id?: string };
+            if (info.egress_id) egressId = info.egress_id;
+          } catch { /* the ledger keeps the known id */ }
+          failure = null;
+          break;
+        }
+        failure = `LiveKit answered HTTP ${res.status} to ${path}.`;
+      } catch (e) {
+        failure = e instanceof Error ? e.message : 'network error';
+      }
+      if (!shouldRetryCallTest(attempt, status)) break;
+      await new Promise((resolve) => setTimeout(resolve, callTestRetryDelayMs(attempt)));
+    }
+    const recordStatus = failure ? 'failed' : b.action === 'start' ? 'active' : 'ended';
+    const recorded = await this.door.rawDoorR<Record<string, unknown>>(
+      Prisma.sql`SELECT call_egress_record(${id}::uuid, ${egressId}::text, ${recordStatus}::text, ${failure}::text) AS r`);
+    if (failure) throw new ProblemException(502, 'upstream_error', { detail: `The recording could not be ${b.action === 'start' ? 'started' : 'stopped'}: ${failure}` });
+    return recorded;
   }
 }

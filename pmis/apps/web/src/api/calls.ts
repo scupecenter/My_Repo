@@ -2,7 +2,7 @@
 // a channel or a meeting, behind calls.features (off by default). The server mints the room token; the web joins with livekit-client.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
-import type { CallState, CallToken, CallsConfig, CallsConfigTest, CallsDeliveryLog, CallsFeatures, CallsFeaturesState } from './types';
+import type { CallEgress, CallState, CallToken, CallsConfig, CallsConfigTest, CallsDeliveryLog, CallsFeatures, CallsFeaturesState } from './types';
 
 export type CallKind = 'direct' | 'channel' | 'meeting';
 
@@ -92,3 +92,12 @@ export function useClearCallsConfig() {
 
 /** The call-invitation delivery log (99956): counts by status + newest IDs-only rows. */
 export const useCallsDeliveries = (enabled = true) => useQuery({ queryKey: ['calls-deliveries'], enabled, queryFn: () => api.get<CallsDeliveryLog>('/settings/calls-deliveries'), staleTime: 15_000 });
+
+/** Egress recording start/stop (9995691): starter/organizer only, only while recording is on. */
+export function useCallEgress() {
+  const qc = useQueryClient();
+  return useMutation<CallEgress, ApiError, { id: string; action: 'start' | 'stop' }>({
+    mutationFn: ({ id, action }) => api.post<CallEgress>(`/calls/${id}/egress`, { body: { action } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls'] }); },
+  });
+}

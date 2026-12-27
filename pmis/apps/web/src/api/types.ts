@@ -430,6 +430,7 @@ export type MeetingFeatures = S['MeetingFeatures'];
 export type CallState = S['CallState'];
 export type CallToken = S['CallToken'];
 export type CallsFeatures = S['CallsFeatures'];
+export type CallEgress = S['CallEgress'];
 export type CallsFeaturesState = S['CallsFeaturesState'];
 export type CallsConfig = S['CallsConfig'];
 export type CallsConfigTest = S['CallsConfigTest'];

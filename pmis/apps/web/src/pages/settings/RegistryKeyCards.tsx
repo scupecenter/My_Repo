@@ -563,7 +563,7 @@ export function CallsSettings() {
   };
   if (!q.data || !cfg.data) return <QueryFallback queries={[q, cfg]} testid="callset-loading" />;
   const cur = q.data;
-  const base: CallsFeatures = { enabled: cur.enabled, video: cur.video, direct: cur.direct, channels: cur.channels, meetings: cur.meetings };
+  const base: CallsFeatures = { enabled: cur.enabled, video: cur.video, direct: cur.direct, channels: cur.channels, meetings: cur.meetings, screen_share: cur.screen_share, recording: cur.recording };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
@@ -586,6 +586,8 @@ export function CallsSettings() {
       {toggle('direct', 'callset-direct', 'callset.direct', 'callset.direct_note')}
       {toggle('channels', 'callset-channels', 'callset.channels', 'callset.channels_note')}
       {toggle('meetings', 'callset-meetings', 'callset.meetings', 'callset.meetings_note')}
+      {toggle('screen_share', 'callset-screen-share', 'callset.screen_share', 'callset.screen_share_note')}
+      {toggle('recording', 'callset-recording', 'callset.recording', 'callset.recording_note')}
       <div className="rounded-md bg-soft p-3" data-testid="callset-config">
         <h3 className="text-sm font-semibold">{t('callset.config')}</h3>
         <p className="mt-1 text-sm" data-testid="callset-config-state">

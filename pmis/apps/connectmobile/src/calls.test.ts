@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DEFAULT_CONNECT_MOBILE_SETTINGS, resolveConnectMobileSettings } from './settings.js';
 import {
   CALL_ENDPOINTS, CALL_TOKEN_MAX_ATTEMPTS, callRouteFor, callTokenRetryDelayMs,
-  callsSurfaceOn, mayJoinCall, shouldRetryTokenFetch, tokenRules, videoCallsOn,
+  callsSurfaceOn, mayJoinCall, recordingControlOn, screenShareOn, shouldRetryTokenFetch, tokenRules, videoCallsOn,
 } from './calls.js';
 import { idsOnlyPayload } from './push.js';
 
@@ -70,7 +70,7 @@ test('calls: an incoming-call push payload stays IDs-only and deep-links the cal
 });
 
 test('calls: the consumed endpoints are the 8064 set, no second copy', () => {
-  assert.deepEqual(Object.keys(CALL_ENDPOINTS).sort(), ['end', 'features', 'live', 'start', 'state', 'token']);
+  assert.deepEqual(Object.keys(CALL_ENDPOINTS).sort(), ['egress', 'end', 'features', 'live', 'start', 'state', 'token']);
 });
 
 import { ConnectCallsClient, CallClientError, type CallTransport } from './calls.js';
@@ -144,4 +144,12 @@ test('client: a clear-text or credentialled base URL is refused', () => {
   const base = { settings: () => ON, online: () => true, accessToken: async () => 'x' };
   assert.throws(() => new ConnectCallsClient({ ...base, baseUrl: 'http://pmis.example.com' }), CallClientError);
   assert.throws(() => new ConnectCallsClient({ ...base, baseUrl: 'https://u:p@pmis.example.com' }), CallClientError);
+});
+
+test('screen share and recording controls follow the server switches, OFF by default (9995691)', () => {
+  assert.equal(screenShareOn(ON, true), true);
+  assert.equal(screenShareOn(ON, false), false);
+  assert.equal(recordingControlOn(ON, true, true), true);
+  assert.equal(recordingControlOn(ON, true, false), false);
+  assert.equal(recordingControlOn(ON, false, true), false);
 });

@@ -1,9 +1,9 @@
-import { Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { Circle, Mic, MicOff, MonitorUp, PhoneOff, Square, Video, VideoOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Room, RoomEvent, Track } from 'livekit-client';
-import { getCallToken, useCall, useCallsFeatures, useEndCall } from '@/api/calls';
+import { getCallToken, useCall, useCallEgress, useCallsFeatures, useEndCall } from '@/api/calls';
 import { useMe } from '@/api/hooks';
 import { QueryFallback } from '@/components/States';
 import { errText } from '@/components/FormDialog';
@@ -21,10 +21,12 @@ export function CallPage() {
   const call = useCall(callId);
   const features = useCallsFeatures();
   const end = useEndCall();
+  const egress = useCallEgress();
   const [state, setState] = useState<'connecting' | 'live' | 'error'>('connecting');
   const [err, setErr] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(false);
+  const [shareOn, setShareOn] = useState(false);
   const [room] = useState(() => new Room());
   const tilesRef = useRef<HTMLDivElement>(null);
   const videoAllowed = features.data?.video !== false;
@@ -69,6 +71,7 @@ export function CallPage() {
 
   const toggleMic = async () => { const next = !micOn; await room.localParticipant.setMicrophoneEnabled(next); setMicOn(next); };
   const toggleCam = async () => { const next = !camOn; await room.localParticipant.setCameraEnabled(next); setCamOn(next); };
+  const toggleShare = async () => { const next = !shareOn; await room.localParticipant.setScreenShareEnabled(next); setShareOn(next); };
   const leave = () => { room.disconnect(); nav(-1); };
 
   if (!call.data) return <QueryFallback queries={[call]} testid="call-loading" />;
@@ -90,6 +93,18 @@ export function CallPage() {
         {videoAllowed && (
           <button type="button" className="btn" data-testid="call-cam" disabled={state !== 'live'} onClick={() => void toggleCam()}>
             {camOn ? <Video size={14} aria-hidden /> : <VideoOff size={14} aria-hidden />}{t(camOn ? 'calls.cam_off' : 'calls.cam_on')}
+          </button>
+        )}
+        {features.data?.screen_share && (
+          <button type="button" className="btn" data-testid="call-share" disabled={state !== 'live'} onClick={() => void toggleShare()}>
+            <MonitorUp size={14} aria-hidden />{t(shareOn ? 'calls.share_off' : 'calls.share_on')}
+          </button>
+        )}
+        {mine && features.data?.recording && c.live && (
+          <button type="button" className="btn" data-testid="call-record" disabled={egress.isPending}
+            onClick={() => egress.mutate({ id: c.id, action: c.egress_active ? 'stop' : 'start' })}>
+            {c.egress_active ? <Square size={14} aria-hidden /> : <Circle size={14} aria-hidden />}
+            {t(c.egress_active ? 'calls.record_stop' : 'calls.record_start')}
           </button>
         )}
         <button type="button" className="btn" data-testid="call-leave" onClick={leave}><PhoneOff size={14} aria-hidden />{t('calls.leave')}</button>

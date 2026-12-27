@@ -1,6 +1,6 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CALL_ACTIVATION_TEST_TTL_MS, CALL_TEST_MAX_ATTEMPTS, CallsService, callsActivationError, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential } from '../src/calls/calls.service';
+import { CALL_ACTIVATION_TEST_TTL_MS, CALL_TEST_MAX_ATTEMPTS, CallsService, callsActivationError, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential, verifyLiveKitWebhook } from '../src/calls/calls.service';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
@@ -203,5 +203,32 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
     expect(sql).toContain('calls_config_deleted');
     expect(sql).toContain('last_test_fingerprint');
     expect(sql).not.toContain('LIVEKIT_EMBEDDED');
+  });
+});
+
+describe('LiveKit webhook + screen share (9995691)', () => {
+  const body = Buffer.from(JSON.stringify({ id: 'EV_1', event: 'room_finished', room: { name: 'call_abc' } }), 'utf8');
+  const sign = (secret: string, iss: string, exp: number, digestBody: Buffer) => {
+    const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+    const pl = Buffer.from(JSON.stringify({ iss, exp, sha256: createHash('sha256').update(digestBody).digest('base64') })).toString('base64url');
+    return `${h}.${pl}.${createHmac('sha256', secret).update(`${h}.${pl}`).digest('base64url')}`;
+  };
+  const now = Math.floor(Date.now() / 1000);
+  it('accepts a correctly signed delivery and returns IDs only', () => {
+    expect(verifyLiveKitWebhook(sign('s3cret', 'key1', now + 300, body), body, 'key1', 's3cret', now))
+      .toEqual({ id: 'EV_1', event: 'room_finished', room: 'call_abc', identity: null, egressId: null });
+  });
+  it('refuses a wrong secret, a tampered body, a foreign issuer and an expired token', () => {
+    expect(verifyLiveKitWebhook(sign('wrong', 'key1', now + 300, body), body, 'key1', 's3cret', now)).toBeNull();
+    expect(verifyLiveKitWebhook(sign('s3cret', 'key1', now + 300, body), Buffer.from('{}'), 'key1', 's3cret', now)).toBeNull();
+    expect(verifyLiveKitWebhook(sign('s3cret', 'other', now + 300, body), body, 'key1', 's3cret', now)).toBeNull();
+    expect(verifyLiveKitWebhook(sign('s3cret', 'key1', now - 1, body), body, 'key1', 's3cret', now)).toBeNull();
+    expect(verifyLiveKitWebhook(undefined, body, 'key1', 's3cret', now)).toBeNull();
+  });
+  it('carries the screen_share publish source only when the admin enabled it', () => {
+    const off = payloadOf(mintCallToken('k', 's', 'call_abc', 'u1', 'A'));
+    expect(off.video.canPublishSources).toEqual(['camera', 'microphone']);
+    const on = payloadOf(mintCallToken('k', 's', 'call_abc', 'u1', 'A', 900, true));
+    expect(on.video.canPublishSources).toContain('screen_share');
   });
 });
