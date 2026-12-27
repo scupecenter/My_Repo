@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createCipheriv, createHash, createHmac } from "node:crypto";
 import {
-  OM_METRICS_CATALOG, applyFieldMapping, clearOnRestore, configFingerprint, decodeSnmpMessage,
+  OM_METRICS_CATALOG, allowedSourcesValid, applyFieldMapping, clearOnRestore, configFingerprint, decodeSnmpMessage,
   dedupeKeyOf, deliveryVerdict, kafkaProducePayload, machineAuthOk, mqttConnectPacket,
   mqttPublishPacket, mqttSubscribePacket, parseCsvAlarms, parseJsonAlarms, parseMqttPacket,
-  parseSyslog, parseTelemetryReadings, parseTmf642Alarm, rateVerdict, snmpGetPacket,
+  mqttTransportVerdict, ossNextOffset, parseSyslog, parseTelemetryReadings, parseTmf642Alarm, rateVerdict, snmpGetPacket, sourceAllowed,
   snmpTrapToAlarm, stormVerdict, unmappedResolution,
 } from "../src/om/om-connector-ingest.rules";
 
@@ -173,6 +173,30 @@ describe("om connector ingest 29/44/56", () => {
     expect(refused?.connackRc).toBe(5);
     expect(parseMqttPacket(Buffer.from([0x20, 0x02, 0x00, 0x00]))?.connackRc).toBe(0);
     expect(() => parseMqttPacket(Buffer.from([0x30, 0xff, 0xff, 0xff, 0x7f]))).toThrow(/1 MiB/);
+  });
+
+  it("Syslog/SNMP allowlist is fail-closed, exact IP and CIDR (package 44)", () => {
+    expect(sourceAllowed("10.0.0.9", [])).toBe(false);
+    expect(sourceAllowed("10.0.0.9", ["10.0.0.9"])).toBe(true);
+    expect(sourceAllowed("10.0.0.9", ["10.0.0.0/24"])).toBe(true);
+    expect(sourceAllowed("10.0.1.9", ["10.0.0.0/24"])).toBe(false);
+    expect(sourceAllowed("::ffff:10.0.0.9", ["10.0.0.9"])).toBe(true);
+    expect(allowedSourcesValid([])).toBe(false);
+    expect(allowedSourcesValid(["10.0.0.0/24"])).toBe(true);
+    expect(allowedSourcesValid(["not-an-ip"])).toBe(false);
+  });
+
+  it("MQTT password never travels plain TCP; TLS defaults to 8883 (package 56)", () => {
+    expect(mqttTransportVerdict({ mqtt_tls: false }, true).ok).toBe(false);
+    expect(mqttTransportVerdict({ mqtt_tls: false }, false)).toMatchObject({ ok: true, port: 1883 });
+    expect(mqttTransportVerdict({ mqtt_tls: true }, true)).toMatchObject({ ok: true, tls: true, port: 8883 });
+    expect(mqttTransportVerdict({ mqtt_tls: true, mqtt_port: 8884 }, true).port).toBe(8884);
+  });
+
+  it("OSS polling pagination is bounded and explicit (package 29)", () => {
+    expect(ossNextOffset(0, 1000, 1000, 10)).toBe(1000);
+    expect(ossNextOffset(0, 1000, 999, 10)).toBeNull();
+    expect(ossNextOffset(9000, 1000, 1000, 10)).toBeNull();
   });
 
   it("MQTT consumer framing: subscribe packet + publish parse (package 56)", () => {

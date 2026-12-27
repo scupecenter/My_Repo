@@ -58,6 +58,14 @@ external bridge and never parallels the outbox.
   acked only after handling; SNMPv3 auth/priv are required when configured
   (SHA-256 USM key length fixed); v3 polling is refused at Test (traps only),
   healthy polls raise no alarm, failure raises and recovery clears.
-- Listeners honour optional `allowed_sources`; TCP Syslog is buffer/time
-  capped. Inbound batches over the 1000-row page are rejected explicitly
+- Listeners are fail-closed: `allowed_sources` (exact IPs / IPv4 CIDRs) is
+  required at Test/enable and an empty list admits nobody (Syslog has no
+  other authentication); TCP Syslog is buffer/time capped.
+- MQTT: `mqtt_tls` (verified TLS, optional screen `mqtt_ca_pem`, default
+  port 8883) is required whenever a password is sealed — a password never
+  travels plain TCP; publish, consumer and Test share the one socket door.
+- OSS native polling: `poll_enabled` + `base_url` polls the alarms endpoint
+  pinned-https with offset/limit pages (1000 x 10 max), optional sealed
+  `api_key`, field-mapped into `om_noc_events`. Wipe closes listeners and
+  the MQTT/Kafka consumer immediately, not only at the next reconcile. Inbound batches over the 1000-row page are rejected explicitly
   (page the feed), never silently truncated. Unmapped resolve is on screen.

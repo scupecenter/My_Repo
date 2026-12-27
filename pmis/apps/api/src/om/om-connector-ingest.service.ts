@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { createSocket, type Socket as UdpSocket } from "node:dgram";
 import { connect, createServer, type Server, type Socket } from "node:net";
+import { connect as tlsConnect } from "node:tls";
 import { createHash } from "node:crypto";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -13,9 +14,10 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinne
 import {
   OM_METRICS_CATALOG, configFingerprint, decodeSnmpMessage, deliveryVerdict,
   kafkaProducePayload, machineAuthOk, mqttConnectPacket, mqttPubackPacket,
-  mqttPublishPacket, mqttSubscribePacket, parseCsvAlarms, parseJsonAlarms,
+  allowedSourcesValid, mqttPublishPacket, mqttSubscribePacket, mqttTransportVerdict,
+  ossNextOffset, parseCsvAlarms, parseJsonAlarms,
   parseMqttPacket, parseSyslog, parseTelemetryReadings, parseTmf642Alarm,
-  rateVerdict, snmpGetPacket, snmpTrapToAlarm,
+  rateVerdict, snmpGetPacket, snmpTrapToAlarm, sourceAllowed,
   type FieldMapping, type OmAlarmEnvelope, type SnmpTrap,
 } from "./om-connector-ingest.rules";
 
@@ -42,7 +44,7 @@ import {
 const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as const;
 type ConnectorKey = (typeof KEYS)[number];
 const SECRET_FIELDS: Record<ConnectorKey, string[]> = {
-  "om.oss_ingestion": ["machine_secret"],
+  "om.oss_ingestion": ["machine_secret", "api_key"],
   "om.snmp_syslog": ["community", "auth_key", "priv_key"],
   "om.kafka_mqtt_bridge": ["mqtt_password", "api_key"],
 };
@@ -58,6 +60,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   private tcpSyslog: Server | undefined;
   private listenerSig = "";
   private lastPollAt = 0;
+  private lastOssPollAt = 0;
   private mqttSock: Socket | undefined;
   private mqttSig = "";
   private kafkaConsumer: string | null = null;
@@ -217,6 +220,13 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     // the registry default (OFF) is what remains.
     await this.db.tx.$queryRaw`SELECT admin_delete_setting(${key}::text, 'global'::text,
       NULL::text, NULL::uuid, NULL::text, 'om connector full delete'::text)`;
+    if (key === "om.snmp_syslog") {
+      this.udpSyslog?.close(); this.udpTrap?.close(); this.tcpSyslog?.close();
+      this.udpSyslog = this.udpTrap = undefined; this.tcpSyslog = undefined; this.listenerSig = "";
+    }
+    if (key === "om.kafka_mqtt_bridge") {
+      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = ""; this.kafkaConsumer = null;
+    }
     return { key, wiped: true, enabled: false };
   }
 
@@ -240,6 +250,9 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       }
       if (key === "om.snmp_syslog") {
         if (!Number(s.region_id)) return { ok: false, detail: "region_id is required" };
+        if (!allowedSourcesValid(s.allowed_sources)) {
+          return { ok: false, detail: "allowed_sources is required (exact IPs or IPv4 CIDRs); Syslog/SNMP listeners are fail-closed and admit nobody without it" };
+        }
         const version = String(s.snmp_version ?? "v3");
         if (version === "v3" && !s.snmp_user) return { ok: false, detail: "snmp_user is required for v3" };
         if (version !== "v3" && !this.unseal(key, "community", s)) {
@@ -261,6 +274,8 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       if ((s.protocol ?? "kafka") === "mqtt") {
         const host = String(s.mqtt_host ?? "");
         if (!host) return { ok: false, detail: "mqtt_host is not configured" };
+        const verdict = mqttTransportVerdict(s, Boolean(this.unseal(key, "mqtt_password", s)));
+        if (!verdict.ok) return { ok: false, detail: verdict.detail };
         await this.mqttRoundTrip(s, topic, null);
         return { ok: true, detail: "MQTT broker accepted CONNECT" };
       }
@@ -446,15 +461,28 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     });
     if (out.status < 200 || out.status >= 300) throw new Error(`Kafka bridge answered ${out.status}`);
   }
+  /** One MQTT socket door: TLS (verified, optional screen CA) or plain TCP
+   * only when no password is sealed; the verdict is enforced here too. */
+  private mqttSocket(s: Cfg): Socket {
+    const host = String(s.mqtt_host ?? "");
+    if (!host) throw new Error("mqtt_host is not configured in Settings");
+    const verdict = mqttTransportVerdict(s, Boolean(this.unseal("om.kafka_mqtt_bridge", "mqtt_password", s)));
+    if (!verdict.ok) throw new Error(verdict.detail);
+    if (!verdict.tls) return connect(verdict.port, host);
+    const ca = typeof s.mqtt_ca_pem === "string" && s.mqtt_ca_pem.trim() ? s.mqtt_ca_pem : undefined;
+    return tlsConnect({
+      host, port: verdict.port, servername: host, ca,
+      rejectUnauthorized: true, minVersion: "TLSv1.2",
+    });
+  }
   /** MQTT CONNECT (+PUBLISH QoS1 with PUBACK wait when payload given). */
   private mqttRoundTrip(s: Cfg, topic: string, payload: string | null): Promise<void> {
     const host = String(s.mqtt_host ?? "");
     if (!host) return Promise.reject(new Error("mqtt_host is not configured in Settings"));
-    const port = Number(s.mqtt_port ?? 1883);
     const qos = (Number(s.qos ?? 1) === 0 ? 0 : 1) as 0 | 1;
     const password = this.unseal("om.kafka_mqtt_bridge", "mqtt_password", s);
     return new Promise<void>((resolve, reject) => {
-      const sock = connect(port, host);
+      const sock = this.mqttSocket(s);
       let buf = Buffer.alloc(0);
       let stage = 0;
       const fail = (m: string) => { sock.destroy(); reject(new Error(m)); };
@@ -510,6 +538,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         const bridge = await this.settings("om.kafka_mqtt_bridge");
         const oss = await this.settings("om.oss_ingestion");
         this.reconcileListeners(collector);
+        await this.pollOss(oss);
         await this.pollAgents(collector);
         await this.consumeBridge(bridge, oss);
         await this.drainDeliveries(bridge);
@@ -524,7 +553,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     return s.enabled === true && s.tested_fingerprint === this.fingerprint(key, s);
   }
   private reconcileListeners(s: Cfg): void {
-    const on = this.runtimeOk("om.snmp_syslog", s) && Number(s.region_id) > 0;
+    const on = this.runtimeOk("om.snmp_syslog", s) && Number(s.region_id) > 0 && allowedSourcesValid(s.allowed_sources);
     const sig = on ? JSON.stringify([s.syslog_port, s.trap_port, s.syslog_tcp_port, s.region_id, s.allowed_sources]) : "";
     if (sig === this.listenerSig) return;
     this.udpSyslog?.close(); this.udpTrap?.close(); this.tcpSyslog?.close();
@@ -533,7 +562,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     if (!on) return;
     const regionId = Number(s.region_id);
     const allowed = Array.isArray(s.allowed_sources) ? s.allowed_sources.map(String) : [];
-    const sourceOk = (addr: string) => !allowed.length || allowed.includes(addr);
+    const sourceOk = (addr: string) => sourceAllowed(addr, allowed); // fail-closed: empty admits nobody
     const onSyslog = (line: string) => void this.jobTx(async () => {
       const cfg = await this.gate(null, "om.snmp_syslog");
       this.rate("collector", Number(cfg.rate_limit_per_minute ?? 600));
@@ -608,6 +637,38 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       send();
     });
   }
+  /** Package 29 native polling: pinned-https GET of the screen base_url
+   * alarms endpoint, offset/limit pages (1000 x 10 max), field-mapped into
+   * om_noc_events; dedupe/conflict stay in om_oss_alarm_ingest. */
+  private async pollOss(s: Cfg): Promise<void> {
+    if (!this.runtimeOk("om.oss_ingestion", s) || s.poll_enabled !== true) return;
+    const base = String(s.base_url ?? "");
+    if (!base || !Number(s.region_id)) return;
+    const everyMs = Math.max(30, Number(s.poll_interval_seconds ?? 300)) * 1000;
+    if (Date.now() - this.lastOssPollAt < everyMs) return;
+    this.lastOssPollAt = Date.now();
+    const apiKey = this.unseal("om.oss_ingestion", "api_key", s);
+    let offset: number | null = 0;
+    while (offset !== null) {
+      const sep = base.includes("?") ? "&" : "?";
+      const resolved = await resolveWebhookUrl(`${base}${sep}offset=${offset}&limit=1000`);
+      if ("error" in resolved) throw new Error(resolved.error);
+      const out = await requestPinnedHttpsBody(resolved.target, {
+        method: "GET",
+        headers: { accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+        timeoutMs: 30000, maxResponseBytes: 4194304,
+      });
+      if (out.status < 200 || out.status >= 300) throw new Error(`OSS polling answered ${out.status}`);
+      const parsed = JSON.parse(out.body.toString("utf8")) as Cfg;
+      const rows = Array.isArray(parsed) ? parsed
+        : Array.isArray(parsed.alarms) ? parsed.alarms
+        : Array.isArray(parsed.items) ? parsed.items
+        : Array.isArray(parsed.data) ? parsed.data : [];
+      const { alarms } = parseJsonAlarms(rows, Number(s.region_id), this.mapping(s));
+      for (const alarm of alarms) await this.ingest(alarm);
+      offset = ossNextOffset(offset, 1000, rows.length, 10);
+    }
+  }
   private pollState = new Map<string, boolean>();
   private async pollAgents(s: Cfg): Promise<void> {
     if (!this.runtimeOk("om.snmp_syslog", s)) return;
@@ -644,7 +705,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
    * alarms/telemetry; a poison row dead-letters instead of blocking. */
   private async consumeBridge(bridge: Cfg, oss: Cfg): Promise<void> {
     if (!this.runtimeOk("om.kafka_mqtt_bridge", bridge) || bridge.consume_enabled !== true) {
-      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = "";
+      this.mqttSock?.destroy(); this.mqttSock = undefined; this.mqttSig = ""; this.kafkaConsumer = null;
       return;
     }
     const topic = String(bridge.consume_topic ?? bridge.topic ?? "om.alarms");
@@ -680,12 +741,12 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       }
     };
     if ((bridge.protocol ?? "kafka") === "mqtt") {
-      const sig = JSON.stringify([bridge.mqtt_host, bridge.mqtt_port, topic]);
+      const sig = `${this.fingerprint("om.kafka_mqtt_bridge", bridge)}:${topic}`;
       if (sig === this.mqttSig && this.mqttSock) return;
       this.mqttSock?.destroy();
       this.mqttSig = sig;
       const password = this.unseal("om.kafka_mqtt_bridge", "mqtt_password", bridge);
-      const sock = connect(Number(bridge.mqtt_port ?? 1883), String(bridge.mqtt_host ?? ""));
+      const sock = this.mqttSocket(bridge);
       this.mqttSock = sock;
       let buf = Buffer.alloc(0);
       sock.on("error", (e) => { this.log.warn(`mqtt consumer: ${e.message}`); this.mqttSig = ""; });

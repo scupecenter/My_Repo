@@ -1,1 +1,2 @@
 - Packages 29/44/56: OSS/NMS+Telemetry (TMF642/JSON/CSV, HMAC, storm/rate, unmapped, metrics), SNMP/Syslog collector and Kafka/MQTT bridge over om_noc_events, OFF by default (999760).
+- Audit repair 29/44/56: fail-closed allowed_sources for Syslog/SNMP, MQTT TLS required with a sealed password, OSS offset/limit polling, immediate listener/consumer close on wipe.

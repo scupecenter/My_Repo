@@ -329,6 +329,63 @@ export function deliveryVerdict(
     : { state: "retry", backoffSeconds: backoffSeconds(attempts) };
 }
 
+/* ---- Collector source allowlist + MQTT transport + OSS paging ---- */
+
+/** Syslog/SNMP listeners are fail-closed: an empty allowlist admits nobody.
+ * Entries are exact IPs or IPv4 CIDRs (the screen's `allowed_sources`). */
+export function sourceAllowed(address: string, allowed: readonly string[]): boolean {
+  const addr = address.replace(/^::ffff:/, "").toLowerCase();
+  const v4 = (v: string): number | null => {
+    const parts = v.split(".");
+    if (parts.length !== 4) return null;
+    let n = 0;
+    for (const part of parts) {
+      if (!/^\d{1,3}$/.test(part) || Number(part) > 255) return null;
+      n = n * 256 + Number(part);
+    }
+    return n;
+  };
+  for (const raw of allowed) {
+    const entry = String(raw).trim().replace(/^::ffff:/, "").toLowerCase();
+    if (!entry) continue;
+    const [base, bitsRaw] = entry.split("/");
+    if (bitsRaw === undefined) { if (entry === addr) return true; continue; }
+    const bits = Number(bitsRaw);
+    const a = v4(addr); const b = v4(base ?? "");
+    if (a === null || b === null || !Number.isInteger(bits) || bits < 0 || bits > 32) continue;
+    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+    if (((a & mask) >>> 0) === ((b & mask) >>> 0)) return true;
+  }
+  return false;
+}
+export function allowedSourcesValid(allowed: unknown): boolean {
+  return Array.isArray(allowed) && allowed.length > 0
+    && allowed.every((e) => typeof e === "string" && e.trim()
+      && sourceAllowed(e.trim().split("/")[0] as string, [e.trim()]));
+}
+
+/** MQTT transport verdict: a sealed password never travels plain TCP. */
+export function mqttTransportVerdict(
+  cfg: { mqtt_tls?: unknown; mqtt_port?: unknown }, hasPassword: boolean,
+): { ok: boolean; tls: boolean; port: number; detail: string } {
+  const tls = cfg.mqtt_tls === true;
+  const port = Number(cfg.mqtt_port ?? (tls ? 8883 : 1883));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { ok: false, tls, port, detail: "mqtt_port is invalid" };
+  }
+  if (hasPassword && !tls) {
+    return { ok: false, tls, port, detail: "mqtt_password is sealed but mqtt_tls is off; enable TLS (mqtts) so the password never travels plain TCP" };
+  }
+  return { ok: true, tls, port, detail: tls ? "MQTT over TLS" : "MQTT plain TCP (no password)" };
+}
+
+/** OSS alarm polling pagination: offset/limit pages, bounded, explicit end. */
+export function ossNextOffset(offset: number, pageSize: number, returned: number, maxPages: number): number | null {
+  const page = Math.floor(offset / pageSize);
+  if (returned < pageSize || page + 1 >= maxPages) return null;
+  return offset + pageSize;
+}
+
 /* ---- SNMP wire (BER): v1/v2c trap + GET response, v3 USM auth/priv ---- */
 function berLen(n: number): Buffer {
   if (n < 128) return Buffer.from([n]);

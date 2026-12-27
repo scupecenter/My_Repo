@@ -126,7 +126,8 @@ END $$;
 -- Repair (packages 29/44/56): sealed secrets only (plaintext stripped),
 -- Test fingerprint stored by the API and enforced at every runtime gate,
 -- field mapping + listener/polling/consumer config in Settings, and the
--- bridge/consumer delivery ledger with retry + dead-letter. The ledger is
+-- bridge/consumer delivery ledger with retry + dead-letter. Listeners are
+-- fail-closed without allowed_sources; MQTT password requires mqtt_tls. The ledger is
 -- delivery state for the external bridge only; system events still travel
 -- automation_event_outbox alone (its drain must never mark a bridge
 -- delivery done without publishing it).
@@ -158,14 +159,14 @@ DO $$ BEGIN
 END $$;
 
 UPDATE public.settings
-   SET value = '{"region_id":null,"field_mapping":{},"base_url":null}'::jsonb || value, updated_at = now()
+   SET value = '{"region_id":null,"field_mapping":{},"base_url":null,"poll_enabled":false,"poll_interval_seconds":300}'::jsonb || value, updated_at = now()
  WHERE key = 'om.oss_ingestion';
 UPDATE public.settings
-   SET value = '{"region_id":null,"trap_port":162,"syslog_tcp_port":null,"poll_interval_seconds":300,"poll_agents":[],"poll_oids":["1.3.6.1.2.1.1.3.0","1.3.6.1.2.1.1.5.0"],"snmp_user":null,"auth_protocol":"sha1","priv_protocol":"aes128"}'::jsonb || value,
+   SET value = '{"region_id":null,"trap_port":162,"syslog_tcp_port":null,"poll_interval_seconds":300,"poll_agents":[],"poll_oids":["1.3.6.1.2.1.1.3.0","1.3.6.1.2.1.1.5.0"],"snmp_user":null,"auth_protocol":"sha1","priv_protocol":"aes128","allowed_sources":[]}'::jsonb || value,
        updated_at = now()
  WHERE key = 'om.snmp_syslog';
 UPDATE public.settings
-   SET value = '{"region_id":null,"consume_enabled":false,"consume_topic":null,"consumer_group":"om-bridge","delivery_max_attempts":5,"mqtt_host":null,"mqtt_port":1883,"mqtt_username":null,"bridge_url":null}'::jsonb || value,
+   SET value = '{"region_id":null,"consume_enabled":false,"consume_topic":null,"consumer_group":"om-bridge","delivery_max_attempts":5,"mqtt_host":null,"mqtt_port":1883,"mqtt_username":null,"bridge_url":null,"mqtt_tls":false,"mqtt_ca_pem":null}'::jsonb || value,
        updated_at = now()
  WHERE key = 'om.kafka_mqtt_bridge';
 
