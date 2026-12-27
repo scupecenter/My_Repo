@@ -77,6 +77,10 @@ export class BackupSettingsController {
   @HttpCode(200)
   deleteActivationAlias(@Body() body: unknown) { return this.activation.deleteConnection(body); }
 
+  @Post("activation/drill/enable")
+  @HttpCode(200)
+  enableDrill(@Body() body: unknown) { return this.activation.enableRestoreDrill(body); }
+
   @Post("restore/test")
   @HttpCode(200)
   @UseInterceptors(restoreUpload())

@@ -67,7 +67,8 @@ export const backupSettingsResponseSchema = z
       last_log_at: z.string().nullable(),
       ever_succeeded: z.boolean(),
       provisioning: z.enum(["never_run", "configured", "last_run_failed"]),
-      required: z.array(z.object({ code: z.string(), env: z.string() }).strict()),
+      required: z.array(z.object({ code: z.string(), screen: z.string(),
+        label_en: z.string(), label_ar: z.string() }).strict()),
     }),
     alerts: z.object({
       missing_window_hours: z.number().int(),

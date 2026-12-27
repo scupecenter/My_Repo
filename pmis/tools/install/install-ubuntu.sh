@@ -591,12 +591,8 @@ if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]];
   echo "Role pmis_app created (NOLOGIN)."
 fi
 
-# The Settings restore drill (migration 12422) restores an uploaded archive into a scratch
-# database it creates and drops, which PostgreSQL allows only with CREATEDB. Grant it to the
-# application role: it may create and drop databases it owns, never the live one (owned by the
-# migration role), and it gains no right on live data. Idempotent on update.
-printf 'ALTER ROLE sham_app CREATEDB;\n' | psql_su >/dev/null
-echo "Role sham_app may create scratch databases (restore drill)."
+# The Settings restore drill CREATEDB grant is applied by migration 999951
+# and re-appliable from Settings > Backup; the installer grants nothing.
 
 DB_EXISTED=1
 if [[ $(psql_su -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") != 1 ]]; then
@@ -887,30 +883,21 @@ else CLAM_ON=1; fi
 if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SYSTEM_DIR/tools/install/install-clamav.sh"; fi
 # BEGIN backup-default (tools/install/test-backup-default.sh extracts this block; keep the markers)
 # Backup is OFF by default (package 28 connector contract, 999950): the installer
-# never enables a backup the owner did not choose, and activation lives in
-# Settings > Backup. It turns on only by an explicit owner choice -
-# SHAM_BACKUP_FILES=on / SHAM_BACKUP_DB=on on the command line, or
-# BACKUP_FILES=on / BACKUP_DB=on already recorded in $SYSTEM_ENV_FILE_NAME -
-# or when a backup is already configured on this server (an update never
-# disables a working backup). An explicit off always wins and is recorded.
+# never enables a backup and no environment variable activates one; schedule,
+# activation and delete live in Settings > Backup (sealed secret, pinned-https
+# upload). Only a backup already configured on this server stays on across an
+# update (an update never disables a working backup).
 DB_BACKUP_ENV=${DB_BACKUP_ENV:-/etc/pgbackrest/db-backup.env}
 # backup_choice RECORDED_KEY EXPLICIT LABEL CONFIGURED: sets BACKUP_CHOICE_ON (1/0)
 backup_choice() {
   local key=$1 explicit=$2 label=$3 configured=${4:-0}
-  if [[ $explicit == on || $explicit == off ]]; then
-    if grep -q "^$key=" "$SYSTEM_ENV_FILE" 2>/dev/null; then
-      sed -i "s/^$key=.*/$key=$explicit/" "$SYSTEM_ENV_FILE"
-    else
-      echo "$key=$explicit" >> "$SYSTEM_ENV_FILE"
-    fi
-  fi
-  if [[ $explicit == on ]] \
-     || { [[ $explicit != off ]] && ! grep -q "^$key=off" "$SYSTEM_ENV_FILE" 2>/dev/null \
-          && { grep -q "^$key=on" "$SYSTEM_ENV_FILE" 2>/dev/null || [[ $configured == 1 ]]; }; }; then
+  # Environment/command-line values never activate a backup (screen only);
+  # an already-configured backup stays on across an update.
+  if [[ $configured == 1 ]]; then
     BACKUP_CHOICE_ON=1
   else
     BACKUP_CHOICE_ON=0
-    warn "$label: OFF (default; enable it in Settings > Backup or with $key=on). Not recommended for production."
+    warn "$label: OFF (default; schedule and enable it in Settings > Backup). Not recommended for production."
   fi
 }
 FILES_BACKUP_CONFIGURED=0

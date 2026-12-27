@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSyncBackupObjects, useDeleteBackupConnection, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
+import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSyncBackupObjects, useDeleteBackupConnection, useEnableRestoreDrill, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
 import { ApiError } from '@/api/client';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
@@ -122,8 +122,8 @@ export function BackupSettings() {
           <ul className="mt-2 space-y-2 text-sm">
             {s.drive_copy.required.map((r) => (
               <li key={r.code} className="rounded-md bg-card2 p-2" data-testid={`backup-prov-item-${r.code}`}>
-                <p className="font-mono text-xs" dir="ltr">{r.env}</p>
-                <p className="mt-1 text-xs text-mute">{t(`backupSettings.prov_${r.code}`)}</p>
+                <p className="text-xs">{r.label_en} / {r.label_ar}</p>
+                <p className="mt-1 text-xs text-mute">{r.screen}</p>
               </li>
             ))}
           </ul>
@@ -340,6 +340,7 @@ function RestoreSection() {
   const test = useRestoreTest();
   const run = useRestoreRun();
   const live = useRestoreLive();
+  const enableDrill = useEnableRestoreDrill();
   const [file, setFile] = useState<File | null>(null);
   const [reason, setReason] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -361,6 +362,11 @@ function RestoreSection() {
       </label>
       {result && <p className="text-sm" data-testid="backup-restore-result">{result}</p>}
       <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="backup-restore-drill-enable"
+          disabled={enableDrill.isPending || reason.trim().length < 3}
+          onClick={() => enableDrill.mutate({ reason },
+            { onSuccess: (r) => setResult(r.detail), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
+          {t('backupSettings.restore_drill_enable', { defaultValue: 'Enable restore drill / تفعيل تمرين الاستعادة' })}</button>
         <button type="button" className="btn" data-testid="backup-restore-test" disabled={!file || test.isPending}
           onClick={() => file && test.mutate(file, { onSuccess: (r) => setResult(`${r.detail} ${r.scratch_database.detail}`), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
           {t('backupSettings.restore_test')}</button>

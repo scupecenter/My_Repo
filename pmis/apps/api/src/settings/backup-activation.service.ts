@@ -157,8 +157,8 @@ function run(cmd: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs = 30
 
 /**
  * The restore drill creates (and drops) a scratch database, which PostgreSQL allows only to a
- * role with CREATEDB (or a superuser). The installer grants CREATEDB to the application role for
- * exactly this drill (tools/install/install-ubuntu.sh, infra/docker/migrate.sh): it can create and
+ * role with CREATEDB (or a superuser). Migration 999951 grants CREATEDB to the application role
+ * for exactly this drill and Settings can re-apply it (backup_drill_grant): it can create and
  * drop databases it owns, never the live one (owned by the migration role), and it gains no right
  * on live data. The capability is probed read-only (pg_roles) before any drill, so a missing grant
  * is a clear refusal, never a half-run restore, and the live database is never touched by the probe.
@@ -172,7 +172,7 @@ export interface ScratchCapability { can_create: boolean; detail: string }
 export function scratchCapabilityDetail(canCreate: boolean): string {
   return canCreate
     ? 'The application database role may create the isolated scratch database the restore drill needs.'
-    : 'The application database role may not create a database, so the restore drill cannot run: re-run the installer update (it grants CREATEDB to the application role for the drill), or grant it as the PostgreSQL superuser. The live database was not touched.';
+    : 'The application database role may not create a database yet, so the restore drill cannot run: enable it from Settings > Backup (Enable restore drill), which applies the grant through the database door. No installer or server environment change is needed. The live database was not touched.';
 }
 
 /** Connection parts for the PostgreSQL client tools; the password travels in the environment, never in argv or logs. */
@@ -549,6 +549,17 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
    * restoreRun/restoreRunInner stay as the authoritative re-check at creation time,
    * so a permission withdrawn between the guard and the drill still refuses cleanly.
    */
+  /** Enable the restore drill from Settings: apply the CREATEDB grant through
+   * the database door (migration 999951), then re-probe. No installer, no env. */
+  async enableRestoreDrill(raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(reasonSchema, raw ?? {});
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT backup_drill_grant(${b.reason}::text) AS j`).catch(() => [{ j: {} }]);
+    const capability = await this.scratchCapability();
+    return { ...rows[0]!.j, can_create: capability.can_create, detail: capability.detail };
+  }
+
   async assertRestoreDrillReady(): Promise<void> {
     if (this.restoring) throw problems.badRequest('A restore drill is already running.');
     const capability = await this.scratchCapability();

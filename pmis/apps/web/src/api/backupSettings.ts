@@ -37,7 +37,7 @@ export type BackupSettings = {
     last_log_at: string | null;
     ever_succeeded: boolean;
     provisioning: "never_run" | "configured" | "last_run_failed";
-    required: { code: string; env: string }[];
+    required: { code: string; screen: string; label_en: string; label_ar: string }[];
   };
   alerts: { missing_window_hours: number; missing_rule: string; late_rule: string; check_every_hours: number };
 };
@@ -98,6 +98,13 @@ export const useSyncBackupObjects = () => {
   const qc = useQueryClient();
   return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
     mutationFn: (body) => api.post("/settings/backup/activation/sync", { body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
+  });
+};
+export const useEnableRestoreDrill = () => {
+  const qc = useQueryClient();
+  return useMutation<{ can_create: boolean; detail: string }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post("/settings/backup/activation/drill/enable", { body }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
   });
 };

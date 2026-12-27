@@ -42,11 +42,9 @@ interface SuccessJson {
  *   data-reset precondition alone stays on the server row, which the API role cannot forge, 0153.)
  * - the last runs of db_basebackup and db_drive_upload from log_job_runs_read, and the last System Log row
  *   with source backup_drive.
- * It never runs a backup, never raises an alert and never reads the server environment: the folder id and the
- * two key files live on the server only (DB_BACKUP_ENV), so the page can only name them, never show them.
- * The schedule, the retention and the objectives are infra-only constants, taken from
- * tools/install/install-db-backup.sh, infra/backup/db-backup.sh and infra/backup/db-backup-check.sh and marked
- * as such; a change to them is a server change, not a setting. Reads need admin.settings view.
+ * It never runs a backup, never raises an alert and never reads or names the server environment:
+ * destination, schedule, retention, sealed secret, activation and delete all live on the Backup
+ * activation screen. Reads need admin.settings view.
  */
 @Injectable()
 export class BackupSettingsService {
@@ -145,10 +143,14 @@ export class BackupSettingsService {
           ever_succeeded: everSucceeded,
           provisioning,
           required: [
-            { code: "folder", env: "DB_DRIVE_FOLDER_ID" },
-            { code: "sa_key", env: "DB_DRIVE_SA_KEY_FILE" },
-            { code: "enc_key", env: "DB_DRIVE_ENC_KEY_FILE" },
-            { code: "tmp", env: "DB_DRIVE_TMP" },
+            { code: "folder", screen: "Settings > Backup > Activation: Drive folder id",
+              label_en: "Drive folder id (entered on screen)", label_ar: "معرّف مجلد Drive (يُدخل من الشاشة)" },
+            { code: "sa_key", screen: "Settings > Backup > Activation: service account email + sealed private key",
+              label_en: "Service account email and sealed private key (entered on screen)",
+              label_ar: "بريد حساب الخدمة والمفتاح الخاص المختوم (يُدخلان من الشاشة)" },
+            { code: "schedule", screen: "Settings > Backup > Activation: schedule hour, retention, enable/delete",
+              label_en: "Schedule, retention, activation and delete (on screen)",
+              label_ar: "الجدولة والاحتفاظ والتفعيل والحذف (من الشاشة)" },
           ],
         },
         alerts: {
