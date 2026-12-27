@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { hostAllowlisted, isBlockedAddress } from "../integrations/pinned-https";
+import { hostAllowlisted, isBlockedAddress, requestPinnedUrlBody } from "../integrations/pinned-https";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -171,22 +171,24 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
   const bad = await checkAiEndpoint(kind, p.endpoint_url, allowlist);
   if (bad) throw new Error(`endpoint: ${bad}`);
   const body = JSON.stringify({ model, input });
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
-    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/embeddings`, {
+    // Pinned transport only (packages 17/49 audit): resolve once, validate
+    // every address (public, exact-allowlisted, or private for a local
+    // provider), connect only to those addresses, no redirects.
+    const res = await requestPinnedUrlBody(`${p.endpoint_url.replace(/\/$/, "")}/embeddings`, {
       method: "POST",
       headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
-      body, signal: ac.signal,
+      body, timeoutMs: p.timeout_ms, maxResponseBytes: 10_000_000,
+      allowlist, allowPrivate: kind === "local", allowHttp: kind === "local",
     });
-    if (!res.ok) throw new Error(`http ${res.status}`);
-    const text = await res.text();
+    if (res.status < 200 || res.status >= 300) throw new Error(`http ${res.status}`);
+    const text = res.body.toString("utf8");
     const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
     const vector = parsed.data?.[0]?.embedding;
     if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
     return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
-  } finally {
-    clearTimeout(t);
+  } catch (e) {
+    throw e instanceof Error ? e : new Error("embeddings failed");
   }
 }
 
@@ -201,19 +203,20 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature);
   const body = shape.body;
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
-    const res = await fetch(shape.url, {
+    const res = await requestPinnedUrlBody(shape.url, {
       method: "POST",
       headers: shape.headers,
-      body, signal: ac.signal,
+      body, timeoutMs: p.timeout_ms, maxResponseBytes: 10_000_000,
+      allowlist: opts.allowlist ?? [], allowPrivate: kind === "local",
+      allowHttp: kind === "local",
     });
-    if (!res.ok) throw new Error(`http ${res.status}`);
-    const text = (await readStream(res, opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
+    if (res.status < 200 || res.status >= 300) throw new Error(`http ${res.status}`);
+    const text = (await readStream(
+      new Response(res.body), opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
     if (!text) throw new Error("empty reply");
     return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
-  } finally {
-    clearTimeout(t);
+  } catch (e) {
+    throw e instanceof Error ? e : new Error("model call failed");
   }
 }

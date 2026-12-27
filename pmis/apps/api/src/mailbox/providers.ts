@@ -16,7 +16,7 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { hostAllowlisted, isBlockedAddress } from '../integrations/pinned-https';
+import { hostAllowlisted, isBlockedAddress, requestPinnedUrlBody } from '../integrations/pinned-https';
 
 export interface MailboxAccountShape {
   id: string;
@@ -93,26 +93,156 @@ function pinnedLookup(addrs: ResolvedMailHost[]): LookupFunction {
   }) as LookupFunction;
 }
 
-async function readCapped(res: Response): Promise<string> {
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_RESPONSE_BYTES) { await reader.cancel(); throw new Error('mail provider answer is too large'); }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
+/**
+ * Every mailbox HTTP call goes through pinned-https (packages 17/49):
+ * resolve once, validate every address, connect only to those addresses,
+ * redirects never followed, body capped. No bare fetch.
+ */
+async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
+  const headers: Record<string, string> = { 'User-Agent': UA };
+  for (const [k, v] of Object.entries((init.headers ?? {}) as Record<string, string>)) headers[k] = v;
+  const res = await requestPinnedUrlBody(url, {
+    method: init.method ?? 'GET', headers,
+    body: typeof init.body === 'string' ? init.body : undefined,
+    timeoutMs: MAIL_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES,
+  });
+  const text = res.body.toString('utf8');
+  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+  return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
 
-async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await readCapped(res);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-  return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
+/**
+ * Central catalogue (package 1) entries owned by this carrier: Settings
+ * tab 2 messaging_notifications, Arabic/English, OFF by default, sealed
+ * secret only, pinned provider hosts. One catalogue, no parallel list.
+ */
+export const MAIL_CATALOG = [
+  { catalogId: 'smtp-email', key: 'smtp', provider: 'smtp-email', packageNo: 17,
+    tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Email sending (SMTP / API)', labelAr: 'إرسال البريد', defaultEnabled: false,
+    secretFields: ['password'], hosts: [] as string[],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'Message-ID', target: 'provider_msg_id', required: true },
+      { source: 'account_id', target: 'account_id', fk_entity: 'mail_accounts' }] },
+  { catalogId: 'mail-graph-ews-imap', key: 'mail_graph_ews_imap', provider: 'mail_graph',
+    packageNo: 17, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Microsoft Graph / EWS / IMAP mail', labelAr: 'بريد مايكروسوفت وIMAP',
+    defaultEnabled: false, secretFields: ['refresh_token', 'password'],
+    hosts: ['graph.microsoft.com', 'login.microsoftonline.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'id', target: 'provider_msg_id', required: true },
+      { source: 'account_id', target: 'account_id', fk_entity: 'mail_accounts' }] },
+  { catalogId: 'gmail', key: 'gmail', provider: 'gmail', packageNo: 49,
+    tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Gmail API', labelAr: 'جيميل', defaultEnabled: false,
+    secretFields: ['refresh_token'],
+    hosts: ['gmail.googleapis.com', 'oauth2.googleapis.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'id', target: 'provider_msg_id', required: true },
+      { source: 'historyId', target: 'sync_cursor', fk_entity: 'mail_accounts' }] },
+] as const;
+export const mailCatalogEntry = (key: string) =>
+  MAIL_CATALOG.find((e) => e.key === key) ?? null;
+
+/** Admin custom field mapping for inbound mail: local field -> target. */
+export type MailFieldMapping = Partial<Record<
+  'provider_msg_id' | 'subject' | 'from_address' | 'received_at' | 'is_read' | 'has_attachments', string>>;
+export type MailConflictPolicy = 'provider_wins' | 'local_wins' | 'manual';
+
+export function validateMailFieldMapping(raw: unknown): {
+  ok: boolean; mapping: MailFieldMapping; errors: string[];
+} {
+  const errors: string[] = []; const mapping: MailFieldMapping = {};
+  if (raw === undefined || raw === null) return { ok: true, mapping, errors };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, mapping, errors: ['field_mapping_not_object'] };
+  }
+  const local = ['provider_msg_id', 'subject', 'from_address', 'received_at', 'is_read', 'has_attachments'];
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!local.includes(k)) { errors.push(`unknown_field:${k}`); continue; }
+    if (typeof v !== 'string' || !/^[a-z][a-z0-9_]{0,60}$/.test(v)
+        || /secret|token|password|api_key/.test(v)) { errors.push(`bad_target:${k}`); continue; }
+    mapping[k as keyof MailFieldMapping] = v;
+  }
+  return { ok: errors.length === 0, mapping, errors };
+}
+
+export function applyMailFieldMapping(
+  message: ProviderMessage, mapping?: MailFieldMapping,
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    provider_msg_id: message.id, subject: message.subject ?? '',
+    from_address: message.from ?? '', received_at: message.received_at ?? null,
+    is_read: message.is_read ?? false, has_attachments: message.has_attachments ?? false,
+  };
+  const out: Record<string, unknown> = { ...base };
+  for (const [local, target] of Object.entries(mapping ?? {})) {
+    if (target && local in base) out[target] = base[local];
+  }
+  return out;
+}
+
+/**
+ * Conflict decision for one synced message: manual never overwrites a
+ * locally read/edited row with an older provider copy; the conflict is
+ * logged for an admin instead of a silent overwrite.
+ */
+export function mailConflictDecision(input: {
+  policy: MailConflictPolicy; localReceivedAt: string | null;
+  providerReceivedAt: string | null; localRead: boolean; providerRead: boolean;
+}): { action: 'apply' | 'keep' | 'conflict'; reason: string } {
+  if (input.policy === 'provider_wins') return { action: 'apply', reason: 'provider_wins' };
+  const older = input.localReceivedAt && input.providerReceivedAt
+    && input.providerReceivedAt < input.localReceivedAt;
+  if (older || (input.localRead && !input.providerRead)) {
+    return input.policy === 'manual'
+      ? { action: 'conflict', reason: 'local_newer_or_read' }
+      : { action: 'keep', reason: 'local_wins' };
+  }
+  return { action: 'apply', reason: input.policy };
+}
+
+/**
+ * Gmail native sync (package 49): users.watch registers the Pub/Sub push
+ * and users.history.list pages every change since the stored historyId
+ * without a page cap (nextPageToken followed by the caller). Pure
+ * request builders; the caller sends them through pinned-https to
+ * gmail.googleapis.com with the sealed OAuth token.
+ */
+export function gmailWatchCall(topicName: string): { url: string; method: string; body: string } {
+  if (!/^projects\/[^/]+\/topics\/[^/]+$/.test(topicName)) {
+    throw new Error('gmail watch: topic must be projects/<project>/topics/<topic>');
+  }
+  return {
+    url: 'https://gmail.googleapis.com/gmail/v1/users/me/watch', method: 'POST',
+    body: JSON.stringify({ topicName, labelIds: ['INBOX'], labelFilterBehavior: 'INCLUDE' }),
+  };
+}
+export function gmailHistoryCall(startHistoryId: string, pageToken?: string): { url: string; method: string } {
+  if (!/^[0-9]+$/.test(startHistoryId)) throw new Error('gmail history: startHistoryId must be numeric');
+  const q = new URLSearchParams({
+    startHistoryId, historyTypes: 'messageAdded', maxResults: '500',
+    ...(pageToken ? { pageToken } : {}),
+  });
+  return { url: `https://gmail.googleapis.com/gmail/v1/users/me/history?${q.toString()}`, method: 'GET' };
+}
+export function gmailNextPageToken(page: Record<string, unknown>): string | null {
+  return typeof page.nextPageToken === 'string' && page.nextPageToken ? page.nextPageToken : null;
+}
+
+/**
+ * IMAP attachments from BODYSTRUCTURE (package 17): a part whose
+ * disposition is ATTACHMENT, or any non-text part of a multipart body,
+ * means the message carries attachments. Never a constant false.
+ */
+export function imapHasAttachments(bodyStructure: string): boolean {
+  const s = bodyStructure.toUpperCase();
+  if (s.includes('"ATTACHMENT"')) return true;
+  if (!s.includes('"MIXED"') && !s.includes('"RELATED"')) return false;
+  return /"(APPLICATION|IMAGE|AUDIO|VIDEO)"/.test(s);
 }
 
 /** graph: exchange the refresh token for an access token, then call the Graph v1.0 endpoints. */
@@ -379,7 +509,7 @@ class ImapProvider implements MailProvider {
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
       const from = Math.max(1, total - n + 1);
-      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODYSTRUCTURE BODY[TEXT]<0.20000>)`);
       const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
       for (const p of parts) {
         const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
@@ -402,7 +532,7 @@ class ImapProvider implements MailProvider {
           body_html: null,
           received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
           is_read: flags.includes('\\Seen'),
-          has_attachments: false,
+          has_attachments: imapHasAttachments(p),
         });
       }
       return { messages, cursor: null };
