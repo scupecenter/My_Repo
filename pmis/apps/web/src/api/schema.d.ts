@@ -44,6 +44,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/erp/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The complete ERP entity catalogue with effective EDI format and custom field mapping
+         * @description 0.15.12317. Needs `admin.settings` view. Answers every entity (items, vendors, customers,
+         *     purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts,
+         *     assets, warehouses, cost_centers) with enabled flag, read/push paths, format
+         *     (json/csv/xml/edifact/x12), records_path, record_segment, field_map and custom_fields,
+         *     plus per-entity mirror counts. Config `erp_entity_mappings` (JSON array or JSON text)
+         *     overrides provider presets; entities are off until enabled. Never the secret.
+         */
+        get: operations["getErpEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/erp/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mirrored ERP entity records
+         * @description 0.15.12317. Needs `admin.settings` view. Optional `entity` query filters one entity;
+         *     an unknown entity is refused by the database door.
+         */
+        get: operations["getErpEntityRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/erp/test": {
         parameters: {
             query?: never;
@@ -76,7 +122,7 @@ export interface paths {
         /**
          * Run the ERP sync now (reason, audited)
          * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). `reason` 3 to 1000 characters, like
-         *     every admin write.
+         *     every admin write, plus `confirm: true`: the one explicit confirmation after the preview (test door).
          */
         post: operations["runErpSync"];
         delete?: never;
@@ -97,7 +143,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the ERP connection (config and secret, reason, audited)
-         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit). Removes config and sealed secret in one audited write; the item mirror stays. `reason` 3 to 1000 characters.
+         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config and sealed secret in one audited write; the item mirror stays. `reason` 3 to 1000 characters.
          */
         delete: operations["deleteErpConnection"];
         options?: never;
@@ -1909,58 +1955,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/reports/designer/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The report layout designer switch, roles and templates (10280)
-         * @description C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
-         */
-        get: operations["getReportDesignerSettings"];
-        /**
-         * Switch the report layout designer on or off (reason, If-Match, audited)
-         * @description C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
-         */
-        put: operations["setReportDesignerSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/reports/designer/{reportKey}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The layout of one report - shared default and the caller's own design (10280)
-         * @description C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
-         */
-        get: operations["getReportLayoutDesign"];
-        /**
-         * Save the layout of one report (10280)
-         * @description C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
-         */
-        put: operations["saveReportLayoutDesign"];
-        post?: never;
-        /**
-         * Delete the layout of one report (10280)
-         * @description C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
-         */
-        delete: operations["deleteReportLayoutDesign"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/reports/designs": {
         parameters: {
             query?: never;
@@ -2452,7 +2446,7 @@ export interface paths {
         /**
          * Enable and configure one external integration (reason, audited)
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
-         *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+         *     otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` also `read_path`, `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`, `field_erp_updated_at`, `auth_type`, `auth_header`, `auth_prefix`, `erp_entity_mappings`, `erp_entities_enabled`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
          *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
          */
         put: operations["saveExternalIntegration"];
@@ -12548,6 +12542,58 @@ export interface paths {
          * @description 0.15.151. One of the caller's own schedules; the exports it already made stay.
          */
         delete: operations["deleteExportSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designer/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report layout designer switch, roles and templates (10280)
+         * @description C1-5 (migration 10280). Any signed-in user may read it. OFF by default; the templates carry the ready-made layouts (executive-cover).
+         */
+        get: operations["getReportDesignerSettings"];
+        /**
+         * Switch the report layout designer on or off (reason, If-Match, audited)
+         * @description C1-5 (migration 10280). A System Admin (403 `action_forbidden`). A reason is required; If-Match is checked when sent. Audited as `reports_designer_update`.
+         */
+        put: operations["setReportDesignerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/designer/{reportKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The layout of one report - shared default and the caller's own design (10280)
+         * @description C1-5 (migration 10280). A design never widens what anyone gets - running the report still re-checks the reader's export grant, regions and field rules.
+         */
+        get: operations["getReportLayoutDesign"];
+        /**
+         * Save the layout of one report (10280)
+         * @description C1-5 (migration 10280). Saves the caller's own layout; shared true saves the shared default and is a System Admin only (403 `action_forbidden`). Elements are placed by numbered grid rows and columns (no drag-and-drop); at most 200 elements.
+         */
+        put: operations["saveReportLayoutDesign"];
+        post?: never;
+        /**
+         * Delete the layout of one report (10280)
+         * @description C1-5 (migration 10280). Deletes the caller's own layout, or the shared default (`shared=true`, System Admin only).
+         */
+        delete: operations["deleteReportLayoutDesign"];
         options?: never;
         head?: never;
         patch?: never;
@@ -43294,6 +43340,18 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ReportDesign: {
+            /** Format: uuid */
+            id: string;
+            report_key: string;
+            name: string;
+            options: components["schemas"]["ReportDesignOptions"];
+            shared: boolean;
+            mine: boolean;
+            owner_name: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
         ReportLayoutDesign: {
             /** Format: uuid */
             id: string;
@@ -43324,11 +43382,34 @@ export interface components {
             orientation?: "portrait" | "landscape";
             margins_mm?: number;
         };
+        ReportDesignInput: {
+            /**
+             * Format: uuid
+             * @description Absent creates a design.
+             */
+            id?: string;
+            report_key: string;
+            name: string;
+            options?: components["schemas"]["ReportDesignOptions"];
+            shared?: boolean;
+        };
         ReportLayoutDesignInput: {
             elements: components["schemas"]["ReportDesignElement"][];
             print_layout?: components["schemas"]["ReportPrintLayout"];
             /** @description Save the shared default (System Admin only). */
             shared?: boolean;
+        };
+        ReportDesignOptions: {
+            /** @enum {string} */
+            view?: "table" | "cards" | "grouped" | "chart";
+            region_id?: number;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
+            /** @enum {string} */
+            group_by?: "state" | "region" | "record_type" | "site_code";
+            join?: components["schemas"]["ReportJoin"];
         };
         ReportsDesignerTemplate: {
             key: string;
@@ -43336,6 +43417,7 @@ export interface components {
             name_ar: string;
             elements: components["schemas"]["ReportDesignElement"][];
         };
+        /** @description C1-5 (10280). The report layout designer switch. */
         ReportsDesignerSettings: {
             /** @description The ETag value. */
             version: number;
@@ -43354,49 +43436,14 @@ export interface components {
             default_template?: string;
             reason: string;
         };
+        ReportDesigns: {
+            items: components["schemas"]["ReportDesign"][];
+        };
         ReportLayoutDesigns: {
             report_key: string;
             designer: components["schemas"]["ReportsDesignerSettings"];
-            shared: components["schemas"]["ReportLayoutDesign"] | null;
-            mine: components["schemas"]["ReportLayoutDesign"] | null;
-        };
-        ReportDesign: {
-            /** Format: uuid */
-            id: string;
-            report_key: string;
-            name: string;
-            options: components["schemas"]["ReportDesignOptions"];
-            shared: boolean;
-            mine: boolean;
-            owner_name: string | null;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        ReportDesignInput: {
-            /**
-             * Format: uuid
-             * @description Absent creates a design.
-             */
-            id?: string;
-            report_key: string;
-            name: string;
-            options?: components["schemas"]["ReportDesignOptions"];
-            shared?: boolean;
-        };
-        ReportDesignOptions: {
-            /** @enum {string} */
-            view?: "table" | "cards" | "grouped" | "chart";
-            region_id?: number;
-            /** Format: date */
-            from?: string;
-            /** Format: date */
-            to?: string;
-            /** @enum {string} */
-            group_by?: "state" | "region" | "record_type" | "site_code";
-            join?: components["schemas"]["ReportJoin"];
-        };
-        ReportDesigns: {
-            items: components["schemas"]["ReportDesign"][];
+            shared: (components["schemas"]["ReportLayoutDesign"] | null) & components["schemas"]["ReportLayoutDesign"];
+            mine: (components["schemas"]["ReportLayoutDesign"] | null) & components["schemas"]["ReportLayoutDesign"];
         };
         ReportJoin: {
             /** @description Another ready report that reads a register; not the ranking, not this report. */
@@ -46641,6 +46688,32 @@ export interface components {
             enforce?: boolean;
             /** @description Declared and active (register_links.is_active). */
             enabled?: boolean;
+        };
+        /** @enum {string} */
+        SiteHealthBand: "green" | "amber" | "red";
+        SiteHealthItem: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            site_name: string;
+            region_id: number;
+            /**
+             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
+             * @enum {string|null}
+             */
+            health: "green" | "amber" | "red" | "null" | null;
+        };
+        SiteHealthList: {
+            /** @description Sites after every filter, before paging. */
+            total: number;
+            counts: {
+                green: number;
+                amber: number;
+                red: number;
+                /** @description Sites with no colour. */
+                unscored: number;
+            };
+            items: components["schemas"]["SiteHealthItem"][];
         };
         RegisterLinkCatalogue: {
             links: components["schemas"]["RegisterLinkEntry"][];
@@ -55995,7 +56068,10 @@ export interface components {
                 groups?: string[];
                 /** @description 0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only. */
                 colour?: string | null;
-                /** @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only. */
+                /**
+                 * @description 0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.
+                 * @enum {string}
+                 */
                 kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             }[];
         };
@@ -56072,10 +56148,13 @@ export interface components {
             label_ar?: string | null;
             aliases: string[];
             groups: string[];
-            /** @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral. */
-            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             sort_order: number;
             is_active: boolean;
+            /**
+             * @description 0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.
+             * @enum {string}
+             */
+            kind: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
@@ -56150,6 +56229,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = neutral.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         ListValuePatch: {
@@ -56162,6 +56246,11 @@ export interface components {
             colour?: string | null;
             is_default?: boolean;
             parent_code?: string | null;
+            /**
+             * @description 0.15.1382 (FR-4). Absent = unchanged.
+             * @enum {string}
+             */
+            kind?: "open" | "progress" | "waiting" | "done" | "late" | "rejected" | "neutral";
             reason: string;
         };
         LegacyConversionProposal: {
@@ -72173,32 +72262,6 @@ export interface components {
             /** @description States that a person reviews and approves and the draft never approves. */
             note: string;
         };
-        /** @enum {string} */
-        SiteHealthBand: "green" | "amber" | "red";
-        SiteHealthItem: {
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            site_name: string;
-            region_id: number;
-            /**
-             * @description 0.15.9999. The worst colour of the enabled site-health contexts; null while all are off.
-             * @enum {string|null}
-             */
-            health: "green" | "amber" | "red" | "null" | null;
-        };
-        SiteHealthList: {
-            /** @description Sites after every filter, before paging. */
-            total: number;
-            counts: {
-                green: number;
-                amber: number;
-                red: number;
-                /** @description Sites with no colour. */
-                unscored: number;
-            };
-            items: components["schemas"]["SiteHealthItem"][];
-        };
     };
     responses: {
         /** @description Malformed request. */
@@ -72462,6 +72525,56 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getErpEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entity catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getErpEntityRecords: {
+        parameters: {
+            query?: {
+                entity?: "items" | "vendors" | "customers" | "purchase_requisitions" | "purchase_orders" | "goods_receipts" | "invoices" | "payments" | "contracts" | "assets" | "warehouses" | "cost_centers";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     testErpSync: {
         parameters: {
             query?: never;
@@ -72497,6 +72610,7 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /** @enum {boolean} */
                     confirm: true;
                 };
             };
@@ -75552,137 +75666,6 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getReportDesignerSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The designer settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsDesignerSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setReportDesignerSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportsDesignerSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getReportLayoutDesign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The designs and the designer settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLayoutDesigns"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveReportLayoutDesign: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReportLayoutDesignInput"];
-            };
-        };
-        responses: {
-            /** @description The saved layout. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLayoutDesign"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    deleteReportLayoutDesign: {
-        parameters: {
-            query?: {
-                shared?: boolean;
-            };
-            header?: never;
-            path: {
-                reportKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The designs after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReportLayoutDesigns"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -93308,6 +93291,139 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getReportDesignerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setReportDesignerSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportsDesignerSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportsDesignerSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs and the designer settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportLayoutDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportLayoutDesignInput"];
+            };
+        };
+        responses: {
+            /** @description The saved layout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDesign"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportLayoutDesign: {
+        parameters: {
+            query?: {
+                shared?: boolean;
+            };
+            header?: never;
+            path: {
+                reportKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The designs after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLayoutDesigns"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };

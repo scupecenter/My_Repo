@@ -8,6 +8,8 @@ import { ExternalIntegrationsService } from "../integrations/external-integratio
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
 import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "./erp-sync.providers";
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
+import { classifyErpEntityPreview, erpEntityCompanyMismatch, erpEntityUrl, parseErpEdi, serializeErpEdi,
+  type ErpEntityConfig, type ErpEntityRecord } from "./erp-sync.entities";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -22,8 +24,13 @@ export interface ErpRunResult {
   conflicts: number;
   pushed: number;
   push_status: "skipped" | "sent" | "failed";
+  entities: { entity: string; format: string; fetched: number; stored: number; skipped: number;
+    conflicts: number; pushed: number; push_status: "skipped" | "sent" | "failed" }[];
 }
 
+interface ErpEntityApplyResult {
+  entity: string; stored: number; skipped: number; conflicts: number; records: ErpEntityRecord[];
+}
 interface ErpApplyResult {
   stored: number;
   skipped: number;
@@ -79,6 +86,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection();
     const mirror = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_sync_info_json() AS j`);
+    const entity_mirror = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_entities_info_json() AS j`).catch(() => ({ entities: [] }));
     return {
       enabled: cfg.enabled,
       sync_interval_minutes: cfg.syncIntervalMinutes,
@@ -98,6 +106,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       company_field: ERP_PROVIDER_PRESETS[cfg.provider].companyField,
       connected: Boolean(cfg.baseUrl && (cfg.secret || cfg.authType === "none")),
       base_url: cfg.baseUrl,
+      entities: cfg.entityConfigs,
+      entity_mirror,
       mirror,
     };
   }
@@ -106,6 +116,21 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async listItems() {
     await this.access.requireAdmin("admin.settings", "view");
     return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_items_json() AS j`);
+  }
+
+  /** GET /integrations/erp/entities: the complete catalogue with effective mapping per entity. */
+  async listEntities() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const cfg = await this.ext.erpConnection();
+    const entity_mirror = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_entities_info_json() AS j`).catch(() => ({ entities: [] }));
+    return { provider: cfg.provider, entities: cfg.entityConfigs, entity_mirror };
+  }
+
+  /** GET /integrations/erp/records?entity=: mirrored records of one entity (or all). */
+  async listRecords(entity?: string) {
+    await this.access.requireAdmin("admin.settings", "view");
+    return this.door.doorJ<unknown>(
+      Prisma.sql`SELECT erp_entity_records_json(${entity ?? null}::text, 500::int) AS j`);
   }
 
   /**
@@ -121,8 +146,19 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const items = fetched?.items ?? null;
     const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
     const preview = items ? classifyErpPreview(items, mirror?.items ?? []) : null;
+    const entityTests = cfg ? await Promise.all(cfg.entityConfigs.filter((c) => c.enabled).map(async (c) => {
+      const records = await this.fetchEntity(cfg, c);
+      const existing = records ? await this.door.doorJ<{ records?: ErpEntityRecord[] }>(
+        Prisma.sql`SELECT erp_entity_records_json(${c.entity}::text, 5000::int) AS j`).catch(() => null) : null;
+      return { entity: c.entity, format: c.format, ok: records !== null && !erpEntityCompanyMismatch(records ?? [], cfg.companyCode),
+        company_mismatch: records ? erpEntityCompanyMismatch(records, cfg.companyCode) : false,
+        records: records?.length ?? 0, sample: records?.[0] ?? null,
+        preview: records ? classifyErpEntityPreview(records, existing?.records ?? []) : null,
+        field_map: c.field_map, custom_fields: c.custom_fields };
+    })) : [];
     return {
-      ok: items !== null && !fetched?.companyMismatch,
+      ok: items !== null && !fetched?.companyMismatch && entityTests.every((e) => e.ok),
+      entities: entityTests,
       provider: cfg?.provider ?? "generic",
       provider_pack: cfg ? ERP_PROVIDER_PRESETS[cfg.provider].pack : "generic_rest_json",
       company_field: cfg ? ERP_PROVIDER_PRESETS[cfg.provider].companyField : "company_code",
@@ -198,6 +234,54 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** One fetch of one enabled entity in its configured EDI format. Never throws. */
+  async fetchEntity(
+    cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, c: ErpEntityConfig,
+  ): Promise<ErpEntityRecord[] | null> {
+    if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
+    const url = erpEntityUrl(cfg.baseUrl, c, cfg.maxItemsPerRun, cfg.readLimitParam);
+    if (!url) return null;
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return null;
+    const accept = { json: "application/json", csv: "text/csv", xml: "application/xml",
+      edifact: "application/edifact", x12: "application/edi-x12" }[c.format];
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: cfg.readMethod, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
+        headers: { accept, ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
+          ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+          "user-agent": "sham-erp-sync/1.0 (entity mirror; non-personal)" },
+        ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: cfg.maxItemsPerRun, entity: c.entity }) } : {}),
+      });
+      if (res.status !== 200) return null;
+      const records = parseErpEdi(c.entity, res.body.toString("utf8"), c).slice(0, cfg.maxItemsPerRun);
+      return erpEntityCompanyMismatch(records, cfg.companyCode) ? null : records;
+    } catch { return null; }
+  }
+
+  /** One outbound EDI push of one entity snapshot in its configured format. Never throws. */
+  private async pushEntity(
+    cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, c: ErpEntityConfig,
+    records: ErpEntityRecord[],
+  ): Promise<boolean> {
+    if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
+    const url = erpPushUrl(cfg.baseUrl, c.push_path);
+    if (!url) return false;
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return false;
+    const out = serializeErpEdi(c.entity, records, c, cfg.companyCode);
+    try {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: "POST", timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
+        headers: { accept: "application/json", "content-type": out.contentType,
+          ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+          "user-agent": "sham-erp-sync/1.0 (entity mirror; non-personal)" },
+        body: out.body,
+      });
+      return res.status >= 200 && res.status < 300;
+    } catch { return false; }
+  }
+
   /** One outbound push of the mirror state to the saved push path, pinned like the read. Never throws. */
   private async pushItems(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>, items: ErpItem[]): Promise<boolean> {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
@@ -234,32 +318,29 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const out: ErpRunResult = {
       provider: cfg?.provider ?? "generic",
       direction: cfg?.direction ?? "inbound",
-      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped",
+      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", entities: [],
     };
     const run = await this.runs.start("erp_sync");
     if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)) {
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;
     }
-    let snapshot!: ErpItem[];
+    let snapshot: ErpItem[] = [];
+    let failure: string | null = null;
     try {
       if (erpAllowsInbound(cfg.direction)) {
         const items = await this.fetchItems(job, cfg);
-        if (!items) {
-          await this.runs.finish(run, "failed", 0, "ERP not configured or not reachable", { ...out });
-          return out;
+        if (!items) failure = "ERP not configured or not reachable";
+        else {
+          out.fetched = items.length;
+          const applied = await this.door.jobDoorJ<ErpApplyResult>(
+            "erp_sync",
+            Prisma.sql`SELECT erp_mirror_apply(${JSON.stringify(items)}::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
+          );
+          out.stored = applied.stored; out.skipped = applied.skipped;
+          out.conflicts = applied.conflicts; snapshot = applied.items;
         }
-        out.fetched = items.length;
-        const applied = await this.door.jobDoorJ<ErpApplyResult>(
-          "erp_sync",
-          Prisma.sql`SELECT erp_mirror_apply(${JSON.stringify(items)}::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
-        );
-        out.stored = applied.stored;
-        out.skipped = applied.skipped;
-        out.conflicts = applied.conflicts;
-        snapshot = applied.items;
       } else {
-        // Outbound only: no fetch; the snapshot is the current mirror, read through the same job door.
         const applied = await this.door.jobDoorJ<ErpApplyResult>(
           "erp_sync",
           Prisma.sql`SELECT erp_mirror_apply('[]'::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
@@ -267,20 +348,48 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         snapshot = applied.items;
       }
     } catch (e) {
-      await this.runs.finish(run, "failed", 0, e instanceof Error ? e.message.split("\n")[0]! : "unknown", { ...out });
-      return out;
+      failure = e instanceof Error ? e.message.split("\n")[0]! : "unknown";
     }
-    if (erpAllowsOutbound(cfg.direction)) {
+    if (!failure && erpAllowsOutbound(cfg.direction)) {
       const sent = await this.pushItems(cfg, snapshot);
       out.push_status = sent ? "sent" : "failed";
       out.pushed = sent ? snapshot.length : 0;
-      if (!sent) {
-        await this.runs.finish(run, "failed", out.stored, "ERP push failed", { ...out });
-        return out;
+      if (!sent) failure = "ERP push failed";
+    }
+    // Complete entities: every admin-enabled entity runs in the same direction/conflict
+    // policy, sequentially (bounded), even when the legacy item mirror failed.
+    for (const c of cfg.entityConfigs.filter((x) => x.enabled)) {
+      const row = { entity: c.entity, format: c.format, fetched: 0, stored: 0, skipped: 0,
+        conflicts: 0, pushed: 0, push_status: "skipped" as "skipped" | "sent" | "failed" };
+      try {
+        let records: ErpEntityRecord[] = [];
+        if (erpAllowsInbound(cfg.direction)) {
+          const fetched = await this.fetchEntity(cfg, c);
+          if (!fetched) { failure = failure ?? `ERP entity ${c.entity} not reachable or company mismatch`; out.entities.push(row); continue; }
+          row.fetched = fetched.length; records = fetched;
+        }
+        const applied = await this.door.jobDoorJ<ErpEntityApplyResult>(
+          "erp_sync",
+          Prisma.sql`SELECT erp_entity_mirror_apply(${c.entity}::text, ${JSON.stringify(records)}::jsonb, ${cfg.conflictPolicy}::text, ${cfg.maxItemsPerRun}::int) AS j`,
+        );
+        row.stored = applied.stored; row.skipped = applied.skipped; row.conflicts = applied.conflicts;
+        if (erpAllowsOutbound(cfg.direction)) {
+          const sent = await this.pushEntity(cfg, c, applied.records);
+          row.push_status = sent ? "sent" : "failed";
+          row.pushed = sent ? applied.records.length : 0;
+          if (!sent) failure = failure ?? `ERP entity ${c.entity} push failed`;
+        }
+      } catch (e) {
+        failure = failure ?? (e instanceof Error ? e.message.split("\n")[0]! : "unknown");
       }
+      out.entities.push(row);
+    }
+    if (failure) {
+      await this.runs.finish(run, "failed", out.stored, failure, { ...out });
+      return out;
     }
     this.lastRunAt = Date.now();
-    await this.runs.finish(run, "ok", out.stored + out.pushed, null, { ...out });
+    await this.runs.finish(run, "ok", out.stored + out.pushed + out.entities.reduce((n, e) => n + e.stored + e.pushed, 0), null, { ...out });
     return out;
   }
 }

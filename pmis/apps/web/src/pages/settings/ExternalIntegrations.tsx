@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
-type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi'; options?: { value: string; label: string }[] };
+type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'json'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'] as const;
 const ENTITY_TYPES = ['task', 'record', 'site', 'contractor', 'invoice', 'document'] as const;
 
@@ -40,6 +40,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'field_unit', label: 'extint.field_unit', type: 'text' },
     { key: 'field_quantity_on_hand', label: 'extint.field_quantity_on_hand', type: 'text' },
     { key: 'field_erp_updated_at', label: 'extint.field_erp_updated_at', type: 'text' },
+    { key: 'erp_entity_mappings', label: 'extint.erp_entity_mappings', type: 'json' },
   ],
   // __MORE_KIND_FIELDS__
 };
@@ -75,6 +76,12 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
               <input className="input w-full" value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+            )}
+            {f.type === 'json' && (
+              <textarea className="input w-full font-mono text-xs" rows={6} spellCheck={false}
+                placeholder='[{"entity":"invoices","enabled":true,"format":"edifact","read_path":"/invoices","push_path":"/invoices/sync","field_map":{"external_id":"BGM.2"},"custom_fields":{"tax_code":"MOA.1.2"}}]'
+                value={typeof config[f.key] === 'string' ? (config[f.key] as string) : config[f.key] ? JSON.stringify(config[f.key], null, 2) : ''}
+                onChange={(e) => setField(f.key, e.target.value)} />
             )}
             {f.type === 'number' && (
               <input className="input w-full" type="number" value={typeof config[f.key] === 'number' ? (config[f.key] as number) : ''} onChange={(e) => setField(f.key, e.target.value === '' ? undefined : Number(e.target.value))} />
@@ -208,7 +215,7 @@ function ErpActivity() {
       <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
       {s && (
         <p className="mt-1 text-sm text-mute">
-          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count}
+          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count} · {t('extint.erp_entities')}: {s.entities?.filter((e) => e.enabled).length ?? 0}/{s.entities?.length ?? 0}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

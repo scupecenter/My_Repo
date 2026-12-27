@@ -17495,6 +17495,8 @@
     "field_unit": "ERP field: unit (e.g. uom)",
     "field_quantity_on_hand": "ERP field: quantity on hand (e.g. stock.qty)",
     "field_erp_updated_at": "ERP field: updated at (e.g. modified_at)",
+    "erp_entity_mappings": "ERP entities + EDI + custom field mapping (JSON array: entity, enabled, format json/csv/xml/edifact/x12, read_path, push_path, records_path, record_segment, field_map, custom_fields)",
+    "erp_entities": "ERP entities enabled",
     "erp_test_sample": "Mapped sample: {code} — {name} ({quantity} {unit})",
     "dir_two_way": "Two way",
     "dir_inbound": "Inbound",

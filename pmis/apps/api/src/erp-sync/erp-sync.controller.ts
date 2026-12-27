@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Post, Query } from "@nestjs/common";
 import { ErpSyncService } from "./erp-sync.service";
 
 /** The ERP sync (contract tag `settings`, 0.15.12316, FT-34). Off by default; the doors need admin.settings. */
@@ -14,6 +14,16 @@ export class ErpSyncController {
   @Get("items")
   items() {
     return this.svc.listItems();
+  }
+
+  @Get("entities")
+  entities() {
+    return this.svc.listEntities();
+  }
+
+  @Get("records")
+  records(@Query("entity") entity?: string) {
+    return this.svc.listRecords(entity);
   }
 
   @Post("test")

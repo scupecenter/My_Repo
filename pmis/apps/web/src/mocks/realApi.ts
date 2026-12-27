@@ -1251,6 +1251,8 @@ export const REAL_API_AUTH_USERS = [
   // ERP item mirror (apps/api: erp-sync): status, items, connection test and the manual run.
   ['get', '/integrations/erp/status'],
   ['get', '/integrations/erp/items'],
+  ['get', '/integrations/erp/entities'],
+  ['get', '/integrations/erp/records'],
   ['post', '/integrations/erp/test'],
   ['post', '/integrations/erp/run'],
   ['delete', '/integrations/erp/connection'],

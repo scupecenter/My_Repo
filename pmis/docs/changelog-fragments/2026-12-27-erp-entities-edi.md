@@ -1,0 +1,3 @@
+# ERP complete entities + EDI (12317, #3336)
+
+Every ERP entity (items, vendors, customers, purchase requisitions/orders, goods receipts, invoices, payments, contracts, assets, warehouses, cost centers) is activation-only from Settings > External integrations, with per-entity read/push paths, EDI format (JSON/CSV/XML/EDIFACT/X12), custom field mapping and custom fields over SAP/Oracle/Dynamics/Odoo/generic presets. Inbound mirrors through `erp_entity_mirror_apply` under the saved direction, conflict policy and company code; outbound serializes the mirror snapshot in the configured format through the same mapping.

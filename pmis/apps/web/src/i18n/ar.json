@@ -17629,6 +17629,8 @@
     "field_unit": "حقل ERP: الوحدة (مثل uom)",
     "field_quantity_on_hand": "حقل ERP: الكمية المتاحة (مثل stock.qty)",
     "field_erp_updated_at": "حقل ERP: آخر تحديث (مثل modified_at)",
+    "erp_entity_mappings": "كيانات ERP وEDI وتعيين الحقول المخصص (مصفوفة JSON: entity, enabled, format json/csv/xml/edifact/x12, read_path, push_path, records_path, record_segment, field_map, custom_fields)",
+    "erp_entities": "كيانات ERP المفعلة",
     "erp_test_sample": "عينة معيّنة: {code} — {name} ({quantity} {unit})",
     "dir_two_way": "باتجاهين",
     "dir_inbound": "وارد",

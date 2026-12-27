@@ -197,7 +197,7 @@ describe('erp sync', () => {
   });
 
   it('a manual run needs a reason', () => {
-    expect(erpRunSchema.safeParse({ reason: 'Sync now' }).success).toBe(true);
+    expect(erpRunSchema.safeParse({ reason: 'Sync now', confirm: true }).success).toBe(true);
     expect(erpRunSchema.safeParse({}).success).toBe(false);
     expect(erpRunSchema.safeParse({ reason: 'x', extra: 1 }).success).toBe(false);
   });

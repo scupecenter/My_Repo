@@ -13,6 +13,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
+import { ERP_ENTITIES, erpEntityConfigsFromConfig, type ErpEntityConfig } from '../erp-sync/erp-sync.entities';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams'] as const;
@@ -49,6 +50,27 @@ const configSchema = z.object({
   auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
     .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
   auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
+  // Complete ERP entities + EDI (#3336): per-entity enable/read/push paths, format
+  // (json/csv/xml/edifact/x12) and custom field mapping incl. custom fields. The Settings
+  // screen stores JSON text; the API also accepts the array itself. Strictly validated here,
+  // re-validated in erpEntityConfigsFromConfig before any use.
+  erp_entity_mappings: z.union([
+    z.string().trim().max(20000).refine((v) => { try { return Array.isArray(JSON.parse(v)); } catch { return false; } }, 'A JSON array of entity mappings.'),
+    z.array(z.object({
+      entity: z.enum(ERP_ENTITIES),
+      enabled: z.boolean().optional(),
+      read_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+      push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+      format: z.enum(['json', 'csv', 'xml', 'edifact', 'x12']).optional(),
+      records_path: z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/).optional(),
+      record_segment: z.string().trim().regex(/^[A-Z][A-Z0-9]{1,5}$/).optional(),
+      field_map: z.partialRecord(z.enum(['external_id','name','status','amount','currency','quantity','unit','reference','document_date','due_date','erp_updated_at','company_code']),
+        z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/)).optional(),
+      custom_fields: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), z.string().trim().regex(/^(?:[A-Z][A-Z0-9]{1,5}\.\d{1,2}(?:\.\d{1,2})?|(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){0,7})$/))
+        .refine((v) => Object.keys(v).length <= 40, 'At most 40 custom fields.').optional(),
+    }).strict()).max(12),
+  ]).optional(),
+  erp_entities_enabled: z.array(z.enum(ERP_ENTITIES)).max(12).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -226,7 +248,7 @@ export class ExternalIntegrationsService {
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; entityConfigs: ErpEntityConfig[] }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -251,6 +273,7 @@ export class ExternalIntegrationsService {
       authPrefix: erpAuthFromConfig(s.config).prefix,
       mapping: erpEffectiveMapping(s.config),
       provider: erpProviderFromConfig(s.config),
+      entityConfigs: erpEntityConfigsFromConfig(s.config),
     };
   }
 

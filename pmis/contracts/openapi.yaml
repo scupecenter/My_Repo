@@ -4,6 +4,7 @@ info:
   version: 0.15.12316
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.12317 (2026-12-27): complete ERP entities + EDI + custom field mapping (migration 12317, mirror `db/sql/12317_erp_entities_edi.sql`). Additive, every entity off by default, activation from Settings only: `erp_entity_mappings` enables/maps items, vendors, customers, purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts, assets, warehouses and cost_centers with per-entity read/push paths, format json/csv/xml/edifact/x12, records_path/record_segment, field_map and custom_fields over provider presets (SAP/Oracle/Dynamics/Odoo/generic). New doors `GET /integrations/erp/entities` and `GET /integrations/erp/records` (`admin.settings` view); status/test/run answers gain `entities`/`entity_mirror`. Inbound applies through `erp_entity_mirror_apply` under the saved direction/conflict policy/company code; outbound serializes the mirror snapshot in the configured EDI format through the same mapping. Foreign-company records refuse the read; XML DTD/entities are refused; CSV generation guards formula injection.
     - 0.15.12316 (2026-12-19): FT-34, the ERP item-master mirror (migration 12316, mirror `db/sql/12316_erp_item_mirror.sql`). Additive, off by default, direct activation only: a System Admin enters the ERP base URL and secret in Settings > External integrations (kind `erp`, secret sealed and never returned), tests the connection and enables it; no environment variable and no restart. Doors need `admin.settings`: `GET /integrations/erp/status` and `GET /integrations/erp/items` (view), `POST /integrations/erp/test` (view, one read, nothing stored), `POST /integrations/erp/run` (edit, `reason` 3 to 1000 plus `confirm: true` after the preview). `DELETE /integrations/erp/connection` (edit, reason, audited) removes config and secret. The interval tick runs only while the `erp` integration is on and the configured interval has passed; the connection is pinned to validated public addresses, https only. Any ERP fits from the same screen: config `read_path`, `read_method` (GET or POST), `read_limit_param`, the field mapping `items_path` plus `field_item_code`/`field_name`/`field_unit`/`field_quantity_on_hand`/`field_erp_updated_at` (dotted ERP response field names), and `auth_type` (`bearer`, `api_key` with `auth_header`, `basic` with the secret as user:password, or `none`) with optional `auth_prefix`; unset keeps GET /api/v1/items?limit=N, the legacy field names and Bearer. The test read uses the same saved path, method, auth and mapping and answers the first mapped item as `sample`; status answers the applied read/auth/mapping (never the secret).
     - 0.15.9984 (2026-12-19): PDF reading for the AI document reader (migrations 9733 + 9984 late binding, mirrors `db/sql/9733_ai_doc_pdf_feature.sql` and `db/sql/9984_ai_doc_pdf_late_binding.sql`; specs `docs/spec/ai-foundation.md` and `docs/spec/ai-answer-citations.md`). `POST /ai/doc-reading` also takes `application/pdf` (same 10 MB cap, `content_base64` up to 14,000,000 characters): up to 50 pages, pages with text sent as text and scanned pages as images through the same vision path, and the answer cites file and page. New switch `doc_pdf` in `ai.config.features` (default off; works only with `doc_reading` on and the mode not off). 9733 widens the feature lists and 9984 re-applies the union after the later definers (9735/9937/9970) so a fresh install keeps `doc_pdf`; no table, grant or permission change. Every call is an `ai_calls` row with feature `doc_pdf`.
     - 0.15.9491 (2026-12-19, migration 9491, mirror `db/sql/9491_pmo_unification_field_registers.sql`, carrier #1577): PMO register unification field registers and forms (Master decision 397, item 33): mandatory project/plan/request/responsible/due linkage columns on the one central field_form_submissions register. Renumbered from 12620 because lexicographic migration order replayed 12620 before 1496_field_forms and the guard silently skipped the columns on a fresh database; 9491 sorts after 1496. No path, operation, schema, permission or grant change, so info.version stays 0.15.9982.
@@ -1035,6 +1036,46 @@ paths:
       responses:
         '200':
           description: The items.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/erp/entities:
+    get:
+      tags: [settings]
+      operationId: getErpEntities
+      summary: The complete ERP entity catalogue with effective EDI format and custom field mapping
+      description: |
+        0.15.12317. Needs `admin.settings` view. Answers every entity (items, vendors, customers,
+        purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts,
+        assets, warehouses, cost_centers) with enabled flag, read/push paths, format
+        (json/csv/xml/edifact/x12), records_path, record_segment, field_map and custom_fields,
+        plus per-entity mirror counts. Config `erp_entity_mappings` (JSON array or JSON text)
+        overrides provider presets; entities are off until enabled. Never the secret.
+      x-db-path: erp_entities_info_json
+      responses:
+        '200':
+          description: The entity catalogue.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/erp/records:
+    get:
+      tags: [settings]
+      operationId: getErpEntityRecords
+      summary: Mirrored ERP entity records
+      description: |
+        0.15.12317. Needs `admin.settings` view. Optional `entity` query filters one entity;
+        an unknown entity is refused by the database door.
+      x-db-path: erp_entity_records_json
+      parameters:
+      - {name: entity, in: query, required: false, schema: {type: string, enum: [items, vendors, customers, purchase_requisitions, purchase_orders, goods_receipts, invoices, payments, contracts, assets, warehouses, cost_centers]}}
+      responses:
+        '200':
+          description: The records.
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
@@ -3461,7 +3502,7 @@ paths:
       summary: Enable and configure one external integration (reason, audited)
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release` or `teams` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` also `read_path`, `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`, `field_erp_updated_at`, `auth_type`, `auth_header`, `auth_prefix`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+        otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` also `read_path`, `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`, `field_erp_updated_at`, `auth_type`, `auth_header`, `auth_prefix`, `erp_entity_mappings`, `erp_entities_enabled`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters).
       x-db-path: ext_integration_save
       parameters:
