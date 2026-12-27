@@ -15,9 +15,13 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { StorageService } from '../documents/storage.service';
 import {
-  buildOcspRequest, buildTimestampRequest, parseCrl, parseOcspResponse, parsePemCertificates,
+  buildOcspRequest, buildTimestampRequest, ESIGN_ASSURANCE_LEVELS, ESIGN_REQUIREMENTS,
+  ESIGN_ROUTING_MODES, ESIGN_SCOPE_KINDS, ESIGN_SIGNER_STATES, esignActiveSignerSeqs,
+  esignDeclineCloses, esignDigitallySigned, esignJourneyStage, esignQuorumReached,
+  parseCrl, parseOcspResponse, parsePemCertificates,
   parsePemCertificatesChecked, parseTimestampResponse, runTrustEngineSelfTest,
   verifyCadesAttached, verifyCertificateChain, verifyPadesSignature,
+  type EsignSignerProgress,
 } from '../engines/document-esign';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
@@ -30,7 +34,8 @@ import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../c
 import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import {
-  ADOBE_SIGN_DEFAULT_BASE, ADOBE_STATUS_MAP, adobeAgreementPayload, adobePage,
+  ADOBE_SIGN_DEFAULT_BASE, ADOBE_SIGN_EVENTS, ADOBE_STATUS_MAP, ESIGN_PROVIDERS,
+  adobeAgreementPayload, adobePage,
   applyFieldMapping, esignActivationProof, esignActivationProofValid,
   esignOperationKey, esignRetryDecision,
   normalizeAdobeWebhook, redactEsignPayload, reverseFieldMapping,
@@ -84,7 +89,7 @@ const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
-  provider: z.enum(['docusign', 'dropbox_sign', 'adobe_sign', 'generic']).optional(),
+  provider: z.enum(ESIGN_PROVIDERS).optional(),
   // E-sign provider auth (migration 12314): the DocuSign account ID / Dropbox Sign account ID, the
   // sign-in mode, and the OAuth fields (client id, token URL, scope, JWT user id, validation URL).
   esign_account_id: z.string().trim().min(1).max(200).optional(),
@@ -333,10 +338,10 @@ const envelopeBody = z.object({
   }).strict()).min(1).max(20),
   // Envelope lifecycle (migration 12314): routing/quorum/deadline/reminders, scope for the
   // per-party/project/document-type/role policy + adapter, approval level of the journey.
-  routing_mode: z.enum(['sequential', 'parallel']).optional(),
+  routing_mode: z.enum(ESIGN_ROUTING_MODES).optional(),
   quorum: z.number().int().min(1).max(20).optional(),
-  requirement: z.enum(['mandatory', 'optional', 'conditional']).optional(),
-  assurance_level: z.number().int().min(0).max(3).optional(),
+  requirement: z.enum(ESIGN_REQUIREMENTS).optional(),
+  assurance_level: z.number().int().refine((v) => (ESIGN_ASSURANCE_LEVELS as readonly number[]).includes(v)).optional(),
   expiry_days: z.number().int().min(1).max(365).optional(),
   reminder_interval_hours: z.number().int().min(1).max(720).optional(),
   max_reminders: z.number().int().min(0).max(20).optional(),
@@ -362,9 +367,9 @@ const voidBody = z.object({
 }).strict();
 const supersedeBody = envelopeBody.partial().extend({ reason }).strict();
 const adapterBody = z.object({
-  scope_kind: z.enum(['global', 'party', 'project', 'document_type', 'role']).default('global'),
+  scope_kind: z.enum(ESIGN_SCOPE_KINDS).default('global'),
   scope_id: z.string().trim().max(200).optional(),
-  provider: z.enum(['docusign', 'dropbox_sign', 'adobe_sign', 'generic']),
+  provider: z.enum(ESIGN_PROVIDERS),
   enabled: z.boolean().default(false),
   config: configSchema.default({}),
   secret: z.string().min(8).max(4000).optional(),
@@ -372,12 +377,12 @@ const adapterBody = z.object({
   reason,
 }).strict();
 const policyBody = z.object({
-  scope_kind: z.enum(['global', 'party', 'project', 'document_type', 'role']).default('global'),
+  scope_kind: z.enum(ESIGN_SCOPE_KINDS).default('global'),
   scope_id: z.string().trim().max(200).optional(),
   enabled: z.boolean().optional(),
-  requirement: z.enum(['mandatory', 'optional', 'conditional']).optional(),
-  assurance_level: z.number().int().min(0).max(3).optional(),
-  routing_mode: z.enum(['sequential', 'parallel']).optional(),
+  requirement: z.enum(ESIGN_REQUIREMENTS).optional(),
+  assurance_level: z.number().int().refine((v) => (ESIGN_ASSURANCE_LEVELS as readonly number[]).includes(v)).optional(),
+  routing_mode: z.enum(ESIGN_ROUTING_MODES).optional(),
   quorum: z.number().int().min(1).max(20).optional(),
   expiry_days: z.number().int().min(1).max(365).optional(),
   reminder_interval_hours: z.number().int().min(1).max(720).optional(),
@@ -1726,7 +1731,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   async getEnvelope(id: string): Promise<Json> {
     parse(z.string().uuid(), id);
-    return this.door(Prisma.sql`SELECT esign_get(${id}::uuid) AS r`);
+    const env = await this.door(Prisma.sql`SELECT esign_get(${id}::uuid) AS r`);
+    const signers: EsignSignerProgress[] = (Array.isArray(env.signers) ? env.signers : [])
+      .filter((s): s is Json => !!s && typeof s === 'object')
+      .filter((s) => typeof s.seq === 'number'
+        && (ESIGN_SIGNER_STATES as readonly string[]).includes(String(s.status)))
+      .map((s) => ({ seq: s.seq as number, status: s.status as EsignSignerProgress['status'] }));
+    const routing = env.routing_mode === 'sequential' ? 'sequential' : 'parallel';
+    const quorum = typeof env.quorum === 'number' ? env.quorum : 1;
+    return {
+      ...env,
+      journey_stage: esignJourneyStage(String(env.status ?? ''), String(env.landing_status ?? '')),
+      quorum_reached: esignQuorumReached(signers, quorum),
+      active_signer_seqs: esignActiveSignerSeqs(signers, routing),
+      decline_closes: esignDeclineCloses(signers, quorum, routing),
+      digitally_signed: esignDigitallySigned({
+        valid: env.status === 'completed',
+        assuranceLevel: typeof env.assurance_level === 'number' ? env.assurance_level : 0,
+        documentSha256: typeof env.document_sha256 === 'string' ? env.document_sha256 : null,
+        steeringDecisionSha256: typeof env.steering_decision_sha256 === 'string'
+          ? env.steering_decision_sha256 : null,
+        landingStatus: String(env.landing_status ?? ''),
+        pdfCryptoVerified: env.pdf_crypto_verified === true,
+      }),
+    };
   }
 
   /**
@@ -1756,9 +1784,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
 
-  /** Record one provider operation in the delivery log (dedupe/retry/dead-letter
-   *  state, payload hash only, never a secret). Best-effort: a log failure never
-   *  masks the provider outcome itself. */
+  /** Record one provider operation in the delivery audit log (dedupe and
+   *  dead-letter state, payload hash only, never a secret); a retryable
+   *  failure is scheduled by the door on the one automation_event_outbox,
+   *  never on a parallel queue. Best-effort: a log failure never masks the
+   *  provider outcome itself. */
   private async recordEsignDelivery(input: {
     envelopeId?: string | null; provider: string; operation: string;
     idempotencyKey: string; attempt: number; ok: boolean;
@@ -2432,8 +2462,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { clientId: configured };
   }
 
-  async listEsignTests(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT esign_tests_json() AS r`);
+  async listEsignTests(limit = 1000, offset = 0): Promise<Json> {
+    const l = parse(z.number().int().min(1).max(1000), limit);
+    const o = parse(z.number().int().min(0), offset);
+    return this.door(Prisma.sql`SELECT esign_tests_json(${l}::integer, ${o}::integer) AS r`);
   }
 
   /**
@@ -2748,9 +2780,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT esign_verify(${id}::uuid) AS r`);
   }
 
-  async listEnvelopeEvents(id: string): Promise<Json> {
+  async listEnvelopeEvents(id: string, limit = 1000, offset = 0): Promise<Json> {
     parse(z.string().uuid(), id);
-    return this.door(Prisma.sql`SELECT esign_events_json(${id}::uuid) AS r`);
+    const l = parse(z.number().int().min(1).max(1000), limit);
+    const o = parse(z.number().int().min(0), offset);
+    return this.door(Prisma.sql`SELECT esign_events_json(${id}::uuid, ${l}::integer, ${o}::integer) AS r`);
   }
 
   /**
@@ -2813,8 +2847,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /**
-   * Retry executor (point 7): due failed/requeued delivery rows are replayed
-   * once per sweep with the attempt advanced, so backoff and the dead-letter
+   * Retry executor (point 7): due outbox retry rows are replayed
+   * in batches until none is due with the attempt advanced, so backoff and the dead-letter
    * bound actually bite. Envelope-bound operations replay from local state
    * (send a draft, void/remind a sent envelope); operations whose parameters
    * are not stored (test, sync pull, webhook registration, signing URLs,
@@ -2822,11 +2856,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * Payloads stay hashes only, so nothing secret is needed to replay.
    */
   private async retryDueEsignDeliveries(): Promise<number> {
-    const due = await this.doorJob(
-      Prisma.sql`SELECT esign_delivery_due(${20}::integer) AS r`, 'esign_sweep')
-      .catch(() => ({ items: [] }) as Json);
     let retried = 0;
-    for (const row of ((due.items as Json[]) ?? [])) {
+    for (;;) {
+    const due = await this.doorJob(
+      Prisma.sql`SELECT esign_delivery_due(${100}::integer) AS r`, 'esign_sweep')
+      .catch(() => ({ items: [] }) as Json);
+    const items = (due.items as Json[]) ?? [];
+    if (items.length === 0) break;
+    for (const row of items) {
       const envelopeId = typeof row.envelope_id === 'string' ? row.envelope_id : null;
       const operation = String(row.operation ?? '');
       const provider = String(row.provider ?? 'generic');
@@ -2898,6 +2935,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         payload: { envelope_id: envelopeId }, job: 'esign_sweep',
       });
     }
+    }
     return retried;
   }
 
@@ -2919,9 +2957,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
 
-  /** Paged delivery log: limit/offset walk the whole log (no fixed
-   *  100-row ceiling); the door returns total/limit/offset. */
-  async listEsignDelivery(limit = 100, offset = 0): Promise<Json> {
+  /** Paged delivery audit log: limit/offset walk the whole log (no fixed
+   *  row ceiling); the door returns total/limit/offset. Retry scheduling
+   *  itself lives only on automation_event_outbox. */
+  async listEsignDelivery(limit = 1000, offset = 0): Promise<Json> {
     const l = parse(z.number().int().min(1).max(1000), limit);
     const o = parse(z.number().int().min(0), offset);
     return this.door(Prisma.sql`SELECT esign_delivery_list(${l}::integer, ${o}::integer) AS r`);
@@ -2982,11 +3021,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       name: 'E-signature connector',
       scope: 'ACCOUNT',
       state: 'ACTIVE',
-      webhookSubscriptionEvents: [
-        'AGREEMENT_CREATED', 'AGREEMENT_ACTION_REQUESTED', 'AGREEMENT_ACTION_COMPLETED',
-        'AGREEMENT_WORKFLOW_COMPLETED', 'AGREEMENT_REJECTED', 'AGREEMENT_RECALLED',
-        'AGREEMENT_EXPIRED',
-      ],
+      webhookSubscriptionEvents: [...ADOBE_SIGN_EVENTS],
       webhookUrlInfo: { url: b.webhook_url },
     });
     await this.recordEsignDelivery({

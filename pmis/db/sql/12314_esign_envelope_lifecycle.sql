@@ -256,13 +256,21 @@ BEGIN
   RETURN public.esign_test_json(row);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.esign_tests_json() RETURNS jsonb
+-- Paged test-run log: limit/offset walk the whole log, no fixed row ceiling.
+DROP FUNCTION IF EXISTS public.esign_tests_json();
+CREATE OR REPLACE FUNCTION public.esign_tests_json(p_limit integer DEFAULT 1000,
+  p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000);
+  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
 BEGIN
   PERFORM public.ext_require_read();
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.esign_test_json(t) ORDER BY t.created_at DESC)
-    FROM (SELECT * FROM public.esign_test_runs ORDER BY created_at DESC LIMIT 200) t), '[]'::jsonb));
+    FROM (SELECT * FROM public.esign_test_runs ORDER BY created_at DESC
+          LIMIT v_limit OFFSET v_offset) t), '[]'::jsonb),
+    'total', (SELECT count(*) FROM public.esign_test_runs),
+    'limit', v_limit, 'offset', v_offset);
 END $$;
 
 -- Data reset: KEEP (test history is organisation audit history, like the envelopes themselves).
@@ -280,7 +288,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['esign_test_json(esign_test_runs)', 'esign_test_record(jsonb,text)',
-      'esign_tests_json()'] LOOP
+      'esign_tests_json(integer,integer)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -291,7 +299,7 @@ BEGIN
     app_actor_is_admin(text, "PermissionAction", integer[]), calc_require_admin(text, boolean),
     calc_require_reason(text), wf_err(text, jsonb) TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION esign_test_record(jsonb, text), esign_tests_json()
+    GRANT EXECUTE ON FUNCTION esign_test_record(jsonb, text), esign_tests_json(integer, integer)
       TO pmis_app;
   END IF;
 END $$;
@@ -1674,8 +1682,13 @@ BEGIN
       'link', '/integrations/esign/envelopes/' || row.id::text));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.esign_events_json(p_id uuid) RETURNS jsonb
+-- Paged webhook ledger of one envelope: limit/offset, no fixed row ceiling.
+DROP FUNCTION IF EXISTS public.esign_events_json(uuid);
+CREATE OR REPLACE FUNCTION public.esign_events_json(p_id uuid,
+  p_limit integer DEFAULT 1000, p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000);
+  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
 BEGIN
   PERFORM public.ext_require_read();
   RETURN jsonb_build_object('items', COALESCE((
@@ -1683,7 +1696,9 @@ BEGIN
         'event_type', e.event_type, 'outcome', e.outcome, 'detail', e.detail,
         'received_at', e.received_at) ORDER BY e.received_at DESC)
     FROM (SELECT * FROM public.esign_webhook_events WHERE envelope_id = p_id
-          ORDER BY received_at DESC LIMIT 200) e), '[]'::jsonb));
+          ORDER BY received_at DESC LIMIT v_limit OFFSET v_offset) e), '[]'::jsonb),
+    'total', (SELECT count(*) FROM public.esign_webhook_events WHERE envelope_id = p_id),
+    'limit', v_limit, 'offset', v_offset);
 END $$;
 
 -- ---------------------------------------------------------------------------
@@ -1876,7 +1891,7 @@ BEGIN
       'esign_get(uuid)', 'esign_mark_sent(uuid,text,text)',
       'esign_land_internal(esign_envelopes,jsonb)', 'esign_land(uuid,jsonb)',
       'esign_callback(jsonb)', 'esign_void(uuid,text,uuid)', 'esign_supersede(uuid,jsonb,text)',
-      'esign_sweep()', 'esign_verify(uuid)', 'esign_events_json(uuid)',
+      'esign_sweep()', 'esign_verify(uuid)', 'esign_events_json(uuid,integer,integer)',
       'esign_adapter_json(esign_provider_adapters)', 'esign_adapters_json()',
       'esign_adapter_save(jsonb,text,boolean,text)', 'esign_adapter_for(uuid)',
       'esign_policy_json(esign_policy_rules)', 'esign_policies_json()',
@@ -1899,7 +1914,7 @@ BEGIN
       public.esign_get(uuid), public.esign_mark_sent(uuid,text,text),
       public.esign_land(uuid,jsonb), public.esign_callback(jsonb),
       public.esign_void(uuid,text,uuid), public.esign_supersede(uuid,jsonb,text),
-      public.esign_sweep(), public.esign_verify(uuid), public.esign_events_json(uuid),
+      public.esign_sweep(), public.esign_verify(uuid), public.esign_events_json(uuid,integer,integer),
       public.esign_adapters_json(), public.esign_adapter_save(jsonb,text,boolean,text),
       public.esign_adapter_for(uuid), public.esign_policies_json(),
       public.esign_policy_save(jsonb,text)

@@ -4,7 +4,7 @@
  * the envelope push in ExternalIntegrationsService; Adobe Acrobat Sign
  * (package 48) is native here: REST v6 agreement payloads, participant sets,
  * form fields, cursor pagination, webhook/status normalisation, the field
- * mapping (standard + custom fields), the conflict policy, the configuration
+ * mapping (standard + custom fields), the configuration
  * fingerprint behind the fresh-test gate, and the retry/backoff/dead-letter
  * decision every provider operation shares. No secret ever enters these
  * helpers except as an opaque string that is hashed, never returned.
@@ -129,28 +129,6 @@ export function reverseFieldMapping(mapping: Record<string, string> | undefined,
     if (providerFields[target] !== undefined) out.set(source, providerFields[target]);
   }
   return Object.fromEntries(out);
-}
-
-export type EsignConflictPolicy = 'manual' | 'external_wins' | 'local_wins';
-/**
- * Conflict decision for an inbound status/field set against the local envelope.
- * Terminal local states never move (the database enforces the same); a provider
- * status that would move the envelope backwards is a conflict decided by the
- * configured policy: manual holds it for a person, external_wins applies it,
- * local_wins drops it. Forward moves always apply.
- */
-const RANK: Record<string, number> = {
-  draft: 0, sent: 1, delivered: 2, partially_signed: 3,
-  completed: 4, declined: 4, voided: 4, expired: 4, superseded: 4,
-};
-export function esignConflictDecision(policy: EsignConflictPolicy, localStatus: string,
-  incomingStatus: string): 'apply' | 'hold_manual' | 'drop_local_wins' {
-  const local = RANK[localStatus] ?? 0;
-  const incoming = RANK[incomingStatus] ?? 0;
-  if (incoming >= local) return 'apply';
-  if (policy === 'external_wins') return 'apply';
-  if (policy === 'local_wins') return 'drop_local_wins';
-  return 'hold_manual';
 }
 
 /** Retry/backoff/dead-letter decision shared by every provider operation. */

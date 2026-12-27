@@ -155,8 +155,11 @@ export class EsignController {
 
   @Get('envelopes/:id/events')
   @Header('Cache-Control', 'no-store')
-  events(@Param('id') id: string) {
-    return this.svc.listEnvelopeEvents(id);
+  events(@Param('id') id: string, @Query('limit') limit?: string,
+    @Query('offset') offset?: string) {
+    return this.svc.listEnvelopeEvents(id,
+      limit === undefined ? 1000 : Number(limit),
+      offset === undefined ? 0 : Number(offset));
   }
 
   @ExternalCall()
@@ -195,8 +198,10 @@ export class EsignController {
 
   @Get('tests')
   @Header('Cache-Control', 'no-store')
-  listTests() {
-    return this.svc.listEsignTests();
+  listTests(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listEsignTests(
+      limit === undefined ? 1000 : Number(limit),
+      offset === undefined ? 0 : Number(offset));
   }
 
   @ExternalCall()
@@ -209,7 +214,7 @@ export class EsignController {
   @Header('Cache-Control', 'no-store')
   delivery(@Query('limit') limit?: string, @Query('offset') offset?: string) {
     return this.svc.listEsignDelivery(
-      limit === undefined ? 100 : Number(limit),
+      limit === undefined ? 1000 : Number(limit),
       offset === undefined ? 0 : Number(offset));
   }
 

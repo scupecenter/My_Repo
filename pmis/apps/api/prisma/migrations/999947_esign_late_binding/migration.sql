@@ -75,13 +75,23 @@ BEGIN
   RETURN public.esign_envelope_json(public.esign_create_internal(p_json, p_reason, NULL));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.esign_list() RETURNS jsonb
+-- Paged envelope list restored as the final definition (same door as 12314):
+-- limit/offset walk the whole table, no fixed row ceiling; the zero-argument
+-- capped overload 4296 re-installs is dropped, never left beside it.
+DROP FUNCTION IF EXISTS public.esign_list();
+CREATE OR REPLACE FUNCTION public.esign_list(p_limit integer DEFAULT 200,
+  p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 200), 1), 1000);
+  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
 BEGIN
   PERFORM public.ext_require_read();
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.esign_envelope_json(e) ORDER BY e.created_at DESC)
-    FROM (SELECT * FROM public.esign_envelopes ORDER BY created_at DESC LIMIT 200) e), '[]'::jsonb));
+    FROM (SELECT * FROM public.esign_envelopes ORDER BY created_at DESC
+          LIMIT v_limit OFFSET v_offset) e), '[]'::jsonb),
+    'total', (SELECT count(*) FROM public.esign_envelopes),
+    'limit', v_limit, 'offset', v_offset);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.esign_get(p_id uuid) RETURNS jsonb
@@ -444,14 +454,14 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['ext_guarded()', 'ext_enabled(text)', 'ext_require_enabled(text)',
       'ext_can_read()', 'ext_can_write()', 'ext_require_read()', 'ext_require_write()',
       'ext_audit(text,text,text,jsonb,jsonb,text)',
-      'esign_envelope_json(esign_envelopes)', 'esign_create(jsonb,text)', 'esign_list()',
+      'esign_envelope_json(esign_envelopes)', 'esign_create(jsonb,text)', 'esign_list(integer,integer)',
       'esign_get(uuid)', 'esign_mark_sent(uuid,text,text)', 'esign_callback(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.esign_create(jsonb, text), public.esign_list(),
+    GRANT EXECUTE ON FUNCTION public.esign_create(jsonb, text), public.esign_list(integer, integer),
       public.esign_get(uuid), public.esign_mark_sent(uuid, text, text),
       public.esign_callback(jsonb)
       TO pmis_app;

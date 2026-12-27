@@ -21,9 +21,6 @@ export const ESIGN_ENDPOINTS = {
   delivery: '/integrations/esign/delivery',
 } as const;
 
-/** Deep-link route of the e-signature screen in the shell. */
-export const ESIGN_ROUTE_ID = 'esign';
-
 export const ESIGN_PROVIDERS = ['docusign', 'dropbox_sign', 'adobe_sign', 'generic'] as const;
 export type EsignProvider = (typeof ESIGN_PROVIDERS)[number];
 

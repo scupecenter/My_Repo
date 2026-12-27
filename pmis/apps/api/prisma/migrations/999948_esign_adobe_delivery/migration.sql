@@ -1,7 +1,9 @@
 -- 999948_esign_adobe_delivery: Adobe Acrobat Sign native provider (package 48)
 -- on the one e-signature connector (package 24, migration 12314), plus the
--- delivery log every provider operation writes: retry/backoff state,
--- dead-letter, dedupe by idempotency key, and the cursor sync state for
+-- delivery audit log every provider operation writes: dead-letter state and
+-- dedupe by idempotency key (retry/backoff scheduling itself lives only on
+-- the one automation_event_outbox, never on a parallel queue), and the
+-- cursor sync state for
 -- paginated inbound pulls. Mirror: db/sql/999948_esign_adobe_delivery.sql
 -- (kept identical). Sorts after 999947_esign_late_binding so the lifecycle
 -- doors it restores are final before these additions. Off by default: no
@@ -42,11 +44,13 @@ ALTER TABLE public.esign_envelopes
   ADD COLUMN IF NOT EXISTS provider_updated_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_synced_at timestamptz;
 
--- One delivery log for every outbound provider operation (send, void,
+-- One delivery AUDIT log for every outbound provider operation (send, void,
 -- reminder, download, test, sync pull, webhook registration): attempt count,
--- backoff due time, dead-letter terminal state, dedupe by the operation
--- idempotency key. Payloads are stored only as a hash; no secret, token or
--- document byte ever lands here.
+-- dead-letter terminal state, dedupe by the operation idempotency key. It
+-- holds no queue state: a retryable failure is scheduled on the one
+-- automation_event_outbox (event esign.delivery.retry, available_at is the
+-- backoff due time) and claimed from there by the sweep executor. Payloads
+-- are stored only as a hash; no secret, token or document byte lands here.
 CREATE TABLE IF NOT EXISTS public.esign_delivery_log (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   envelope_id     uuid REFERENCES public.esign_envelopes (id),
@@ -56,20 +60,21 @@ CREATE TABLE IF NOT EXISTS public.esign_delivery_log (
                      'webhook_register', 'form_fields', 'signing_urls')),
   idempotency_key text NOT NULL CHECK (char_length(btrim(idempotency_key)) BETWEEN 1 AND 512),
   attempt         integer NOT NULL DEFAULT 1 CHECK (attempt >= 1),
-  status          text NOT NULL DEFAULT 'pending'
-                    CHECK (status IN ('pending', 'succeeded', 'failed', 'dead_letter')),
+  status          text NOT NULL DEFAULT 'failed'
+                    CHECK (status IN ('succeeded', 'failed', 'dead_letter')),
   http_status     integer CHECK (http_status IS NULL OR http_status BETWEEN 100 AND 599),
   error_class     text CHECK (error_class IS NULL OR char_length(error_class) <= 500),
   payload_hash    text CHECK (payload_hash IS NULL OR payload_hash ~ '^[0-9a-f]{64}$'),
-  next_retry_at   timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (provider, operation, idempotency_key)
 );
-CREATE INDEX IF NOT EXISTS esign_delivery_log_due_idx
-  ON public.esign_delivery_log (status, next_retry_at);
 CREATE INDEX IF NOT EXISTS esign_delivery_log_envelope_idx
   ON public.esign_delivery_log (envelope_id, created_at DESC);
+-- Upgrade from any pre-merge shape: the audit log carries no queue column.
+ALTER TABLE public.esign_delivery_log DROP COLUMN IF EXISTS next_retry_at;
+ALTER TABLE public.esign_delivery_log ALTER COLUMN status SET DEFAULT 'failed';
+UPDATE public.esign_delivery_log SET status = 'failed' WHERE status = 'pending';
 
 -- Cursor state for paginated inbound pulls, one row per provider.
 CREATE TABLE IF NOT EXISTS public.esign_sync_state (
@@ -106,19 +111,30 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.esign_delivery_json(p public.esign_delivery_log)
 RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('id', p.id, 'envelope_id', p.envelope_id,
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_next timestamptz;
+BEGIN
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL THEN
+    SELECT available_at INTO v_next FROM public.automation_event_outbox
+    WHERE source = 'esign' AND event = 'esign.delivery.retry'
+      AND status = 'pending' AND subject->>'delivery_id' = p.id::text
+    ORDER BY available_at LIMIT 1;
+  END IF;
+  RETURN jsonb_build_object('id', p.id, 'envelope_id', p.envelope_id,
     'provider', p.provider, 'operation', p.operation,
     'idempotency_key', p.idempotency_key, 'attempt', p.attempt,
     'status', p.status, 'http_status', p.http_status,
-    'error_class', p.error_class, 'next_retry_at', p.next_retry_at,
-    'created_at', p.created_at, 'updated_at', p.updated_at)
-$$;
+    'error_class', p.error_class, 'next_retry_at', v_next,
+    'created_at', p.created_at, 'updated_at', p.updated_at);
+END $$;
 
--- Record one operation outcome. Same provider+operation+key dedupes onto the
--- one row: a succeeded row never reopens, a failed row advances its attempt
--- and backoff, and the caller-computed dead-letter decision is terminal until
--- an admin requeues it. Runs for a signed-in writer or the esign jobs.
+-- Record one operation outcome in the audit log. Same provider+operation+key
+-- dedupes onto the one row: a succeeded row never reopens, a failed row
+-- advances its attempt and schedules its retry on the one
+-- automation_event_outbox (available_at = caller-computed backoff), and the
+-- caller-computed dead-letter decision is terminal until an admin requeues
+-- it onto that same outbox. Runs for a signed-in writer or the esign jobs.
 CREATE OR REPLACE FUNCTION public.esign_delivery_record(p_json jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -130,7 +146,7 @@ BEGIN
   END IF;
   INSERT INTO public.esign_delivery_log
     (envelope_id, provider, operation, idempotency_key, attempt, status,
-     http_status, error_class, payload_hash, next_retry_at)
+     http_status, error_class, payload_hash)
   VALUES (
     NULLIF(p_json->>'envelope_id', '')::uuid,
     p_json->>'provider', p_json->>'operation', p_json->>'idempotency_key',
@@ -138,8 +154,7 @@ BEGIN
     p_json->>'status',
     NULLIF(p_json->>'http_status', '')::integer,
     NULLIF(left(btrim(COALESCE(p_json->>'error_class', '')), 500), ''),
-    NULLIF(p_json->>'payload_hash', ''),
-    NULLIF(p_json->>'next_retry_at', '')::timestamptz)
+    NULLIF(p_json->>'payload_hash', ''))
   ON CONFLICT (provider, operation, idempotency_key) DO UPDATE SET
     attempt = CASE WHEN public.esign_delivery_log.status = 'succeeded'
                    THEN public.esign_delivery_log.attempt
@@ -152,25 +167,45 @@ BEGIN
     http_status = EXCLUDED.http_status,
     error_class = EXCLUDED.error_class,
     payload_hash = COALESCE(EXCLUDED.payload_hash, public.esign_delivery_log.payload_hash),
-    next_retry_at = CASE WHEN public.esign_delivery_log.status = 'succeeded'
-                              OR (public.esign_delivery_log.status = 'dead_letter'
-                                  AND EXCLUDED.attempt <= public.esign_delivery_log.attempt)
-                              OR EXCLUDED.status IN ('succeeded', 'dead_letter')
-                         THEN NULL ELSE EXCLUDED.next_retry_at END,
     updated_at = now()
   RETURNING * INTO row;
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL
+     AND to_regprocedure('public.automation_event_subject_key(jsonb,text)') IS NOT NULL THEN
+    IF row.status = 'failed'
+       AND NULLIF(p_json->>'next_retry_at', '') IS NOT NULL THEN
+      INSERT INTO public.automation_event_outbox
+        (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+      VALUES ('esign', 'esign.delivery.retry',
+        jsonb_build_object('delivery_id', row.id, 'envelope_id', row.envelope_id,
+          'provider', row.provider, 'operation', row.operation,
+          'idempotency_key', row.idempotency_key, 'attempt', row.attempt),
+        public.automation_event_subject_key(
+          jsonb_build_object('delivery_id', row.id),
+          'esign-delivery:' || row.id::text),
+        'esign-delivery-retry:' || row.idempotency_key || ':' || row.attempt::text,
+        'pending', row.attempt,
+        NULLIF(p_json->>'next_retry_at', '')::timestamptz)
+      ON CONFLICT (dedupe_key) DO UPDATE SET
+        status = 'pending', attempts = EXCLUDED.attempts,
+        subject = EXCLUDED.subject, available_at = EXCLUDED.available_at;
+    ELSE
+      DELETE FROM public.automation_event_outbox
+      WHERE source = 'esign' AND event = 'esign.delivery.retry'
+        AND status = 'pending' AND subject->>'delivery_id' = row.id::text;
+    END IF;
+  END IF;
   RETURN public.esign_delivery_json(row);
 END $$;
 
--- Paged delivery log: limit/offset walk the whole log, no fixed
--- 100-row ceiling; total proves nothing is hidden.
+-- Paged delivery audit log: limit/offset walk the whole log, no fixed
+-- row ceiling; total proves nothing is hidden.
 DROP FUNCTION IF EXISTS public.esign_delivery_list(integer);
-CREATE OR REPLACE FUNCTION public.esign_delivery_list(p_limit integer DEFAULT 100,
+CREATE OR REPLACE FUNCTION public.esign_delivery_list(p_limit integer DEFAULT 1000,
   p_offset integer DEFAULT 0)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 100), 1), 1000);
+DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 1000), 1), 1000);
   v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
 BEGIN
   PERFORM public.ext_require_read();
@@ -183,8 +218,9 @@ BEGIN
     'limit', v_limit, 'offset', v_offset);
 END $$;
 
--- Admin requeue of a dead-lettered (or failed) operation: back to pending,
--- attempt reset, audited with reason. The next sweep/send retries it once.
+-- Admin requeue of a dead-lettered (or failed) operation: attempt reset in
+-- the audit log and one due retry row on the one automation_event_outbox,
+-- audited with reason. The next sweep claims it from the outbox.
 CREATE OR REPLACE FUNCTION public.esign_delivery_requeue(p_id uuid, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -193,11 +229,27 @@ DECLARE row public.esign_delivery_log%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_write();
   UPDATE public.esign_delivery_log
-  SET status = 'pending', attempt = 1, next_retry_at = now(),
-      error_class = NULL, updated_at = now()
+  SET status = 'failed', attempt = 1, error_class = NULL, updated_at = now()
   WHERE id = p_id AND status IN ('dead_letter', 'failed')
   RETURNING * INTO row;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL
+     AND to_regprocedure('public.automation_event_subject_key(jsonb,text)') IS NOT NULL THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+    VALUES ('esign', 'esign.delivery.retry',
+      jsonb_build_object('delivery_id', row.id, 'envelope_id', row.envelope_id,
+        'provider', row.provider, 'operation', row.operation,
+        'idempotency_key', row.idempotency_key, 'attempt', row.attempt),
+      public.automation_event_subject_key(
+        jsonb_build_object('delivery_id', row.id),
+        'esign-delivery:' || row.id::text),
+      'esign-delivery-retry:' || row.idempotency_key || ':requeue',
+      'pending', row.attempt, now())
+    ON CONFLICT (dedupe_key) DO UPDATE SET
+      status = 'pending', attempts = EXCLUDED.attempts,
+      subject = EXCLUDED.subject, available_at = now();
+  END IF;
   PERFORM public.ext_audit('esign_delivery_requeue', 'esign_delivery', row.id::text,
     NULL, public.esign_delivery_json(row), p_reason);
   RETURN public.esign_delivery_json(row);
@@ -284,24 +336,41 @@ BEGIN
     'envelope_id', row.id, 'status', row.status);
 END $$;
 
--- Due delivery rows for the sweep retry executor: failed rows whose backoff
--- has elapsed and requeued (pending) rows. Dead-letter and succeeded rows
--- never return here; an admin requeue is the only way back from dead-letter.
-CREATE OR REPLACE FUNCTION public.esign_delivery_due(p_limit integer DEFAULT 20)
+-- Due retry rows for the sweep executor, claimed from the one
+-- automation_event_outbox (delete-claim, SKIP LOCKED): backoff elapsed and
+-- requeued rows alike. The audit log itself is never a queue; a claimed
+-- row's outcome is recorded back through esign_delivery_record, which
+-- schedules the next attempt on the outbox or dead-letters terminally.
+CREATE OR REPLACE FUNCTION public.esign_delivery_due(p_limit integer DEFAULT 100)
 RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_sweep' THEN
     PERFORM public.ext_require_write();
   END IF;
+  IF to_regclass('public.automation_event_outbox') IS NULL THEN
+    RETURN jsonb_build_object('items', '[]'::jsonb);
+  END IF;
   RETURN jsonb_build_object('items', COALESCE((
-    SELECT jsonb_agg(public.esign_delivery_json(d) ORDER BY d.next_retry_at, d.created_at)
-    FROM (SELECT * FROM public.esign_delivery_log
-          WHERE status IN ('failed', 'pending')
-            AND next_retry_at IS NOT NULL AND next_retry_at <= now()
-          ORDER BY next_retry_at, created_at
-          LIMIT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 100)) d
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', c.subject->>'delivery_id',
+      'envelope_id', c.subject->'envelope_id',
+      'provider', c.subject->>'provider',
+      'operation', c.subject->>'operation',
+      'idempotency_key', c.subject->>'idempotency_key',
+      'attempt', COALESCE((c.subject->>'attempt')::integer, 1),
+      'status', 'failed', 'next_retry_at', c.available_at)
+      ORDER BY c.available_at)
+    FROM (DELETE FROM public.automation_event_outbox
+          WHERE seq IN (
+            SELECT seq FROM public.automation_event_outbox
+            WHERE source = 'esign' AND event = 'esign.delivery.retry'
+              AND status = 'pending' AND available_at <= now()
+            ORDER BY available_at, seq
+            LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 1000)
+            FOR UPDATE SKIP LOCKED)
+          RETURNING subject, available_at) c
   ), '[]'::jsonb));
 END $$;
 
@@ -375,23 +444,9 @@ CREATE TRIGGER esign_envelopes_outbox_emit
   AFTER UPDATE OF status ON public.esign_envelopes
   FOR EACH ROW EXECUTE FUNCTION public.esign_envelope_outbox_emit();
 
--- Complete delete support: wipe delivery log + sync state for the connector
--- (envelope/test evidence stays, as the existing delete contract states).
-CREATE OR REPLACE FUNCTION public.esign_delivery_clear(p_reason text)
-RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_log integer; v_sync integer;
-BEGIN
-  PERFORM public.ext_require_write();
-  DELETE FROM public.esign_delivery_log;
-  GET DIAGNOSTICS v_log = ROW_COUNT;
-  DELETE FROM public.esign_sync_state;
-  GET DIAGNOSTICS v_sync = ROW_COUNT;
-  PERFORM public.ext_audit('esign_delivery_clear', 'esign', 'esign',
-    NULL, jsonb_build_object('delivery_rows', v_log, 'sync_rows', v_sync), p_reason);
-  RETURN jsonb_build_object('delivery_cleared', v_log, 'sync_cleared', v_sync);
-END $$;
+-- No delivery-clear door: complete delete is the one esign_connection_delete
+-- below, which wipes the audit log, sync state and outbox retry rows together.
+DROP FUNCTION IF EXISTS public.esign_delivery_clear(text);
 
 
 -- The source document bytes locator for a native provider upload: the frozen
@@ -427,7 +482,7 @@ BEGIN
       'esign_delivery_list(integer,integer)', 'esign_delivery_requeue(uuid,text)',
       'esign_delivery_due(integer)',
       'esign_apply_inbound(jsonb)', 'esign_sync_state_save(jsonb)', 'esign_sync_state_json(text)',
-      'esign_envelope_outbox_emit()', 'esign_delivery_clear(text)'] LOOP
+      'esign_envelope_outbox_emit()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -439,8 +494,7 @@ BEGIN
       public.esign_delivery_requeue(uuid, text),
       public.esign_delivery_due(integer),
       public.esign_apply_inbound(jsonb), public.esign_sync_state_save(jsonb),
-      public.esign_sync_state_json(text),
-      public.esign_delivery_clear(text)
+      public.esign_sync_state_json(text)
       TO pmis_app;
   END IF;
 END $$;
@@ -576,6 +630,12 @@ BEGIN
     DELETE FROM public.ext_integration_settings WHERE kind IN ('esign', 'adobe_sign');
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_counts := v_counts || jsonb_build_object('ext_integration_settings', v_n);
+  END IF;
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL THEN
+    DELETE FROM public.automation_event_outbox
+    WHERE source = 'esign' AND event = 'esign.delivery.retry';
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_counts := v_counts || jsonb_build_object('automation_event_outbox_retry', v_n);
   END IF;
   PERFORM public.ext_audit('esign_connection_deleted', 'esign', 'esign',
     NULL, jsonb_build_object('deleted', true, 'counts', v_counts), p_reason);

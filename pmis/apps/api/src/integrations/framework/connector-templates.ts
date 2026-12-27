@@ -11,6 +11,8 @@
  * until the smoke gate passes on the exact saved configuration.
  */
 
+import { ADOBE_SIGN_EVENTS } from '../esign-provider';
+
 type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
@@ -184,11 +186,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
       { name: 'webhook_write', purpose: 'Register the agreement webhook subscription.' },
       { name: 'user_read', purpose: 'Prove the connected Adobe account in the connection test.' },
     ],
-    webhook_events: [
-      'AGREEMENT_CREATED', 'AGREEMENT_ACTION_REQUESTED', 'AGREEMENT_ACTION_COMPLETED',
-      'AGREEMENT_WORKFLOW_COMPLETED', 'AGREEMENT_REJECTED', 'AGREEMENT_RECALLED',
-      'AGREEMENT_EXPIRED',
-    ],
+    webhook_events: [...ADOBE_SIGN_EVENTS],
     expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'oauth_token', 'account', 'field_mapping', 'conflict_policy'],
   }),

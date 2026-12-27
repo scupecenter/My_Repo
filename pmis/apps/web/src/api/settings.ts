@@ -1558,7 +1558,16 @@ export const useSetPmiCommunications = () => {
 /** E-signature provider auth + test-send (migration 12314): the test-send run and its hooks. */
 type EsignTrustCheck = { service: string; ok: boolean; detail: string };
 export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string; enabled?: boolean; provider_check?: { ok: boolean | null; detail: string }; trust_checks?: EsignTrustCheck[]; activation_proof_expires_at?: string | null };
-export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
+export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: async () => {
+  const items: EsignTestRun[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = await api.get<{ items: EsignTestRun[]; total?: number }>(
+      `/integrations/esign/tests?limit=1000&offset=${offset}`);
+    items.push(...page.items);
+    if (page.items.length < 1000 || (typeof page.total === 'number' && items.length >= page.total)) break;
+  }
+  return { items, total: items.length };
+} });
 /** E-sign envelope lifecycle (migration 12314): adapters, policies, verify, void/supersede. */
 export type EsignAdapter = { id: string; scope_kind: string; scope_id: string; provider: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string };
 export const useEsignAdapters = () => useQuery({ queryKey: ['esign-adapters'], queryFn: () => api.get<{ items: EsignAdapter[] }>('/integrations/esign/adapters') });
@@ -1579,7 +1588,16 @@ export const useSaveEsignPolicy = () => {
   });
 };
 type EsignDeliveryRow = { id: string; envelope_id: string | null; provider: string; operation: string; attempt: number; status: string; http_status: number | null; error_class: string | null; next_retry_at: string | null; created_at: string };
-export const useEsignDelivery = () => useQuery({ queryKey: ['esign-delivery'], queryFn: () => api.get<{ items: EsignDeliveryRow[] }>('/integrations/esign/delivery') });
+export const useEsignDelivery = () => useQuery({ queryKey: ['esign-delivery'], queryFn: async () => {
+  const items: EsignDeliveryRow[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const page = await api.get<{ items: EsignDeliveryRow[]; total?: number }>(
+      `/integrations/esign/delivery?limit=1000&offset=${offset}`);
+    items.push(...page.items);
+    if (page.items.length < 1000 || (typeof page.total === 'number' && items.length >= page.total)) break;
+  }
+  return { items, total: items.length };
+} });
 export const useEsignSync = () => {
   const qc = useQueryClient();
   return useMutation<Record<string, unknown>, ApiError, { reason: string }>({

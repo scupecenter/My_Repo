@@ -9,7 +9,7 @@ import {
 } from '../src/integrations/external-integrations.service';
 import {
   adobeAgreementPayload, adobePage, applyFieldMapping, esignActivationProofValid,
-  esignConfigFingerprint, esignConflictDecision, esignOperationKey,
+  esignConfigFingerprint, esignOperationKey,
   esignRetryDecision, normalizeAdobeWebhook, redactEsignPayload,
   reverseFieldMapping,
 } from '../src/integrations/esign-provider';
@@ -84,11 +84,7 @@ describe('esign provider pure contract', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('conflict policy, retry/backoff/dead-letter, dedupe and redaction', () => {
-    expect(esignConflictDecision('manual', 'completed', 'sent')).toBe('hold_manual');
-    expect(esignConflictDecision('local_wins', 'completed', 'sent')).toBe('drop_local_wins');
-    expect(esignConflictDecision('external_wins', 'completed', 'sent')).toBe('apply');
-    expect(esignConflictDecision('manual', 'sent', 'completed')).toBe('apply');
+  it('retry/backoff/dead-letter, dedupe and redaction (conflict policy is decided in esign_apply_inbound)', () => {
     expect(esignRetryDecision(1, 503, ADOBE_CONFIG))
       .toEqual({ retry: true, deadLetter: false, delaySeconds: 30 });
     expect(esignRetryDecision(2, 429, ADOBE_CONFIG).delaySeconds).toBe(60);
@@ -279,8 +275,9 @@ describe('adobe sign activation doors', () => {
       'SELECT status FROM esign_envelopes WHERE id = $1', [id]);
     expect(after.rows[0].status).toBe('completed');
 
-    // Dead-letter requeue returns the row to pending for the sweep executor,
-    // and complete delete then wipes the delivery log with the setting.
+    // Dead-letter requeue resets the audit row and puts one due retry on the
+    // one automation_event_outbox for the sweep executor (no parallel queue);
+    // complete delete then wipes log and outbox retry with the setting.
     const deliveryId = randomUUID();
     await db.query("SET session_replication_role = 'replica'");
     try {
@@ -295,15 +292,25 @@ describe('adobe sign activation doors', () => {
     const requeued = await api.call('post',
       `/integrations/esign/delivery/${deliveryId}/requeue`, { reason });
     expect([200, 201]).toContain(requeued.status);
-    expect(requeued.body.status).toBe('pending');
+    expect(requeued.body.status).toBe('failed');
     expect(requeued.body.attempt).toBe(1);
     expect(requeued.body.next_retry_at).toBeTruthy();
+    const queued = await db.query(
+      `SELECT count(*)::int AS n FROM automation_event_outbox
+       WHERE source = 'esign' AND event = 'esign.delivery.retry'
+         AND status = 'pending' AND subject->>'delivery_id' = $1`, [deliveryId]);
+    expect(queued.rows[0].n).toBe(1);
     const deleted = await api.call('delete', '/settings/integrations/external/esign',
       { reason });
     expect([200, 201]).toContain(deleted.status);
     const left = await db.query(
       'SELECT count(*)::int AS n FROM esign_delivery_log WHERE id = $1', [deliveryId]);
     expect(left.rows[0].n).toBe(0);
+    const leftQueued = await db.query(
+      `SELECT count(*)::int AS n FROM automation_event_outbox
+       WHERE source = 'esign' AND event = 'esign.delivery.retry'
+         AND subject->>'delivery_id' = $1`, [deliveryId]);
+    expect(leftQueued.rows[0].n).toBe(0);
   });
 
   it('pagination walks past 100 rows and the Report Center carries the esign report', async () => {
@@ -323,6 +330,10 @@ describe('adobe sign activation doors', () => {
     expect(delivery.body.limit).toBe(2);
     expect(typeof delivery.body.total).toBe('number');
     expect((await api.call('get', '/integrations/esign/delivery?limit=0')).status).toBe(422);
+    const tests = await api.call('get', '/integrations/esign/tests?limit=2&offset=0');
+    expect(tests.status).toBe(200);
+    expect(tests.body.limit).toBe(2);
+    expect(typeof tests.body.total).toBe('number');
 
     const def = reportByKey('esign_envelopes');
     expect(def?.source).toBe('esign');
