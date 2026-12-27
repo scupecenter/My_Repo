@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+/** Admin custom field mapping + conflict policy (package 12 completion). */
+const weatherMappingSchema = z.record(
+  z.enum(["date", "cond", "tmax", "tmin", "rain_mm", "rain_prob", "wind_kmh", "gust_kmh"]),
+  z.string().regex(/^[a-z][a-z0-9_]{0,60}$/),
+).optional();
+const weatherConflictSchema = z.enum(["provider_wins", "keep_last_good", "manual"]).optional();
+
 /** PUT /settings/weather body (contract 0.15.2770). The database checks the same rules again. */
 export const weatherConfigPutSchema = z
   .object({
@@ -11,6 +18,8 @@ export const weatherConfigPutSchema = z
     rain_mm: z.number().int().min(1).max(500),
     wind_kmh: z.number().int().min(10).max(300),
     heat_c: z.number().int().min(20).max(60),
+    field_mapping: weatherMappingSchema,
+    conflict_policy: weatherConflictSchema,
   })
   .strict();
 
@@ -29,6 +38,8 @@ export const weatherTestSchema = z
     rain_mm: z.number().int().min(1).max(500),
     wind_kmh: z.number().int().min(10).max(300),
     heat_c: z.number().int().min(20).max(60),
+    field_mapping: weatherMappingSchema,
+    conflict_policy: weatherConflictSchema,
   })
   .strict();
 

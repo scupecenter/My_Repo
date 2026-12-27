@@ -37,7 +37,7 @@ describe('weather activation', () => {
     expect(weatherDeletePlan()).toHaveLength(4);
     // Canonical fingerprint shared with weather_config_fingerprint(jsonb).
     expect(weatherFingerprint(WEATHER_DEFAULTS)).toBe(
-      createHash('sha256').update('open_meteo|3|180|10|40|42').digest('hex'));
+      createHash('sha256').update('open_meteo|3|180|10|40|42|{}|keep_last_good').digest('hex'));
   });
 });
 
@@ -103,5 +103,40 @@ describe('weather package 12 sync', () => {
     expect(svc).not.toContain('Sham');
     expect(svc).toContain('host not found');
     expect(svc).toContain('count(*)::int');
+  });
+});
+
+import {
+  WEATHER_CATALOG, applyWeatherFieldMapping, validateWeatherFieldMapping,
+  weatherConflictDecision, weatherDeliveryKey,
+} from '../src/weather/weather-activation';
+
+describe('weather audit completion (package 12)', () => {
+  it('catalogue entry is tab 7, bilingual, OFF, no secret', () => {
+    expect(WEATHER_CATALOG[0]).toMatchObject({ tab: 7, tabKey: 'location_data',
+      packageNo: 12, defaultEnabled: false, secretFields: [] });
+    expect(WEATHER_CATALOG[0].labelAr.length).toBeGreaterThan(0);
+  });
+  it('custom mapping validates and applies without dropping canonical fields', () => {
+    expect(validateWeatherFieldMapping({ tmax: 'max_temp' }).ok).toBe(true);
+    expect(validateWeatherFieldMapping({ tmax: 'api_key' }).ok).toBe(false);
+    expect(validateWeatherFieldMapping({ nope: 'x' }).ok).toBe(false);
+    const out = applyWeatherFieldMapping([{ date: '2026-12-27', tmax: 30 }], { tmax: 'max_temp' });
+    expect(out[0]).toMatchObject({ tmax: 30, max_temp: 30 });
+  });
+  it('conflict policy and dedupe key', () => {
+    expect(weatherConflictDecision({ policy: 'manual', existingProvider: 'met_no',
+      provider: 'open_meteo', fetchOk: true }).action).toBe('conflict');
+    expect(weatherConflictDecision({ policy: 'keep_last_good', existingProvider: 'met_no',
+      provider: 'open_meteo', fetchOk: false }).action).toBe('keep');
+    expect(weatherDeliveryKey('s1', 'open_meteo', '2026-12-27'))
+      .toBe('weather:s1:open_meteo:2026-12-27');
+  });
+  it('fingerprint changes with mapping and conflict policy', () => {
+    const base = { ...WEATHER_DEFAULTS, enabled: true };
+    expect(weatherFingerprint({ ...base, field_mapping: { tmax: 'max_temp' } }))
+      .not.toBe(weatherFingerprint(base));
+    expect(weatherFingerprint({ ...base, conflict_policy: 'manual' }))
+      .not.toBe(weatherFingerprint(base));
   });
 });

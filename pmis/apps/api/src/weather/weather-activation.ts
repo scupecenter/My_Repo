@@ -9,6 +9,11 @@ import { PROVIDER_HOSTS, type Provider } from './weather.providers';
  * for the exact configuration fingerprint before enabling, and the
  * complete-delete plan. Pure functions.
  */
+export type WeatherConflictPolicy = 'provider_wins' | 'keep_last_good' | 'manual';
+/** Admin custom field mapping: local WeatherDay field -> admin target name. */
+export type WeatherCustomFieldMapping = Partial<Record<
+  'date' | 'cond' | 'tmax' | 'tmin' | 'rain_mm' | 'rain_prob' | 'wind_kmh' | 'gust_kmh', string>>;
+
 export interface WeatherGateConfig {
   enabled: boolean;
   provider: Provider;
@@ -17,12 +22,96 @@ export interface WeatherGateConfig {
   rain_mm: number;
   wind_kmh: number;
   heat_c: number;
+  field_mapping?: WeatherCustomFieldMapping;
+  conflict_policy?: WeatherConflictPolicy;
 }
+
+/**
+ * Central catalogue (package 1) entry owned by this carrier: Settings
+ * tab 7 location_data, Arabic/English, OFF by default, no secret and
+ * zero env, pinned official hosts only.
+ */
+export const WEATHER_CATALOG = [
+  { catalogId: 'weather', key: 'weather', provider: 'weather', packageNo: 12,
+    tab: 7, tabKey: 'location_data',
+    tabLabelEn: 'Location & external data', tabLabelAr: 'الموقع والبيانات الخارجية',
+    labelEn: 'Weather (Open-Meteo / MET Norway)', labelAr: 'الطقس',
+    defaultEnabled: false, secretFields: [] as string[],
+    hosts: ['api.open-meteo.com', 'api.met.no'],
+    direction: 'inbound', conflictPolicy: 'keep_last_good',
+    fieldMap: [{ source: 'daily.temperature_2m_max', target: 'tmax', required: true },
+      { source: 'site_id', target: 'site_id', fk_entity: 'sites' }] },
+] as const;
+export const weatherCatalogEntry = (key: string) =>
+  WEATHER_CATALOG.find((e) => e.key === key) ?? null;
 
 export const WEATHER_DEFAULTS: WeatherGateConfig = {
   enabled: false, provider: 'open_meteo', days: 3,
   refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42,
+  field_mapping: {}, conflict_policy: 'keep_last_good',
 };
+
+export const WEATHER_LOCAL_FIELDS = [
+  'date', 'cond', 'tmax', 'tmin', 'rain_mm', 'rain_prob', 'wind_kmh', 'gust_kmh',
+] as const;
+
+/** Validate the admin custom mapping; a target may never shadow a secret. */
+export function validateWeatherFieldMapping(raw: unknown): {
+  ok: boolean; mapping: WeatherCustomFieldMapping; errors: string[];
+} {
+  const errors: string[] = []; const mapping: WeatherCustomFieldMapping = {};
+  if (raw === undefined || raw === null) return { ok: true, mapping, errors };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, mapping, errors: ['field_mapping_not_object'] };
+  }
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(WEATHER_LOCAL_FIELDS as readonly string[]).includes(k)) { errors.push(`unknown_field:${k}`); continue; }
+    if (typeof v !== 'string' || !/^[a-z][a-z0-9_]{0,60}$/.test(v)
+        || /secret|token|password|api_key/.test(v)) { errors.push(`bad_target:${k}`); continue; }
+    mapping[k as keyof WeatherCustomFieldMapping] = v;
+  }
+  return { ok: errors.length === 0, mapping, errors };
+}
+
+/**
+ * Apply the admin custom mapping to fetched days: canonical fields stay
+ * (every existing consumer keeps working) and each mapped field is also
+ * published under the admin-chosen target name.
+ */
+export function applyWeatherFieldMapping<T extends Record<string, unknown>>(
+  days: T[], mapping: WeatherCustomFieldMapping | undefined,
+): Record<string, unknown>[] {
+  const entries = Object.entries(mapping ?? {});
+  if (!entries.length) return days.map((d) => ({ ...d }));
+  return days.map((d) => {
+    const out: Record<string, unknown> = { ...d };
+    for (const [local, target] of entries) if (target && local in d) out[target] = d[local];
+    return out;
+  });
+}
+
+/**
+ * Conflict decision for one site row: manual never overwrites a row the
+ * other provider wrote (the conflict is logged to the one outbox for an
+ * admin), keep_last_good keeps the cached row on a failed fetch, and
+ * provider_wins always stores the newest successful fetch.
+ */
+export function weatherConflictDecision(input: {
+  policy: WeatherConflictPolicy; existingProvider: string | null;
+  provider: Provider; fetchOk: boolean;
+}): { action: 'store' | 'keep' | 'conflict'; reason: string } {
+  if (!input.fetchOk) return { action: 'keep', reason: 'failed_fetch_keeps_last_good' };
+  if (input.policy === 'manual' && input.existingProvider
+      && input.existingProvider !== input.provider) {
+    return { action: 'conflict', reason: 'manual_provider_switch' };
+  }
+  return { action: 'store', reason: input.policy };
+}
+
+/** Dedupe / idempotency key of one delivery on the one outbox. */
+export function weatherDeliveryKey(siteId: string, provider: Provider, day: string): string {
+  return `weather:${siteId}:${provider}:${day}`;
+}
 
 export function weatherConfigProblems(cfg: WeatherGateConfig): string[] {
   const problems: string[] = [];
@@ -34,6 +123,11 @@ export function weatherConfigProblems(cfg: WeatherGateConfig): string[] {
   if (!whole(cfg.rain_mm, 1, 500)) problems.push('rain_out_of_range');
   if (!whole(cfg.wind_kmh, 10, 300)) problems.push('wind_out_of_range');
   if (!whole(cfg.heat_c, 20, 60)) problems.push('heat_out_of_range');
+  if (cfg.conflict_policy !== undefined
+      && !['provider_wins', 'keep_last_good', 'manual'].includes(cfg.conflict_policy)) {
+    problems.push('conflict_policy_unknown');
+  }
+  if (!validateWeatherFieldMapping(cfg.field_mapping).ok) problems.push('field_mapping_invalid');
   return problems;
 }
 
@@ -75,8 +169,12 @@ export function weatherRetryDelayMs(attempt: number, retryAfterSeconds?: number)
 export function weatherFingerprint(cfg: WeatherGateConfig): string {
   // Canonical form shared with weather_config_fingerprint(jsonb) in
   // migration 999989, so the database gate and the API agree byte for byte.
+  const mapping = validateWeatherFieldMapping(cfg.field_mapping).mapping;
+  const mappingText = '{' + Object.keys(mapping).sort()
+    .map((k) => `"${k}": "${mapping[k as keyof WeatherCustomFieldMapping]}"`).join(', ') + '}';
   return createHash('sha256').update([
     cfg.provider, cfg.days, cfg.refresh_minutes, cfg.rain_mm, cfg.wind_kmh, cfg.heat_c,
+    mappingText, cfg.conflict_policy ?? 'keep_last_good',
   ].join('|')).digest('hex');
 }
 

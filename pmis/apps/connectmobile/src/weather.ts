@@ -6,6 +6,11 @@
  * payload carries. No secret exists and none is stored on the device.
  */
 
+/** Central catalogue tab 7 (location_data), package 12. */
+export const WEATHER_CATALOG_TAB = { tab: 7, tab_key: 'location_data',
+  label_en: 'Location & external data', label_ar: 'الموقع والبيانات الخارجية',
+  catalog_ids: ['weather'], default_enabled: false } as const;
+
 export type WeatherProvider = 'open_meteo' | 'met_no';
 export type WeatherCond =
   | 'clear' | 'partly' | 'cloudy' | 'fog' | 'rain' | 'storm' | 'snow' | 'dust';

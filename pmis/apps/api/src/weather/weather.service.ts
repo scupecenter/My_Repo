@@ -12,7 +12,7 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, PROVIDER_HOSTS, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherDeleteSchema, weatherForecastQuerySchema, weatherTestSchema } from "./weather.schema";
-import { weatherConfigProblems, weatherFingerprint, weatherRetryDelayMs, type WeatherGateConfig } from "./weather-activation";
+import { applyWeatherFieldMapping, weatherConfigProblems, weatherDeliveryKey, weatherFingerprint, weatherRetryDelayMs, type WeatherGateConfig } from "./weather-activation";
 import { problems } from "../common/problem";
 import { requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf } from "../integrations/pinned-https";
 
@@ -26,6 +26,8 @@ const MAX_BODY_BYTES = 1_000_000;
 const USER_AGENT = "Telecom-ALM-weather-overlay/1.0 (site planning; non-personal)";
 
 interface ConfigJson {
+  field_mapping?: Record<string, string>;
+  conflict_policy?: "provider_wins" | "keep_last_good" | "manual";
   enabled: boolean;
   provider: Provider;
   days: number;
@@ -105,6 +107,8 @@ export class WeatherService extends TickingJobService {
       rain_mm: body.rain_mm,
       wind_kmh: body.wind_kmh,
       heat_c: body.heat_c,
+      field_mapping: body.field_mapping ?? {},
+      conflict_policy: body.conflict_policy ?? "keep_last_good",
     };
     const bad = weatherConfigProblems(cfg);
     if (bad.length) throw problems.validation(bad.map((code) => ({ path: "/enabled", code, message: code })));
@@ -193,6 +197,24 @@ export class WeatherService extends TickingJobService {
     return null;
   }
 
+  /**
+   * Delivery log / DLQ on the ONE automation_event_outbox (package 12
+   * completion): a failed site lands dead with its dedupe key, a stored
+   * site lands done; never a parallel queue, never coordinates or secrets.
+   */
+  private async recordDelivery(siteId: string, provider: Provider,
+    status: "done" | "dead", attempts: number, error: string | null): Promise<void> {
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext("weather_refresh"));
+        await tx.$queryRaw(Prisma.sql`SELECT weather_delivery_record(${weatherDeliveryKey(siteId, provider, day)}::text, ${siteId}::uuid, ${provider}::text, ${status}::text, ${attempts}::int, ${error}::text)`);
+      });
+    } catch (e) {
+      this.log.warn(`weather delivery log failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+    }
+  }
+
   /** The job: refreshes what is due. One job_runs row (`weather_refresh`) per run that had something to fetch. Never throws. */
   refresh(): Promise<{ due: number; stored: number; failed: number }> {
     if (this.busy) return this.busy as Promise<{ due: number; stored: number; failed: number }>;
@@ -225,13 +247,18 @@ export class WeatherService extends TickingJobService {
       if (!days) {
         out.failed++;
         deadLetter.push(s.site_id);
+        await this.recordDelivery(s.site_id, due.config.provider, "dead", MAX_ATTEMPTS,
+          "fetch failed after retries");
         this.log.warn(`weather fetch dead-lettered after retries: site ${s.site_id} provider ${due.config.provider}`);
       } else {
         try {
+          const mapped = applyWeatherFieldMapping(
+            days as unknown as Record<string, unknown>[], due.config.field_mapping);
           await this.db.client.$transaction(async (tx) => {
             await applyContext(tx, jobContext("weather_refresh"));
-            await tx.$queryRaw(Prisma.sql`SELECT weather_store(${s.site_id}::uuid, ${due.config.provider}::text, ${s.latitude}::numeric, ${s.longitude}::numeric, ${JSON.stringify(days)}::jsonb)`);
+            await tx.$queryRaw(Prisma.sql`SELECT weather_store(${s.site_id}::uuid, ${due.config.provider}::text, ${s.latitude}::numeric, ${s.longitude}::numeric, ${JSON.stringify(mapped)}::jsonb)`);
           });
+          await this.recordDelivery(s.site_id, due.config.provider, "done", 1, null);
           out.stored++;
         } catch (e) {
           out.failed++;

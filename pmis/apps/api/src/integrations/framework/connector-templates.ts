@@ -14,6 +14,12 @@
 type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
+  catalog_id?: string;
+  package_no?: number;
+  tab?: number;
+  tab_key?: string;
+  display_name_ar?: string;
+  default_enabled?: false;
   key: string;
   provider: string;
   display_name: string;
@@ -233,6 +239,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
+    catalog_id: 'weather', package_no: 12, tab: 7, tab_key: 'location_data', display_name_ar: 'الطقس', default_enabled: false,
     key: 'weather', provider: 'weather', display_name: 'Weather (Open-Meteo / MET Norway)', auth_type: 'none',
     deployment_modes: ['cloud'],
     config_defaults: { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42 },

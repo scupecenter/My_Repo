@@ -41,7 +41,7 @@ export function WeatherSettings() {
   const v: WeatherConfigInput = draft ?? { enabled: s.enabled, provider: s.provider, days: s.days, refresh_minutes: s.refresh_minutes, rain_mm: s.rain_mm, wind_kmh: s.wind_kmh, heat_c: s.heat_c };
   const bad = NUM.some((n) => !Number.isInteger(v[n.key]) || v[n.key] < n.min || v[n.key] > n.max);
   return (
-    <div className="space-y-4" data-testid="page-weather-settings">
+    <div className="space-y-4" data-testid="page-weather-settings" data-catalog-tab="7" data-catalog-tab-key="location_data" data-default-enabled="false">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t("weatherSettings.title")}</h2><p className="text-sm text-mute">{t("weatherSettings.note")}</p></div>
         <label className="flex items-center gap-2 text-sm">
