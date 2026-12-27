@@ -20,7 +20,7 @@ from scratch. Migration **9631** (verified free: main max 9611, no open PR uses 
 - Identity key: Ed25519 per person (long-term). Device keys: X25519 (envelopes) + Ed25519 (device signature), with an
   identity-signed certificate over (device X25519 SPKI || device Ed25519 SPKI).
 - Channel key: AES-256-GCM, versioned per thread. Envelope (v1): an ephemeral X25519 keypair, ECDH with the device
-  X25519 public key, HKDF-SHA-256 (info `sham-e2e-envelope-v1`) to an AES-256-GCM wrap key, which wraps the 32-byte
+  X25519 public key, HKDF-SHA-256 (info `connect-e2e-envelope-v1`) to an AES-256-GCM wrap key, which wraps the 32-byte
   channel key. A message is AES-256-GCM under the channel key of its version, AAD `<thread id>:<version>`, wire form
   base64url(nonce || ciphertext).
 - Rotation: a fresh channel key at the next version (same distribute call), on member removal / device revocation. A new

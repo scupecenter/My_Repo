@@ -925,7 +925,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const th = q.data as E2eMessageThread | undefined;
   const keys = useThreadKeys(id, th?.e2e === true);
   const dir = useE2eDirectory(th ? th.participants.map((p) => p.id) : [], !!settings.data?.enabled && !!th);
-  const myDeviceId = () => localStorage.getItem('sham-e2e-device-id');
+  const myDeviceId = () => localStorage.getItem('connect-e2e-device-id');
   // The channel key of a version: this device's copy, or my envelope of the version from the server.
   const channelKeyFor = useCallback(async (version: number): Promise<Uint8Array | null> => {
     const stored = await getChannelKey(id, version);
@@ -962,7 +962,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   useEffect(() => {
     if (!dir.data) return;
     let pins: Record<string, string> = {};
-    try { pins = JSON.parse(localStorage.getItem('sham-e2e-pins') ?? '{}') as Record<string, string>; } catch { pins = {}; }
+    try { pins = JSON.parse(localStorage.getItem('connect-e2e-pins') ?? '{}') as Record<string, string>; } catch { pins = {}; }
     const next = { ...pins };
     void (async () => {
       let changed = false;
@@ -974,7 +974,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           if (!(await verifyDeviceCertificate(u.identity_public_key, d.device_signing_public_key, d.device_public_key, d.certificate))) changed = true;
         }
       }
-      localStorage.setItem('sham-e2e-pins', JSON.stringify(next));
+      localStorage.setItem('connect-e2e-pins', JSON.stringify(next));
       if (changed) setKeyWarning(true);
     })();
   }, [dir.data]);
@@ -1274,7 +1274,7 @@ function NewMessageDialog({ onClose, subject: initialSubject = '' }: { onClose: 
     setE2eBusy(true);
     try {
       const myId = me.data?.user.id;
-      const did = localStorage.getItem('sham-e2e-device-id');
+      const did = localStorage.getItem('connect-e2e-device-id');
       const myPriv = did ? await getDeviceKey(did) : undefined;
       if (!myId || !did || !myPriv) { setLocalError(t('e2e.setup_needed')); return; }
       const users = dir.data?.users ?? [];

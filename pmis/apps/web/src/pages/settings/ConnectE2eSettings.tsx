@@ -84,7 +84,7 @@ export function ConnectE2eSettings() {
       ));
       await storeDeviceKey(created.id, dev.devicePrivateKey);
       // The thread view needs to know which device this browser is, to open its own envelopes.
-      localStorage.setItem('sham-e2e-device-id', created.id);
+      localStorage.setItem('connect-e2e-device-id', created.id);
       toast(t('eset.device_registered'));
     } catch {
       setLocalError(t('eset.setup_failed'));

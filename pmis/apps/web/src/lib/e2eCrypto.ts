@@ -8,15 +8,15 @@
 // recovery code, never in the clear).
 //
 // Envelope (v1): an ephemeral X25519 keypair, ECDH with the device X25519 public key, HKDF-SHA-256
-// (info 'sham-e2e-envelope-v1') to an AES-256-GCM wrap key, which wraps the 32-byte channel key. A message is
+// (info 'connect-e2e-envelope-v1') to an AES-256-GCM wrap key, which wraps the 32-byte channel key. A message is
 // AES-256-GCM under the channel key of its version, AAD '<thread id>:<version>', wire form base64url(nonce ||
 // ciphertext). A new member receives the current version only: history before their join stays unreadable.
 //
 // Browsers without Ed25519/X25519 in WebCrypto cannot do E2E: supportsE2e() feature-detects, and the UI refuses to
 // enable it there instead of silently falling back to something weaker.
 
-const ENVELOPE_INFO = 'sham-e2e-envelope-v1';
-const DB_NAME = 'sham-e2e-keys';
+const ENVELOPE_INFO = 'connect-e2e-envelope-v1';
+const DB_NAME = 'connect-e2e-keys';
 const STORE = 'keys';
 
 interface DeviceKeyMaterial {
