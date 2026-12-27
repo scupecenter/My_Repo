@@ -3098,6 +3098,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/pbx/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the PBX connection before activation (reason, audited)
+         */
+        post: operations["pbxTestConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/pbx/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PBX call log
+         */
+        get: operations["pbxListCalls"];
+        put?: never;
+        /**
+         * Originate a PBX click-to-call (reason, audited)
+         */
+        post: operations["pbxOriginateCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/pbx/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed PBX inbound call-event webhook
+         */
+        post: operations["pbxWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/jira/test-connection": {
         parameters: {
             query?: never;
@@ -91786,7 +91846,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet" | "sharepoint" | "onedrive";
+                kind: "scim" | "esign" | "erp" | "jira" | "release" | "teams" | "slack" | "zoom" | "google_meet" | "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -91985,6 +92045,130 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxTestConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    secret?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxOriginateCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destination: string;
+                    from_extension?: string;
+                    dedup_key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pbxListCalls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    pbxWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-pbx-signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     jiraTestConnection: {
@@ -94688,7 +94872,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -94722,7 +94906,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -94752,7 +94936,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -94780,7 +94964,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -94809,7 +94993,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -94844,7 +95028,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -94881,7 +95065,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -94918,7 +95102,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -94965,7 +95149,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -94994,7 +95178,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -95032,7 +95216,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -95061,7 +95245,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -95103,7 +95287,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
             };
             cookie?: never;
@@ -95145,7 +95329,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 itemId: string;
                 permissionId: string;
             };
@@ -95181,7 +95365,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95208,7 +95392,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95248,7 +95432,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 linkId: string;
             };
             cookie?: never;
@@ -95283,7 +95467,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
                 decisionId: string;
             };
             cookie?: never;
@@ -95319,7 +95503,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95353,7 +95537,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95387,7 +95571,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95423,7 +95607,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95450,7 +95634,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95478,7 +95662,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95517,7 +95701,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
@@ -95553,7 +95737,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "sharepoint" | "onedrive";
+                kind: "sharepoint" | "onedrive" | "pbx";
             };
             cookie?: never;
         };
