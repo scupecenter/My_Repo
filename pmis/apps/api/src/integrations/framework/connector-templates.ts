@@ -224,6 +224,22 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    key: 'inbound_messaging', provider: 'inbound-messaging', display_name: 'Inbound WhatsApp / Telegram / SMS / SMPP', auth_type: 'webhook',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { enabled: false, smpp_port: 2775, allow_inbound_decisions: false, direction: 'inbound', conflict_policy: 'manual' },
+    required_config: [],
+    secret_fields: ['whatsapp_app_secret', 'whatsapp_verify_token', 'whatsapp_access_token', 'telegram_secret_token', 'telegram_bot_token', 'sms_secret', 'smpp_password'],
+    scopes: [
+      { name: 'whatsapp:webhook', purpose: 'Receive signed WhatsApp replies, commands and delivery statuses.' },
+      { name: 'telegram:webhook', purpose: 'Receive secret-token-verified Telegram updates.' },
+      { name: 'sms:inbound', purpose: 'Receive signed SMS replies and commands.' },
+      { name: 'smpp:bind', purpose: 'Bind to the SMPP SMSC for deliver_sm receipts and replies.' },
+    ],
+    webhook_events: ['message.received', 'command.received', 'delivery.status'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
     key: 'calendar_sync', provider: 'calendar-sync', display_name: 'Calendar sync (Google / Outlook)', auth_type: 'oauth2',
     deployment_modes: ['cloud'],
     config_defaults: { calendar_id: 'primary', direction: 'two_way' },
