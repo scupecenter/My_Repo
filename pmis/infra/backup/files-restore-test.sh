@@ -29,7 +29,43 @@ record() {
 SELECT job_run_finish(:'id'::uuid, :'outcome'::text, nullif(:'rows', '')::bigint, nullif(:'err', ''), nullif(:'detail', '')::jsonb);
 SQL
 }
-fail() { echo "files-restore-test: $*" >&2; record failed "" "$*" ""; exit 1; }
+# One outbox only: emit onto automation_event_outbox when the automation bus
+# exists (guarded; dedupe per outcome + time). job_runs stays the
+# delivery/dead-letter record; no parallel queue.
+outbox_emit() {
+  [[ -n ${DATABASE_URL:-} ]] || return 0
+  psql "$DATABASE_URL" -qAt -v ON_ERROR_STOP=1 -v outcome="$1" -v detail="$2" >/dev/null 2>&1 <<'SQL' || true
+SELECT set_config('backup.outcome', :'outcome', false);
+SELECT set_config('backup.detail', :'detail', false);
+DO $$
+BEGIN
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public'
+                   AND table_name = 'automation_event_outbox'
+                   AND column_name = 'subject_key') THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+    VALUES ('backup', 'backup.restore_test.' || current_setting('backup.outcome'),
+      jsonb_build_object('script', 'files-restore-test', 'detail', current_setting('backup.detail')),
+      'backup:files-restore-test',
+      'backup:files-restore-test:' || current_setting('backup.outcome') || ':'
+        || extract(epoch FROM now())::bigint::text,
+      'pending', 0, now())
+    ON CONFLICT (dedupe_key) DO NOTHING;
+  END IF;
+END $$;
+SQL
+}
+# Retry with backoff for repository reads: 3 attempts, 5s/15s.
+retry() {
+  local attempt=1 delay=5
+  until "$@"; do
+    (( attempt >= 3 )) && return 1
+    sleep "$delay"; delay=$((delay * 3)); attempt=$((attempt + 1))
+  done
+}
+fail() { echo "files-restore-test: $*" >&2; outbox_emit failed "$*"; record failed "" "$*" ""; exit 1; }
 
 if [[ -n ${DATABASE_URL:-} ]] && command -v psql >/dev/null; then
   RUN_ID=$(psql "$DATABASE_URL" -qAt -v ON_ERROR_STOP=1 -v name=files_restore_test -v host="$(hostname)" 2>/dev/null <<'SQL' || true
@@ -41,7 +77,7 @@ command -v restic >/dev/null || fail "restic is not installed"
 command -v python3 >/dev/null || fail "python3 is required"
 
 # 1. the newest snapshot is recent
-restic snapshots latest --json >"$WORK/snap.json" 2>"$WORK/err" || fail "cannot list snapshots: $(head -c 200 "$WORK/err" | tr '\n' ' ')"
+retry restic snapshots latest --json >"$WORK/snap.json" 2>"$WORK/err" || fail "cannot list snapshots: $(head -c 200 "$WORK/err" | tr '\n' ' ')"
 AGE_H=$(python3 - "$WORK/snap.json" <<'PY' || true
 import json, sys, datetime
 s = json.load(open(sys.argv[1]))
@@ -55,10 +91,10 @@ PY
 (( AGE_H <= LATE_HOURS )) || fail "the newest snapshot is ${AGE_H} hours old (limit ${LATE_HOURS})"
 
 # 2. the repository is readable (structure and a sample of the data)
-restic check --read-data-subset=5% >"$WORK/check.out" 2>&1 || fail "restic check failed: $(tail -c 300 "$WORK/check.out" | tr '\n' ' ')"
+retry restic check --read-data-subset=5% >"$WORK/check.out" 2>&1 || fail "restic check failed: $(tail -c 300 "$WORK/check.out" | tr '\n' ' ')"
 
 # 3. a sample of real files restores with the listed size
-restic ls latest --json >"$WORK/ls.json" 2>"$WORK/err" || fail "cannot list the snapshot: $(head -c 200 "$WORK/err" | tr '\n' ' ')"
+retry restic ls latest --json >"$WORK/ls.json" 2>"$WORK/err" || fail "cannot list the snapshot: $(head -c 200 "$WORK/err" | tr '\n' ' ')"
 python3 - "$WORK/ls.json" "$SAMPLE" "$WORK/sample.tsv" <<'PY' || fail "the snapshot lists no files"
 import json, sys
 files = []
@@ -75,7 +111,7 @@ PY
 N=$(wc -l <"$WORK/sample.tsv")
 args=()
 while IFS=$'\t' read -r path _; do args+=(--include "$path"); done <"$WORK/sample.tsv"
-restic restore latest --target "$WORK/out" "${args[@]}" >"$WORK/restore.out" 2>&1 || fail "restore of the sample failed: $(tail -c 300 "$WORK/restore.out" | tr '\n' ' ')"
+retry restic restore latest --target "$WORK/out" "${args[@]}" >"$WORK/restore.out" 2>&1 || fail "restore of the sample failed: $(tail -c 300 "$WORK/restore.out" | tr '\n' ' ')"
 bad=0
 while IFS=$'\t' read -r path size; do
   got=$(stat -c %s "$WORK/out$path" 2>/dev/null || echo -1)
@@ -84,4 +120,5 @@ done <"$WORK/sample.tsv"
 (( bad == 0 )) || fail "$bad of $N sample files did not restore with the listed size"
 
 echo "files-restore-test: pass (newest snapshot ${AGE_H} h old, repository check ok, $N files restored and compared)"
+outbox_emit ok "$N files restored"
 record ok "$N" "" "{\"snapshot_age_hours\":$AGE_H,\"files_restored\":$N}"

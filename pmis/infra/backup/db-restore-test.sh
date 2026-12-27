@@ -34,17 +34,53 @@ log_row() { db_psql -v lvl="$1" -v msg="$2" >/dev/null 2>&1 <<'SQL' || true
 SELECT log_system_write(:'lvl'::text, 'backup', :'msg'::text, '{"script":"db-restore-test"}'::jsonb, NULL, NULL);
 SQL
 }
+# One outbox only: emit onto automation_event_outbox when the automation bus
+# exists (guarded; dedupe per run + outcome). No parallel queue: job_runs and
+# the System Log remain the delivery/dead-letter record.
+outbox_emit() { db_psql -v outcome="$1" -v detail="$2" >/dev/null 2>&1 <<'SQL' || true
+SELECT set_config('backup.outcome', :'outcome', false);
+SELECT set_config('backup.detail', :'detail', false);
+DO $$
+BEGIN
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public'
+                   AND table_name = 'automation_event_outbox'
+                   AND column_name = 'subject_key') THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+    VALUES ('backup', 'backup.restore_test.' || current_setting('backup.outcome'),
+      jsonb_build_object('script', 'db-restore-test', 'detail', current_setting('backup.detail')),
+      'backup:db-restore-test',
+      'backup:db-restore-test:' || current_setting('backup.outcome') || ':'
+        || extract(epoch FROM now())::bigint::text,
+      'pending', 0, now())
+    ON CONFLICT (dedupe_key) DO NOTHING;
+  END IF;
+END $$;
+SQL
+}
+# Retry with backoff for the repository read: 3 attempts, 5s/15s. A final
+# failure is the dead letter (job_runs failed + alert below), never silent.
+retry() {
+  local attempt=1 delay=5
+  until "$@"; do
+    (( attempt >= 3 )) && return 1
+    sleep "$delay"; delay=$((delay * 3)); attempt=$((attempt + 1))
+  done
+}
 fail() {
   echo "db-restore-test: $*" >&2
   log_row error "Restore test of the nightly database copy failed: $*"
   db_psql -v msg="Restore test of the nightly database copy failed: $*" >/dev/null 2>&1 <<'SQL' || true
 SELECT backup_late_alert(:'msg'::text);
 SQL
+  outbox_emit failed "$*"
   db_job_finish "$RUN_ID" failed "" "$*" ""
   exit 1
 }
 
-restic restore latest --tag db-dump --target "$WORK" >/dev/null 2>&1 || fail "no snapshot could be restored from the dump repository"
+retry restic restore latest --tag db-dump --target "$WORK" >/dev/null 2>&1 || fail "no snapshot could be restored from the dump repository"
 DUMP=$(find "$WORK" -type f -name '*.dump' | sort | tail -1)
 [[ -n $DUMP && -s $DUMP ]] || fail "the snapshot holds no dump file"
 AGE_H=$(( ( $(date +%s) - $(stat -c %Y "$DUMP") ) / 3600 ))
@@ -78,4 +114,5 @@ TABLES=$(sq "$SCRATCH" "SELECT count(*) FROM pg_stat_user_tables")
 
 echo "db-restore-test: pass ($(basename "$DUMP"), ${AGE_H} h old, $TABLES tables, $MIG migrations recorded)"
 log_row info "Restore test of the nightly database copy passed ($(basename "$DUMP"), ${AGE_H} h old, $TABLES tables)."
+outbox_emit ok "$(basename "$DUMP")"
 db_job_finish "$RUN_ID" ok "$TABLES" "" "{\"dump\":\"$(basename "$DUMP")\",\"age_hours\":$AGE_H,\"migrations\":$MIG}"
