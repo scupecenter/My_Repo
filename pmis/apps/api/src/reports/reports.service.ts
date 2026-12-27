@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'jira_provider') base = await this.jiraProviderRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +588,28 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+
+  /** Jira sync usage/delivery (package 18): rows from the one
+   * jira_provider_report_json door over sync_links/sync_events. */
+  private async jiraProviderRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'links', label_en: 'Links', label_ar: 'الروابط', kind: 'number' },
+      { code: 'delivered', label_en: 'Delivered', label_ar: 'تم التسليم', kind: 'number' },
+      { code: 'dlq', label_en: 'Dead letter', label_ar: 'الرسائل الميتة', kind: 'number' },
+      { code: 'conflicts', label_en: 'Conflicts', label_ar: 'التعارضات', kind: 'number' },
+    ];
+    const out = await this.door.queryRows<{ r: { rows?: Item[] } }[]>(
+      Prisma.sql`SELECT jira_provider_report_json() AS r`);
+    const rows = (out[0]?.r.rows ?? []).slice(0, MAX_ROWS).map((r) => ({
+      provider: r.provider ?? 'jira', links: r.links ?? 0, delivered: r.delivered ?? 0,
+      dlq: r.dlq ?? 0, conflicts: r.conflicts ?? 0,
+      state: Number(r.dlq ?? 0) > 0 ? 'dlq' : Number(r.conflicts ?? 0) > 0 ? 'conflict' : 'delivered',
+    }));
+    return this.finish(def, p, by, columns, rows, false);
   }
 
   /**

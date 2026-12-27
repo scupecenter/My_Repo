@@ -1630,6 +1630,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       const marked = await this.door(Prisma.sql`SELECT jira_sync_event_mark(${ev.event_id as string}::uuid,
         ${result.error ? 'failed' : 'sent'}::text, ${result.error ?? 'pushed'}::text) AS r`);
+      if (marked.status === 'dead_letter') {
+        await this.door(Prisma.sql`SELECT jira_dead_letter_emit(${linkId}::uuid) AS r`);
+      }
       return { ...ev, ...marked, external_id: result.external_id || link.external_id,
         external_key: result.external_key || link.external_key,
         created: result.created, applied: result.applied };
@@ -4058,7 +4061,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             ${result.error ? 'failed' : 'sent'}::text, ${result.error ?? 'pushed'}::text) AS r`, tick);
         if (result.error) {
           counts.push_failed = (counts.push_failed ?? 0) + 1;
-          if (marked.status === 'dead_letter') counts.dead_letter = (counts.dead_letter ?? 0) + 1;
+          if (marked.status === 'dead_letter') {
+            counts.dead_letter = (counts.dead_letter ?? 0) + 1;
+            await this.jiraSyncDoor(
+              Prisma.sql`SELECT jira_dead_letter_emit(${link.id as string}::uuid) AS r`, tick);
+          }
         } else counts.pushed = (counts.pushed ?? 0) + 1;
       } catch {
         counts.push_failed = (counts.push_failed ?? 0) + 1;

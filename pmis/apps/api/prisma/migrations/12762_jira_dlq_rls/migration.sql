@@ -56,7 +56,9 @@ END $$;
 CREATE OR REPLACE FUNCTION public.jira_dead_letter_emit(p_link_id uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'jira dlq: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS DISTINCT FROM 'jira_sync' THEN
+    RAISE EXCEPTION 'jira dlq: no signed-in actor or jira_sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.automation_emit_event('jira', 'jira.delivery.dlq',
     jsonb_build_object('provider', 'jira', 'link_id', p_link_id),
     'jira:dlq:' || p_link_id::text);
