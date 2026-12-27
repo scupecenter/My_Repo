@@ -33,6 +33,10 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  tab?: string;
+  label_en?: string;
+  label_ar?: string;
+  default_enabled?: boolean;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -238,6 +242,21 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     config_defaults: {},
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
+  }),
+  T({
+    key: 'bedrock', provider: 'amazon-bedrock', display_name: 'Amazon Bedrock', auth_type: 'api_key',
+    deployment_modes: ['cloud'], tab: 'ai', label_en: 'Amazon Bedrock', label_ar: 'أمازون بيدروك', default_enabled: false,
+    config_defaults: { endpoint_url: 'https://bedrock-runtime.us-east-1.amazonaws.com' }, required_config: ['endpoint_url'],
+    secret_fields: ['api_key'], scopes: [{ name: 'bedrock:InvokeModel', purpose: 'Chat and embeddings through Converse/InvokeModel.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'vertex', provider: 'google-vertex-ai', display_name: 'Google Vertex AI', auth_type: 'api_key',
+    deployment_modes: ['cloud'], tab: 'ai', label_en: 'Google Vertex AI', label_ar: 'جوجل فيرتكس', default_enabled: false,
+    config_defaults: { endpoint_url: 'https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL' },
+    required_config: ['endpoint_url'], secret_fields: ['api_key'],
+    scopes: [{ name: 'aiplatform.endpoints.predict', purpose: 'Chat and embeddings through generateContent/predict.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
 ];
 

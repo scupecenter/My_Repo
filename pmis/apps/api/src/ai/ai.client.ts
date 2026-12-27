@@ -175,12 +175,14 @@ export interface AiReply { text: string; requestBytes: number; responseBytes: nu
 /** The wire style of an endpoint, from its host: Anthropic and Azure OpenAI speak their own shapes; every other
  * server (a local Ollama/vLLM/LM Studio box, OpenAI, Gemini's compatible endpoint, any paid compatible provider)
  * speaks the chat-completions shape. The admin only enters endpoint, model names and the sealed key. */
-export type AiProviderStyle = "openai_compatible" | "anthropic" | "azure_openai";
+export type AiProviderStyle = "openai_compatible" | "anthropic" | "azure_openai" | "bedrock" | "vertex";
 export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
   let host: string;
   try { host = new URL(endpointUrl).hostname.toLowerCase(); } catch { return "openai_compatible"; }
   if (host === "api.anthropic.com") return "anthropic";
   if (host.endsWith(".openai.azure.com")) return "azure_openai";
+  if (/^bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com$/.test(host)) return "bedrock";
+  if (host.endsWith("-aiplatform.googleapis.com") || host === "aiplatform.googleapis.com") return "vertex";
   return "openai_compatible";
 }
 
@@ -188,6 +190,28 @@ export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
 export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = [], temperature?: number): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
   const style = aiProviderStyle(p.endpoint_url);
   const base = p.endpoint_url.replace(/\/$/, "");
+  if (style === "bedrock") {
+    // Amazon Bedrock Converse API; the sealed secret is the Bedrock API key (Bearer), header only.
+    const content = images.length
+      ? [{ text: prompt }, ...images.map((im) => ({ image: { format: im.mime.split("/")[1] ?? "png", source: { bytes: im.data_base64 } } }))]
+      : [{ text: prompt }];
+    return {
+      style, url: `${base}/model/${encodeURIComponent(model)}/converse`,
+      headers: { "content-type": "application/json", accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      body: JSON.stringify({ messages: [{ role: "user", content }], inferenceConfig: { maxTokens: 4096, ...(temperature !== undefined ? { temperature } : {}) } }),
+    };
+  }
+  if (style === "vertex") {
+    // Google Vertex AI generateContent; endpoint carries project/location/model, key in header only.
+    const parts: unknown[] = images.length
+      ? [{ text: prompt }, ...images.map((im) => ({ inlineData: { mimeType: im.mime, data: im.data_base64 } }))]
+      : [{ text: prompt }];
+    return {
+      style, url: `${base}:generateContent`,
+      headers: { "content-type": "application/json", ...(apiKey ? { "x-goog-api-key": apiKey } : {}) },
+      body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { maxOutputTokens: 4096, ...(temperature !== undefined ? { temperature } : {}) } }),
+    };
+  }
   if (style === "anthropic") {
     const content: unknown = images.length
       ? [{ type: "text", text: prompt }, ...images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.mime, data: im.data_base64 } }))]
@@ -215,6 +239,36 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
     body,
   };
 }
+/** Text of a non-streaming JSON reply (Bedrock Converse / Vertex generateContent). */
+export function parseAiJsonReply(style: AiProviderStyle, j: unknown): string {
+  const rec = (j ?? {}) as Record<string, unknown>;
+  if (style === "bedrock") {
+    const content = (((rec.output as Record<string, unknown>)?.message as Record<string, unknown>)?.content ?? []) as Record<string, unknown>[];
+    return content.map((c) => String(c.text ?? "")).join("");
+  }
+  if (style === "vertex") {
+    const cand = (Array.isArray(rec.candidates) ? rec.candidates[0] : undefined) as Record<string, unknown> | undefined;
+    const parts = (((cand?.content as Record<string, unknown>)?.parts) ?? []) as Record<string, unknown>[];
+    return parts.map((c) => String(c.text ?? "")).join("");
+  }
+  return "";
+}
+
+/** Embeddings request per wire style (Bedrock InvokeModel / Vertex predict / compatible /embeddings). */
+export function aiEmbedShape(p: AiProviderCfg, model: string, apiKey: string | null, input: string): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
+  const style = aiProviderStyle(p.endpoint_url);
+  const base = p.endpoint_url.replace(/\/$/, "");
+  if (style === "bedrock") return { style, url: `${base}/model/${encodeURIComponent(model)}/invoke`,
+    headers: { "content-type": "application/json", accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+    body: JSON.stringify({ inputText: input }) };
+  if (style === "vertex") return { style, url: `${base}:predict`,
+    headers: { "content-type": "application/json", ...(apiKey ? { "x-goog-api-key": apiKey } : {}) },
+    body: JSON.stringify({ instances: [{ content: input }] }) };
+  return { style, url: `${base}/embeddings`,
+    headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+    body: JSON.stringify({ model, input }) };
+}
+
 /** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
@@ -269,9 +323,10 @@ export interface AiEmbedReply { vector: number[]; requestBytes: number; response
 export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const body = JSON.stringify({ model, input });
-  const url = `${p.endpoint_url.replace(/\/$/, "")}/embeddings`;
-  const headers = { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) };
+  const shape = aiEmbedShape(p, model, apiKey, input);
+  const body = shape.body;
+  const url = shape.url;
+  const headers = shape.headers;
   const started = Date.now();
   try {
     const { value, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
@@ -286,8 +341,8 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
           text += dec.decode(chunk, { stream: true });
         }
         text += dec.decode();
-        const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
-        const vector = parsed.data?.[0]?.embedding;
+        const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[]; embedding?: number[]; predictions?: { embeddings?: { values?: number[] } }[] };
+        const vector = parsed.data?.[0]?.embedding ?? parsed.embedding ?? parsed.predictions?.[0]?.embeddings?.values;
         // Finite, bounded-dimension numbers only: JSON 1e999 parses to Infinity and a
         // hostile/broken provider must not store a non-finite or unbounded vector.
         if (!Array.isArray(vector) || vector.length === 0 || vector.length > 16384
@@ -322,6 +377,15 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
     const { value: text, attempts } = await withAiRetry(p.timeout_ms, async (_attempt, remainingMs) => {
       const stream = await postPinned(kind, shape.url, shape.headers, body, remainingMs);
       try {
+        if (shape.style === "bedrock" || shape.style === "vertex") {
+          let raw = ""; let bytes = 0;
+          const dec = new TextDecoder();
+          for await (const chunk of stream) { bytes += chunk.byteLength; if (bytes > MAX_STREAM_TOTAL_BYTES) throw new Error("bad stream"); raw += dec.decode(chunk, { stream: true }); }
+          const text = parseAiJsonReply(shape.style, JSON.parse(raw) as unknown).slice(0, MAX_RESPONSE_CHARS);
+          if (!text) throw new Error("empty reply");
+          onToken?.(text);
+          return text;
+        }
         const text = (await readStream(stream, onToken)).slice(0, MAX_RESPONSE_CHARS);
         if (!text) throw new Error("empty reply");
         return text;

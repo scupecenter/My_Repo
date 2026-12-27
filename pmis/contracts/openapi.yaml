@@ -69420,6 +69420,39 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/providers:
+    get:
+      tags: [ai]
+      operationId: listAiProviders
+      summary: AI provider catalogue including Bedrock and Vertex (25)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/providers/report:
+    get:
+      tags: [ai]
+      operationId: aiProvidersReport
+      summary: Report Center rows for AI providers
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/providers/mobile-summary:
+    get:
+      tags: [ai]
+      operationId: aiProvidersMobileSummary
+      summary: Connect Mobile AI provider summary
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /ai/providers/link:
+    post:
+      tags: [ai]
+      operationId: aiProviderLink
+      summary: Link an inbound AI provider record to a site through custom mapping and conflict policy
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]

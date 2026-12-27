@@ -343,6 +343,8 @@ import { ProjectLinksController } from './projects/project-links.controller';
 import { ProjectLinksService } from './projects/project-links.service';
 import { SettingsScreensService } from './settings/settings-screens.service';
 import { AiWriteController } from './ai/ai-write.controller';
+import { AiProvidersExtController } from './ai/ai-providers-ext.controller';
+import { AiProvidersExtService } from './ai/ai-providers-ext.service';
 import { Design48PlcExternal9Controller } from './ai-design48/plc-external9.controller';
 import { Design48PlcExternal9Service } from './ai-design48/plc-external9.service';
 import { AiWriteService } from './ai/ai-write.service';
@@ -531,7 +533,7 @@ export function appModuleFor(config: AppConfig) {
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
       ...BI_CONTROLLERS,
-      ...AI_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
+      ...AI_CONTROLLERS, AiProvidersExtController, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
       ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -674,7 +676,7 @@ GuestAccessController,
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
-      ...AI_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
+      ...AI_PROVIDERS, AiProvidersExtService, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)

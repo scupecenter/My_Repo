@@ -17,6 +17,8 @@ export const AI_PROVIDER_PRESETS: Record<'local' | 'external', { key: string; en
     { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1' },
     { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT' },
     { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    { key: 'bedrock', endpoint: 'https://bedrock-runtime.us-east-1.amazonaws.com' },
+    { key: 'vertex', endpoint: 'https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL' },
   ],
 };
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
