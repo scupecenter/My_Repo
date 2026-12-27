@@ -1181,7 +1181,7 @@ export class AiService {
     let lastModel = cfg.providers[primary].embeddings_model || "";
     // Package 13: extra local endpoints are tried for embeddings too (same
     // embeddings model, own endpoint), after the main local provider.
-    const embAttempts = order.flatMap((kind) => kind === "local"
+    const embAttempts: { kind: AiProviderKind; endpoint_url: string }[] = order.flatMap((kind) => kind === "local"
       ? providerAttemptEndpoints("local", false, cfg.providers).map((a) => ({ kind, endpoint_url: a.endpoint_url }))
       : [{ kind, endpoint_url: cfg.providers[kind]?.endpoint_url ?? "" }]);
     for (const { kind, endpoint_url } of embAttempts) {

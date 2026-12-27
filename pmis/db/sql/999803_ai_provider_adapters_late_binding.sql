@@ -150,3 +150,42 @@ BEGIN
     EXECUTE patched;
   END IF;
 END $$;
+
+
+-- Fresh replay order: 12411 sorts before 1661, so its ai_provider key-ceiling
+-- step is guarded there and re-applied here after 1661 creates the table:
+-- ciphertext ceiling 12000 (Vertex/Bedrock JSON in the sealed slot), the
+-- admin_set_ai_key length anchor, and DELETE for the clear door. The
+-- data-reset keep-list for the catalogue/test tables is also re-applied
+-- after every later data_reset_plan definer.
+DO $$
+DECLARE def text; patched text; con text;
+BEGIN
+  IF to_regclass('public.ai_provider') IS NOT NULL THEN
+    SELECT conname INTO con FROM pg_constraint
+     WHERE conrelid = 'public.ai_provider'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%key_enc%4000%';
+    IF con IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.ai_provider DROP CONSTRAINT %I', con);
+      EXECUTE 'ALTER TABLE public.ai_provider ADD CONSTRAINT ai_provider_key_enc_len CHECK (key_enc LIKE ''v1:%'' AND char_length(key_enc) <= 12000)';
+    END IF;
+    EXECUTE 'GRANT DELETE ON public.ai_provider TO pmis_definer';
+  END IF;
+  IF to_regprocedure('public.admin_set_ai_key(text, text, text)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.admin_set_ai_key(text, text, text)'::regprocedure);
+    IF position('char_length(p_enc) > 4000' in def) > 0 THEN
+      patched := replace(def, 'char_length(p_enc) > 4000', 'char_length(p_enc) > 12000');
+      IF patched = def THEN RAISE EXCEPTION '999803: admin_set_ai_key length anchor not found'; END IF;
+      EXECUTE patched;
+    END IF;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  FOREACH con IN ARRAY ARRAY['ai_provider_catalogue', 'ai_discovered_model', 'ai_provider_test'] LOOP
+    IF position(quote_literal(con) IN def) = 0 THEN
+      IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION '999803: data_reset_plan keep-list anchor not found'; END IF;
+      def := replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ' || quote_literal(con));
+      EXECUTE def;
+      def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    END IF;
+  END LOOP;
+END $$;

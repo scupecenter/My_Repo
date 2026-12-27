@@ -193,6 +193,9 @@ DECLARE
   patched text;
   con text;
 BEGIN
+  -- Fresh replay order: 12411 sorts before 1661, so ai_provider may not exist
+  -- yet; 999803 late binding raises the ceiling after 1661 creates it.
+  IF to_regclass('public.ai_provider') IS NULL THEN RETURN; END IF;
   SELECT conname INTO con
     FROM pg_constraint
    WHERE conrelid = 'public.ai_provider'::regclass AND contype = 'c'
@@ -232,7 +235,7 @@ BEGIN
   RETURN public.ai_state();
 END $$;
 
-GRANT DELETE ON public.ai_provider TO pmis_definer;
+DO $$ BEGIN IF to_regclass('public.ai_provider') IS NOT NULL THEN EXECUTE 'GRANT DELETE ON public.ai_provider TO pmis_definer'; END IF; END $$;
 DO $$
 BEGIN
   EXECUTE 'ALTER FUNCTION admin_clear_ai_key(text, text) OWNER TO pmis_definer';
@@ -449,6 +452,16 @@ ALTER TABLE public.ai_provider_test OWNER TO pmis_definer;
 REVOKE ALL ON public.ai_provider_test FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.ai_provider_test TO pmis_definer;
 GRANT SELECT, UPDATE ON public.ai_provider_test TO pmis_reset_owner;
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''ai_provider_test''' IN def) = 0 THEN
+    IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION '12411: data_reset_plan keep-list anchor not found'; END IF;
+    EXECUTE replace(def, '''phase_gate_rules''',
+      '''phase_gate_rules'', ''ai_provider_test''');
+  END IF;
+END $$;
 DO $$
 DECLARE f text; app_roles text;
 BEGIN
