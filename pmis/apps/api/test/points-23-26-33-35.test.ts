@@ -39,9 +39,9 @@ describe('email api providers (24)', () => {
     const r = mailApiSendCall({ ...base, provider: 'resend', apiKey: 're_x', fromAddress: 'noreply@example.test' }, msg);
     expect(`${r.base}${r.path}`).toBe('https://api.resend.com/emails');
     expect(r.headers.authorization).toBe('Bearer re_x');
-    const s = mailApiSendCall({ ...base, provider: 'sendgrid', apiKey: 'SG.x', fromAddress: 'noreply@example.test', fromName: 'Sham' }, msg);
+    const s = mailApiSendCall({ ...base, provider: 'sendgrid', apiKey: 'SG.x', fromAddress: 'noreply@example.test', fromName: 'ALM Platform' }, msg);
     expect(`${s.base}${s.path}`).toBe('https://api.sendgrid.com/v3/mail/send');
-    expect(JSON.parse(s.body as string).from).toEqual({ email: 'noreply@example.test', name: 'Sham' });
+    expect(JSON.parse(s.body as string).from).toEqual({ email: 'noreply@example.test', name: 'ALM Platform' });
     const m = mailApiSendCall({ ...base, provider: 'mailgun', apiKey: 'key-x', fromAddress: 'noreply@example.test', domain: 'mg.example.test' }, msg);
     expect(`${m.base}${m.path}`).toBe('https://api.mailgun.net/v3/mg.example.test/messages');
     expect(m.headers.authorization?.startsWith('Basic ')).toBe(true);

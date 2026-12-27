@@ -17,6 +17,7 @@ import {
   type BounceCfg, type BuildGuardCfg,
 } from '@/api/securityCompletion';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { MailProviderMobilePanel } from '@/components/mobile/MailProviderMobilePanel';
 
 /**
  * Settings > Alerts > Mail: the COMPLETE email (SMTP) channel settings (migration 9623). Every field the activation
@@ -93,6 +94,7 @@ export function EmailChannelSettings() {
     <section className="card space-y-3 p-4" data-testid="email-channel-settings">
       <h2 className="font-bold">{t('emailchan.title')}</h2>
       <p className="text-sm text-mute">{t('emailchan.note')}</p>
+      <MailProviderMobilePanel />
       <p className="text-sm" data-testid="email-channel-state">
         {t(`emailchan.state_${d.state}`)}
       </p>

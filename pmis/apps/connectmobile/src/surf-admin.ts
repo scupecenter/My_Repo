@@ -145,7 +145,7 @@ export function outOfScopeCoverage(surfaces: string[]): { covered: string[]; mis
  * state and 24h counts only, never a key or recipient) is shown only to a
  * holder of the notification-policy permission; everyone else gets no card.
  */
-export function mobileAdminMailCard(
+function mobileAdminMailCard(
   raw: unknown,
   userPermissions: string[],
 ): MailProviderCard | null {
