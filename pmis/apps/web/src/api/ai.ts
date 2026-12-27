@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
+import {
+  MOBILE_AI_SURFACE, mobileAiSummaryView, mobileSpeechSavePlan,
+} from '../../../connectmobile/src/ai-mobile';
 import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats, AiCallRow, AiConfig, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
@@ -12,6 +15,11 @@ export interface AiCatalog {
   access: string; enabled: boolean; has_key: { local: boolean; external: boolean };
 }
 export const useAiCatalog = () => useQuery({ queryKey: ['ai-catalog'], queryFn: () => api.get<AiCatalog>('/settings/ai/catalog') });
+/** Mobile AI summary (packages 13/38/43): state and key presence only, shaped by the one mobile view. */
+export const useAiMobileSummary = () => useQuery({
+  queryKey: ['ai-mobile-summary'], retry: false,
+  queryFn: async () => mobileAiSummaryView(await api.get<Parameters<typeof mobileAiSummaryView>[0]>(MOBILE_AI_SURFACE.summary.path)),
+});
 /** Packages 13/38/43 Report Center rows: live state and usage, no secret, no prompt text. */
 export interface AiReportCenter {
   surface: 'report_center';
@@ -74,13 +82,22 @@ export const useTestAiSpeech = () => useMutation<{ ok: true; provider: 'local' |
   mutationFn: (body) => api.post('/settings/ai/speech/test', { body }),
 });
 export const useAiTranscribe = () => useMutation<{ text: string; language: string | null; meeting_id: string | null; voice_note_id: string | null; persisted: { voice_note: unknown; meeting_artifact: unknown; voice_note_truncated: boolean } }, ApiError, { audio_base64: string; file_name?: string; content_type?: string; language?: string; translate?: boolean; meeting_id?: string; voice_note_id?: string; consent_all_participants?: boolean }>({
-  mutationFn: (body) => api.post('/settings/ai/speech/transcribe', { body }),
+  mutationFn: (body) => {
+    const plan = mobileSpeechSavePlan({
+      meetingId: body.meeting_id, voiceNoteId: body.voice_note_id,
+      consentAllParticipants: body.consent_all_participants,
+    });
+    if ((body.meeting_id || body.voice_note_id) && !plan.save) {
+      return Promise.reject(new Error(plan.reason ?? 'consent_required'));
+    }
+    return api.post(MOBILE_AI_SURFACE.transcribe.path, { body });
+  },
 });
 export const useAiSynthesize = () => useMutation<{ audio_base64: string; content_type: string }, ApiError, { text: string; voice?: string }>({
-  mutationFn: (body) => api.post('/settings/ai/speech/synthesize', { body }),
+  mutationFn: (body) => api.post(MOBILE_AI_SURFACE.synthesize.path, { body }),
 });
 export const useAiTranslate = () => useMutation<{ text: string; target_language: string }, ApiError, { text: string; target_language: string }>({
-  mutationFn: (body) => api.post('/settings/ai/translate', { body }),
+  mutationFn: (body) => api.post(MOBILE_AI_SURFACE.translate.path, { body }),
 });
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),

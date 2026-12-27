@@ -450,7 +450,7 @@ function openPinnedRequest(
       lookup: pinnedLookup(addresses) as unknown as LookupFunction,
       signal,
       headers: {
-        "user-agent": "sham-outbound/1.0",
+        "user-agent": "alm-platform-outbound/1.0",
         ...opts.headers,
         host: hostHeader,
         ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(opts.body)) }),

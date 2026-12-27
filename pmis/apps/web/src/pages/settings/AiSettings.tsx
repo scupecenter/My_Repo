@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useClearAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useDiscoverAiModels, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDeleteAiConfig, useTestAiSpeech, useAiCatalog } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useClearAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useDiscoverAiModels, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDeleteAiConfig, useTestAiSpeech, useAiCatalog, useAiMobileSummary } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGoldenCase, type AiGoldenSet, type AiGovernance, type AiKnowledgeSource, type AiPromptVersion, type AiProviderKind, type AiRegistryEntry, type AiRoutingRule, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -218,6 +218,7 @@ export function AiSettings() {
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
   const catalog = useAiCatalog();
+  const mobileSummary = useAiMobileSummary();
   const clearProvKey = useClearAiKey(); const deleteCfg = useDeleteAiConfig(); const testSpeech = useTestAiSpeech(); const [deleteOpen, setDeleteOpen] = useState(false);
   const setEmbKey = useSetAiEmbeddingsKey(), clearEmbKey = useClearAiEmbeddingsKey(), testEmb = useTestAiEmbeddings(), discover = useDiscoverAiModels();
   const calls = useAiCalls(!!q.data?.can_edit);
@@ -394,6 +395,12 @@ export function AiSettings() {
               </li>))}
           </ul>
           <p className="mt-1 text-mute">{catalog.data.provider_presets.map((p) => p.key).join(', ')}</p>
+          {mobileSummary.data && (
+            <p className="mt-1 text-mute" data-testid="aiset-mobile-summary">
+              {mobileSummary.data.provider} · {mobileSummary.data.enabled ? t('aiset.access_read') : t('aiset.access_off')}
+              {mobileSummary.data.featuresOn.length > 0 ? ` · ${mobileSummary.data.featuresOn.join(', ')}` : ''}
+            </p>
+          )}
         </div>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
