@@ -19303,6 +19303,7 @@
     "key_saved": "A key is saved (write-only).",
     "key_title": "Provider key",
     "key_ph": "The API key of the provider",
+    "key_vertex_note": "For Google Vertex AI paste the service-account JSON (or authorized-user JSON) as the sealed secret; the system exchanges it for an OAuth2 access token and refreshes it. A plain API key works only on the express endpoint.",
     "key_note": "The key is stored encrypted and is never shown again.",
     "save_title": "Save the AI settings",
     "kill_title": "Switch AI off",

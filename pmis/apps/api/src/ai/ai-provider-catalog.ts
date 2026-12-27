@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 export interface AiProviderCatalogEntry {
   key: string; tab: "ai"; label_en: string; label_ar: string;
   default_enabled: false; secret_required: boolean; endpoint: string;
+  auth_type?: "api_key" | "oauth2_service_account";
   operations: string[]; pagination: "cursor" | "page_token" | "none";
 }
 export const AI_PROVIDER_CATALOG: AiProviderCatalogEntry[] = [
@@ -20,7 +21,7 @@ export const AI_PROVIDER_CATALOG: AiProviderCatalogEntry[] = [
   { key: "azure", tab: "ai", label_en: "Azure OpenAI", label_ar: "أزور أوبن إيه آي", default_enabled: false, secret_required: true, endpoint: "https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT", operations: ["chat", "embeddings"], pagination: "none" },
   { key: "gemini", tab: "ai", label_en: "Google Gemini", label_ar: "جوجل جيميناي", default_enabled: false, secret_required: true, endpoint: "https://generativelanguage.googleapis.com/v1beta/openai", operations: ["chat", "embeddings", "models"], pagination: "page_token" },
   { key: "bedrock", tab: "ai", label_en: "Amazon Bedrock", label_ar: "أمازون بيدروك", default_enabled: false, secret_required: true, endpoint: "https://bedrock-runtime.us-east-1.amazonaws.com", operations: ["chat", "embeddings", "models"], pagination: "page_token" },
-  { key: "vertex", tab: "ai", label_en: "Google Vertex AI", label_ar: "جوجل فيرتكس", default_enabled: false, secret_required: true, endpoint: "https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL", operations: ["chat", "embeddings", "models"], pagination: "page_token" },
+  { key: "vertex", tab: "ai", label_en: "Google Vertex AI", label_ar: "جوجل فيرتكس", default_enabled: false, secret_required: true, auth_type: "oauth2_service_account", endpoint: "https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL", operations: ["chat", "embeddings", "models"], pagination: "page_token" },
   { key: "local", tab: "ai", label_en: "Local model server", label_ar: "خادم نموذج محلي", default_enabled: false, secret_required: false, endpoint: "http://127.0.0.1:11434/v1", operations: ["chat", "embeddings", "models"], pagination: "none" },
 ];
 

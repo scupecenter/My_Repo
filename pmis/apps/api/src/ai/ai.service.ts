@@ -226,7 +226,7 @@ const semanticBody = z.object({
   emergency_stop: z.boolean().default(false),
 }).strict();
 const putSemanticBody = semanticBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
-const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
+const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(8192), reason: z.string().trim().min(3).max(1000) }).strict();
 const clearKeyBody = z.object({ provider: z.enum(["local", "external"]), reason: z.string().trim().min(3).max(1000) }).strict();
 
 /** 999712: the audit row of a connection test carries a short code only — never the provider text,

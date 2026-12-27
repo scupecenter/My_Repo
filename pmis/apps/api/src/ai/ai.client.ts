@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createSign } from "node:crypto";
 import type { Readable } from "node:stream";
 import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 
@@ -187,7 +187,7 @@ export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
 }
 
 /** The exact request for one call, per wire style. Pure, so the paid/local shapes are unit-tested without a network. */
-export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = [], temperature?: number): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
+export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = [], temperature?: number, vertexToken?: string | null): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
   const style = aiProviderStyle(p.endpoint_url);
   const base = p.endpoint_url.replace(/\/$/, "");
   if (style === "bedrock") {
@@ -202,13 +202,16 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
     };
   }
   if (style === "vertex") {
-    // Google Vertex AI generateContent; endpoint carries project/location/model, key in header only.
+    // Google Vertex AI generateContent; endpoint carries project/location/model.
+    // OAuth2 Bearer when a token was exchanged, else the express API key header.
     const parts: unknown[] = images.length
       ? [{ text: prompt }, ...images.map((im) => ({ inlineData: { mimeType: im.mime, data: im.data_base64 } }))]
       : [{ text: prompt }];
     return {
       style, url: `${base}:generateContent`,
-      headers: { "content-type": "application/json", ...(apiKey ? { "x-goog-api-key": apiKey } : {}) },
+      headers: { "content-type": "application/json",
+        ...(vertexToken ? { authorization: `Bearer ${vertexToken}` }
+          : apiKey ? { "x-goog-api-key": apiKey } : {}) },
       body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { maxOutputTokens: 4096, ...(temperature !== undefined ? { temperature } : {}) } }),
     };
   }
@@ -239,6 +242,124 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
     body,
   };
 }
+
+/** Vertex OAuth2 (audit wave): a project-path Vertex endpoint does not accept
+ *  an API key; it needs an OAuth2 access token. The sealed secret from the
+ *  Settings screen is either a service-account JSON (client_email +
+ *  private_key, exchanged through a signed RS256 JWT assertion) or an
+ *  authorized-user JSON (client_id/client_secret/refresh_token, refreshed).
+ *  The token exchange rides the same pinned-https door to
+ *  oauth2.googleapis.com, the access token is cached in memory only until
+ *  shortly before expiry and then refreshed, and no secret or token is ever
+ *  returned, logged or put in a URL. A plain API key stays valid only for
+ *  the express (non-project) endpoint; a project path without an OAuth
+ *  credential fails closed instead of sending a key Google will refuse. */
+export type VertexCredential =
+  | { kind: "service_account"; clientEmail: string; privateKey: string; tokenUri: string }
+  | { kind: "authorized_user"; clientId: string; clientSecret: string; refreshToken: string };
+
+export function parseVertexCredential(secret: string | null): VertexCredential | null {
+  if (!secret || !secret.trim().startsWith("{")) return null;
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(secret) as Record<string, unknown>; } catch { return null; }
+  const str = (k: string) => (typeof j[k] === "string" && (j[k] as string).trim() !== ""
+    ? (j[k] as string).trim() : null);
+  if (j.type === "service_account") {
+    const clientEmail = str("client_email");
+    const privateKey = typeof j.private_key === "string" && j.private_key.includes("PRIVATE KEY")
+      ? j.private_key : null;
+    const tokenUri = str("token_uri") ?? "https://oauth2.googleapis.com/token";
+    if (!clientEmail || !privateKey || tokenUri !== "https://oauth2.googleapis.com/token") return null;
+    return { kind: "service_account", clientEmail, privateKey, tokenUri };
+  }
+  if (j.type === "authorized_user") {
+    const clientId = str("client_id"); const clientSecret = str("client_secret");
+    const refreshToken = str("refresh_token");
+    if (!clientId || !clientSecret || !refreshToken) return null;
+    return { kind: "authorized_user", clientId, clientSecret, refreshToken };
+  }
+  return null;
+}
+
+const b64url = (v: string | Buffer): string =>
+  (typeof v === "string" ? Buffer.from(v, "utf8") : v).toString("base64url");
+
+/** The signed JWT assertion a service account exchanges for an access token. */
+export function vertexJwtAssertion(cred: VertexCredential, nowSec: number): string {
+  if (cred.kind !== "service_account") throw new Error("vertex_oauth_required");
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64url(JSON.stringify({
+    iss: cred.clientEmail,
+    scope: "https://www.googleapis.com/auth/cloud-platform",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: nowSec, exp: nowSec + 3600,
+  }));
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${claims}`);
+  return `${header}.${claims}.${b64url(signer.sign(cred.privateKey))}`;
+}
+
+/** The token-exchange request (JWT bearer or refresh-token grant). */
+export function vertexTokenRequest(cred: VertexCredential, nowSec: number):
+  { url: string; headers: Record<string, string>; body: string } {
+  const form = cred.kind === "service_account"
+    ? new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: vertexJwtAssertion(cred, nowSec),
+      })
+    : new URLSearchParams({
+        grant_type: "refresh_token", client_id: cred.clientId,
+        client_secret: cred.clientSecret, refresh_token: cred.refreshToken,
+      });
+  return {
+    url: "https://oauth2.googleapis.com/token",
+    headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+    body: form.toString(),
+  };
+}
+
+const vertexTokenCache = new Map<string, { token: string; expiresAtMs: number }>();
+
+/** A live Vertex access token for the sealed credential, refreshed through
+ *  pinned-https when the cached one is near expiry. Null when the secret is
+ *  not an OAuth credential; throws a short code on exchange failure. */
+export async function vertexAccessToken(secret: string | null, timeoutMs: number): Promise<string | null> {
+  const cred = parseVertexCredential(secret);
+  if (!cred) return null;
+  const cacheKey = createHash("sha256").update(secret!).digest("hex");
+  const cached = vertexTokenCache.get(cacheKey);
+  if (cached && cached.expiresAtMs > Date.now() + 60_000) return cached.token;
+  const req = vertexTokenRequest(cred, Math.floor(Date.now() / 1000));
+  const stream = await postPinned("external", req.url, req.headers, req.body, timeoutMs);
+  let raw = ""; let bytes = 0;
+  const dec = new TextDecoder();
+  try {
+    for await (const chunk of stream) {
+      bytes += chunk.byteLength;
+      if (bytes > 64 * 1024) throw new Error("bad stream");
+      raw += dec.decode(chunk, { stream: true });
+    }
+  } finally { stream.destroy(); }
+  const j = JSON.parse(raw) as { access_token?: unknown; expires_in?: unknown };
+  if (typeof j.access_token !== "string" || j.access_token === "") {
+    throw new Error("vertex_oauth_failed");
+  }
+  const expiresIn = typeof j.expires_in === "number" && Number.isFinite(j.expires_in)
+    ? Math.min(86_400, Math.max(60, j.expires_in)) : 3600;
+  vertexTokenCache.set(cacheKey, { token: j.access_token, expiresAtMs: Date.now() + expiresIn * 1000 });
+  return j.access_token;
+}
+
+/** The credential presented to Vertex: OAuth Bearer for a project path (or
+ *  whenever the sealed secret is an OAuth credential), else the express
+ *  API key. Returns the token to shape headers with, or null for api-key. */
+async function vertexBearer(p: AiProviderCfg, apiKey: string | null): Promise<string | null> {
+  const token = await vertexAccessToken(apiKey, p.timeout_ms);
+  if (token) return token;
+  if (/\/projects\/[^/]+\//.test(p.endpoint_url)) throw new Error("vertex_oauth_required");
+  return null;
+}
+
 /** Text of a non-streaming JSON reply (Bedrock Converse / Vertex generateContent). */
 export function parseAiJsonReply(style: AiProviderStyle, j: unknown): string {
   const rec = (j ?? {}) as Record<string, unknown>;
@@ -255,14 +376,16 @@ export function parseAiJsonReply(style: AiProviderStyle, j: unknown): string {
 }
 
 /** Embeddings request per wire style (Bedrock InvokeModel / Vertex predict / compatible /embeddings). */
-export function aiEmbedShape(p: AiProviderCfg, model: string, apiKey: string | null, input: string): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
+export function aiEmbedShape(p: AiProviderCfg, model: string, apiKey: string | null, input: string, vertexToken?: string | null): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
   const style = aiProviderStyle(p.endpoint_url);
   const base = p.endpoint_url.replace(/\/$/, "");
   if (style === "bedrock") return { style, url: `${base}/model/${encodeURIComponent(model)}/invoke`,
     headers: { "content-type": "application/json", accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
     body: JSON.stringify({ inputText: input }) };
   if (style === "vertex") return { style, url: `${base}:predict`,
-    headers: { "content-type": "application/json", ...(apiKey ? { "x-goog-api-key": apiKey } : {}) },
+    headers: { "content-type": "application/json",
+      ...(vertexToken ? { authorization: `Bearer ${vertexToken}` }
+        : apiKey ? { "x-goog-api-key": apiKey } : {}) },
     body: JSON.stringify({ instances: [{ content: input }] }) };
   return { style, url: `${base}/embeddings`,
     headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
@@ -323,7 +446,8 @@ export interface AiEmbedReply { vector: number[]; requestBytes: number; response
 export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = aiEmbedShape(p, model, apiKey, input);
+  const vertexToken = aiProviderStyle(p.endpoint_url) === "vertex" ? await vertexBearer(p, apiKey) : null;
+  const shape = aiEmbedShape(p, model, apiKey, input, vertexToken);
   const body = shape.body;
   const url = shape.url;
   const headers = shape.headers;
@@ -368,7 +492,8 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature);
+  const vertexToken = aiProviderStyle(p.endpoint_url) === "vertex" ? await vertexBearer(p, apiKey) : null;
+  const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature, vertexToken);
   const body = shape.body;
   let emitted = false;
   const onToken = opts.onToken ? (tok: string) => { emitted = true; opts.onToken!(tok); } : undefined;

@@ -251,12 +251,12 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
-    key: 'vertex', provider: 'google-vertex-ai', display_name: 'Google Vertex AI', auth_type: 'api_key',
+    key: 'vertex', provider: 'google-vertex-ai', display_name: 'Google Vertex AI', auth_type: 'oauth2',
     deployment_modes: ['cloud'], tab: 'ai', label_en: 'Google Vertex AI', label_ar: 'جوجل فيرتكس', default_enabled: false,
     config_defaults: { endpoint_url: 'https://us-central1-aiplatform.googleapis.com/v1/projects/PROJECT/locations/us-central1/publishers/google/models/MODEL' },
-    required_config: ['endpoint_url'], secret_fields: ['api_key'],
-    scopes: [{ name: 'aiplatform.endpoints.predict', purpose: 'Chat and embeddings through generateContent/predict.' }],
-    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+    required_config: ['endpoint_url'], secret_fields: ['service_account_json'],
+    scopes: [{ name: 'https://www.googleapis.com/auth/cloud-platform', purpose: 'OAuth2 access token for chat and embeddings through generateContent/predict.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'oauth_token', 'connection'],
   }),
 ];
 
