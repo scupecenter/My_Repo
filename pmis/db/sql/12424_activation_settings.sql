@@ -358,6 +358,48 @@ $$;
 
 
 
+-- Package 41: a native Stripe/PayPal dispute (chargeback) recorded on its
+-- invoice: state, amount and id, deduped on id+state, audited, admins
+-- notified. The settlement state itself is untouched (a won dispute keeps
+-- the payment paid; a lost one is refunded through the refund door).
+CREATE OR REPLACE FUNCTION payment_dispute_record(
+  p_invoice_id uuid, p_dispute_id text, p_state text, p_amount_minor bigint,
+  p_currency text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE r record; d jsonb;
+BEGIN
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_state NOT IN ('open','under_review','won','lost','accepted','closed')
+     OR coalesce(char_length(btrim(p_dispute_id)), 0) NOT BETWEEN 1 AND 200 THEN
+    PERFORM public.wf_err('validation_failed'); END IF;
+  SELECT id, data INTO r FROM public.register_records
+   WHERE id = p_invoice_id AND register_key = 'invoices' AND is_current AND state <> 'voided'
+   FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  d := coalesce(r.data, '{}'::jsonb);
+  IF d ->> 'dispute_id' = p_dispute_id AND d ->> 'dispute_state' = p_state THEN
+    RETURN jsonb_build_object('duplicate', true, 'dispute_state', p_state);
+  END IF;
+  UPDATE public.register_records SET data = d || jsonb_build_object(
+      'dispute_id', p_dispute_id, 'dispute_state', p_state,
+      'dispute_amount_minor', p_amount_minor,
+      'dispute_currency', upper(coalesce(p_currency, '')),
+      'dispute_updated_at', now(), 'dispute_reason', btrim(p_reason)),
+    updated_at = clock_timestamp()
+   WHERE id = p_invoice_id;
+  PERFORM public.log_audit_write('payment_dispute_' || p_state, 'register_record',
+    p_invoice_id::text,
+    jsonb_build_object('dispute_state', d ->> 'dispute_state'),
+    jsonb_build_object('dispute_id', p_dispute_id, 'dispute_state', p_state,
+      'amount_minor', p_amount_minor, 'currency', upper(coalesce(p_currency, ''))),
+    btrim(p_reason));
+  PERFORM public.reg_notify_admins('payment_dispute', 'Payment dispute ' || p_state,
+    'Dispute ' || p_dispute_id || ' is now ' || p_state || '. Reason: ' || btrim(p_reason),
+    p_invoice_id);
+  RETURN jsonb_build_object('duplicate', false, 'dispute_state', p_state);
+END $$;
+
+
 DO $$
 DECLARE f text;
 BEGIN
@@ -369,7 +411,8 @@ BEGIN
     'payment_settlement_apply(uuid,text,text,bigint,text,text,text)',
     'payment_action_record(uuid,text,bigint,text,text,text)',
     'payment_alert_record(uuid,text,text,text)',
-    'payment_audit_write(text,text,jsonb,jsonb,text)'] LOOP
+    'payment_audit_write(text,text,jsonb,jsonb,text)',
+    'payment_dispute_record(uuid,text,text,bigint,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -385,7 +428,7 @@ DO $$
 DECLARE def text; k text;
 BEGIN
   FOREACH k IN ARRAY ARRAY['payment_failed', 'payment_settlement_exception',
-    'payment_refunded', 'payment_cancelled'] LOOP
+    'payment_refunded', 'payment_cancelled', 'payment_dispute', 'payment_dispute_failed'] LOOP
     def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
     IF position(quote_literal(k) IN def) = 0 THEN
       IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
