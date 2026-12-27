@@ -94,7 +94,7 @@ export const apiSender: Sender = async (a) => {
   try {
     if (a.kind === 'form_submit') {
       if (!a.siteId || !a.formCode) return { kind: 'skip', note: 'no form' };
-      await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt }, idempotencyKey: a.id });
+      await api.post(`/sites/${a.siteId}/field-forms`, { body: { client_id: a.id, form_code: a.formCode, answers: a.answers ?? {}, signature: a.signature ?? null, signer_name: a.signerName ?? null, captured_at: a.capturedAt ?? a.createdAt, ...(a.photos && Object.keys(a.photos).length ? { photos: a.photos } : {}), ...(a.links && Object.values(a.links).some((v) => v) ? { links: a.links } : {}) }, idempotencyKey: a.id });
       return { kind: 'ok' };
     }
     if (a.kind === 'register_entry') {
@@ -110,6 +110,7 @@ export const apiSender: Sender = async (a) => {
       if (a.shotType) f.append('shot_type', a.shotType);
       if (a.lat != null && a.lon != null) { f.append('device_lat', String(a.lat)); f.append('device_lon', String(a.lon)); }
       if (a.inAppCamera) f.append('in_app_camera', 'true');
+      if (a.stamp) f.append('stamp', JSON.stringify(a.stamp));
       await api.post(`/snags/${a.snagId}/photos`, { body: f, idempotencyKey: a.id });
       return { kind: 'ok' };
     }

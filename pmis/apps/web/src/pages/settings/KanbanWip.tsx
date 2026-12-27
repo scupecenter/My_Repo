@@ -34,6 +34,7 @@ export function KanbanWip() {
       <h2 className="font-bold">{t('board.wip_title')}</h2>
       <p className="text-sm text-mute">{t('board.wip_note')}</p>
       <table className="text-sm">
+        <caption className="sr-only">{t('board.wip_title')}</caption>
         <thead><tr><th className="pe-4 text-start">{t('board.wip_column')}</th><th className="text-start">{t('board.wip_limit_label')}</th></tr></thead>
         <tbody>
           {cur.columns.map((c) => (
@@ -53,7 +54,7 @@ export function KanbanWip() {
         {cur.updated_by && when ? t('importsSettings.updated', { name: cur.updated_by.display_name, id: cur.updated_by.employee_id ?? '', when }) : t('importsSettings.never')}
       </p>
       {cur.can_edit
-        ? <button className="btn btn-accent" data-testid="wip-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        ? <button className="btn btn-accent" data-testid="wip-save" data-sui-save="" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
         : <p className="text-sm text-mute" data-testid="wip-readonly">{t('importsSettings.readonly')}</p>}
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, limits: next, reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
       {open && (

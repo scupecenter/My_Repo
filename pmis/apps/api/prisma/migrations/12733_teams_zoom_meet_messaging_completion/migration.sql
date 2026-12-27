@@ -87,3 +87,63 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- Package 51: 'extra_messaging' joins the external integrations as a kind
+-- (display order 24, OFF by default; one provider per connection: Discord,
+-- Mattermost, Rocket.Chat, Webex, Jitsi, Viber, Signal). Additive: the kind
+-- CHECK is rebuilt from the kinds already present, and ext_settings_json() /
+-- ext_setting_save() are patched from pg_get_functiondef(), so no kind added
+-- by another migration is ever dropped. The sealed secret envelope
+-- {bot_token?, auth_token?} is never returned; activation needs the
+-- fingerprint proof enforced in the API save door.
+DO $$
+DECLARE
+  old_def text;
+  kinds text[] := ARRAY['scim', 'esign', 'erp', 'jira', 'release'];
+  c record;
+  m text[];
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO old_def FROM pg_constraint
+   WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%scim%' LIMIT 1;
+  IF old_def IS NOT NULL THEN
+    FOR m IN SELECT regexp_matches(old_def, '''([a-z_]+)''', 'g') LOOP
+      IF NOT (m[1] = ANY(kinds)) THEN kinds := kinds || m[1]; END IF;
+    END LOOP;
+    FOR c IN SELECT conname FROM pg_constraint
+     WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%scim%' LOOP
+      EXECUTE format('ALTER TABLE public.ext_integration_settings DROP CONSTRAINT %I', c.conname);
+    END LOOP;
+  END IF;
+  IF NOT ('extra_messaging' = ANY(kinds)) THEN kinds := array_append(kinds, 'extra_messaging'); END IF;
+  EXECUTE format('ALTER TABLE public.ext_integration_settings ADD CONSTRAINT ext_integration_settings_kind_check CHECK (kind IN (%s))',
+    (SELECT string_agg(quote_literal(k), ', ') FROM unnest(kinds) AS k));
+END $$;
+
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.ext_settings_json()'::regprocedure);
+  IF position('''extra_messaging''' IN d) = 0 THEN
+    IF position('(''teams'', 6)' IN d) > 0 THEN
+      EXECUTE replace(d, '(''teams'', 6)', '(''teams'', 6), (''extra_messaging'', 24)');
+    ELSIF position('(''release'', 5)' IN d) > 0 THEN
+      EXECUTE replace(d, '(''release'', 5)', '(''release'', 5), (''extra_messaging'', 24)');
+    ELSE
+      RAISE EXCEPTION 'ext_settings_json: no known kind entry to patch';
+    END IF;
+  END IF;
+END $$;
+
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
+  IF position('''extra_messaging''' IN d) = 0 THEN
+    IF position('''scim'', ''esign''' IN d) = 0 THEN
+      RAISE EXCEPTION 'ext_setting_save: the kind list to patch was not found';
+    END IF;
+    EXECUTE replace(d, '''scim'', ''esign''', '''extra_messaging'', ''scim'', ''esign''');
+  END IF;
+END $$;

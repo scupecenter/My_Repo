@@ -19,6 +19,16 @@ BEGIN
   def := pg_get_functiondef('public.admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])'::regprocedure);
   IF position(seg IN def) > 0 THEN
     EXECUTE replace(def, seg, '');
+  ELSIF position('A chat destination takes approval_due, sla_escalation and steering_decision only.' IN def) > 0 THEN
+    -- main widened the chat rule with steering_decision (12340): remove that
+    -- whole ELSIF branch, whatever its exact formatting, by regex.
+    def := regexp_replace(def,
+      'ELSIF p_kind = ''chat'' AND EXISTS \(SELECT 1 FROM unnest\(ev\) e WHERE e NOT IN \(''approval_due'', ''sla_escalation'', ''steering_decision''\)\) THEN\s*errs := errs \|\| public\.reg_err_item\(''/events'', ''invalid'', ''A chat destination takes approval_due, sla_escalation and steering_decision only\.''\);',
+      '');
+    IF position('steering_decision only' IN def) > 0 THEN
+      RAISE EXCEPTION 'admin_save_outbound_destination() chat rule could not be removed';
+    END IF;
+    EXECUTE def;
   ELSIF position('takes approval_due and sla_escalation only' IN def) > 0 THEN
     RAISE EXCEPTION 'admin_save_outbound_destination() has the chat rule in an unexpected shape';
   END IF;

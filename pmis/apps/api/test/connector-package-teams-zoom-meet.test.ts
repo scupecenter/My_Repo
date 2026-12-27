@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   activationProof, activationProofValid, collectPages, connectorMobileStatus,
-  connectorPackage, connectorReportRows, nextCursorOf,
+  connectorPackage, connectorReportRows, extraMessagingListRequest,
+  extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest,
+  extraMessagingTestRequest, nextCursorOf, withoutActivationProof,
 } from '../src/integrations/framework/connector-package';
 const key = Buffer.alloc(32, 3);
 describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => {
@@ -10,6 +12,8 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
     expect(connectorPackage('zoom')!.pagination).toBe('next_page_token');
     expect(connectorPackage('google_meet')!.pagination).toBe('nextPageToken');
     expect(connectorPackage('extra_messaging')!.packageNo).toBe(51);
+    expect(connectorPackage('extra_messaging')!.nativeFeatures).toEqual(
+      ['discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal']);
     for (const k of ['teams', 'zoom', 'google_meet', 'extra_messaging']) {
       expect(connectorPackage(k)!.defaultEnabled).toBe(false);
       expect(connectorPackage(k)!.labelAr.length).toBeGreaterThan(0);
@@ -29,8 +33,33 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
     const proof = activationProof(key, 'teams', cfg, 'sealed-envelope', Date.now() + 60_000);
     expect(activationProofValid(key, proof, 'teams', cfg, 'sealed-envelope')).toBe(true);
     expect(activationProofValid(key, proof, 'teams', cfg, 'other')).toBe(false);
+    expect(activationProofValid(key, proof, 'teams', { channel: '#other' }, 'sealed-envelope')).toBe(false);
+    expect(withoutActivationProof({ ...cfg, _activation_proof: proof })).toEqual(cfg);
     const rows = connectorReportRows({ teams: { enabled: true, lastTestOk: true, deadLetters: 1 } });
     expect(rows.find((r) => r.key === 'teams')!.dead_letters).toBe(1);
     expect(JSON.stringify(connectorMobileStatus({}, 'ar'))).not.toMatch(/secret|token|proof/i);
+  });
+  it('extra messaging native requests per provider; incomplete never sends', () => {
+    const discord = extraMessagingSendRequest(
+      { messaging_provider: 'discord', channel_id: '123' }, { bot_token: 'b' }, 'Hi', 'there');
+    expect(discord!.url).toBe('https://discord.com/api/v10/channels/123/messages');
+    expect(discord!.headers.Authorization).toBe('Bot b');
+    expect(extraMessagingSendRequest({ messaging_provider: 'discord' }, {}, 'Hi', '')).toBeNull();
+    expect(extraMessagingMissing({ messaging_provider: 'signal', server_url: 'https://signal.example.com' }, {}))
+      .toEqual(['sender', 'channel']);
+    const jitsi = extraMessagingSendRequest(
+      { messaging_provider: 'jitsi', server_url: 'https://meet.example.com/', room_id: 'room1' }, {}, '', '');
+    expect(jitsi!.url).toBe('https://meet.example.com/room1');
+    const viber = extraMessagingTestRequest(
+      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' });
+    expect(viber!.url).toContain('get_account_info');
+    expect(extraMessagingListRequest(
+      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' }, null)).toBeNull();
+    const page = extraMessagingPage('webex', { items: [{ id: '1' }] },
+      '<https://webexapis.com/v1/messages?cursor=2>; rel="next"');
+    expect(page.next).toContain('cursor=2');
+    const rocket = extraMessagingPage('rocket_chat',
+      { messages: [{ _id: 'a' }], total: 3, offset: 0 });
+    expect(rocket.next).toBe('1');
   });
 });

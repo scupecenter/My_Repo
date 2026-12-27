@@ -5,8 +5,9 @@ import { Api, PASSWORD, adminApi, grantProfile, loggedIn, makeAdmin, makeUser, s
 import { GECOL, createRec, patch, team } from './reg-helpers';
 import { monthInZone } from './report-month';
 import { LogsService } from '../src/logs/logs.service';
-import { JobRunsService } from '../src/logs/job-runs.service';
-import { parseDevice } from '../src/logs/context';
+import { OpsLimitsService } from '../src/ops/ops-limits.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
+import { parseDevice } from '../src/common/context';
 
 /**
  * Migration 0045 (logs core, contract 0.10.0). Runs on its own database (TEST_DATABASE_URL_LOGS): it breaks and restores a hash chain, changes the
@@ -365,17 +366,17 @@ describe('retention', () => {
     const api = await loggedIn(app, admin);
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.status).toBe(200);
-    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_years: 10 });
+    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_days: 365 });
     const etag = cur.headers.etag as string;
-    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100 }, { 'If-Match': etag });
+    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100, audit_log_days: 365 }, { 'If-Match': etag });
     expect(low.status).toBe(422);
     expect(low.body.errors.map((e: { path: string }) => e.path)).toEqual(expect.arrayContaining(['/system_log_days', '/security_log_days']));
-    expect((await api.call('put', '/settings/log-retention', { reason: 'x years', system_log_days: 365, security_log_days: 730, audit_log_years: 5 }, { 'If-Match': etag })).status).toBe(422);
-    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    expect((await api.call('put', '/settings/log-retention', { reason: 'below the audit floor', system_log_days: 365, security_log_days: 730, audit_log_days: 300 }, { 'If-Match': etag })).status).toBe(422);
+    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(noStep.status).toBe(401);
     expect(noStep.body.code).toBe('step_up_required');
     expect((await api.stepUp(admin.password)).status).toBe(200);
-    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(reduced.status).toBe(200);
     expect(reduced.body.system_log_days).toBe(200);
     const audit = await lastAudit('log_retention_reduced');
@@ -384,7 +385,7 @@ describe('retention', () => {
     expect((await db.query(`SELECT 1 FROM security_alerts WHERE rule = 'retention_reduced' AND severity = 'critical' AND (detail ->> 'audit_id')::bigint = $1`, [audit.id])).rowCount).toBe(1);
     // raising needs no step-up
     const fresh = await loggedIn(app, admin);
-    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730 }, { 'If-Match': String(reduced.headers.etag) });
+    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': String(reduced.headers.etag) });
     expect(raised.status).toBe(200);
     expect((await lastAudit('log_retention_set')).after.system_log_days).toBe(365);
 
@@ -392,7 +393,7 @@ describe('retention', () => {
     await app.get(JobRunsService).purge();
     const left = await db.query(`SELECT message FROM system_log WHERE source = 'test' ORDER BY message`);
     expect(left.rows.map((r) => r.message)).toEqual(['young row']);
-    // the security log loses nothing younger than its retention, and the audit log is never purged
+    // the security log loses nothing younger than its retention; the audit purge archives only the expired prefix (1844)
     expect((await api.call('get', '/security-log/integrity')).body.status).toBe('ok');
     const runs = await api.call('get', '/admin/job-runs?name=log_purge');
     expect(runs.body.items[0]).toMatchObject({ name: 'log_purge', outcome: 'ok' });
@@ -520,6 +521,16 @@ describe('sham_app writes no log', () => {
 
 describe('performance of the field-change trigger', () => {
   it('keeps 1000 register saves under budget', async () => {
+    // 1300 saves by one entry user in this suite's own database: the subject is the
+    // field-change trigger overhead, not the general per-minute rate limit (covered by
+    // arch46-rate-cost-limits and ops-limits), whose window the saves can cross on a
+    // fast or shared runner (429 at save 198 on the #4455 shard-1 run). Remove that
+    // limit here through its own setting (0 = no limit) and restore it after.
+    const prevLimits = ((await db.query(`SELECT value FROM settings WHERE key = 'ops.limits'`)).rows[0]?.value ?? {}) as Record<string, unknown>;
+    await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ops.limits'`,
+      [JSON.stringify({ ...prevLimits, 'rate.global_per_minute': 0, 'rate.global_ip_per_minute': 0 })]);
+    await app.get(OpsLimitsService).refresh();
+    try {
     const t = await team(app, db, 'gecol', 'gecol', 4);
     const rec = await createRec(t, { ...GECOL, pr_no: `GP-${uid()}` });
     let version = rec.version as number;
@@ -546,6 +557,10 @@ describe('performance of the field-change trigger', () => {
     expect(withTrigger - without).toBeLessThan(25);
     const n = await db.query(`SELECT count(*) FROM audit_field_changes WHERE record_id = $1 AND field = 'remark'`, [rec.id]);
     expect(Number(n.rows[0].count)).toBeGreaterThanOrEqual(1000);
+    } finally {
+      await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ops.limits'`, [JSON.stringify(prevLimits)]);
+      await app.get(OpsLimitsService).refresh();
+    }
   }, 600_000);
 });
 

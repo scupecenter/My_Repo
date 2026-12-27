@@ -25,7 +25,7 @@ API: weights sum check, re-weighting with a missing factor, manual input latest 
 
 Connections checked: performance report and thresholds, dashboard scorecard (K6), #615, #620, #621, K7 history (freezes this total monthly), K8 (custom factors).
 Docs in this PR: this spec. Code PR adds HANDOVER and relations-map lines, openapi paths.
-Arabic changelog entry (PR body only): محرك تقييم الشركات: عوامل بأوزان قابلة للتعديل، مدخلات يدوية بملاحظات، وتعديل يدوي محدود بسبب إلزامي مع شارة "يدوي".
+Changelog entry (PR body only): Company score engine: factors with adjustable weights, manual inputs with notes, and a bounded manual adjustment with a mandatory reason and a "manual" chip.
 
 ## Revised design (owner rule relayed by Main 2026-11-28 16:08: everything automatic) and as built (migration 0878, mirror db/sql/819)
 No factor is typed. The manual factor input of the first draft (table `company_score_inputs`, `POST .../score/inputs`) is dropped. Only the bounded adjustment stays (plus or minus 10 by default, a reason is required, audited).

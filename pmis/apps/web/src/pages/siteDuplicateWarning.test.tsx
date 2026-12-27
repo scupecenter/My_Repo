@@ -2,14 +2,14 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { NewSite } from './NewSite';
 
 /** Contract 0.15.96: a site named like a waiting draft is saved with a warning, shown after the save and beside the draft. */
 const fill = async (u: ReturnType<typeof userEvent.setup>, o: Record<string, string>) => {
   for (const [k, v] of Object.entries(o)) {
     const el = await screen.findByTestId(`ns-${k}`);
-    if (el.tagName === 'SELECT') await u.selectOptions(el, v);
+    if (el.getAttribute('role') === 'combobox') await pickSelect(u, el, v);
     else { await u.clear(el); await u.type(el, v); }
   }
 };
