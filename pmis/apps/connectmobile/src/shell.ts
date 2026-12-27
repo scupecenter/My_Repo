@@ -46,7 +46,7 @@ export type SessionState =
 
 /** Connect-screen restore intent: server connector states + language, passed only when
  * the shell restores/deep-links the connect screen; an enabled connector lands there. */
-export interface ConnectRestore {
+interface ConnectRestore {
   states: Record<string, { enabled?: unknown }>;
   lang: 'ar' | 'en';
 }

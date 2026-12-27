@@ -29,6 +29,7 @@ import { useToast } from "@/components/Toast";
 import { OutboundChannelsCard } from "./OutboundChannelsCard";
 import { Select } from '@/components/ui/Select';
 import { SelfHealingPanel } from "@/components/SelfHealingPanel";
+import { ConnectorStatusMobilePanel } from "@/components/mobile/ConnectorStatusMobilePanel";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
 const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
@@ -147,6 +148,7 @@ export function OutboundSettings() {
   return (
     <div className="space-y-4" data-testid="outbound-settings">
       <OutboundChannelsCard />
+      <ConnectorStatusMobilePanel />
       <SmsChannelCard />
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
