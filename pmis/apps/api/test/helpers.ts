@@ -184,7 +184,7 @@ export async function releaseExternalIntegrationsLock(c: PgClient): Promise<void
 
 /** Every external-integration kind back to the shipped default: release on, the rest off, empty config, no secret. */
 export async function resetExternalIntegrations(api: Api, reason: string): Promise<void> {
-  for (const kind of ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive']) {
+  for (const kind of ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'extra_messaging']) {
     // 'release' ships enabled (ext_settings_json COALESCE), every other kind ships off.
     const off = await api.call('put', `/settings/integrations/external/${kind}`,
       { enabled: kind === 'release', config: {}, clear_secret: true, reason });

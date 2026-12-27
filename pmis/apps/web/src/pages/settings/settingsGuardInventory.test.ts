@@ -20,7 +20,7 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'ReadyNotifyRules.tsx', 'SchedulesSettings.tsx', 'ScopeFlags.tsx',
   'EmailChannelSettings.tsx', 'SecurityLocks.tsx', 'SecurityPages.tsx', 'SigninBlock.tsx', 'SiteHealthWeights.tsx', 'SlaE2eBounds.tsx', 'SsoSettings.tsx',  'SlaRules.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
   'StateKindColours.tsx', 'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
-  'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
+  'VideoLink.tsx', 'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
   'AiSettings.tsx',
   'ApprovalLimits.tsx',
   'CompanyScoreSettings.tsx',

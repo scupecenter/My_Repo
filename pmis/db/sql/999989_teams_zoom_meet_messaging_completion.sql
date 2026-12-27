@@ -147,3 +147,39 @@ BEGIN
     EXECUTE replace(d, '''scim'', ''esign''', '''extra_messaging'', ''scim'', ''esign''');
   END IF;
 END $$;
+
+-- meetings.video_link (8031) declared in the central settings registry, so the
+-- completeness check is empty and the admin sees it in one place.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+      ('meetings.video_link', 'meetings', 'object', '{"version": 0, "enabled": false, "url": ""}'::jsonb,
+       'admin_save_video_link', '/settings/video-link',
+       'Video meeting link shown on meeting records (migration 8031). Off by default; https only.',
+       'teams/zoom/meet/messaging completion (999989): key seeded by 8031, declared with its seed default',
+       now(), ARRAY['global'], '{"required_keys":["version","enabled","url"]}'::jsonb,
+       '{"control":"json","section":"alerts/video-link","label_en":"Video meeting link","label_ar":"رابط اجتماع الفيديو","order":100}'::jsonb,
+       '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+       '[{"surface":"web","route":"/admin/settings/alerts/video-link","en":"Video meeting link screen","ar":"شاشة رابط اجتماع الفيديو"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
+
+-- Reader/writer doors of 8031 + this migration: both application roles execute
+-- them (the door bodies are the gate); a role created after 8031 ran must not
+-- be left with permission denied instead of the door's own refusal.
+DO $$
+DECLARE f text; roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
+   WHERE rolname IN ('sham_app', 'pmis_app');
+  IF roles IS NOT NULL THEN
+    FOREACH f IN ARRAY ARRAY['video_link_json()', 'meeting_video_link(uuid)',
+      'admin_save_video_link(boolean,text,text,integer)'] LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f, roles);
+    END LOOP;
+  END IF;
+END $$;

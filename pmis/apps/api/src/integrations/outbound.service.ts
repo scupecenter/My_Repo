@@ -122,7 +122,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
       enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
-    if (b.active && (b.kind === "chat" || b.kind === "webhook")) {
+    if (b.active && b.kind === "chat" && destinationFormat(b.kind, target) === "teams") {
       // Test-fingerprint gate (packages 2 Teams chat / 51 extra messaging): activating, or changing
       // target/events/secret while on, needs a recent successful Test Connection
       // of exactly this destination. The proof is bound to the sealed secret, so
@@ -184,7 +184,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (bad) return { ok: false, detail: `provider URL refused: ${bad}`, fingerprint: null, activation_proof: null };
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) return { ok: false, detail: resolved.error, fingerprint: null, activation_proof: null };
-    let status = 0;
+    let status: number;
     try {
       const body = JSON.stringify(t.kind === "chat" ? { text: "Test connection" } : { event: "test", title: "Test connection" });
       const headers: Record<string, string> = { "content-type": "application/json" };

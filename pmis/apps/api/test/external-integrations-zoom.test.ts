@@ -169,20 +169,24 @@ describe('zoom integration (99988)', () => {
     // Partial rotation merges over the sealed envelope: rotating the client secret keeps the
     // webhook token (challenge still answers), rotating the token keeps the client secret.
     const rotated = await api.call('put', '/settings/integrations/external/zoom', {
-      enabled: true, config,
+      enabled: false, config,
       secret: JSON.stringify({ client_secret: 'rotated-client-secret-value' }), reason,
     });
     expect(rotated.status).toBe(200);
+    expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).body.ok).toBe(true);
+    expect((await api.call('put', '/settings/integrations/external/zoom', { enabled: true, config, reason })).status).toBe(200);
     const challenge = await zoomWebhook({ event: 'endpoint.url_validation', payload: { plainToken: 'plain-9' } },
       { sign: false });
     expect(challenge.status).toBe(200);
     expect(challenge.body.encryptedToken).toBe(
       createHmac('sha256', WEBHOOK_TOKEN).update('plain-9').digest('hex'));
     const rotated2 = await api.call('put', '/settings/integrations/external/zoom', {
-      enabled: true, config,
+      enabled: false, config,
       secret: JSON.stringify({ webhook_secret_token: WEBHOOK_TOKEN }), reason,
     });
     expect(rotated2.status).toBe(200);
+    expect((await api.call('post', '/settings/integrations/external/zoom/test', { reason })).body.ok).toBe(true);
+    expect((await api.call('put', '/settings/integrations/external/zoom', { enabled: true, config, reason })).status).toBe(200);
     const postTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
     expect(postTest.status).toBe(200);
     expect(postTest.body.enabled).toBe(true);
@@ -508,14 +512,14 @@ describe('zoom integration (99988)', () => {
     await db.query(`DELETE FROM zoom_oauth_tokens`);
     await db.query(`DELETE FROM zoom_oauth_states`);
     expect((await api.call('put', '/settings/integrations/external/zoom', {
-      enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+      enabled: false, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
       secret: envelope, reason,
     })).status).toBe(200);
     let oauthTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
     for (let pass = 0; pass < 10 && oauthTest.status !== 403; pass++) {
       await db.query(`DELETE FROM zoom_oauth_tokens`);
       await api.call('put', '/settings/integrations/external/zoom', {
-        enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+        enabled: false, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
         secret: JSON.stringify({ client_secret: 'test-client-secret-value' }), reason,
       });
       oauthTest = await api.call('post', '/settings/integrations/external/zoom/test', { reason });
@@ -527,7 +531,7 @@ describe('zoom integration (99988)', () => {
     for (let pass = 0; pass < 10 && resurrected.status !== 403; pass++) {
       await db.query(`DELETE FROM zoom_oauth_tokens`);
       await api.call('put', '/settings/integrations/external/zoom', {
-        enabled: true, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
+        enabled: false, config: { auth_mode: 'oauth', client_id: 'zoom-client-id' },
 secret: JSON.stringify({ client_secret: 'zoom-client-secret' }), reason,
       });
       resurrected = await api.call('post', '/settings/integrations/external/zoom/meetings', {

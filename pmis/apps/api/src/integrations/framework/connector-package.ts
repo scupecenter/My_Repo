@@ -208,6 +208,7 @@ export function extraMessagingPage(
   return { items: [], next: null };
 }
 
+export const canonicalConfig = (v: unknown): string => canonical(v);
 const canonical = (v: unknown): string => {
   if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;

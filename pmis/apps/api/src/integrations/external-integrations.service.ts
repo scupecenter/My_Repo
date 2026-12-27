@@ -30,7 +30,7 @@ import {
   collectPages, connectorMobileStatus, connectorPackage, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest, extraMessagingSpec,
   extraMessagingTestRequest, nextCursorOf, proofFingerprint, redactForLog, retryDecision,
-  connectorReportRows, withoutActivationProof, applyFieldMapping, conflictDecision, conflictPolicyOf,
+  connectorReportRows, withoutActivationProof, applyFieldMapping, conflictDecision, conflictPolicyOf, canonicalConfig,
 } from './framework/connector-package'; // packages 2/3/4/51
 
 type Json = Record<string, unknown>;
@@ -935,9 +935,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     kind: ExtKind, config: Json, secret: string, reasonText: string,
   ): Promise<{ fingerprint: string; activation_proof_expires_at: string } | null> {
     try {
-      const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
-      const proof = activationProof(this.encKey(), kind, withoutActivationProof(config), secret, exp);
       const fresh = await this.setting(kind);
+      // The proof binds the freshest stored row exactly; if config/secret moved
+      // since the test ran, the tested values are no longer the stored ones.
+      if ((fresh.secret ?? '') !== secret
+        || canonicalConfig(withoutActivationProof(fresh.config)) !== canonicalConfig(withoutActivationProof(config))) {
+        return null;
+      }
+      const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
+      const proof = activationProof(this.encKey(), kind, withoutActivationProof(fresh.config), fresh.secret ?? '', exp);
       const freshConfig = { ...withoutActivationProof(fresh.config), [ACTIVATION_PROOF_KEY]: proof };
       await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${reasonText}::text) AS r`);
@@ -1258,14 +1264,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // Test Connection of exactly this config + sealed secret envelope. The
     // proof lives server-only in the stored config; an unchanged already-on
     // save needs no new test. Save off, test, then activate within 10 minutes.
-    if (b.enabled && ['teams', 'zoom', 'google_meet', 'extra_messaging'].includes(kind)) {
+    // Teams webhook-only mode (no Graph) keeps its prior activation: the
+    // incoming-webhook URL is itself the credential and the test door probes
+    // it; Graph activation is the fingerprint-gated door.
+    const gated = kind === 'teams' ? b.config.graph_enabled === true
+      : ['zoom', 'google_meet', 'extra_messaging'].includes(kind);
+    if (b.enabled && gated) {
       const stored = await this.setting(kind);
       const effectiveSecret = b.clear_secret ? '' : (secretToStore ?? stored.secret ?? '');
       const proof = stored.config[ACTIVATION_PROOF_KEY];
+      const sameConfig = canonicalConfig(withoutActivationProof(stored.config))
+        === canonicalConfig(b.config as Json);
       const proofValid = activationProofValid(
-        this.encKey(), proof, kind, b.config as Json, effectiveSecret);
-      const unchanged = stored.enabled
-        && JSON.stringify(withoutActivationProof(stored.config)) === JSON.stringify(b.config)
+        this.encKey(), proof, kind, b.config as Json, effectiveSecret)
+        || (sameConfig && effectiveSecret === (stored.secret ?? '')
+          && activationProofValid(this.encKey(), proof, kind,
+            withoutActivationProof(stored.config), stored.secret ?? ''));
+      const unchanged = stored.enabled && sameConfig
         && effectiveSecret === (stored.secret ?? '');
       if (!unchanged && !proofValid) {
         throw problems.validation([{ path: '/enabled', code: 'invalid',
@@ -2024,14 +2039,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { ok: true, notifications: results.length };
     }
     await this.requireTeamsWebhook(authHeader, rawBody, ip);
+    const s2 = await this.setting('teams', true);
+    const mapped = applyFieldMapping(body, s2.config.field_mapping);
     const payload = {
-      channel: typeof body.channelName === 'string' ? body.channelName : typeof body.channel === 'string' ? body.channel : null,
-      team_name: typeof body.teamName === 'string' ? body.teamName : null,
-      entity_type: typeof body.entity_type === 'string' ? body.entity_type : null,
-      local_id: typeof body.local_id === 'string' ? body.local_id : null,
-      event_type: typeof body.event_type === 'string' ? body.event_type : 'message',
-      title: typeof body.title === 'string' ? body.title : '',
-      text: typeof body.text === 'string' ? body.text : '',
+      channel: typeof mapped.channelName === 'string' ? mapped.channelName : typeof mapped.channel === 'string' ? mapped.channel : null,
+      team_name: typeof mapped.teamName === 'string' ? mapped.teamName : null,
+      entity_type: typeof mapped.entity_type === 'string' ? mapped.entity_type : null,
+      local_id: typeof mapped.local_id === 'string' ? mapped.local_id : null,
+      event_type: typeof mapped.event_type === 'string' ? mapped.event_type : 'message',
+      title: typeof mapped.title === 'string' ? mapped.title : '',
+      text: typeof mapped.text === 'string' ? mapped.text : '',
       // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
       payload: body,
@@ -2213,7 +2230,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         checks.push({ name: 'organizer', ok: false, detail: e instanceof Error ? e.message : 'graph request failed' });
       }
     }
-    const ok = checks.every((c) => c.ok === true);
+    if (missing.length > 0 && typeof env.webhook_url === 'string' && env.webhook_url
+      && typeof s.config.channel === 'string' && s.config.channel) {
+      // Webhook-only mode: probe the incoming webhook itself (pinned SSRF).
+      const err = await this.teamsPostWebhook(s.config, env,
+        { event_type: 'test', title: 'Test connection', text: 'Test connection' });
+      checks.push({ name: 'webhook_probe', ok: err === null, detail: err ?? 'webhook accepted the test card' });
+    }
+    const ok = checks.every((c) => c.ok === true)
+      || (missing.length > 0 && checks.some((c) => c.name === 'webhook_probe' && c.ok));
     const recorded = await this.door(Prisma.sql`SELECT teams_connection_record(${JSON.stringify({
       ok, detail: { checks, missing },
     })}::jsonb, ${b.reason}::text) AS r`);
@@ -3659,12 +3684,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // Inbound applied locally through the one automation_event_outbox (no
     // parallel queue): dedupe per provider message id, field mapping applied,
     // secret-bearing keys redacted before the subject is stored.
-    let applied = 0;
+    let applied = 0; let skipped = 0;
     for (const rawItem of items) {
       const item = applyFieldMapping(rawItem, s.config.field_mapping);
       const mid = String(item.id ?? item._id ?? '');
       if (!mid) continue;
-      await this.door(Prisma.sql`SELECT public.automation_emit_event(
+      const emitted = await this.door(Prisma.sql`SELECT public.automation_emit_event(
         ${'extra_messaging'}::text, ${'message_received'}::text,
         ${JSON.stringify(redactForLog({ provider: spec.provider, message_id: mid,
           channel_id: item.channel_id ?? item.room_id ?? s.config.channel_id ?? null,
@@ -3673,9 +3698,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             : typeof item.content === 'string' ? item.content.slice(0, 2000) : null,
           conflict_policy: conflictPolicyOf(s.config) }))}::jsonb,
         ${`extra_messaging:${spec.provider}:${mid}`}::text) AS r`);
-      applied += 1;
+      if (emitted.duplicate === true || emitted.status === 'duplicate') skipped += 1; else applied += 1;
     }
-    return { ok: true, provider: spec.provider, items, pages, truncated, applied };
+    return { ok: true, provider: spec.provider, items, pages, truncated, applied, skipped,
+      conflict_policy: conflictPolicyOf(s.config) };
   }
 
   /** Tests the Jira connection for real before activation: the draft config/secret from the
