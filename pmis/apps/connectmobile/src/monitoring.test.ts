@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mobileMonitoringSummary, nextDeliveriesCursor } from './monitoring.js';
+import { mobileMonitoringSummary } from './monitoring.js';
 
 describe('mobile monitoring summary', () => {
   it('shapes providers and deliveries without URLs or secrets', () => {
@@ -16,6 +16,5 @@ describe('mobile monitoring summary', () => {
   });
   it('junk input is safe', () => {
     expect(mobileMonitoringSummary(null).enabled).toBe(false);
-    expect(nextDeliveriesCursor({ next_cursor: null })).toBeNull();
   });
 });

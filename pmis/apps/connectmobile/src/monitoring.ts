@@ -44,9 +44,3 @@ export function mobileMonitoringSummary(raw: unknown): MobileMonitoringSummary {
     }).filter((p) => p.provider),
   };
 }
-
-/** Cursor for the next deliveries page, or null when exhausted. */
-export function nextDeliveriesCursor(page: unknown): string | null {
-  const c = rec(page).next_cursor;
-  return typeof c === 'string' && c ? c : null;
-}
