@@ -631,7 +631,6 @@ export function pbxMapEvent(config: Json, body: Json): Json {
   };
 }
 
-
 /** One provider sync page decision (point 53): pagination has NO page cap.
  *  A full page means there may be more; explicit provider metadata
  *  (has_more / next_page / total_pages) wins over the row count, so a short
