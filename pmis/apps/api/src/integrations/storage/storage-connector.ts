@@ -42,6 +42,19 @@ export interface S3Credential {
 type Json = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
+/** An https origin only: drivers sign origin + path themselves, so a path,
+ * query or embedded credential in the configured endpoint would silently
+ * change the signed resource. Refuse it instead of dropping it. */
+function isOriginOnly(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === 'https:' && !u.username && !u.password
+      && (u.pathname === '/' || u.pathname === '') && !u.search && !u.hash;
+  } catch {
+    return false;
+  }
+}
+
 /** Parse + validate the framework config of an s3_storage connection. */
 export function parseS3Config(cfg: Json | null | undefined): { config: S3ConnectorConfig } | { error: string } {
   const c = cfg ?? {};
@@ -49,6 +62,9 @@ export function parseS3Config(cfg: Json | null | undefined): { config: S3Connect
   const bucket = str(c.bucket);
   const region = str(c.region) || 'us-east-1';
   if (!/^https:\/\/[^/\s]+/.test(endpoint)) return { error: 'An https endpoint (base URL) is required.' };
+  if (!isOriginOnly(endpoint)) {
+    return { error: 'The endpoint must be an https origin only (no path, query or credentials in the URL).' };
+  }
   if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) return { error: 'A valid bucket name is required.' };
   if (!/^[a-z0-9-]{2,32}$/.test(region)) return { error: 'A valid region is required.' };
   const variantRaw = str(c.variant);
@@ -262,7 +278,7 @@ export interface WebDavConnectorConfig extends StorageCommonConfig {
   baseUrl: string;
 }
 
-export type FtpTlsMode = 'explicit' | 'implicit' | 'none';
+export type FtpTlsMode = 'explicit' | 'implicit';
 
 export interface FtpConnectorConfig extends StorageCommonConfig {
   driver: 'ftp';
@@ -373,8 +389,8 @@ export function parseStorageConfig(
     }
     const endpoint = (str(c.base_url) || `https://${accountName}.blob.core.windows.net`)
       .replace(/\/+$/, '');
-    if (!/^https:\/\/[^/\s]+/.test(endpoint)) {
-      return { error: 'An https endpoint (base URL) is required.' };
+    if (!/^https:\/\/[^/\s]+/.test(endpoint) || !isOriginOnly(endpoint)) {
+      return { error: 'An https endpoint origin (base URL, no path) is required.' };
     }
     const common = commonConfig(driver, templateKey, container, c);
     if ('error' in common) return common;
@@ -386,8 +402,8 @@ export function parseStorageConfig(
       return { error: 'A valid Google Cloud Storage bucket name is required.' };
     }
     const endpoint = (str(c.base_url) || 'https://storage.googleapis.com').replace(/\/+$/, '');
-    if (!/^https:\/\/[^/\s]+/.test(endpoint)) {
-      return { error: 'An https endpoint (base URL) is required.' };
+    if (!/^https:\/\/[^/\s]+/.test(endpoint) || !isOriginOnly(endpoint)) {
+      return { error: 'An https endpoint origin (base URL, no path) is required.' };
     }
     const projectId = str(c.project_id);
     if (projectId && !/^[a-z][a-z0-9-]{4,62}$/.test(projectId)) {
@@ -421,7 +437,13 @@ export function parseStorageConfig(
   if (basePath === null) return { error: 'The base path is not valid.' };
   if (driver === 'ftp') {
     const tlsRaw = str(c.ftp_tls);
-    const tlsMode: FtpTlsMode = tlsRaw === 'implicit' || tlsRaw === 'none' ? tlsRaw : 'explicit';
+    if (tlsRaw === 'none') {
+      return {
+        error: 'Plain FTP sends the sealed password unencrypted and is not '
+          + 'allowed; choose explicit or implicit FTPS.',
+      };
+    }
+    const tlsMode: FtpTlsMode = tlsRaw === 'implicit' ? tlsRaw : 'explicit';
     const port = parsePort(c, tlsMode === 'implicit' ? 990 : 21);
     if (port === null) return { error: 'A valid port is required.' };
     const common = commonConfig(driver, templateKey, basePath || '/', c);

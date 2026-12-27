@@ -46,11 +46,14 @@ export function gcsJwtAssertion(credential: GcsCredential, now = new Date()): st
 export function parseGcsListPage(body: Buffer): {
   objects: StorageObjectSummary[]; nextPageToken: string | null;
 } {
-  let parsed: Json = {};
+  let parsed: Json;
   try {
     parsed = JSON.parse(body.toString('utf8')) as Json;
   } catch {
-    return { objects: [], nextPageToken: null };
+    // A malformed 200 must never read as an empty bucket: inbound sync
+    // would stamp every mirrored object deleted.
+    throw new StorageError('gcs', null, 'MalformedList',
+      'Google Cloud Storage sent a malformed listing.', true);
   }
   const items = Array.isArray(parsed.items) ? (parsed.items as Json[]) : [];
   const objects: StorageObjectSummary[] = [];
@@ -159,7 +162,10 @@ export class GcsClient implements StorageClient {
       });
       if (res.status >= 200 && res.status < 300) return res;
       if (res.status === 401) tokenCache.delete(this.cacheKey());
-      const retryable = [408, 429, 500, 502, 503, 504].includes(res.status);
+      // One retry with a freshly minted token (the cached one may have
+      // been revoked); a second 401 is a credential failure, never retried.
+      const retryable = [408, 429, 500, 502, 503, 504].includes(res.status)
+        || (res.status === 401 && attempt === 1);
       const err = new StorageError('gcs', res.status, `HTTP${res.status}`,
         res.status === 401 || res.status === 403
           ? 'Google rejected the stored service-account credential.'
@@ -190,7 +196,9 @@ export class GcsClient implements StorageClient {
   }
 
   async listAll(prefix = ''): Promise<StorageObjectSummary[]> {
-    const fullPrefix = prefixedKey(this.cfg.prefix, prefix).replace(/\/$/, '');
+    const fullPrefix = this.cfg.prefix
+      ? (prefix ? `${this.cfg.prefix}/${prefix}` : `${this.cfg.prefix}/`)
+      : prefix;
     const out: StorageObjectSummary[] = [];
     const seenTokens = new Set<string>();
     let pageToken: string | null = null;

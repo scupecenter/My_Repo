@@ -50,10 +50,15 @@ const hmac = (key: Buffer | string, data: string): Buffer => createHmac('sha256'
 
 /** RFC 3986 encoding as SigV4 requires (unreserved kept, slash kept in paths). */
 export function uriEncode(value: string, encodeSlash = true): string {
-  return value.replace(/[^A-Za-z0-9\-._~]/g, (ch) => {
-    if (ch === '/' && !encodeSlash) return ch;
-    return `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`;
-  });
+  // SigV4 encodes the UTF-8 bytes; a UTF-16 code unit would sign a
+  // different key for any non-ASCII object name.
+  let out = '';
+  for (const byte of Buffer.from(value, 'utf8')) {
+    const ch = String.fromCharCode(byte);
+    if (/[A-Za-z0-9\-._~]/.test(ch) || (ch === '/' && !encodeSlash)) out += ch;
+    else out += `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+  }
+  return out;
 }
 
 export interface SignedRequest {
@@ -265,8 +270,10 @@ export class S3Client implements StorageClient {
    * provider bug must not spin forever).
    */
   async listAll(prefix = '', pageSize = 1000): Promise<S3ObjectSummary[]> {
+    // Trailing slash matters: without it a sibling key sharing the prefix
+    // string (prefix "docs", key "docs-old/x") would leak into the listing.
     const fullPrefix = this.cfg.prefix
-      ? `${this.cfg.prefix}/${prefix}`.replace(/\/$/, '')
+      ? (prefix ? `${this.cfg.prefix}/${prefix}` : `${this.cfg.prefix}/`)
       : prefix;
     const out: S3ObjectSummary[] = [];
     const seenTokens = new Set<string>();
@@ -278,7 +285,14 @@ export class S3Client implements StorageClient {
       if (fullPrefix) query.push(['prefix', fullPrefix]);
       if (token) query.push(['continuation-token', token]);
       const res = await this.send({ method: 'GET', query });
-      const page = parseListPage(res.body.toString('utf8'));
+      const text = res.body.toString('utf8');
+      if (!text.includes('<ListBucketResult')) {
+        // A malformed 200 must never read as an empty bucket: inbound sync
+        // would stamp every mirrored object deleted.
+        throw new S3Error(res.status, 'MalformedList',
+          'The storage provider sent a malformed listing.', true);
+      }
+      const page = parseListPage(text);
       for (const o of page.objects) {
         out.push(this.cfg.prefix && o.key.startsWith(`${this.cfg.prefix}/`)
           ? { ...o, key: o.key.slice(this.cfg.prefix.length + 1) } : o);
@@ -340,6 +354,14 @@ export class S3Client implements StorageClient {
       method: 'PUT', key: this.fullKey(targetKey),
       headers: { 'x-amz-copy-source': source, 'x-amz-metadata-directive': 'COPY' },
     });
+    // S3 CopyObject can answer 200 with an embedded <Error>: that is a
+    // failed copy, and data-reset must never delete the original after it.
+    const copyError = xmlTag(res.body.toString('utf8'), 'Code');
+    if (copyError) {
+      throw new S3Error(res.status, copyError,
+        `The storage provider refused the copy (${copyError}).`,
+        RETRYABLE_STATUS.has(res.status));
+    }
     const etag = xmlTag(res.body.toString('utf8'), 'ETag')?.replace(/"/g, '') ?? null;
     return { etag };
   }

@@ -237,6 +237,102 @@ export function verifyHostSignature(
   }
 }
 
+
+/**
+ * Parse an unencrypted OpenSSH private key (openssh-key-v1), the format
+ * ssh-keygen writes by default and the Settings hint shows. Node's
+ * createPrivateKey cannot read it, so the key material is lifted into a
+ * JWK KeyObject here. A passphrase-encrypted OpenSSH key is refused with
+ * the conversion the admin can run; PKCS#8 PEM (with passphrase) keeps
+ * working through createPrivateKey.
+ */
+export function parseOpenSshPrivateKey(pem: string): KeyObject | null {
+  const match = /-----BEGIN OPENSSH PRIVATE KEY-----([\s\S]+?)-----END OPENSSH PRIVATE KEY-----/
+    .exec(pem);
+  if (!match) return null;
+  const raw = Buffer.from((match[1] ?? '').replace(/\s+/g, ''), 'base64');
+  const magic = 'openssh-key-v1\0';
+  if (raw.subarray(0, magic.length).toString('latin1') !== magic) {
+    throw new StorageError('sftp', null, 'BadPrivateKey',
+      'The stored SFTP private key is not a readable OpenSSH key.', false);
+  }
+  const reader = new SshReader(raw.subarray(magic.length));
+  const cipher = reader.text();
+  const kdf = reader.text();
+  reader.string(); // kdf options
+  if (cipher !== 'none' || kdf !== 'none') {
+    throw new StorageError('sftp', null, 'BadPrivateKey',
+      'The stored SFTP private key is passphrase-encrypted in OpenSSH '
+      + 'format; convert it to PKCS#8 PEM (openssl pkcs8 -topk8) or store '
+      + 'an unencrypted key, then test again.', false);
+  }
+  if (reader.uint32() !== 1) {
+    throw new StorageError('sftp', null, 'BadPrivateKey',
+      'The stored SFTP private key must hold exactly one key.', false);
+  }
+  reader.string(); // public key blob
+  const priv = new SshReader(reader.string());
+  if (priv.uint32() !== priv.uint32()) {
+    throw new StorageError('sftp', null, 'BadPrivateKey',
+      'The stored SFTP private key is corrupt.', false);
+  }
+  const type = priv.text();
+  const b64u = (b: Buffer): string => b.toString('base64url');
+  if (type === 'ssh-ed25519') {
+    const pub = priv.string();
+    const seed = priv.string().subarray(0, 32);
+    if (pub.length !== 32 || seed.length !== 32) {
+      throw new StorageError('sftp', null, 'BadPrivateKey',
+        'The stored SFTP ed25519 key is corrupt.', false);
+    }
+    return createPrivateKey({
+      key: { kty: 'OKP', crv: 'Ed25519', x: b64u(pub), d: b64u(seed) },
+      format: 'jwk',
+    });
+  }
+  if (type === 'ssh-rsa') {
+    const n = mpintBytes(priv.string());
+    const e = mpintBytes(priv.string());
+    const d = mpintBytes(priv.string());
+    const qi = mpintBytes(priv.string());
+    const p = mpintBytes(priv.string());
+    const q = mpintBytes(priv.string());
+    const bi = (b: Buffer): bigint => BigInt(`0x${b.length ? b.toString('hex') : '0'}`);
+    const buf = (v: bigint): Buffer => {
+      const hex = v.toString(16);
+      return Buffer.from(hex.length % 2 ? `0${hex}` : hex, 'hex');
+    };
+    return createPrivateKey({
+      key: {
+        kty: 'RSA', n: b64u(n), e: b64u(e), d: b64u(d), p: b64u(p), q: b64u(q),
+        dp: b64u(buf(bi(d) % (bi(p) - 1n))), dq: b64u(buf(bi(d) % (bi(q) - 1n))),
+        qi: b64u(qi),
+      },
+      format: 'jwk',
+    });
+  }
+  if (type === 'ecdsa-sha2-nistp256') {
+    priv.text(); // curve name
+    const point = priv.string();
+    const d = mpintBytes(priv.string());
+    if (point.length !== 65 || point[0] !== 4 || d.length > 32) {
+      throw new StorageError('sftp', null, 'BadPrivateKey',
+        'The stored SFTP ECDSA key is corrupt.', false);
+    }
+    return createPrivateKey({
+      key: {
+        kty: 'EC', crv: 'P-256',
+        x: b64u(point.subarray(1, 33)), y: b64u(point.subarray(33, 65)),
+        d: b64u(Buffer.concat([Buffer.alloc(32 - d.length), d])),
+      },
+      format: 'jwk',
+    });
+  }
+  throw new StorageError('sftp', null, 'BadPrivateKey',
+    'The stored SFTP private key type is not supported '
+    + '(ed25519, RSA or ECDSA P-256).', false);
+}
+
 /* ---------------- Byte stream over the socket ---------------- */
 
 class ByteStream {
@@ -310,7 +406,7 @@ class ByteStream {
 
 /* ---------------- SSH connection ---------------- */
 
-const CLIENT_BANNER = 'SSH-2.0-sham-storage';
+const CLIENT_BANNER = 'SSH-2.0-storage-client'; // generic: no internal name leaves the server
 const KEX_ALGORITHMS = ['curve25519-sha256', 'curve25519-sha256@libssh.org',
   'ecdh-sha2-nistp256'];
 const HOST_KEY_ALGORITHMS = ['ssh-ed25519', 'rsa-sha2-512', 'rsa-sha2-256',
@@ -363,7 +459,7 @@ class SshConnection {
   private recipientChannel = 0;
   private remoteWindow = 0;
   private remoteMaxPacket = 32768;
-  private windowWaiters: (() => void)[] = [];
+  private windowWaiters: { resolve: () => void; reject: (e: Error) => void }[] = [];
   private consumedSinceAdjust = 0;
 
   constructor(socket: SshSocket, cfg: SftpConnectorConfig, credential: SftpCredential) {
@@ -403,7 +499,8 @@ class SshConnection {
     if (this.decipherIn && this.macKeyIn) {
       const first = this.decipherIn.update(await this.stream.readExact(16));
       const packetLength = first.readUInt32BE(0);
-      if (packetLength < 5 || packetLength > 1024 * 1024) {
+      if (packetLength < 12 || packetLength > 1024 * 1024
+        || (packetLength + 4) % 16 !== 0) {
         throw this.protocolError('The SFTP server sent an invalid packet.', false);
       }
       const rest = this.decipherIn.update(
@@ -474,7 +571,10 @@ class SshConnection {
         'The SFTP server offers no supported SSH algorithm '
         + '(curve25519/ecdh-p256, aes-ctr, hmac-sha2 required).', false);
     }
-    const guessWasRight = serverLists[0]![0] === kex;
+    // RFC 4253: the guess was right only when both the first kex and the
+    // first host-key algorithm are the negotiated ones.
+    const guessWasRight = serverLists[0]![0] === kex
+      && serverLists[1]![0] === hostKeyAlg;
     if (guessFollows && !guessWasRight) await this.readPacket();
 
     let clientPublic: Buffer;
@@ -577,7 +677,7 @@ class SshConnection {
             this.remoteWindow += r.uint32();
             const waiters = this.windowWaiters;
             this.windowWaiters = [];
-            for (const w of waiters) w();
+            for (const w of waiters) w.resolve();
           } else if (type === 98) {
             const r = new SshReader(payload.subarray(1));
             r.uint32();
@@ -602,6 +702,9 @@ class SshConnection {
         const channelWaiters = this.channelWaiters;
         this.channelWaiters = [];
         for (const w of channelWaiters) w.reject(this.pumpFailure);
+        const windowWaiters = this.windowWaiters;
+        this.windowWaiters = [];
+        for (const w of windowWaiters) w.reject(this.pumpFailure);
       }
     })();
   }
@@ -628,6 +731,20 @@ class SshConnection {
     });
   }
 
+  private consumed(n: number): void {
+    // Replenish the receive window on every consumption path: counting
+    // only waiter-served reads stalls any download past the initial
+    // window when the data was already buffered.
+    this.consumedSinceAdjust += n;
+    if (this.consumedSinceAdjust >= 8 * 1024 * 1024) {
+      this.consumedSinceAdjust = 0;
+      void this.sendPacket(Buffer.concat([
+        Buffer.from([93]), sshUint32(this.recipientChannel),
+        sshUint32(8 * 1024 * 1024),
+      ])).catch(() => undefined);
+    }
+  }
+
   private pumpChannel(): void {
     while (this.channelWaiters.length > 0
       && this.channelBuffer.length >= this.channelWaiters[0]!.n) {
@@ -635,14 +752,7 @@ class SshConnection {
       const out = this.channelBuffer.subarray(0, waiter.n);
       this.channelBuffer = this.channelBuffer.subarray(waiter.n);
       waiter.resolve(Buffer.from(out));
-      this.consumedSinceAdjust += waiter.n;
-      if (this.consumedSinceAdjust >= 8 * 1024 * 1024) {
-        this.consumedSinceAdjust = 0;
-        void this.sendPacket(Buffer.concat([
-          Buffer.from([93]), sshUint32(this.recipientChannel),
-          sshUint32(8 * 1024 * 1024),
-        ])).catch(() => undefined);
-      }
+      this.consumed(waiter.n);
     }
   }
 
@@ -650,6 +760,7 @@ class SshConnection {
     if (this.channelBuffer.length >= n) {
       const out = this.channelBuffer.subarray(0, n);
       this.channelBuffer = this.channelBuffer.subarray(n);
+      this.consumed(n);
       return Promise.resolve(Buffer.from(out));
     }
     if (this.pumpFailure) return Promise.reject(this.pumpFailure);
@@ -662,7 +773,10 @@ class SshConnection {
     let offset = 0;
     while (offset < data.length) {
       if (this.remoteWindow <= 0) {
-        await new Promise<void>((resolve) => { this.windowWaiters.push(resolve); });
+        if (this.pumpFailure) throw this.pumpFailure;
+        await new Promise<void>((resolve, reject) => {
+          this.windowWaiters.push({ resolve, reject });
+        });
       }
       const chunk = Math.min(data.length - offset, this.remoteMaxPacket,
         this.remoteWindow, 32768);
@@ -705,8 +819,10 @@ class SshConnection {
   private async authenticatePublicKey(pem: string, passphrase?: string): Promise<void> {
     let privateKey: KeyObject;
     try {
-      privateKey = createPrivateKey({ key: pem, passphrase });
-    } catch {
+      privateKey = parseOpenSshPrivateKey(pem)
+        ?? createPrivateKey({ key: pem, passphrase });
+    } catch (e) {
+      if (e instanceof StorageError) throw e;
       throw new StorageError('sftp', null, 'BadPrivateKey',
         'The stored SFTP private key cannot be read (check the passphrase).', false);
     }
@@ -851,6 +967,10 @@ class SftpSession {
     await this.ssh.writeChannel(Buffer.concat([sshUint32(payload.length), payload]));
     const head = await this.ssh.readChannel(4);
     const length = head.readUInt32BE(0);
+    if (length < 5 || length > 64 * 1024 * 1024) {
+      throw new StorageError('sftp', null, 'Protocol',
+        'The SFTP server sent an invalid packet.', false);
+    }
     const body = await this.ssh.readChannel(length);
     if (body[0] !== 2) {
       throw new StorageError('sftp', null, 'Protocol',

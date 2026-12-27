@@ -1,7 +1,8 @@
 /**
  * Native FTP / FTPS client (package 59) over node:net + node:tls. Explicit
- * FTPS (AUTH TLS) is the default, implicit FTPS and plain FTP are explicit
- * Settings choices; the password comes only from the sealed vault secret
+ * FTPS (AUTH TLS) is the default and implicit FTPS the other Settings
+ * choice; plain FTP is refused, so the password never crosses the wire
+ * unencrypted. The password comes only from the sealed vault secret
  * and never reaches an error, a log or a response. The control host is
  * resolved once, every address validated public, and the socket pinned to
  * a validated address; a PASV data address is likewise refused when it is
@@ -208,10 +209,8 @@ class FtpSession {
         this.attach(this.socket);
       }
     }
-    if (this.cfg.tlsMode !== 'none') {
-      this.expect(await this.command('PBSZ 0'), [200], 'PBSZ');
-      this.expect(await this.command('PROT P'), [200], 'PROT P');
-    }
+    this.expect(await this.command('PBSZ 0'), [200], 'PBSZ');
+    this.expect(await this.command('PROT P'), [200], 'PROT P');
     const user = await this.command(`USER ${this.cfg.username}`);
     if (user.code === 331) {
       this.expect(await this.command(`PASS ${this.credential.password}`), [230], 'login');
@@ -226,7 +225,7 @@ class FtpSession {
   }
 
   private async openData(): Promise<FtpSocket> {
-    const secure = this.cfg.tlsMode !== 'none';
+    const secure = true; // FTPS only: plain FTP is refused in Settings parsing.
     const epsv = await this.command('EPSV');
     if (epsv.code === 229) {
       const m = /\((.)\1\1([0-9]{1,5})\1\)/.exec(epsv.text);

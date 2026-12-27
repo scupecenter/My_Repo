@@ -18,7 +18,10 @@ const listBody = z.object({ prefix: z.string().trim().max(512).default(''), reas
 const putBody = z.object({
   object_key: objectKey,
   content_base64: z.string().min(1).max(16 * 1024 * 1024),
-  content_type: z.string().trim().min(1).max(200).default('application/octet-stream'),
+  content_type: z.string().trim().max(200)
+    .regex(/^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+(\s*;\s*[A-Za-z0-9!#$&^_.+-]+=[A-Za-z0-9!#$&^_.+\-"]+)*$/,
+      'A media type.')
+    .default('application/octet-stream'),
   metadata: z.record(z.string().regex(/^[a-z0-9-]{1,64}$/), z.string().max(1024)).default({}),
   reason,
 }).strict();

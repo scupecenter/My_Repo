@@ -8,8 +8,8 @@ import { AzureBlobClient, parseAzureListPage, signAzureRequest } from '../src/in
 import { FtpClient, parseFtpList, parseMlsd, type FtpSocket } from '../src/integrations/storage/ftp-client';
 import { GcsClient, gcsJwtAssertion, parseGcsListPage } from '../src/integrations/storage/gcs-client';
 import {
-  SshReader, fingerprintMatches, sshFingerprint, sshMpint, sshString,
-  verifyHostSignature,
+  SshReader, fingerprintMatches, parseOpenSshPrivateKey, sshFingerprint,
+  sshMpint, sshString, sshUint32, verifyHostSignature,
 } from '../src/integrations/storage/sftp-client';
 import { WebDavClient, parsePropfind } from '../src/integrations/storage/webdav-client';
 import {
@@ -106,6 +106,16 @@ describe('config + sealed secret parsing', () => {
     expect('config' in ftp && ftp.config.driver === 'ftp' && ftp.config.tlsMode).toBe('explicit');
     expect('error' in parseStorageConfig({
       template_key: 'ftp_storage', host: 'localhost', username: 'storage',
+    })).toBe(true);
+    // Plain FTP would send the sealed password unencrypted: refused.
+    expect('error' in parseStorageConfig({
+      template_key: 'ftp_storage', host: 'ftp.example.com', username: 'storage',
+      ftp_tls: 'none',
+    })).toBe(true);
+    // Endpoint paths would silently change the signed resource: refused.
+    expect('error' in parseStorageConfig({
+      template_key: 'azure_blob_storage', account_name: 'acct1', container: 'docs',
+      base_url: 'https://acct1.blob.core.windows.net/extra',
     })).toBe(true);
     // SFTP without a pinned host-key fingerprint never parses.
     expect('error' in parseStorageConfig({
@@ -335,6 +345,10 @@ describe('Google Cloud Storage over mock HTTP', () => {
     await client.remove('docs/c.txt');
     expect(store.has('docs/c.txt')).toBe(false);
     expect(tokenCalls).toBe(1); // cached until near expiry
+  });
+
+  it('a malformed GCS listing throws instead of reading as empty', () => {
+    expect(() => parseGcsListPage(Buffer.from('<html>error</html>'))).toThrow();
   });
 
   it('parseGcsListPage reads pageToken pagination', () => {
@@ -612,6 +626,36 @@ describe('SFTP SSH primitives', () => {
     expect(fingerprintMatches(blob, fingerprint)).toBe(true);
     const other = Buffer.concat([sshString('ssh-ed25519'), sshString(Buffer.alloc(32, 8))]);
     expect(fingerprintMatches(other, fingerprint)).toBe(false);
+  });
+
+  it('parses an unencrypted OpenSSH ed25519 private key and signs with it', () => {
+    const pair = generateKeyPairSync('ed25519');
+    const jwk = pair.privateKey.export({ format: 'jwk' });
+    const pub = Buffer.from(jwk.x ?? '', 'base64url');
+    const seed = Buffer.from(jwk.d ?? '', 'base64url');
+    const check = 0x01020304;
+    const privSection = Buffer.concat([
+      sshUint32(check), sshUint32(check), sshString('ssh-ed25519'),
+      sshString(pub), sshString(Buffer.concat([seed, pub])),
+      sshString('test@example'), Buffer.from([1, 2, 3, 4, 5, 6, 7]),
+    ]);
+    const blob = Buffer.concat([
+      Buffer.from('openssh-key-v1\0', 'latin1'),
+      sshString('none'), sshString('none'), sshString(''), sshUint32(1),
+      sshString(Buffer.concat([sshString('ssh-ed25519'), sshString(pub)])),
+      sshString(privSection),
+    ]);
+    const pem = '-----BEGIN OPENSSH PRIVATE KEY-----\n'
+      + blob.toString('base64').replace(/(.{70})/g, '$1\n')
+      + '\n-----END OPENSSH PRIVATE KEY-----\n';
+    const parsed = parseOpenSshPrivateKey(pem);
+    expect(parsed?.asymmetricKeyType).toBe('ed25519');
+    const data = Buffer.alloc(32, 7);
+    const sig = cryptoSign(null, data, parsed!);
+    const sigBlob = Buffer.concat([sshString('ssh-ed25519'), sshString(sig)]);
+    const hostBlob = Buffer.concat([sshString('ssh-ed25519'), sshString(pub)]);
+    expect(verifyHostSignature(hostBlob, data, sigBlob)).toBe(true);
+    expect(parseOpenSshPrivateKey('-----BEGIN PRIVATE KEY-----\nx')).toBeNull();
   });
 
   it('verifies an ed25519 host-key signature and refuses a forged one', () => {

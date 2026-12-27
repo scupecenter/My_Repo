@@ -88,7 +88,8 @@ export class LocalStorage implements ObjectStorage {
  * connector (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or
  * SFTP; Settings data + sealed secret + fresh smoke gate) through its
  * native client; otherwise on local disk. Resolution is per operation
- * (cached 30 s), so enabling, disabling or re-testing the connection in
+ * (a live resolution cached 5 s), so enabling, disabling or re-testing
+ * the connection in
  * Settings takes effect without a restart and without any environment
  * variable. A connection that claims the document store but fails its gate
  * refuses the operation instead of silently falling back.
@@ -104,9 +105,14 @@ export class ConnectorStorage implements ObjectStorage {
   }
   private async resolve(): Promise<ResolvedStorage | null> {
     if (!this.connector) return null;
-    if (this.cached && Date.now() - this.cached.at < 30_000) return this.cached.resolved;
+    if (this.cached?.resolved && Date.now() - this.cached.at < 5_000) {
+      return this.cached.resolved;
+    }
     const resolved = await this.connector.resolveDocumentStore();
-    this.cached = { at: Date.now(), resolved };
+    // A null resolution is never cached: enabling the connection in
+    // Settings must take effect on the very next document operation, or
+    // objects written locally in the gap would be orphaned from reads.
+    this.cached = resolved ? { at: Date.now(), resolved } : null;
     return resolved;
   }
   async put(key: string, body: Buffer): Promise<void> {

@@ -58,7 +58,8 @@ BEGIN
       AND c.config ->> 'template_key' IN (
         's3_storage', 'azure_blob_storage', 'gcs_storage',
         'webdav_storage', 'ftp_storage', 'sftp_storage')
-      AND coalesce((c.config ->> 'document_store')::boolean, true)
+      AND CASE WHEN c.config ->> 'document_store' IN ('true', 'false')
+               THEN (c.config ->> 'document_store')::boolean ELSE true END
     ORDER BY c.updated_at DESC LIMIT 1),
     jsonb_build_object('found', false));
 END $$;

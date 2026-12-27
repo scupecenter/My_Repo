@@ -193,7 +193,7 @@ const configSchema = z.object({
   username: z.string().trim().min(1).max(256).optional(),
   base_path: z.string().trim().max(512).optional(),
   host_key_fingerprint: z.string().trim().max(200).optional(),
-  ftp_tls: z.enum(['explicit', 'implicit', 'none']).optional(),
+  ftp_tls: z.enum(['explicit', 'implicit']).optional(), // plain FTP refused: password must never cross unencrypted
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -332,21 +332,6 @@ export class IntegrationFrameworkService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
-    // Smoke Test Gate (99979): a templated connector may be enabled only after
-    // the gate passed on this exact configuration; changing the config after
-    // a pass re-arms the gate, so a broken edit never goes live silently.
-    if (b.enabled && typeof b.config.template_key === 'string') {
-      const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`).catch(() => ({} as Json));
-      const hash = configFingerprint(b.config as Json);
-      const health = existing.found === true
-        ? await this.door(Prisma.sql`SELECT intfw_health_json(${b.key}::text) AS j`).catch(() => ({} as Json)) : {};
-      const conn = (health.connection as Json | undefined) ?? {};
-      if (conn.smoke_status !== 'passed'
-        || (typeof conn.smoke_config_hash === 'string' && conn.smoke_config_hash !== hash)) {
-        throw problems.validation([{ path: '/enabled', code: 'invalid',
-          message: 'Run the smoke test and pass the gate on this exact configuration before enabling this connector.' }]);
-      }
-    }
     const config = applyTemplateDefaults(b.config as Json) as typeof b.config;
     // Storage connections (packages 27/50/59): the smoke gate is always
     // enforced, and a secret edit in the same save can never ride on an old
@@ -356,6 +341,23 @@ export class IntegrationFrameworkService {
       if (b.enabled && (b.secret || b.clear_secret)) {
         throw problems.validation([{ path: '/secret', code: 'smoke_gate',
           message: 'The secret changed: save disabled, run Test Connection on the new secret, then enable.' }]);
+      }
+    }
+    // Smoke Test Gate (99979): a templated connector may be enabled only
+    // after the gate passed on this exact configuration. The fingerprint
+    // is taken over the final stored shape (template defaults applied),
+    // the same shape the smoke record proved; hashing the raw request
+    // body would never match a stored configuration carrying defaults.
+    if (b.enabled && typeof (config as Json).template_key === 'string') {
+      const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`).catch(() => ({} as Json));
+      const hash = configFingerprint(config as Json);
+      const health = existing.found === true
+        ? await this.door(Prisma.sql`SELECT intfw_health_json(${b.key}::text) AS j`).catch(() => ({} as Json)) : {};
+      const conn = (health.connection as Json | undefined) ?? {};
+      if (conn.smoke_status !== 'passed'
+        || (typeof conn.smoke_config_hash === 'string' && conn.smoke_config_hash !== hash)) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Run the smoke test and pass the gate on this exact configuration before enabling this connector.' }]);
       }
     }
     const embedded = (config as Json).hosting_mode === 'embedded';
@@ -976,7 +978,11 @@ export class IntegrationFrameworkService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const smoke = await this.smokeTest(key, { reason: b.reason });
-    if (smoke.passed !== true) {
+    // Record the smoke gate (status + configuration fingerprint) the use
+    // doors re-prove: enabling without a recorded pass would leave the
+    // connection enabled but unusable until a separate smoke run.
+    const recorded = await this.smoke(key, { reason: b.reason });
+    if (smoke.passed !== true || recorded.ok !== true) {
       const checks = (smoke.smoke as Json).checks as { status: string; detail: string }[];
       throw problems.validation([{
         path: '/enabled', code: 'smoke_gate',

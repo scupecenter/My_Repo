@@ -145,7 +145,12 @@ BEGIN
   SELECT * INTO v_conn FROM public.intfw_connections WHERE key = p_key FOR UPDATE;
   IF v_conn.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v_object_key IS NULL OR char_length(v_object_key) NOT BETWEEN 1 AND 1024
-     OR v_verdict NOT IN ('create', 'update', 'unchanged', 'conflict', 'skip', 'deleted') THEN
+     OR v_verdict NOT IN ('create', 'update', 'unchanged', 'conflict', 'skip', 'deleted')
+     OR (p_json ->> 'size_bytes' IS NOT NULL
+         AND p_json ->> 'size_bytes' !~ '^[0-9]{1,18}$')
+     OR (p_json ->> 'last_modified' IS NOT NULL
+         AND p_json ->> 'last_modified' !~
+           '^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})?)?$') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   INSERT INTO public.storage_connector_objects AS o
@@ -188,6 +193,12 @@ CREATE OR REPLACE FUNCTION public.storage_connector_event(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_conn public.intfw_connections%ROWTYPE; v_subj jsonb;
 BEGIN
+  -- Delivery-log writes are admin operations, like the mirror doors:
+  -- a non-admin actor can neither forge nor suppress an operation record.
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+       OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO v_conn FROM public.intfw_connections WHERE key = p_key;
   IF v_conn.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
@@ -227,7 +238,8 @@ BEGIN
     FROM public.intfw_connections c
     WHERE c.enabled AND coalesce(c.smoke_status, 'never') = 'passed'
       AND c.config ->> 'template_key' = 's3_storage'
-      AND coalesce((c.config ->> 'document_store')::boolean, true)
+      AND CASE WHEN c.config ->> 'document_store' IN ('true', 'false')
+               THEN (c.config ->> 'document_store')::boolean ELSE true END
     ORDER BY c.updated_at DESC LIMIT 1),
     jsonb_build_object('found', false));
 END $$;

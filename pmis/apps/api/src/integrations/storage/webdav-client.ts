@@ -43,7 +43,12 @@ export function parsePropfind(xml: string, baseUrl: string): DavEntry[] {
       continue;
     }
     if (url.origin !== base.origin) continue;
-    const path = decodeURIComponent(url.pathname).replace(/\/+$/, '');
+    let path: string;
+    try {
+      path = decodeURIComponent(url.pathname).replace(/\/+$/, '');
+    } catch {
+      continue; // malformed percent-encoding: drop the entry, never follow it
+    }
     if (path !== basePath && !path.startsWith(`${basePath}/`)) continue;
     const relative = path === basePath ? '' : path.slice(basePath.length + 1);
     if (relative.split('/').some((seg) => seg === '.' || seg === '..')) continue;
@@ -135,8 +140,12 @@ export class WebDavClient implements StorageClient {
       headers: { depth, 'content-type': 'application/xml; charset=utf-8' },
       body: PROPFIND_BODY,
     });
-    // Entries are relative to the collection root; rebase the requested one.
+    // Entries are relative to the collection root; rebase the requested
+    // one and drop anything the server returned outside it, so a hostile
+    // listing cannot inject keys outside the requested prefix.
     return parsePropfind(res.body.toString('utf8'), this.cfg.baseUrl)
+      .filter((e) => !relativeKey || e.relative === relativeKey
+        || e.relative.startsWith(`${relativeKey}/`))
       .map((e) => ({
         ...e,
         relative: relativeKey && e.relative.startsWith(`${relativeKey}/`)
@@ -195,7 +204,9 @@ export class WebDavClient implements StorageClient {
       current = current ? `${current}/${segment}` : segment;
       // 405/301-free "already exists" answers are fine; redirects still refuse.
       await this.send({
-        method: 'MKCOL', relativeKey: current, okStatuses: [405],
+        // 405/301 are the common "already a collection" answers; the
+        // redirect itself is never followed.
+        method: 'MKCOL', relativeKey: current, okStatuses: [405, 301],
       }).catch((e: unknown) => {
         if (e instanceof StorageError && e.status === 409) return;
         throw e;

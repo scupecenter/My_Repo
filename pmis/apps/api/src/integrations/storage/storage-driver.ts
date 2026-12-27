@@ -186,7 +186,10 @@ export function encodePath(value: string, keepSlash = true): string {
 export function cleanMetadata(metadata: Record<string, string>): [string, string][] {
   const out: [string, string][] = [];
   for (const [k, v] of Object.entries(metadata)) {
-    if (/^[a-z0-9-]{1,64}$/.test(k)) out.push([k, v.slice(0, 1024)]);
+    // Values ride in headers: control characters (CRLF above all) never pass.
+    if (/^[a-z0-9-]{1,64}$/.test(k)) {
+      out.push([k, v.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 1024)]);
+    }
   }
   return out;
 }

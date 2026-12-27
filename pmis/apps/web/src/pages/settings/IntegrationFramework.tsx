@@ -186,6 +186,7 @@ export function IntegrationFramework() {
     webhook_callback_url: '', secret_expires_at: '', bucket: '', region: '', variant: '', prefix: '', conflict_policy: '',
     storage_driver: '', account_name: '', container: '', project_id: '', host: '', port: '',
     username: '', base_path: '', host_key_fingerprint: '', ftp_tls: 'explicit',
+    inbound_enabled: false, document_store: true, path_style: true,
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
     circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
@@ -218,6 +219,9 @@ export function IntegrationFramework() {
         ...(form.base_path ? { base_path: form.base_path } : {}),
         ...(form.host_key_fingerprint ? { host_key_fingerprint: form.host_key_fingerprint } : {}),
         ...(form.storage_driver === 'ftp' ? { ftp_tls: form.ftp_tls } : {}),
+        ...(form.storage_driver ? { inbound_enabled: form.inbound_enabled,
+          document_store: form.document_store } : {}),
+        ...(form.storage_driver === 's3' ? { path_style: form.path_style } : {}),
         ...(form.region ? { region: form.region } : {}),
         ...(form.variant ? { variant: form.variant } : {}),
         ...(form.prefix ? { prefix: form.prefix } : {}),
@@ -473,15 +477,34 @@ export function IntegrationFramework() {
             <Select className="input w-full" value={form.ftp_tls} onChange={(e) => set('ftp_tls', e.target.value)}>
               <option value="explicit">explicit FTPS (AUTH TLS)</option>
               <option value="implicit">implicit FTPS</option>
-              <option value="none">plain FTP</option>
             </Select>
           </label>
         )}
-        {form.storage_driver && STORAGE_DRIVERS[form.storage_driver] && (
+        {form.storage_driver && STORAGE_DRIVERS[form.storage_driver] && (<>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="intfw-storage-inbound"
+              checked={form.inbound_enabled}
+              onChange={(e) => set('inbound_enabled', e.target.checked)} />
+            {t('intfw.inbound_enabled')}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="intfw-storage-document-store"
+              checked={form.document_store}
+              onChange={(e) => set('document_store', e.target.checked)} />
+            {t('intfw.document_store')}
+          </label>
+          {form.storage_driver === 's3' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="intfw-storage-path-style"
+                checked={form.path_style}
+                onChange={(e) => set('path_style', e.target.checked)} />
+              {t('intfw.path_style')}
+            </label>
+          )}
           <p className="text-sm text-mute" data-testid="intfw-storage-secret-hint">
             {t('intfw.storage_secret_hint')}: <code>{STORAGE_DRIVERS[form.storage_driver]!.secretHint}</code>
           </p>
-        )}
+        </>)}
         {field(t('intfw.webhook_callback'), 'webhook_callback_url')}
         {field(t('intfw.secret_expires'), 'secret_expires_at')}
         <label className="block text-sm">

@@ -86,8 +86,14 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
    * container through the storage client; otherwise on local disk.
    */
   private async storage(): Promise<{ driver: StorageDriver | 'local'; supported: boolean }> {
-    const resolved = await this.storageConnector?.resolveDocumentStore().catch(() => null);
-    return { driver: resolved ? resolved.driver : 'local', supported: true };
+    try {
+      const resolved = await this.storageConnector?.resolveDocumentStore();
+      return { driver: resolved ? resolved.driver : 'local', supported: true };
+    } catch {
+      // A storage connection claims the store but its gate is stale: say so
+      // instead of reporting a healthy local disk.
+      return { driver: 'local', supported: false };
+    }
   }
 
   /** If-Match with a real version: `*` is not accepted on these doors (a decision is about the request as it was read). */
@@ -307,7 +313,15 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       const keys = Array.isArray(claim.keys) ? (claim.keys as string[]) : [];
       const qdir = typeof claim.quarantine_dir === 'string' ? claim.quarantine_dir : '';
       if (keys.length === 0 || !qdir) return;
-      const resolved = await this.storageConnector?.resolveDocumentStore().catch(() => null);
+      const connectorQuarantine = qdir.includes('://');
+      const resolved = connectorQuarantine
+        ? await this.storageConnector?.resolveDocumentStore()
+        : null;
+      if (connectorQuarantine && !resolved) {
+        // The files live in the storage connector: never fall back to a
+        // local move that would record them missing while they stay put.
+        throw new Error('data reset: the storage connection cannot serve the quarantine now');
+      }
       let results: { storage_key: string; outcome: string; detail: string | null }[];
       if (resolved) {
         // Storage-connector quarantine through the driver client: copy

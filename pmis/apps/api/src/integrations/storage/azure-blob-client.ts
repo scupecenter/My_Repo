@@ -171,7 +171,9 @@ export class AzureBlobClient implements StorageClient {
   }
 
   async listAll(prefix = ''): Promise<StorageObjectSummary[]> {
-    const fullPrefix = prefixedKey(this.cfg.prefix, prefix).replace(/\/$/, '');
+    const fullPrefix = this.cfg.prefix
+      ? (prefix ? `${this.cfg.prefix}/${prefix}` : `${this.cfg.prefix}/`)
+      : prefix;
     const out: StorageObjectSummary[] = [];
     const seenMarkers = new Set<string>();
     let marker: string | null = null;
@@ -182,7 +184,12 @@ export class AzureBlobClient implements StorageClient {
       if (fullPrefix) query.push(['prefix', fullPrefix]);
       if (marker) query.push(['marker', marker]);
       const res = await this.send({ method: 'GET', query });
-      const page = parseAzureListPage(res.body.toString('utf8'));
+      const text = res.body.toString('utf8');
+      if (!text.includes('<EnumerationResults')) {
+        throw new StorageError('azure', res.status, 'MalformedList',
+          'Azure sent a malformed listing.', true);
+      }
+      const page = parseAzureListPage(text);
       for (const o of page.objects) {
         out.push({ ...o, key: unprefixedKey(this.cfg.prefix, o.key) });
       }

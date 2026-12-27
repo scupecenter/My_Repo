@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { connectorTemplate, evaluateSmokeGate } from '../src/integrations/framework/connector-templates';
 import { templateById } from '../src/integrations/framework/activation';
-import { S3Client, S3Error, parseListPage, signS3Request } from '../src/integrations/storage/s3-client';
+import { S3Client, S3Error, parseListPage, signS3Request, uriEncode } from '../src/integrations/storage/s3-client';
 import {
   applyFieldMap, configFingerprint, conflictVerdict, parseS3Config, parseS3Secret,
   quarantineKey, storageGateVerdict,
@@ -167,6 +167,30 @@ describe('native client over mock HTTP (points 6-7)', () => {
     const out = await client.put('docs/2026/file', Buffer.from('hello'));
     expect(out.etag).toBe('abc');
     expect(headers['x-amz-checksum-sha256']).toBeTruthy();
+  });
+
+  it('copy answering 200 with an embedded Error is a failed copy', async () => {
+    const client = new S3Client(cfg, credential, async () => ({
+      status: 200,
+      body: Buffer.from('<Error><Code>NoSuchKey</Code></Error>'),
+      headers: {},
+    }), async () => undefined);
+    await expect(client.copy('a', 'b')).rejects.toBeInstanceOf(S3Error);
+  });
+
+  it('a malformed listing never reads as an empty bucket', async () => {
+    const client = new S3Client(cfg, credential, async () => ({
+      status: 200, body: Buffer.from('<html>proxy error</html>'), headers: {},
+    }), async () => undefined);
+    await expect(client.listAll('')).rejects.toBeInstanceOf(S3Error);
+  });
+
+  it('uriEncode signs UTF-8 bytes and endpoint paths are refused', () => {
+    expect(uriEncode('مستند', false)).toBe(
+      Buffer.from('مستند', 'utf8').toString('hex').replace(/../g, (h) => `%${h.toUpperCase()}`));
+    expect('error' in parseS3Config({
+      base_url: 'https://minio.example.com/some/path', bucket: 'docs-bucket',
+    })).toBe(true);
   });
 
   it('parseListPage decodes entities and etags', () => {

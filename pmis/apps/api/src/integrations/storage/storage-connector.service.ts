@@ -147,9 +147,11 @@ export class StorageConnectorService {
     key: string, op: string, status: 'ok' | 'failed',
     detail: Json, dedupe: string, reason: string,
   ): Promise<void> {
+    // The delivery log is part of the operation (point 7): a failure to
+    // record is surfaced, never swallowed, so no operation runs unlogged.
     await this.door(Prisma.sql`SELECT storage_connector_event(${key}::text,
       ${`storage_${op}`}::text, ${status}::text, ${JSON.stringify(detail)}::jsonb,
-      ${dedupe}::text, ${reason}::text) AS j`).catch(() => undefined);
+      ${dedupe}::text, ${reason}::text) AS j`);
   }
 
   /** Run one operation with delivery logging and dead-letter on failure. */
@@ -168,7 +170,8 @@ export class StorageConnectorService {
       const detail = e instanceof StorageError
         ? { key: resolved.key, driver: resolved.driver, object_key: objectKey, code: e.code, status: e.status }
         : { key: resolved.key, driver: resolved.driver, object_key: objectKey, code: 'error' };
-      await this.record(resolved.key, op, 'failed', detail, `${dedupe}:dead`, reason);
+      await this.record(resolved.key, op, 'failed', detail, `${dedupe}:dead`, reason)
+        .catch(() => undefined); // the original failure is the one reported
       if (e instanceof StorageError) {
         throw new ProblemException(e.status === 403 || e.status === 401 ? 422 : 502,
           e.status === 403 || e.status === 401 ? 'validation_failed' : 'internal_error',
@@ -254,12 +257,27 @@ export class StorageConnectorService {
       if (items.length === 0 || !next || next === after) break;
       after = next;
     }
+    const nativeSources = new Set(
+      ['object_key', 'etag', 'size_bytes', 'last_modified', 'storage_class',
+        'content_type']);
+    const needsHead = fieldMap.some((e) => !nativeSources.has(e.source));
     for (const o of objects) {
       seen.add(o.key);
       const record: Record<string, unknown> = {
         object_key: o.key, etag: o.etag, size_bytes: o.size,
         last_modified: o.lastModified, storage_class: o.storageClass,
       };
+      let contentType: string | null = null;
+      if (needsHead) {
+        // Custom metadata (x-amz-meta-* and equivalents) lives on HEAD:
+        // fetch it so field mapping covers custom fields, not only native.
+        const head = await r.client.head(o.key).catch(() => null);
+        if (head) {
+          contentType = head.contentType;
+          record.content_type = head.contentType;
+          for (const [k, v] of Object.entries(head.metadata)) record[k] = v;
+        }
+      }
       const mapped = fieldMap.length > 0 ? applyFieldMap(fieldMap, record) : { values: record, unmapped: [] };
       if ('error' in mapped) { counts.rejected += 1; continue; }
       const verdict = conflictVerdict(
@@ -269,7 +287,7 @@ export class StorageConnectorService {
       await this.door(Prisma.sql`SELECT storage_connector_object_upsert(${key}::text,
         ${JSON.stringify({
           object_key: o.key, verdict, etag: o.etag, size_bytes: o.size,
-          content_type: null, last_modified: o.lastModified,
+          content_type: contentType, last_modified: o.lastModified,
           mapped: mapped.values, metadata: record,
         })}::jsonb, ${reason}::text) AS j`);
     }
@@ -325,8 +343,10 @@ export class StorageConnectorService {
       }
     }
     if (lines.length > 0) {
-      await resolved.client.put(`.pre-reset-${stamp}.manifest`,
-        Buffer.from(`${lines.join('\n')}\n`, 'utf8'), 'text/plain').catch(() => undefined);
+      await this.run(resolved, 'quarantine_manifest', `.pre-reset-${stamp}.manifest`,
+        reason, (c) => c.put(`.pre-reset-${stamp}.manifest`,
+          Buffer.from(`${lines.join('\n')}\n`, 'utf8'), 'text/plain'), stamp)
+        .catch(() => undefined);
     }
     return { stamp, results };
   }
