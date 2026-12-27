@@ -65,11 +65,11 @@ function resource(settings: OtelSettings): Buffer {
   return lenField(1, Buffer.concat(attributes({
     'service.name': settings.service_name,
     'deployment.environment.name': settings.environment,
-    'telemetry.sdk.name': 'sham-otel',
+    'telemetry.sdk.name': 'app-otel',
     'telemetry.sdk.language': 'nodejs',
   })));
 }
-const scope = (): Buffer => lenField(1, Buffer.concat([strField(1, 'sham.observability'), strField(2, '1.0.0')]));
+const scope = (): Buffer => lenField(1, Buffer.concat([strField(1, 'app.observability'), strField(2, '1.0.0')]));
 const nanoOf = (ms: number): bigint => BigInt(Math.round(ms)) * 1_000_000n;
 
 const SPAN_KIND: Record<SpanRecord['kind'], number> = { internal: 1, server: 2, client: 3, producer: 4, consumer: 5 };
@@ -85,10 +85,10 @@ function encodeSpan(s: SpanRecord, settings: OtelSettings): Buffer {
   parts.push(fixed64Field(9, nanoOf(s.start_unix_ms) + BigInt(Math.round(s.duration_ms * 1_000_000))));
   parts.push(...attributesAt(10, applyFieldMap({
     ...s.attributes,
-    ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
-    ...(s.job_run_id ? { 'sham.job_run_id': s.job_run_id } : {}),
-    ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
-    ...(s.dlq_item_id ? { 'sham.dlq_item_id': s.dlq_item_id } : {}),
+    ...(s.request_id ? { 'app.request_id': s.request_id } : {}),
+    ...(s.job_run_id ? { 'app.job_run_id': s.job_run_id } : {}),
+    ...(s.connector_key ? { 'app.connector_key': s.connector_key } : {}),
+    ...(s.dlq_item_id ? { 'app.dlq_item_id': s.dlq_item_id } : {}),
   }, settings.field_map ?? {})));
   parts.push(lenField(15, varField(3, s.status === 'error' ? 2 : s.status === 'ok' ? 1 : 0)));
   return Buffer.concat(parts);
@@ -106,7 +106,7 @@ export function encodeOtlpGrpcTraces(spans: SpanRecord[], settings: OtelSettings
 
 function numberPoint(name: string, value: number, nano: bigint): Buffer {
   return Buffer.concat([
-    ...attributesAt(2, { 'sham.operation': name }),
+    ...attributesAt(2, { 'app.operation': name }),
     fixed64Field(3, nano), fixed64Field(4, nano),
     // as_int is sfixed64 field 7
     (() => { const b = Buffer.alloc(9); b[0] = (7 << 3) | 1; b.writeBigInt64LE(BigInt(Math.round(value)), 1); return b; })(),
@@ -132,7 +132,7 @@ export function encodeOtlpGrpcMetrics(snapshot: RedSnapshot[], settings: OtelSet
       const b = Buffer.alloc(8); b.writeDoubleLE(bound); return b;
     }));
     return lenField(1, Buffer.concat([
-      ...attributesAt(2, { 'sham.operation': r.name }),
+      ...attributesAt(2, { 'app.operation': r.name }),
       fixed64Field(3, nano), fixed64Field(4, nano),
       fixed64Field(5, BigInt(r.rate_total)),
       doubleField(6, r.duration_sum_ms),
@@ -141,13 +141,13 @@ export function encodeOtlpGrpcMetrics(snapshot: RedSnapshot[], settings: OtelSet
     ]));
   });
   const histogram = Buffer.concat([
-    strField(1, 'sham.operation.duration'), strField(3, 'ms'),
+    strField(1, 'app.operation.duration'), strField(3, 'ms'),
     lenField(9, Buffer.concat([...histogramPoints, varField(2, 2)])),
   ]);
   const scopeMetrics = Buffer.concat([
     scope(),
-    lenField(2, sumMetric('sham.operation.requests', '{request}', (r) => r.rate_total)),
-    lenField(2, sumMetric('sham.operation.errors', '{error}', (r) => r.errors_total)),
+    lenField(2, sumMetric('app.operation.requests', '{request}', (r) => r.rate_total)),
+    lenField(2, sumMetric('app.operation.errors', '{error}', (r) => r.errors_total)),
     lenField(2, histogram),
   ]);
   const resourceMetrics = Buffer.concat([resource(settings), lenField(2, scopeMetrics)]);
@@ -163,9 +163,9 @@ export function encodeOtlpGrpcLogs(spans: SpanRecord[], settings: OtelSettings):
     lenField(6, anyValue(`${s.name} ${s.status}`)),
     ...attributesAt(7, applyFieldMap({
       ...s.attributes,
-      'sham.span.kind': s.kind,
-      ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
-      ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
+      'app.span.kind': s.kind,
+      ...(s.request_id ? { 'app.request_id': s.request_id } : {}),
+      ...(s.connector_key ? { 'app.connector_key': s.connector_key } : {}),
     }, settings.field_map ?? {})),
     lenField(9, Buffer.from(s.trace_id, 'hex')),
     lenField(10, Buffer.from(s.span_id, 'hex')),

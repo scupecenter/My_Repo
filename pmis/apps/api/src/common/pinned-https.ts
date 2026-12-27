@@ -326,7 +326,7 @@ function pinnedHttps(
         lookup: pinnedLookup(addresses) as unknown as LookupFunction,
         signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
         headers: {
-          "user-agent": "sham-outbound/1.0",
+          "user-agent": "app-outbound/1.0",
           ...opts.headers,
           host: hostHeader,
           ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }),

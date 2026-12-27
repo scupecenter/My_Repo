@@ -30,12 +30,12 @@ describe('OTLP gRPC + logs (package 40)', () => {
   it('grpc encoders produce framed protobuf naming the service and span', () => {
     const traces = encodeOtlpGrpcTraces([span], OTEL_DEFAULTS);
     expect(traces.includes(Buffer.from('GET /sites'))).toBe(true);
-    expect(traces.includes(Buffer.from('sham-api'))).toBe(true);
+    expect(traces.includes(Buffer.from('api'))).toBe(true);
     const framed = grpcFrame(traces);
     expect(framed[0]).toBe(0);
     expect(framed.readUInt32BE(1)).toBe(traces.length);
     const metrics = encodeOtlpGrpcMetrics([{ name: 'GET /sites', rate_total: 3, errors_total: 1, error_ratio: 1 / 3, duration_sum_ms: 30, duration_avg_ms: 10, duration_p95_ms: 12, buckets: [{ le_ms: 10, count: 2 }, { le_ms: null, count: 3 }] }], OTEL_DEFAULTS, 1767225600000);
-    expect(metrics.includes(Buffer.from('sham.operation.requests'))).toBe(true);
+    expect(metrics.includes(Buffer.from('app.operation.requests'))).toBe(true);
     const logs = encodeOtlpGrpcLogs([span], OTEL_DEFAULTS);
     expect(logs.includes(Buffer.from('ERROR'))).toBe(true);
   });

@@ -300,7 +300,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         kind: 'client', connectorKey: key, dlqItemId: d.id,
         red: `connector send ${key}`,
         links: [{ kind: 'connector', id: key }, { kind: 'dlq_item', id: d.id }],
-        attributes: { 'sham.connector_key': key, 'sham.delivery_id': d.id },
+        attributes: { 'app.connector_key': key, 'app.delivery_id': d.id },
       }, async (span) => {
         const out = await send(d);
         if (!out.ok) span.setStatus('error');

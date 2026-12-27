@@ -21,7 +21,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('observability.otel_slo',
-  '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15, "allow_private_endpoint": false, "auth_header_name": "authorization", "max_attempts": 5}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
+  '{"enabled": false, "service_name": "api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15, "allow_private_endpoint": false, "auth_header_name": "authorization", "max_attempts": 5}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
   'OpenTelemetry tracing, RED metrics and SLO burn-rate alerts (999698, item 79). Feature flag OFF by default. Changed only through the settings-engine write door (admin_save_setting). The exporter secret is sealed from the Automation screen behind otel_exporter_secret doors, never in this setting and never returned.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -31,7 +31,7 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('observability.otel_slo', 'observability', 'object',
-   '{"enabled": false, "service_name": "sham-api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15, "allow_private_endpoint": false, "auth_header_name": "authorization", "max_attempts": 5}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
+   '{"enabled": false, "service_name": "api", "environment": "production", "sample_rate_percent": 10, "tail_sample_errors": true, "exporter": {"enabled": false, "endpoint": "", "protocol": "http/json", "timeout_ms": 5000, "batch_size": 512, "flush_interval_seconds": 15, "allow_private_endpoint": false, "auth_header_name": "authorization", "max_attempts": 5}, "retention_days": 14, "max_buffer_spans": 5000, "config_refresh_seconds": 30, "red": {"enabled": true}, "slo": {"enabled": true, "evaluation_interval_minutes": 5, "window_hours": 24, "fast_window_minutes": 60, "slow_window_hours": 6, "availability_target_percent": 99.9, "p95_target_ms": 1000, "job_success_target_percent": 99, "connector_freshness_target_percent": 95, "connector_max_age_hours": 48, "min_samples": 20, "burn_warning_threshold": 1, "burn_breach_threshold": 2, "alert_repeat_hours": 4, "notify_admins": true, "emit_outbox_events": true}, "correlation": {"propagate_traceparent": true, "link_request_id": true}}'::jsonb,
    'admin_save_setting', '/settings/alerts/automation',
    'OpenTelemetry tracing (W3C traceparent request to DB to queue to connector), RED metrics, OTLP/HTTP JSON export and SLO burn-rate alerts for availability, p95 latency, job success and connector freshness (migration 999698, item 79). Feature flag OFF by default until readiness; rollback clears the layer to this default.',
    'otel slo (999698): key seeded by this migration, declared with its complete seed default', now(), ARRAY['global'],
@@ -105,20 +105,25 @@ CREATE TABLE IF NOT EXISTS public.slo_evaluations (
 );
 CREATE INDEX IF NOT EXISTS slo_evaluations_key_at ON public.slo_evaluations (key, at DESC);
 
--- The sealed exporter secret (item 39): one row, vault envelope only
--- (common/secret-vault), entered from the Automation screen, never
--- returned by any read model. Definer doors below are the only access.
-CREATE TABLE IF NOT EXISTS public.otel_exporter_secret (
-  id integer PRIMARY KEY CHECK (id = 1),
-  envelope text NOT NULL CHECK (char_length(envelope) BETWEEN 20 AND 8000),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  updated_by uuid
-);
+-- The sealed exporter secret (item 39) lives in the ONE secret_store
+-- (99985, key 'observability.otel_exporter', vault envelope only) behind
+-- the otel_exporter_secret doors below: no parallel secret table. The
+-- secret_permissions row is seeded guarded, because 99985 sorts after
+-- this migration; the doors are plpgsql, so they resolve secret_store
+-- at call time once every migration has applied.
+DO $$
+BEGIN
+  IF to_regclass('public.secret_permissions') IS NOT NULL THEN
+    INSERT INTO public.secret_permissions (secret_key, module_key)
+    VALUES ('observability.otel_exporter', 'admin.secret_integrations')
+    ON CONFLICT (secret_key) DO NOTHING;
+  END IF;
+END $$;
 
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['otel_spans', 'slo_state', 'slo_evaluations', 'otel_exporter_secret'] LOOP
+  FOREACH t IN ARRAY ARRAY['otel_spans', 'slo_state', 'slo_evaluations'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -160,7 +165,8 @@ BEGIN
   RETURN jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'service_name', CASE WHEN coalesce(v ->> 'service_name', '') ~ '^[a-z][a-z0-9_.-]{1,63}$'
-      THEN v ->> 'service_name' ELSE 'sham-api' END,
+        AND v ->> 'service_name' <> 'sham-api'
+      THEN v ->> 'service_name' ELSE 'api' END,
     'environment', CASE WHEN coalesce(v ->> 'environment', '') ~ '^[a-z][a-z0-9_.-]{1,63}$'
       THEN v ->> 'environment' ELSE 'production' END,
     'sample_rate_percent', least(greatest(coalesce((v ->> 'sample_rate_percent')::numeric, 10), 0), 100),
@@ -503,9 +509,11 @@ BEGIN
      OR char_length(coalesce(p_reason, '')) < 3 THEN
     RAISE EXCEPTION 'validation_failed' USING ERRCODE = 'check_violation';
   END IF;
-  INSERT INTO public.otel_exporter_secret (id, envelope, updated_at, updated_by)
-  VALUES (1, p_envelope, now(), NULL)
-  ON CONFLICT (id) DO UPDATE SET envelope = EXCLUDED.envelope,
+  INSERT INTO public.secret_store (secret_key, secret_enc, key_id, rotated_at, updated_at, updated_by)
+  VALUES ('observability.otel_exporter', p_envelope,
+    substring(p_envelope from '^v2:([A-Za-z0-9_-]{1,40}):'), now(), now(), NULL)
+  ON CONFLICT (secret_key) DO UPDATE SET secret_enc = EXCLUDED.secret_enc,
+    key_id = EXCLUDED.key_id, rotated_at = now(),
     updated_at = now(), updated_by = EXCLUDED.updated_by;
   INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
   VALUES ('otel_exporter_secret_set', 'slo_state', NULL,
@@ -522,7 +530,7 @@ BEGIN
   IF char_length(coalesce(p_reason, '')) < 3 THEN
     RAISE EXCEPTION 'validation_failed' USING ERRCODE = 'check_violation';
   END IF;
-  DELETE FROM public.otel_exporter_secret WHERE id = 1;
+  DELETE FROM public.secret_store WHERE secret_key = 'observability.otel_exporter';
   INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
   VALUES ('otel_exporter_secret_clear', 'slo_state', NULL,
     jsonb_build_object('secret_configured', false), p_reason);
@@ -538,7 +546,7 @@ BEGIN
        AND public.app_ctx_get('job_name') IN ('otel_flush', 'durable_jobs')) THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT envelope INTO e FROM public.otel_exporter_secret WHERE id = 1;
+  SELECT secret_enc INTO e FROM public.secret_store WHERE secret_key = 'observability.otel_exporter';
   RETURN e;
 END $$;
 
@@ -555,8 +563,10 @@ BEGIN
     'settings', public.otel_cfg(),
     'can_edit', public.app_actor_is_admin('settings', 'edit'),
     'exporter_secret', jsonb_build_object(
-      'configured', EXISTS (SELECT 1 FROM public.otel_exporter_secret WHERE id = 1),
-      'updated_at', (SELECT updated_at FROM public.otel_exporter_secret WHERE id = 1)),
+      'configured', EXISTS (SELECT 1 FROM public.secret_store
+        WHERE secret_key = 'observability.otel_exporter' AND secret_enc IS NOT NULL),
+      'updated_at', (SELECT updated_at FROM public.secret_store
+        WHERE secret_key = 'observability.otel_exporter')),
     'slo', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.key) FROM (
         SELECT key, state, target_percent, value, burn_rate_fast, burn_rate_slow,
                samples_fast, samples_slow, detail, state_since, last_evaluated_at,
@@ -701,11 +711,11 @@ BEGIN
       RAISE EXCEPTION 'data_reset_plan: automation_silent_alerts anchor was not found';
     END IF;
     def := replace(def, '''automation_silent_alerts''',
-      '''automation_silent_alerts'', ''otel_spans'', ''slo_state'', ''slo_evaluations'', ''otel_exporter_secret''');
+      '''automation_silent_alerts'', ''otel_spans'', ''slo_state'', ''slo_evaluations''');
     EXECUTE def;
   END IF;
 END $$;
-GRANT SELECT, UPDATE ON public.otel_spans, public.slo_state, public.slo_evaluations, public.otel_exporter_secret TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.otel_spans, public.slo_state, public.slo_evaluations TO pmis_reset_owner;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('otel_slo_applied', 'workflow', NULL,

@@ -76,7 +76,7 @@ export interface OtelSettings {
 
 export const OTEL_DEFAULTS: OtelSettings = {
   enabled: false,
-  service_name: 'sham-api',
+  service_name: 'api',
   environment: 'production',
   sample_rate_percent: 10,
   tail_sample_errors: true,
@@ -172,7 +172,8 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
   const endpoint = typeof ex.endpoint === 'string' ? ex.endpoint.trim().slice(0, 500) : '';
   return {
     enabled: bool(v.enabled, d.enabled),
-    service_name: typeof v.service_name === 'string' && /^[a-z][a-z0-9_.-]{1,63}$/.test(v.service_name)
+    service_name: typeof v.service_name === 'string' && v.service_name !== 'sham-api'
+        && /^[a-z][a-z0-9_.-]{1,63}$/.test(v.service_name)
       ? v.service_name : d.service_name,
     environment: typeof v.environment === 'string' && /^[a-z][a-z0-9_.-]{1,63}$/.test(v.environment)
       ? v.environment : d.environment,
@@ -600,12 +601,12 @@ export function otlpTracePayload(spans: SpanRecord[], settings: OtelSettings): R
         attributes: otlpAttributes({
           'service.name': settings.service_name,
           'deployment.environment.name': settings.environment,
-          'telemetry.sdk.name': 'sham-otel',
+          'telemetry.sdk.name': 'app-otel',
           'telemetry.sdk.language': 'nodejs',
         }),
       },
       scopeSpans: [{
-        scope: { name: 'sham.observability', version: '1.0.0' },
+        scope: { name: 'app.observability', version: '1.0.0' },
         spans: spans.map((s) => ({
           traceId: s.trace_id,
           spanId: s.span_id,
@@ -616,14 +617,14 @@ export function otlpTracePayload(spans: SpanRecord[], settings: OtelSettings): R
           endTimeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n + BigInt(Math.round(s.duration_ms * 1_000_000))),
           attributes: otlpAttributes(applyFieldMap({
             ...s.attributes,
-            ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
-            ...(s.job_run_id ? { 'sham.job_run_id': s.job_run_id } : {}),
-            ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
-            ...(s.dlq_item_id ? { 'sham.dlq_item_id': s.dlq_item_id } : {}),
+            ...(s.request_id ? { 'app.request_id': s.request_id } : {}),
+            ...(s.job_run_id ? { 'app.job_run_id': s.job_run_id } : {}),
+            ...(s.connector_key ? { 'app.connector_key': s.connector_key } : {}),
+            ...(s.dlq_item_id ? { 'app.dlq_item_id': s.dlq_item_id } : {}),
           }, settings.field_map ?? {})),
           links: s.links.map((l) => ({
             traceId: s.trace_id, spanId: s.span_id,
-            attributes: otlpAttributes({ 'sham.link.kind': l.kind, 'sham.link.id': l.id }),
+            attributes: otlpAttributes({ 'app.link.kind': l.kind, 'app.link.id': l.id }),
           })),
           status: { code: s.status === 'error' ? 2 : s.status === 'ok' ? 1 : 0 },
         })),
@@ -640,7 +641,7 @@ export function otlpMetricsPayload(snapshot: RedSnapshot[], settings: OtelSettin
     sum: {
       aggregationTemporality: 2, isMonotonic: true,
       dataPoints: snapshot.map((r) => ({
-        attributes: otlpAttributes({ 'sham.operation': r.name }),
+        attributes: otlpAttributes({ 'app.operation': r.name }),
         startTimeUnixNano: nano, timeUnixNano: nano, asInt: String(Math.round(pick(r))),
       })),
     },
@@ -654,16 +655,16 @@ export function otlpMetricsPayload(snapshot: RedSnapshot[], settings: OtelSettin
         }),
       },
       scopeMetrics: [{
-        scope: { name: 'sham.observability', version: '1.0.0' },
+        scope: { name: 'app.observability', version: '1.0.0' },
         metrics: [
-          sum('sham.operation.requests', '{request}', (r) => r.rate_total),
-          sum('sham.operation.errors', '{error}', (r) => r.errors_total),
+          sum('app.operation.requests', '{request}', (r) => r.rate_total),
+          sum('app.operation.errors', '{error}', (r) => r.errors_total),
           {
-            name: 'sham.operation.duration', unit: 'ms',
+            name: 'app.operation.duration', unit: 'ms',
             histogram: {
               aggregationTemporality: 2,
               dataPoints: snapshot.map((r) => ({
-                attributes: otlpAttributes({ 'sham.operation': r.name }),
+                attributes: otlpAttributes({ 'app.operation': r.name }),
                 startTimeUnixNano: nano, timeUnixNano: nano,
                 count: String(r.rate_total), sum: r.duration_sum_ms,
                 bucketCounts: r.buckets.map((b, i) => String(b.count - (i ? r.buckets[i - 1]!.count : 0))),
@@ -690,7 +691,7 @@ export function otlpLogsPayload(spans: SpanRecord[], settings: OtelSettings): Re
         }),
       },
       scopeLogs: [{
-        scope: { name: 'sham.observability', version: '1.0.0' },
+        scope: { name: 'app.observability', version: '1.0.0' },
         logRecords: spans.map((s) => ({
           timeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n + BigInt(Math.round(s.duration_ms * 1_000_000))),
           observedTimeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n),
@@ -699,10 +700,10 @@ export function otlpLogsPayload(spans: SpanRecord[], settings: OtelSettings): Re
           body: { stringValue: `${s.name} ${s.status}` },
           attributes: otlpAttributes(applyFieldMap({
             ...s.attributes,
-            'sham.span.kind': s.kind,
-            'sham.duration_ms': Math.round(s.duration_ms * 100) / 100,
-            ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
-            ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
+            'app.span.kind': s.kind,
+            'app.duration_ms': Math.round(s.duration_ms * 100) / 100,
+            ...(s.request_id ? { 'app.request_id': s.request_id } : {}),
+            ...(s.connector_key ? { 'app.connector_key': s.connector_key } : {}),
           }, settings.field_map ?? {})),
           traceId: s.trace_id,
           spanId: s.span_id,
@@ -729,7 +730,6 @@ export function exporterFingerprint(settings: OtelSettings): string {
 
 export type SloKey = 'availability' | 'latency_p95' | 'job_success' | 'connector_freshness';
 export type SloState = 'ok' | 'warning' | 'breached' | 'insufficient_data';
-export type SloEvent = 'slo.burn_warning' | 'slo.breached' | 'slo.recovered';
 
 export interface SloObservation {
   key: SloKey;
@@ -790,20 +790,6 @@ export function evaluateSlo(obs: SloObservation, slo: OtelSettings['slo']): SloE
 }
 
 /**
- * The event a state transition emits, or null. Only transitions emit:
- * entering warning, entering breached, and returning to ok from either.
- * insufficient_data never emits and never counts as recovery, so a data gap
- * cannot fake a `slo.recovered`.
- */
-export function sloTransitionEvent(prev: SloState, next: SloState): SloEvent | null {
-  if (prev === next) return null;
-  if (next === 'breached') return 'slo.breached';
-  if (next === 'warning' && prev !== 'breached') return 'slo.burn_warning';
-  if (next === 'ok' && (prev === 'warning' || prev === 'breached')) return 'slo.recovered';
-  return null;
-}
-
-/**
  * Echo guard: an SLO event must never re-enter the evaluator as a signal.
  * Events whose source is the evaluator itself (or whose name is one of the
  * slo.* events) are refused as observations/triggers, so an automation flow
@@ -811,15 +797,4 @@ export function sloTransitionEvent(prev: SloState, next: SloState): SloEvent | n
  */
 export function isSloEcho(source: string, event: string): boolean {
   return source === 'slo' || source === 'slo_evaluator' || event.startsWith('slo.');
-}
-
-/**
- * Canonical dedupe key for one SLO event occurrence: SLO + event + the
- * evaluation-interval bucket. A repeat evaluation inside the same bucket, or
- * a second process racing the same transition, inserts nothing in the
- * existing automation_event_outbox (its dedupe_key is unique).
- */
-export function sloDedupeKey(key: SloKey, event: SloEvent, atMs: number, intervalMinutes: number): string {
-  const bucket = Math.floor(atMs / (Math.max(1, intervalMinutes) * 60_000));
-  return `slo:${key}:${event}:${bucket}`;
 }

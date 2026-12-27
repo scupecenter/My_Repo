@@ -47,7 +47,7 @@ export class OtelInterceptor implements NestInterceptor {
       attributes: {
         'http.request.method': method,
         'http.route': route,
-        ...(req.id ? { 'sham.request_id': req.id } : {}),
+        ...(req.id ? { 'app.request_id': req.id } : {}),
       },
     }, async (span) => {
       const trace = currentTrace();

@@ -239,14 +239,14 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
       attributes: {
         'messaging.system': 'durable_jobs',
         'messaging.destination.name': input.queue ?? DEFAULT_QUEUE,
-        'sham.job.kind': input.kind,
+        'app.job.kind': input.kind,
       },
     }, async (span) => {
       const job = tx
         ? await this.door.jsonOnTx<EnqueuedJob>(tx, sql)
         : await this.workerDoor<EnqueuedJob>(sql);
       span.setAttribute('messaging.message.id', job.id);
-      span.setAttribute('sham.job_run_id', job.id);
+      span.setAttribute('app.job_run_id', job.id);
       return job;
     });
   }
@@ -404,8 +404,8 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
               'messaging.system': 'durable_jobs',
               'messaging.destination.name': job.queue,
               'messaging.message.id': job.id,
-              'sham.job.kind': job.kind,
-              'sham.job.attempt': job.attempts,
+              'app.job.kind': job.kind,
+              'app.job.attempt': job.attempts,
             },
           }, async (span) => {
             try {
@@ -416,7 +416,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
               if (!marked.applied) out.lost += 1;
               else if (marked.status === 'dead') {
                 out.dead += 1;
-                span.setAttribute('sham.dlq_item_id', job.id);
+                span.setAttribute('app.dlq_item_id', job.id);
               } else out.failed += 1;
               throw e;
             }

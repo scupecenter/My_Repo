@@ -33,6 +33,7 @@ export const SECRET_DEFS: readonly SecretDef[] = [
   { key: 'mobile.push.ios_certificate', labelEn: 'iOS signing certificate', labelAr: 'شهادة توقيع iOS', moduleKey: 'admin.secret_mobile_push', rotation: 'rewrap', replaceScreen: '/admin/settings/connect/mobile' },
   { key: 'mobile.push.ios_profile', labelEn: 'iOS provisioning profile', labelAr: 'ملف تجهيز iOS', moduleKey: 'admin.secret_mobile_push', rotation: 'rewrap', replaceScreen: '/admin/settings/connect/mobile' },
   { key: 'mobile.build.github_token', labelEn: 'Mobile build dispatch token', labelAr: 'توكن إطلاق بناء الجوال', moduleKey: 'admin.secret_mobile_build', rotation: 'rewrap', replaceScreen: '/admin/settings/connect/mobile' },
+  { key: 'observability.otel_exporter', labelEn: 'OpenTelemetry exporter secret', labelAr: 'سر مصدّر OpenTelemetry', moduleKey: 'admin.secret_integrations', rotation: 'replace', replaceScreen: '/admin/settings/alerts/automation' },
   { key: 'mobile.signing', labelEn: 'Android signing keystore', labelAr: 'مخزن مفتاح توقيع أندرويد', moduleKey: 'admin.secret_mobile_build', rotation: 'replace', replaceScreen: '/admin/settings/connect/mobile' },
 ] as const;
 

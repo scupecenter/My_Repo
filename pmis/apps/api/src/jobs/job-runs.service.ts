@@ -109,7 +109,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
       const n = await withSpan(`job ${name}`, {
         kind: 'consumer', jobRunId: id, red: `job ${name}`,
         links: id ? [{ kind: 'job_run', id }] : [],
-        attributes: { 'messaging.system': 'job_registry', 'sham.job.name': name },
+        attributes: { 'messaging.system': 'job_registry', 'app.job.name': name },
       }, () => this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
         return fn(tx);

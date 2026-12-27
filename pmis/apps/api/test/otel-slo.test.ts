@@ -4,7 +4,7 @@ import {
   exporterMayReceiveSecret, isSloEcho, normalizeOtelSettings,
   otelReadiness, otlpMetricsPayload,
   otlpTracePayload, outgoingTraceparent, parseTraceparent, sampledByRate,
-  safeExporterEndpoint, setOtelRuntime, sloDedupeKey, sloTransitionEvent,
+  safeExporterEndpoint, setOtelRuntime,
   withSpan,
   type SpanRecord,
 } from '../src/observability/otel';
@@ -152,7 +152,7 @@ describe('item 79 acceptance: one trace request -> DB -> queue -> connector', ()
     expect(otlpSpans).toHaveLength(5);
     expect(otlpSpans[0]!.traceId).toBe(root.trace_id);
     expect(otlpSpans.flatMap((s) => s.attributes.map((a) => a.key)))
-      .toContain('sham.request_id');
+      .toContain('app.request_id');
   });
 
   it('is an exact pass-through while the flag is OFF', async () => {
@@ -193,7 +193,7 @@ describe('item 79 RED metrics', () => {
       resourceMetrics: { scopeMetrics: { metrics: { name: string }[] }[] }[];
     };
     expect(metrics.resourceMetrics[0]!.scopeMetrics[0]!.metrics.map((m) => m.name))
-      .toEqual(['sham.operation.requests', 'sham.operation.errors', 'sham.operation.duration']);
+      .toEqual(['app.operation.requests', 'app.operation.errors', 'app.operation.duration']);
   });
 });
 
@@ -212,19 +212,13 @@ describe('item 79 acceptance: SLO burn-rate breach alert', () => {
     expect(ev.state).toBe('breached');
     expect(ev.burn_rate_fast).toBeCloseTo(50);
     expect(ev.burn_rate_slow).toBeCloseTo(50);
-    expect(sloTransitionEvent('ok', ev.state)).toBe('slo.breached');
-    expect(sloTransitionEvent('breached', 'breached')).toBeNull();
-    expect(sloTransitionEvent('breached', 'ok')).toBe('slo.recovered');
   });
 
   it('warns on a fast-only burn and stays quiet below min samples', () => {
     const warn = evaluateSlo(obs(990, 1000, 5999, 6000), slo);
     expect(warn.state).toBe('warning');
-    expect(sloTransitionEvent('ok', warn.state)).toBe('slo.burn_warning');
-    expect(sloTransitionEvent('breached', 'warning')).toBeNull();
     const quiet = evaluateSlo(obs(0, 2, 0, 2), slo);
     expect(quiet.state).toBe('insufficient_data');
-    expect(sloTransitionEvent('breached', 'insufficient_data')).toBeNull();
   });
 
   it('healthy traffic is ok with burn below 1', () => {
@@ -233,12 +227,7 @@ describe('item 79 acceptance: SLO burn-rate breach alert', () => {
     expect(ev.burn_rate_fast).toBe(0);
   });
 
-  it('dedupe key is canonical per interval bucket and the echo guard refuses slo.* origins', () => {
-    const at = 1_700_000_000_000;
-    expect(sloDedupeKey('availability', 'slo.breached', at, 5))
-      .toBe(sloDedupeKey('availability', 'slo.breached', at + 60_000, 5));
-    expect(sloDedupeKey('availability', 'slo.breached', at, 5))
-      .not.toBe(sloDedupeKey('availability', 'slo.recovered', at, 5));
+  it('the echo guard refuses slo.* origins', () => {
     expect(isSloEcho('slo', 'slo.breached')).toBe(true);
     expect(isSloEcho('register', 'slo.breached')).toBe(true);
     expect(isSloEcho('register', 'record_changed')).toBe(false);
