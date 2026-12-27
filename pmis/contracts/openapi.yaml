@@ -74403,6 +74403,49 @@ paths:
       operationId: marketplaceRemoteInstall
       summary: Download, checksum-verify and install one remote catalog package
       responses: { '200': { description: Installed package } }
+  /settings/marketplace/payments:
+    get:
+      operationId: marketplacePaymentsGet
+      summary: Stripe/PayPal config summary (presence and fingerprints only) and checkouts
+      responses: { '200': { description: Payments config } }
+    put:
+      operationId: marketplacePaymentsSave
+      summary: Save Stripe/PayPal config; enabling requires the binding tested fingerprint
+      responses: { '200': { description: Saved config } }
+    delete:
+      operationId: marketplacePaymentsDelete
+      summary: Full delete of the payments settings row and its sealed secrets
+      responses: { '200': { description: Deleted } }
+  /settings/marketplace/payments/test:
+    post:
+      operationId: marketplacePaymentsTest
+      summary: Live-test Stripe/PayPal credentials; returns the binding fingerprints
+      responses: { '200': { description: Probe result } }
+  /settings/marketplace/payments/checkout:
+    post:
+      operationId: marketplacePaymentsCheckout
+      summary: Create a Stripe or PayPal checkout for a mapped paid package
+      responses: { '200': { description: Checkout with approve URL } }
+  /settings/marketplace/payments/paypal/capture:
+    post:
+      operationId: marketplacePaymentsPaypalCapture
+      summary: Capture an approved PayPal order
+      responses: { '200': { description: Capture result } }
+  /settings/marketplace/payments/refund:
+    post:
+      operationId: marketplacePaymentsRefund
+      summary: Refund a paid checkout at Stripe or PayPal
+      responses: { '200': { description: Refund result } }
+  /settings/marketplace/payments/webhook/stripe:
+    post:
+      operationId: marketplacePaymentsStripeWebhook
+      summary: Stripe webhook (public; HMAC signature over the raw body)
+      responses: { '200': { description: Applied } }
+  /settings/marketplace/payments/webhook/paypal:
+    post:
+      operationId: marketplacePaymentsPaypalWebhook
+      summary: PayPal webhook (public; verified through PayPal verify-webhook-signature)
+      responses: { '200': { description: Applied } }
   /settings/updater/wipe:
     post:
       operationId: updaterWipe

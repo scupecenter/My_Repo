@@ -56,3 +56,39 @@ export const useWipePackage = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['marketplace'] }); void qc.invalidateQueries({ queryKey: ['marketplace-packages'] }); },
   });
 };
+
+/** Native Stripe/PayPal payments: sealed keys, tested fingerprint, checkout/refund. */
+export type MarketplacePayments = {
+  enabled: boolean; version: number;
+  mappings: { package_key: string; stripe_price_id?: string | null; amount_minor: number; currency: string }[];
+  stripe: { mode: string; publishable_key: string; secret_configured: boolean; webhook_configured: boolean; fingerprint: string | null };
+  paypal: { mode: string; client_id: string; secret_configured: boolean; webhook_id: string; fingerprint: string | null };
+  checkouts: { id: string; provider: string; package_key: string; status: string; amount_minor: number; currency: string; refunded_minor: number }[];
+};
+export const useMarketplacePayments = () =>
+  useQuery({ queryKey: ['marketplace-payments'], retry: false,
+    queryFn: () => api.get<MarketplacePayments>('/settings/marketplace/payments') });
+export const useTestMarketplacePayments = () =>
+  useMutation<{ ok: boolean; fingerprints: { stripe: string | null; paypal: string | null } }, ApiError, unknown>({
+    mutationFn: (body) => api.post('/settings/marketplace/payments/test', { body }) });
+export function useSaveMarketplacePayments() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, unknown>({
+    mutationFn: (body) => api.put('/settings/marketplace/payments', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['marketplace-payments'] }) });
+}
+export function useDeleteMarketplacePayments() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/settings/marketplace/payments', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['marketplace-payments'] }) });
+}
+export const useMarketplaceCheckout = () =>
+  useMutation<{ checkout_id: string; approve_url: string }, ApiError, unknown>({
+    mutationFn: (body) => api.post('/settings/marketplace/payments/checkout', { body }) });
+export function useMarketplaceRefund() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, unknown>({
+    mutationFn: (body) => api.post('/settings/marketplace/payments/refund', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['marketplace-payments'] }) });
+}

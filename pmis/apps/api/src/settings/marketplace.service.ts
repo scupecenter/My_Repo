@@ -13,6 +13,19 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { normaliseRemoteCatalog, remoteCatalogFingerprint } from './marketplace-remote';
+import {
+  isPlaceholderSecret, mapPayPalEvent, mapStripeEvent, paymentFingerprint, paypalAmount,
+  paypalOrderBody, stripeCheckoutForm, validateMappings, verifyStripeSignature,
+  type MappedPaymentEvent, type PaymentMapping,
+} from './marketplace-payments';
+
+interface PaymentsConfig {
+  enabled: boolean; version: number; mappings: PaymentMapping[];
+  stripe: { mode?: string; publishable_key?: string; secret_enc?: string;
+    webhook_secret_enc?: string; fingerprint?: string | null };
+  paypal: { mode?: string; client_id?: string; secret_enc?: string;
+    webhook_id?: string; fingerprint?: string | null };
+}
 
 type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch' | 'package';
 /** on: live for everyone; restricted: live but grants limit who may use it; off: not live. */
@@ -131,7 +144,7 @@ const SECURITY = { security_en: 'Built-in part, reviewed in this system; SAST, s
 const ROLLBACK = { rollback_en: 'Rollback is the reverse switch through the same owning route, with reason, If-Match and audit.', rollback_ar: 'التراجع هو عكس المفتاح عبر المسار المالك نفسه، مع السبب وIf-Match والتدقيق.' };
 const RELEASE = { release_en: 'Built-in release; the owner version above is its live version and changes are recorded in the CHANGELOG.', release_ar: 'إصدار مدمج؛ إصدار المالك أعلاه هو إصداره الحي والتغييرات مسجلة في سجل التغييرات.' };
 const approvalFor = (right: OwnerRight) => right === 'system_admin'
-  ? { approval_en: 'Approval: System Admin only; the installer and the external kill-switch approver are separate roles.', approval_ar: 'الموافقة: مدير النظام فقط؛ المثبت ومعتمد مفتاح إيقاف الخارجي دوران منفصلان.' }
+  ? { approval_en: 'Approval: System Admin only; the requester never approves or applies an own request, and the external kill switch is separate.', approval_ar: 'الموافقة: مدير النظام فقط؛ الطالب لا يعتمد طلبه ولا يطبقه، ومفتاح إيقاف الخارجي منفصل.' }
   : right
     ? { approval_en: `Approval: a holder of ${right} installs or removes it with a recorded reason and audit; a System Admin separately controls the external kill switch.`, approval_ar: 'الموافقة: حامل حق المالك يثبت أو يزيل مع سبب مسجل وتدقيق؛ ومدير النظام يتحكم منفصلا في مفتاح إيقاف الخارجي.' }
     : { approval_en: 'Approval: no install switch; grants are approved on the Roles screen and audited there.', approval_ar: 'الموافقة: لا مفتاح تثبيت؛ الصلاحيات تعتمد في شاشة الأدوار وتدقق هناك.' };
@@ -386,6 +399,7 @@ export class MarketplaceService {
     await this.requireSystemAdmin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const pkg = parsePackage(file, await this.vendorKeyPem());
+    await this.requireEntitlement(pkg.key);
     const reg = await this.packages();
     const existing = reg.items.find((x) => x.key === pkg.key);
     let registerKey: string | null = existing?.register_key ?? null;
@@ -616,15 +630,361 @@ export class MarketplaceService {
     }
     return this.installPackage({ buffer: body, size: body.length }, { reason: b.reason });
   }
-  /** Full delete of the remote catalog config and its sealed secret. */
+  /** Full delete of the remote catalog config: the settings row itself is deleted. */
   async deleteRemoteCatalog(raw: unknown) {
     await this.requireSystemAdmin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const cur = await this.remoteConfig();
+    const rows = await this.door.queryRows<{ j: { deleted: boolean; row_deleted: boolean } }[]>(Prisma.sql`
+      SELECT admin_delete_marketplace_setting('marketplace.remote_catalog'::text, ${b.reason}::text, ${cur.version}::int) AS j`);
+    return rows[0]?.j ?? { deleted: true, row_deleted: false };
+  }
+  // ---- Native Stripe/PayPal payments (packages 34 + part of 41) ----
+  // Keys are entered on the Settings screen, sealed with the same envelope as
+  // the remote catalog secret, live-tested before enabling (the tested
+  // fingerprint is binding on save), and never returned. Checkout creates the
+  // licence record; the signed webhook marks it paid through the one outbox;
+  // a mapped package cannot install until entitled. OFF by default.
+  private sealPaymentSecret(scope: string, value: string): string {
+    return value ? encryptSecret(this.remoteKey(), scope, Buffer.from(value, 'utf8')) : '';
+  }
+  private openPaymentSecret(scope: string, enc: string): string {
+    if (!enc) return '';
+    try { return decryptSecret(this.remoteKey(), scope, enc).toString('utf8'); } catch { return ''; }
+  }
+  private async paymentsConfig(webhookPath = false): Promise<PaymentsConfig> {
+    const rows = webhookPath
+      ? await this.door.queryRows<{ j: PaymentsConfig }[]>`SELECT marketplace_payments_webhook_json() AS j`
+      : await this.door.queryRows<{ j: PaymentsConfig }[]>`SELECT marketplace_payments_json() AS j`;
+    const j = rows[0]?.j ?? ({} as PaymentsConfig);
+    return { enabled: j.enabled === true, stripe: j.stripe ?? {}, paypal: j.paypal ?? {},
+      mappings: Array.isArray(j.mappings) ? j.mappings : [], version: j.version ?? 0 };
+  }
+  private paymentSummary(cfg: PaymentsConfig) {
+    return { enabled: cfg.enabled, version: cfg.version, mappings: cfg.mappings,
+      stripe: { mode: cfg.stripe.mode ?? 'test', publishable_key: cfg.stripe.publishable_key ?? '',
+        secret_configured: Boolean(cfg.stripe.secret_enc),
+        webhook_configured: Boolean(cfg.stripe.webhook_secret_enc),
+        fingerprint: cfg.stripe.fingerprint ?? null },
+      paypal: { mode: cfg.paypal.mode ?? 'test', client_id: cfg.paypal.client_id ?? '',
+        secret_configured: Boolean(cfg.paypal.secret_enc),
+        webhook_id: cfg.paypal.webhook_id ?? '',
+        fingerprint: cfg.paypal.fingerprint ?? null } };
+  }
+  /** GET /settings/marketplace/payments - presence + fingerprints only. */
+  async getPayments() {
+    await this.requireSystemAdmin();
+    const cfg = await this.paymentsConfig();
+    const rows = await this.door.queryRows<{ j: unknown[] }[]>`SELECT marketplace_payment_checkouts_json() AS j`;
+    return { ...this.paymentSummary(cfg), checkouts: rows[0]?.j ?? [] };
+  }
+  private async paymentFetch(url: string, opts: { method: string; headers: Record<string, string>; body?: string }) {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new ProblemException(422, 'validation_failed', { detail: `Payment address refused: ${resolved.error}.` });
+    const res = await requestPinnedHttpsBody(resolved.target,
+      { method: opts.method, headers: opts.headers, body: opts.body, timeoutMs: 20_000, maxResponseBytes: 1024 * 1024 });
+    let json: Record<string, unknown> = {};
+    try { json = JSON.parse(res.body.toString('utf8')) as Record<string, unknown>; } catch { /* non-JSON provider error */ }
+    return { status: res.status, json };
+  }
+  private paypalBase(mode: string): string {
+    return mode === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+  }
+  private async paypalToken(clientId: string, secret: string, mode: string): Promise<string> {
+    const res = await this.paymentFetch(`${this.paypalBase(mode)}/v1/oauth2/token`, {
+      method: 'POST',
+      headers: { authorization: `Basic ${Buffer.from(`${clientId}:${secret}`).toString('base64')}`,
+        'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+      body: 'grant_type=client_credentials' });
+    const token = typeof res.json.access_token === 'string' ? res.json.access_token : '';
+    if (res.status >= 300 || !token) {
+      throw new ProblemException(422, 'validation_failed', { detail: `PayPal refused the credentials (${res.status}); payments were not enabled.` });
+    }
+    return token;
+  }
+  /** Live probe of a candidate config; returns the binding fingerprints. */
+  private async probePayments(candidate: PaymentsConfig): Promise<{ stripe: string | null; paypal: string | null }> {
+    const out: { stripe: string | null; paypal: string | null } = { stripe: null, paypal: null };
+    const s = candidate.stripe;
+    if (s.publishable_key || s.secret_enc || s.webhook_secret_enc) {
+      const mode = s.mode === 'live' ? 'live' : 'test';
+      const secret = this.openPaymentSecret('marketplace.payments.stripe', s.secret_enc ?? '');
+      const webhook = this.openPaymentSecret('marketplace.payments.stripe.webhook', s.webhook_secret_enc ?? '');
+      if (!s.publishable_key?.startsWith(`pk_${mode}_`) || isPlaceholderSecret(s.publishable_key)
+        || !new RegExp(`^(sk|rk)_${mode}_`).test(secret) || isPlaceholderSecret(secret)
+        || !webhook.startsWith('whsec_') || isPlaceholderSecret(webhook)) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: `Stripe ${mode} keys are missing, mismatched or placeholders; enter the real publishable key, secret key and webhook signing secret.` });
+      }
+      const res = await this.paymentFetch('https://api.stripe.com/v1/account', {
+        method: 'GET', headers: { authorization: `Bearer ${secret}`, accept: 'application/json' } });
+      if (res.status >= 300) {
+        throw new ProblemException(422, 'validation_failed', { detail: `Stripe refused the secret key (${res.status}); payments were not enabled.` });
+      }
+      out.stripe = paymentFingerprint('stripe', mode, s.publishable_key, true, true);
+    }
+    const p = candidate.paypal;
+    if (p.client_id || p.secret_enc || p.webhook_id) {
+      const mode = p.mode === 'live' ? 'live' : 'test';
+      const secret = this.openPaymentSecret('marketplace.payments.paypal', p.secret_enc ?? '');
+      if (!p.client_id || isPlaceholderSecret(p.client_id) || isPlaceholderSecret(secret) || !p.webhook_id) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'PayPal client id, secret and webhook id are all required; placeholders are refused.' });
+      }
+      await this.paypalToken(p.client_id, secret, mode);
+      out.paypal = paymentFingerprint('paypal', mode, p.client_id, true, true);
+    }
+    return out;
+  }
+  private paymentsCandidate(cur: PaymentsConfig, raw: unknown): { cfg: PaymentsConfig; reason: string;
+    tested: { stripe?: string; paypal?: string } } {
+    const b = parse(z.object({
+      enabled: z.boolean().default(false),
+      stripe: z.object({ mode: z.enum(['test', 'live']).default('test'),
+        publishable_key: z.string().trim().max(200).default(''),
+        secret: z.string().trim().max(500).optional(),
+        webhook_secret: z.string().trim().max(500).optional(),
+        clear: z.boolean().default(false) }).strict().default({ mode: 'test', publishable_key: '', clear: false }),
+      paypal: z.object({ mode: z.enum(['test', 'live']).default('test'),
+        client_id: z.string().trim().max(200).default(''),
+        secret: z.string().trim().max(500).optional(),
+        webhook_id: z.string().trim().max(200).default(''),
+        clear: z.boolean().default(false) }).strict().default({ mode: 'test', client_id: '', webhook_id: '', clear: false }),
+      mappings: z.array(z.object({ package_key: z.string().trim().max(80),
+        stripe_price_id: z.string().trim().max(120).nullable().optional(),
+        amount_minor: z.number().int(), currency: z.string().trim().max(3) }).strict()).max(200).default([]),
+      tested_fingerprints: z.object({ stripe: z.string().max(64).optional(),
+        paypal: z.string().max(64).optional() }).strict().optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const errors = validateMappings(b.mappings);
+    if (errors.length) {
+      throw new ProblemException(422, 'validation_failed', { detail: `Payment mapping conflict: ${errors.join('; ')}.` });
+    }
+    const cfg: PaymentsConfig = { enabled: b.enabled, version: cur.version, mappings: b.mappings,
+      stripe: b.stripe.clear ? {} : { mode: b.stripe.mode, publishable_key: b.stripe.publishable_key,
+        secret_enc: b.stripe.secret ? this.sealPaymentSecret('marketplace.payments.stripe', b.stripe.secret) : (cur.stripe.secret_enc ?? ''),
+        webhook_secret_enc: b.stripe.webhook_secret
+          ? this.sealPaymentSecret('marketplace.payments.stripe.webhook', b.stripe.webhook_secret)
+          : (cur.stripe.webhook_secret_enc ?? '') },
+      paypal: b.paypal.clear ? {} : { mode: b.paypal.mode, client_id: b.paypal.client_id,
+        secret_enc: b.paypal.secret ? this.sealPaymentSecret('marketplace.payments.paypal', b.paypal.secret) : (cur.paypal.secret_enc ?? ''),
+        webhook_id: b.paypal.webhook_id } };
+    return { cfg, reason: b.reason, tested: b.tested_fingerprints ?? {} };
+  }
+  /** POST /settings/marketplace/payments/test - live probe, binding fingerprint out. */
+  async testPayments(raw: unknown) {
+    await this.requireSystemAdmin();
+    const cur = await this.paymentsConfig();
+    const { cfg } = this.paymentsCandidate(cur, { ...(raw as object), reason: 'payment connection test' });
+    const fingerprints = await this.probePayments(cfg);
+    if (!fingerprints.stripe && !fingerprints.paypal) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Enter Stripe or PayPal credentials to test.' });
+    }
+    return { ok: true, fingerprints };
+  }
+  /** PUT /settings/marketplace/payments - enabling requires the tested fingerprint. */
+  async savePayments(raw: unknown) {
+    await this.requireSystemAdmin();
+    const cur = await this.paymentsConfig();
+    const { cfg, reason, tested } = this.paymentsCandidate(cur, raw);
+    const fingerprints = await this.probePayments(cfg);
+    if (cfg.enabled) {
+      if (!fingerprints.stripe && !fingerprints.paypal) {
+        throw new ProblemException(422, 'validation_failed', { detail: 'Configure Stripe or PayPal before enabling payments.' });
+      }
+      if ((fingerprints.stripe && tested.stripe !== fingerprints.stripe)
+        || (fingerprints.paypal && tested.paypal !== fingerprints.paypal)) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'Run the payment connection test for this exact configuration first; its fingerprint is binding on save.' });
+      }
+    }
+    cfg.stripe.fingerprint = fingerprints.stripe;
+    cfg.paypal.fingerprint = fingerprints.paypal;
+    const value = { enabled: cfg.enabled, stripe: cfg.stripe, paypal: cfg.paypal, mappings: cfg.mappings };
     const rows = await this.door.queryRows<{ j: { version: number } }[]>(Prisma.sql`
-      SELECT admin_save_marketplace_remote(${JSON.stringify({ enabled: false, catalog_url: '', secret_enc: '' })}::jsonb,
-        ${b.reason}::text, ${cur.version}::int) AS j`);
-    return { deleted: true, version: rows[0]?.j.version ?? cur.version + 1 };
+      SELECT admin_save_marketplace_payments(${JSON.stringify(value)}::jsonb, ${reason}::text, ${cur.version}::int) AS j`);
+    return { ...this.paymentSummary({ ...cfg, version: rows[0]?.j.version ?? cur.version + 1 }) };
+  }
+  /** DELETE /settings/marketplace/payments - the settings row is deleted, secrets with it. */
+  async deletePayments(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const cur = await this.paymentsConfig();
+    const rows = await this.door.queryRows<{ j: { deleted: boolean; row_deleted: boolean } }[]>(Prisma.sql`
+      SELECT admin_delete_marketplace_setting('marketplace.payments'::text, ${b.reason}::text, ${cur.version}::int) AS j`);
+    return rows[0]?.j ?? { deleted: true, row_deleted: false };
+  }
+  private async requireEntitlement(packageKey: string): Promise<void> {
+    const cfg = await this.paymentsConfig().catch(() => null);
+    if (!cfg?.mappings.some((m) => m.package_key === packageKey)) return;
+    const rows = await this.door.queryRows<{ ok: boolean }[]>(Prisma.sql`
+      SELECT marketplace_payment_entitled(${packageKey}::text) AS ok`);
+    if (!rows[0]?.ok) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: `Package ${packageKey} is paid: complete a Stripe or PayPal checkout for it before installing.` });
+    }
+  }
+  /** POST /settings/marketplace/payments/checkout - create a Stripe/PayPal checkout. */
+  async createPaymentCheckout(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ provider: z.enum(['stripe', 'paypal']),
+      package_key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/),
+      success_url: z.string().trim().max(500), cancel_url: z.string().trim().max(500) }).strict(), raw);
+    if (!b.success_url.startsWith('https://') || !b.cancel_url.startsWith('https://')) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Success and cancel URLs must be https.' });
+    }
+    const cfg = await this.paymentsConfig();
+    if (!cfg.enabled) throw new ProblemException(422, 'validation_failed', { detail: 'Marketplace payments are off. Enable them in Settings first.' });
+    const mapping = cfg.mappings.find((m) => m.package_key === b.package_key);
+    if (!mapping) throw new ProblemException(422, 'validation_failed', { detail: `No payment mapping for package ${b.package_key}.` });
+    const made = await this.door.queryRows<{ j: { id: string } }[]>(Prisma.sql`
+      SELECT marketplace_payment_checkout_create(${b.provider}::text, ${b.package_key}::text,
+        ${mapping.amount_minor}::int, ${mapping.currency}::text) AS j`);
+    const checkoutId = made[0]!.j.id;
+    if (b.provider === 'stripe') {
+      const secret = this.openPaymentSecret('marketplace.payments.stripe', cfg.stripe.secret_enc ?? '');
+      const res = await this.paymentFetch('https://api.stripe.com/v1/checkout/sessions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/x-www-form-urlencoded',
+          'idempotency-key': checkoutId, accept: 'application/json' },
+        body: stripeCheckoutForm({ packageKey: b.package_key, checkoutId, priceId: mapping.stripe_price_id,
+          amountMinor: mapping.amount_minor, currency: mapping.currency,
+          successUrl: b.success_url, cancelUrl: b.cancel_url }) });
+      if (res.status >= 300 || typeof res.json.url !== 'string') {
+        throw new ProblemException(422, 'validation_failed', { detail: `Stripe refused the checkout (${res.status}).` });
+      }
+      await this.door.queryRows(Prisma.sql`
+        SELECT marketplace_payment_checkout_attach(${checkoutId}::uuid, ${String(res.json.id)}::text, ${null}::text) AS j`);
+      return { checkout_id: checkoutId, provider: 'stripe', approve_url: res.json.url };
+    }
+    const token = await this.paypalToken(cfg.paypal.client_id ?? '',
+      this.openPaymentSecret('marketplace.payments.paypal', cfg.paypal.secret_enc ?? ''), cfg.paypal.mode ?? 'test');
+    const res = await this.paymentFetch(`${this.paypalBase(cfg.paypal.mode ?? 'test')}/v2/checkout/orders`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json',
+        'paypal-request-id': checkoutId, accept: 'application/json' },
+      body: JSON.stringify(paypalOrderBody({ packageKey: b.package_key, checkoutId,
+        amountMinor: mapping.amount_minor, currency: mapping.currency,
+        returnUrl: b.success_url, cancelUrl: b.cancel_url })) });
+    const links = Array.isArray(res.json.links) ? res.json.links as { rel?: string; href?: string }[] : [];
+    const approve = links.find((l) => l.rel === 'payer-action' || l.rel === 'approve')?.href;
+    if (res.status >= 300 || !approve) {
+      throw new ProblemException(422, 'validation_failed', { detail: `PayPal refused the order (${res.status}).` });
+    }
+    await this.door.queryRows(Prisma.sql`
+      SELECT marketplace_payment_checkout_attach(${checkoutId}::uuid, ${String(res.json.id)}::text, ${null}::text) AS j`);
+    return { checkout_id: checkoutId, provider: 'paypal', approve_url: approve };
+  }
+  private async applyPaymentEvent(provider: 'stripe' | 'paypal', ev: MappedPaymentEvent) {
+    if (ev.kind === 'ignored' || ev.kind === 'approved') return { status: ev.kind };
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT marketplace_payment_event_apply(${provider}::text, ${ev.eventId}::text, ${ev.kind}::text,
+        ${ev.checkoutRef}::text, ${ev.providerRef}::text, ${ev.paymentRef}::text,
+        ${ev.amountMinor}::int, ${ev.currency}::text) AS j`);
+    return rows[0]?.j ?? { status: 'unknown' };
+  }
+  /** Capture an approved PayPal order (admin return path and webhook share it). */
+  async capturePayPalOrder(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ order_id: z.string().trim().min(5).max(64) }).strict(), raw);
+    return this.capturePayPal(b.order_id);
+  }
+  private async capturePayPal(orderId: string) {
+    const cfg = await this.paymentsConfig(true);
+    const token = await this.paypalToken(cfg.paypal.client_id ?? '',
+      this.openPaymentSecret('marketplace.payments.paypal', cfg.paypal.secret_enc ?? ''), cfg.paypal.mode ?? 'test');
+    const res = await this.paymentFetch(
+      `${this.paypalBase(cfg.paypal.mode ?? 'test')}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
+      { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' }, body: '{}' });
+    const units = Array.isArray(res.json.purchase_units) ? res.json.purchase_units as Record<string, any>[] : []; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const capture = units[0]?.payments?.captures?.[0] as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (res.status >= 300 || !capture?.id) {
+      throw new ProblemException(422, 'validation_failed', { detail: `PayPal capture failed (${res.status}).` });
+    }
+    const ev = mapPayPalEvent({ id: `capture:${String(capture.id)}`, event_type: 'PAYMENT.CAPTURE.COMPLETED',
+      resource: { ...capture, custom_id: capture.custom_id ?? units[0]?.custom_id ?? null } });
+    return this.applyPaymentEvent('paypal', { ...ev, providerRef: orderId });
+  }
+  /** POST /settings/marketplace/payments/refund - refund a paid checkout at the provider. */
+  async refundPayment(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ checkout_id: z.string().uuid(),
+      amount_minor: z.number().int().positive().optional(),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const cfg = await this.paymentsConfig();
+    const list = await this.door.queryRows<{ j: Record<string, any>[] }[]>`SELECT marketplace_payment_checkouts_json() AS j`; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const c = (list[0]?.j ?? []).find((x) => x.id === b.checkout_id);
+    if (!c || !['paid', 'partially_refunded'].includes(String(c.status)) || !c.payment_ref) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Only a paid checkout with a payment reference can be refunded.' });
+    }
+    const amount = b.amount_minor ?? (Number(c.amount_minor) - Number(c.refunded_minor ?? 0));
+    if (amount <= 0 || amount > Number(c.amount_minor) - Number(c.refunded_minor ?? 0)) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Refund amount exceeds the refundable balance.' });
+    }
+    let refundId = '';
+    if (c.provider === 'stripe') {
+      const secret = this.openPaymentSecret('marketplace.payments.stripe', cfg.stripe.secret_enc ?? '');
+      const form = new URLSearchParams({ payment_intent: String(c.payment_ref), amount: String(amount) });
+      const res = await this.paymentFetch('https://api.stripe.com/v1/refunds', {
+        method: 'POST', headers: { authorization: `Bearer ${secret}`,
+          'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: form.toString() });
+      if (res.status >= 300 || typeof res.json.id !== 'string') {
+        throw new ProblemException(422, 'validation_failed', { detail: `Stripe refused the refund (${res.status}).` });
+      }
+      refundId = res.json.id;
+    } else {
+      const token = await this.paypalToken(cfg.paypal.client_id ?? '',
+        this.openPaymentSecret('marketplace.payments.paypal', cfg.paypal.secret_enc ?? ''), cfg.paypal.mode ?? 'test');
+      const res = await this.paymentFetch(
+        `${this.paypalBase(cfg.paypal.mode ?? 'test')}/v2/payments/captures/${encodeURIComponent(String(c.payment_ref))}/refund`,
+        { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ amount: { value: paypalAmount(amount, String(c.currency)), currency_code: String(c.currency) },
+            note_to_payer: b.reason.slice(0, 255) }) });
+      if (res.status >= 300 || typeof res.json.id !== 'string') {
+        throw new ProblemException(422, 'validation_failed', { detail: `PayPal refused the refund (${res.status}).` });
+      }
+      refundId = res.json.id;
+    }
+    return this.applyPaymentEvent(c.provider as 'stripe' | 'paypal', {
+      kind: 'refunded', eventId: `refund:${refundId}`, checkoutRef: b.checkout_id,
+      providerRef: c.provider_ref ?? null, paymentRef: String(c.payment_ref),
+      amountMinor: amount, currency: String(c.currency) });
+  }
+  /** Public Stripe webhook: HMAC over the raw body, then the outbox door. */
+  async stripeWebhook(rawBody: Buffer | undefined, signature: string | undefined) {
+    const cfg = await this.paymentsConfig(true);
+    if (!cfg.enabled) return { status: 'ignored' };
+    const secret = this.openPaymentSecret('marketplace.payments.stripe.webhook', cfg.stripe.webhook_secret_enc ?? '');
+    if (!rawBody?.length || !verifyStripeSignature(rawBody, signature, secret)) {
+      throw new ProblemException(401, 'unauthenticated', { detail: 'Bad Stripe webhook signature.' });
+    }
+    let event: Record<string, unknown>;
+    try { event = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>; }
+    catch { throw new ProblemException(400, 'validation_failed', { detail: 'Webhook body is not JSON.' }); }
+    return this.applyPaymentEvent('stripe', mapStripeEvent(event));
+  }
+  /** Public PayPal webhook: verified through PayPal's verify-webhook-signature. */
+  async paypalWebhook(rawBody: Buffer | undefined, headers: Record<string, string | undefined>) {
+    const cfg = await this.paymentsConfig(true);
+    if (!cfg.enabled) return { status: 'ignored' };
+    let event: Record<string, unknown>;
+    try { event = JSON.parse((rawBody ?? Buffer.alloc(0)).toString('utf8')) as Record<string, unknown>; }
+    catch { throw new ProblemException(400, 'validation_failed', { detail: 'Webhook body is not JSON.' }); }
+    const token = await this.paypalToken(cfg.paypal.client_id ?? '',
+      this.openPaymentSecret('marketplace.payments.paypal', cfg.paypal.secret_enc ?? ''), cfg.paypal.mode ?? 'test');
+    const res = await this.paymentFetch(`${this.paypalBase(cfg.paypal.mode ?? 'test')}/v1/notifications/verify-webhook-signature`, {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ auth_algo: headers['paypal-auth-algo'], cert_url: headers['paypal-cert-url'],
+        transmission_id: headers['paypal-transmission-id'], transmission_sig: headers['paypal-transmission-sig'],
+        transmission_time: headers['paypal-transmission-time'], webhook_id: cfg.paypal.webhook_id,
+        webhook_event: event }) });
+    if (res.json.verification_status !== 'SUCCESS') {
+      throw new ProblemException(401, 'unauthenticated', { detail: 'Bad PayPal webhook signature.' });
+    }
+    const ev = mapPayPalEvent(event);
+    if (ev.kind === 'approved' && ev.providerRef) return this.capturePayPal(ev.providerRef);
+    return this.applyPaymentEvent('paypal', ev);
   }
   /** GET /settings/marketplace/packages/:key/translations - the live language pack, while enabled. */
   async packageTranslations(key: string) {

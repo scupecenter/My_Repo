@@ -5,7 +5,7 @@ import { NavLink } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useCustomRegisters, useEnableCustomRegister, useUpdateCustomRegister } from '@/api/customRegisters';
 import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
-import { useInstallPackage, useMarketplace, usePackages, useSetExternalSuspended, useSetPackageEnabled, useTestPackage, useWipePackage, type MarketplaceCard } from '@/api/marketplace';
+import { useDeleteMarketplacePayments, useInstallPackage, useMarketplace, useMarketplaceCheckout, useMarketplacePayments, useMarketplaceRefund, usePackages, useSaveMarketplacePayments, useSetExternalSuspended, useSetPackageEnabled, useTestMarketplacePayments, useTestPackage, useWipePackage, type MarketplaceCard } from '@/api/marketplace';
 import { useOutbound, useSetOutboundEnabled } from '@/api/outbound';
 import { useSaveUiFeatures, useUiFeaturesSetting, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { useSetWeatherConfig, useWeatherConfig } from '@/api/weather';
@@ -26,6 +26,106 @@ const STATES = ['on', 'off', 'restricted'] as const;
  * owning route checks (rule 3 of the spec), never hidden. The grid holds one column on a narrow screen, two from md and three from xl: a card is a
  * short summary meant to be scanned, and wider rows stretch the text past a comfortable line length.
  */
+
+/** Native Stripe/PayPal panel: OFF by default, sealed keys, test fingerprint binding. */
+function MarketplacePaymentsPanel() {
+  const { t } = useTranslation();
+  const q = useMarketplacePayments();
+  const test = useTestMarketplacePayments();
+  const save = useSaveMarketplacePayments();
+  const wipe = useDeleteMarketplacePayments();
+  const checkout = useMarketplaceCheckout();
+  const refund = useMarketplaceRefund();
+  const [draft, setDraft] = useState<Record<string, string | boolean> | null>(null);
+  const [reason, setReason] = useState('');
+  const [result, setResult] = useState<string | null>(null);
+  const [fingerprints, setFingerprints] = useState<{ stripe?: string; paypal?: string }>({});
+  if (!q.data) return null;
+  const cur = q.data;
+  const f = draft ?? { enabled: cur.enabled, stripe_mode: cur.stripe.mode, publishable_key: cur.stripe.publishable_key,
+    stripe_secret: '', stripe_webhook: '', paypal_mode: cur.paypal.mode, client_id: cur.paypal.client_id,
+    paypal_secret: '', webhook_id: cur.paypal.webhook_id,
+    mappings: JSON.stringify(cur.mappings), package_key: '', provider: 'stripe' };
+  const set = (k: string, v: string | boolean) => { setDraft({ ...f, [k]: v }); setFingerprints({}); };
+  const body = () => ({ enabled: f.enabled === true,
+    stripe: { mode: String(f.stripe_mode), publishable_key: String(f.publishable_key),
+      ...(String(f.stripe_secret) ? { secret: String(f.stripe_secret) } : {}),
+      ...(String(f.stripe_webhook) ? { webhook_secret: String(f.stripe_webhook) } : {}) },
+    paypal: { mode: String(f.paypal_mode), client_id: String(f.client_id),
+      ...(String(f.paypal_secret) ? { secret: String(f.paypal_secret) } : {}),
+      webhook_id: String(f.webhook_id) },
+    mappings: JSON.parse(String(f.mappings || '[]')) as unknown, reason });
+  const err = (e: Error) => setResult(errText(e, t));
+  const field = (k: string, label: string, secret = false) => (
+    <label className="block text-sm">{t(label)}
+      <input className="input mt-1 w-full font-mono" dir="ltr" type={secret ? 'password' : 'text'}
+        data-testid={`mppay-${k}`} value={String(f[k] ?? '')} autoComplete="off"
+        onChange={(e) => set(k, e.target.value)} /></label>);
+  return (
+    <section className="card space-y-3 p-4" data-testid="marketplace-payments">
+      <h2 className="font-bold">{t('marketplace.pay_title')}</h2>
+      <p className="text-sm text-mute">{t('marketplace.pay_note')}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="mppay-enabled" checked={f.enabled === true}
+          onChange={(e) => set('enabled', e.target.checked)} />{t('marketplace.pay_enabled')}</label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {field('stripe_mode', 'marketplace.pay_stripe_mode')}{field('publishable_key', 'marketplace.pay_publishable')}
+        {field('stripe_secret', cur.stripe.secret_configured ? 'marketplace.pay_secret_set' : 'marketplace.pay_stripe_secret', true)}
+        {field('stripe_webhook', cur.stripe.webhook_configured ? 'marketplace.pay_secret_set' : 'marketplace.pay_stripe_webhook', true)}
+        {field('paypal_mode', 'marketplace.pay_paypal_mode')}{field('client_id', 'marketplace.pay_client_id')}
+        {field('paypal_secret', cur.paypal.secret_configured ? 'marketplace.pay_secret_set' : 'marketplace.pay_paypal_secret', true)}
+        {field('webhook_id', 'marketplace.pay_webhook_id')}
+      </div>
+      <label className="block text-sm">{t('marketplace.pay_mappings')}
+        <textarea className="input mt-1 w-full font-mono" dir="ltr" rows={3} data-testid="mppay-mappings"
+          value={String(f.mappings)} onChange={(e) => set('mappings', e.target.value)} /></label>
+      <label className="block text-sm">{t('marketplace.pkg_reason')}
+        <input className="input mt-1 w-full" data-testid="mppay-reason" value={reason}
+          onChange={(e) => setReason(e.target.value)} /></label>
+      {result && <p className="text-sm" data-testid="mppay-result">{result}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn" data-testid="mppay-test"
+          onClick={() => { try { test.mutate(body(), { onSuccess: (r) => {
+            setFingerprints({ stripe: r.fingerprints.stripe ?? undefined, paypal: r.fingerprints.paypal ?? undefined });
+            setResult(t('marketplace.pay_tested')); }, onError: err }); } catch (e) { err(e as Error); } }}>
+          {t('marketplace.pay_test')}</button>
+        <button type="button" className="btn btn-accent" data-testid="mppay-save"
+          disabled={save.isPending || reason.trim().length < 3 || (f.enabled === true && !fingerprints.stripe && !fingerprints.paypal)}
+          onClick={() => { try { save.mutate({ ...body(), tested_fingerprints: fingerprints },
+            { onSuccess: () => { setDraft(null); setResult(t('marketplace.pay_saved')); }, onError: err }); }
+            catch (e) { err(e as Error); } }}>
+          {t('marketplace.pay_save')}</button>
+        <button type="button" className="btn" data-testid="mppay-delete"
+          disabled={wipe.isPending || reason.trim().length < 3}
+          onClick={() => wipe.mutate({ reason }, { onSuccess: () => { setDraft(null); setResult(t('marketplace.pay_deleted')); }, onError: err })}>
+          {t('marketplace.pay_delete')}</button>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {field('provider', 'marketplace.pay_provider')}{field('package_key', 'marketplace.pay_package')}
+      </div>
+      <button type="button" className="btn" data-testid="mppay-checkout"
+        disabled={!cur.enabled || !String(f.package_key)}
+        onClick={() => checkout.mutate({ provider: String(f.provider), package_key: String(f.package_key),
+          success_url: `${window.location.origin}/admin/settings/screens/marketplace?paid=1`,
+          cancel_url: `${window.location.origin}/admin/settings/screens/marketplace?paid=0` },
+          { onSuccess: (r) => { window.location.href = r.approve_url; }, onError: err })}>
+        {t('marketplace.pay_checkout')}</button>
+      {cur.checkouts.length > 0 && (
+        <ul className="space-y-1 text-sm" data-testid="mppay-checkouts">
+          {cur.checkouts.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-2">
+              <span dir="ltr">{c.provider} {c.package_key} {c.status} {c.amount_minor} {c.currency}</span>
+              {(c.status === 'paid' || c.status === 'partially_refunded') && (
+                <button type="button" className="btn px-2 py-1 text-xs" data-testid={`mppay-refund-${c.id}`}
+                  disabled={reason.trim().length < 3}
+                  onClick={() => refund.mutate({ checkout_id: c.id, reason },
+                    { onSuccess: () => setResult(t('marketplace.pay_refunded')), onError: err })}>
+                  {t('marketplace.pay_refund')}</button>)}
+            </li>))}
+        </ul>)}
+    </section>
+  );
+}
 
 /** One reason dialog drives the owning route of the card. The verb is the owner's own action name, never a generic "install". */
 function Toggle({ card, verb, busy, error, onFlip }: { card: MarketplaceCard; verb: string; busy: boolean; error: string | null; onFlip: (reason: string, done: () => void) => void }) {
@@ -202,6 +302,7 @@ export function Marketplace() {
         </div>
         <InstallFromFile />
         <UpdaterRemote />
+        <MarketplacePaymentsPanel />
         <p className="text-xs text-mute" data-testid="mp-counts">{t('marketplace.counts', { on: q.data.counts.on, off: q.data.counts.off, restricted: q.data.counts.restricted, total: q.data.counts.total })}</p>
         <KillSwitch suspended={q.data.external_suspended.suspended} version={q.data.external_suspended.version} canEdit={q.data.external_suspended.can_edit} />
       </section>
