@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { adminApi, API, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, API, beginAs, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
 import { RateLimiter } from '../src/auth/rate-limiter';
 
 /** FT-14 (migration 4263): GitHub integration, inbound only — PR/CI webhooks linked to tasks and records by reference. */
@@ -203,15 +203,16 @@ describe('github inbound (4263)', () => {
 
   it('a delivery that was recorded but not processed is handled again on redelivery; a processed one is a duplicate', async () => {
     const repoId = (await db.query(`SELECT id FROM github_repos WHERE full_name = $1`, [REPO])).rows[0].id as string;
-    // The writers need the verified webhook context (9398); the superuser test session names it with the plain setting (legacy path).
-    await db.query(`SELECT set_config('app.job_name', 'github_webhook', false)`);
+    // The writers need the verified webhook context (9398): a real signed job context (app_begin), since the plain setting no longer opens them.
+    await db.query('BEGIN');
+    await beginAs(db, null, { via: 'job', jobName: 'github_webhook' });
     const seen = async (d: string) => (await db.query(`SELECT github_event_seen($1, $2::uuid, 'pull_request', 'opened', 1) AS s`, [d, repoId])).rows[0].s as boolean;
     expect(await seen('retry-delivery-1')).toBe(false);
     await db.query(`SELECT github_event_mark('retry-delivery-1', false, 'error: boom')`);
     expect(await seen('retry-delivery-1')).toBe(false);
     await db.query(`SELECT github_event_mark('retry-delivery-1', true, 'ok')`);
     expect(await seen('retry-delivery-1')).toBe(true);
-    await db.query(`SELECT set_config('app.job_name', '', false)`);
+    await db.query('ROLLBACK');
   });
 
   it('a repository with links cannot be deleted; one without links can', async () => {
@@ -229,6 +230,65 @@ describe('github inbound (4263)', () => {
     expect(other.status).toBe(201);
     const otherId = (other.body as Record<string, unknown>).id as string;
     expect((await api.call('delete', `/settings/integrations/github/repos/${otherId}`, { reason: 'no longer needed' })).status).toBe(200);
+  });
+
+  it('field mapping + sync apply locally, manual conflict stays visible, dead letters requeue (999990)', async () => {
+    const { admin, api } = await adminApi(app, db);
+    const saved = await api.call('post', '/settings/integrations/github/repos', {
+      provider: 'gitlab', full_name: 'test-org/sync-repo', webhook_secret: SECRET,
+      field_mapping: { summary: 'title', iid: 'external_id' }, conflict_policy: 'manual',
+      sync_direction: 'inbound', reason: 'github test',
+    });
+    expect(saved.status).toBe(201);
+    expect((saved.body as Record<string, unknown>).active).toBe(false);
+    expect((saved.body as Record<string, unknown>).field_mapping).toMatchObject({ summary: 'title' });
+    const badMapping = await api.call('post', '/settings/integrations/github/repos', {
+      provider: 'gitlab', full_name: 'test-org/sync-repo', webhook_secret: SECRET,
+      field_mapping: { summary: 'nope' }, reason: 'github test',
+    });
+    expect(badMapping.status).toBe(422);
+    const repoId = (saved.body as Record<string, unknown>).id as string;
+    // a signed GitLab delivery to an inactive repository is ignored (no oracle)
+    const ping = await request(app.getHttpServer()).post(`${API}/integrations/repos/gitlab/webhook`)
+      .set('Content-Type', 'application/json').set('X-Gitlab-Event', 'Push Hook')
+      .set('X-Gitlab-Token', SECRET)
+      .send(JSON.stringify({ project: { path_with_namespace: 'test-org/sync-repo' }, checkout_sha: 'abc' }));
+    expect(ping.status).toBe(200);
+    expect(ping.body.note).toBe('ignored');
+    // record the passed Test Connection for the exact fingerprint (the door
+    // testRepo writes after a successful provider probe), then activate
+    await db.query('BEGIN');
+    await beginAs(db, admin.id, {});
+    await db.query(`SELECT repo_record_test($1::uuid, repo_config_fingerprint('gitlab', 'test-org/sync-repo', true), true, 'github test')`, [repoId]);
+    await db.query('COMMIT');
+    const on = await api.call('post', '/settings/integrations/github/repos', {
+      provider: 'gitlab', full_name: 'test-org/sync-repo', webhook_secret: SECRET,
+      field_mapping: { summary: 'title', iid: 'external_id' }, active: true, reason: 'github test',
+    });
+    expect(on.status).toBe(201);
+    // repo_sync_apply is admin-gated in the database; run it as the admin via the API session is not
+    // possible for a raw door, so assert through the superuser with the admin context the door checks.
+    await db.query('BEGIN');
+    await beginAs(db, admin.id, {});
+    const items = JSON.stringify([{ mapped: { external_id: '7', title: 'Synced issue', state: 'open', updated_at: '2026-12-27T00:00:00Z' } }]);
+    const first = (await db.query(`SELECT repo_sync_apply($1::uuid, $2::jsonb, 'sync-test-1', 'github test') AS r`, [repoId, items])).rows[0].r;
+    expect(first).toMatchObject({ applied: 1, conflicts: 0 });
+    const clash = JSON.stringify([{ mapped: { external_id: '7', title: 'Changed elsewhere', state: 'closed', updated_at: '2026-12-26T00:00:00Z' } }]);
+    const second = (await db.query(`SELECT repo_sync_apply($1::uuid, $2::jsonb, 'sync-test-2', 'github test') AS r`, [repoId, clash])).rows[0].r;
+    expect(second).toMatchObject({ applied: 0, conflicts: 1 });
+    const link = (await db.query(`SELECT pr_title, sync_status FROM github_links WHERE repo_id = $1 AND pr_number = 7`, [repoId])).rows[0];
+    expect(link).toMatchObject({ pr_title: 'Synced issue', sync_status: 'conflict' });
+    await db.query(`SELECT repo_delivery_record($1::uuid, 'sync:test-org/sync-repo', 'sync', 'sync failed: boom', false)`, [repoId]);
+    await db.query(`SELECT repo_delivery_record($1::uuid, 'sync:test-org/sync-repo', 'sync', 'sync failed: boom', false)`, [repoId]);
+    const dead = (await db.query(`SELECT repo_delivery_record($1::uuid, 'sync:test-org/sync-repo', 'sync', 'sync failed: boom', false) AS r`, [repoId])).rows[0].r;
+    expect(dead).toMatchObject({ attempts: 3, dead: true });
+    await db.query('COMMIT');
+    const letters = await api.call('get', `/settings/integrations/github/repos/${repoId}/dead-letters`);
+    expect(letters.status).toBe(200);
+    expect((letters.body.items as unknown[]).length).toBeGreaterThan(0);
+    const req = await api.call('post', `/settings/integrations/github/repos/${repoId}/dead-letters/requeue`,
+      { delivery_id: 'sync:test-org/sync-repo', reason: 'github test' });
+    expect(req.status).toBe(200);
   });
 
   it('P-L28: the limiter sits before the signature check (a flood turns a bad-signature 200 into 429)', async () => {

@@ -4,17 +4,20 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../auth/totp';
-import { mapDbError } from '../common/db-errors';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { runDbDoor } from '../platform/db-door';
+import { visibleTaskId } from '../workflow/visible-task';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, jobContext } from '../logs/context';
+import { applyContext, jobContext } from '../common/context';
 import {
-  githubReleaseCall, parseReleaseResult, parseRepoEvent, pullAllPages,
-  releaseIdempotencyKey, repoCommentCall, repoFingerprint, repoProbeCall,
-  verifyRepoWebhook, type RepoProvider,
+  applyRepoFieldMapping, githubReleaseCall, parseReleaseResult, parseRepoEvent,
+  pullAllPages, releaseIdempotencyKey, repoCommentCall, repoFingerprint,
+  repoProbeCall, repoRetryable, repoRetryDelayMs, REPO_MAX_ATTEMPTS,
+  validateRepoFieldMapping, verifyRepoWebhook,
+  type RepoConflictPolicy, type RepoFieldMapping, type RepoProvider,
 } from './repo-providers';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
 
@@ -29,6 +32,9 @@ const saveRepoBody = z.object({
   clear_api_token: z.boolean().optional(),
   active: z.boolean().optional(),
   region_id: z.number().int().positive().nullable().optional(),
+  field_mapping: z.record(z.string(), z.string()).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  sync_direction: z.enum(['inbound', 'two_way', 'outbound']).optional(),
   reason,
 }).strict();
 const testRepoBody = z.object({ reason }).strict();
@@ -45,6 +51,8 @@ const releaseRepoBody = z.object({
   reason,
 }).strict();
 const deleteRepoBody = z.object({ reason }).strict();
+const syncRepoBody = z.object({ reason }).strict();
+const requeueRepoBody = z.object({ delivery_id: z.string().trim().min(1).max(500), reason }).strict();
 
 const TASK_REF = /task:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 const RECORD_REF = /record:([a-z][a-z_]{1,30}):([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
@@ -80,33 +88,10 @@ export class GithubService {
     return k;
   }
 
-  private async door(sql: Prisma.Sql): Promise<Json> {
-    if (!this.db.inRequestTx) {
-      // The webhook is public (no session, no request transaction), so there is no savepoint to use: run the door in its own transaction.
-      try {
-        return await this.db.client.$transaction(async (tx) => {
-          const rows = await tx.$queryRaw<{ r: Json | null }[]>(sql);
-          return rows[0]?.r ?? {};
-        });
-      } catch (e) {
-        if (e instanceof ProblemException) throw e;
-        const p = mapDbError(e);
-        if (!p) throw e;
-        throw p;
-      }
-    }
-    await this.db.tx.$executeRaw`SAVEPOINT github`;
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT github`;
-      return rows[0]?.r ?? {};
-    } catch (e) {
-      if (e instanceof ProblemException) throw e;
-      const p = mapDbError(e);
-      if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT github`;
-      throw p;
-    }
+  private door(sql: Prisma.Sql): Promise<Json> {
+    // Public endpoints run without a request transaction, so the door
+    // runs in its own transaction there (see platform/db-door).
+    return runDbDoor(this.db, 'github', sql, {}, true);
   }
 
   /** GET /settings/integrations/github/repos (System Admin): every repository, with its link count. */
@@ -130,10 +115,19 @@ export class GithubService {
       payload.api_token_enc = encryptSecret(this.encKey(), `repo-token:${provider}:${fullName}`, Buffer.from(b.api_token, 'utf8'));
     } else if (b.clear_api_token) payload.api_token_enc = null;
     if (b.region_id !== undefined) payload.region_id = b.region_id;
+    if (b.field_mapping !== undefined) {
+      const checked = validateRepoFieldMapping(b.field_mapping);
+      if (!checked.ok) {
+        throw problems.validation(checked.errors.map((message) => ({ path: '/field_mapping', code: 'invalid', message })));
+      }
+      payload.field_mapping = checked.mapping;
+    }
+    if (b.conflict_policy !== undefined) payload.conflict_policy = b.conflict_policy;
+    if (b.sync_direction !== undefined) payload.sync_direction = b.sync_direction;
     return this.door(Prisma.sql`SELECT github_repo_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 
-  /** DELETE /settings/integrations/github/repos/:id: refused while PR links exist. */
+  /** DELETE /settings/integrations/github/repos/:id: complete delete with links and events (999985). */
   async deleteRepo(id: string, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(deleteRepoBody, raw);
@@ -142,13 +136,8 @@ export class GithubService {
   }
 
   /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
-  private async visibleTask(rawId: string): Promise<string> {
-    const id = parse(z.string().uuid(), rawId);
-    const regions = await this.access.requireRegions('sites', 'view');
-    const r = await this.db.tx.$queryRaw<{ region_id: number }[]>`SELECT region_id FROM task_instances WHERE id = ${id}::uuid`;
-    const t = r[0];
-    if (!t || (regions !== null && !regions.includes(t.region_id))) throw problems.notFound('The task does not exist or is not visible to you.');
-    return id;
+  private visibleTask(rawId: string): Promise<string> {
+    return visibleTaskId(this.db, this.access, rawId);
   }
 
   /** GET /integrations/github/links?task_id=: the PRs linked to a task. */
@@ -284,7 +273,7 @@ export class GithubService {
 
 
   /** Admin read of one repository with its sealed token (server only). */
-  private async repoForTest(id: string): Promise<{ id: string; provider: RepoProvider; full_name: string; active: boolean; token: string | null }> {
+  private async repoForTest(id: string): Promise<{ id: string; provider: RepoProvider; full_name: string; active: boolean; token: string | null; field_mapping: RepoFieldMapping; conflict_policy: RepoConflictPolicy; sync_direction: string }> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_test(${id}::uuid) AS r`);
     const r = rows[0]?.r;
@@ -295,7 +284,11 @@ export class GithubService {
     if (typeof r.api_token_enc === 'string' && r.api_token_enc) {
       token = decryptSecret(this.encKey(), `repo-token:${provider}:${fullName}`, r.api_token_enc).toString('utf8');
     }
-    return { id, provider, full_name: fullName, active: r.active === true, token };
+    const checked = validateRepoFieldMapping(r.field_mapping ?? {});
+    return { id, provider, full_name: fullName, active: r.active === true, token,
+      field_mapping: checked.mapping,
+      conflict_policy: (r.conflict_policy as RepoConflictPolicy) ?? 'manual',
+      sync_direction: typeof r.sync_direction === 'string' ? r.sync_direction : 'inbound' };
   }
 
   /** One pinned-https call to a fixed official provider host; never a redirect, never the token in a log. */
@@ -303,11 +296,20 @@ export class GithubService {
     Promise<{ status: number; headers: Record<string, string>; body: string }> {
     const resolved = await resolveWebhookUrl(call.url);
     if ('error' in resolved) throw new ProblemException(422, 'validation_failed', { detail: 'The provider address is not a public https address.' });
-    const res = await requestPinnedHttpsBody(resolved.target, {
-      method: call.method ?? 'GET', headers: call.headers, body: call.body,
-      timeoutMs: 15_000, maxResponseBytes: 1_000_000,
-    });
-    return { status: res.status, headers: res.headers, body: res.body.toString('utf8') };
+    // Bounded retry (point 7): 429/5xx only, Retry-After honoured, the
+    // sealed token never leaves the Authorization header of the pinned call.
+    let last: { status: number; headers: Record<string, string>; body: string } | null = null;
+    for (let attempt = 0; attempt < REPO_MAX_ATTEMPTS; attempt++) {
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: call.method ?? 'GET', headers: call.headers, body: call.body,
+        timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+      });
+      last = { status: res.status, headers: res.headers, body: res.body.toString('utf8') };
+      if (!repoRetryable(res.status) || attempt === REPO_MAX_ATTEMPTS - 1) return last;
+      const retryAfter = Number(res.headers['retry-after']);
+      await new Promise((r) => setTimeout(r, repoRetryDelayMs(attempt, Number.isFinite(retryAfter) ? retryAfter : null)));
+    }
+    return last!;
   }
 
   /**
@@ -342,6 +344,7 @@ export class GithubService {
     const b = parse(commentRepoBody, raw);
     const repo = await this.repoForTest(id);
     if (!repo.active) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository is not active.' });
+    if (repo.sync_direction === 'inbound') throw new ProblemException(409, 'invalid_transition', { detail: 'The sync direction is inbound only; set it to two-way or outbound to write back.' });
     if (!repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'No API token is stored for this repository.' });
     const res = await this.providerCall(repoCommentCall(repo.provider, repo.full_name, b.external_id, repo.token, b.text));
     const ok = res.status >= 200 && res.status < 300;
@@ -356,6 +359,7 @@ export class GithubService {
     const repo = await this.repoForTest(id);
     if (repo.provider !== 'github') throw new ProblemException(422, 'validation_failed', { detail: 'Release publishing is the GitHub carrier (package 32).' });
     if (!repo.active || !repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository must be active with a stored API token.' });
+    if (repo.sync_direction === 'inbound') throw new ProblemException(409, 'invalid_transition', { detail: 'The sync direction is inbound only; set it to two-way or outbound to publish.' });
     const idempotencyKey = releaseIdempotencyKey(repo.full_name, b.tag);
     const res = await this.providerCall(githubReleaseCall(repo.token, {
       repoFullName: repo.full_name, tag: b.tag, name: b.name,
@@ -368,11 +372,20 @@ export class GithubService {
     return { ...out, status: res.status, tag: b.tag, idempotency_key: idempotencyKey };
   }
 
-  /** API pull with full pagination, no 100 cap (point 6): every issue/PR page of the repository. */
-  async pullRepo(id: string): Promise<Json> {
+  /**
+   * POST /settings/integrations/github/repos/:id/sync (point 6): pull every
+   * issue page (full pagination, no 100 cap) through pinned-https, apply the
+   * repository's custom field mapping, and land the result locally on
+   * github_links through repo_sync_apply (conflict policy enforced in the
+   * database, one audited transaction, outbox by trigger). A failed pull is
+   * recorded as a dead-letter delivery, never silently dropped.
+   */
+  async syncRepo(id: string, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(syncRepoBody, raw);
     const repo = await this.repoForTest(id);
     if (!repo.active || !repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository must be active with a stored API token.' });
+    if (repo.sync_direction === 'outbound') throw new ProblemException(409, 'invalid_transition', { detail: 'The sync direction is outbound only; set it to inbound or two-way to pull.' });
     const first = repo.provider === 'github'
       ? `https://api.github.com/repos/${repo.full_name}/issues?state=all&per_page=100`
       : repo.provider === 'gitlab'
@@ -380,16 +393,41 @@ export class GithubService {
         : `https://api.bitbucket.org/2.0/repositories/${repo.full_name}/issues?pagelen=100`;
     const auth = repo.provider === 'gitlab'
       ? { 'private-token': repo.token } : { authorization: `Bearer ${repo.token}` };
-    const items = await pullAllPages<Json>(repo.provider, first, async (url) => {
-      const res = await this.providerCall({ url, headers: auth });
-      let body: unknown = null;
-      try { body = JSON.parse(res.body); } catch { body = null; }
-      const list = Array.isArray(body) ? body as Json[]
-        : Array.isArray((body as { values?: unknown })?.values) ? (body as { values: Json[] }).values : [];
-      return { headers: res.headers, body, items: list };
-    });
-    await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${`pull:${repo.provider}:${repo.full_name}:${Date.now()}`}::text, ${'pull'}::text, ${`pulled ${items.length} issue(s)`}::text, ${true}::boolean) AS r`);
-    return { ok: true, provider: repo.provider, full_name: repo.full_name, count: items.length, items };
+    let items: Json[];
+    try {
+      items = await pullAllPages<Json>(repo.provider, first, async (url) => {
+        const res = await this.providerCall({ url, headers: auth });
+        if (res.status < 200 || res.status >= 300) throw new Error(`provider answered ${res.status}`);
+        let body: unknown = null;
+        try { body = JSON.parse(res.body); } catch { body = null; }
+        const list = Array.isArray(body) ? body as Json[]
+          : Array.isArray((body as { values?: unknown })?.values) ? (body as { values: Json[] }).values : [];
+        return { headers: res.headers, body, items: list };
+      });
+    } catch (e) {
+      const detail = e instanceof Error ? e.message.slice(0, 200) : 'sync failed';
+      await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${`sync:${repo.provider}:${repo.full_name}`}::text, ${'sync'}::text, ${`sync failed: ${detail}`}::text, ${false}::boolean) AS r`);
+      throw new ProblemException(502, 'upstream_error', { detail: `The provider sync failed and was recorded for retry: ${detail}` });
+    }
+    const mapped = items.map((item) => ({ mapped: applyRepoFieldMapping(item, repo.field_mapping) }));
+    const applied = await this.door(Prisma.sql`SELECT repo_sync_apply(${id}::uuid, ${JSON.stringify(mapped)}::jsonb, ${`sync:${repo.provider}:${repo.full_name}:${Date.now()}`}::text, ${b.reason}::text) AS r`);
+    return { ...applied, provider: repo.provider, full_name: repo.full_name, pulled: items.length };
+  }
+
+  /** GET /settings/integrations/github/repos/:id/dead-letters: failed deliveries awaiting retry. */
+  async deadLetters(id: string): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT repo_dead_letters(${id}::uuid) AS r`);
+    return { items: rows[0]?.r ?? [] };
+  }
+
+  /** POST /settings/integrations/github/repos/:id/dead-letters/requeue. */
+  async requeueDeadLetter(id: string, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(requeueRepoBody, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    return this.door(Prisma.sql`SELECT repo_dead_letter_requeue(${id}::uuid, ${b.delivery_id}::text, ${b.reason}::text) AS r`);
   }
 
   /**

@@ -1,11 +1,14 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  githubReleaseCall, parseReleaseResult, parseRepoEvent, pullAllPages,
-  releaseIdempotencyKey, repoActivationVerdict, repoCommentCall,
-  repoDeletePlan, repoFingerprint, repoNextPage, repoProbeCall,
+  applyRepoFieldMapping, githubReleaseCall, parseReleaseResult, parseRepoEvent,
+  pullAllPages, releaseIdempotencyKey, repoActivationVerdict, repoCommentCall,
+  repoDeletePlan, repoFingerprint, repoNextPage, repoProbeCall, repoRetryable,
+  repoRetryDelayMs, repoSyncDecision, validateRepoFieldMapping,
   verifyRepoWebhook,
 } from '../src/integrations/repo-providers';
+import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+import { templateById } from '../src/integrations/framework/activation';
 
 /** Packages 11/32/52: GitHub, release publishing, GitLab/Bitbucket (mock HTTP). */
 describe('repo providers', () => {
@@ -50,6 +53,9 @@ describe('repo providers', () => {
     expect(repoNextPage('bitbucket', {}, { next: 'https://api.bitbucket.org/2.0/x?page=2' }))
       .toContain('page=2');
     expect(repoNextPage('github', {}, [])).toBe(null);
+    // a next-page URL off the official host is refused (token never leaves it)
+    expect(repoNextPage('github', { link: '<https://evil.example/x?page=2>; rel="next"' }, [])).toBe(null);
+    expect(repoNextPage('bitbucket', {}, { next: 'https://evil.example/2.0/x' })).toBe(null);
   });
   it('builds write-back and probe calls on fixed official hosts', () => {
     expect(new URL(repoCommentCall('github', 'o/r', '5', 'tok', 'done').url).host).toBe('api.github.com');
@@ -74,5 +80,45 @@ describe('repo providers', () => {
     expect(repoActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(repoActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: fp, testOk: true }).allowed).toBe(true);
     expect(repoDeletePlan('bitbucket')).toHaveLength(4);
+  });
+  it('is in the central catalogs with sealed secret fields and OFF defaults', () => {
+    for (const key of ['github', 'gitlab', 'bitbucket']) {
+      const tpl = connectorTemplate(key);
+      expect(tpl, key).not.toBeNull();
+      expect(tpl!.secret_fields).toEqual(['webhook_secret', 'api_token']);
+      expect(tpl!.required_config).toContain('full_name');
+      expect(tpl!.config_defaults.conflict_policy).toBe('manual');
+      expect(templateById(key), key).not.toBeNull();
+      expect(templateById(key)!.secretFields).toEqual(['webhook_secret', 'api_token']);
+    }
+    expect(connectorTemplate('github')!.scopes.map((s) => s.name)).toContain('repo:release');
+    expect(templateById('gitlab')!.authHeader).toBe('private-token');
+  });
+  it('validates and applies a custom field mapping over the defaults', () => {
+    expect(validateRepoFieldMapping({ summary: 'title' }).ok).toBe(true);
+    expect(validateRepoFieldMapping({ summary: 'nope' }).ok).toBe(false);
+    expect(validateRepoFieldMapping({ 'bad path!': 'title' }).ok).toBe(false);
+    const mapped = applyRepoFieldMapping(
+      { summary: 'Fix pump', iid: 7, state: 'opened', nested: { label: 'x' } },
+      { summary: 'title' });
+    expect(mapped).toMatchObject({ title: 'Fix pump', external_id: '7', state: 'opened' });
+  });
+  it('decides sync conflicts by policy and recency', () => {
+    const base = { localTitle: 'Old', localState: 'open', localUpdatedAt: '2026-12-27T00:00:00Z' };
+    const older = { title: 'New', state: 'closed', updated_at: '2026-12-26T00:00:00Z' };
+    expect(repoSyncDecision({ policy: 'manual', ...base, mapped: older }).action).toBe('conflict');
+    expect(repoSyncDecision({ policy: 'external_wins', ...base, mapped: older }).action).toBe('apply');
+    expect(repoSyncDecision({ policy: 'local_wins', ...base, mapped: older }).action).toBe('skip');
+    expect(repoSyncDecision({ policy: 'manual', ...base,
+      mapped: { ...older, updated_at: '2026-12-28T00:00:00Z' } }).action).toBe('apply');
+    expect(repoSyncDecision({ policy: 'manual', ...base,
+      mapped: { title: 'Old', state: 'open' } }).action).toBe('apply');
+  });
+  it('retries only 429/5xx with bounded backoff honouring Retry-After', () => {
+    expect(repoRetryable(429)).toBe(true);
+    expect(repoRetryable(503)).toBe(true);
+    expect(repoRetryable(422)).toBe(false);
+    expect(repoRetryDelayMs(0, 2)).toBe(2000);
+    expect(repoRetryDelayMs(10, null)).toBeLessThanOrEqual(30_000);
   });
 });

@@ -1,0 +1,195 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  useDeleteRepoProvider, usePublishRelease, useRepoDeadLetters, useRepoProviders,
+  useRequeueDeadLetter, useSaveRepoProvider, useSyncRepoProvider, useTestRepoProvider,
+  type RepoProvider, type RepoRow,
+} from "@/api/repoProviders";
+import { errText } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
+import { useToast } from "@/components/Toast";
+import { Select } from "@/components/ui/Select";
+
+const PROVIDERS: RepoProvider[] = ["github", "gitlab", "bitbucket"];
+
+/**
+ * Settings > External integrations > Repositories (packages 11/32/52):
+ * GitHub (incl. native Release publishing), GitLab and Bitbucket on the one
+ * repository register. OFF by default: save off, run Test Connection (or
+ * receive a verified ping), then activate — the server refuses activation
+ * without a recorded test for the exact fingerprint. Secrets are write-only
+ * password fields, sealed server-side and never shown. Custom field mapping
+ * (external field -> local field JSON), conflict policy and sync direction
+ * are entered here; Sync pulls every page and applies it locally.
+ */
+export function RepoProvidersSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useRepoProviders();
+  const save = useSaveRepoProvider();
+  const del = useDeleteRepoProvider();
+  const test = useTestRepoProvider();
+  const sync = useSyncRepoProvider();
+  const release = usePublishRelease();
+  const requeue = useRequeueDeadLetter();
+  const [provider, setProvider] = useState<RepoProvider>("github");
+  const [fullName, setFullName] = useState("");
+  const [secret, setSecret] = useState("");
+  const [token, setToken] = useState("");
+  const [active, setActive] = useState(false);
+  const [mapping, setMapping] = useState("{}");
+  const [policy, setPolicy] = useState("manual");
+  const [direction, setDirection] = useState("inbound");
+  const [reason, setReason] = useState("");
+  const [tag, setTag] = useState("");
+  const [deadFor, setDeadFor] = useState<string | null>(null);
+  const dead = useRepoDeadLetters(deadFor);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="repo-providers-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} testid="repo-providers-loading" />;
+  const rows: RepoRow[] = q.data.items;
+  const busy = save.isPending || del.isPending || test.isPending || sync.isPending || release.isPending;
+  const reasonOk = reason.trim().length >= 3;
+  const onSave = () => {
+    let fieldMapping: Record<string, string>;
+    try { fieldMapping = JSON.parse(mapping) as Record<string, string>; }
+    catch { toast(t("repoProviders.mapping_invalid")); return; }
+    save.mutate({
+      provider, full_name: fullName.trim(), webhook_secret: secret,
+      ...(token ? { api_token: token } : {}), active,
+      field_mapping: fieldMapping, conflict_policy: policy,
+      sync_direction: direction, reason: reason.trim(),
+    }, {
+      onSuccess: () => { toast(t("settings.audited")); setSecret(""); setToken(""); },
+      onError: (e) => toast(errText(e, t)),
+    });
+  };
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-repo-providers">
+      <div>
+        <h3 className="font-bold">{t("repoProviders.title")}</h3>
+        <p className="text-sm text-mute">{t("repoProviders.note")}</p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.provider")}</span>
+          <Select className="input mt-1 w-full" data-testid="repo-provider" value={provider}
+            onChange={(e) => setProvider(e.target.value as RepoProvider)}>
+            {PROVIDERS.map((p) => <option key={p} value={p}>{t(`repoProviders.p_${p}`)}</option>)}
+          </Select>
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.full_name")}</span>
+          <input className="input mt-1 w-full" dir="ltr" data-testid="repo-full-name" value={fullName}
+            placeholder="owner/name" onChange={(e) => setFullName(e.target.value)} />
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.webhook_secret")}</span>
+          <input type="password" autoComplete="new-password" className="input mt-1 w-full" dir="ltr"
+            data-testid="repo-webhook-secret" value={secret} onChange={(e) => setSecret(e.target.value)} />
+          <span className="block text-xs text-mute">{t("repoProviders.secret_note")}</span>
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.api_token")}</span>
+          <input type="password" autoComplete="new-password" className="input mt-1 w-full" dir="ltr"
+            data-testid="repo-api-token" value={token} onChange={(e) => setToken(e.target.value)} />
+        </label>
+        <label className="block text-sm md:col-span-2">
+          <span className="font-semibold">{t("repoProviders.field_mapping")}</span>
+          <textarea className="input mt-1 w-full" dir="ltr" rows={3} data-testid="repo-field-mapping"
+            value={mapping} onChange={(e) => setMapping(e.target.value)} />
+          <span className="block text-xs text-mute">{t("repoProviders.field_mapping_note")}</span>
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.conflict_policy")}</span>
+          <Select className="input mt-1 w-full" data-testid="repo-conflict-policy" value={policy}
+            onChange={(e) => setPolicy(e.target.value)}>
+            <option value="manual">{t("repoProviders.conflict_manual")}</option>
+            <option value="external_wins">{t("repoProviders.conflict_external")}</option>
+            <option value="local_wins">{t("repoProviders.conflict_local")}</option>
+          </Select>
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.sync_direction")}</span>
+          <Select className="input mt-1 w-full" data-testid="repo-sync-direction" value={direction}
+            onChange={(e) => setDirection(e.target.value)}>
+            <option value="inbound">{t("repoProviders.direction_inbound")}</option>
+            <option value="two_way">{t("repoProviders.direction_two_way")}</option>
+            <option value="outbound">{t("repoProviders.direction_outbound")}</option>
+          </Select>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="repo-active" checked={active}
+            onChange={(e) => setActive(e.target.checked)} />
+          {t("repoProviders.active")}
+        </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.reason")}</span>
+          <input className="input mt-1 w-full" data-testid="repo-reason" value={reason}
+            onChange={(e) => setReason(e.target.value)} />
+        </label>
+      </div>
+      <button type="button" className="btn btn-accent" data-testid="repo-save" disabled={busy || !reasonOk || !fullName.trim() || secret.length < 8}
+        onClick={onSave}>{t("common.save")}</button>
+      <ul className="space-y-2">
+        {rows.map((r) => (
+          <li key={r.id} className="rounded border p-3 text-sm" data-testid={`repo-row-${r.provider}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <strong dir="ltr">{r.full_name}</strong>
+              <span>{t(`repoProviders.p_${r.provider}`)}</span>
+              <span>{r.active ? t("repoProviders.on") : t("repoProviders.off")}</span>
+              <span>{t("repoProviders.links", { n: r.links })}</span>
+              {r.conflicts > 0 && <span className="text-lateInk">{t("repoProviders.conflicts", { n: r.conflicts })}</span>}
+              {r.dead_letters > 0 && <span className="text-lateInk">{t("repoProviders.dead", { n: r.dead_letters })}</span>}
+              <span className="text-mute">{t("repoProviders.last_test", { s: r.last_test_status ?? "—" })}</span>
+              <span className="text-mute">{t("repoProviders.last_sync", { s: r.last_sync_status ?? "—" })}</span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className="btn" disabled={busy || !reasonOk}
+                onClick={() => test.mutate({ id: r.id, reason: reason.trim() },
+                  { onSuccess: (v) => toast(v.detail), onError: (e) => toast(errText(e, t)) })}>
+                {t("repoProviders.test")}</button>
+              <button type="button" className="btn" disabled={busy || !reasonOk || !r.active}
+                onClick={() => sync.mutate({ id: r.id, reason: reason.trim() },
+                  { onSuccess: (v) => toast(t("repoProviders.sync_done", { a: v.applied, c: v.conflicts })),
+                    onError: (e) => toast(errText(e, t)) })}>
+                {t("repoProviders.sync")}</button>
+              {r.provider === "github" && (
+                <>
+                  <input className="input w-32" dir="ltr" data-testid="repo-release-tag" value={tag}
+                    placeholder="v1.0.0" onChange={(e) => setTag(e.target.value)} />
+                  <button type="button" className="btn" disabled={busy || !reasonOk || !r.active || !tag.trim()}
+                    onClick={() => release.mutate(
+                      { id: r.id, tag: tag.trim(), name: tag.trim(), notes: "", prerelease: false, reason: reason.trim() },
+                      { onSuccess: () => toast(t("repoProviders.release_done")), onError: (e) => toast(errText(e, t)) })}>
+                    {t("repoProviders.release")}</button>
+                </>
+              )}
+              <button type="button" className="btn" onClick={() => setDeadFor(deadFor === r.id ? null : r.id)}>
+                {t("repoProviders.dead_letters")}</button>
+              <button type="button" className="btn" disabled={busy || !reasonOk}
+                onClick={() => del.mutate({ id: r.id, reason: reason.trim() },
+                  { onSuccess: () => toast(t("settings.audited")), onError: (e) => toast(errText(e, t)) })}>
+                {t("common.delete")}</button>
+            </div>
+            {deadFor === r.id && (
+              <ul className="mt-2 space-y-1" data-testid="repo-dead-letters">
+                {(dead.data?.items ?? []).map((d) => (
+                  <li key={d.delivery_id} className="flex flex-wrap gap-2">
+                    <span dir="ltr">{d.event}</span><span>{d.note}</span>
+                    <span>{t("repoProviders.attempts", { n: d.attempts })}</span>
+                    <button type="button" className="btn" disabled={!reasonOk}
+                      onClick={() => requeue.mutate({ id: r.id, delivery_id: d.delivery_id, reason: reason.trim() },
+                        { onSuccess: () => toast(t("settings.audited")), onError: (e) => toast(errText(e, t)) })}>
+                      {t("repoProviders.requeue")}</button>
+                  </li>
+                ))}
+                {dead.data && dead.data.items.length === 0 && <li>{t("repoProviders.no_dead")}</li>}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      {rows.length === 0 && <p className="text-sm text-mute">{t("repoProviders.empty")}</p>}
+    </section>
+  );
+}

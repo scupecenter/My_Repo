@@ -80,11 +80,25 @@ export class GithubAdminController {
     return this.svc.publishRelease(id, body);
   }
 
-  /** API pull of every issue page, no 100 cap. */
-  @Post('repos/:id/pull')
+  /** Sync: pull every issue page (no 100 cap), apply field mapping locally. */
+  @Post('repos/:id/sync')
   @HttpCode(200)
-  pullRepo(@Param('id') id: string) {
-    return this.svc.pullRepo(id);
+  syncRepo(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.syncRepo(id, body);
+  }
+
+  /** Failed deliveries (DLQ) awaiting retry for one repository. */
+  @Get('repos/:id/dead-letters')
+  @Header('Cache-Control', 'no-store')
+  deadLetters(@Param('id') id: string) {
+    return this.svc.deadLetters(id);
+  }
+
+  /** Requeue one dead-letter delivery (audited, reason required). */
+  @Post('repos/:id/dead-letters/requeue')
+  @HttpCode(200)
+  requeueDeadLetter(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.requeueDeadLetter(id, body);
   }
 }
 

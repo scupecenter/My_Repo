@@ -128,7 +128,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.github_repo_for_provider(p_provider text, p_full_name text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook_lookup' THEN
+  IF public.app_ctx() ->> 'job' IS DISTINCT FROM 'github_webhook_lookup' THEN
     RAISE EXCEPTION 'repository lookup: a verified webhook lookup context is required'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -197,7 +197,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.github_repo_secret(p_repo_id uuid)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'github_webhook_lookup' THEN
+  IF public.app_ctx() ->> 'job' IS DISTINCT FROM 'github_webhook_lookup' THEN
     RAISE EXCEPTION 'github repository secret: a verified webhook lookup context is required'
       USING ERRCODE = 'insufficient_privilege';
   END IF;

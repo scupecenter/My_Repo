@@ -122,15 +122,23 @@ export function repoNextPage(
   headers: Record<string, string | undefined>,
   body: unknown,
 ): string | null {
+  // SSRF/token-leak guard: a next-page URL is followed with the sealed
+  // token, so it must stay on the provider's fixed official host.
+  const pinned = (raw: string): string | null => {
+    try {
+      const u = new URL(raw);
+      return u.protocol === 'https:' && u.host === REPO_HOSTS[provider] ? raw : null;
+    } catch { return null; }
+  };
   if (provider === 'bitbucket') {
     const next = (body as { next?: unknown } | null)?.next;
-    return typeof next === 'string' && next.startsWith('https://') ? next : null;
+    return typeof next === 'string' ? pinned(next) : null;
   }
   const link = headers.link ?? headers.Link;
   if (!link) return null;
   for (const part of link.split(',')) {
     const match = part.match(/<([^>]+)>\s*;\s*rel="next"/);
-    if (match && match[1]!.startsWith('https://')) return match[1]!;
+    if (match) return pinned(match[1]!);
   }
   return null;
 }
@@ -278,3 +286,93 @@ export function repoDeletePlan(provider: RepoProvider): string[] {
     'keep historical delivery log read-only',
   ];
 }
+
+// ------------------------------------------------- field mapping / conflict
+export type RepoConflictPolicy = 'manual' | 'external_wins' | 'local_wins';
+export type RepoFieldMapping = Record<string, string>;
+
+/** Local fields a custom mapping may write; anything else is refused. */
+export const REPO_LOCAL_FIELDS = ['title', 'state', 'ci_status', 'external_id', 'updated_at'] as const;
+
+export const DEFAULT_REPO_FIELD_MAPPING: RepoFieldMapping = {
+  title: 'title', state: 'state', number: 'external_id', iid: 'external_id',
+  id: 'external_id', updated_at: 'updated_at',
+};
+
+/** Validate an admin-entered mapping: external path -> known local field. */
+export function validateRepoFieldMapping(raw: unknown): { ok: boolean; mapping: RepoFieldMapping; errors: string[] } {
+  const errors: string[] = [];
+  if (raw === null || raw === undefined) return { ok: true, mapping: {}, errors };
+  if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, mapping: {}, errors: ['field_mapping must be an object'] };
+  const mapping: RepoFieldMapping = {};
+  for (const [ext, local] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^[A-Za-z0-9_.]{1,80}$/.test(ext)) { errors.push(`bad external field: ${ext}`); continue; }
+    if (typeof local !== 'string' || !(REPO_LOCAL_FIELDS as readonly string[]).includes(local)) {
+      errors.push(`unknown local field for ${ext}`); continue;
+    }
+    mapping[ext] = local;
+  }
+  return { ok: errors.length === 0, mapping, errors };
+}
+
+function dig(item: Record<string, unknown>, path: string): unknown {
+  let cur: unknown = item;
+  for (const part of path.split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+
+/** Apply the custom mapping (over the defaults) to one pulled item. */
+export function applyRepoFieldMapping(
+  item: Record<string, unknown>, custom: RepoFieldMapping,
+): Record<string, string | null> {
+  const mapping = { ...DEFAULT_REPO_FIELD_MAPPING, ...custom };
+  const out: Record<string, string | null> = {};
+  for (const [ext, local] of Object.entries(mapping)) {
+    const v = dig(item, ext);
+    if (v !== undefined && v !== null && typeof v !== 'object') out[local] = String(v);
+  }
+  return out;
+}
+
+export interface RepoSyncDecision { action: 'apply' | 'conflict' | 'skip'; reason: string }
+
+/**
+ * Conflict rule for one inbound item against the local link row: a newer
+ * external update applies; an older-or-equal one that disagrees is a
+ * conflict under `manual` (kept for the admin, never silently overwritten),
+ * applies under `external_wins`, and is skipped under `local_wins`.
+ */
+export function repoSyncDecision(input: {
+  policy: RepoConflictPolicy;
+  localTitle: string | null; localState: string | null; localUpdatedAt: string | null;
+  mapped: Record<string, string | null>;
+}): RepoSyncDecision {
+  const extAt = input.mapped.updated_at ? Date.parse(input.mapped.updated_at) : NaN;
+  const locAt = input.localUpdatedAt ? Date.parse(input.localUpdatedAt) : NaN;
+  const disagrees = (input.mapped.title != null && input.localTitle != null && input.mapped.title !== input.localTitle)
+    || (input.mapped.state != null && input.localState != null && input.mapped.state !== input.localState);
+  if (!disagrees) return { action: 'apply', reason: 'no_disagreement' };
+  if (Number.isFinite(extAt) && (!Number.isFinite(locAt) || extAt > locAt)) {
+    return { action: 'apply', reason: 'external_newer' };
+  }
+  if (input.policy === 'external_wins') return { action: 'apply', reason: 'external_wins' };
+  if (input.policy === 'local_wins') return { action: 'skip', reason: 'local_wins' };
+  return { action: 'conflict', reason: 'manual_conflict' };
+}
+
+// ------------------------------------------------------------ retry / DLQ
+/** Retryable provider answers: rate limit and server errors only. */
+export function repoRetryable(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/** Bounded exponential backoff honouring Retry-After (seconds), capped. */
+export function repoRetryDelayMs(attempt: number, retryAfterSeconds?: number | null): number {
+  if (retryAfterSeconds && retryAfterSeconds > 0) return Math.min(retryAfterSeconds * 1000, 60_000);
+  return Math.min(500 * 2 ** Math.max(0, attempt), 30_000);
+}
+
+export const REPO_MAX_ATTEMPTS = 3;
