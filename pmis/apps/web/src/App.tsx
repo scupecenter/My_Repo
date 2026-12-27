@@ -2,7 +2,7 @@ import { DESIGN48_FOUNDATION_ROUTE } from '@/api/aiDesign48Foundation';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
 import { currentLocale, ensureLocale } from '@/i18n';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
@@ -20,6 +20,8 @@ import { PackArchivePage } from '@/pages/reports/PackArchive';
 import { FaviconSync } from '@/components/PublicLogo';
 import { ConnectManifestSync } from '@/components/ConnectManifestSync';
 import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
+import { onNativeCallVoipToken, onNativeCallWake } from '@/lib/nativeCalls';
+import { registerConnectMobileDevice } from '@/api/connectMobile';
 
 /* SKILLS-FIX-20261218-18 (LCP): only Login stays in the entry chunk. Every other screen below —
    Home, Portal, the session gates (ChangePassword/EmployeeId/Pending), the signed-out screens
@@ -250,6 +252,35 @@ function shareLoginTarget(loc: { pathname: string; search: string; hash: string 
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }
 
+/**
+ * Native call wake + VoIP token (CallKit/PushKit, lib/nativeCalls): a no-op
+ * on the web. The plugin already reported the incoming call to CallKit
+ * synchronously from the IDs-only wake; here the signed-in shell opens the
+ * call screen (the caller name is fetched after auth there) and registers
+ * the PushKit token in the one device registry, under a stable per-device
+ * id kept on the device only.
+ */
+function NativeCallWakeSync() {
+  const nav = useNavigate();
+  useEffect(() => {
+    let cancelled = false;
+    const removers: (() => Promise<void>)[] = [];
+    const keep = (h: { remove: () => Promise<void> }) => { if (cancelled) void h.remove(); else removers.push(h.remove); };
+    void onNativeCallWake((callId) => nav(`/connect/calls/${callId}`)).then(keep);
+    void onNativeCallVoipToken((token) => {
+      let deviceId = window.localStorage.getItem('connect-device-id');
+      if (!deviceId) {
+        deviceId = crypto.randomUUID();
+        window.localStorage.setItem('connect-device-id', deviceId);
+      }
+      void registerConnectMobileDevice({ device_id: deviceId, platform: 'ios', push_token: token })
+        .catch(() => undefined);
+    }).then(keep);
+    return () => { cancelled = true; for (const r of removers) void r(); };
+  }, [nav]);
+  return null;
+}
+
 function Gate() {
   // SKILLS-FIX-20261218-18: entering the signed-in area is when the full language catalogue is
   // needed; load it now (the core painted /login already). Fire-and-forget: screens re-render
@@ -265,6 +296,7 @@ function Gate() {
   // dialog/two-factor code is not part of what a /login visitor downloads.
   return (
     <Suspense fallback={<ScreenSkeleton testid="gate-loading" />}>
+      <NativeCallWakeSync />
       <StepUpProvider><ChangePreviewProvider><AnnouncementPopup />{gated(session)}</ChangePreviewProvider></StepUpProvider>
     </Suspense>
   );

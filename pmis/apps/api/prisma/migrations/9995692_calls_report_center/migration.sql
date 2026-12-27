@@ -1,7 +1,8 @@
 -- 9995692_calls_report_center (#4267, packages 35 LiveKit / 42 TURN, point 9):
 -- the dedicated Report Center surface for Connect calls. Two ready reports
 -- (calls_activity, turn_delivery) read through this one definer door; the
--- call ledger, delivery log, webhook/egress ledgers and the server config
+-- call ledger, delivered invitations (central notifications), webhook/egress
+-- ledgers and the server config
 -- stay definer-only with FORCE RLS and are never read directly by the
 -- application role. The door returns aggregates and ledger facts only:
 -- never a room name, a token, a secret, a TURN credential or a participant
@@ -22,9 +23,10 @@ BEGIN
     RETURN (
       WITH rows AS (
         SELECT c.id, c.kind, c.started_at, c.ended_at,
-               (SELECT count(*)::int FROM public.connect_call_deliveries d WHERE d.call_id = c.id) AS invitations,
-               (SELECT count(*)::int FROM public.connect_call_deliveries d
-                 WHERE d.call_id = c.id AND d.status = 'sent') AS delivered,
+               (SELECT count(*)::int FROM public.notifications d
+                 WHERE d.kind = 'call_incoming' AND d.link = '/connect/calls/' || c.id::text) AS invitations,
+               (SELECT count(*)::int FROM public.notifications d
+                 WHERE d.kind = 'call_incoming' AND d.link = '/connect/calls/' || c.id::text) AS delivered,
                (SELECT count(*)::int FROM public.connect_call_egress e WHERE e.call_id = c.id) AS recordings
           FROM public.connect_calls c
          WHERE (p_from IS NULL OR c.started_at::date >= p_from)
@@ -61,16 +63,18 @@ BEGIN
                    FROM public.connect_calls_config c WHERE c.id = 1),
         'rows', coalesce((SELECT jsonb_agg(row ORDER BY state) FROM (
             SELECT jsonb_build_object(
-                     'state', d.status,
+                     'state', 'sent',
                      'channel', d.channel,
                      'deliveries', count(*)::int,
-                     'attempts', coalesce(sum(d.attempts), 0)::int,
-                     'dead_letter', count(*) FILTER (WHERE d.status = 'dead_letter')::int) AS row,
-                   d.status AS state
-              FROM public.connect_call_deliveries d
-             WHERE (p_from IS NULL OR d.created_at::date >= p_from)
+                     'attempts', count(*)::int,
+                     'dead_letter', 0) AS row,
+                   'sent' AS state
+              FROM public.notifications d
+             WHERE d.kind = 'call_incoming'
+               AND d.link ~ '^/connect/calls/[0-9a-fA-F-]{36}$'
+               AND (p_from IS NULL OR d.created_at::date >= p_from)
                AND (p_to IS NULL OR d.created_at::date <= p_to)
-             GROUP BY d.status, d.channel) s), '[]'::jsonb))
+             GROUP BY d.channel) s), '[]'::jsonb))
     );
   END IF;
   PERFORM public.wf_err('validation_failed',

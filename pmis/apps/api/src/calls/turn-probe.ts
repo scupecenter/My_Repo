@@ -229,24 +229,32 @@ export async function probeTurnAllocation(
   const target = parseTurnUrl(turnUrl);
   if (!target) return { ok: false, detail: 'the TURN address could not be parsed for the live probe', relayed: null };
   const address = await resolvePublic(target.host);
-  const first = parseStunResponse(await exchange(target, address, buildAllocateRequest(randomBytes(12)), timeoutMs));
-  if (!first) return { ok: false, detail: 'the TURN server answered a non-STUN response', relayed: null };
+  const firstTxid = randomBytes(12);
+  const first = parseStunResponse(await exchange(target, address, buildAllocateRequest(firstTxid), timeoutMs));
+  if (!first || !first.txid.equals(firstTxid)) {
+    return { ok: false, detail: 'the TURN server answered a non-STUN or mismatched response', relayed: null };
+  }
+  // An allocation granted without auth proves nothing about the sealed
+  // secret the clients will present, so it is not a passing proof.
   if (first.type === 0x0103 && first.relayed) {
-    return { ok: true, detail: `TURN allocation succeeded without auth (relayed ${first.relayed})`, relayed: first.relayed };
+    return { ok: false, detail: 'the TURN server allocated without auth, so the sealed TURN secret is unproved; require authentication on the TURN server', relayed: null };
   }
   if (first.errorCode !== 401 || !first.realm || !first.nonce) {
     return { ok: false, detail: `the TURN server refused Allocate (error ${first.errorCode ?? first.type})`, relayed: null };
   }
   const key = turnLongTermKey(username, first.realm, credential);
   const auth = { username, realm: first.realm, nonce: first.nonce, key };
+  const secondTxid = randomBytes(12);
   const second = parseStunResponse(
-    await exchange(target, address, buildAllocateRequest(randomBytes(12), auth), timeoutMs), key);
-  if (!second) return { ok: false, detail: 'the TURN server answered a non-STUN response to the authenticated Allocate', relayed: null };
+    await exchange(target, address, buildAllocateRequest(secondTxid, auth), timeoutMs), key);
+  if (!second || !second.txid.equals(secondTxid)) {
+    return { ok: false, detail: 'the TURN server answered a non-STUN or mismatched response to the authenticated Allocate', relayed: null };
+  }
   if (second.type !== 0x0103 || !second.relayed) {
     return { ok: false, detail: `the TURN server refused the authenticated Allocate (error ${second.errorCode ?? second.type}); check the sealed TURN secret`, relayed: null };
   }
-  if (second.integrityOk === false) {
-    return { ok: false, detail: 'the TURN Allocate response failed MESSAGE-INTEGRITY verification', relayed: null };
+  if (second.integrityOk !== true) {
+    return { ok: false, detail: 'the TURN Allocate response carried no verified MESSAGE-INTEGRITY', relayed: null };
   }
   // Release the allocation; a failed release still proved the allocation.
   await exchange(target, address, buildRefreshRequest(randomBytes(12), auth), 3000).catch(() => undefined);

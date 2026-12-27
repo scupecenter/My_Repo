@@ -11,11 +11,11 @@
 -- calls, at every write door, requires that proof to be < 10 minutes old and
 -- to match the stored fingerprint. Changing any tested field resets the
 -- proof and disables calls atomically (99954 trigger, widened here).
--- Complete delete wipes config, both sealed secrets, the test proof, turns
--- calls off and expires pending invitations. Call lifecycle events travel
--- the one automation_event_outbox (dedupe keys, IDs-only subjects, never a
--- token/room/secret); connect_call_deliveries stays the delivery ledger
--- (retry/dead-letter log) for the in-app invitation channel only.
+-- Complete delete wipes config, both sealed secrets, the test proof and
+-- turns calls off. Call lifecycle events and call invitations travel the
+-- one automation_event_outbox (dedupe keys, IDs-only subjects, never a
+-- token/room/secret); invitations are delivered at call start straight
+-- into the central notifications unit (99956) -- no parallel queue.
 
 ALTER TABLE public.connect_calls_config
   ADD COLUMN IF NOT EXISTS turn_url text NOT NULL DEFAULT '',
@@ -200,8 +200,8 @@ BEGIN
 END $$;
 
 -- Complete delete: config, both sealed secrets and the test proof are wiped,
--- calls are switched off in the same transaction, pending invitations expire
--- instead of ringing, and one outbox event records the deletion (IDs only).
+-- calls are switched off in the same transaction, and one outbox event
+-- records the deletion (IDs only).
 CREATE OR REPLACE FUNCTION public.admin_clear_calls_config(p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.connect_calls_config%ROWTYPE;
@@ -230,11 +230,6 @@ BEGIN
   SET value = jsonb_set(coalesce(value, '{}'::jsonb), ARRAY['enabled'], 'false'::jsonb),
       updated_at = now()
   WHERE key = 'calls.features' AND coalesce((value ->> 'enabled')::boolean, false);
-  IF to_regclass('public.connect_call_deliveries') IS NOT NULL THEN
-    UPDATE public.connect_call_deliveries
-    SET status = 'expired', updated_at = now(), last_error = 'calls configuration deleted'
-    WHERE status IN ('pending', 'retry');
-  END IF;
   PERFORM public.calls_emit('calls_config_deleted',
     jsonb_build_object('setting_key', 'calls.config'),
     'calls-config-deleted:' || (cur.version + 1)::text);
@@ -328,7 +323,7 @@ BEGIN
   INSERT INTO public.connect_calls (kind, ref_id, room, started_by)
   VALUES (p_kind, p_ref, 'call_' || replace(gen_random_uuid()::text, '-', ''), public.app_actor())
   RETURNING id INTO nid;
-  PERFORM public.call_delivery_enqueue(nid);
+  PERFORM public.call_invite_deliver(nid);
   PERFORM public.calls_emit('call_started',
     jsonb_build_object('call_id', nid, 'kind', p_kind, 'ref_id', p_ref, 'started_by', public.app_actor()),
     'call-started:' || nid::text);

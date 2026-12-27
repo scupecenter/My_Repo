@@ -7,6 +7,10 @@ import { getCallToken, useCall, useCallEgress, useCallsFeatures, useEndCall } fr
 import { useMe } from '@/api/hooks';
 import { QueryFallback } from '@/components/States';
 import { errText } from '@/components/FormDialog';
+import {
+  endNativeCall, nativeCallUuid, onNativeCallAction, reportIncomingNativeCall,
+  reportNativeCallConnected, setNativeCallHeld, setNativeCallMuted, startOutgoingNativeCall,
+} from '@/lib/nativeCalls';
 
 /**
  * Calls (8064): the call page. The server mints the LiveKit room token (membership proof and audit happen on the
@@ -31,6 +35,60 @@ export function CallPage() {
   const tilesRef = useRef<HTMLDivElement>(null);
   const videoAllowed = features.data?.video !== false;
   const mine = call.data && me.data ? call.data.started_by.id === me.data.user.id : false;
+  // Native call UI (CallKit / ConnectionService) through lib/nativeCalls:
+  // a no-op on the web, the system call surface on the phone. One stable
+  // UUID per ledger call, so the wake, this screen and a replay all report
+  // the same system call.
+  const nativeUuid = callId ? nativeCallUuid(callId) : null;
+  const nativeReported = useRef(false);
+  const [held, setHeld] = useState(false);
+
+  useEffect(() => {
+    if (!callId || !nativeUuid || !call.data || !me.data || nativeReported.current) return;
+    nativeReported.current = true;
+    const video = videoAllowed && features.data?.video !== false;
+    if (mine) {
+      void startOutgoingNativeCall({ callId, uuid: nativeUuid, displayName: me.data.user.display_name ?? '', video });
+    } else {
+      // Caller name fetched after auth from the ledger state, never from the wake.
+      void reportIncomingNativeCall({ callId, uuid: nativeUuid, displayName: call.data.started_by.display_name ?? '', video });
+    }
+  }, [callId, nativeUuid, call.data, me.data, mine, videoAllowed, features.data?.video]);
+
+  // System-UI actions mirror into the room and the ledger: decline/end
+  // close the call (the starter ends it for all, anyone else leaves),
+  // mute/hold mirror into LiveKit and back to the system UI.
+  useEffect(() => {
+    if (!callId || !nativeUuid) return;
+    let remove: (() => Promise<void>) | null = null;
+    let cancelled = false;
+    void onNativeCallAction((e) => {
+      if (e.uuid !== nativeUuid) return;
+      if (e.action === 'decline' || e.action === 'end') {
+        room.disconnect();
+        if (mine) end.mutate({ id: callId });
+        nav(-1);
+      } else if (e.action === 'mute' || e.action === 'unmute') {
+        const muted = e.action === 'mute';
+        void room.localParticipant.setMicrophoneEnabled(!muted).then(() => {
+          setMicOn(!muted);
+          void setNativeCallMuted(nativeUuid, muted);
+        });
+      } else if (e.action === 'hold' || e.action === 'unhold') {
+        const hold = e.action === 'hold';
+        void room.localParticipant.setMicrophoneEnabled(!hold && micOn).then(() => {
+          setHeld(hold);
+          void setNativeCallHeld(nativeUuid, hold);
+        });
+      }
+      // 'answer' needs nothing here: opening this screen is the join, and
+      // reportNativeCallConnected fires when the media is live below.
+    }).then((h) => { if (cancelled) void h.remove(); else remove = h.remove; });
+    return () => { cancelled = true; if (remove) void remove(); };
+    // micOn is read for the hold restore only; re-subscribing on every
+    // toggle would drop system actions between remove and re-add.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callId, nativeUuid, room, mine, end, nav]);
 
   useEffect(() => {
     if (!callId) return;
@@ -56,23 +114,36 @@ export function CallPage() {
         await room.localParticipant.setMicrophoneEnabled(true);
         if (cancelled) { room.disconnect(); return; }
         setState('live');
+        if (nativeUuid) void reportNativeCallConnected(nativeUuid);
       } catch (e) {
-        if (!cancelled) { setErr(e instanceof Error ? e.message : String(e)); setState('error'); }
+        if (!cancelled) {
+          setErr(e instanceof Error ? e.message : String(e)); setState('error');
+          if (nativeUuid) void endNativeCall(nativeUuid, 'failed');
+        }
       }
     })();
     return () => {
       cancelled = true;
+      if (nativeUuid) void endNativeCall(nativeUuid, 'ended');
       room.off(RoomEvent.TrackSubscribed, onTrack);
       room.off(RoomEvent.TrackUnsubscribed, offTrack);
       room.removeAllListeners(RoomEvent.Disconnected);
       room.disconnect();
     };
-  }, [callId, room]);
+  }, [callId, room, nativeUuid]);
 
-  const toggleMic = async () => { const next = !micOn; await room.localParticipant.setMicrophoneEnabled(next); setMicOn(next); };
+  const toggleMic = async () => {
+    const next = !micOn;
+    await room.localParticipant.setMicrophoneEnabled(next && !held);
+    setMicOn(next);
+    if (nativeUuid) void setNativeCallMuted(nativeUuid, !next);
+  };
   const toggleCam = async () => { const next = !camOn; await room.localParticipant.setCameraEnabled(next); setCamOn(next); };
   const toggleShare = async () => { const next = !shareOn; await room.localParticipant.setScreenShareEnabled(next); setShareOn(next); };
-  const leave = () => { room.disconnect(); nav(-1); };
+  const leave = () => {
+    if (nativeUuid) void endNativeCall(nativeUuid, 'ended');
+    room.disconnect(); nav(-1);
+  };
 
   if (!call.data) return <QueryFallback queries={[call]} testid="call-loading" />;
   const c = call.data;
@@ -110,7 +181,7 @@ export function CallPage() {
         <button type="button" className="btn" data-testid="call-leave" onClick={leave}><PhoneOff size={14} aria-hidden />{t('calls.leave')}</button>
         {mine && c.live && (
           <button type="button" className="btn btn-accent" data-testid="call-end" disabled={end.isPending}
-            onClick={() => end.mutate({ id: c.id }, { onSuccess: () => { room.disconnect(); nav(-1); } })}>{t('calls.end')}</button>
+            onClick={() => end.mutate({ id: c.id }, { onSuccess: () => { if (nativeUuid) void endNativeCall(nativeUuid, 'ended'); room.disconnect(); nav(-1); } })}>{t('calls.end')}</button>
         )}
       </div>
     </div>

@@ -569,7 +569,7 @@ export class CallsService {
     return { url, httpBase: livekitHttpBase(url), apiKey, secret, turnUrl, turnSecret };
   }
 
-  /** The call-invitation delivery log (99956): admin.settings only, IDs-only payloads, newest first. */
+  /** The delivered call-invitation log (99956): admin.settings only, IDs-only payloads, newest first. */
   async deliveryLog(limitRaw: string | undefined, cursorRaw?: string): Promise<Record<string, unknown>> {
     const limit = Math.max(1, Number(limitRaw ?? 50) || 50);
     const cursor = cursorRaw && /^\d{4}-\d{2}-\d{2}T[^|]{1,40}\|[0-9a-fA-F-]{36}$/.test(cursorRaw) ? cursorRaw : null;

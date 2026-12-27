@@ -55,7 +55,7 @@ export const REPORTS: readonly ReportDef[] = [
   // calls_report_json definer door (9995692); aggregates only, never a
   // room, token, secret or participant name.
   { key: 'calls_activity', register: 'connect_calls', source: 'calls', group: 'connect', title_en: 'Connect calls activity', title_ar: 'نشاط مكالمات التواصل', group_by: 'state', default_view: 'grouped' },
-  { key: 'turn_delivery', register: 'connect_call_deliveries', source: 'calls', group: 'connect', title_en: 'TURN and call invitation delivery', title_ar: 'تسليم TURN ودعوات المكالمات', group_by: 'state', default_view: 'table' },
+  { key: 'turn_delivery', register: 'notifications', source: 'calls', group: 'connect', title_en: 'TURN and call invitation delivery', title_ar: 'تسليم TURN ودعوات المكالمات', group_by: 'state', default_view: 'table' },
 ];
 
 export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find((r) => r.key === key);

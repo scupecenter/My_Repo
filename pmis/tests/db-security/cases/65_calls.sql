@@ -84,22 +84,22 @@ SELECT calls_config_for_token();
 -- @end
 
 -- @case CA-10
--- @title Carol counts the call delivery rows
+-- @title Carol counts the delivered call invitations of another call
 -- @category calls
 -- @actor CAROL
 -- @region 1
 -- @expect output 0
-SELECT count(*) FROM connect_call_deliveries WHERE call_id = '{{CALL_ALICE}}';
+SELECT count(*) FROM notifications WHERE kind = 'call_incoming' AND link = '/connect/calls/{{CALL_ALICE}}';
 -- @end
 
 -- @case CA-11
--- @title The application role cannot write the delivery log directly
+-- @title The application role cannot write a call invitation directly
 -- @category calls
 -- @actor CAROL
 -- @region 1
 -- @expect error 42501
-INSERT INTO connect_call_deliveries (call_id, recipient_id, dedupe_key, payload)
-VALUES ('{{CALL_ALICE}}', '{{CAROL}}', 'injected', '{"type":"call_incoming"}'::jsonb);
+INSERT INTO notifications (user_id, channel, kind, title, link)
+VALUES ('{{CAROL}}', 'in_app', 'call_incoming', 'Incoming call', '/connect/calls/{{CALL_ALICE}}');
 -- @end
 
 -- @case CA-12
@@ -112,12 +112,12 @@ SELECT calls_delivery_log(10);
 -- @end
 
 -- @case CA-13
--- @title Carol drains deliveries without the signed job context
+-- @title Carol delivers invitations for a call she did not start
 -- @category calls
 -- @actor CAROL
 -- @region 1
 -- @expect error 42501
-SELECT call_delivery_drain(10);
+SELECT call_invite_deliver('{{CALL_ALICE}}');
 -- @end
 
 -- @case CA-14

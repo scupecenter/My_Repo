@@ -164,7 +164,6 @@ export class CallClientError extends Error {
 const LOG_MAX = 100;
 
 export class ConnectCallsClient {
-  private readonly baseUrl: string;
   private readonly log: CallDeliveryLogEntry[] = [];
   private readonly tokenCache = new Map<string, { grant: CallRoomGrant; expiresAt: number }>();
   private readonly inFlight = new Map<string, Promise<CallRoomGrant>>();
@@ -176,7 +175,9 @@ export class ConnectCallsClient {
     online: () => boolean;
     /** The shell session's access token, fetched per request, never stored. */
     accessToken: () => Promise<string>;
-    transport?: CallTransport;
+    /** The shell's authenticated transport; required, so this client never
+     * opens a connection of its own. */
+    transport: CallTransport;
     connector?: CallRoomConnector;
     sleep?: (ms: number) => Promise<void>;
     now?: () => number;
@@ -187,7 +188,6 @@ export class ConnectCallsClient {
       throw new CallClientError('base_url_must_be_https', null);
     }
     if (u.username || u.password) throw new CallClientError('base_url_must_not_carry_credentials', null);
-    this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
   }
 
   /** Start/stop the Egress recording of one call (9995691); the server door refuses non-starters and a recording switch that is off. */
@@ -212,18 +212,7 @@ export class ConnectCallsClient {
   }
 
   private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown, retry = false): Promise<T> {
-    const transport = this.opts.transport ?? (async (req) => {
-      const res = await fetch(`${this.baseUrl}${req.path}`, {
-        method: req.method,
-        headers: req.headers,
-        body: req.body === undefined ? undefined : JSON.stringify(req.body),
-        redirect: 'manual',
-      });
-      const text = await res.text();
-      let parsed: unknown = null;
-      try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
-      return { status: res.status, body: parsed };
-    });
+    const transport = this.opts.transport;
     const sleep = this.opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const max = retry ? CALL_TOKEN_MAX_ATTEMPTS : 1;
     for (let attempt = 1; attempt <= max; attempt++) {

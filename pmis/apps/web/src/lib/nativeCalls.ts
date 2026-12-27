@@ -30,6 +30,25 @@ export interface NativeCallsPlugin {
     event: 'nativeCallAction',
     cb: (e: { uuid: string; action: 'answer' | 'decline' | 'end' | 'mute' | 'unmute' | 'hold' | 'unhold' | 'audio_route' }) => void,
   ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    event: 'nativeCallWake',
+    cb: (e: { call_id: string; route_id: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+  addListener(
+    event: 'nativeCallVoipToken',
+    cb: (e: { token: string }) => void,
+  ): Promise<{ remove: () => Promise<void> }>;
+}
+
+/** The stable system-call UUID for one ledger call (same derivation as
+ * apps/connectmobile/src/native-calls.ts, so a replayed wake and the call
+ * screen report the same system call instead of ringing twice). */
+export function nativeCallUuid(callId: string): string {
+  const hex = callId.replace(/-/g, '').toLowerCase().split('');
+  hex[12] = '5';
+  hex[16] = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  const h = hex.join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 const NativeCalls = registerPlugin<NativeCallsPlugin>('NativeCalls');
@@ -104,5 +123,33 @@ export async function onNativeCallAction(
   const p = plugin();
   if (!p) return { supported: false, remove: async () => undefined };
   const handle = await p.addListener('nativeCallAction', cb);
+  return { supported: true, remove: () => handle.remove() };
+}
+
+/** IDs-only VoIP wake (iOS PushKit): the plugin already reported the call
+ * to CallKit synchronously; the app shell opens the call screen, where the
+ * caller name is fetched after auth. A wake whose route does not match its
+ * call id is dropped whole. */
+export async function onNativeCallWake(
+  cb: (callId: string) => void,
+): Promise<{ supported: boolean; remove: () => Promise<void> }> {
+  const p = plugin();
+  if (!p) return { supported: false, remove: async () => undefined };
+  const handle = await p.addListener('nativeCallWake', (e) => {
+    if (UUID_RE.test(e.call_id) && e.route_id === `connect/calls/${e.call_id}`) cb(e.call_id);
+  });
+  return { supported: true, remove: () => handle.remove() };
+}
+
+/** PushKit VoIP token for the device registry (POST
+ * /connect-mobile/push/register); the shell registers it, never stores it. */
+export async function onNativeCallVoipToken(
+  cb: (token: string) => void,
+): Promise<{ supported: boolean; remove: () => Promise<void> }> {
+  const p = plugin();
+  if (!p) return { supported: false, remove: async () => undefined };
+  const handle = await p.addListener('nativeCallVoipToken', (e) => {
+    if (typeof e.token === 'string' && /^[0-9a-f]{32,512}$/i.test(e.token)) cb(e.token);
+  });
   return { supported: true, remove: () => handle.remove() };
 }

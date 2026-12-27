@@ -90,7 +90,7 @@ export function useClearCallsConfig() {
   });
 }
 
-/** The call-invitation delivery log (99956): counts by status + newest IDs-only rows. */
+/** The delivered call-invitation log (99956): sent count + newest IDs-only rows. */
 export const useCallsDeliveries = (enabled = true) => useQuery({ queryKey: ['calls-deliveries'], enabled, queryFn: () => api.get<CallsDeliveryLog>('/settings/calls-deliveries'), staleTime: 15_000 });
 
 /** Egress recording start/stop (9995691): starter/organizer only, only while recording is on. */

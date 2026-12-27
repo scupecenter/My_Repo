@@ -210,6 +210,19 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
     expect(sql).toContain('calls_config_deleted');
     expect(sql).toContain('last_test_fingerprint');
     expect(sql).not.toContain('LIVEKIT_EMBEDDED');
+    expect(sql).not.toContain('connect_call_deliveries');
+    expect(sql).toContain('call_invite_deliver');
+  });
+
+  it('migration 99956 delivers invitations with no parallel queue table', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../prisma/migrations/99956_calls_delivery_log/migration.sql', import.meta.url), 'utf8');
+    expect(sql).not.toContain('CREATE TABLE');
+    expect(sql).not.toContain('connect_call_deliveries');
+    expect(sql).not.toContain('call_delivery_drain');
+    expect(sql).toContain('INSERT INTO public.notifications');
+    expect(sql).toContain('automation_event_outbox');
+    expect(sql).toContain('call_invite_deliver');
   });
 });
 

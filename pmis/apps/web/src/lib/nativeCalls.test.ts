@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  endNativeCall, onNativeCallAction, reportIncomingNativeCall, reportNativeCallConnected,
+  endNativeCall, nativeCallUuid, onNativeCallAction, onNativeCallVoipToken, onNativeCallWake,
+  reportIncomingNativeCall, reportNativeCallConnected,
   setNativeCallHeld, setNativeCallMuted, setNativeCallsPluginForTest, startOutgoingNativeCall,
   type NativeCallsPlugin,
 } from './nativeCalls';
@@ -72,5 +73,29 @@ describe('nativeCalls bridge (CallKit / ConnectionService)', () => {
     const native = await onNativeCallAction(() => undefined);
     expect(native.supported).toBe(true);
     await native.remove();
+  });
+
+  it('derives the stable system-call UUID from the call id', () => {
+    expect(nativeCallUuid(CALL)).toBe(UUID);
+  });
+
+  it('wake and VoIP token listeners validate before reaching the shell', async () => {
+    const listeners = new Map<string, (e: never) => void>();
+    const p = mockPlugin();
+    p.addListener = (async (event: string, cb: (e: never) => void) => {
+      listeners.set(event, cb);
+      return { remove: async () => undefined };
+    }) as NativeCallsPlugin['addListener'];
+    setNativeCallsPluginForTest(p);
+    const wakes: string[] = [];
+    const tokens: string[] = [];
+    await onNativeCallWake((id) => wakes.push(id));
+    await onNativeCallVoipToken((t) => tokens.push(t));
+    listeners.get('nativeCallWake')!({ call_id: CALL, route_id: `connect/calls/${CALL}` } as never);
+    listeners.get('nativeCallWake')!({ call_id: CALL, route_id: 'connect/calls/other' } as never);
+    listeners.get('nativeCallVoipToken')!({ token: 'ab'.repeat(32) } as never);
+    listeners.get('nativeCallVoipToken')!({ token: 'not-a-token' } as never);
+    expect(wakes).toEqual([CALL]);
+    expect(tokens).toEqual(['ab'.repeat(32)]);
   });
 });

@@ -247,7 +247,6 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_ap
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors
 REVOKE ALL ON connect_calls FROM sham_app, pmis_app;  -- 8064: only through the call_* doors (owner pmis_definer)
 REVOKE ALL ON connect_calls_config FROM sham_app, pmis_app;  -- 8064: only through the calls_config_* doors (owner pmis_definer); the secret is read by the signed job calls_token alone
-REVOKE ALL ON connect_call_deliveries FROM sham_app, pmis_app;  -- 99956: only through the call_delivery_* / calls_delivery_log doors (owner pmis_definer)
 REVOKE ALL ON connect_call_webhook_events FROM sham_app, pmis_app;  -- 9995691: only through the signed calls_webhook door (owner pmis_definer)
 REVOKE ALL ON connect_call_egress FROM sham_app, pmis_app;  -- 9995691: only through the call_egress_* doors (owner pmis_definer)
 REVOKE ALL ON ask_saved_chats, ask_chat_shares FROM sham_app, pmis_app;  -- 3240/11986: only through the ask_* saved-chat doors (owner pmis_definer)

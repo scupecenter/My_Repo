@@ -37,7 +37,7 @@ export class CallsSettingsController {
     return this.calls.setConfig(auth, ifMatch, body);
   }
 
-  /** Call-invitation delivery log (99956): pending/sent/retrying/dead-letter rows, IDs-only payloads. */
+  /** Call-invitation delivery log (99956): delivered invitation rows, IDs-only payloads. */
   @Get('settings/calls-deliveries')
   deliveryLog(@Query('limit') limit?: string, @Query('cursor') cursor?: string): Promise<Record<string, unknown>> {
     return this.calls.deliveryLog(limit, cursor);

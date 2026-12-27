@@ -616,15 +616,10 @@ export function CallsSettings() {
       </div>
       <div className="rounded-md bg-soft p-3" data-testid="callset-delivery">
         <h3 className="text-sm font-semibold">{t('callset.delivery')}</h3>
-        <p className="mt-1 text-xs text-mute">{t('callset.delivery_note')}</p>
         {deliveries.data && (
           <>
             <p className="mt-1 text-sm" data-testid="callset-delivery-counts">
-              {t('callset.delivery_counts', {
-                pending: deliveries.data.counts.pending ?? 0, sent: deliveries.data.counts.sent ?? 0,
-                retry: deliveries.data.counts.retry ?? 0, dead: deliveries.data.counts.dead_letter ?? 0,
-                expired: deliveries.data.counts.expired ?? 0,
-              })}
+              {deliveries.data.counts.sent ?? 0}
             </p>
             {deliveries.data.rows.length === 0
               ? <p className="mt-1 text-sm text-mute" data-testid="callset-delivery-empty">{t('callset.delivery_empty')}</p>

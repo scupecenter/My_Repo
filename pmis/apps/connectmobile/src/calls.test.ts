@@ -141,7 +141,7 @@ test('client: a refusal is never retried and the gates stay shut while OFF/offli
 });
 
 test('client: a clear-text or credentialled base URL is refused', () => {
-  const base = { settings: () => ON, online: () => true, accessToken: async () => 'x' };
+  const base = { settings: () => ON, online: () => true, accessToken: async () => 'x', transport: async () => ({ status: 200, body: {} }) };
   assert.throws(() => new ConnectCallsClient({ ...base, baseUrl: 'http://pmis.example.com' }), CallClientError);
   assert.throws(() => new ConnectCallsClient({ ...base, baseUrl: 'https://u:p@pmis.example.com' }), CallClientError);
 });
