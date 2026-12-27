@@ -18893,6 +18893,135 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/storage-driver:
+    get:
+      tags: [settings]
+      operationId: getStorageDriver
+      summary: The live file storage driver (local disk or S3-compatible, MinIO included)
+      description: 'Migration 9637. `admin.settings` view. The driver is install-time-only (ADR 0008): read from the start-up environment, never switched at runtime, and the keys are reported only as set or not set, never by value.'
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StorageDriverStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/storage-driver/requests:
+    get:
+      tags: [settings]
+      operationId: listStorageDriverRequests
+      summary: The storage driver change requests for the installer
+      description: Migration 9637. `admin.settings` view. `status` filters; absent means every request.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [pending, applied, withdrawn, all]}}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/StorageDriverRequest'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [settings]
+      operationId: createStorageDriverRequest
+      summary: File a validated storage driver change request (step-up, reason, audited)
+      description: Migration 9637. `admin.settings` view and a step-up. The target is validated as a whole (an S3 target needs endpoint and bucket and no local fields; a local target carries no S3 fields); at most one request is pending at a time. Filing changes nothing about the running driver; the installer applies it. Audited as `storage_driver_requested`. No keys are accepted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StorageDriverRequestInput'}
+      responses:
+        '201':
+          description: The request id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                additionalProperties: false
+                properties:
+                  id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/storage-driver/requests/{id}/withdraw:
+    post:
+      tags: [settings]
+      operationId: withdrawStorageDriverRequest
+      summary: The requester (or a System Admin) withdraws a pending request (step-up, audited)
+      description: Migration 9637. Only while pending. Audited as `storage_driver_withdrawn`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: {type: [string, 'null'], minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                additionalProperties: false
+                properties:
+                  ok: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/storage-driver/requests/{id}/mark-applied:
+    post:
+      tags: [settings]
+      operationId: markStorageDriverRequestApplied
+      summary: A System Admin other than the requester marks a pending request applied (step-up, reason, If-Match, audited)
+      description: Migration 9637. Accepted only when the live start-up configuration already is the requested target (same driver, and for S3 the same endpoint, bucket and region; for local disk the same directory); otherwise 409 `invalid_transition` and the request stays pending. Audited as `storage_driver_applied`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, row_version]
+                additionalProperties: false
+                properties:
+                  id: {type: string, format: uuid}
+                  status: {type: string, enum: [applied]}
+                  row_version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/marketplace/releases:
     get:
       tags: [settings]
@@ -40483,6 +40612,66 @@ components:
         id: {type: string, format: uuid}
         status: {type: string}
         enabled: {type: boolean}
+        row_version: {type: integer}
+    StorageDriverStatus:
+      type: object
+      required: [driver, variant, endpoint, bucket, region, local_dir, access_key_set, secret_key_set, configured_from, switchable_at_runtime, valid, problems]
+      additionalProperties: false
+      properties:
+        driver: {type: string, enum: [local, s3]}
+        variant: {type: string, enum: [local, minio, aws-s3, s3-compatible]}
+        endpoint: {type: [string, 'null']}
+        bucket: {type: [string, 'null']}
+        region: {type: [string, 'null']}
+        local_dir: {type: string}
+        access_key_set: {type: boolean, description: 'Whether the S3 access key is set in the environment; the value is never returned.'}
+        secret_key_set: {type: boolean, description: 'Whether the S3 secret key is set in the environment; the value is never returned.'}
+        configured_from: {type: string, enum: [environment]}
+        switchable_at_runtime: {type: boolean, description: 'Always false: the driver is install-time-only.'}
+        valid: {type: boolean}
+        problems:
+          type: array
+          items:
+            type: object
+            required: [path, message]
+            additionalProperties: false
+            properties:
+              path: {type: string}
+              message: {type: string}
+    StorageDriverRequestInput:
+      type: object
+      required: [driver, reason]
+      additionalProperties: false
+      properties:
+        driver: {type: string, enum: [local, s3]}
+        endpoint: {type: [string, 'null'], minLength: 1, maxLength: 500, description: 'S3 only; required with bucket for an S3 target, refused on a local target.'}
+        bucket: {type: [string, 'null'], minLength: 1, maxLength: 63, description: 'S3 only; required with endpoint for an S3 target, refused on a local target.'}
+        region: {type: [string, 'null'], minLength: 1, maxLength: 32, description: 'S3 only; absent means the start-up default.'}
+        local_dir: {type: [string, 'null'], minLength: 1, maxLength: 500, description: 'Local only; absent keeps the directory the server already uses.'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    StorageDriverRequest:
+      type: object
+      required: [id, requested_driver, endpoint, bucket, region, local_dir, reason, status, created_at, requested_by, requester_name, decided_by, decider_name, decided_at, decision_reason, applied_by, applier_name, applied_at, row_version]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        requested_driver: {type: string, enum: [local, s3]}
+        endpoint: {type: [string, 'null']}
+        bucket: {type: [string, 'null']}
+        region: {type: [string, 'null']}
+        local_dir: {type: [string, 'null']}
+        reason: {type: string}
+        status: {type: string, enum: [pending, applied, withdrawn]}
+        created_at: {type: string, format: date-time}
+        requested_by: {type: string, format: uuid}
+        requester_name: {type: string}
+        decided_by: {type: [string, 'null'], format: uuid}
+        decider_name: {type: [string, 'null']}
+        decided_at: {type: [string, 'null'], format: date-time}
+        decision_reason: {type: [string, 'null']}
+        applied_by: {type: [string, 'null'], format: uuid}
+        applier_name: {type: [string, 'null']}
+        applied_at: {type: [string, 'null'], format: date-time}
         row_version: {type: integer}
     MarketplaceReleaseInput:
       allOf:

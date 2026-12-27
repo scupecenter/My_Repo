@@ -160,6 +160,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 **Role dialog tabs (N-042).** No new table and no new link. Layout only: the same role fields and the same `PATCH /roles/{id}` body, in three sections.
 **Personal record templates (0741).** `user_record_templates` holds the caller's own templates (register key, name, record type, plain values). It links to `users` (owner) only. It holds no record, site, party or file id, so it creates no link between registers. Starting a record from a template or a previous record copies plain values into the form; the normal create still runs.
 
+
+**Storage driver change requests (9637).** `storage_driver_change_requests` links to `users` three times (`requested_by`, `decided_by`, `applied_by`) and to nothing else: the requested target (local disk, or S3-compatible object storage such as MinIO, named by endpoint, bucket and region) is plain text, never a register record, and no key is stored. Settings > Documents shows the live driver read from the start-up environment and files the request; the installer applies it, and a System Admin other than the requester marks it applied only once the live configuration already is the requested target. Every step writes an audit row (`storage_driver_requested`, `storage_driver_withdrawn`, `storage_driver_applied`). The stored files themselves keep their existing `storage_key` links; a driver change moves no record.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in
