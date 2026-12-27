@@ -259,14 +259,14 @@ const calSyncHandlers = [
     if (!CAL_CONNS.some((c) => c.provider === p)) CAL_CONNS.push({ id: `5c000000-0000-4000-8000-00000000000${CAL_CONNS.length + 1}`, provider: p, calendar_id: 'primary', display_name: 'primary', enabled: true, last_sync_at: null, last_error: null, created_at: new Date().toISOString() });
     return HttpResponse.json({ url: 'about:blank', provider: p });
   }),
-  http.post(`${B}/me/calendar-sync/:id/sync`, ({ params }) => {
+  http.post(`${B}/me/calendar-sync/connections/:id/sync`, ({ params }) => {
     const g = guard(); if (g) return g;
     const c = CAL_CONNS.find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'The connection does not exist.');
     c.last_sync_at = new Date().toISOString();
     return HttpResponse.json({ pushed: 0, pulled: 0, conflicts: 0, error: null });
   }),
-  http.delete(`${B}/me/calendar-sync/:id`, ({ params }) => {
+  http.delete(`${B}/me/calendar-sync/connections/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const i = CAL_CONNS.findIndex((x) => x.id === params.id);
     if (i < 0) return problem(404, 'not_found', 'The connection does not exist.');

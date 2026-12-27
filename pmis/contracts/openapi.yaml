@@ -4697,7 +4697,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/BadGateway'}
+        '502': {description: The calendar provider cannot be reached.}
   /settings/integrations/external/calendar/pull:
     post:
       tags: [settings]
@@ -4726,7 +4726,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/BadGateway'}
+        '502': {description: The calendar provider cannot be reached.}
   /settings/integrations/external/calendar/freebusy:
     get:
       tags: [settings]
@@ -4745,7 +4745,7 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '502': {$ref: '#/components/responses/BadGateway'}
+        '502': {description: The calendar provider cannot be reached.}
   /settings/integrations/external/calendar/test-connection:
     post:
       tags: [settings]
@@ -4774,7 +4774,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-        '502': {$ref: '#/components/responses/BadGateway'}
+        '502': {description: The calendar provider cannot be reached.}
   /settings/integrations/external/calendar:
     delete:
       tags: [settings]
@@ -9517,7 +9517,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/ExternalEvent' }
         '401': {$ref: '#/components/responses/Unauthorized'}
-  /me/calendar-sync/{id}:
+  /me/calendar-sync/connections/{id}:
     delete:
       tags: [notifications]
       operationId: disconnectMyCalendarSync
@@ -9539,7 +9539,7 @@ paths:
                     items: { $ref: '#/components/schemas/CalendarConnection' }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-  /me/calendar-sync/{id}/sync:
+  /me/calendar-sync/connections/{id}/sync:
     post:
       tags: [notifications]
       operationId: syncMyCalendarNow
@@ -83426,6 +83426,27 @@ components:
               date: { type: string, format: date }
               name: { type: string }
         holiday_table_empty: { type: boolean, description: 'Drives the "holiday table empty" banner (Q4).' }
+    CalendarConnection:
+      type: object
+      required: [id, provider, calendar_id, display_name, enabled, last_sync_at, last_error, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        provider: { type: string, enum: [google, outlook] }
+        calendar_id: { type: string }
+        display_name: { type: string }
+        enabled: { type: boolean }
+        last_sync_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    ExternalEvent:
+      type: object
+      required: [id, title, starts_on, ends_on, provider]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        starts_on: { type: string, format: date }
+        ends_on: { type: string, format: date }
+        provider: { type: string, enum: [google, outlook] }
     TaskDefinition:
       type: object
       required: [id, code, name_en, is_active]

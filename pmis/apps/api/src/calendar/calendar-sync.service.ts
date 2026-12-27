@@ -233,7 +233,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return { provider, calendar_id: saved.calendar_id, enabled: saved.enabled };
   }
 
-  /** DELETE /me/calendar-sync/:id: disconnects (the links go with the connection). */
+  /** DELETE /me/calendar-sync/connections/:id: disconnects (the links go with the connection). */
   async remove(auth: AuthContext, id: string): Promise<{ items: unknown[] }> {
     void auth;
     const u = parse(uuidSchema, id);
@@ -241,7 +241,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     return r[0]!.j;
   }
 
-  /** POST /me/calendar-sync/:id/sync: one sync now, for the caller's own connection. */
+  /** POST /me/calendar-sync/connections/:id/sync: one sync now, for the caller's own connection. */
   async syncNow(auth: AuthContext, id: string): Promise<{ pushed: number; pulled: number; conflicts: number; error: string | null }> {
     const u = parse(uuidSchema, id);
     const tokens = await this.tokens(u);

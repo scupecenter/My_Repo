@@ -27,14 +27,14 @@ export const useStartCalendarSync = () => useMutation<{ url: string; provider: C
 export function useSyncCalendarNow() {
   const qc = useQueryClient();
   return useMutation<CalendarSyncResult, ApiError, string>({
-    mutationFn: (id) => api.post(`/me/calendar-sync/${id}/sync`, { body: {} }),
+    mutationFn: (id) => api.post(`/me/calendar-sync/connections/${id}/sync`, { body: {} }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: MINE }); },
   });
 }
 export function useDisconnectCalendarSync() {
   const qc = useQueryClient();
   return useMutation<{ items: CalendarConnection[] }, ApiError, string>({
-    mutationFn: (id) => api.del(`/me/calendar-sync/${id}`) as Promise<{ items: CalendarConnection[] }>,
+    mutationFn: (id) => api.del(`/me/calendar-sync/connections/${id}`) as Promise<{ items: CalendarConnection[] }>,
     onSettled: () => { void qc.invalidateQueries({ queryKey: MINE }); void qc.invalidateQueries({ queryKey: ['myCalendarSyncEvents'] }); },
   });
 }

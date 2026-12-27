@@ -6759,7 +6759,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/calendar-sync/{id}": {
+    "/me/calendar-sync/connections/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6779,7 +6779,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/calendar-sync/{id}/sync": {
+    "/me/calendar-sync/connections/{id}/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -63805,6 +63805,30 @@ export interface components {
             /** @description Drives the "holiday table empty" banner (Q4). */
             holiday_table_empty?: boolean;
         };
+        CalendarConnection: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            provider: "google" | "outlook";
+            calendar_id: string;
+            display_name: string;
+            enabled: boolean;
+            /** Format: date-time */
+            last_sync_at: string | null;
+            last_error: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ExternalEvent: {
+            id: string;
+            title: string;
+            /** Format: date */
+            starts_on: string;
+            /** Format: date */
+            ends_on: string;
+            /** @enum {string} */
+            provider: "google" | "outlook";
+        };
         TaskDefinition: {
             /** Format: uuid */
             id: string;
@@ -92876,7 +92900,13 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-            502: components["responses"]["BadGateway"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     pullCalendar: {
@@ -92912,7 +92942,13 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-            502: components["responses"]["BadGateway"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     calendarFreeBusy: {
@@ -92940,7 +92976,13 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            502: components["responses"]["BadGateway"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     calendarTestConnection: {
@@ -92978,7 +93020,13 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-            502: components["responses"]["BadGateway"];
+            /** @description The calendar provider cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     calendarDeleteAll: {

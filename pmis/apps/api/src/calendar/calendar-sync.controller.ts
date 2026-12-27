@@ -45,13 +45,13 @@ export class CalendarSyncController {
     return this.svc.callback(code, state, binding);
   }
 
-  @Post(':id/sync')
+  @Post('connections/:id/sync')
   @HttpCode(200)
   sync(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.syncNow(auth, id);
   }
 
-  @Delete(':id')
+  @Delete('connections/:id')
   remove(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.remove(auth, id);
   }
