@@ -141,7 +141,7 @@ export function EmailChannelSettings() {
             )}
             {provider !== 'outlook' && provider !== 'gmail' && (
               <label className="block text-sm">{t('emailchan.api_base')}
-                <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-api-base" value={apiBase} maxLength={500} placeholder="https://" onChange={(e) => { setApiBase(e.target.value); setChecked(false); }} />
+                <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-api-base" value={apiBase} maxLength={500} placeholder={t('emailchan.api_base')} onChange={(e) => { setApiBase(e.target.value); setChecked(false); }} />
               </label>
             )}
             {provider === 'gmail' && (

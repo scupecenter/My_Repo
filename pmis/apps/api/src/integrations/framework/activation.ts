@@ -148,7 +148,7 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     baseUrl: 'https://graph.microsoft.com', testPath: '/v1.0/me/mailboxSettings', testMethod: 'GET', authHeader: null,
     requiredScopes: ['Mail.Read', 'Mail.Send', 'offline_access'],
     requiredFields: ['tenant_id', 'client_id'], secretFields: ['refresh_token'],
-    webhook: { registerPath: '/v1.0/subscriptions', renewMethod: 'PATCH', renewBeforeHours: 12, events: ['created', 'updated', 'deleted'] },
+    webhook: null,
   },
   {
     id: 'gmail', provider: 'gmail', displayName: 'Gmail API',
@@ -156,7 +156,7 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     baseUrl: 'https://gmail.googleapis.com', testPath: '/gmail/v1/users/me/profile', testMethod: 'GET', authHeader: null,
     requiredScopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'],
     requiredFields: ['client_id'], secretFields: ['client_secret', 'refresh_token'],
-    webhook: null,
+    webhook: { registerPath: '/gmail/v1/users/me/watch', renewMethod: 'POST', renewBeforeHours: 24, events: ['messageAdded'] },
   },
   {
     id: 'calendar-sync', provider: 'calendar-sync', displayName: 'Calendar sync (Google / Outlook)',

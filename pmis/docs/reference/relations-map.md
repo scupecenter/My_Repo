@@ -278,8 +278,8 @@ referencing column(s). Do not hand-edit between the markers.
 - **list_catalogues**: `list_catalogues` (parent_catalogue), `list_values` (catalogue_code), `master_columns` (list_catalogue), `register_fields` (list_catalogue), `template_task_fields` (list_catalogue)
 - **list_values**: `list_values` (parent_value_id)
 - **m365_file_links**: `m365_decision_queue` (link_id)
-- **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id), `mail_delivery_log` (account_id)
-- **mail_messages**: `mail_message_attachments` (message_id)
+- **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id), `mail_delivery_log` (account_id), `mail_attachments` (account_id)
+- **mail_messages**: `mail_message_attachments` (message_id), `mail_attachments` (message_id)
 - **mail_outbox**: `mail_outbox_attachments` (mail_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)
 - **marketplace_releases**: `connect_mobile_build_files` (release_id), `marketplace_requests` (release_id)
@@ -607,7 +607,7 @@ under `initiation`. Spec `docs/specs/project-initiation.md`.
 
 ## Mail providers RLS/watch (12763, packages 17+49)
 
-- IMAP attachments via BODYSTRUCTURE; Gmail watch (`/users/me/watch`, Pub/Sub topic from config) + history sync paginated by pageToken; outcomes through `automation_event_outbox` only.
+- Attachments as real bytes on every provider (Graph contentBytes, EWS GetAttachment, IMAP BODYSTRUCTURE/BODY.PEEK, Gmail attachment download/inline); a missing, empty or oversize attachment fails the sync visibly so no cursor advances past unstored bytes. Gmail watch (`/users/me/watch`, Pub/Sub topic from the Settings -> Mail screen config) + history sync paginated by pageToken; a verified Pub/Sub push (audience/service account set in Settings -> Mail, OFF when empty) runs the same history sync at once through the push wrapper doors; outcomes through `automation_event_outbox` only.
 - FORCE RLS: `mail_accounts`, `mail_messages`, `mail_delivery_log`, `mail_sync_log`, `notification_transport_settings`; Gmail history/watch state on `mail_accounts`.
-- Settings: `settings_registry` `mail.provider.*` OFF (mail tab, Arabic/English labels); catalogue unified in connector templates (graph/ews/imap/gmail/smtp).
-- Surfaces: OpenAPI `/mail/providers/report` + `/mail/providers/mobile-summary`, Connect Mobile `mail.ts`, Report Center `mail_providers` report.
+- Settings: `settings_registry` `mail.provider.*` and `mail.pubsub` OFF (mail tab, Arabic/English labels); catalogue unified in connector templates (graph/ews/imap/gmail/smtp).
+- Surfaces: OpenAPI `/mail/providers/report` + `/mail/providers/mobile-summary` + `/mailbox/pubsub` + `/mailbox/gmail/push`, Connect Mobile `mail.ts` rows, Report Center `mail_providers` report.

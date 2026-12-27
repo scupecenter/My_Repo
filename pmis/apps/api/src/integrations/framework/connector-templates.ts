@@ -236,19 +236,19 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
       { name: 'Mail.Read', purpose: 'Read and sync the connected mailbox (Graph); EWS/IMAP use the mailbox password instead.' },
       { name: 'Mail.Send', purpose: 'Send mail as the connected mailbox.' },
     ],
-    webhook_events: ['created', 'updated', 'deleted'],
+    webhook_events: [],
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
     key: 'gmail', provider: 'gmail', display_name: 'Gmail API', auth_type: 'oauth2', tab: 'mail', label_en: 'Gmail API', label_ar: 'جيميل', default_enabled: false,
     deployment_modes: ['cloud'],
-    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, label_id: 'INBOX' },
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, label_id: 'INBOX', pubsub_topic: '' },
     required_config: ['client_id'], secret_fields: ['client_secret', 'refresh_token'],
     scopes: [
       { name: 'https://www.googleapis.com/auth/gmail.readonly', purpose: 'Read and sync the connected Gmail mailbox with full pagination.' },
       { name: 'https://www.googleapis.com/auth/gmail.send', purpose: 'Send mail as the connected Gmail account.' },
     ],
-    webhook_events: [],
+    webhook_events: ['messageAdded'],
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({

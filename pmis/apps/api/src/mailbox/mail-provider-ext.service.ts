@@ -17,7 +17,7 @@ export class MailProviderExtService {
       { key: "graph", label_en: "Microsoft Graph", label_ar: "مايكروسوفت جراف", operations: ["fetch", "send"] },
       { key: "ews", label_en: "Exchange EWS", label_ar: "إكستشينج EWS", operations: ["fetch", "send"] },
       { key: "imap", label_en: "IMAP", label_ar: "IMAP", operations: ["fetch", "send"] },
-      { key: "gmail", label_en: "Gmail API", label_ar: "جيميل", operations: ["fetch", "send", "watch", "history"] },
+      { key: "gmail", label_en: "Gmail API", label_ar: "جيميل", operations: ["fetch", "send", "watch", "history", "push"] },
     ] };
   }
 }

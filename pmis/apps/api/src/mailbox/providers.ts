@@ -19,7 +19,7 @@
 import { request as httpsRequest } from 'node:https';
 import { createHash, randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { hostAllowlisted, isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { gmailAttachmentRefs, gmailRawMessage, parseGmailMessage, scrubMailSecrets } from './mail-connector';
 
 export interface MailboxAccountShape {
@@ -264,8 +264,23 @@ const MAIL_TIMEOUT_MS = 15_000;
  * passed in by the service, read live per connection — never the environment.
  */
 export function mailHostAllowlisted(host: string, allowlist: readonly string[] = []): boolean {
-  const h = host.trim().toLowerCase().replace(/\.$/, '');
-  return allowlist.some((x) => x.trim().toLowerCase().replace(/\.$/, '') === h);
+  return hostAllowlisted(host, allowlist);
+}
+
+/** Attachment bounds shared by every provider: exceeding them fails the sync
+ * visibly (cursor never advances) instead of silently dropping bytes. */
+const MAIL_ATTACHMENT_MAX_COUNT = 20;
+const MAIL_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+function checkedAttachment(filename: string, contentType: string, bytes: Buffer): ProviderAttachment {
+  if (bytes.length === 0) throw new Error(`mail attachment ${filename} arrived empty; sync stopped, nothing was dropped silently`);
+  if (bytes.length > MAIL_ATTACHMENT_MAX_BYTES) throw new Error(`mail attachment ${filename} is over 10 MB; sync stopped, nothing was dropped silently`);
+  return { filename: filename.slice(0, 255), content_type: contentType, size: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'), content_b64: bytes.toString('base64') };
+}
+function checkedAttachmentCount(count: number): void {
+  if (count > MAIL_ATTACHMENT_MAX_COUNT) {
+    throw new Error(`mail message carries ${count} attachments (limit ${MAIL_ATTACHMENT_MAX_COUNT}); sync stopped, nothing was dropped silently`);
+  }
 }
 
 /** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
@@ -401,6 +416,35 @@ class GraphProvider implements MailProvider {
         has_attachments: m.hasAttachments === true,
       };
     });
+    // Real attachment bytes (no silent loss): every hasAttachments message
+    // downloads its non-inline attachments; a missing/oversize/item
+    // attachment fails the sync visibly so the delta cursor never advances
+    // past bytes that were not stored.
+    for (const m of messages) {
+      if (!m.has_attachments) continue;
+      const attachments: ProviderAttachment[] = [];
+      let path: string | null = `/me/messages/${encodeURIComponent(m.id)}/attachments?$select=id,name,contentType,size,isInline,contentBytes`;
+      while (path !== null) {
+        const page: Record<string, unknown> = await this.api(path);
+        const items = Array.isArray(page.value) ? (page.value as Record<string, unknown>[]) : [];
+        for (const a of items) {
+          if (a.isInline === true) continue;
+          const name = typeof a.name === 'string' && a.name !== '' ? a.name : 'attachment';
+          if (typeof a.contentBytes !== 'string' || a.contentBytes === '') {
+            throw new Error(`graph attachment ${name} has no downloadable bytes; sync stopped, nothing was dropped silently`);
+          }
+          attachments.push(checkedAttachment(name,
+            typeof a.contentType === 'string' && a.contentType !== '' ? a.contentType : 'application/octet-stream',
+            Buffer.from(a.contentBytes, 'base64')));
+          checkedAttachmentCount(attachments.length);
+        }
+        const next = page['@odata.nextLink'];
+        path = typeof next === 'string' && next.startsWith(`${this.cloud().graph}/v1.0/me/`)
+          ? next.replace(`${this.cloud().graph}/v1.0`, '') : null;
+      }
+      m.attachments = attachments;
+      m.has_attachments = attachments.length > 0;
+    }
     const strip = (v: unknown): string | null => typeof v === 'string' && v.startsWith(`${this.cloud().graph}/v1.0/me/`) ? v.replace(`${this.cloud().graph}/v1.0`, '') : null;
     // Pagination first: a nextLink means more pages of THIS sync; the deltaLink
     // is only the cursor for the next sync once every page was read.
@@ -506,6 +550,38 @@ class EwsProvider implements MailProvider {
         is_read: tag(row, 'IsRead') === 'true',
         has_attachments: tag(row, 'HasAttachments') === 'true',
       });
+    }
+    // Real attachment bytes (no silent loss): HasAttachments items resolve
+    // their attachment ids with GetItem, then GetAttachment downloads each
+    // non-inline file; anything missing/oversize fails the sync visibly.
+    for (const m of messages) {
+      if (!m.has_attachments) continue;
+      if (!m.id) throw new Error('ews message with attachments has no ItemId; sync stopped, nothing was dropped silently');
+      const escId = m.id.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const itemXml = await this.soap('GetItem',
+        `<m:GetItem><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties><t:FieldURI FieldURI="item:Attachments"/></t:AdditionalProperties></m:ItemShape>` +
+        `<m:ItemIds><t:ItemId Id="${escId}"/></m:ItemIds></m:GetItem>`);
+      const attachments: ProviderAttachment[] = [];
+      for (const am of itemXml.matchAll(/<t:FileAttachment>([\s\S]*?)<\/t:FileAttachment>/g)) {
+        const row = am[1] ?? '';
+        if (tag(row, 'IsInline') === 'true') continue;
+        const name = tag(row, 'Name') || 'attachment';
+        const attId = /<t:AttachmentId Id="([^"]*)"/.exec(row)?.[1] ?? '';
+        if (!attId) throw new Error(`ews attachment ${name} has no AttachmentId; sync stopped, nothing was dropped silently`);
+        const escAtt = attId.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const attXml = await this.soap('GetAttachment',
+          `<m:GetAttachment><m:AttachmentShape/><m:AttachmentIds><t:AttachmentId Id="${escAtt}"/></m:AttachmentIds></m:GetAttachment>`);
+        const content = /<t:Content>([A-Za-z0-9+/=\s]+)<\/t:Content>/.exec(attXml)?.[1]?.replace(/\s/g, '') ?? '';
+        if (!content) throw new Error(`ews attachment ${name} arrived without bytes; sync stopped, nothing was dropped silently`);
+        attachments.push(checkedAttachment(name, tag(row, 'ContentType') || 'application/octet-stream',
+          Buffer.from(content, 'base64')));
+        checkedAttachmentCount(attachments.length);
+      }
+      if (/<t:ItemAttachment>/.test(itemXml)) {
+        throw new Error('ews item attachment cannot be stored as file bytes; sync stopped, nothing was dropped silently');
+      }
+      m.attachments = attachments;
+      m.has_attachments = attachments.length > 0;
     }
     const totalAttr = /TotalItemsInView="(\d+)"/.exec(xml)?.[1];
     const total = totalAttr ? Number(totalAttr) : offset + messages.length;
@@ -627,15 +703,23 @@ class ImapProvider implements MailProvider {
         // below is true only when bytes actually arrived.
         const attachments: ProviderAttachment[] = [];
         const bsAt = p.toUpperCase().indexOf('BODYSTRUCTURE ');
-        if (bsAt >= 0 && /^\d+$/.test(uid)) {
+        if (bsAt < 0 || !/^\d+$/.test(uid)) {
+          throw new Error('imap FETCH answer carries no BODYSTRUCTURE/UID; sync stopped, attachments were not dropped silently');
+        }
+        {
           let depth = 0; let end = -1;
           for (let i = bsAt + 'BODYSTRUCTURE '.length; i < p.length; i += 1) {
             if (p[i] === '(') depth += 1;
             else if (p[i] === ')') { depth -= 1; if (depth === 0) { end = i + 1; break; } }
           }
           const structure = end > 0 ? p.slice(bsAt + 'BODYSTRUCTURE '.length, end) : '';
-          for (const part of parseImapAttachments(structure).slice(0, 20)) {
-            if (part.size > 10 * 1024 * 1024) continue;
+          if (structure === '') throw new Error('imap BODYSTRUCTURE did not parse; sync stopped, attachments were not dropped silently');
+          const attParts = parseImapAttachments(structure);
+          checkedAttachmentCount(attParts.length);
+          for (const part of attParts) {
+            if (part.size > MAIL_ATTACHMENT_MAX_BYTES) {
+              throw new Error(`imap attachment ${part.filename} is over 10 MB; sync stopped, nothing was dropped silently`);
+            }
             const fetched = await talk(`UID FETCH ${uid} (BODY.PEEK[${part.section}])`);
             const literal = /\{(\d+)\}\r?\n/.exec(fetched);
             let rawPart = '';
@@ -645,12 +729,11 @@ class ImapProvider implements MailProvider {
             } else {
               rawPart = fetched.split(/\r?\n/).filter((l) => !l.startsWith('*') && !/^A\d+ /.test(l)).join('\n');
             }
-            const bytes = decodeImapPart(rawPart, part.encoding);
-            if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) continue;
-            attachments.push({ filename: part.filename.slice(0, 255),
-              content_type: part.content_type, size: bytes.length,
-              sha256: createHash('sha256').update(bytes).digest('hex'),
-              content_b64: bytes.toString('base64') });
+            attachments.push(checkedAttachment(part.filename, part.content_type,
+              decodeImapPart(rawPart, part.encoding)));
+          }
+          if (imapHasAttachments(structure) && attachments.length !== attParts.length) {
+            throw new Error('imap attachments did not all arrive; sync stopped, nothing was dropped silently');
           }
         }
         messages.push({
@@ -847,12 +930,18 @@ class GmailProvider implements MailProvider {
 
   /** POST /users/me/watch — returns the historyId the next history sync starts from. */
   async watch(topicName: string): Promise<string> {
+    if (!/^projects\/[A-Za-z0-9][A-Za-z0-9_-]{0,62}\/topics\/[A-Za-z0-9][A-Za-z0-9._~%+-]{0,254}$/.test(topicName)) {
+      throw new Error('gmail Pub/Sub topic must be projects/<project>/topics/<topic> (Settings -> Mail)');
+    }
     const r = await this.api('/users/me/watch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topicName, labelIds: ['INBOX'], labelFilterBehavior: 'include' }),
     });
-    return typeof r.historyId === 'string' ? r.historyId : '';
+    if (typeof r.historyId !== 'string' || !/^\d+$/.test(r.historyId)) {
+      throw new Error('gmail watch answer carries no historyId; push sync was not armed');
+    }
+    return r.historyId;
   }
 
   /** One full message plus its real attachment bytes (bounded count/size). */
@@ -860,17 +949,30 @@ class GmailProvider implements MailProvider {
     const full = await this.api(`/users/me/messages/${encodeURIComponent(id)}?format=full`);
     const msg = parseGmailMessage(full) as ProviderMessage;
     const payload = (full.payload ?? {}) as Parameters<typeof gmailAttachmentRefs>[0];
+    const refs = gmailAttachmentRefs(payload);
+    checkedAttachmentCount(refs.length);
+    if (msg.has_attachments && refs.length === 0) {
+      throw new Error('gmail message is marked with attachments but none are downloadable; sync stopped, nothing was dropped silently');
+    }
     const attachments: ProviderAttachment[] = [];
-    for (const ref of gmailAttachmentRefs(payload).slice(0, 20)) {
-      if (ref.size > 10 * 1024 * 1024) continue;
-      const got = await this.api(
-        `/users/me/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(ref.attachment_id)}`);
-      if (typeof got.data !== 'string' || !got.data) continue;
-      const bytes = Buffer.from(got.data, 'base64url');
-      if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) continue;
-      attachments.push({ filename: ref.filename.slice(0, 255), content_type: ref.content_type,
-        size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
-        content_b64: bytes.toString('base64') });
+    for (const ref of refs) {
+      if (ref.size > MAIL_ATTACHMENT_MAX_BYTES) {
+        throw new Error(`gmail attachment ${ref.filename} is over 10 MB; sync stopped, nothing was dropped silently`);
+      }
+      let data = ref.data_b64;
+      if (!data) {
+        if (!ref.attachment_id) {
+          throw new Error(`gmail attachment ${ref.filename} has no attachment id or inline bytes; sync stopped, nothing was dropped silently`);
+        }
+        const got = await this.api(
+          `/users/me/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(ref.attachment_id)}`);
+        if (typeof got.data !== 'string' || !got.data) {
+          throw new Error(`gmail attachment ${ref.filename} arrived without bytes; sync stopped, nothing was dropped silently`);
+        }
+        data = got.data;
+      }
+      attachments.push(checkedAttachment(ref.filename, ref.content_type,
+        Buffer.from(data, 'base64url')));
     }
     msg.attachments = attachments;
     msg.has_attachments = attachments.length > 0;

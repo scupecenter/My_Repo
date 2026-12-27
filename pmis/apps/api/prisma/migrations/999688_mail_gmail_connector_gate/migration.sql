@@ -5,7 +5,8 @@
 --     recent successful test of the exact saved config + sealed secret; any
 --     edit through mail_account_save clears the record back to draft.
 --   * provider 'gmail' joins graph/ews/imap; config may carry cloud,
---     field_mapping, conflict_policy and label_id, and secret-shaped keys are
+--     field_mapping, conflict_policy, label_id and pubsub_topic (Gmail watch),
+--     and secret-shaped keys are
 --     refused in config (secrets live only in the sealed envelope).
 --   * mail_messages gains thread_id, labels and custom_fields (Field Mapping
 --     targets); inbound mail is applied to this local entity (FK account_id)
@@ -98,7 +99,7 @@ BEGIN
         errs := errs || public.reg_err_item('/config/' || k, 'secret_in_config', 'Secrets are sealed, never stored in config.');
       ELSIF k NOT IN ('tenant_id', 'client_id', 'cloud', 'ews_url', 'host', 'port', 'tls', 'username',
                       'sync_window_days', 'smtp_host', 'smtp_port', 'smtp_tls', 'smtp_username',
-                      'field_mapping', 'conflict_policy', 'label_id', 'folder') THEN
+                      'field_mapping', 'conflict_policy', 'label_id', 'folder', 'pubsub_topic') THEN
         errs := errs || public.reg_err_item('/config/' || k, 'unknown_key', 'Unknown key.');
       END IF;
     END LOOP;
@@ -121,6 +122,10 @@ BEGIN
   END IF;
   IF p_config ? 'smtp_tls' AND (jsonb_typeof(p_config -> 'smtp_tls') <> 'string' OR (p_config ->> 'smtp_tls') NOT IN ('none', 'starttls', 'tls')) THEN
     errs := errs || public.reg_err_item('/config/smtp_tls', 'invalid', 'none, starttls or tls.');
+  END IF;
+  IF p_config ? 'pubsub_topic' AND coalesce(p_config ->> 'pubsub_topic', '') <> ''
+     AND (p_config ->> 'pubsub_topic') !~ '^projects/[A-Za-z0-9][A-Za-z0-9_-]{0,62}/topics/[A-Za-z0-9][A-Za-z0-9._~%+-]{0,254}$' THEN
+    errs := errs || public.reg_err_item('/config/pubsub_topic', 'invalid', 'projects/<project>/topics/<topic>, or empty for polling only.');
   END IF;
   IF p_config ? 'sync_window_days' AND (jsonb_typeof(p_config -> 'sync_window_days') <> 'number'
       OR (p_config ->> 'sync_window_days')::numeric < 1 OR (p_config ->> 'sync_window_days')::numeric > 365
@@ -240,10 +245,17 @@ CREATE OR REPLACE FUNCTION mail_sync_write_v2(p_account_id uuid, p_kind text, p_
   p_messages jsonb, p_cursor text, p_error text, p_conflict_policy text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE acc public.mail_accounts; n int := 0; msg jsonb; existing public.mail_messages; dedupe text;
+  push_ctx boolean := public.app_actor() IS NULL
+    AND coalesce(current_setting('app.job_name', true), '') = 'gmail-push';
 BEGIN
   IF NOT public.mail_module_enabled() THEN PERFORM public.wf_err('mail_off'); END IF;
-  IF NOT public.app_can('mail.self', 'view') THEN RAISE EXCEPTION 'mail: the Mail section is not granted to your role' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT * INTO acc FROM public.mail_accounts WHERE id = p_account_id AND user_id = public.app_actor();
+  -- Verified Gmail Pub/Sub push (999844 wrapper sets app.job_name only after
+  -- the API checked Google's OIDC token): no session exists, so the owner
+  -- check becomes provider='gmail' on this exact account. Every other
+  -- caller still needs mail.self and ownership.
+  IF NOT push_ctx AND NOT public.app_can('mail.self', 'view') THEN RAISE EXCEPTION 'mail: the Mail section is not granted to your role' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO acc FROM public.mail_accounts WHERE id = p_account_id
+    AND ((push_ctx AND provider = 'gmail') OR user_id = public.app_actor());
   IF NOT FOUND THEN RAISE EXCEPTION 'mail sync: not your mailbox' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF coalesce(p_kind, '') NOT IN ('connect', 'sync', 'send') OR coalesce(p_status, '') NOT IN ('ok', 'error') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/kind', 'invalid', 'connect, sync or send, ok or error.')));

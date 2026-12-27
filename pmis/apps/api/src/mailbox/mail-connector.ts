@@ -231,7 +231,12 @@ export function scrubMailSecrets(text: string, secrets: readonly (string | null 
     .slice(0, 1000);
 }
 
+export interface MailAttachmentBytes {
+  filename: string; content_type: string; size: number; sha256: string; content_b64: string;
+}
+
 export interface MappableMessage {
+  attachments?: MailAttachmentBytes[];
   id: string;
   folder?: string;
   subject?: string;
@@ -279,37 +284,10 @@ export function applyMailFieldMapping<T extends MappableMessage>(
 }
 
 /**
- * Conflict policy for a message that already exists locally: who wins when
- * the provider copy and the local copy disagree. `manual` keeps the local
- * copy and flags the conflict for a human; `newest` compares timestamps.
+ * Conflict policy for a message that already exists locally is applied by
+ * the mail_sync_write_v2 database door (the one place that sees the stored
+ * row); there is no second TypeScript copy to drift from it.
  */
-export function resolveMailConflict<T extends MappableMessage>(
-  local: T,
-  incoming: T,
-  policy: MailConflictPolicy,
-): { message: T; conflict: boolean } {
-  const differs = local.subject !== incoming.subject || local.body_text !== incoming.body_text
-    || (local.is_read ?? false) !== (incoming.is_read ?? false);
-  if (!differs) return { message: { ...local, ...incoming, is_read: Boolean(local.is_read || incoming.is_read) }, conflict: false };
-  switch (policy) {
-    case 'provider_wins':
-      return { message: { ...incoming, is_read: Boolean(local.is_read || incoming.is_read) }, conflict: false };
-    case 'local_wins':
-      return { message: local, conflict: false };
-    case 'newest': {
-      const lt = Date.parse(local.received_at ?? '') || 0;
-      const it = Date.parse(incoming.received_at ?? '') || 0;
-      return { message: it >= lt ? { ...incoming, is_read: Boolean(local.is_read || incoming.is_read) } : local, conflict: false };
-    }
-    case 'manual':
-    default:
-      return {
-        message: { ...local, custom_fields: { ...(local.custom_fields ?? {}), _conflict: true } },
-        conflict: true,
-      };
-  }
-}
-
 export const mailConflictPolicyOf = (value: unknown): MailConflictPolicy =>
   value === 'provider_wins' || value === 'local_wins' || value === 'newest' ? value : 'manual';
 
@@ -339,14 +317,24 @@ interface GmailPart {
   filename?: string;
 }
 
-export interface GmailAttachmentRef { filename: string; content_type: string; attachment_id: string; size: number }
-/** Attachment parts of a Gmail payload (filename + attachmentId), for byte download. */
+export interface GmailAttachmentRef {
+  filename: string; content_type: string; attachment_id: string; size: number;
+  /** Inline base64url bytes when Gmail carried them in the payload itself. */
+  data_b64?: string;
+}
+/**
+ * Attachment parts of a Gmail payload, for byte download. A named part is
+ * always returned — with its attachmentId, with inline bytes, or with
+ * neither — so the caller fails visibly instead of silently losing a file
+ * Gmail marked as an attachment.
+ */
 export function gmailAttachmentRefs(part: GmailPart | undefined): GmailAttachmentRef[] {
   if (!part) return [];
   const out: GmailAttachmentRef[] = [];
-  if (part.filename && part.body?.attachmentId) {
+  if (part.filename) {
     out.push({ filename: part.filename, content_type: part.mimeType ?? 'application/octet-stream',
-      attachment_id: part.body.attachmentId, size: part.body.size ?? 0 });
+      attachment_id: part.body?.attachmentId ?? '', size: part.body?.size ?? 0,
+      ...(typeof part.body?.data === 'string' && part.body.data !== '' ? { data_b64: part.body.data } : {}) });
   }
   for (const child of part.parts ?? []) out.push(...gmailAttachmentRefs(child));
   return out;

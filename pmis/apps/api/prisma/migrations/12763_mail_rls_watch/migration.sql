@@ -59,9 +59,15 @@ END $$;
 CREATE OR REPLACE FUNCTION public.mail_watch_emit(p_account_id uuid, p_history_id text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'mail watch: no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL
+     AND coalesce(current_setting('app.job_name', true), '') <> 'gmail-push' THEN
+    RAISE EXCEPTION 'mail watch: no signed-in actor' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   UPDATE public.mail_accounts SET gmail_history_id = p_history_id,
-    gmail_watch_expires_at = clock_timestamp() + interval '7 days' WHERE id = p_account_id;
+    gmail_watch_expires_at = clock_timestamp() + interval '7 days'
+   WHERE id = p_account_id
+     AND (public.app_actor() IS NOT NULL OR provider = 'gmail');
+  IF NOT FOUND THEN RAISE EXCEPTION 'mail watch: no such gmail mailbox' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.automation_emit_event('mail', 'mail.gmail.watch',
     jsonb_build_object('account_id', p_account_id, 'history_id', p_history_id),
     'mail:gmail:watch:' || p_account_id::text || ':' || p_history_id);

@@ -167,7 +167,7 @@ export function gmailSendCall(cfg: MailApiConfig, accessToken: string,
     raw = [`From: ${from}`, `To: ${m.to}`, `Subject: ${m.subject}`, 'MIME-Version: 1.0',
       'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', m.text].join('\r\n');
   } else {
-    const boundary = `sham-gmail-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}`;
+    const boundary = `mail-gmail-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}`;
     const parts = [
       `From: ${from}`, `To: ${m.to}`, `Subject: ${m.subject}`, 'MIME-Version: 1.0',
       `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
@@ -230,7 +230,7 @@ export function mailApiSendCall(cfg: MailApiConfig,
       body: form.toString() };
   }
   // Mailgun takes file parts: one multipart/form-data body, attachment bytes raw.
-  const boundary = `sham-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}-${attachments.length}`;
+  const boundary = `mail-${Buffer.from(`${m.to}:${m.subject}`).toString('hex').slice(0, 24)}-${attachments.length}`;
   const chunks: Buffer[] = [];
   for (const [k, v] of [['from', from], ['to', m.to], ['subject', m.subject], ['text', m.text]] as const) {
     chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`, 'utf8'));

@@ -19208,7 +19208,17 @@
     "conflict_local": "المحلي يفوز",
     "conflict_newest": "الأحدث يفوز",
     "fieldMapping": "ربط الحقول Field Mapping (JSON، الحقول المخصصة custom: مسموحة)",
-    "deliveryLog": "سجل التسليم (إعادة محاولة / رسائل ميتة)"
+    "deliveryLog": "سجل التسليم (إعادة محاولة / رسائل ميتة)",
+    "pubsubTopic": "موضوع Gmail Pub/Sub (اختياري: projects/<project>/topics/<topic>)",
+    "pubsubTopicNote": "بوجود الموضوع يسجّل الاتصال مراقبة جيميل، والدفع الموثّق من Pub/Sub يزامن البريد الجديد فورًا. تركه فارغًا يعني المزامنة بالاستطلاع التاريخي فقط.",
+    "pubsubTitle": "مستقبِل دفع Gmail Pub/Sub",
+    "pubsubNote": "توقّع Google كل دفع برمز OIDC لهذا الجمهور وحساب الخدمة. اضبطهما معًا لتشغيل المستقبِل، وامسحهما معًا لإطفائه. الدفع الموثّق يشغّل مزامنة جيميل التاريخية فعليًا.",
+    "pubsubOn": "المستقبِل يعمل: الدفع الموثّق يزامن جيميل فورًا.",
+    "pubsubOff": "المستقبِل مطفأ: جيميل يزامن بالاستطلاع التاريخي فقط.",
+    "pubsubAudience": "جمهور OIDC (رابط نقطة الدفع https)",
+    "pubsubServiceAccount": "حساب خدمة Pub/Sub (…@….iam.gserviceaccount.com)",
+    "pubsubSave": "حفظ مستقبِل Pub/Sub",
+    "pubsubSaved": "حُفظت إعدادات مستقبِل Pub/Sub."
   },
   "externalServicesSet": {
     "title": "الخدمات الخارجية",

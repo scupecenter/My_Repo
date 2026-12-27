@@ -1,6 +1,10 @@
 -- 999844_mail_attachments_pubsub (packages 17+49, carrier #3023): real
 -- attachment bytes (IMAP BODY.PEEK sections / Gmail attachment download)
--- stored per message, and the Gmail Pub/Sub push receiver door. Events ride
+-- stored per message, and the Gmail Pub/Sub push receiver doors: a verified
+-- push runs the real history sync (push wrapper doors below), it never only
+-- records. Receiver audience/service account are set from Settings -> Mail
+-- (mail_pubsub_settings_save, System Admin, audited; empty = receiver OFF).
+-- Events ride
 -- the one automation_event_outbox only. FORCE RLS, definer doors only.
 -- Mirror: db/sql/999844_mail_attachments_pubsub.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
@@ -31,7 +35,10 @@ CREATE OR REPLACE FUNCTION public.mail_attachment_store(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE acc public.mail_accounts; mid uuid; aid uuid; bytes bytea;
 BEGIN
-  SELECT * INTO acc FROM public.mail_accounts WHERE id = p_account_id AND user_id = public.app_actor();
+  SELECT * INTO acc FROM public.mail_accounts WHERE id = p_account_id
+    AND (user_id = public.app_actor()
+      OR (public.app_actor() IS NULL AND provider = 'gmail'
+          AND coalesce(current_setting('app.job_name', true), '') = 'gmail-push'));
   IF NOT FOUND THEN RAISE EXCEPTION 'mail attachment: not your mailbox' USING ERRCODE = 'insufficient_privilege'; END IF;
   bytes := decode(p_content_b64, 'base64');
   IF octet_length(bytes) = 0 OR octet_length(bytes) > 10485760 THEN PERFORM public.wf_err('validation_failed'); END IF;
@@ -105,12 +112,106 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
    'Gmail Pub/Sub push receiver OIDC audience + service account (999844). Empty = receiver off.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Push sync doors: called by the API only after Google's OIDC token verified
+-- against the Settings audience/service account. Each wrapper stamps the
+-- gmail-push job context the shared doors check, then delegates — one sync
+-- write, one attachment store, one watch emit, no parallel implementation.
+CREATE OR REPLACE FUNCTION public.mail_gmail_push_account(p_email text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.mail_module_enabled() THEN PERFORM public.wf_err('mail_off'); END IF;
+  RETURN (SELECT jsonb_build_object(
+      'id', a.id, 'provider', a.provider, 'email_address', a.email_address,
+      'config', a.config, 'status', a.status, 'sync_cursor', a.sync_cursor,
+      'last_test_status', a.last_test_status, 'last_test_at', a.last_test_at,
+      'last_test_fingerprint', a.last_test_fingerprint,
+      'secret_enc', s.secret_enc)
+    FROM public.mail_accounts a
+    JOIN public.mail_account_secrets s ON s.account_id = a.id
+   WHERE a.provider = 'gmail' AND lower(a.email_address) = lower(p_email)
+   ORDER BY a.updated_at DESC LIMIT 1);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mail_gmail_push_sync_write(p_account_id uuid, p_kind text,
+  p_status text, p_detail text, p_messages jsonb, p_cursor text, p_error text,
+  p_conflict_policy text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM set_config('app.job_name', 'gmail-push', true);
+  RETURN public.mail_sync_write_v2(p_account_id, p_kind, p_status, p_detail,
+    p_messages, p_cursor, p_error, p_conflict_policy);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mail_gmail_push_attachment_store(p_account_id uuid,
+  p_provider_msg_id text, p_filename text, p_content_type text, p_sha256 text,
+  p_content_b64 text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM set_config('app.job_name', 'gmail-push', true);
+  RETURN public.mail_attachment_store(p_account_id, p_provider_msg_id, p_filename,
+    p_content_type, p_sha256, p_content_b64);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mail_gmail_push_watch_emit(p_account_id uuid,
+  p_history_id text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM set_config('app.job_name', 'gmail-push', true);
+  RETURN public.mail_watch_emit(p_account_id, p_history_id);
+END $$;
+
+-- Pub/Sub receiver settings screen doors (System Admin only, audited).
+CREATE OR REPLACE FUNCTION public.mail_pubsub_settings_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN
+    RAISE EXCEPTION 'mail pubsub settings: System Admin only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'audience', coalesce((SELECT value ->> 'audience' FROM public.settings WHERE key = 'mail.pubsub'), ''),
+    'service_account', coalesce((SELECT value ->> 'service_account' FROM public.settings WHERE key = 'mail.pubsub'), ''));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.mail_pubsub_settings_save(p_audience text,
+  p_service_account text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE aud text := btrim(coalesce(p_audience, '')); svc text := btrim(coalesce(p_service_account, ''));
+BEGIN
+  IF NOT public.app_actor_is_system_admin() THEN
+    RAISE EXCEPTION 'mail pubsub settings: System Admin only' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF (aud = '') <> (svc = '') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF aud <> '' AND aud !~ '^https://[^[:space:]]{1,500}$' THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF svc <> '' AND svc !~ '^[^[:space:]@]+@[^[:space:]@]+\.iam\.gserviceaccount\.com$' THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  INSERT INTO public.settings (key, value, description, updated_at, updated_by) VALUES
+    ('mail.pubsub', jsonb_build_object('audience', aud, 'service_account', svc),
+     'Gmail Pub/Sub push receiver OIDC audience + service account (999844). Empty = receiver off.',
+     now(), public.app_actor())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value,
+    updated_at = now(), updated_by = public.app_actor();
+  PERFORM public.log_audit_write('mail_pubsub_settings', 'setting', 'mail.pubsub', NULL,
+    jsonb_build_object('audience', aud, 'service_account', svc, 'enabled', aud <> ''),
+    btrim(p_reason));
+  RETURN public.mail_pubsub_settings_json();
+END $$;
+
+INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+  ('mail.pubsub', 'mail', 'object', '{"audience":"","service_account":""}'::jsonb, 'mail_pubsub_settings_save', '/settings/mail', 'Gmail Pub/Sub push receiver OIDC audience + service account (OFF until both are set in Settings -> Mail).', 'mail attachments/pubsub 999844', now())
+ON CONFLICT (key) DO NOTHING;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['mail_attachment_store(uuid,text,text,text,text,text)',
     'mail_attachments_json(uuid)', 'mail_attachment_download(uuid)',
-    'mail_gmail_push_receive(text,text,text)'] LOOP
+    'mail_gmail_push_receive(text,text,text)', 'mail_gmail_push_account(text)',
+    'mail_gmail_push_sync_write(uuid,text,text,text,jsonb,text,text,text)',
+    'mail_gmail_push_attachment_store(uuid,text,text,text,text,text)',
+    'mail_gmail_push_watch_emit(uuid,text)', 'mail_pubsub_settings_json()',
+    'mail_pubsub_settings_save(text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);

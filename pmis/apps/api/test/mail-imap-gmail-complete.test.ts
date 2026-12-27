@@ -53,4 +53,24 @@ describe('IMAP attachment bytes + Gmail Pub/Sub receiver (17+49 completion)', ()
     expect(parsePubSubPush({ message: { data: '!!!' } })).toBeNull();
     expect(parsePubSubPush(null)).toBeNull();
   });
+  it('static: push syncs for real, Pub/Sub is set from the screen, attachments never drop silently', () => {
+    const svc = read('../src/mailbox/mailbox.service.ts');
+    expect(svc).toContain("syncAccount(acc, secret, null, clientSecret, 'push')");
+    expect(svc).toContain('mail_gmail_push_account');
+    expect(svc).toContain('mail_pubsub_settings_save');
+    const providers = read('../src/mailbox/providers.ts');
+    expect(providers).not.toContain('.slice(0, 20)');
+    expect(providers).toContain('nothing was dropped silently');
+    expect(providers).toContain('contentBytes');
+    expect(providers).toContain('GetAttachment');
+    const screen = read('../../web/src/pages/settings/MailSettings.tsx');
+    expect(screen).toContain('mail-gmail-pubsub-topic');
+    expect(screen).toContain('mail-pubsub-audience');
+    expect(screen).toContain('mail-pubsub-service-account');
+    const sql = read('../../../db/sql/999844_mail_attachments_pubsub.sql');
+    expect(sql).toContain('mail_gmail_push_sync_write');
+    expect(sql).toContain('mail_pubsub_settings_save');
+    const gate = read('../../../db/sql/999688_mail_gmail_connector_gate.sql');
+    expect(gate).toContain("'pubsub_topic'");
+  });
 });

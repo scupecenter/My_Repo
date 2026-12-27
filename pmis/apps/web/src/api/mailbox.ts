@@ -57,6 +57,16 @@ export const useMailMarkRead = () => {
 };
 export const useMailSend = () =>
   useMutation<{ sent: boolean }, ApiError, { to: string; subject: string; body_text: string }>({ mutationFn: (b) => api.post('/mailbox/send', { body: b }) });
+export interface MailPubsubSettings { audience: string; service_account: string }
+export const useMailPubsub = () =>
+  useQuery({ queryKey: ['mailbox', 'pubsub'], queryFn: () => api.get<MailPubsubSettings>('/mailbox/pubsub'), retry: false });
+export const useSaveMailPubsub = () => {
+  const qc = useQueryClient();
+  return useMutation<MailPubsubSettings, ApiError, { audience: string; service_account: string; reason: string }>({
+    mutationFn: (b) => api.put('/mailbox/pubsub', { body: b }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox', 'pubsub'] }),
+  });
+};
 export const useMailTestConnection = () => {
   const qc = useQueryClient();
   return useMutation<MailAccount, ApiError, void>({

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import {
-  useConnectMail, useDisconnectMail, useMailAccount, useMailDeliveryLog, useMailModule, useMailShared, useMailSharedSave, useMailSyncLog, useMailTestConnection, useSetMailModule,
+  useConnectMail, useDisconnectMail, useMailAccount, useMailDeliveryLog, useMailModule, useMailPubsub, useMailShared, useMailSharedSave, useMailSyncLog, useMailTestConnection, useSaveMailPubsub, useSetMailModule,
 } from '@/api/mailbox';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -15,10 +15,16 @@ export function MailModuleSettings() {
   const toast = useToast();
   const q = useMailModule();
   const set = useSetMailModule();
+  const pubsub = useMailPubsub();
+  const savePubsub = useSaveMailPubsub();
   const [reason, setReason] = useState('');
+  const [audience, setAudience] = useState<string | null>(null);
+  const [serviceAccount, setServiceAccount] = useState<string | null>(null);
+  const [pubsubReason, setPubsubReason] = useState('');
   if (q.isError && q.error instanceof ApiError && q.error.status === 403) return null;
   if (!q.data) return <QueryFallback queries={[q]} testid="mail-module-loading" />;
   const cur = q.data;
+  const pub = pubsub.data;
   return (
     <section className="card space-y-3 p-4" data-testid="page-mail-module">
       <h2 className="font-bold">{t('mailbox.moduleTitle')}</h2>
@@ -31,6 +37,32 @@ export function MailModuleSettings() {
         onClick={() => set.mutate({ enabled: !cur.enabled, reason, version: cur.version }, { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => setReason('') })}>
         {t(cur.enabled ? 'mailbox.moduleTurnOff' : 'mailbox.moduleTurnOn')}
       </button>
+      {pub && (
+        <form className="space-y-2 border-t pt-3" data-testid="mail-pubsub-form" onSubmit={(e) => {
+          e.preventDefault();
+          savePubsub.mutate(
+            { audience: audience ?? pub.audience, service_account: serviceAccount ?? pub.service_account, reason: pubsubReason },
+            { onSuccess: () => { setPubsubReason(''); toast(t('mailbox.pubsubSaved')); }, onError: (err) => toast(err.problem.detail ?? err.problem.code) },
+          );
+        }}>
+          <h3 className="font-bold">{t('mailbox.pubsubTitle')}</h3>
+          <p className="text-sm text-mute">{t('mailbox.pubsubNote')}</p>
+          <p className="text-sm" data-testid="mail-pubsub-state">{t(pub.audience ? 'mailbox.pubsubOn' : 'mailbox.pubsubOff')}</p>
+          <label className="block text-sm">{t('mailbox.pubsubAudience')}
+            <input className="input mt-1 w-full" dir="ltr" data-testid="mail-pubsub-audience"
+              value={audience ?? pub.audience} onChange={(e) => setAudience(e.target.value)} />
+          </label>
+          <label className="block text-sm">{t('mailbox.pubsubServiceAccount')}
+            <input className="input mt-1 w-full" dir="ltr" data-testid="mail-pubsub-service-account"
+              value={serviceAccount ?? pub.service_account} onChange={(e) => setServiceAccount(e.target.value)} />
+          </label>
+          <label className="block text-sm">{t('mailbox.reason')}
+            <input className="input mt-1 w-full" data-testid="mail-pubsub-reason" value={pubsubReason} onChange={(e) => setPubsubReason(e.target.value)} />
+          </label>
+          <button type="submit" className="btn btn-accent" data-testid="mail-pubsub-save"
+            disabled={savePubsub.isPending || pubsubReason.trim().length < 3}>{t('mailbox.pubsubSave')}</button>
+        </form>
+      )}
     </section>
   );
 }
@@ -62,7 +94,11 @@ export function MailAccountSettings() {
   const configFor = (): Record<string, unknown> => {
     const c: Record<string, unknown> = {};
     if (provider === 'graph') { c.tenant_id = cfg.tenant_id ?? ''; c.client_id = cfg.client_id ?? ''; c.cloud = cfg.cloud ?? 'global'; }
-    if (provider === 'gmail') { c.client_id = cfg.client_id ?? ''; if ((cfg.label_id ?? '') !== '') c.label_id = cfg.label_id; }
+    if (provider === 'gmail') {
+      c.client_id = cfg.client_id ?? '';
+      if ((cfg.label_id ?? '') !== '') c.label_id = cfg.label_id;
+      c.pubsub_topic = (cfg.pubsub_topic ?? '').trim();
+    }
     if (provider === 'ews') { c.ews_url = cfg.ews_url ?? ''; c.username = cfg.username ?? ''; }
     if (provider === 'imap') {
       c.host = cfg.host ?? ''; c.port = Number(cfg.port ?? '993'); c.tls = true; c.username = cfg.username ?? '';
@@ -145,6 +181,10 @@ export function MailAccountSettings() {
           <>
             <input className="input w-full" data-testid="mail-gmail-client" placeholder={t('mailbox.clientId')} value={cfg.client_id ?? ''} onChange={(e) => setC('client_id', e.target.value)} required />
             <input className="input w-full" data-testid="mail-gmail-label" placeholder={t('mailbox.gmailLabel')} value={cfg.label_id ?? ''} onChange={(e) => setC('label_id', e.target.value)} />
+            <label className="block text-sm">{t('mailbox.pubsubTopic')}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="mail-gmail-pubsub-topic" value={cfg.pubsub_topic ?? ''} onChange={(e) => setC('pubsub_topic', e.target.value)} />
+            </label>
+            <p className="text-xs text-mute">{t('mailbox.pubsubTopicNote')}</p>
             <input className="input w-full" data-testid="mail-gmail-client-secret" placeholder={t('mailbox.clientSecret')} type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required autoComplete="new-password" />
           </>
         )}
@@ -158,7 +198,7 @@ export function MailAccountSettings() {
           </Select>
         </label>
         <label className="block text-sm">{t('mailbox.fieldMapping')}
-          <input className="input mt-1 w-full" dir="ltr" data-testid="mail-field-mapping" placeholder='{"thread_id":"custom:thread_ref"}' value={fieldMapping} onChange={(e) => setFieldMapping(e.target.value)} />
+          <input className="input mt-1 w-full" dir="ltr" data-testid="mail-field-mapping" value={fieldMapping} onChange={(e) => setFieldMapping(e.target.value)} />
         </label>
         <p className="text-xs text-mute">{t('mailbox.testNote')}</p>
         <label className="block text-sm">{t('mailbox.syncWindow')}

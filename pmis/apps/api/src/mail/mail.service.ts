@@ -71,7 +71,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   private static readonly OFF: MailConfig = {
     enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '',
-    rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain',
+    rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'mail.localdomain',
   };
 
   /**
@@ -236,7 +236,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
         const r = await mailApiSend(api, { to: m.to_address, subject: m.subject, text, attachments });
         return { outcome: 'sent', error: null, messageId: r.messageId };
       }
-      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const r = await smtpSend(cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, attachments, messageId: `${m.id}@${cfg.fromAddress.split('@')[1] ?? 'mail.localdomain'}` });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
@@ -345,7 +345,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const { smtp: cfg, api } = await this.effectiveMail();
     if (!cfg.enabled && !api) throw new ProblemException(422, 'mail_not_configured', { detail: 'Mail is not configured: save the complete SMTP or mail API provider settings in Settings as a draft, run Test Connection, then switch the channel on.' });
     const subject = '[Workspace] Test mail / رسالة اختبار';
-    const text = `This is a test mail of Sham EPM, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام Sham EPM.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
+    const text = `This is a test mail from the workspace system, sent by ${auth.user.displayName}.\nهذه رسالة اختبار من نظام مساحة العمل.\n\nChannel: ${api ? api.provider : `${cfg.host}:${cfg.port} (${cfg.tls})`}\nTime: ${new Date().toISOString()}`;
     const id = (await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT mail_test_enqueue(${this.channelFingerprint(cfg, api)}::text, ${subject}::text, ${text}::text)::text AS id`))[0]!.id;
     const claimed = await this.db.tx.$queryRaw<{ id: string; kind: string; to_address: string; subject: string; body_text: string; attempts: number }[]>(Prisma.sql`
       SELECT id::text AS id, kind, to_address, subject, body_text, attempts FROM mail_claim(1, 60, ${id}::uuid)`);

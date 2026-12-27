@@ -76,8 +76,20 @@ export class MailboxController {
     return this.svc.attachmentDownload(id);
   }
 
-  /** Gmail Pub/Sub push (public; Google OIDC token is the gate). */
+  @Get('pubsub')
+  pubsubSettings() {
+    return this.svc.pubsubSettings();
+  }
+
+  @Put('pubsub')
+  setPubsubSettings(@Body() body: unknown) {
+    return this.svc.setPubsubSettings(body);
+  }
+
+  /** Gmail Pub/Sub push (public; Google OIDC token is the gate). ExternalCall:
+   * the verified push runs the real Gmail history sync, never a record-only no-op. */
   @Public()
+  @ExternalCall()
   @Post('gmail/push')
   @HttpCode(200)
   gmailPush(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
