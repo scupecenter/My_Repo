@@ -399,7 +399,6 @@ export function scheduleFingerprint(config: Json, secret: string | null): string
   ]);
 }
 
-const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready'] as const;
 const scheduleLinkBody = z.object({
   entity_type: z.enum(['task', 'site']),
   local_id: z.string().trim().min(1).max(200),
@@ -761,7 +760,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
    * time, and these requests carry provider secrets. Redirects are never followed.
    */
-  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
+  private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string | Buffer; signal?: unknown; redirect?: unknown } = {}):
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
@@ -5216,34 +5215,4 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     });
     return this.door(Prisma.sql`SELECT schedule_delete_all(${b.reason}::text) AS r`);
   }
-
-  // ---- Release management (FT-43) ----
-  async listReleases(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT releases_json() AS r`);
-  }
-
-  async releaseHub(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT release_hub_json() AS r`);
-  }
-
-  async createRelease(raw: unknown): Promise<Json> {
-    const b = parse(releaseBody, raw);
-    return this.door(Prisma.sql`SELECT release_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
-  }
-
-  async updateRelease(id: string, raw: unknown): Promise<Json> {
-    parse(z.string().uuid(), id);
-    const b = parse(releaseBody, raw);
-    return this.door(Prisma.sql`SELECT release_save(${JSON.stringify({ ...b, id })}::jsonb, ${b.reason}::text) AS r`);
-  }
-
-  async saveReleaseItem(id: string, raw: unknown): Promise<Json> {
-    parse(z.string().uuid(), id);
-    const b = parse(releaseItemBody, raw);
-    const payload = { ...b, release_id: id };
-    return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
-  }
-
 }
-
-
