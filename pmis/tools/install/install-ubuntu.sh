@@ -16,6 +16,9 @@
 # the repository. Answers are kept in $SYSTEM_INSTALL_CONF, so running it again (after git pull) only needs Enter.
 #   sudo bash pmis/tools/install/install-ubuntu.sh          (first time, asks the questions)
 #   sudo bash pmis/tools/install/update.sh                  (later updates, no questions)
+# Offline (ARCH46-42): OFFLINE_BUNDLE=/path/bundle sudo -E bash pmis/tools/install/install-ubuntu.sh
+#   serves every package/Node/npm/MinIO step from the verified bundle (offline-bundle.sh,
+#   README-offline.md) and never falls back to the network silently.
 set -euo pipefail
 _install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 
@@ -39,6 +42,9 @@ ACME_ROOT=/var/www/letsencrypt
 LE_DIR=${LE_DIR:-/etc/letsencrypt}
 SITE=$SYSTEM_SITE_FILE
 SERVICE_USER=$SYSTEM_USER
+# Protection item 3 (narrower file permissions): shared helpers, see lib-permissions.sh.
+# shellcheck source=lib-permissions.sh
+source "$SCRIPT_DIR/lib-permissions.sh"
 # Migrations the first installer applied without recording them (used only to adopt an older installation).
 LEGACY_LAST=0009_identity_writes
 
@@ -50,6 +56,56 @@ legacy_env SHAM_DEMO GSDN_DEMO
 legacy_env SHAM_SKIP_PRE_UPDATE_BACKUP GSDN_SKIP_PRE_UPDATE_BACKUP
 legacy_env SHAM_UNATTENDED GSDN_UNATTENDED
 die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- offline bundle (ARCH46-42)
+# OFFLINE_BUNDLE=/path/bundle (built and verified by offline-bundle.sh, see README-offline.md):
+# every package, Node, npm and MinIO step below is served from the bundle and NO step falls
+# back to the network silently: a missing part aborts with the part named. The bundle is
+# verified (fingerprints, required parts, Ubuntu release and architecture) before any change.
+# Unset = the normal online install, unchanged. The sub-installers (ClamAV, file/db backup)
+# read the same variable from the environment this script exports.
+OFFLINE_BUNDLE=${OFFLINE_BUNDLE:-}
+OFFLINE_APT_DONE=0
+if [[ -n $OFFLINE_BUNDLE ]]; then
+  [[ -d $OFFLINE_BUNDLE ]] || die "OFFLINE_BUNDLE is not a directory: $OFFLINE_BUNDLE (build one with pmis/tools/install/offline-bundle.sh build, see pmis/tools/install/README-offline.md)"
+  OFFLINE_BUNDLE=$(cd "$OFFLINE_BUNDLE" && pwd)
+  bash "$SCRIPT_DIR/offline-bundle.sh" verify "$OFFLINE_BUNDLE" || die "The offline bundle at $OFFLINE_BUNDLE did not verify (fingerprint mismatch or a required part is missing). Nothing was installed."
+  _bundle_arch=$(sed -n 's/.*"arch":"\([^"]*\)".*/\1/p' "$OFFLINE_BUNDLE/BUNDLE.json")
+  _bundle_ubuntu=$(sed -n 's/.*"ubuntu":"\([^"]*\)".*/\1/p' "$OFFLINE_BUNDLE/BUNDLE.json")
+  [[ -z $_bundle_arch || $_bundle_arch == "$(dpkg --print-architecture)" ]] || die "The offline bundle is for architecture $_bundle_arch, this server is $(dpkg --print-architecture). Build a bundle on the same architecture."
+  if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    [[ -z $_bundle_ubuntu || $_bundle_ubuntu == unknown || $_bundle_ubuntu == "${VERSION_CODENAME:-}" ]] || die "The offline bundle is for Ubuntu $_bundle_ubuntu, this server is ${VERSION_CODENAME:-unknown}. Build a bundle on the same Ubuntu release."
+  fi
+  export OFFLINE_BUNDLE DEBIAN_FRONTEND=noninteractive
+  export npm_config_cache="$OFFLINE_BUNDLE/npm-cache" npm_config_offline=true npm_config_audit=false npm_config_fund=false
+  echo "Offline install from bundle $OFFLINE_BUNDLE (no network step; a missing part aborts by name)."
+fi
+# apt through the bundle: the first call installs every bundled .deb in one --no-download
+# transaction (dependencies resolve inside the bundle or the install aborts); later calls only
+# prove the named packages are present, so a package the bundle does not carry aborts by name
+# instead of reaching for the network.
+apt_install() {
+  if [[ -z $OFFLINE_BUNDLE ]]; then apt-get install -y -qq "$@"; return; fi
+  if (( ! OFFLINE_APT_DONE )); then
+    apt-get install -y -qq --no-download "$OFFLINE_BUNDLE"/apt/*.deb || die "Installing the bundled packages failed (a dependency is missing from $OFFLINE_BUNDLE/apt). Nothing was downloaded; rebuild the bundle on a connected machine of the same Ubuntu release and architecture, including dependencies."
+    OFFLINE_APT_DONE=1
+  fi
+  local pkg
+  for pkg in "$@"; do
+    dpkg -s "$pkg" >/dev/null 2>&1 || die "The offline bundle does not provide the package $pkg. Rebuild the bundle including it, or run the online install."
+  done
+}
+apt_update() {
+  if [[ -n $OFFLINE_BUNDLE ]]; then echo "   Offline: apt lists are not refreshed (bundled packages only)."; return; fi
+  apt-get update -qq
+}
+# npm through the bundled cache only; a package missing from the cache aborts, never downloads.
+npm_ci() {
+  if [[ -n $OFFLINE_BUNDLE ]]; then npm ci --offline --cache "$OFFLINE_BUNDLE/npm-cache" --no-audit --no-fund
+  else npm ci --no-audit --no-fund; fi
+}
 
 # ask VAR "Question" [default]
 ask() {
@@ -167,11 +223,11 @@ le_renewal_hook() {
   for f in "$dir/reload-nginx" "$dir/$SYSTEM_RELOAD_HOOK"; do
     if [[ -e $f || -L $f ]]; then
       if [[ $(cat "$f" 2>/dev/null) == "$body" ]]; then
-        chmod 755 "$f"; echo "   Renewal hook already in place: $f"; return 0
+        chmod 700 "$f"; echo "   Renewal hook already in place: $f"; return 0
       fi
       continue
     fi
-    printf '%s\n' "$body" > "$f"; chmod 755 "$f"
+    printf '%s\n' "$body" > "$f"; chmod 700 "$f"
     echo "   Renewal hook installed: $f (nginx is reloaded after each renewal)"
     return 0
   done
@@ -187,7 +243,7 @@ bash "$SCRIPT_DIR/migrate-layout.sh"
 [[ ${ID:-} == ubuntu ]] || die "This script supports Ubuntu only (found: ${PRETTY_NAME:-unknown})."
 [[ -d $MIGRATIONS_DIR && -f $WEB_DIR/package.json ]] || die "Run it from inside the repository checkout ($SYSTEM_DIR looks wrong)."
 [[ -f $API_SRC/package.json ]] || die "The API code ($API_SRC) is not in this checkout yet. Nothing was changed; run git pull later and try again."
-command -v openssl >/dev/null || apt-get install -y -qq openssl
+command -v openssl >/dev/null || apt_install openssl
 
 # ---------------------------------------------------------------- previous answers
 # Saved answers first; for an installation made before install.conf existed, read nginx and $SYSTEM_ENV_FILE_NAME.
@@ -281,7 +337,8 @@ else
 fi
 case $TLS_MODE in
   0) (( HAVE_CERT )) || die "There is no current certificate to keep." ;;
-  1) (( IS_IP )) && die "Let's Encrypt does not issue certificates for an IP address."
+  1) [[ -z $OFFLINE_BUNDLE ]] || die "Let's Encrypt needs the network (ACME), so it cannot run from an offline bundle. Choose your own certificate files (2), a self-signed certificate (3), or an existing certificate (4), then run the installer again."
+     (( IS_IP )) && die "Let's Encrypt does not issue certificates for an IP address."
      [[ $HTTP_PORT == 80 ]] || die "Let's Encrypt needs the HTTP port to be 80."
      ask LE_EMAIL "Email for Let's Encrypt expiry notices" ;;
   2) ask CERT_FILE "Path to the certificate (full chain, PEM)"
@@ -426,15 +483,25 @@ Summary
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
 EOF
-(( AUTO )) || ask_yes "Start the installation?" || die "Cancelled. Nothing was changed."
+if (( ! AUTO )) && ! ask_yes "Start the installation?"; then
+  if (( OFFLINE_APT_DONE )); then die "Cancelled. The bundled base packages were installed; no installation step ran."; fi
+  die "Cancelled. Nothing was changed."
+fi
 
 # ---------------------------------------------------------------- packages
 say "Installing base packages"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq curl ca-certificates gnupg lsb-release git python3 nginx openssl
+apt_update
+apt_install curl ca-certificates gnupg lsb-release git python3 nginx openssl
 
 if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then
+  if [[ -n $OFFLINE_BUNDLE ]]; then
+    # Node from the bundle tarball, unpacked to /usr so /usr/bin/node (the systemd unit) and
+    # npm/npx are the bundled ones. No NodeSource, no download.
+    say "Installing Node.js from the offline bundle"
+    tar -xJf "$OFFLINE_BUNDLE/node/node.tar.xz" -C /usr --strip-components=1 || die "Could not unpack the bundled Node.js ($OFFLINE_BUNDLE/node/node.tar.xz). Nothing was downloaded."
+    hash -r
+  else
   # Node.js 24 LTS, the major CI tests (NODE_VERSION in .github/workflows/ci.yml), from the NodeSource apt
   # repository. No downloaded script is run as root: the repository signing key is fetched, its fingerprint
   # must equal the pinned one below, and apt then verifies every package against that key (signed-by).
@@ -461,19 +528,27 @@ Architectures: $NODE_ARCH
 Signed-By: /usr/share/keyrings/nodesource.gpg
 NODE_EOF
   printf 'Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 600\n' > /etc/apt/preferences.d/nodejs
-  apt-get update -qq
-  apt-get install -y -qq nodejs
+  apt_update
+  apt_install nodejs
+  fi
 fi
+command -v node >/dev/null || die "Node.js is not installed. ${OFFLINE_BUNDLE:+The offline bundle did not provide it; rebuild the bundle.} Run the installer again."
+(( $(node -p 'process.versions.node.split(".")[0]') >= 24 )) || die "Node.js 24 or newer is required (found $(node -v)). ${OFFLINE_BUNDLE:+Rebuild the offline bundle with Node.js 24.} Run the installer again."
 echo "Node $(node -v), npm $(npm -v)"
 
 if [[ ! -x /usr/lib/postgresql/16/bin/postgres ]]; then
+  if [[ -n $OFFLINE_BUNDLE ]]; then
+    say "Installing PostgreSQL 16 from the offline bundle"
+    apt_install postgresql-16
+  else
   say "Installing PostgreSQL 16 (PGDG repository)"
   install -d /usr/share/postgresql-common/pgdg
   curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
   echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
     > /etc/apt/sources.list.d/pgdg.list
-  apt-get update -qq
-  apt-get install -y -qq postgresql-16
+  apt_update
+  apt_install postgresql-16
+  fi
 fi
 # The package creates 16/main on the next free port only when no cluster exists yet.
 [[ -d /etc/postgresql/16/main ]] || pg_createcluster 16 main -p "$DB_PORT"
@@ -566,7 +641,7 @@ fi
 say "Building the API"
 id -u "$SERVICE_USER" >/dev/null 2>&1 || useradd --system --home-dir $SYSTEM_OPT_DIR --shell /usr/sbin/nologin "$SERVICE_USER"
 cd "$API_SRC"
-npm ci --no-audit --no-fund
+npm_ci
 npx --no-install prisma generate >/dev/null
 npm run build
 # 2026-11-10 (owner report): with a strict root umask (077) "install -d" made $SYSTEM_STATE_DIR 0700 root, so the API (the service user) could not
@@ -581,13 +656,16 @@ service_dir() {
   runuser -u "$SERVICE_USER" -- test -w "$dir" || die "The service user $SERVICE_USER cannot write $dir. A folder above it is closed to that user; check with: namei -l $dir"
 }
 
-install -d $SYSTEM_OPT_DIR
+# Installed code: owner root, service account read+execute only (750/640), other users nothing.
+sham_harden_dir "$SYSTEM_OPT_DIR" 750 root "$SERVICE_USER"
 rm -rf "$API_ROOT.new"
-install -d "$API_ROOT.new"
+sham_harden_dir "$API_ROOT.new" 750 root "$SERVICE_USER"
 cp -a dist node_modules package.json prisma "$API_ROOT.new/"
+sham_harden_code_tree "$API_ROOT.new" root "$SERVICE_USER"
 rm -rf "$API_ROOT.old"; [[ -d $API_ROOT ]] && mv "$API_ROOT" "$API_ROOT.old"
+[[ -d $API_ROOT.old ]] && sham_harden_code_tree "$API_ROOT.old" root "$SERVICE_USER"
 mv "$API_ROOT.new" "$API_ROOT"
-chown -R root:root "$API_ROOT"
+sham_verify_not_writable_by "$SERVICE_USER" "$API_ROOT" || die "The service user $SERVICE_USER can write the installed API code in $API_ROOT. Fix the owners/modes (root:$SERVICE_USER, 750/640) and run the installer again."
 cd - >/dev/null
 
 install -d -m 750 -o root -g "$SERVICE_USER" "$CONF_DIR"
@@ -602,6 +680,14 @@ if [[ $STORAGE_MODE == minio ]]; then
   # download address AND its sha256 for each (MINIO_URL, MINIO_SHA256, MC_URL, MC_SHA256, in the environment): the file is kept only when sha256sum -c passes.
   for tool in minio mc; do
     if ! command -v "$tool" >/dev/null && [[ ! -x /usr/local/bin/$tool ]]; then
+      if [[ -n $OFFLINE_BUNDLE ]]; then
+        # MinIO/mc from the bundle when carried; absence aborts by name (no download).
+        if [[ -x $OFFLINE_BUNDLE/bin/$tool ]]; then
+          install -m 750 "$OFFLINE_BUNDLE/bin/$tool" "/usr/local/bin/$tool"
+          continue
+        fi
+        die "$tool is not installed and the offline bundle does not carry bin/$tool. Place $tool at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, rebuild the bundle on a machine that has it, or choose local disk storage. Nothing was downloaded."
+      fi
       if [[ $tool == minio ]]; then url=${MINIO_URL:-}; sum=${MINIO_SHA256:-}; else url=${MC_URL:-}; sum=${MC_SHA256:-}; fi
       [[ -n $url && $sum =~ ^[0-9a-f]{64}$ ]] || die "$tool is not installed. Place the program at /usr/local/bin/$tool yourself (chmod 755) and run the installer again, or give the environment values for its download address and its sha256 (see docs/ops/installer-downloads.md), or choose local disk storage."
       echo "   Downloading $tool (sha256 checked)"
@@ -612,6 +698,10 @@ if [[ $STORAGE_MODE == minio ]]; then
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)
   id -u $SYSTEM_MINIO_USER >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin $SYSTEM_MINIO_USER
+  # Downloaded binaries: root-owned, execute only for root and the MinIO account.
+  for tool in minio mc; do
+    if [[ -f /usr/local/bin/$tool && ! -L /usr/local/bin/$tool ]]; then chown root:$SYSTEM_MINIO_USER "/usr/local/bin/$tool"; chmod 750 "/usr/local/bin/$tool"; fi
+  done
   install -d -m 700 -o $SYSTEM_MINIO_USER -g $SYSTEM_MINIO_USER "$MINIO_DIR"
   MINIO_ROOT_PASSWORD=${PREV_MINIO_ROOT_PASSWORD:-$(openssl rand -hex 24)}
   umask 077
@@ -705,7 +795,7 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
-service_dir "$ANCHOR_DIR" 750
+service_dir "$ANCHOR_DIR" 700
 umask 027
 cat > "$SYSTEM_ENV_FILE" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
@@ -742,7 +832,12 @@ PREV_CSP_MODE='$CSP_MODE'
 PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
 EOF
 umask 022
-chown root:"$SERVICE_USER" "$SYSTEM_ENV_FILE"; chmod 640 "$SYSTEM_ENV_FILE"; chmod 600 "$CONF_DIR/install.conf"
+# Config/secrets: 640 root:service-group where the service reads them, else 600 root:root.
+sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/install.conf" 600 root root
+sham_harden_secret_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
@@ -791,7 +886,7 @@ if (( DBBACKUP_ON )); then say "Setting up the database backup (pgBackRest)"; ba
 # ---------------------------------------------------------------- web app
 say "Building the web app"
 cd "$WEB_DIR"
-npm ci --no-audit --no-fund
+npm_ci
 # Real API only: every screen talks to /api/v1 and no sample data or mock worker is in the build. A demo build (sample data for the screens whose
 # API is not wired, sign-in and users real) is made only on purpose: SHAM_DEMO=1 on the command line.
 if [[ ${SHAM_DEMO-} == 1 ]]; then
@@ -803,16 +898,22 @@ else
   rm -f dist/mockServiceWorker.js
   if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then die "The web build contains the mock worker. It was not installed."; fi
 fi
-install -d "$WEB_ROOT"
+# Web code: owner root, nginx worker (www-data) read+execute only; the API service
+# account and other local users get nothing.
+sham_harden_dir "$WEB_ROOT" 750 root www-data
 # previous web app kept next to the new one for rollback.sh
 rm -rf "$WEB_ROOT.old"; cp -a "$WEB_ROOT" "$WEB_ROOT.old"
 rm -rf "${WEB_ROOT:?}"/*
 cp -a dist/. "$WEB_ROOT/"
+sham_harden_code_tree "$WEB_ROOT" root www-data
+[[ -d $WEB_ROOT.old ]] && sham_harden_code_tree "$WEB_ROOT.old" root www-data
+sham_verify_not_writable_by "$SERVICE_USER" "$WEB_ROOT" || die "The service user $SERVICE_USER can write the installed web code in $WEB_ROOT."
 cd - >/dev/null
 
 # ---------------------------------------------------------------- certificate
 say "Preparing the HTTPS certificate"
-install -d "$TLS_DIR" "$ACME_ROOT"
+sham_harden_dir "$TLS_DIR" 750 root root
+sham_harden_dir "$ACME_ROOT" 750 root www-data
 case $TLS_MODE in
   0) CERT_PATH=$PREV_CERT_PATH; KEY_PATH=$PREV_KEY_PATH ;;
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
@@ -821,21 +922,22 @@ case $TLS_MODE in
      ln -sf "$SITE" /etc/nginx/sites-enabled/$SYSTEM_SITE_NAME
      rm -f /etc/nginx/sites-enabled/default
      nginx -t && systemctl reload nginx
-     command -v certbot >/dev/null || apt-get install -y -qq certbot
+     command -v certbot >/dev/null || apt_install certbot
      certbot certonly --webroot -w "$ACME_ROOT" -d "$SERVER_NAME" -m "$LE_EMAIL" --agree-tos -n
      CERT_PATH=/etc/letsencrypt/live/$SERVER_NAME/fullchain.pem
      KEY_PATH=/etc/letsencrypt/live/$SERVER_NAME/privkey.pem
      install -d /etc/letsencrypt/renewal-hooks/deploy
      printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
-     chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx ;;
-  2) install -m 644 "$CERT_FILE" "$TLS_DIR/fullchain.pem"
+     chmod 700 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx ;;
+  2) install -m 640 -o root -g root "$CERT_FILE" "$TLS_DIR/fullchain.pem"
      install -m 600 "$KEY_FILE"  "$TLS_DIR/privkey.pem"
      CERT_PATH=$TLS_DIR/fullchain.pem; KEY_PATH=$TLS_DIR/privkey.pem ;;
   3) if (( IS_IP )); then SAN="IP:$SERVER_NAME"; else SAN="DNS:$SERVER_NAME"; fi
      openssl req -x509 -newkey rsa:3072 -sha256 -days 825 -nodes \
        -keyout "$TLS_DIR/privkey.pem" -out "$TLS_DIR/fullchain.pem" \
        -subj "/CN=$SERVER_NAME" -addext "subjectAltName=$SAN" 2>/dev/null
-     chmod 600 "$TLS_DIR/privkey.pem"
+     chown root:root "$TLS_DIR/fullchain.pem" "$TLS_DIR/privkey.pem"
+     chmod 640 "$TLS_DIR/fullchain.pem"; chmod 600 "$TLS_DIR/privkey.pem"
      CERT_PATH=$TLS_DIR/fullchain.pem; KEY_PATH=$TLS_DIR/privkey.pem ;;
   4) CERT_PATH=$LE_DIR/live/$TLS_LE_NAME/fullchain.pem; KEY_PATH=$LE_DIR/live/$TLS_LE_NAME/privkey.pem
      le_renewal_hook ;;
@@ -896,7 +998,7 @@ systemctl reload nginx || systemctl restart nginx
 # ---------------------------------------------------------------- firewall
 if (( USE_UFW )); then
   say "Configuring ufw"
-  apt-get install -y -qq ufw
+  apt_install ufw
   ufw allow "$SSH_PORT/tcp"
   ufw allow "$HTTP_PORT/tcp"
   ufw allow "$HTTPS_PORT/tcp"
@@ -909,11 +1011,21 @@ say "Hardening the host"
 # 20auto-upgrades file turns the mechanism on. HARDENING=off in the environment skips this section (an appliance image that
 # manages its own updates).
 if [[ ${HARDENING:-on} != off ]]; then
-  apt-get install -y -qq unattended-upgrades fail2ban
-  cat > /etc/apt/apt.conf.d/20auto-upgrades <<EOF
+  apt_install unattended-upgrades fail2ban
+  if [[ -n $OFFLINE_BUNDLE ]]; then
+    # An offline server must not try to reach the archives on a timer: periodic apt stays off
+    # until an admin with a network (or a newer bundle) turns it on deliberately.
+    warn "Offline bundle: unattended-upgrades is installed but its periodic network checks stay OFF."
+    cat > /etc/apt/apt.conf.d/20auto-upgrades <<EOF
+APT::Periodic::Update-Package-Lists "0";
+APT::Periodic::Unattended-Upgrade "0";
+EOF
+  else
+    cat > /etc/apt/apt.conf.d/20auto-upgrades <<EOF
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
+  fi
   # fail2ban on SSH: an address that keeps failing sign-in is banned for an hour (default filter, 5 tries in 10 minutes).
   cat > /etc/fail2ban/jail.d/gsdn-sshd.local <<EOF
 [sshd]

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useAddCustomChannel, useOutboundChannels, useSaveOutboundChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
+import { useAddCustomChannel, useDeleteCustomChannel, useOutboundChannels, useSaveOutboundChannel, useTestCustomChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { Select } from '@/components/ui/Select';
 
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
 const DEFAULT_TEMPLATE = "{title}\n{link}";
@@ -30,8 +31,13 @@ export function OutboundChannelsCard() {
   const q = useOutboundChannels();
   const save = useSaveOutboundChannel();
   const addCustom = useAddCustomChannel();
+  const testCustom = useTestCustomChannel();
+  const deleteCustom = useDeleteCustomChannel();
+  const [proofs, setProofs] = useState<Record<string, { v: 1; exp: number; mac: string }>>({});
+  const [testing, setTesting] = useState<OutboundChannel | null>(null);
+  const [deleting, setDeleting] = useState<OutboundChannel | null>(null);
   const [adding, setAdding] = useState(false);
-  const [nc, setNc] = useState({ slug: "", label_en: "", label_ar: "", endpoint: "", method: "POST" as "POST" | "PUT", auth: "bearer" as CustomChannelDefinition["auth"], auth_header: "", sender: "", payload_template: '{"to":"{to}","text":"{text}"}', secret: "", events: "task_assigned", max_text: "1000" });
+  const [nc, setNc] = useState({ slug: "", label_en: "", label_ar: "", endpoint: "", method: "POST" as "POST" | "PUT", auth: "bearer" as CustomChannelDefinition["auth"], auth_header: "", timestamp_header: "", nonce_header: "", delivery_header: "", sender: "", template_default: "", max_attempts: "3", backoff_minutes: "1, 5, 30", payload_template: '{"to":"{to}","text":"{text}"}', secret: "", events: "task_assigned", max_text: "1000" });
   const ncBad = !/^[a-z][a-z0-9_]{1,39}$/.test(nc.slug) || !nc.label_en.trim() || !nc.label_ar.trim() || !nc.endpoint.startsWith("https://") || (nc.auth !== "none" && !nc.secret) || !nc.payload_template.includes("{text}");
   const labelOf = (c: OutboundChannel) => isCustom(c) ? ((i18n.language === "ar" ? defOf(c).label_ar : defOf(c).label_en) || c.channel) : t(`outbound.channel_${c.channel}`);
   const [ch, setCh] = useState<OutboundChannel | null>(null);
@@ -101,6 +107,16 @@ export function OutboundChannelsCard() {
             <button className="btn mt-1" data-testid={`outbound-channel-edit-${c.channel}`} aria-label={`${t("outbound.channel_edit")}: ${labelOf(c)}`} onClick={() => open(c)}>
               {t("outbound.channel_edit")}
             </button>
+            {isCustom(c) && (
+              <>
+                <button className="btn mt-1" data-testid={`outbound-channel-testconn-${c.channel}`} aria-label={`${t("outbound.test_connection")}: ${labelOf(c)}`} onClick={() => setTesting(c)}>
+                  {t("outbound.test_connection")}
+                </button>
+                <button className="btn mt-1" data-testid={`outbound-channel-delete-${c.channel}`} aria-label={`${t("outbound.delete_channel")}: ${labelOf(c)}`} onClick={() => setDeleting(c)}>
+                  {t("outbound.delete_channel")}
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -130,6 +146,7 @@ export function OutboundChannelsCard() {
                   max_attempts: attemptsN,
                   backoff_minutes: backoffN,
                   version: ch.version,
+                  ...(proofs[ch.channel] ? { activation_proof: proofs[ch.channel] } : {}),
                 },
               },
               { onSuccess: () => { toast(t("settings.audited")); close(); } },
@@ -215,10 +232,10 @@ export function OutboundChannelsCard() {
                 </div>
               ))}
               <div className="flex items-center gap-2">
-                <select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="outbound-channel-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
+                <Select className="input w-56" aria-label={t("outbound.channel_template_add")} data-testid="outbound-channel-template-kind" value={addKind} onChange={(e) => setAddKind(e.target.value)}>
                   <option value="">{t("outbound.channel_template_add")}</option>
                   {EVENTS.filter((e) => !(e in tplKinds)).map((e) => <option key={e} value={e}>{t(`outbound.event_${e}`)}</option>)}
-                </select>
+                </Select>
                 <button type="button" className="btn" data-testid="outbound-channel-template-add" disabled={!addKind} onClick={() => { setTplKinds({ ...tplKinds, [addKind]: "" }); setAddKind(""); }}>
                   {t("outbound.add")}
                 </button>
@@ -232,10 +249,10 @@ export function OutboundChannelsCard() {
           busy={addCustom.isPending} disabled={ncBad} error={addCustom.isError ? errText(addCustom.error, t) : null}
           onSubmit={(reason) => addCustom.mutate({ reason, ...(nc.secret ? { secret: nc.secret } : {}), definition: {
             key: `custom_${nc.slug}`, label_en: nc.label_en.trim(), label_ar: nc.label_ar.trim(), enabled: false, endpoint: nc.endpoint.trim(),
-            method: nc.method, auth: nc.auth, ...(nc.auth_header.trim() ? { auth_header: nc.auth_header.trim() } : {}),
-            sender: nc.sender.trim(), payload_template: nc.payload_template, templates: {},
+            method: nc.method, auth: nc.auth,  ...(nc.auth_header.trim() ? { auth_header: nc.auth_header.trim() } : {}), ...(nc.timestamp_header.trim() ? { timestamp_header: nc.timestamp_header.trim() } : {}), ...(nc.nonce_header.trim() ? { nonce_header: nc.nonce_header.trim() } : {}), ...(nc.delivery_header.trim() ? { delivery_header: nc.delivery_header.trim() } : {}),
+            sender: nc.sender.trim(), payload_template: nc.payload_template, templates: nc.template_default.trim() ? { default: nc.template_default } : {},
             events: nc.events.split(",").map((x) => x.trim()).filter(Boolean),
-            max_text: Number(nc.max_text) || 1000, max_attempts: 3, backoff_minutes: [1, 5, 30],
+            max_text: Number(nc.max_text) || 1000, max_attempts: Math.min(8, Math.max(1, Number(nc.max_attempts) || 3)), backoff_minutes: parseBackoff(nc.backoff_minutes).slice(0, 8),
           } }, { onSuccess: () => { toast(t("settings.audited")); setAdding(false); } })}>
           <div className="space-y-2">
             <p className="text-xs text-mute">{t("outbound.custom_note")}</p>
@@ -245,18 +262,44 @@ export function OutboundChannelsCard() {
               </label>))}
             <div className="grid grid-cols-2 gap-2">
               <label className="block text-sm">{t("outbound.custom_method")}
-                <select className="input mt-1 w-full" data-testid="outbound-custom-method" value={nc.method} onChange={(e) => setNc({ ...nc, method: e.target.value as "POST" | "PUT" })}><option>POST</option><option>PUT</option></select></label>
+                <Select className="input mt-1 w-full" data-testid="outbound-custom-method" value={nc.method} onChange={(e) => setNc({ ...nc, method: e.target.value as "POST" | "PUT" })}><option>POST</option><option>PUT</option></Select></label>
               <label className="block text-sm">{t("outbound.custom_auth")}
-                <select className="input mt-1 w-full" data-testid="outbound-custom-auth" value={nc.auth} onChange={(e) => setNc({ ...nc, auth: e.target.value as CustomChannelDefinition["auth"] })}>
-                  {["none", "bearer", "basic", "api_key_header", "hmac_sha256"].map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
+                <Select className="input mt-1 w-full" data-testid="outbound-custom-auth" value={nc.auth} onChange={(e) => setNc({ ...nc, auth: e.target.value as CustomChannelDefinition["auth"] })}>
+                  {["none", "bearer", "basic", "api_key_header", "hmac_sha256"].map((a) => <option key={a} value={a}>{a}</option>)}</Select></label>
             </div>
             <label className="block text-sm">{t("outbound.custom_auth_header")}
               <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-custom-auth-header" value={nc.auth_header} onChange={(e) => setNc({ ...nc, auth_header: e.target.value })} /></label>
             <label className="block text-sm">{t("outbound.custom_payload")}
               <textarea className="input mt-1 w-full" dir="ltr" rows={3} data-testid="outbound-custom-payload" value={nc.payload_template} onChange={(e) => setNc({ ...nc, payload_template: e.target.value })} /></label>
+            {([["timestamp_header", "custom_timestamp_header"], ["nonce_header", "custom_nonce_header"], ["delivery_header", "custom_delivery_header"], ["max_attempts", "channel_attempts"], ["backoff_minutes", "channel_backoff"]] as const).map(([f, k]) => (
+              <label key={f} className="block text-sm">{t(`outbound.${k}`)}
+                <input className="input mt-1 w-full" dir="ltr" data-testid={`outbound-custom-${f}`} value={nc[f]} onChange={(e) => setNc({ ...nc, [f]: e.target.value })} />
+              </label>))}
+            <label className="block text-sm">{t("outbound.channel_template_default")}
+              <textarea className="input mt-1 w-full" dir="auto" rows={2} data-testid="outbound-custom-template-default" value={nc.template_default} onChange={(e) => setNc({ ...nc, template_default: e.target.value })} /></label>
             {nc.auth !== "none" && <label className="block text-sm">{t("outbound.channel_secret")}
               <input className="input mt-1 w-full" dir="ltr" type="password" autoComplete="new-password" data-testid="outbound-custom-secret" value={nc.secret} maxLength={500} onChange={(e) => setNc({ ...nc, secret: e.target.value })} /></label>}
           </div>
+        </FormDialog>
+      )}
+      {testing && (
+        <FormDialog open onClose={() => setTesting(null)} testid="outbound-channel-testconn-dialog"
+          title={`${t("outbound.test_connection")}: ${labelOf(testing)}`}
+          busy={testCustom.isPending} error={testCustom.isError ? errText(testCustom.error, t) : null}
+          onSubmit={(reason) => testCustom.mutate({ key: testing.channel, reason }, { onSuccess: (r) => {
+            if (r.ok && r.activation_proof) { setProofs((p) => ({ ...p, [testing.channel]: r.activation_proof! })); toast(t("outbound.test_connection_ok")); }
+            else toast(`${t("outbound.test_connection_failed")}: ${r.detail}`);
+            setTesting(null);
+          } })}>
+          <p className="text-sm">{t("outbound.test_connection_note")}</p>
+        </FormDialog>
+      )}
+      {deleting && (
+        <FormDialog open onClose={() => setDeleting(null)} testid="outbound-channel-delete-dialog"
+          title={t("outbound.delete_channel")}
+          busy={deleteCustom.isPending} error={deleteCustom.isError ? errText(deleteCustom.error, t) : null}
+          onSubmit={(reason) => deleteCustom.mutate({ key: deleting.channel, reason }, { onSuccess: () => { toast(t("settings.audited")); setDeleting(null); } })}>
+          <p className="text-sm">{t("outbound.confirm_delete_channel", { label: labelOf(deleting) })}</p>
         </FormDialog>
       )}
     </section>

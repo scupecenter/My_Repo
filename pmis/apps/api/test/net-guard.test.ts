@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { guardedHttpsAgent, guardedLookup, postGuarded, staticHostRefused } from '../src/integrations/net-guard';
-import { checkWebhookUrl, isBlockedAddress } from '../src/integrations/outbound.service';
+import { checkWebhookUrl, isBlockedAddress } from '../src/integrations/pinned-https';
 
 /** Outbound connections check every resolved address at connection time and never follow a redirect (webhooks incl. chat, web push). A literal host never reaches DNS, so it is checked before connecting. */
 const publicOnly = (a: string) => !/^(127\.|10\.|192\.168\.|::1$)/.test(a);

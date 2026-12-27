@@ -5,11 +5,13 @@ import { api, ApiError } from "./client";
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
 export type OutboundKind = "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
 export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
-export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; enabled: boolean; endpoint: string; method: "POST" | "PUT"; auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256"; auth_header?: string; timestamp_header?: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[]; headers?: Record<string, string> }
+export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; enabled: boolean; endpoint: string; method: "POST" | "PUT"; auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256"; auth_header?: string; timestamp_header?: string; nonce_header?: string; delivery_header?: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[]; headers?: Record<string, string> }
 
 export interface OutboundDestination {
   id: string;
   kind: OutboundKind;
+  /** 0.15.2785: signed, or slack / teams for a chat destination (worked out from the URL host). */
+  format: "signed" | "slack" | "teams";
   label: string;
   target: string;
   has_secret: boolean;
@@ -84,9 +86,11 @@ export interface OutboundChannelInput {
   max_attempts: number;
   backoff_minutes: number[];
   version?: number;
+  activation_proof?: { v: 1; exp: number; mac: string };
 }
 export interface OutboundDestinationInput {
   kind: OutboundKind;
+  format?: "signed" | "slack" | "teams";
   label: string;
   target: string;
   secret?: string;
@@ -101,8 +105,8 @@ const KEY = ["outboundIntegrations"];
 const BASE = "/settings/integrations/outbound";
 
 export const useOutbound = () => useQuery({ queryKey: KEY, queryFn: () => api.get<OutboundOverview>(BASE) });
-export const useOutboundDeliveries = () =>
-  useQuery({ queryKey: ["outboundDeliveries"], queryFn: () => api.get<{ items: OutboundDelivery[] }>(`${BASE}/deliveries`) });
+export const useOutboundDeliveries = (cursor?: string) =>
+  useQuery({ queryKey: ["outboundDeliveries", cursor ?? ""], queryFn: () => api.get<{ items: OutboundDelivery[]; next_cursor: string | null; total: number }>(`${BASE}/deliveries`, { query: cursor ? { cursor } : undefined }) });
 
 export function useSetOutboundEnabled() {
   const qc = useQueryClient();
@@ -167,5 +171,17 @@ export function useDeleteOutboundDestination() {
   return useMutation<{ deleted: boolean }, ApiError, { id: string; reason: string }>({
     mutationFn: ({ id, reason }) => api.del(`${BASE}/destinations/${id}`, { query: { reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useTestCustomChannel() {
+  return useMutation<OutboundTestConnectionResult, ApiError, { key: string; reason: string }>({
+    mutationFn: ({ key, reason }) => api.post(`${BASE}/channels/${key}/test-connection`, { body: { reason } }),
+  });
+}
+export function useDeleteCustomChannel() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { key: string; reason: string }>({
+    mutationFn: ({ key, reason }) => api.del(`${BASE}/channels/${key}`, { query: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["outboundChannels"] }); void qc.invalidateQueries({ queryKey: KEY }); },
   });
 }

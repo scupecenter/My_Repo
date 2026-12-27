@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   Avatar, Banner, Blankslate, Breadcrumb, Button, Checkbox, Label, Pagination,
   Popover, Progress, RadioGroup, Select, Textarea, Tooltip,
+  type ButtonPriority, type ButtonProps, type ButtonSize, type StatusTone,
 } from '.';
 import { applyBrand, BRANDS, BRAND_SWATCHES, isBrand, savedBrand } from '@/lib/brands';
 
@@ -25,13 +27,17 @@ describe('carbon colour/identity profile', () => {
 });
 
 describe('adapted Carbon core primitives', () => {
-  it('Select and Textarea are native controls wearing the input class', () => {
-    render(<><Select aria-label="Region" defaultValue="b"><option value="a">A</option><option value="b">B</option></Select><Textarea aria-label="Note" /></>);
-    const sel = screen.getByLabelText('Region') as HTMLSelectElement;
+  it('Select is the Radix select wearing the input class; Textarea stays native', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<><Select aria-label="Region" defaultValue="b" onChange={onChange}><option value="a">A</option><option value="b">B</option></Select><Textarea aria-label="Note" /></>);
+    const sel = screen.getByLabelText('Region');
     expect(sel.className).toContain('input');
-    expect(sel.value).toBe('b');
-    fireEvent.change(sel, { target: { value: 'a' } });
-    expect(sel.value).toBe('a');
+    expect(sel).toHaveTextContent('B');
+    await user.click(sel);
+    await user.click(screen.getByRole('option', { name: 'A' }));
+    expect(onChange.mock.calls[0][0].target.value).toBe('a');
+    expect(sel).toHaveTextContent('A');
     expect(screen.getByLabelText('Note').tagName).toBe('TEXTAREA');
   });
   it('Checkbox keeps native semantics, label, description and the mixed state', () => {
@@ -110,5 +116,16 @@ describe('adapted Carbon core primitives', () => {
     expect(screen.getByRole('heading', { name: 'No sites yet' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add site' })).toBeInTheDocument();
     expect(screen.getByText('Civil')).toHaveAttribute('data-tone', 'accent');
+  });
+});
+
+describe('DS-4 stage 1 exported types', () => {
+  it('Button and StatusChip types describe the rendered primitives', () => {
+    const priority: ButtonPriority = 'primary';
+    const size: ButtonSize = 'sm';
+    const props: ButtonProps = { priority, size, children: 'Save' };
+    const tone: StatusTone = 'done';
+    expect(props.priority).toBe('primary');
+    expect(tone).toBe('done');
   });
 });

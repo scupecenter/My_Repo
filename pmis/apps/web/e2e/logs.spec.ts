@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { login, stepUp } from './helpers';
+import { pickSelect } from './select';
 
 async function signIn(page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') {
   await page.addInitScript(([l, t]) => {
@@ -26,7 +27,7 @@ for (const { locale, theme } of runs) {
       await page.getByTestId('nav-audit').click();
       await expect(page.getByTestId('page-audit-log')).toBeVisible();
       await expect(page.locator('[data-testid^="audit-table-row-"]').first()).toBeVisible();
-      await page.getByTestId('f-via').selectOption('bulk');
+      await pickSelect(page, page.getByTestId('f-via'), 'bulk');
       await expect(page.getByTestId('chip-via')).toBeVisible();
       await page.getByTestId('chips-clear').click();
       await page.getByTestId('audit-table-row-1848').click();

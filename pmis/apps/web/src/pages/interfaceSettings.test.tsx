@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import { Avatar } from '@/components/Avatar';
 import { NewBadge } from '@/components/NewBadge';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './settings/Settings';
 
 /** Settings > Screens > Interface (migration 0196): generated avatars and the New badge; the preview follows the unsaved choice. */
@@ -74,7 +74,7 @@ describe('Settings > Interface > Inbox tabs and priority', () => {
     expect(screen.getByTestId('ui-inbox-kind-system')).not.toBeChecked();
     await u.click(screen.getByTestId('ui-inbox-kind-system'));
     await u.click(screen.getByTestId('ui-inbox-kind-mention'));
-    await u.selectOptions(screen.getByTestId('ui-inbox-default'), 'priority');
+    await pickSelect(u, screen.getByTestId('ui-inbox-default'), 'priority');
     await u.click(screen.getByTestId('ui-inbox-tabs'));
     expect(screen.getByTestId('ui-inbox-default')).toBeDisabled();
     await u.click(screen.getByTestId('ui-save'));
@@ -96,8 +96,8 @@ describe('Settings > Interface > Notification panel', () => {
     await screen.findByTestId('ui-panel');
     expect(screen.getByTestId('ui-panel-width')).toBeDisabled();
     expect(screen.getByTestId('ui-panel-tabs')).toBeDisabled();
-    await u.selectOptions(screen.getByTestId('ui-panel-mode'), 'side_panel');
-    await u.selectOptions(screen.getByTestId('ui-panel-width'), 'wide');
+    await pickSelect(u, screen.getByTestId('ui-panel-mode'), 'side_panel');
+    await pickSelect(u, screen.getByTestId('ui-panel-width'), 'wide');
     await u.click(screen.getByTestId('ui-panel-tabs'));
     await u.click(screen.getByTestId('ui-save'));
     const dlg = await screen.findByTestId('ui-dialog');

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { renderApp } from '@/test/utils';
+import { renderApp, pickSelect } from '@/test/utils';
 import { AdvanceSelect, WarehouseOrderSelect } from './P4cPanels';
 
 // C3-03 (preparatory): the order/advance pickers report the pick through the
@@ -38,7 +38,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     const { unmount } = renderApp(
       <WarehouseOrderSelect siteId={null} value="" onChange={onChange} onPicked={onPicked} editable />,
     );
-    await u.selectOptions(screen.getByTestId('reg-field-procurement_order_id'), 'order-1');
+    await pickSelect(u, screen.getByTestId('reg-field-procurement_order_id'), 'order-1');
     expect(onChange).toHaveBeenCalledWith('order-1');
     expect(onPicked).toHaveBeenCalledTimes(1);
     expect(onPicked).toHaveBeenCalledWith('order-1');
@@ -49,7 +49,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     renderApp(
       <WarehouseOrderSelect siteId={null} value="order-1" onChange={onChange} onPicked={onPicked} editable />,
     );
-    await u.selectOptions(screen.getByTestId('reg-field-procurement_order_id'), '');
+    await pickSelect(u, screen.getByTestId('reg-field-procurement_order_id'), '');
     expect(onChange).toHaveBeenCalledWith(null);
     expect(onPicked).not.toHaveBeenCalled();
   });
@@ -61,7 +61,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     const { unmount } = renderApp(
       <AdvanceSelect siteId={null} value="" onChange={onChange} onPicked={onPicked} editable />,
     );
-    await u.selectOptions(screen.getByTestId('reg-field-advance_id'), 'advance-1');
+    await pickSelect(u, screen.getByTestId('reg-field-advance_id'), 'advance-1');
     expect(onChange).toHaveBeenCalledWith('advance-1');
     expect(onPicked).toHaveBeenCalledTimes(1);
     expect(onPicked).toHaveBeenCalledWith('advance-1');
@@ -72,7 +72,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     renderApp(
       <AdvanceSelect siteId={null} value="advance-1" onChange={onChange} onPicked={onPicked} editable />,
     );
-    await u.selectOptions(screen.getByTestId('reg-field-advance_id'), '');
+    await pickSelect(u, screen.getByTestId('reg-field-advance_id'), '');
     expect(onChange).toHaveBeenCalledWith(null);
     expect(onPicked).not.toHaveBeenCalled();
   });
@@ -81,7 +81,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     const onChange = vi.fn();
     const u = userEvent.setup();
     renderApp(<WarehouseOrderSelect siteId={null} value="" onChange={onChange} editable />);
-    await u.selectOptions(screen.getByTestId('reg-field-procurement_order_id'), 'order-1');
+    await pickSelect(u, screen.getByTestId('reg-field-procurement_order_id'), 'order-1');
     expect(onChange).toHaveBeenCalledWith('order-1');
   });
 });

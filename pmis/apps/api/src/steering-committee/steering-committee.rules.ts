@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { resolveAuthority, type AuthorityMatrix } from "../pmo-governance/authority-matrix.rules";
 
 /**
  * Steering committee (item 11, migration 12340): the highest approval
@@ -251,7 +252,16 @@ export interface DelegationCalc {
 export function delegationCalc(
   cfg: SteeringSettings,
   input: { kind: string; amount?: number | null; schedule_delta_days?: number | null; central_limit?: number | null },
+  authorityMatrix?: AuthorityMatrix,
 ): DelegationCalc {
+  // Authority & Tolerance Matrix (12705): when enabled its per-kind row is
+  // the tolerance; the global delegation limits below remain the fallback.
+  if (authorityMatrix?.enabled) {
+    const a = resolveAuthority(authorityMatrix, input);
+    return { exceeds_pmo_delegation: a.route === "steering_committee", reasons: a.reasons,
+      amount_over: a.amount_over, schedule_over_days: a.schedule_over_days,
+      pmo_max_amount: a.max_amount, pmo_max_schedule_days: a.max_schedule_days };
+  }
   const d = cfg.delegation;
   let maxAmount = d.pmo_max_amount;
   if (input.central_limit != null) maxAmount = maxAmount == null ? input.central_limit : Math.min(maxAmount, input.central_limit);
@@ -444,14 +454,14 @@ export function sha256Text(text: string): string {
 }
 export function evidencePackFingerprint(items: EvidenceItem[]): string {
   const lines = items.filter((i) => (i.status ?? "current") === "current")
-    .map((i) => `${i.kind}|${i.ref}|${i.version_label}|${i.sha256.toLowerCase()}`).sort();
+    .map((i) => `${i.kind}|${i.ref}|${i.version_label}|${i.sha256.toLowerCase()}`).sort((a, b) => a.localeCompare(b));
   return createHash("sha256").update(lines.join("\n")).digest("hex");
 }
 export function verifyEvidencePack(items: EvidenceItem[], expectedPackSha256: string): boolean {
   return SHA256_RE.test(expectedPackSha256) && evidencePackFingerprint(items) === expectedPackSha256.toLowerCase();
 }
 export function decisionFingerprint(input: { submission_id: string; outcome: DecisionOutcome; rationale: string; pack_sha256: string; votes: CastVote[] }): string {
-  const votes = input.votes.map((v) => `${v.seat_user_id}:${v.voter_id}:${v.choice}`).sort().join(",");
+  const votes = input.votes.map((v) => `${v.seat_user_id}:${v.voter_id}:${v.choice}`).sort((a, b) => a.localeCompare(b)).join(",");
   return createHash("sha256").update([input.submission_id, input.outcome, input.rationale.trim(), input.pack_sha256, votes].join("\n")).digest("hex");
 }
 export function minutesFingerprint(decisionSha256: string, minutesText: string): string {
@@ -544,7 +554,7 @@ export function votingBlockedError(
  * provider, or an out-of-range duration/retry window. */
 export function connectBridgeErrors(b: Record<string, unknown>): string[] {
   const errors: string[] = [];
-  if (b.meeting_required === true) errors.push("meeting_must_stay_optional");
+  if ((b as Record<string, unknown>).meeting_required === true) errors.push("meeting_must_stay_optional");
   if (b.alert_payload !== undefined && b.alert_payload !== "alert_link_only") errors.push("alert_payload_must_be_alert_link_only");
   if (b.default_provider !== undefined && !["none", "zoom", "google_meet", "teams", "other"].includes(String(b.default_provider)))
     errors.push("unknown_meeting_provider");

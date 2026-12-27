@@ -38,7 +38,7 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 | `notifications` | Notifications, inbox and follows | none | notifications, watches. (`mail_outbox` is a log: KEEP.) |
 | `daily_plan` | Daily Plan | sites | daily_plans, daily_plan_rows. |
 | `kpi` | Project Status and KPI snapshots | sites | progress_snapshots, dash_snapshot_runs, ps_manual_values, ps_manual_plans. |
-| `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, Optical Fiber links to its orders, its documents, comments and drafts. |
+| `procurement` | Procurement (PR / PO / WO, assignments) | sites | its register records (procurement, procurement_hlc) with their steps, holders, locks and scope checks, procurement_records, assignment_readiness, HLC links to its orders, its documents, comments and drafts. |
 | `gecol`, `hlc`, `permits`, `warehouse`, `quality`, `issues`, `risks`, `change_control`, `readiness`, `as_built`, `meetings`, `rf_design`, `acquisition`, `dismantle`, `deliverables` | One register each | sites | the register records of that register (permits: all four Permits & HSE registers; quality: Quality and Quality TE) with their steps, holders, locks, documents, comments and drafts, and its typed tables: gecol_records; hlc_records, hlc_legacy_migrations, hlc_pr_links; permit_records; wh_movements, wh_movement_lines, wh_movement_lots, warehouse_serials, warehouse_site_qty; quality_inspections, snags, snag_photos, snag_level_voters; issues; risks; change_requests, site_scope_exceptions; readiness_handover; as_built_records; meetings, meeting_actions; rf_design_records; acquisition_candidates. |
 | `car_dispatcher` | Car Dispatcher bookings (the vehicles stay) | sites, procurement | booking records, vehicle_reservations. |
 | `financial_advances` | Financial Advances | sites, procurement | advance, expense and settlement records. |
@@ -298,6 +298,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 
 | Table | Decision | Reason |
 |---|---|---|
+| m365_file_links, m365_file_events, m365_connection_tests, m365_decision_queue, m365_oauth_states, m365_sync_state | KEEP | SharePoint/OneDrive file links, operation history, connection tests, decision queue, OAuth states and two-way synchronization state (migration 99966): organisation records, never deleted by a reset. |
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
 | google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
 | google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
@@ -310,11 +311,13 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| jira_sync_runs | KEEP | External tracker sync runs (migration 9625): scheduled and manual sync passes with counts. Integration audit history. |
 | releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
 | release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | teams_messages | KEEP | Team chat messages (migration 9619): inbound and outbound channel messages, delivery state and dedup keys. Integration history. |
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
+| slack_messages | KEEP | Channel chat messages (migrations 9986 + 99959): inbound and outbound channel messages, connection tests, OAuth state rows, delivery state and dedup keys. Integration history. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -380,6 +383,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | report_source_quality_history | Source quality history for the monitor (migration 11711); kept. |
 | workflow_definitions | KEEP | Workflow versions. |
 | marketplace_releases | KEEP | FT-32 PART 2 (9401): release records (fingerprint, scan, compatibility, snapshot) are audit evidence. |
+| connect_mobile_build_files | KEEP | Mobile activation completion (9985): registered build files are release records, audit evidence like marketplace_releases. |
+| connect_mobile_build_tokens | KEEP | Mobile activation completion (9985): one-time build tokens, hash only, are access evidence; kept like api_tokens. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
 | field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |
@@ -444,6 +449,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | ai_semantic_state | DELETE | Semantic index (9735): the per-source ingestion watermarks and last-run state - wiped on every reset; the ticks re-seed the rows on their next run. |
 | ai_visual_inspections | DELETE | AI visual-inspection requests and drafts (12234, ISDP-09): working review data, wiped on every reset; the quality photos themselves are untouched. Door table, no app grant. |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
+| link_types | KEEP | The kinds of link between two records (0922, FR-2): configuration, edited in Settings through admin_save_link_type, with a reason and an audit row. |
+| record_links | KEEP | The record-to-record link mirror (0922, FR-2): derived from the declared register links and kept current by a trigger; a reset deletes register records and the trigger drops their links, so nothing is cleared here. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | pmo_dashboards | KEEP | Dashboards created from a PMO template (10285). |
 | pmo_user_prefs | KEEP | Per-user PMO prefs: favourite dashboard, PMO role, last filter (10286). |
@@ -582,6 +589,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | external_party_contracts | KEEP | Company contracts (see Open). |
 | external_teams | KEEP | Company and internal teams. |
 | external_team_specializations | KEEP | Team specializations. |
+| external_portal_members | KEEP | Portal workspace membership (12730): which external account is bound to which company; access control, never deleted by a reset. |
+| external_portal_companies | KEEP | Portal company suspension state (12730); access control evidence. |
+| external_portal_date_requests | KEEP | Portal date proposals and their approval state (12730); evidence kept with the assignments. |
+| external_portal_download_links | KEEP | Portal signed download links, hash only (12730); kept with the portal evidence. |
+| external_portal_audit | KEEP | Portal workspace audit trail (12730); append-only evidence. |
 | contractor_alerts_sent | KEEP | Dedup of contractor alerts (certificate expiry, order mismatch); harmless, see Open. |
 | task_sla_choices | KEEP | The explicit no-SLA choice per task code (configuration, 0170). |
 | issue_task_map | KEEP | The task to issue category and reason map (configuration, 0171). |
@@ -635,6 +647,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| report_role_depth | KEEP | Report Center role depth (10140, P1-13): which intelligence domains each PMO role level sees, how deep it drills, whether variances and audit show. Access configuration. |
+| report_engine_reconciliation | KEEP | Single-engine reconciliation registry (10140, P1-14): every Center report mapped to one PMO-09 dictionary metric, with its check status. Reconciliation evidence. |
+
+| slack_workspaces | KEEP | Slack workspaces (4268): the connection configuration survives a data reset, like github_repos. |
+| slack_user_links | KEEP | Slack user links (4268): kept with slack_workspaces - a link is identity, not site data. |
+| slack_created_records | KEEP | Records created from Slack messages (4268): the audit trail of what a Slack message made. |
 
 ### Logs (KEEP, append-only)
 
@@ -650,6 +668,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | system_log | KEEP | System/Error Log. |
 | security_alerts | KEEP | Security alerts. |
 | security_alert_state | KEEP | Alert state. |
+| automation_silent_alerts | KEEP | Silent-failure alert state and history (migration 99962): one row per kind and subject, open or resolved, like security_alerts; a reset never deletes it. |
+| automation_event_coverage_registry | KEEP | Event Coverage Registry (migration 99965): the seeded coverage contract naming every core unit, its events and its emitter, configuration like automation_flows; a reset never deletes it. |
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
@@ -675,7 +695,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Kept rows | Reason |
 |---|---|---|
-| register_records | kept records (Contractors register; Car Dispatcher `vehicle`) | Companies, teams, contracts and vehicles are master data; every other record (procurement, Grid Power, Optical Fiber, permits, warehouse, quality, issues, risks, change control, readiness, as-built, meetings, deliverables, dismantle, bookings, financial advances, RF and acquisition) is project data. |
+| register_records | kept records (Contractors register; Car Dispatcher `vehicle`) | Companies, teams, contracts and vehicles are master data; every other record (procurement, GECOL, HLC, permits, warehouse, quality, issues, risks, change control, readiness, as-built, meetings, deliverables, dismantle, bookings, financial advances, RF and acquisition) is project data. |
 | register_steps | of kept records | Approval history of the kept records. |
 | register_level_actors | of kept records | Same. |
 | register_level_voters | of kept records | Same. |
@@ -721,7 +741,18 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
 | site_workflow_migrations | Site moves between workflow versions. |
+| jira_issues | The issue-tracker sync mirror (migration 7230): a copy of external issue data, deleted with the sites part like the site_weather cache (5067). |
+| erp_items | The ERP sync item mirror (migration 99983): a copy of external ERP data, deleted with the sites part like the site_weather cache (5067). |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
+| saml_idps | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_auth_states | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_identities | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_ldap_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_oidc_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_saml_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_scim_group_links | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_signin_proofs | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
+| sso_used_assertions | SSO identity configuration / sign-in state (migrations 9632-9634, decision 99982): deleted with the sites part. |
 | gis_networks | GIS networks of a project (migration 12308): project data, deleted with the sites part. |
 | gis_site_assignments | Sites assigned to a GIS network (migration 12308); they go with their network and their site (ON DELETE CASCADE). |
 | gis_field_collections | Field collection points captured on a site (migration 12308); they go with their site. |
@@ -768,6 +799,14 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | support_sla_policies | KEEP | The two SLA plans. |
 | support_cases | Deleted with the sites part | The support cases. |
 | support_case_events | Deleted with the sites part | The events of the support cases. |
+| support_tickets | Deleted with the sites part | The support tickets (9704). |
+| support_ticket_attachments | Deleted with the sites part | The scanned ticket attachments (9704). |
+| support_ticket_deliveries | Deleted with the sites part | The ticket delivery attempts and DLQ rows (9704). |
+| support_events | Deleted with the sites part | The support ticket and access events Outbox (9704). |
+| support_break_glass | KEEP | The break-glass grants: security evidence (9704). |
+| support_secrets | KEEP | The sealed support webhook secret: configuration (9704). |
+| updater_runs | Deleted with the sites part | The on-prem updater run journal (97031). |
+| updater_events | Deleted with the sites part | The updater events Outbox (97031). |
 | pmo_demands | Deleted with the sites part | The demands, one open per site/requester/title. |
 | pmo_demand_scores | Deleted with the sites part | The criterion scores of the demands. |
 | pmo_funding_scenarios | Deleted with the sites part | The funding scenarios of the demands. |
@@ -832,6 +871,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rollout_plan_events | Rollout transactional outbox (9799); deleted with the sites part, before the plans. |
 | rollout_setting_overrides | Scoped rollout settings layers (9799); configuration, kept. |
 | pmo_schedule_runs | WBS schedule simulation runs (journal only). |
+| what_if_scenario_events | What-If scenario lifecycle events (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_adjustments | What-If scenario stage moves (migration 9700); deleted with the sites part, before the scenarios. |
+| what_if_scenarios | Saved What-If scenarios of the site Gantt (migration 9700); deleted with the sites part. |
 | pmo_allocations | Dated allocations (migration 9669); they follow their site. |
 | pmo_allocation_simulations | Saved allocation simulations (migration 9669); they follow their region. |
 | pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9669); they follow their simulation. |
@@ -840,10 +882,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |
 | procurement_records | Procurement register (assignments included). |
-| gecol_records | Grid Power register. |
+| gecol_records | GECOL register. |
 | hlc_records | fiber register. |
-| hlc_pr_links | Optical Fiber PR links. |
-| hlc_legacy_migrations | Optical Fiber legacy moves. |
+| hlc_pr_links | HLC PR links. |
+| hlc_legacy_migrations | HLC legacy moves. |
 | permit_records | Permits & HSE register. |
 | quality_inspections | Quality register. |
 | issues | Issue Log. |
@@ -857,6 +899,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wh_movements | Warehouse movements (DN, RN, PL, adjustments). |
 | wh_movement_lines | Movement lines. |
 | wh_movement_lots | Movement lots (lot number, expiry and quantity per line; FEFO option, off by default). |
+| qr_labels | QR labels (migration 999685): one active label per entity with its opaque token; project data, deleted by a data reset. |
+| qr_scan_log | QR scan attempts (migration 999685); deleted with qr_labels by a data reset. |
 | vehicle_reservations | Car Dispatcher bookings (the vehicles stay). |
 | assignment_readiness | Ready to mobilize per assignment. |
 | snags | QC snags. |

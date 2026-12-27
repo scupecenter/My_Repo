@@ -1,6 +1,6 @@
 # Exact patch tags pinned by digest (Strix 2026-12-18); Dependabot docker ecosystem proposes updates.
 # PMO/PMIS web image: the built web app behind nginx. Build context: the pmis/ folder (see docker-compose.yml).
-FROM node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
+FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS build
 WORKDIR /src/apps/web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -10,7 +10,7 @@ RUN VITE_USE_MOCKS=false VITE_API_BASE_URL=/api/v1 npm run build \
  && rm -f dist/mockServiceWorker.js \
  && if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then echo "The web build contains the mock worker." >&2; exit 1; fi
 
-FROM nginx:1.27.5-bookworm@sha256:6784fb0834aa7dbbe12e3d7471e69c290df3e6ba810dc38b34ae33d3c1c05f7d
+FROM nginx:1.29.1-bookworm@sha256:8adbdcb969e2676478ee2c7ad333956f0c8e0e4c5a7463f4611d7a2e7a7ff5dc
 # apt versions float with bookworm security updates; the base image itself is digest-pinned above.
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends python3 openssl && rm -rf /var/lib/apt/lists/*

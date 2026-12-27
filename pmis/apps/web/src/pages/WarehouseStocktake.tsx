@@ -9,6 +9,7 @@ import { useCreateMovement, useStock } from '@/api/warehouse';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/ui/Select';
 
 const rowKey = (s: StockLevel) => `${s.item_id}:${s.site_id ?? ''}`;
 
@@ -66,10 +67,10 @@ export function Stocktake() {
       <div className="flex flex-wrap items-center gap-2">
         <input className="input w-64" data-testid="wh-st-search" placeholder={t('wh.st_search')} value={q} onChange={(e) => setQ(e.target.value)} />
         {siteIds.length > 0 && (
-          <select className="input" aria-label={t('wh.st_scope')} data-testid="wh-st-scope" value={scope} onChange={(e) => { setScope(e.target.value); setCounts({}); }}>
+          <Select className="input" aria-label={t('wh.st_scope')} data-testid="wh-st-scope" value={scope} onChange={(e) => { setScope(e.target.value); setCounts({}); }}>
             <option value="">{t('wh.st_central')}</option>
             {siteIds.map((id) => <option key={id} value={id}>{siteNames.data?.get(id) ?? id.slice(0, 8)}</option>)}
-          </select>
+          </Select>
         )}
         <span className="chip bg-card text-ink" data-testid="wh-st-progress">{t('wh.st_progress', { counted: counted.length, total: scoped.length })}</span>
       </div>

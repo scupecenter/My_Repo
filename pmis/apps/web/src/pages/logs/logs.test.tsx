@@ -9,7 +9,7 @@ import { Shell } from '@/components/Shell';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { FIRST_TASK, POWER_ON_RECORD } from '@/mocks/logsWebData';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { ActivityReport, reportCsv } from './ActivityReport';
 import { AuditLog } from './AuditLog';
 import { FieldChanges } from './FieldChanges';
@@ -28,7 +28,7 @@ describe('Audit Log screen', () => {
     expect(rows.length).toBe(25); // first page; "Load more" brings the rest
     await u.click(screen.getByTestId('audit-table-more'));
     await waitFor(() => expect(screen.getAllByTestId(/^audit-table-row-/).length).toBe(48));
-    await u.selectOptions(screen.getByTestId('f-via'), 'bulk');
+    await pickSelect(u, screen.getByTestId('f-via'), 'bulk');
     await waitFor(() => expect(screen.getAllByTestId(/^audit-table-row-/).length).toBeLessThan(10));
     for (const r of screen.getAllByTestId(/^audit-table-row-/)) expect(within(r).getByText('Bulk')).toBeInTheDocument();
     expect(screen.getByTestId('chip-via')).toBeInTheDocument();
@@ -87,12 +87,12 @@ describe('Audit Log screen', () => {
     const u = userEvent.setup();
     renderApp(<AuditLog />);
     await screen.findAllByTestId(/^audit-table-row-/);
-    await u.selectOptions(screen.getByTestId('f-via'), 'api');
+    await pickSelect(u, screen.getByTestId('f-via'), 'api');
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'API writes');
     await u.click(screen.getByTestId('views-name-ok'));
     await u.click(screen.getByTestId('chips-clear'));
-    await u.selectOptions(screen.getByTestId('views-select'), screen.getByRole('option', { name: 'API writes' }));
+    await pickSelect(u, screen.getByTestId('views-select'), { name: 'API writes' });
     expect(screen.getByTestId('f-via')).toHaveValue('api');
     // P10: the view is kept on the server (mocked), never in the browser
     expect(localStorage.getItem('sham.logviews.audit-log')).toBeNull();
@@ -202,7 +202,7 @@ describe('Field changes screen', () => {
     await u.click(screen.getByTestId('f-more'));
     await u.type(screen.getByTestId('f-entity-id'), POWER_ON_RECORD);
     await waitFor(() => expect(screen.getAllByTestId(/^fc-table-row-/)).toHaveLength(3));
-    await u.selectOptions(screen.getByTestId('f-via'), 'template');
+    await pickSelect(u, screen.getByTestId('f-via'), 'template');
     await waitFor(() => expect(screen.getAllByTestId(/^fc-table-row-/)).toHaveLength(1));
     await u.click(screen.getByTestId('chips-clear'));
     await u.type(screen.getByTestId('f-who-search'), 'Demo');

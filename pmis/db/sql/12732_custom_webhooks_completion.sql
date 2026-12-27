@@ -3,6 +3,8 @@
 -- only (never returned, never env); FORCE RLS on the outbound tables; deliveries stay the
 -- outbox/DLQ log (queued -> sent/dead, requeue), dedupe UNIQUE(destination_id, notification_id).
 -- Mirror: db/sql/12732_custom_webhooks_completion.sql (kept byte-identical).
+-- OFF by default at the table too: a destination row is inactive unless activated after a test.
+ALTER TABLE public.outbound_destinations ALTER COLUMN active SET DEFAULT false;
 
 -- FORCE RLS with a definer-only policy: these tables are read/written only
 -- through SECURITY DEFINER doors (rls-allowlist reason), so the policy names
@@ -29,7 +31,7 @@ BEGIN
   SELECT * INTO cur FROM public.outbound_destinations WHERE id = p_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('kind', cur.kind, 'target', cur.target, 'events', cur.events,
-    'active', cur.active, 'secret_enc', cur.secret_enc);
+    'registers', coalesce(cur.registers, '{}'::text[]), 'active', cur.active, 'secret_enc', cur.secret_enc);
 END
 $$;
 
@@ -70,12 +72,14 @@ $$;
 
 CREATE OR REPLACE FUNCTION admin_outbound_deliveries_page(p_limit integer, p_cursor text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE lim int := least(greatest(coalesce(p_limit, 100), 1), 200); rows jsonb; nxt text;
+DECLARE lim int := least(greatest(coalesce(p_limit, 100), 1), 200); rows jsonb; nxt text; tot bigint;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
+  IF p_cursor IS NOT NULL AND p_cursor !~ '^[0-9a-fA-F-]{36}$' THEN PERFORM public.wf_err('validation_failed'); END IF;
+  SELECT count(*) INTO tot FROM public.outbound_deliveries;
   SELECT coalesce(jsonb_agg(r ORDER BY r.created_at DESC, r.id DESC), '[]'::jsonb) INTO rows FROM (
     SELECT l.id, d.label AS destination, d.kind, l.event, l.status, l.attempts, l.last_status,
-           l.last_error, l.created_at, l.sent_at
+           l.last_error, l.created_at, l.sent_at, l.channel, l.provider_message_id, l.held_since
       FROM public.outbound_deliveries l JOIN public.outbound_destinations d ON d.id = l.destination_id
      WHERE p_cursor IS NULL OR (l.created_at, l.id) < (
        SELECT c.created_at, c.id FROM public.outbound_deliveries c WHERE c.id = p_cursor::uuid)
@@ -84,7 +88,7 @@ BEGIN
    ORDER BY (r ->> 'created_at')::timestamptz ASC LIMIT 1;
   RETURN jsonb_build_object('items', rows,
     'next_cursor', CASE WHEN jsonb_array_length(rows) = lim THEN nxt ELSE NULL END,
-    'total', jsonb_array_length(rows));
+    'total', tot);
 END
 $$;
 
@@ -98,6 +102,7 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   RETURN jsonb_build_object('channel', cur.channel, 'enabled', cur.enabled,
     'definition', cur.definition, 'sender', cur.sender, 'templates', cur.templates,
+    'max_attempts', cur.max_attempts, 'backoff_minutes', cur.backoff_minutes,
     'secret_enc', cur.secret_enc);
 END
 $$;

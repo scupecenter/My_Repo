@@ -20,9 +20,12 @@
 //   node generate-diagrams.mjs --update-tags
 //        refresh manifest states from GitHub, then regenerate
 //
-// CI (.github/workflows/architecture-diagrams.yml) runs --check and
-// --check-tags on every push to main (every merge) and on pull requests
-// that touch architecture inputs, so drift fails instead of going stale.
+// CI (.github/workflows/architecture-diagrams.yml) runs --check on every
+// push to main (every merge), then --update-tags and regeneration, uploading
+// the regenerated files as an artifact for committing back (the workflow
+// token is read-only, so it never commits to protected main itself). Pull
+// requests that touch architecture inputs run --check and --check-tags, so
+// stale tags or diagram drift fail there instead of going stale.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,10 +134,11 @@ function fullDiagram(manifest) {
   lines.push("The whole system, top layer first. Every component is tagged **merged**");
   lines.push("(on `main`) or **open #PR** (its carrier is still unmerged), so unmerged");
   lines.push("work is never presented as running reality. For merged code only see");
-  lines.push("[merged-system.md](merged-system.md). CI checks the tags against GitHub");
-  lines.push("on every push to `main`: a carrier that merged while still tagged open");
-  lines.push("(or the reverse) fails the `architecture-diagrams` workflow until the");
-  lines.push("manifest is refreshed with `--update-tags`.");
+  lines.push("[merged-system.md](merged-system.md). CI regenerates the tags");
+  lines.push("automatically on every push to `main` (`--update-tags`) and uploads the");
+  lines.push("regenerated files as the `architecture-regenerated` artifact; the");
+  lines.push("committed manifest is refreshed from that regeneration. Pull requests");
+  lines.push("touching architecture inputs fail on stale tags or diagram drift.");
   lines.push("");
   lines.push("```mermaid");
   lines.push("flowchart TB");
@@ -317,7 +321,7 @@ async function prState(n) {
   }
   throw lastError;
 }
-async function checkTags(manifest, update) {
+async function checkTags(manifest, update, allowMergedDrift = false) {
   let drift = 0;
   for (const layer of manifest.layers) for (const c of layer.components) {
     if (!c.pr) continue;
@@ -325,8 +329,14 @@ async function checkTags(manifest, update) {
     const want = live === "merged" ? "merged" : "open";
     if (live === "closed-unmerged") { console.error(`#${c.pr} (${c.name}) closed unmerged - retag or remove the component`); drift++; }
     else if (c.state !== want) {
-      console.error(`#${c.pr} (${c.name}) tagged ${c.state}, live ${live}`);
-      drift++; if (update) c.state = want;
+      // On main after a merge, a tag flipping open -> merged is the expected
+      // result of the merge itself (audit item 7): with --allow-merged-drift
+      // it is reported for regeneration, not counted as a failure. A carrier
+      // closed unmerged always fails: its component must be retagged/removed.
+      const mergedDrift = allowMergedDrift && live === "merged";
+      console.error(`#${c.pr} (${c.name}) tagged ${c.state}, live ${live}${mergedDrift ? " (merged drift: regenerate, not a failure)" : ""}`);
+      if (!mergedDrift) drift++;
+      if (update) c.state = want;
     }
   }
   return drift;
@@ -336,8 +346,8 @@ async function checkTags(manifest, update) {
 const mode = process.argv[2] || "--write";
 const manifest = JSON.parse(read(P.manifest));
 if (mode === "--check-tags" || mode === "--update-tags") {
-  const drift = await checkTags(manifest, mode === "--update-tags");
-  if (mode === "--update-tags" && drift) writeFileSync(join(root, P.manifest), JSON.stringify(manifest, null, 2) + "\n");
+  const drift = await checkTags(manifest, mode === "--update-tags", process.argv.includes("--allow-merged-drift"));
+  if (mode === "--update-tags") writeFileSync(join(root, P.manifest), JSON.stringify(manifest, null, 2) + "\n");
   if (mode === "--check-tags" && drift) { console.error(`full-system tags drift: ${drift}`); process.exit(1); }
   console.log(`full-system tags ${mode === "--update-tags" ? "updated" : "current"} (drift ${drift})`);
   if (mode === "--check-tags") process.exit(0);
