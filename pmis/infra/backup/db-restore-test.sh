@@ -13,13 +13,15 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 : "${DB_DUMP_RESTIC_REPOSITORY:?db-restore-test: set DB_DUMP_RESTIC_REPOSITORY in $DB_BACKUP_ENV}"
 : "${DB_DUMP_RESTIC_PASSWORD_FILE:?db-restore-test: set DB_DUMP_RESTIC_PASSWORD_FILE in $DB_BACKUP_ENV}"
 [[ -r $DB_DUMP_RESTIC_PASSWORD_FILE ]] || { echo "db-restore-test: cannot read $DB_DUMP_RESTIC_PASSWORD_FILE" >&2; exit 2; }
-for c in restic pg_restore createdb dropdb; do command -v "$c" >/dev/null || { echo "db-restore-test: $c is not installed" >&2; exit 2; }; done
+for c in restic pg_restore createdb dropdb psql flock; do command -v "$c" >/dev/null || { echo "db-restore-test: $c is not installed" >&2; exit 2; }; done
 export RESTIC_REPOSITORY=$DB_DUMP_RESTIC_REPOSITORY
 export RESTIC_PASSWORD_FILE=$DB_DUMP_RESTIC_PASSWORD_FILE
 
 # Point 28 (restore-test half): one run at a time. A timer firing beside a
 # manual run must not create a second scratch database or double-report.
-exec 9>"${DB_RESTORE_TEST_LOCK:-/tmp/db-restore-test.lock}"
+# Append, never truncate: a pre-planted symlink at the lock path cannot be
+# used to truncate another file, and the lock itself is the open description.
+exec 9>>"${DB_RESTORE_TEST_LOCK:-/var/tmp/db-restore-test.lock}"
 if ! flock -n 9; then echo "db-restore-test: another run is already in progress" >&2; exit 2; fi
 SCRATCH="drill_$(date +%Y%m%d%H%M%S)"
 [[ $SCRATCH == drill_* ]] || exit 2
@@ -57,7 +59,7 @@ fi
 createdb -p "$PMIS_DB_PORT" "$SCRATCH" || fail "cannot create the scratch database"
 # Seal the scratch database before any restored data lands in it: no other
 # role may connect to the restored copy while the test reads it.
-psql -X -q -v ON_ERROR_STOP=1 -p "$PMIS_DB_PORT" -d postgres -c "REVOKE CONNECT ON DATABASE \"$SCRATCH\" FROM PUBLIC" >/dev/null \
+psql -X -q -v ON_ERROR_STOP=1 -p "$PMIS_DB_PORT" -d postgres -c "REVOKE ALL ON DATABASE \"$SCRATCH\" FROM PUBLIC" >/dev/null \
   || fail "cannot seal the scratch database"
 # roles that do not exist here only matter for GRANT lines (the dump keeps no owners or privileges); anything else is a failure
 pg_restore -p "$PMIS_DB_PORT" -d "$SCRATCH" --no-owner --no-privileges --exit-on-error "$DUMP" 2>"$WORK/restore.err" \
