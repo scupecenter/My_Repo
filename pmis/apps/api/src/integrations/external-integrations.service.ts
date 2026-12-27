@@ -213,7 +213,6 @@ const configSchema = z.object({
   calendar_ids: z.array(z.string().trim().min(1).max(512)).max(50).optional(),
   sync_window_past_days: z.number().int().min(0).max(365).optional(),
   sync_window_future_days: z.number().int().min(1).max(730).optional(),
-  oauth_redirect_uri: httpsUrl.optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),

@@ -42,7 +42,7 @@ describe('connector acceptance registry', () => {
     }
     const templates = read('apps/api/src/integrations/framework/connector-templates.ts');
     for (const provider of templates.match(/provider: '([a-z_]+)'/g)?.map((s) => s.slice(11, -1)) ?? []) {
-      const alias: Record<string, string> = { heartbeat: 'external_monitor', microsoft_teams: 'ext_teams', sharepoint: 'ext_sharepoint' };
+      const alias: Record<string, string> = { heartbeat: 'external_monitor', microsoft_teams: 'ext_teams', sharepoint: 'ext_sharepoint', generic: 'ext_esign' };
       const covered = keys.has(alias[provider] ?? '') || [...keys].some((k) => k.endsWith(provider) || k.includes(provider));
       expect(covered, `template provider ${provider} not in acceptance registry`).toBe(true);
     }

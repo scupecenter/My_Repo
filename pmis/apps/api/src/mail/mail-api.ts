@@ -92,7 +92,7 @@ export function mailApiSendCall(cfg: MailApiConfig, m: MailApiMessage): MailApiC
       body: JSON.stringify({ from, to: [m.to], subject: m.subject, text: m.text,
         ...(m.html ? { html: m.html } : {}),
         ...(tags.length ? { tags: tags.map((t) => ({ name: 'kind', value: t })) } : {}),
-        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.name, content: a.contentBase64, content_type: a.contentType })) } : {}) }) };
+        ...(attachments.length ? { attachments: attachments.map((a) => ({ filename: a.name, content: a.contentBase64 })) } : {}) }) };
   }
   if (cfg.provider === 'sendgrid') {
     return { base, path: '/v3/mail/send',
@@ -146,7 +146,7 @@ export function mailApiProbeCall(cfg: MailApiConfig): MailApiCall {
     return { base, path: '/domains', headers: { authorization: `Bearer ${cfg.apiKey}` }, body: '' };
   }
   if (cfg.provider === 'sendgrid') {
-    return { base, path: '/v3/user/profile', headers: { authorization: `Bearer ${cfg.apiKey}` }, body: '' };
+    return { base, path: '/v3/scopes', headers: { authorization: `Bearer ${cfg.apiKey}` }, body: '' };
   }
   return { base, path: `/v3/domains/${encodeURIComponent(cfg.domain)}`,
     headers: { authorization: `Basic ${Buffer.from(`api:${cfg.apiKey}`).toString('base64')}` }, body: '' };

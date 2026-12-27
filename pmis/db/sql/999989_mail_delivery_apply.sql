@@ -277,3 +277,16 @@ DO $$ DECLARE f text; BEGIN
   IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sham_app') THEN
     REVOKE ALL ON public.mail_delivery_events,public.mail_suppressions FROM sham_app; END IF;
 END $$;
+
+-- Data-reset classification (docs/ops/data-reset.md): the delivery log and the
+-- suppression list are KEEP, like mail_outbox; register both in the plan.
+DO $$
+DECLARE def text; marker text := '''api_tokens'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('mail_delivery_events' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
+    EXECUTE replace(def, marker, marker
+      || '''mail_delivery_events'', ''mail_suppressions'', ');
+  END IF;
+END $$;

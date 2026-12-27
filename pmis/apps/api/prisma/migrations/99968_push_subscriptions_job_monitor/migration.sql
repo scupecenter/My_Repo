@@ -224,3 +224,15 @@ VALUES ('push_subscriptions_job_monitor_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'push_subscriptions_job_monitor',
           'tables', jsonb_build_array('job_monitor_controls')),
         'Points 23 and 26 completion (migration 99968).');
+
+-- job_monitor_purge deletes expired job_runs as pmis_definer: grant + policy,
+-- else the whole log_purge transaction rolls back (logs/audit retention too).
+DO $$
+BEGIN
+  EXECUTE 'GRANT SELECT, DELETE ON public.job_runs TO pmis_definer';
+  IF NOT EXISTS (SELECT 1 FROM pg_policies
+                  WHERE schemaname = 'public' AND tablename = 'job_runs'
+                    AND policyname = 'rls_job_monitor_purge') THEN
+    EXECUTE 'CREATE POLICY rls_job_monitor_purge ON public.job_runs TO pmis_definer USING (true) WITH CHECK (true)';
+  END IF;
+END $$;

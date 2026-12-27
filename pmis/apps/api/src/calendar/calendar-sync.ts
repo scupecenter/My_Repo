@@ -289,11 +289,11 @@ export function calendarMissingConfig(
   kind: CalendarKind, cfg: CalendarSyncConfig, secret: CalendarSecretEnvelope,
 ): string[] {
   const missing: string[] = [];
+  if (kind === 'outlook_calendar' && !cfg.tenant_id) missing.push('tenant_id');
   if (!cfg.client_id) missing.push('client_id');
   if (!secret.client_secret) missing.push('secret.client_secret');
   if (!secret.refresh_token) missing.push('secret.refresh_token');
   if (!cfg.calendar_ids || cfg.calendar_ids.length === 0) missing.push('calendar_ids');
-  if (kind === 'outlook_calendar' && !cfg.tenant_id) missing.push('tenant_id');
   return missing;
 }
 
@@ -357,7 +357,7 @@ export function calendarCodeExchangeRequest(
 export function calendarListCalendarsUrl(provider: CalendarProvider): string {
   return provider === 'google'
     ? 'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250'
-    : 'https://graph.microsoft.com/v1.0/me/calendars?$top=100&$select=id,name,isDefaultCalendar,canEdit,owner';
+    : 'https://graph.microsoft.com/v1.0/me/calendars?$top=200';
 }
 
 export interface ProviderCalendar {

@@ -77,21 +77,14 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
   private readonly cfg: MailConfig;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService, @Optional() private readonly selfHealing?: SelfHealingService) {
-    // Package 7: Settings is the only mail configuration source; zero env fallback.
-    this.cfg = { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
+    // Package 7: Resend/SendGrid/Mailgun live only in the sealed Settings
+    // store (zero env); the stored transport wins over the SMTP config the
+    // process was started with, which stays the fallback channel.
+    this.cfg = config.mail ?? { enabled: false, host: '', port: 587, tls: 'starttls', fromAddress: '', fromHeader: '', rejectUnauthorized: true, timeoutMs: 15_000, heloName: 'sham.localdomain' };
   }
 
   get enabled(): boolean {
     return this.cfg.enabled;
-  }
-
-  /**
-   * TEST2-20261218-28 (P01): the config a send actually uses — the enabled
-   * stored SMTP settings when complete, else the server environment. Read at
-   * send/status/test time, so activating in Settings needs no restart.
-   */
-  async effectiveCfg(): Promise<MailConfig> {
-    return smtpFromTransport(await runtimeTransport(this.db, this.config, 'smtp')) ?? this.cfg;
   }
 
   /** The mail channel in force: a stored API provider (Resend/SendGrid/
@@ -437,7 +430,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     if (cfg.provider === b.provider && apiKey) {
       const probe = await mailApiTest({
         provider: b.provider, apiKey, fromAddress: String(cfg.from ?? ''),
-        fromName: String(cfg.from_name ?? ''), domain,
+        fromName: String(cfg.from_name ?? ''), domain: String(cfg.domain ?? cfg.api_domain ?? ''),
         apiBase: String(cfg.api_base ?? (cfg.api_host === 'api.eu.mailgun.net' ? 'https://api.eu.mailgun.net' : '')),
         timeoutMs: 15_000,
       });
