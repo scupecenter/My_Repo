@@ -162,6 +162,17 @@ export class ScanConnectorsService {
     }
     await this.call.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
       ${JSON.stringify(next)}::jsonb, 'scan connector save'::text, NULL::text)`);
+    if (key === "documents.scan_connectors") {
+      // Keep the legacy OCR switch a truthful reflection of the connector:
+      // enabling OCR here is the complete activation, no second switch.
+      const legacyOn = next.enabled === true && next.ocr_enabled === true;
+      await this.call.rows(Prisma.sql`
+        UPDATE public.settings
+           SET value = (CASE WHEN jsonb_typeof(value) = 'object' THEN value ELSE '{}'::jsonb END)
+                       || jsonb_build_object('enabled', ${legacyOn}::boolean),
+               updated_at = now()
+         WHERE key = 'documents.ocr_enabled'`);
+    }
     return this.visible(key, next);
   }
 
@@ -478,7 +489,7 @@ export class ScanConnectorsService {
           test_fingerprint: null, test_ok: false, tested_at: null }
       : { enabled: false, virustotal_base_url: "https://www.virustotal.com", icap_url: null, daily_quota: 500,
           vt_upload_enabled: false, field_mapping: {}, conflict_policy: "infected_wins", max_attempts: 5,
-          page_size: 20, secret_set: false, secret_version: null, quota_day: null, quota_used: 0,
+          page_size: 20, secret_set: false, secret_version: null, secret_expires_at: null, quota_day: null, quota_used: 0,
           test_fingerprint: null, test_ok: false, tested_at: null };
     await this.call.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
       ${JSON.stringify(defaults)}::jsonb, 'scan connector full delete'::text, NULL::text)`);

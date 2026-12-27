@@ -14,7 +14,7 @@ import { DbCallService } from '../db/db-call.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
-import { scanGateVerdict } from './scan-connectors.rules';
+import { ocrRuntimeGate, scanGateVerdict } from './scan-connectors.rules';
 
 const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
 const TEXT_INDEX_BATCH = 20;
@@ -99,16 +99,12 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     // Package 30: OCR runs only through Settings documents.scan_connectors
     // (enabled + ocr_enabled + packaged languages, Test fingerprint
     // enforced at this runtime gate). The legacy documents.ocr_enabled
-    // switch alone no longer activates OCR.
+    // switch neither activates nor blocks OCR: enabling the connector in
+    // Settings > Scan connectors is the complete activation.
     const cfgRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ cfg: Record<string, unknown> | null }[]>`
       SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.scan_connectors') AS cfg`);
     const cfg = cfgRows[0]?.cfg ?? {};
-    const legacyRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ cfg: Record<string, unknown> | null }[]>`
-      SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.ocr_enabled') AS cfg`);
-    const legacyCfg = legacyRows[0]?.cfg as { enabled?: unknown } | boolean | null;
-    const legacyOn = legacyCfg === true || (typeof legacyCfg === 'object' && legacyCfg?.enabled === true);
-    const boundOn = legacyOn && cfg.ocr_enabled === true && scanGateVerdict(cfg).ok;
-    if (!boundOn) return { done: 0, failed: 0 };
+    if (!ocrRuntimeGate(cfg)) return { done: 0, failed: 0 };
     const languages = Array.isArray(cfg.languages)
       ? (cfg.languages as string[]).filter((l) => l === 'ara' || l === 'eng') : undefined;
     if (!languages || languages.length === 0) return { done: 0, failed: 0 };

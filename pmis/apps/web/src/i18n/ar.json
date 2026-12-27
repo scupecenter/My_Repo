@@ -35,6 +35,7 @@
   "scanconn.mapping_invalid": "ربط الحقول ليس JSON صالحًا",
   "scanconn.secret_set": "المفتاح مختوم ومحفوظ",
   "scanconn.clear_secret": "حذف المفتاح المختوم",
+  "scanconn.secret_expires_at": "تاريخ انتهاء المفتاح المختوم",
   "scanconn.fingerprint": "بصمة الإعدادات",
   "scanconn.test_ok": "نجح الاختبار",
   "scanconn.test_failed": "فشل الاختبار",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, paginateScanLog,
+  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, ocrRuntimeGate, paginateScanLog,
   parseIcapResponse, quotaVerdict, scanConfigFingerprint, scanGateVerdict,
   validateClamdEndpoint, validateFieldMapping, validateIcapUrl, validateScanConfig,
   validateVirusTotalBase, virusTotalUploadBody, virusTotalVerdict,
@@ -112,6 +112,23 @@ describe("scan connectors 30/58", () => {
     const fp = scanConfigFingerprint({ enabled: true, host: "clamd.local" });
     expect(fp).toMatch(/^[0-9a-f]{64}$/);
     expect(scanConfigFingerprint({ host: "clamd.local", enabled: true })).toBe(fp);
+  });
+  it("OCR activates from Settings alone; the legacy switch neither activates nor blocks", () => {
+    const cfg: Record<string, unknown> = { enabled: true, ocr_enabled: true, languages: ["ara"], test_ok: false };
+    cfg.test_fingerprint = scanConfigFingerprint(cfg);
+    cfg.test_ok = true;
+    expect(ocrRuntimeGate(cfg)).toBe(true);
+    expect(ocrRuntimeGate({ ...cfg, ocr_enabled: false })).toBe(false);
+    expect(ocrRuntimeGate({ ...cfg, enabled: false })).toBe(false);
+  });
+  it("sealed secret expiry is validated and enforced at the gate", () => {
+    const vt: Record<string, unknown> = { enabled: true, secret_set: true, secret_version: "a".repeat(64), secret_expires_at: "2000-01-01", test_ok: false };
+    vt.test_fingerprint = scanConfigFingerprint(vt);
+    vt.test_ok = true;
+    expect(scanGateVerdict(vt).ok).toBe(false);
+    expect(validateScanConfig("documents.virustotal_icap", { enabled: false, secret_expires_at: "not-a-date" }).ok).toBe(false);
+    expect(validateScanConfig("documents.virustotal_icap", { enabled: false, secret_expires_at: "2999-01-01" }).ok).toBe(true);
+    expect(validateScanConfig("documents.virustotal_icap", { enabled: false, secret_expires_at: null }).ok).toBe(true);
   });
   it("download quarantine arms only when a scanner is enabled with a passed Test", async () => {
     const scannerWith = (scan: Record<string, unknown>) => new SettingsScanner({

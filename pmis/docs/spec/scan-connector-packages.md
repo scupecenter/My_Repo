@@ -6,7 +6,10 @@ Activation-only inside carrier #4510: central catalog templates
 the Settings screen (Arabic/English) carries every field, Test Connection,
 enable and full delete; zero env/daemon in the activation path (the legacy
 `MALWARE_SCAN`/`CLAMD_*` environment and the legacy OCR switch activate
-nothing and bypass nothing).
+nothing, bypass nothing and block nothing: enabling OCR in Settings is
+the complete activation, and the legacy switch is kept a truthful
+reflection of the connector). The sealed-key expiry date is a Settings
+field, validated on save and enforced at every runtime gate.
 
 The VirusTotal API key is sealed in the framework vault and stored outside
 Settings in `scan_connector_secrets` (FORCE RLS, definer doors); Settings

@@ -14,7 +14,7 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
    '{"enabled":false,"clamav_enabled":false,"clamd_host":"127.0.0.1","clamd_port":3310,"timeout_ms":10000,"ocr_enabled":false,"languages":["ara","eng"],"scan_failure":"fail_closed","conflict_policy":"infected_wins","max_attempts":5,"page_size":20,"test_fingerprint":null,"test_ok":false,"tested_at":null}'::jsonb,
    'OCR + ClamAV (999761, package 30): screen/Test/activate/delete from Settings, no env/daemon in the activation path, unscanned never clean. Off by default.', now()),
   ('documents.virustotal_icap',
-   '{"enabled":false,"virustotal_base_url":"https://www.virustotal.com","icap_url":null,"daily_quota":500,"vt_upload_enabled":false,"field_mapping":{},"conflict_policy":"infected_wins","max_attempts":5,"page_size":20,"secret_set":false,"secret_version":null,"quota_day":null,"quota_used":0,"test_fingerprint":null,"test_ok":false,"tested_at":null}'::jsonb,
+   '{"enabled":false,"virustotal_base_url":"https://www.virustotal.com","icap_url":null,"daily_quota":500,"vt_upload_enabled":false,"field_mapping":{},"conflict_policy":"infected_wins","max_attempts":5,"page_size":20,"secret_set":false,"secret_version":null,"secret_expires_at":null,"quota_day":null,"quota_used":0,"test_fingerprint":null,"test_ok":false,"tested_at":null}'::jsonb,
    'VirusTotal + ICAP (999761, package 58): advanced scanning beside ClamAV, unscanned quarantine, durable consumption quota, result applied to the attachment. Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -30,7 +30,7 @@ INSERT INTO public.settings_registry
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/admin/settings/screens/scan-connectors","en":"Scan connectors","ar":"موصلات الفحص"}]'::jsonb),
   ('documents.virustotal_icap', 'registers', 'object',
-   '{"enabled":false,"virustotal_base_url":"https://www.virustotal.com","icap_url":null,"daily_quota":500,"vt_upload_enabled":false,"field_mapping":{},"conflict_policy":"infected_wins","max_attempts":5,"page_size":20,"secret_set":false,"secret_version":null,"quota_day":null,"quota_used":0,"test_fingerprint":null,"test_ok":false,"tested_at":null}'::jsonb,
+   '{"enabled":false,"virustotal_base_url":"https://www.virustotal.com","icap_url":null,"daily_quota":500,"vt_upload_enabled":false,"field_mapping":{},"conflict_policy":"infected_wins","max_attempts":5,"page_size":20,"secret_set":false,"secret_version":null,"secret_expires_at":null,"quota_day":null,"quota_used":0,"test_fingerprint":null,"test_ok":false,"tested_at":null}'::jsonb,
    'admin_save_setting', '/admin/settings/screens/scan-connectors',
    'VirusTotal/ICAP (999761): enable switch, endpoints, sealed key state, daily quota, field mapping, conflict policy, retry and page size.',
    'scan connector packages (999761)', now(), ARRAY['global'],

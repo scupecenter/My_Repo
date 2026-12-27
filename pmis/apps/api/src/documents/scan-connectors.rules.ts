@@ -262,6 +262,11 @@ export function validateScanConfig(key: string, cfg: Record<string, unknown>): {
       const icap = validateIcapUrl(cfg.icap_url);
       if (!icap.ok) return icap;
     }
+    if (cfg.secret_expires_at !== undefined && cfg.secret_expires_at !== null
+      && (typeof cfg.secret_expires_at !== "string" || cfg.secret_expires_at.length > 40
+        || Number.isNaN(Date.parse(cfg.secret_expires_at)))) {
+      return bad("secret_expires_at must be an ISO date or null");
+    }
     if (cfg.enabled === true && cfg.secret_set !== true && !(typeof cfg.icap_url === "string" && cfg.icap_url)) {
       return bad("seal a VirusTotal API key or set an ICAP endpoint before enabling this connector");
     }
@@ -291,10 +296,22 @@ export function scanConfigFingerprint(config: Record<string, unknown>): string {
 /** Runtime/enable gate: enabled AND a passed Test on this exact fingerprint. */
 export function scanGateVerdict(config: Record<string, unknown>): { ok: boolean; error: string | null } {
   if (config.enabled !== true) return { ok: false, error: "connector is off in Settings" };
+  if (typeof config.secret_expires_at === "string" && config.secret_expires_at
+    && !Number.isNaN(Date.parse(config.secret_expires_at))
+    && Date.parse(config.secret_expires_at) <= Date.now()) {
+    return { ok: false, error: "the sealed secret expiry date in Settings has passed; rotate the key and run Test Connection again" };
+  }
   if (config.test_ok !== true || config.test_fingerprint !== scanConfigFingerprint(config)) {
     return { ok: false, error: "run Test Connection and pass it on this exact configuration before enabling" };
   }
   return { ok: true, error: null };
+}
+
+/** OCR runtime gate (package 30): Settings documents.scan_connectors alone
+ * activates OCR (enabled + ocr_enabled + passed Test fingerprint). The
+ * legacy documents.ocr_enabled switch neither activates nor blocks it. */
+export function ocrRuntimeGate(config: Record<string, unknown>): boolean {
+  return config.ocr_enabled === true && scanGateVerdict(config).ok;
 }
 
 /** Bounded cursor pagination for the scan delivery log (newest first upstream). An unknown cursor yields an empty page, never a repeat of page one. */

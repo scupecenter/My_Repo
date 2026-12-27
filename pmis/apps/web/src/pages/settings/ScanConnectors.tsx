@@ -120,10 +120,10 @@ export function ScanConnectors() {
       {label}
     </label>
   );
-  const numberField = (cfg: Cfg, set: (c: Cfg) => void, name: string, label: string, fallback: number) => (
+  const numberField = (cfg: Cfg, set: (c: Cfg) => void, name: string, label: string, fallback: number, prefix = "") => (
     <label className="flex items-center gap-2">
       {label}
-      <input type="number" dir="ltr" data-testid={`scanconn-${name}`} value={num(cfg[name], fallback)}
+      <input type="number" dir="ltr" data-testid={`scanconn-${prefix}${name}`} value={num(cfg[name], fallback)}
         onChange={(e) => set({ ...cfg, [name]: Number(e.target.value) })} />
     </label>
   );
@@ -179,6 +179,16 @@ export function ScanConnectors() {
             <option value="fail_open">{t("scanconn.fail_open")}</option>
           </select>
         </label>
+        <label className="flex items-center gap-2">
+          {t("scanconn.conflict_policy")}
+          <select data-testid="scanconn-scan-conflict" value={str(scanCfg.conflict_policy, "infected_wins")}
+            onChange={(e) => setScanCfg({ ...scanCfg, conflict_policy: e.target.value })}>
+            <option value="infected_wins">{t("scanconn.infected_wins")}</option>
+            <option value="pending_wins">{t("scanconn.pending_wins")}</option>
+          </select>
+        </label>
+        {numberField(scanCfg, setScanCfg, "max_attempts", t("scanconn.max_attempts"), 5, "scan-")}
+        {numberField(scanCfg, setScanCfg, "page_size", t("scanconn.page_size"), 20, "scan-")}
         {actions(SCAN_KEY)}
       </div>
 
@@ -207,6 +217,12 @@ export function ScanConnectors() {
           {t("scanconn.icap_url")}
           <input type="text" dir="ltr" data-testid="scanconn-icap-url" placeholder="icap://host:1344/avscan"
             value={str(vtCfg.icap_url)} onChange={(e) => setVtCfg({ ...vtCfg, icap_url: e.target.value || null })} />
+        </label>
+        <label className="flex items-center gap-2">
+          {t("scanconn.secret_expires_at")}
+          <input type="date" dir="ltr" data-testid="scanconn-secret-expires-at"
+            value={str(vtCfg.secret_expires_at).slice(0, 10)}
+            onChange={(e) => setVtCfg({ ...vtCfg, secret_expires_at: e.target.value || null })} />
         </label>
         {numberField(vtCfg, setVtCfg, "daily_quota", t("scanconn.daily_quota"), 500)}
         {toggle(vtCfg, setVtCfg, "vt_upload_enabled", t("scanconn.vt_upload_enabled"))}
