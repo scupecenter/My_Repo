@@ -4640,6 +4640,22 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     if (!Array.isArray(b.map)) return fields({ path: '/map', code: 'invalid' });
     const seen = new Set<string>();
+    for (const [i, m] of b.map.entries()) {
+      const src = String(m?.source ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+      if (!src) return fields({ path: `/map/${i + 1}/source`, code: 'invalid' });
+      if (seen.has(src)) return fields({ path: `/map/${i + 1}`, code: 'duplicate' });
+      seen.add(src);
+      if (!PTM().party_types.includes(String(m?.party_type))) return fields({ path: `/map/${i + 1}/party_type`, code: 'unknown_type' });
+    }
+    for (const m of b.map) {
+      const src = String(m.source).toLowerCase().replace(/[^a-z0-9]+/g, '');
+      const row = PTM().map.find((x) => x.source === src);
+      if (row) row.party_type = String(m.party_type); else PTM().map.push({ source: src, party_type: String(m.party_type) });
+    }
+    PTM().version += 1;
+    save();
+    return HttpResponse.json(PTM(), tag(PTM().version));
+  }),
   http.get(`${B}/settings/marketplace/packages`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ items: mpPackages, version: mpPackagesVersion }); }),
   http.post(`${B}/settings/marketplace/packages/test`, () => { const g = needAdmin(); if (g) return g;
@@ -4661,22 +4677,6 @@ export const settingsHandlers = [
     const pkg = mpPackages.find((x) => x.key === params.key && x.kind === 'language_pack' && x.enabled);
     if (!pkg) return problem(404, 'not_found', 'This language pack is not installed or is off.');
     return HttpResponse.json({ code: 'fr', name: pkg.name_en, dir: 'ltr', translations: { 'nav.home': 'Accueil' } }); }),
-    for (const [i, m] of b.map.entries()) {
-      const src = String(m?.source ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-      if (!src) return fields({ path: `/map/${i + 1}/source`, code: 'invalid' });
-      if (seen.has(src)) return fields({ path: `/map/${i + 1}`, code: 'duplicate' });
-      seen.add(src);
-      if (!PTM().party_types.includes(String(m?.party_type))) return fields({ path: `/map/${i + 1}/party_type`, code: 'unknown_type' });
-    }
-    for (const m of b.map) {
-      const src = String(m.source).toLowerCase().replace(/[^a-z0-9]+/g, '');
-      const row = PTM().map.find((x) => x.source === src);
-      if (row) row.party_type = String(m.party_type); else PTM().map.push({ source: src, party_type: String(m.party_type) });
-    }
-    PTM().version += 1;
-    save();
-    return HttpResponse.json(PTM(), tag(PTM().version));
-  }),
   http.get(`${B}/settings/contractor-rules`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CR(), tag(CR().version)); }),
   http.put(`${B}/settings/contractor-rules`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
