@@ -17,6 +17,11 @@ import type { UserMailPort } from '../common/user-mail.port';
 import { renderTemplate } from '../template-engine/template-engine';
 import { emailApiFromTransport, getTransport, runtimeTransport, saveTransport, smtpFromTransport } from '../db/transport-settings';
 import { emailApiSend, EmailApiError, type EmailApiConfig } from './email-api';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import {
+  mailActivationVerdict, mailProviderFingerprint, parseMailDeliveryEvents,
+  verifyMailDeliverySignature, type MailDeliveryProvider,
+} from './mail-delivery-events';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -36,6 +41,13 @@ const BATCH = 20;
 const OUTCOMES = ['queued', 'retrying', 'sending', 'sent', 'dead', 'logged', 'suppressed'] as const;
 
 const retryBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
+const providerBody = z.object({
+  provider: z.enum(['resend', 'sendgrid', 'mailgun']),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+const webhookSecretBody = providerBody.extend({
+  webhook_secret: z.string().min(8).max(4000),
+}).strict();
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 
 /**
@@ -182,6 +194,12 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       const footer = foot[0]?.f?.trim() ?? '';
       const text = footer && !rendered.trimEnd().endsWith(footer) ? `${rendered.trimEnd()}\n\n--\n${footer}\n` : rendered;
       if (api) {
+        const suppressed = await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('mail_send'));
+          const rows = await tx.$queryRaw<{ s: boolean }[]>(Prisma.sql`SELECT mail_suppressed(${api.provider}::text, ${m.to_address}::text) AS s`);
+          return rows[0]?.s === true;
+        }).catch(() => false);
+        if (suppressed) return { outcome: 'rejected', error: 'recipient suppressed by provider feedback', messageId: null };
         const r = await emailApiSend(api, { to: m.to_address, subject: m.subject, text, kind: m.kind });
         return { outcome: 'sent', error: null, messageId: r.messageId };
       }
@@ -234,7 +252,145 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   /** The sealed SMTP store (migration 12225, gate lifted 9982): entered and switched on in Settings, read at send time. */
   transport() { return getTransport(this.db, 'smtp'); }
-  saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'smtp', raw); }
+
+  /**
+   * Save transport with the package 7 gate: enabling an email API provider
+   * (Resend/SendGrid/Mailgun) requires a fresh recorded Test Connection for
+   * the exact fingerprint (999988); any edit re-locks activation.
+   */
+  async saveTransport(raw: unknown) {
+    const b = (raw ?? {}) as { enabled?: unknown; config?: Record<string, unknown>; secret?: unknown };
+    const provider = b.config?.provider;
+    if (b.enabled === true && (provider === 'resend' || provider === 'sendgrid' || provider === 'mailgun')) {
+      const current = await getTransport(this.db, 'smtp').catch(() => null);
+      const fingerprint = mailProviderFingerprint({
+        provider, fromAddress: String(b.config?.from ?? ''),
+        domain: String(b.config?.api_domain ?? ''), apiBase: String(b.config?.api_host ?? ''),
+        secretSealed: Boolean(b.secret) || (current as { has_secret?: unknown } | null)?.has_secret === true,
+      });
+      const rows = await this.db.tx.$queryRaw<{ j: { fingerprint?: string; ok?: boolean; at?: string } | null }[]>(
+        Prisma.sql`SELECT mail_provider_last_test(${provider}::text) AS j`);
+      const t = rows[0]?.j;
+      const fresh = Boolean(t?.at && Date.now() - Date.parse(t.at) < 24 * 3600 * 1000);
+      const verdict = mailActivationVerdict({
+        enabled: true, fingerprint,
+        testedFingerprint: fresh ? (t?.fingerprint ?? null) : null, testOk: t?.ok === true,
+      });
+      if (!verdict.allowed) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'Run Test Connection on this exact email provider configuration and let it pass before enabling.',
+        });
+      }
+    }
+    return saveTransport(this.db, this.config, 'smtp', raw);
+  }
+
+  /** Store the sealed webhook secret (Resend whsec / SendGrid public key / Mailgun signing key), write-only. */
+  async saveWebhookSecret(raw: unknown) {
+    const b = parse(webhookSecretBody, raw);
+    const key = parseEncKey(this.config.totpEncKey);
+    if (!key) throw new ProblemException(500, 'internal_error', { detail: 'The encryption key is not configured.' });
+    const enc = encryptSecret(key, `mail-webhook:${b.provider}`, Buffer.from(b.webhook_secret, 'utf8'));
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT mail_webhook_secret_save(${b.provider}::text, ${enc}::text, ${b.reason}::text) AS j`);
+    return rows[0]!.j;
+  }
+
+  /**
+   * Test Connection for the exact saved email API configuration: probe the
+   * provider identity door with the sealed key and record the result for
+   * the fingerprint in the database (999988).
+   */
+  async testProvider(raw: unknown) {
+    const b = parse(providerBody, raw);
+    const rt = await runtimeTransport(this.db, this.config, 'smtp');
+    const api = emailApiFromTransport(rt ? { ...rt, enabled: true } : null);
+    // runtimeTransport only returns enabled rows; for a saved-off provider
+    // the admin door read below is the source of the exact configuration.
+    const stored = await getTransport(this.db, 'smtp').catch(() => null) as
+      { config?: Record<string, unknown>; has_secret?: boolean } | null;
+    const cfg = stored?.config ?? {};
+    const fingerprint = mailProviderFingerprint({
+      provider: b.provider, fromAddress: String(cfg.from ?? ''),
+      domain: String(cfg.api_domain ?? ''), apiBase: String(cfg.api_host ?? ''),
+      secretSealed: stored?.has_secret === true,
+    });
+    let ok = false;
+    let detail = 'Save the provider configuration off first, with its API key.';
+    if (api && api.provider === b.provider) {
+      const probe = b.provider === 'resend'
+        ? { url: 'https://api.resend.com/domains', headers: { authorization: `Bearer ${api.apiKey}` } }
+        : b.provider === 'sendgrid'
+          ? { url: 'https://api.sendgrid.com/v3/user/profile', headers: { authorization: `Bearer ${api.apiKey}` } }
+          : { url: `https://${api.apiHost === 'api.eu.mailgun.net' ? 'api.eu.mailgun.net' : 'api.mailgun.net'}/v3/domains/${encodeURIComponent(api.domain ?? '')}`,
+              headers: { authorization: `Basic ${Buffer.from(`api:${api.apiKey}`).toString('base64')}` } };
+      try {
+        const res = await fetch(probe.url, { headers: probe.headers, redirect: 'error', signal: AbortSignal.timeout(15_000) });
+        ok = res.ok;
+        detail = ok ? 'The provider accepted the sealed API key.' : `The provider answered ${res.status}.`;
+      } catch (e) {
+        detail = e instanceof Error ? e.message.slice(0, 200) : 'The provider could not be reached.';
+      }
+    } else if (cfg.provider === b.provider && stored?.has_secret) {
+      detail = 'The provider is saved off; enablement stays locked until a test passes after saving on with the exact configuration.';
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT mail_provider_record_test(${b.provider}::text, ${fingerprint}::text, ${ok}::boolean, ${b.reason}::text) AS j`);
+    return { ok, provider: b.provider, fingerprint, detail, recorded: rows[0]!.j };
+  }
+
+  /** Complete delete for one provider: webhook secret, recorded test and suppressions (999988). */
+  async deleteProvider(raw: unknown) {
+    const b = parse(providerBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT mail_provider_delete(${b.provider}::text, ${b.reason}::text) AS j`);
+    return rows[0]!.j;
+  }
+
+  /**
+   * Signed provider delivery webhook (no session): verify with the sealed
+   * webhook secret, normalise, dedupe and suppress in the database.
+   * Unknown provider or bad signature answers the same 200 ignored.
+   */
+  async handleDeliveryWebhook(providerRaw: string, headers: Record<string, string | undefined>,
+    rawBody: Buffer | undefined, body: unknown): Promise<Record<string, unknown>> {
+    if (providerRaw !== 'resend' && providerRaw !== 'sendgrid' && providerRaw !== 'mailgun') {
+      return { ok: true, note: 'ignored' };
+    }
+    const provider = providerRaw as MailDeliveryProvider;
+    const raw = rawBody?.toString('utf8') ?? JSON.stringify(body ?? {});
+    const enc = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('mail_delivery_webhook'));
+      const rows = await tx.$queryRaw<{ s: string | null }[]>(
+        Prisma.sql`SELECT mail_webhook_secret_for(${provider}::text) AS s`);
+      return rows[0]?.s ?? null;
+    }).catch(() => null);
+    if (!enc) return { ok: true, note: 'ignored' };
+    const key = parseEncKey(this.config.totpEncKey);
+    if (!key) return { ok: true, note: 'ignored' };
+    let secret: string;
+    try { secret = decryptSecret(key, `mail-webhook:${provider}`, enc).toString('utf8'); }
+    catch { return { ok: true, note: 'ignored' }; }
+    if (!verifyMailDeliverySignature(provider, secret, raw, headers)) {
+      this.log.warn(`${provider} delivery webhook signature mismatch`);
+      return { ok: true, note: 'ignored' };
+    }
+    let payload: unknown = body;
+    try { payload = JSON.parse(raw); } catch { /* keep parsed body */ }
+    const events = parseMailDeliveryEvents(provider, payload);
+    let recorded = 0; let duplicates = 0; let suppressed = 0;
+    for (const ev of events) {
+      const out = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('mail_delivery_webhook'));
+        const rows = await tx.$queryRaw<{ j: { recorded?: boolean; duplicate?: boolean; suppressed?: boolean } }[]>(
+          Prisma.sql`SELECT mail_delivery_record(${JSON.stringify(ev)}::jsonb) AS j`);
+        return rows[0]!.j;
+      });
+      if (out.recorded) recorded++; else duplicates++;
+      if (out.suppressed) suppressed++;
+    }
+    return { ok: true, provider, recorded, duplicates, suppressed };
+  }
 
   /** Sends a test mail to the caller now, inside the request, and answers the outcome (System Admin; audited). */
   async test(auth: AuthContext) {

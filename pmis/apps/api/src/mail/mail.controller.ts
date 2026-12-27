@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { Response } from 'express';
 import type { AuthContext } from '../common/auth.types';
@@ -42,6 +42,37 @@ export class MailController {
   @HttpCode(200)
   retry(@Param('id') id: string, @Body() body: unknown) {
     return this.mail.retry(id, body);
+  }
+
+  @Put('provider/webhook-secret')
+  saveWebhookSecret(@Body() body: unknown) {
+    return this.mail.saveWebhookSecret(body);
+  }
+
+  @Post('provider/test')
+  @HttpCode(200)
+  testProvider(@Body() body: unknown) {
+    return this.mail.testProvider(body);
+  }
+
+  @Delete('provider')
+  deleteProvider(@Body() body: unknown) {
+    return this.mail.deleteProvider(body);
+  }
+}
+
+/** Signed Resend/SendGrid/Mailgun delivery webhooks (package 7, no session). */
+@Controller('integrations/mail')
+export class MailDeliveryController {
+  constructor(private readonly mail: MailService) {}
+
+  @Public()
+  @Post(':provider/webhook')
+  @HttpCode(200)
+  webhook(@Param('provider') provider: string, @Req() req: { headers: Record<string, string | string[] | undefined>; rawBody?: Buffer; body?: unknown }) {
+    const headers: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v[0] : v;
+    return this.mail.handleDeliveryWebhook(provider, headers, req.rawBody, req.body);
   }
 }
 

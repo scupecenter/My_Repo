@@ -154,10 +154,9 @@ export function mailProviderFingerprint(cfg: {
   provider: MailDeliveryProvider; fromAddress: string; domain?: string;
   apiBase?: string; secretSealed: boolean;
 }): string {
-  return createHash('sha256').update(JSON.stringify({
-    p: cfg.provider, f: cfg.fromAddress.toLowerCase(), d: cfg.domain ?? '',
-    b: cfg.apiBase ?? '', s: cfg.secretSealed,
-  })).digest('hex');
+  // Canonical form shared with mail_provider_fingerprint (999988).
+  return createHash('sha256').update([cfg.provider, cfg.fromAddress.toLowerCase(),
+    cfg.domain ?? '', cfg.apiBase ?? '', cfg.secretSealed ? '1' : '0'].join('|')).digest('hex');
 }
 
 export function mailActivationVerdict(input: {

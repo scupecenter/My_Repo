@@ -413,7 +413,7 @@ import { PmoBusinessCaseService } from './pmo-benefits/business-case.service';
 import { Pmo14BenefitsController } from './pmo14/pmo14-benefits.controller';
 import { Pmo14BenefitsService } from './pmo14/pmo14-benefits.service';
 import { IntegrityService } from './logs/integrity.service';
-import { HealthController, MailController } from './mail/mail.controller';
+import { HealthController, MailController, MailDeliveryController } from './mail/mail.controller';
 import { MailService } from './mail/mail.service';
 import { MappingService } from './master-import/mapping.service';
 import { MasterImportController, TemplateMappingController } from './master-import/master-import.controller';
@@ -583,7 +583,7 @@ GuestAccessController,
       SiteApplicabilityController, // P1 (0052)
       PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
-      MailController, HealthController,
+      MailController, MailDeliveryController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
       ContractorsController,
