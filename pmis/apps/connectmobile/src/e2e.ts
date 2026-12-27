@@ -74,7 +74,8 @@ export class ConnectE2eClient {
 
   constructor(private readonly opts: {
     settings: () => ConnectMobileSettings;
-    accessToken: () => Promise<string>;
+    /** Bearer token when the shell holds one; the Capacitor web shell authenticates by session cookie and omits it. */
+    accessToken?: () => Promise<string>;
     transport: E2eTransport;
     sleep?: (ms: number) => Promise<void>;
     now?: () => number;
@@ -100,10 +101,10 @@ export class ConnectE2eClient {
     const sleep = this.opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     for (let attempt = 1; attempt <= E2E_MAX_ATTEMPTS; attempt++) {
       try {
-        const token = await this.opts.accessToken();
+        const token = await this.opts.accessToken?.();
         const res = await transport({
           method, path, body,
-          headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+          headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), 'content-type': 'application/json' },
         });
         if (res.status >= 200 && res.status < 300) {
           this.record({ at: new Date(this.opts.now?.() ?? Date.now()).toISOString(), method, path, attempt, status: res.status, outcome: 'ok' });

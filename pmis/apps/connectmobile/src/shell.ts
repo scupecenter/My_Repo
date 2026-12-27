@@ -113,7 +113,8 @@ export interface ConnectE2eSessionDeps {
     body?: unknown;
     headers: Record<string, string>;
   }) => Promise<E2eTransportResponse>;
-  accessToken: () => Promise<string>;
+  /** Bearer token when the shell holds one; omitted when the shell transport authenticates by session cookie. */
+  accessToken?: () => Promise<string>;
   /** Live settings read, so an admin kill switch stops the next call. */
   settings: () => ConnectMobileSettings;
   sleep?: (ms: number) => Promise<void>;

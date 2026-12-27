@@ -9,6 +9,7 @@ import { useToast } from '@/components/Toast';
 import { generateDeviceKeys, generateIdentityKey, generateRecoveryCode, createRecoveryBackup, getIdentityKey, importIdentityKey, openRecoveryBackup, storeDeviceKey, storeIdentityKey, supportsE2e } from '@/lib/e2eCrypto';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { ConnectE2eMobilePanel } from '@/components/mobile/ConnectE2eMobilePanel';
 
 /**
  * Settings > Connect > End-to-end encryption (migration 9631, contract 0.15.9905; design docs/spec/connect-e2e-trust-model.md).
@@ -162,6 +163,7 @@ export function ConnectE2eSettings() {
           )}
         </div>
       )}
+      <ConnectE2eMobilePanel />
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('eset.title')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {open && (
