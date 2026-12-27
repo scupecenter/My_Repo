@@ -142,3 +142,25 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Data reset coverage (points 204/50/59): download_links are access evidence
+-- (who minted a signed link, when it expired, whether it was redeemed), kept
+-- like api_tokens; an expired or redeemed link can never redeem again, and
+-- the file itself is quarantined with the project data. data_reset_plan() is
+-- patched in place (0361 pattern), never redefined. FORCE ROW LEVEL SECURITY
+-- matches the generalised FORCE rule; the reset role gets SELECT+UPDATE for
+-- the KEEP classification (0152).
+ALTER TABLE download_links FORCE ROW LEVEL SECURITY;
+GRANT SELECT, UPDATE ON public.download_links TO pmis_reset_owner;
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''download_links''' IN def) = 0 THEN
+    -- Anchor on an original 0152 KEEP entry: migrations replay in lexical
+    -- order, so 12243 runs before 9402 adds 'marketplace_requests' to the plan.
+    IF position('''data_reset_marker''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: data_reset_marker anchor was not found'; END IF;
+    def := replace(def, '''data_reset_marker''', '''data_reset_marker'', ''download_links''');
+    EXECUTE def;
+  END IF;
+END $$;

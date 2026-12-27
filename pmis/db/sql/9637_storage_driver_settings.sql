@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS storage_driver_change_requests (
 );
 CREATE INDEX IF NOT EXISTS storage_driver_change_requests_status ON storage_driver_change_requests (status, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS storage_driver_change_requests_one_pending ON storage_driver_change_requests (status) WHERE status = 'pending';
-ALTER TABLE storage_driver_change_requests ENABLE ROW LEVEL SECURITY;   -- no policy: only the doors below (owner pmis_definer, BYPASSRLS)
+ALTER TABLE storage_driver_change_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE storage_driver_change_requests FORCE ROW LEVEL SECURITY;   -- generalised FORCE rule (point 50)   -- no policy: only the doors below (owner pmis_definer, BYPASSRLS)
 GRANT SELECT, INSERT, UPDATE ON storage_driver_change_requests TO pmis_definer;
 
 -- The target rules, in the database's own words, so a bug in the API cannot file a half-set target.

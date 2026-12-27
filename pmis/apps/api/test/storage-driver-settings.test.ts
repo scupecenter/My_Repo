@@ -6,6 +6,7 @@ import { Api, TEST_STORAGE_DIR, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 import { resolveStorageVariant, storageDriverProblems } from '../src/config/config';
+import { liveMatchesStorageRequest } from '../src/settings/storage-driver-live';
 
 /**
  * Migration 9637 (settings-completeness audit P15 gap #13): the file storage driver.
@@ -155,18 +156,51 @@ describe('withdraw and mark-applied', () => {
     const stale = await admin2.api.call('post', `/settings/storage-driver/requests/${id}/mark-applied`, { reason: 'Installer ran' }, { 'If-Match': '"99"' });
     expect(stale.status).toBe(412);
     expect(stale.body.code).toBe('precondition_failed');
+    // Point 27: the live driver is still local disk, so the S3 request cannot
+    // be closed as applied; it stays pending until the installer step is real.
+    const premature = await admin2.api.call('post', `/settings/storage-driver/requests/${id}/mark-applied`, { reason: 'Installer ran' }, { 'If-Match': '"1"' });
+    expect(premature.status).toBe(409);
+    expect(premature.body.code).toBe('invalid_transition');
+    expect((await admin.api.call('get', '/settings/storage-driver/requests?status=pending')).body).toHaveLength(1);
+    expect((await admin2.api.call('post', `/settings/storage-driver/requests/${id}/withdraw`, { reason: 'Not applied yet' })).status).toBe(200);
+    // A request whose target already is the live configuration marks applied.
+    const localCreated = await admin.api.call('post', '/settings/storage-driver/requests', { driver: 'local', local_dir: TEST_STORAGE_DIR, reason: 'Stay on the live local disk' });
+    expect(localCreated.status).toBe(201);
+    const localId = localCreated.body.id as string;
     mark = Number((await q<{ m: string }>(db, 'SELECT coalesce(max(id), 0) AS m FROM audit_log'))[0]!.m);
-    const res = await admin2.api.call('post', `/settings/storage-driver/requests/${id}/mark-applied`, { reason: 'Installer ran: env set, mirror done, API restarted' }, { 'If-Match': '"1"' });
+    const res = await admin2.api.call('post', `/settings/storage-driver/requests/${localId}/mark-applied`, { reason: 'Installer ran: env set, mirror done, API restarted' }, { 'If-Match': '"1"' });
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ id, status: 'applied', row_version: 2 });
+    expect(res.body).toMatchObject({ id: localId, status: 'applied', row_version: 2 });
     expect(res.headers.etag).toBe('"2"');
     const rows = await audit('storage_driver_applied');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ entity_id: id, actor_id: admin2.user.id });
+    expect(rows[0]).toMatchObject({ entity_id: localId, actor_id: admin2.user.id });
     const done = await admin.api.call('get', '/settings/storage-driver/requests?status=applied');
     expect(done.body).toHaveLength(1);
     expect(done.body[0]).toMatchObject({ id, status: 'applied', applier_name: expect.any(String) });
     // Marking applied records the install step; the running API still reads the driver it started with.
     expect((await admin.api.call('get', '/settings/storage-driver')).body.driver).toBe('local');
+  });
+});
+
+describe('points 27/204/50/59 (unit + migration evidence)', () => {
+  it('point 27: live storage must equal the requested target', () => {
+    const liveS3 = { driver: 's3' as const, endpoint: 'https://minio.example:9000', bucket: 'files', region: 'us-east-1', localDir: '/var/lib/app/files' };
+    expect(liveMatchesStorageRequest(liveS3, { requested_driver: 's3', endpoint: 'https://minio.example:9000/', bucket: 'files', region: 'us-east-1', local_dir: null })).toBe(true);
+    expect(liveMatchesStorageRequest({ ...liveS3, driver: 'local' }, { requested_driver: 's3', endpoint: liveS3.endpoint, bucket: 'files', region: 'us-east-1', local_dir: null })).toBe(false);
+    expect(liveMatchesStorageRequest(liveS3, { requested_driver: 's3', endpoint: liveS3.endpoint, bucket: 'other', region: 'us-east-1', local_dir: null })).toBe(false);
+  });
+  it('points 204/50/59: both new tables are data-reset KEEP, FORCE RLS, reset-role readable', async () => {
+    const plan = await q<{ p: boolean }>(db, `SELECT position('download_links' IN pg_get_functiondef('public.data_reset_plan()'::regprocedure)) > 0
+      AND position('storage_driver_change_requests' IN pg_get_functiondef('public.data_reset_plan()'::regprocedure)) > 0 AS p`);
+    expect(plan[0]!.p).toBe(true);
+    const rls = await q<{ relname: string; relforcerowsecurity: boolean }>(db,
+      `SELECT relname, relforcerowsecurity FROM pg_class WHERE relname IN ('download_links', 'storage_driver_change_requests') ORDER BY relname`);
+    expect(rls.map((r) => [r.relname, r.relforcerowsecurity])).toEqual([
+      ['download_links', true], ['storage_driver_change_requests', true],
+    ]);
+    const grants = await q<{ ok: boolean }>(db, `SELECT has_table_privilege('pmis_reset_owner', 'public.download_links', 'SELECT')
+      AND has_table_privilege('pmis_reset_owner', 'public.storage_driver_change_requests', 'SELECT') AS ok`);
+    expect(grants[0]!.ok).toBe(true);
   });
 });

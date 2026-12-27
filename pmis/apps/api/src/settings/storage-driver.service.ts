@@ -11,6 +11,7 @@ import { DbService } from '../db/db.service';
 import {
   storageDriverMarkAppliedSchema, storageDriverRequestPostSchema, storageDriverRequestsQuerySchema, storageDriverWithdrawSchema,
 } from './storage-driver.schema';
+import { liveMatchesStorageRequest } from './storage-driver-live';
 
 export interface StorageDriverStatus {
   driver: 'local' | 's3';
@@ -131,13 +132,39 @@ export class StorageDriverService {
     return { ok: true };
   }
 
-  /** POST /settings/storage-driver/requests/:id/mark-applied (System Admin other than the requester, If-Match, audited). */
+  /** POST /settings/storage-driver/requests/:id/mark-applied (System Admin other than the requester, If-Match, audited).
+   * Point 27: the live start-up configuration must already be the requested
+   * target, proven here before the door is called; a request whose installer
+   * step has not really happened (old driver, other bucket/directory) is
+   * refused 409 and stays pending. */
   async markApplied(auth: AuthContext, id: string, ifMatch: string | undefined, body: unknown) {
     await this.requireSystemAdmin();
     await this.stepUp.require(auth);
     const b = parse(storageDriverMarkAppliedSchema, body);
+    const requestId = parse(uuidSchema, id);
+    const rows0 = await this.db.tx.$queryRaw<StorageDriverRequestRow[]>(Prisma.sql`
+      SELECT * FROM public.storage_driver_requests_json(NULL)`);
+    const req = rows0.find((r) => r.id === requestId);
+    if (!req) throw new ProblemException(404, 'not_found', { detail: 'Storage driver change request not found.' });
+    // The door repeats these three checks; they run first here only so the
+    // live-target refusal below never masks the established status codes.
+    if (req.status !== 'pending') throw new ProblemException(409, 'invalid_transition', { detail: 'Only a pending request can be marked applied.' });
+    if (req.requested_by === auth.user.id) throw new ProblemException(409, 'invalid_transition', { detail: 'The requester cannot mark their own request applied.' });
+    const version = parseIfMatch(ifMatch);
+    if (version === null) throw new ProblemException(428, 'precondition_required', { detail: 'Send the ETag of the request you read in If-Match.' });
+    if (version !== req.row_version) throw new ProblemException(412, 'precondition_failed', { detail: 'The request changed since it was read.' });
+    const s = this.cfg.storage;
+    const live = {
+      driver: s.driver, endpoint: s.s3?.endpoint ?? null, bucket: s.s3?.bucket ?? null,
+      region: s.s3?.region ?? null, localDir: s.localDir,
+    };
+    if (!liveMatchesStorageRequest(live, req)) {
+      throw new ProblemException(409, 'invalid_transition', {
+        detail: `The live storage is still ${live.driver}${live.bucket ? ` bucket ${live.bucket}` : ''}, not the requested ${req.requested_driver} target. Apply the installer step and restart first; the request stays pending.`,
+      });
+    }
     const rows = await this.db.tx.$queryRaw<{ j: { id: string; status: string; row_version: number } }[]>(Prisma.sql`
-      SELECT public.admin_storage_driver_request_mark_applied(${parse(uuidSchema, id)}::uuid, ${parseIfMatch(ifMatch)}::int, ${b.reason}) AS j`);
+      SELECT public.admin_storage_driver_request_mark_applied(${requestId}::uuid, ${parseIfMatch(ifMatch)}::int, ${b.reason}) AS j`);
     return rows[0]!.j;
   }
 }
