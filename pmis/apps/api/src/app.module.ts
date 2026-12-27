@@ -470,8 +470,6 @@ import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { ActivationController, ActivationService } from './settings/activation.service';
-import { PaymentDisputesController } from './settings/payment-disputes.controller'; // 999763 package 41
-import { PaymentDisputesService } from './settings/payment-disputes.service'; // 999763
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -581,7 +579,7 @@ GuestAccessController,
       Perf57MeasureController, // PERF-05/PERF-07 measurement at scale + N+1 limits
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
       DuplicateRowsSettingsController,
-      ActivationController, PaymentDisputesController, // activation + disputes (own line)
+      ActivationController, // activation: payment, license key, languages (own line)
       SiteApplicabilityController, // P1 (0052)
       PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)
@@ -704,7 +702,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
-      ActivationService, PaymentDisputesService, // activation + disputes (own line)
+      ActivationService, // activation (own line)
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       PmoDemandService, // PMO-02 (9612)
