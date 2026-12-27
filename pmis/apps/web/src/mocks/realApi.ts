@@ -69,6 +69,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/external-monitoring'],
   ['put', '/settings/external-monitoring'],
   ['post', '/settings/external-monitoring/test'],
+  ['delete', '/settings/external-monitoring/providers/:provider'],
   ['post', '/approval-quorum/policies'],
   ['post', '/approval-quorum/evaluate'],
   ['post', '/approval-quorum/votes'],

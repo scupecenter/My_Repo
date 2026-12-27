@@ -10,6 +10,9 @@ The state of the Grid Power and Optical Fiber links is the state on main when th
 
 2026-12-11 (0.15.9669, migration 9669): the dated allocation reads (derived, no constraint) `sites` × `capacity.plan` (the weekly hours per person and the skills in force) × `staff_competencies` (the competencies a person holds, best level) to match a skill to a person; a committed allocation writes `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status) and a saved simulation writes `pmo_allocation_simulations` × `pmo_allocation_simulation_items`; a simulation itself reads only and never writes. See `docs/specs/pmo-04-allocation.md`.
 
+
+2026-12-27 (packages 40/55, migrations 12621 + 999661): external monitoring providers (Sentry, Datadog, Grafana, PagerDuty, Opsgenie, Prometheus, Alertmanager) link through `external_monitor_links`, heartbeat pings and down/escalate/recovery alert-webhook deliveries are recorded in `external_monitor_pings`, inbound provider webhooks are verified against the sealed secret, and the current per-provider health sits in `external_monitor_state`; settings ride the FORCE-RLS settings store with sealed secrets, and full provider delete removes that provider's config and links while ping history stays.
+
 ## 1. Two kinds of link
 
 1. **Foreign keys.** A real `REFERENCES` constraint (appendix, section 5, generated from the current migrations). The database refuses a dangling id.
