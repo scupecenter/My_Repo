@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
+import {
+  buildInboundMessagesRequest, buildInboundReportRequest, buildInboundSettingsRequest,
+  buildInboundTestRequest, buildInboundWipeRequest, type InboundMessagingState,
+} from "../../../connectmobile/src/inbound-messaging";
 
 /** Package 45: inbound WhatsApp/Telegram/SMS/SMPP (OFF by default, sealed write-only secrets). */
 interface InboundSettings {
@@ -28,7 +32,7 @@ const KEY = ["inboundMessaging"];
 const BASE = "/notifications/inbound";
 
 export const useInboundSettings = () =>
-  useQuery({ queryKey: KEY, queryFn: () => api.get<InboundSettings>(`${BASE}/settings`) });
+  useQuery({ queryKey: KEY, queryFn: () => api.get<InboundSettings>(buildInboundSettingsRequest().path) });
 
 export function useSaveInboundSettings() {
   const qc = useQueryClient();
@@ -41,7 +45,10 @@ export function useSaveInboundSettings() {
 export function useInboundTest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<InboundTestResult>(`${BASE}/test`, { body: {} }),
+    mutationFn: (state: InboundMessagingState) => {
+      const req = buildInboundTestRequest(state);
+      return api.post<InboundTestResult>(req.path, { body: req.body ?? {} });
+    },
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
@@ -49,7 +56,10 @@ export function useInboundTest() {
 export function useInboundWipe() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (reason: string) => api.post(`${BASE}/wipe`, { body: { reason } }),
+    mutationFn: (reason: string) => {
+      const req = buildInboundWipeRequest(reason);
+      return api.post(req.path, { body: req.body ?? {} });
+    },
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
@@ -74,11 +84,19 @@ interface InboundMessagesPage {
 }
 
 export function useInboundMessages(cursor: { before: string; before_id: string } | null) {
-  const qs = cursor
-    ? `?limit=50&before=${encodeURIComponent(cursor.before)}&before_id=${encodeURIComponent(cursor.before_id)}`
-    : "?limit=50";
   return useQuery({
     queryKey: [...KEY, "messages", cursor?.before_id ?? "first"],
-    queryFn: () => api.get<InboundMessagesPage>(`${BASE}/messages${qs}`),
+    queryFn: () => api.get<InboundMessagesPage>(
+      buildInboundMessagesRequest(50, cursor?.before, cursor?.before_id).path),
+  });
+}
+
+/** Report Center inbound report, through the one mobile request builder. */
+export function useInboundReport() {
+  return useMutation({
+    mutationFn: () => {
+      const req = buildInboundReportRequest();
+      return api.post(req.path, { body: req.body ?? {} });
+    },
   });
 }

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  useInboundMessages, useInboundSettings, useInboundTest, useInboundWipe, useSaveInboundSettings,
+  useInboundMessages, useInboundReport, useInboundSettings, useInboundTest, useInboundWipe, useSaveInboundSettings,
   type InboundMessageRow, type InboundTestResult,
 } from "../../api/inboundMessaging";
+import {
+  inboundMessagingEnabled, inboundMessagingSurface,
+} from "../../../../connectmobile/src/inbound-messaging";
 
 const SECRET_FIELDS = [
   "whatsapp_app_secret", "whatsapp_verify_token", "whatsapp_access_token",
@@ -19,11 +22,12 @@ type SenderRow = { channel: string; from: string; user_id: string };
  * ACK/APPROVE, recorded messages with cursor pagination, full delete.
  */
 export function InboundMessaging() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const q = useInboundSettings();
   const save = useSaveInboundSettings();
   const test = useInboundTest();
   const wipe = useInboundWipe();
+  const report = useInboundReport();
   const [enabled, setEnabled] = useState(false);
   const [allowDecisions, setAllowDecisions] = useState(false);
   const [smppHost, setSmppHost] = useState("");
@@ -64,6 +68,7 @@ export function InboundMessaging() {
   }
   if (!q.data) return <section className="card p-4" data-testid="inbound-messaging">{t("inboundmsg.note")}</section>;
   const s = q.data;
+  const surface = inboundMessagingSurface(i18n.language === "ar" ? "ar" : "en");
   const dirty = enabled !== s.enabled || allowDecisions !== s.allow_inbound_decisions
     || smppHost !== (s.smpp_host ?? "") || smppPort !== s.smpp_port || smppTls !== s.smpp_tls
     || smppSystemId !== (s.smpp_system_id ?? "") || phoneId !== (s.whatsapp_phone_number_id ?? "")
@@ -100,7 +105,7 @@ export function InboundMessaging() {
       <h2 className="font-bold">{t("inboundmsg.title")}</h2>
       <p className="text-sm text-mute">{t("inboundmsg.note")}</p>
       <p className="text-sm" data-testid="inboundmsg-state">
-        {s.enabled ? t("inboundmsg.on") : t("inboundmsg.off")}
+        {inboundMessagingEnabled(s) ? t("inboundmsg.on") : t("inboundmsg.off")}
         {" · "}{s.test_matches ? t("inboundmsg.test_ok") : t("inboundmsg.test_needed")}
       </p>
       <div className="text-sm" data-testid="inboundmsg-webhooks">
@@ -200,10 +205,14 @@ export function InboundMessaging() {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="inboundmsg-save" disabled={!reason.trim()} onClick={onSave}>{t("inboundmsg.save")}</button>
         <button type="button" className="btn" data-testid="inboundmsg-test" disabled={dirty}
-          onClick={() => test.mutate(undefined, {
+          onClick={() => test.mutate(s, {
             onSuccess: setResult,
             onError: (e) => setError(e instanceof Error ? e.message : String(e)),
           })}>{t("inboundmsg.test")}</button>
+        <button type="button" className="btn" data-testid="inboundmsg-report" disabled={report.isPending}
+          onClick={() => report.mutate(undefined, {
+            onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+          })}>{surface.labels.report}</button>
         <button type="button" className="btn" data-testid="inboundmsg-wipe"
           onClick={() => {
             if (!window.confirm(t("inboundmsg.wipe_confirm"))) return;
