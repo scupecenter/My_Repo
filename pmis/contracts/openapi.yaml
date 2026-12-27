@@ -5850,6 +5850,49 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/itsm/sync:
+    post:
+      tags: [settings]
+      operationId: itsmSyncConnection
+      summary: ServiceNow/Zendesk inbound ticket sync, fully paginated (package 54; admin, reason, audited)
+      description: 'Pages through every provider ticket (no 100 cap), applies the field map including custom fields and the conflict policy, dedupes on provider+external_id, closes in sync, and emits through automation_event_outbox only. The connection must be tested and enabled first; secrets never appear in payloads or logs.'
+      parameters: [{name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
+      responses:
+        '200': {description: Pages, applied and skipped counts with the config fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/itsm/push:
+    post:
+      tags: [settings]
+      operationId: itsmPushConnection
+      summary: ServiceNow/Zendesk outbound ticket create, update or close (package 54; admin, reason, audited)
+      parameters: [{name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [action, reason], properties: {action: {type: string, enum: [create, update, close]}, external_id: {type: string, maxLength: 200}, title: {type: string, maxLength: 300}, body: {type: string, maxLength: 20000}, reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
+      responses:
+        '200': {description: The provider action result with external_id and config fingerprint., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/connections/{key}/itsm/delete-links:
+    post:
+      tags: [settings]
+      operationId: itsmDeleteLinksConnection
+      summary: Full delete of one provider's ticket links (package 54; local tickets stay; admin, reason, audited)
+      parameters: [{name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}, additionalProperties: false}}}
+      responses:
+        '200': {description: Links deleted count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/connections/{key}/preview:
     post:
       tags: [settings]

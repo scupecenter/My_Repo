@@ -10,6 +10,8 @@ The state of the Grid Power and Optical Fiber links is the state on main when th
 
 2026-12-11 (0.15.9669, migration 9669): the dated allocation reads (derived, no constraint) `sites` × `capacity.plan` (the weekly hours per person and the skills in force) × `staff_competencies` (the competencies a person holds, best level) to match a skill to a person; a committed allocation writes `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status) and a saved simulation writes `pmo_allocation_simulations` × `pmo_allocation_simulation_items`; a simulation itself reads only and never writes. See `docs/specs/pmo-04-allocation.md`.
 
+2026-12-27 (package 54, migration 999696): ServiceNow/Zendesk ticket sync links provider tickets to local support tickets through `itsm_ticket_links` (provider + external_id unique, `ticket_id` FK to `support_tickets`, FORCE RLS, definer doors only); inbound apply creates/updates/closes the local ticket in sync and emits through `automation_event_outbox` only, outbound create/update/close speaks each provider's native ticket API, and full delete removes the links while local tickets stay.
+
 ## 1. Two kinds of link
 
 1. **Foreign keys.** A real `REFERENCES` constraint (appendix, section 5, generated from the current migrations). The database refuses a dangling id.

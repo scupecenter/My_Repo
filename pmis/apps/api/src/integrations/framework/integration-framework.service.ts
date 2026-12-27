@@ -717,7 +717,7 @@ export class IntegrationFrameworkService {
 
 
   // ---- ServiceNow / Zendesk (package 54): native ticket sync in-framework ----
-  private async itsmConnection(rawKey: string): Promise<{ key: string; cfg: ItsmConfig; secret: string }> {
+  private async itsmConnection(rawKey: string, requireEnabled = true): Promise<{ key: string; cfg: ItsmConfig; secret: string }> {
     const key = parse(keySchema, rawKey);
     const c = await this.connectionFor(key);
     const provider = typeof c.provider === 'string' ? c.provider : key;
@@ -733,7 +733,7 @@ export class IntegrationFrameworkService {
       throw problems.validation([{ path: '/secret', code: 'required',
         message: 'Enter the sealed secret in Settings before syncing.' }]);
     }
-    if (c.enabled !== true) {
+    if (requireEnabled && c.enabled !== true) {
       throw problems.validation([{ path: '/enabled', code: 'invalid',
         message: 'This connection is OFF. Test it and enable it in Settings first.' }]);
     }
@@ -943,6 +943,28 @@ export class IntegrationFrameworkService {
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const template = templateById(cfg.template) ?? templateForProvider(c.provider);
+    // Package 54: ServiceNow/Zendesk test speaks the provider's own ticket
+    // API (Table API / users-me) with the sealed secret, before activation;
+    // the generic endpoint probe would not prove the native credentials.
+    if (c.provider === 'servicenow' || c.provider === 'zendesk') {
+      const started = Date.now();
+      try {
+        const { cfg: itsmCfg, secret } = await this.itsmConnection(key, false);
+        await this.itsmCall(itsmCfg, secret, 'test', {});
+        const detail = `${itsmCfg.provider} accepted the sealed credential (native test, fingerprint ${itsmFingerprint(itsmCfg)}).`;
+        const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'ok'::text,
+          ${detail}::text, ${b.reason}::text) AS j`);
+        await this.touchConnectorSeen(key);
+        return { status: 'ok', httpStatus: 200, latencyMs: Date.now() - started,
+          detail, checkedAt: new Date().toISOString(), connection: saved };
+      } catch (e) {
+        const detail = e instanceof Error ? e.message : 'Native ITSM test failed.';
+        const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'unreachable'::text,
+          ${detail.slice(0, 500)}::text, ${b.reason}::text) AS j`);
+        return { status: 'unreachable', httpStatus: null, latencyMs: Date.now() - started,
+          detail, checkedAt: new Date().toISOString(), connection: saved };
+      }
+    }
     // Embedded / credential-free connectors test internally: ready means the
     // settings are stored; there is no external endpoint to probe.
     if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {
