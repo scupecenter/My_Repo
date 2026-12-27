@@ -21,6 +21,11 @@ describe('External integrations settings fields', () => {
       'allow_transcription', 'lobby_bypass', 'notify_on', 'message_format']));
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
+    // Native SIP is chosen on the PBX card itself, never on another kind:
+    // sip_mode plus the registrar fields are what the native test proves.
+    expect(keys('pbx')).toEqual(expect.arrayContaining(['sip_mode', 'sip_domain',
+      'sip_username', 'sip_registrar', 'extension']));
+    expect(keys('release')).not.toContain('sip_mode');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
     // SharePoint / OneDrive (99966): tenant/client/auth/cloud plus the site or drive target.
     expect(keys('sharepoint')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'site_hostname', 'site_path']));

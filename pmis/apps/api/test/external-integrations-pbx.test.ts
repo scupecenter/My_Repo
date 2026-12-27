@@ -97,7 +97,7 @@ describe('pbx integration (999989)', () => {
     const template = connectorTemplate('pbx');
     expect(template?.scopes.map((s) => s.name)).toContain('cdr:read');
     expect(template?.webhook_events).toContain('call_completed');
-    expect(template?.secret_fields).toEqual(['api_token', 'webhook_secret']);
+    expect(template?.secret_fields).toEqual(['api_token', 'webhook_secret', 'sip_password']);
     // Field Mapping: admin names win, aliases fill the rest, secrets never map.
     const mapped = pbxMapEvent(CONFIG, {
       uniqueid: 'call-9', src: '+218920000001', dst: '100', extension: '100',
@@ -124,6 +124,17 @@ describe('pbx integration (999989)', () => {
     expect(extActivationProofMatches(key, proof, 'pbx', fp)).toBe(true);
     expect(extActivationProofMatches(key, proof, 'pbx',
       pbxFingerprint({ ...CONFIG, extension: '101' }, API_TOKEN, WEBHOOK_SECRET))).toBe(false);
+    // Native SIP proof binds SIP only: the provider HTTP base and the
+    // api_token/webhook_secret can neither prove nor invalidate it, while
+    // the SIP domain and password do.
+    const nativeConfig = { ...CONFIG, sip_mode: 'native', sip_username: 'sip100' };
+    const nativeFp = pbxFingerprint(nativeConfig, API_TOKEN, WEBHOOK_SECRET, 'sip-pass-1');
+    expect(pbxFingerprint({ ...nativeConfig, base_url: 'https://other.example.com' },
+      'other-token', 'other-secret', 'sip-pass-1')).toBe(nativeFp);
+    expect(pbxFingerprint({ ...nativeConfig, sip_domain: 'other.example.com' },
+      API_TOKEN, WEBHOOK_SECRET, 'sip-pass-1')).not.toBe(nativeFp);
+    expect(pbxFingerprint(nativeConfig, API_TOKEN, WEBHOOK_SECRET, 'sip-pass-2'))
+      .not.toBe(nativeFp);
     // Report Center catalogue carries the PBX report as its own source.
     const def = reportByKey('pbx_telephony');
     expect(def).toBeTruthy();

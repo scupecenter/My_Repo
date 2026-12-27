@@ -235,7 +235,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'pbx', provider: 'pbx-sip', display_name: 'PBX / SIP telephony', auth_type: 'api_key',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { pbx_provider: 'generic', sip_mode: 'native', test_path: '/health', originate_path: '/calls', extensions_path: '/extensions', recordings_path: '/recordings', cdr_path: '/cdr', sip_transport: 'udp', sip_port: 5060, sip_expires_seconds: 3600, sip_listen_enabled: false, sip_listen_port: 5060, direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, recording_enabled: false, webhook_enabled: true },
+    config_defaults: { pbx_provider: 'generic', sip_mode: 'native', test_path: '/health', originate_path: '/calls', extensions_path: '/extensions', recordings_path: '/recordings', cdr_path: '/cdr', sip_transport: 'udp', sip_port: 5060, sip_expires_seconds: 3600, sip_listen_enabled: false, sip_listen_port: 5060, direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, recording_enabled: false, webhook_enabled: false },
     required_config: ['extension', 'sip_domain', 'sip_username'], secret_fields: ['api_token', 'webhook_secret', 'sip_password'],
     scopes: [
       { name: 'calls:originate', purpose: 'Originate click-to-call through native SIP INVITE or the provider API.' },

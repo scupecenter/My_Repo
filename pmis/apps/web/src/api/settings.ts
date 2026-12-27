@@ -1202,6 +1202,13 @@ export const usePbxExtensionLinkUser = () => {
     onSettled: () => refresh(qc, 'pbx-extensions'),
   });
 };
+export const usePbxHangup = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string; status: string; sip_status: number; duration_seconds: number }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/pbx/calls/${id}/hangup`, { body: { reason } }),
+    onSettled: () => { refresh(qc, 'pbx-calls'); refresh(qc, 'pbx-cdr'); refresh(qc, 'pbx-report'); },
+  });
+};
 export const usePbxSync = () => {
   const qc = useQueryClient();
   return useMutation<{ ok: boolean; applied: number; duplicates: number; conflicts: number; skipped: number; pages: number; error?: string }, ApiError, { reason: string }>({

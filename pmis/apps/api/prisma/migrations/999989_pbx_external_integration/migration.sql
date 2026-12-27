@@ -19,7 +19,9 @@
 -- parallel queue exists. A scheduled sync tick (job_registry pbx_sync, every
 -- minute, signed job pbx_sync) pulls on sync_interval_minutes while enabled;
 -- an admin door links an extension to its system user (user_id). Tables: pbx_calls, pbx_extensions, pbx_recordings,
--- pbx_cdr, pbx_connection_tests. All guarded, FORCE RLS definer-only,
+-- pbx_cdr. Connection-test outcomes are recorded in the one audit log
+-- (ext_audit) beside the activation proof; no parallel test table exists.
+-- All guarded, FORCE RLS definer-only,
 -- data-reset KEEP, and pbx_delete_all() wipes every PBX row. Additive and
 -- safe to repeat, in
 -- any order with the other kind migrations: the settings-kind CHECK is rebuilt
@@ -163,19 +165,10 @@ CREATE TABLE IF NOT EXISTS public.pbx_cdr (
 );
 CREATE INDEX IF NOT EXISTS pbx_cdr_extension_idx ON public.pbx_cdr (extension_id) WHERE extension_id IS NOT NULL;
 
-CREATE TABLE IF NOT EXISTS public.pbx_connection_tests (
-  id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  ok         boolean NOT NULL,
-  detail     jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(detail) = 'object'),
-  created_by uuid,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS pbx_connection_tests_created_idx ON public.pbx_connection_tests (created_at DESC);
-
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['pbx_calls', 'pbx_extensions', 'pbx_recordings', 'pbx_cdr', 'pbx_connection_tests'] LOOP
+  FOREACH t IN ARRAY ARRAY['pbx_calls', 'pbx_extensions', 'pbx_recordings', 'pbx_cdr'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
@@ -201,8 +194,6 @@ ALTER TABLE public.pbx_recordings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pbx_recordings FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.pbx_cdr ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pbx_cdr FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.pbx_connection_tests ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pbx_connection_tests FORCE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE FUNCTION public.pbx_touch() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
@@ -288,7 +279,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.pbx_connection_record(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE row public.pbx_connection_tests%ROWTYPE;
+DECLARE v_id uuid := gen_random_uuid(); v_ok boolean; v_detail jsonb;
 BEGIN
   -- The scheduled tick (signed job pbx_sync, no person) records its dead-letter
   -- here; anyone else still needs the signed-in System Admin proof.
@@ -301,15 +292,13 @@ BEGIN
     PERFORM public.calc_require_admin('admin.settings', true);
   END IF;
   PERFORM public.calc_require_reason(p_reason);
-  INSERT INTO public.pbx_connection_tests (ok, detail, created_by)
-  VALUES (COALESCE((p_json ->> 'ok')::boolean, false),
-          jsonb_build_object('provider', p_json ->> 'provider',
-                             'status', p_json -> 'status', 'error', p_json ->> 'error'),
-          public.app_actor())
-  RETURNING * INTO row;
-  PERFORM public.ext_audit('pbx_connection_test', 'pbx_connection_test', row.id::text, NULL,
-    jsonb_build_object('ok', row.ok), btrim(p_reason));
-  RETURN jsonb_build_object('id', row.id, 'ok', row.ok, 'detail', row.detail, 'created_at', row.created_at);
+  -- The one audit log is the record: no parallel connection-test table.
+  v_ok := COALESCE((p_json ->> 'ok')::boolean, false);
+  v_detail := jsonb_build_object('provider', p_json ->> 'provider',
+                             'status', p_json -> 'status', 'error', p_json ->> 'error');
+  PERFORM public.ext_audit('pbx_connection_test', 'pbx_connection_test', v_id::text, NULL,
+    jsonb_build_object('ok', v_ok, 'detail', v_detail), btrim(p_reason));
+  RETURN jsonb_build_object('id', v_id, 'ok', v_ok, 'detail', v_detail, 'created_at', now());
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pbx_call_begin(p_json jsonb, p_reason text) RETURNS jsonb
@@ -782,12 +771,12 @@ INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
 ON CONFLICT (code) DO UPDATE SET label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar,
   cadence = EXCLUDED.cadence, is_active = EXCLUDED.is_active;
 
--- Full delete: every PBX row goes (recordings, CDR, calls, extensions,
--- connection tests); config/secret/proof are wiped by the settings save that
+-- Full delete: every PBX row goes (recordings, CDR, calls, extensions);
+-- config/secret/proof are wiped by the settings save that
 -- calls this. The system audit log keeps only the deletion counts.
 CREATE OR REPLACE FUNCTION public.pbx_delete_all(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n_rec int; n_cdr int; n_calls int; n_ext int; n_tests int; n_outbox int := 0;
+DECLARE n_rec int; n_cdr int; n_calls int; n_ext int; n_outbox int := 0;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -795,16 +784,15 @@ BEGIN
   DELETE FROM public.pbx_cdr; GET DIAGNOSTICS n_cdr = ROW_COUNT;
   DELETE FROM public.pbx_calls; GET DIAGNOSTICS n_calls = ROW_COUNT;
   DELETE FROM public.pbx_extensions; GET DIAGNOSTICS n_ext = ROW_COUNT;
-  DELETE FROM public.pbx_connection_tests; GET DIAGNOSTICS n_tests = ROW_COUNT;
   IF to_regclass('public.automation_event_outbox') IS NOT NULL THEN
     DELETE FROM public.automation_event_outbox WHERE source = 'pbx';
     GET DIAGNOSTICS n_outbox = ROW_COUNT;
   END IF;
   PERFORM public.ext_audit('pbx_delete_all', 'pbx_call', NULL, NULL,
     jsonb_build_object('recordings', n_rec, 'cdr', n_cdr, 'calls', n_calls,
-      'extensions', n_ext, 'connection_tests', n_tests, 'outbox', n_outbox), btrim(p_reason));
+      'extensions', n_ext, 'outbox', n_outbox), btrim(p_reason));
   RETURN jsonb_build_object('deleted', true, 'recordings', n_rec, 'cdr', n_cdr,
-    'calls', n_calls, 'extensions', n_ext, 'connection_tests', n_tests, 'outbox', n_outbox);
+    'calls', n_calls, 'extensions', n_ext, 'outbox', n_outbox);
 END $$;
 
 DO $$
@@ -813,7 +801,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('pbx_calls' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''pbx_calls'', ''pbx_extensions'', ''pbx_recordings'', ''pbx_cdr'', ''pbx_connection_tests'', ');
+    EXECUTE replace(def, marker, marker || '''pbx_calls'', ''pbx_extensions'', ''pbx_recordings'', ''pbx_cdr'', ');
   END IF;
 END $$;
 
@@ -847,5 +835,6 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pbx_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'pbx',
-          'tables', jsonb_build_array('pbx_calls', 'pbx_extensions', 'pbx_recordings', 'pbx_cdr', 'pbx_connection_tests')),
+          'tables', jsonb_build_array('pbx_calls', 'pbx_extensions', 'pbx_recordings', 'pbx_cdr')),
         'PBX telephony connector (migration 999989).');
+

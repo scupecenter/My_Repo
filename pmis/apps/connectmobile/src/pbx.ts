@@ -5,8 +5,9 @@
  * second engine: the server doors are the System Admin settings endpoints
  * under `/settings/integrations/external/pbx/*` (test-connection with the
  * activation proof, click-to-call originate, calls/extensions/recordings/
- * CDR lists, report, sync, delete) plus the signed inbound webhook
- * `/integrations/pbx/webhook`, which only the provider calls. The kind is
+ * CDR lists, report, sync, delete, hangup). The signed inbound webhook
+ * `/integrations/pbx/webhook` is provider-only in api mode and is never a
+ * mobile outbound. The kind is
  * OFF by default on the server; while it is off this surface shows the off
  * state and refuses originate/sync on the device, and the server refuses
  * them again (403) and re-checks admin.settings, direction, the sealed
@@ -27,7 +28,6 @@ export const PBX_ENDPOINTS = {
   extensionLinkUser: (id: string) => `/settings/integrations/external/pbx/extensions/${encodeURIComponent(id)}/link-user`,
   hangup: (id: string) => `/settings/integrations/external/pbx/calls/${encodeURIComponent(id)}/hangup`,
   delete: '/settings/integrations/external/pbx/delete',
-  webhook: '/integrations/pbx/webhook',
 } as const;
 
 /** Deep-link route of the PBX screen in the shell. */
@@ -157,7 +157,8 @@ export interface PbxRequest {
 }
 
 export type PbxRefusal = 'pbx_off' | 'direction_inbound' | 'direction_outbound'
-  | 'invalid_destination' | 'invalid_dedup_key' | 'reason_required';
+  | 'invalid_destination' | 'invalid_dedup_key' | 'reason_required' | 'call_required'
+  | 'extension_required';
 
 const DESTINATION = /^\+?[0-9*#]{2,24}$/;
 const EXTENSION = /^[0-9*#]{2,20}$/;
@@ -219,8 +220,18 @@ export function buildPbxSyncRequest(state: PbxSettingState | null, reason: strin
   return { method: 'POST', path: PBX_ENDPOINTS.sync, body: { reason: reason.trim() } };
 }
 
-/** Build the full-delete request (config, sealed secret, proof and every local row). */
-/** Build the native SIP hangup request (BYE) for one live call. */
+/**
+ * Build the connection-test request for the stored connection. Native SIP
+ * is proved server-side by REGISTER + OPTIONS, api mode by the pinned
+ * provider GET; the device sends only the reason, never a secret or a
+ * draft config.
+ */
+export function buildPbxTestConnectionRequest(reason: string): PbxRequest {
+  if (reason.trim().length < 3) throw new Error('pbx test refused: reason_required');
+  return { method: 'POST', path: PBX_ENDPOINTS.testConnection, body: { reason: reason.trim() } };
+}
+
+/** Build the native SIP hangup request: CANCEL while ringing, BYE once answered. */
 export function buildPbxHangupRequest(callId: string, reason: string): PbxRequest {
   if (!callId.trim()) throw new Error('pbx hangup refused: call_required');
   if (reason.trim().length < 3) throw new Error('pbx hangup refused: reason_required');
@@ -231,6 +242,7 @@ export function buildPbxHangupRequest(callId: string, reason: string): PbxReques
   };
 }
 
+/** Build the full-delete request (config, sealed secret, proof and every local row). */
 export function buildPbxDeleteRequest(reason: string): PbxRequest {
   if (reason.trim().length < 3) throw new Error('pbx delete refused: reason_required');
   return { method: 'POST', path: PBX_ENDPOINTS.delete, body: { reason: reason.trim() } };

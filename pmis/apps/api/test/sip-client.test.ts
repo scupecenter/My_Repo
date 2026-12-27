@@ -133,11 +133,77 @@ describe('sip client against a loopback registrar', () => {
       const invited = await client.invite('200', { callerId: '100' });
       expect(invited.status).toBe(200);
       expect(invited.remoteSdp).toContain('m=audio 4002');
+      expect(invited.media.audioPort).toBe(4002);
       const bye = await client.bye(invited.callId);
       expect(bye.status).toBe(200);
       expect(seen).toEqual(expect.arrayContaining(['REGISTER', 'OPTIONS', 'INVITE', 'ACK', 'BYE']));
     } finally {
       client.close();
+    }
+  });
+
+  it('cancels a still-ringing INVITE from the provisional dialog', async () => {
+    const ringing: string[] = [];
+    const cancelServer = createServer((socket) => {
+      socket.setEncoding('utf8');
+      let buffer = '';
+      let invite: ReturnType<typeof parseSipMessage> = null;
+      socket.on('data', (chunk: string) => {
+        buffer += chunk;
+        for (;;) {
+          const splitAt = buffer.indexOf('\r\n\r\n');
+          if (splitAt < 0) return;
+          const head = buffer.slice(0, splitAt);
+          const length = Number(/^content-length:\s*(\d+)/im.exec(head)?.[1] ?? 0);
+          if (buffer.length < splitAt + 4 + length) return;
+          const raw = buffer.slice(0, splitAt + 4 + length);
+          buffer = buffer.slice(splitAt + 4 + length);
+          const parsed = parseSipMessage(raw)!;
+          ringing.push(parsed.method ?? String(parsed.status));
+          if (parsed.method === 'INVITE') {
+            invite = parsed;
+            socket.write(buildSipResponse(parsed, 180, 'Ringing',
+              { To: `${parsed.headers.get('to')};tag=remote1` }));
+          } else if (parsed.method === 'CANCEL') {
+            socket.write(buildSipResponse(parsed, 200, 'OK'));
+            if (invite) {
+              socket.write(buildSipResponse(invite, 487, 'Request Terminated',
+                { To: `${invite.headers.get('to')};tag=remote1` }));
+            }
+          } else if (parsed.method === 'ACK') {
+            socket.write(buildSipResponse(parsed, 200, 'OK'));
+          }
+        }
+      });
+    });
+    await new Promise<void>((resolve) => cancelServer.listen(0, '127.0.0.1', resolve));
+    const address = cancelServer.address();
+    const cancelPort = typeof address === 'object' && address ? address.port : 0;
+    const client = new SipClient({
+      registrar: '127.0.0.1', domain: 'example.com', username: '100',
+      password: 'secret', extension: '100', transport: 'tcp',
+      port: cancelPort, allowPrivate: true, expiresSeconds: 3600,
+    });
+    try {
+      let provisional: { callId: string; cseq: number; localTag: string; remoteTag: string; status: number } | null = null;
+      const inviting = client.invite('200', {
+        callerId: '100',
+        onProvisional: (dialog) => { provisional = dialog; },
+      });
+      for (let i = 0; i < 100 && !provisional; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(provisional?.status).toBe(180);
+      const cancelled = await client.cancel(
+        provisional!.callId, '200', provisional!.cseq,
+        provisional!.localTag, provisional!.remoteTag);
+      expect(cancelled.status).toBe(200);
+      const invited = await inviting;
+      expect(invited.status).toBe(487);
+      expect(ringing).toEqual(expect.arrayContaining(['INVITE', 'CANCEL', 'ACK']));
+    } finally {
+      client.close();
+      await new Promise<void>((resolve) => cancelServer.close(() => resolve()));
     }
   });
 

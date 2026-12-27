@@ -238,6 +238,7 @@ export interface SipDialog {
   routeSet: string[];
   status: number;
   remoteSdp: string;
+  media: { address: string | null; audioPort: number | null; codecs: string[] };
 }
 
 interface Pending {
@@ -470,7 +471,10 @@ export class SipClient {
    * for bye(); on a final error the ACK for the error response is sent
    * and the status is returned, never hidden.
    */
-  async invite(destination: string, opts: { callerId?: string; timeoutMs?: number } = {}): Promise<SipDialog> {
+  async invite(destination: string, opts: {
+    callerId?: string; timeoutMs?: number;
+    onProvisional?: (dialog: SipDialog) => void;
+  } = {}): Promise<SipDialog> {
     const remoteUri = sipUri(destination, this.account.domain);
     const localTag = randomBytes(6).toString('hex');
     const callId = `${randomBytes(12).toString('hex')}@${this.account.domain}`;
@@ -478,23 +482,31 @@ export class SipClient {
     const headers = this.identityHeaders(remoteUri, localTag);
     if (opts.callerId) headers['P-Asserted-Identity'] = `<${sipUri(opts.callerId, this.account.domain)}>`;
     const cseq = ++this.cseq;
+    const localUri = sipUri(this.account.extension || this.account.username, this.account.domain);
+    const snapshot = (m: SipMessage): SipDialog => ({
+      callId, localTag,
+      remoteTag: /tag=([^;\s]+)/.exec(header(m, 'to'))?.[1] ?? '',
+      remoteUri, localUri,
+      cseq: Number(header(m, 'cseq').split(/\s+/)[0]) || cseq,
+      routeSet: header(m, 'record-route') ? [header(m, 'record-route')] : [],
+      status: m.status ?? 0,
+      remoteSdp: m.body ?? '',
+      media: parseSdpMedia(m.body ?? ''),
+    });
     const res = await this.request('INVITE', remoteUri, { ...headers, 'Call-ID': callId },
-      buildSdpOffer(this.localAddress, rtpPort), { timeoutMs: opts.timeoutMs ?? 60_000 });
-    const remoteTag = /tag=([^;\s]+)/.exec(header(res, 'to'))?.[1] ?? '';
-    const dialog: SipDialog = {
-      callId, localTag, remoteTag, remoteUri,
-      localUri: sipUri(this.account.extension || this.account.username, this.account.domain),
-      cseq,
-      routeSet: header(res, 'record-route') ? [header(res, 'record-route')] : [],
-      status: res.status ?? 0,
-      remoteSdp: res.body ?? '',
-    };
+      buildSdpOffer(this.localAddress, rtpPort), {
+        timeoutMs: opts.timeoutMs ?? 60_000,
+        // A ringing (1xx) dialog is handed to the caller at once, so the
+        // hangup door can CANCEL it before any final response arrives.
+        provisional: (m) => opts.onProvisional?.(snapshot(m)),
+      });
+    const dialog = snapshot(res);
     // ACK: for 2xx it is a new transaction in the dialog; for errors it
     // completes the INVITE transaction. Either way it is sent once here.
     const ackHeaders: Record<string, string> = {
       Via: this.via(), 'Max-Forwards': '70',
       From: headers.From!, To: header(res, 'to') || headers.To!,
-      'Call-ID': callId, CSeq: `${cseq} ACK`,
+      'Call-ID': callId, CSeq: `${dialog.cseq} ACK`,
       Contact: headers.Contact!,
     };
     if (dialog.routeSet.length) ackHeaders.Route = dialog.routeSet.join(', ');
@@ -529,9 +541,11 @@ export class SipClient {
   }
 
   /** CANCEL a still-ringing INVITE transaction. */
-  async cancel(callId: string, destination: string, inviteCseq: number, localTag: string): Promise<{ status: number }> {
+  async cancel(callId: string, destination: string, inviteCseq: number, localTag: string,
+    remoteTag = ''): Promise<{ status: number }> {
     const remoteUri = sipUri(destination, this.account.domain);
     const headers = this.identityHeaders(remoteUri, localTag);
+    if (remoteTag) headers.To = `<${remoteUri}>;tag=${remoteTag}`;
     const res = await this.transact('CANCEL', remoteUri, { ...headers, 'Call-ID': callId }, '',
       { callId, cseq: inviteCseq });
     return { status: res.status ?? 0 };

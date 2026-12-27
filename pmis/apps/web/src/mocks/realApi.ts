@@ -2256,6 +2256,7 @@ export const REAL_API_AUTH_USERS = [
   // PBX telephony (migration 999989).
   ['post', '/settings/integrations/external/pbx/test-connection'],
   ['post', '/settings/integrations/external/pbx/calls'],
+  ['post', '/settings/integrations/external/pbx/calls/:id/hangup'],
   ['get', '/settings/integrations/external/pbx/calls'],
   ['get', '/settings/integrations/external/pbx/extensions'],
   ['get', '/settings/integrations/external/pbx/recordings'],

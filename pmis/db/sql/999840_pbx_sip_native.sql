@@ -15,7 +15,7 @@ DO $$ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('integrations.pbx', 'integrations', 'object',
-       '{"enabled":false,"sip_mode":"native","sip_transport":"udp","sip_port":5060,"sip_expires_seconds":3600,"sip_listen_enabled":false,"sip_listen_port":5060,"direction":"two_way","conflict_policy":"manual","sync_interval_minutes":15,"recording_enabled":false,"webhook_enabled":true}'::jsonb,
+       '{"enabled":false,"sip_mode":"native","sip_transport":"udp","sip_port":5060,"sip_expires_seconds":3600,"sip_listen_enabled":false,"sip_listen_port":5060,"direction":"two_way","conflict_policy":"manual","sync_interval_minutes":15,"recording_enabled":false,"webhook_enabled":false}'::jsonb,
        'ext_setting_save', '/settings/security/integrations',
        'PBX / SIP telephony (999840): native SIP REGISTER/OPTIONS/INVITE/ACK/BYE/CANCEL with digest auth and an inbound listener, or the provider HTTP API; sealed api_token/webhook_secret/sip_password, off by default, enabling and every use require a fingerprint-matched native test.',
        'pbx sip native (999840)', now(), ARRAY['global'],

@@ -534,23 +534,34 @@ const pbxStr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
  *  extension, caller id, trunk, direction, recording/webhook switches and
  *  both sealed credentials. */
 export function pbxFingerprint(config: Json, apiToken: string, webhookSecret: string, sipPassword = ''): string {
+  // Native SIP is proved by SIP alone: the provider HTTP base, paths and
+  // api_token/webhook_secret never enter a native fingerprint, and SIP
+  // fields never enter an api fingerprint, so the unused transport can
+  // neither prove nor invalidate the used one.
+  const native = config.sip_mode === 'native';
   return JSON.stringify([
-    pbxStr(config.pbx_provider), pbxBaseUrl(config.base_url),
-    pbxStr(config.test_path) || '/', pbxStr(config.originate_path) || '/calls',
-    pbxStr(config.extensions_path) || '/extensions',
-    pbxStr(config.recordings_path) || '/recordings', pbxStr(config.cdr_path) || '/cdr',
-    pbxStr(config.sip_domain), pbxStr(config.sip_transport) || 'udp',
-    typeof config.sip_port === 'number' ? config.sip_port : 5060,
+    pbxStr(config.pbx_provider),
+    native ? '' : pbxBaseUrl(config.base_url),
+    native ? '' : pbxStr(config.test_path) || '/',
+    native ? '' : pbxStr(config.originate_path) || '/calls',
+    native ? '' : pbxStr(config.extensions_path) || '/extensions',
+    native ? '' : pbxStr(config.recordings_path) || '/recordings',
+    native ? '' : pbxStr(config.cdr_path) || '/cdr',
+    native ? pbxStr(config.sip_domain) : '',
+    native ? pbxStr(config.sip_transport) || 'udp' : '',
+    native && typeof config.sip_port === 'number' ? config.sip_port : native ? 5060 : 0,
     pbxStr(config.extension), pbxStr(config.caller_id), pbxStr(config.trunk),
     pbxStr(config.direction) || 'two_way', pbxStr(config.conflict_policy) || 'manual',
-    config.pbx_field_map && typeof config.pbx_field_map === 'object'
+    !native && config.pbx_field_map && typeof config.pbx_field_map === 'object'
       ? JSON.stringify(Object.entries(config.pbx_field_map as Json).sort()) : '',
-    config.recording_enabled === true, config.webhook_enabled === true,
-    pbxStr(config.sip_mode) || 'api', pbxStr(config.sip_registrar),
-    pbxStr(config.sip_username), config.sip_allow_private === true,
-    config.sip_listen_enabled === true,
-    typeof config.sip_listen_port === 'number' ? config.sip_listen_port : 5060,
-    apiToken, webhookSecret, sipPassword,
+    config.recording_enabled === true, !native && config.webhook_enabled === true,
+    native ? 'native' : 'api',
+    native ? pbxStr(config.sip_registrar) : '',
+    native ? pbxStr(config.sip_username) : '',
+    native && config.sip_allow_private === true,
+    native && config.sip_listen_enabled === true,
+    native && typeof config.sip_listen_port === 'number' ? config.sip_listen_port : native ? 5060 : 0,
+    native ? '' : apiToken, native ? '' : webhookSecret, native ? sipPassword : '',
   ]);
 }
 
@@ -1536,6 +1547,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         this.sipClientKey = '';
         this.sipDialogs.clear();
       }
+    }
+    if (kind === 'pbx' && b.enabled && b.config.sip_mode === 'native'
+      && b.config.sip_listen_enabled === true) {
+      // Activation completes on save: the inbound SIP listener starts now,
+      // not at the next scheduled tick.
+      await this.pbxSipListenerEnsure().catch((e: unknown) =>
+        this.log.warn(`sip listener start failed: ${e instanceof Error ? e.message : 'error'}`));
     }
     if (kind === 'pbx' && !b.enabled && b.clear_secret
       && Object.keys(b.config).length === 0) {
@@ -3787,7 +3805,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const port = typeof s.config.sip_listen_port === 'number' ? s.config.sip_listen_port : 5060;
     const key = JSON.stringify([port, pbxStr(s.config.sip_domain), pbxStr(s.config.extension)]);
-    if (this.sipListener && this.sipListenerKey === key) return { ok: true, listening: true, port };
+    if (this.sipListener && this.sipListenerKey === key) return { ok: true, listening: true, port: this.sipListener.port() };
     await this.sipListener?.stop().catch(() => undefined);
     const config = s.config;
     this.sipListener = new SipListener(
@@ -3830,10 +3848,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       });
     this.sipListenerKey = key;
     await this.sipListener.start();
-    return { ok: true, listening: true, port };
+    return { ok: true, listening: true, port: this.sipListener.port() };
   }
 
-  /** Hang up a native SIP dialog by local call id (BYE), recording CDR. */
+  /** Hang up a native SIP dialog by local call id: CANCEL while it is still
+   *  ringing, BYE once answered, recording CDR either way. */
   async pbxHangup(id: string, raw: unknown): Promise<Json> {
     await this.listSettings();
     const b = parse(z.object({ reason }).strict(), raw);
@@ -3848,31 +3867,40 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!entry) throw problems.notFound('No live SIP dialog for this call.');
     const { sipPassword } = pbxSecrets(s.secret);
     const client = await this.pbxSipClientFor(s.config, sipPassword);
-    const result = await client.bye(entry.dialog.callId);
+    const ringing = entry.dialog.status < 200;
+    const result = ringing
+      ? await client.cancel(entry.dialog.callId, entry.destination,
+        entry.dialog.cseq, entry.dialog.localTag, entry.dialog.remoteTag)
+      : await client.bye(entry.dialog.callId);
     this.sipDialogs.delete(id);
     const duration = Math.max(0, Math.round((Date.now() - entry.startedAt) / 1000));
     await this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify({
-      dedup_key: `sip-bye:${entry.dialog.callId}`,
+      dedup_key: ringing ? `sip-cancel:${entry.dialog.callId}` : `sip-bye:${entry.dialog.callId}`,
       provider_call_id: entry.dialog.callId,
-      event_type: 'call_completed', direction: 'outbound', status: 'completed',
+      event_type: ringing ? 'call_cancelled' : 'call_completed', direction: 'outbound',
+      status: ringing ? 'cancelled' : 'completed',
       from_number: entry.fromExtension, to_number: entry.destination,
-      extension: entry.fromExtension, duration_seconds: duration,
+      extension: entry.fromExtension, duration_seconds: ringing ? 0 : duration,
       conflict_policy: 'external_wins',
       cdr: {
-        disposition: 'ANSWERED', bill_seconds: duration,
+        disposition: ringing ? 'CANCELLED' : 'ANSWERED',
+        bill_seconds: ringing ? 0 : duration,
         started_at: new Date(entry.startedAt).toISOString(),
         ended_at: new Date().toISOString(),
       },
     })}::jsonb) AS r`, 'pbx_webhook').catch(() => undefined);
     void b;
-    return { id, status: 'completed', sip_status: result.status, duration_seconds: duration };
+    return { id, status: ringing ? 'cancelled' : 'completed', sip_status: result.status,
+      duration_seconds: ringing ? 0 : duration };
   }
 
   /** Tests the PBX connection for real before activation: draft config/secret
-   *  from the screen when given, else stored, one pinned-https GET to
+   *  from the screen when given, else stored. Native SIP is proved by a real
+   *  REGISTER (digest) plus OPTIONS; api mode by one pinned-https GET to
    *  base_url + test_path with the sealed api_token as Bearer. Success stores
-   *  the activation proof and records the test; failure revokes a matching
-   *  earlier proof and answers ok:false. Secrets are never returned. */
+   *  the activation proof and records the test in the one audit log; failure
+   *  revokes a matching earlier proof and answers ok:false. Secrets are
+   *  never returned. */
   async pbxTestConnection(raw: unknown): Promise<Json> {
     await this.listSettings();
     const b = parse(pbxTestBody, raw);
@@ -3922,8 +3950,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (sipStatus < 200 || sipStatus >= 300) {
           sipError = `SIP REGISTER answered ${sipStatus}`;
         } else {
-          const options = await probe.options().catch(() => ({ status: 0, allow: '' }));
-          if (options.status && (options.status < 200 || options.status >= 300)) {
+          const options = await probe.options();
+          if (options.status < 200 || options.status >= 300) {
             sipError = `SIP OPTIONS answered ${options.status}`;
           }
         }
@@ -4028,8 +4056,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       ${b.user_id}::uuid, ${b.reason}::text) AS r`);
   }
 
-  /** Click-to-call: one deduped call row, then one pinned-https POST to the
-   *  provider originate path with the sealed token. A duplicate dedup_key
+  /** Click-to-call: one deduped call row, then a native SIP INVITE in
+   *  native mode or one pinned-https POST to the provider originate path
+   *  with the sealed token in api mode. A duplicate dedup_key
    *  returns the existing row and never originates twice. Provider failure
    *  is recorded failed with its reason and attempt count, never hidden. */
   async pbxOriginate(raw: unknown): Promise<Json> {
@@ -4071,6 +4100,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       let sipError: string | null = null;
       let providerCallId: string | null = null;
       let answered = false;
+      let invitedMedia: SipDialog['media'] | null = null;
       try {
         const client = await this.pbxSipClientFor(s.config, sipPassword);
         const registered = await client.register();
@@ -4079,10 +4109,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         } else {
           const invited = await client.invite(b.destination, {
             callerId: pbxStr(s.config.caller_id) || fromExtension,
+            onProvisional: (dialog) => {
+              if (typeof call.id === 'string') {
+                this.sipDialogs.set(call.id, {
+                  dialog, startedAt: Date.now(),
+                  destination: b.destination, fromExtension,
+                });
+              }
+            },
           });
           providerCallId = invited.callId;
           if (invited.status >= 200 && invited.status < 300) {
             answered = true;
+            invitedMedia = invited.media;
             const dialog = client.dialog(invited.callId);
             if (dialog && typeof call.id === 'string') {
               this.sipDialogs.set(call.id, {
@@ -4091,6 +4130,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
               });
             }
           } else {
+            if (typeof call.id === 'string') this.sipDialogs.delete(call.id);
             sipError = `SIP INVITE answered ${invited.status}`;
           }
         }
@@ -4111,7 +4151,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           extension: fromExtension, conflict_policy: 'external_wins',
         })}::jsonb) AS r`, 'pbx_webhook').catch(() => undefined);
       }
-      return { ...marked, duplicate: false, sip_mode: 'native', answered };
+      return { ...marked, duplicate: false, sip_mode: 'native', answered,
+        sip_media: answered ? invitedMedia : null };
     }
     const originatePath = pbxStr(s.config.originate_path) || '/calls';
     let providerCallId: string | null = null;
@@ -4271,8 +4312,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const { apiToken, sipPassword } = pbxSecrets(s.secret);
     const baseUrl = pbxBaseUrl(s.config.base_url);
     this.requirePbxTested(s);
-    if (this.pbxNativeSip(s.config) && (!baseUrl || !apiToken)) {
-      // Native-only: there is no provider API to pull. Extensions, calls
+    if (this.pbxNativeSip(s.config)) {
+      // Native SIP never falls back to the provider HTTP API, even when a
+      // base URL and token are also stored: there is no API pull in native
+      // mode. Extensions, calls
       // and CDR are maintained by REGISTER/INVITE/BYE themselves; sync
       // refreshes the registration and the inbound listener.
       const client = await this.pbxSipClientFor(s.config, sipPassword);
@@ -4406,8 +4449,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting('pbx', true);
     const { webhookSecret } = pbxSecrets(s.secret);
-    if (!s.enabled || s.config.webhook_enabled !== true || !webhookSecret
-      || s.config.direction === 'outbound') {
+    if (!s.enabled || this.pbxNativeSip(s.config) || s.config.webhook_enabled !== true
+      || !webhookSecret || s.config.direction === 'outbound') {
       throw problems.unauthenticated('The PBX webhook is off.');
     }
     if (!pbxWebhookSignatureValid(webhookSecret, rawBody, signature)) {

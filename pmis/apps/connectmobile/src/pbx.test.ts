@@ -3,16 +3,28 @@ import { test } from 'node:test';
 import {
   PBX_ENDPOINTS,
   PBX_LABELS,
+  PBX_PERMISSION_KEY,
+  PBX_ROUTE_ID,
   buildPbxCallRequest,
   buildPbxDeleteRequest,
   buildPbxExtensionLinkUserRequest,
+  buildPbxHangupRequest,
   buildPbxListRequest,
   buildPbxReportRequest,
   buildPbxSyncRequest,
+  buildPbxTestConnectionRequest,
   evaluatePbxCall,
   pbxEnabled,
   pbxNextPageRequest,
+  type PbxCall,
+  type PbxCdr,
+  type PbxExtension,
+  type PbxLanguage,
   type PbxPage,
+  type PbxRecording,
+  type PbxRefusal,
+  type PbxReport,
+  type PbxRequest,
   type PbxSettingState,
 } from './pbx.js';
 
@@ -62,6 +74,46 @@ test('pbx mobile: sync/delete/report and uncapped pagination walk', () => {
   assert.equal(pbxNextPageRequest('cdr', page)?.path,
     '/settings/integrations/external/pbx/cdr?limit=100&offset=2100');
   assert.equal(pbxNextPageRequest('cdr', { ...page, next_offset: null }), null);
+});
+
+test('pbx mobile: test-connection and hangup requests reach their doors, no secret', () => {
+  const testReq: PbxRequest = buildPbxTestConnectionRequest('prove native sip');
+  assert.equal(testReq.path, PBX_ENDPOINTS.testConnection);
+  assert.deepEqual(testReq.body, { reason: 'prove native sip' });
+  assert.throws(() => buildPbxTestConnectionRequest('x'), /reason_required/);
+  const hangup = buildPbxHangupRequest('call-1', 'end the call');
+  assert.equal(hangup.path, '/settings/integrations/external/pbx/calls/call-1/hangup');
+  assert.deepEqual(hangup.body, { reason: 'end the call' });
+  assert.throws(() => buildPbxHangupRequest(' ', 'end the call'), /call_required/);
+  assert.equal(PBX_ROUTE_ID, 'pbx');
+  assert.equal(PBX_PERMISSION_KEY, 'admin.settings');
+  const lang: PbxLanguage = 'ar';
+  assert.equal(PBX_LABELS[lang].hangup, 'إنهاء المكالمة');
+  const refusal: PbxRefusal = 'call_required';
+  assert.equal(refusal, 'call_required');
+  const call: PbxCall = {
+    id: 'c1', dedup_key: 'k', provider_call_id: null, direction: 'outbound',
+    status: 'answered', from_number: '100', to_number: '200', extension: '100',
+    extension_id: null, duration_seconds: null, attempts: 1, error: null,
+    conflict_status: 'none', created_at: '2026-12-27T00:00:00Z',
+  };
+  const ext: PbxExtension = {
+    id: 'e1', extension: '100', provider_extension_id: null, display_name: null,
+    sip_username: 'sip100', status: 'registered', user_id: null,
+  };
+  const rec: PbxRecording = {
+    id: 'r1', call_id: 'c1', provider_recording_id: 'rec-1', format: 'wav',
+    duration_seconds: 4, status: 'ready',
+  };
+  const cdr: PbxCdr = {
+    id: 'd1', call_id: 'c1', extension_id: 'e1', provider_call_id: null,
+    disposition: 'ANSWERED', bill_seconds: 4, ring_seconds: 1,
+  };
+  const report: PbxReport = {
+    calls_total: 1, extensions_total: 1, recordings_total: 1, cdr_total: 1,
+    conflicts: 0, dead_letter: 0, bill_seconds_total: 4, duration_seconds_total: 4,
+  };
+  assert.equal([call.id, ext.id, rec.id, cdr.id, report.calls_total].join(','), 'c1,e1,r1,d1,1');
 });
 
 test('pbx mobile: Arabic and English labels cover the same keys', () => {
