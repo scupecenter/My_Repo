@@ -16,7 +16,7 @@ export type LoginResult = Session | PendingSignIn;
 /** The password was right but a code (or the enrolment) is still to do: no session yet (contract 0.5.0). */
 export const isPending = (r: LoginResult): r is PendingSignIn => r.authenticated === false && 'next' in r;
 
-export interface LdapLoginResult {
+interface LdapLoginResult {
   authenticated: true;
   auth_method: 'ldap';
   status: 'active' | 'pending_assignment';
@@ -27,7 +27,7 @@ export interface LdapLoginResult {
 export function useLdapLogin() {
   const qc = useQueryClient();
   return useMutation<LdapLoginResult, ApiError, { username: string; password: string }>({
-    mutationFn: (body) => api.post<LdapLoginResult>('/auth/sso/ldap/login', { body }),
+    mutationFn: (body) => api.post<LdapLoginResult>('/auth/sso/ldap/sign-in', { body }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['session'] });
       void qc.invalidateQueries({ queryKey: ['me'] });

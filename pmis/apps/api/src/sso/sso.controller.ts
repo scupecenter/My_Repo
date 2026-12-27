@@ -1,72 +1,37 @@
-import { Body, Controller, Delete, Get, Header, Headers, Inject, Post, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, Inject, Param, Post, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
 import { parseCookie } from '../auth/session.service';
 import { SessionService } from '../auth/session.service';
-import { etagHeader } from '../common/etag';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { SAML_STATE_COOKIE, SSO_STATE_COOKIE, SsoService, SsoSettingsDto } from './sso.service';
+import { safeRedirectAfter } from './oidc';
+import { SAML_STATE_COOKIE, SSO_STATE_COOKIE, SsoService } from './sso.service';
 
-/**
- * Contract `settings` (migration 9632): GET and PUT /settings/sso, the SSO settings, POST /settings/sso/test-connection,
- * and GET /settings/sso/public, the public read of only which carriers are on. Secrets are write-only and never
- * returned. The OIDC carrier is Microsoft Entra ID; the SAML 2.0 carrier works against any IdP.
- */
-@Controller('settings/sso')
-export class SsoSettingsController {
-  constructor(private readonly svc: SsoService) {}
+/** The public SAML provider list and per-IdP login start (9633), beside the one auth/sso stack. */
+@Controller('auth/saml')
+export class SamlProvidersController {
+  constructor(
+    private readonly svc: SsoService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
 
   @Public()
-  @Get('public')
-  async publicConfig(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
-    const r = await this.svc.publicConfig(req.ip ?? null);
-    res.setHeader('Cache-Control', 'public, max-age=30');
-    return r;
+  @Get('providers')
+  async providers(@Req() req: Request): Promise<Record<string, unknown>> {
+    return this.svc.samlProviders(req.ip ?? null);
   }
 
-  @Get()
-  async get(@Res({ passthrough: true }) res: Response): Promise<SsoSettingsDto> {
-    const r = await this.svc.get();
-    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
-    return r;
-  }
-
-  @Put()
-  async set(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<SsoSettingsDto> {
-    const r = await this.svc.set(auth, ifMatch, body);
-    res.setHeader('ETag', etagHeader(Number(r.version ?? 0)));
-    return r;
-  }
-
-  @Delete()
-  async deleteSso(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.svc.deleteSso(auth, body);
-  }
-
-  @Post('test-connection')
-  async testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.svc.testConnection(auth, body);
-  }
-
-  @Get('aaa')
-  aaaConfig(): Promise<Record<string, unknown>> {
-    return this.svc.aaaConfig();
-  }
-
-  @Put('aaa')
-  saveAaa(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.svc.saveAaa(auth, body);
-  }
-
-  @Post('aaa/test')
-  testAaa(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.svc.testAaa(auth, body);
-  }
-
-  @Delete('aaa')
-  deleteAaa(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
-    return this.svc.deleteAaa(auth, body);
+  @Public()
+  @Get('sign-in/:id')
+  async login(@Req() req: Request, @Param('id') id: string, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
+    const after = safeRedirectAfter(redirectAfter);
+    const { url, state } = await this.svc.samlLogin(req.ip ?? null, after, id);
+    res.cookie(SAML_STATE_COOKIE, state, {
+      httpOnly: true, secure: this.config.cookieSecure,
+      sameSite: this.config.cookieSecure ? 'none' : 'lax', path: '/api', maxAge: 600_000,
+    });
+    res.redirect(url);
   }
 }
 
@@ -82,12 +47,12 @@ export class SsoAuthController {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  /** GET /auth/sso/oidc/login: starts the Entra sign-in (the state lives in a 10-minute HttpOnly cookie). */
+  /** GET /auth/sso/oidc/sign-in: starts the Entra sign-in (the state lives in a 10-minute HttpOnly cookie). */
   @Public()
-  @Get('oidc/login')
-  async oidcLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
-    const after = redirectAfter && (redirectAfter === '/' || /^\/[^/\s]/.test(redirectAfter)) ? redirectAfter : '/';
-    const { url, state } = await this.svc.oidcLogin(req.ip ?? null, after);
+  @Get('oidc/sign-in')
+  async oidcLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Query('login_hint') loginHint: string | undefined, @Res() res: Response): Promise<void> {
+    const after = safeRedirectAfter(redirectAfter);
+    const { url, state } = await this.svc.oidcLogin(req.ip ?? null, after, loginHint);
     res.cookie(SSO_STATE_COOKIE, state, {
       httpOnly: true, secure: this.config.cookieSecure, sameSite: 'lax', path: '/api', maxAge: 600_000,
     });
@@ -105,20 +70,68 @@ export class SsoAuthController {
     res.redirect(r.redirect);
   }
 
-  /** POST /auth/sso/ldap/login: directory user name + password; the same session cookie as the OIDC callback. */
+  /** GET /auth/sso/oidc/sign-out: Entra front-channel logout (iss + sid); revokes that person's sessions. */
   @Public()
-  @Post('ldap/login')
+  @Get('oidc/sign-out')
+  async oidcLogout(@Req() req: Request, @Query() query: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.svc.oidcFrontChannelLogout(req.ip ?? null, { iss: query.iss, sid: query.sid });
+  }
+
+  /** GET /auth/sso/oidc/rp-logout: RP-initiated OIDC single logout for the signed-in person.
+   * The current local session is revoked and its cookie cleared on every path — OIDC off,
+   * no stored OIDC identity, or the provider unreachable included — so this door never
+   * leaves a live local session behind. */
+  @Get('oidc/rp-logout')
+  async oidcRpLogout(@Auth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    let url = '/login';
+    try {
+      url = (await this.svc.oidcRpLogout()).url;
+    } catch { /* the plain signed-out redirect; the local revocation below still runs */ }
+    await this.sessions.revoke(auth.session.id, auth.user.id, 'oidc_rp_logout');
+    this.sessions.clearCookie(res);
+    res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
+    res.redirect(url);
+  }
+
+  /** GET /auth/sso/saml/sign-out: SP-initiated SAML single logout for the signed-in person.
+   * Like the OIDC door, the current local session is revoked and its cookie cleared on
+   * every path, so a missing SLO URL or identity never leaves a live local session. */
+  @Get('saml/sign-out')
+  async samlLogout(@Auth() auth: AuthContext, @Res() res: Response): Promise<void> {
+    let url = '/login';
+    try {
+      url = (await this.svc.samlSpLogout()).url;
+    } catch { /* the plain signed-out redirect; the local revocation below still runs */ }
+    await this.sessions.revoke(auth.session.id, auth.user.id, 'saml_sp_logout');
+    this.sessions.clearCookie(res);
+    res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
+    res.redirect(url);
+  }
+
+  /** POST /auth/sso/saml/slo: IdP-initiated SAML single logout (signed LogoutRequest form post). */
+  @Public()
+  @Post('saml/slo')
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  async samlSlo(@Req() req: Request, @Body() body: Record<string, unknown>, @Res() res: Response): Promise<void> {
+    const r = await this.svc.samlSlo(req.ip ?? null, { SAMLRequest: body?.SAMLRequest, RelayState: body?.RelayState });
+    res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
+    res.send(r.html);
+  }
+
+  /** POST /auth/sso/ldap/sign-in: directory user name + password; the same session cookie as the OIDC callback. */
+  @Public()
+  @Post('ldap/sign-in')
   async ldapLogin(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
     const r = await this.svc.ldapLogin(req.ip ?? null, req.header('user-agent'), req.id ?? '', body);
     this.sessions.setCookie(res, r.token);
     return r.body;
   }
 
-  /** GET /auth/sso/saml/login: starts SAML sign-in (the AuthnRequest id lives in a 10-minute HttpOnly cookie). */
+  /** GET /auth/sso/saml/sign-in: starts SAML sign-in (the AuthnRequest id lives in a 10-minute HttpOnly cookie). */
   @Public()
-  @Get('saml/login')
+  @Get('saml/sign-in')
   async samlLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
-    const after = redirectAfter && (redirectAfter === '/' || /^\/[^/\s]/.test(redirectAfter)) ? redirectAfter : '/';
+    const after = safeRedirectAfter(redirectAfter);
     const { url, state } = await this.svc.samlLogin(req.ip ?? null, after);
     res.cookie(SAML_STATE_COOKIE, state, {
       httpOnly: true, secure: this.config.cookieSecure,

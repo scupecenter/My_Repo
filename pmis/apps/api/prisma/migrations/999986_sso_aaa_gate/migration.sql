@@ -4,7 +4,7 @@
 -- shared secret) lives in settings security.aaa, OFF by default, enabling
 -- refused without a fresh recorded test, complete delete removes config,
 -- secret and recorded test. No parallel identity store.
--- Mirror: apps/api/prisma/migrations/999986_sso_aaa_gate/migration.sql
+-- Mirror: db/sql/999986_sso_aaa_gate.sql (byte-identical)
 CREATE OR REPLACE FUNCTION public.sso_record_test(p_protocol text,p_fingerprint text,p_ok boolean,p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE rec jsonb;

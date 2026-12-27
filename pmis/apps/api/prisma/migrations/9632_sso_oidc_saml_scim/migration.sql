@@ -38,6 +38,11 @@
 --      ones with provider 'ldap': first sign-in links by the directory email, a new address is created only when
 --      just-in-time provisioning is on, always pending_assignment, and the session is the same proof-checked
 --      'm365' session. Off by default like every carrier here.
+--   6. Completion (batch D acceptance): OIDC group mapping (Entra groups claim -> local groups through
+--      sso_oidc_group_links, SCIM-owned groups never touched), the client-secret expiry date (the test
+--      connection refuses an expired secret and warns inside 30 days), single logout (OIDC front-channel
+--      logout by sid and SAML IdP-initiated SLO with a signed LogoutRequest; both revoke the person's
+--      sessions and audit), and enablement guards that name the exact missing field.
 -- Secrets are never returned: the state door returns only client_secret_set / saml_idp_cert_set; the server-only door
 -- sso_settings_for (a signed job, or a System Admin) returns the encrypted envelopes for the API to decrypt.
 -- No table, grant, role or permission change beyond the doors below. Additive. SAFE TO REPEAT.
@@ -50,11 +55,13 @@ CREATE TABLE IF NOT EXISTS public.sso_identities (
   external_id text NOT NULL CHECK (char_length(btrim(external_id)) BETWEEN 1 AND 512),
   email       text NOT NULL CHECK (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
   display_name text NOT NULL DEFAULT '',
+  last_sid    text NOT NULL DEFAULT '',
   created_at  timestamptz NOT NULL DEFAULT now(),
   updated_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (provider, external_id),
   UNIQUE (user_id, provider)
 );
+ALTER TABLE public.sso_identities ADD COLUMN IF NOT EXISTS last_sid text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS public.sso_auth_states (
   state_hash     text PRIMARY KEY CHECK (state_hash ~ '^[0-9a-f]{64}$'),
   provider       text NOT NULL CHECK (provider IN ('oidc', 'saml')),
@@ -86,6 +93,13 @@ CREATE TABLE IF NOT EXISTS public.sso_saml_group_links (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.sso_oidc_group_links (
+  oidc_name   text PRIMARY KEY CHECK (char_length(btrim(oidc_name)) BETWEEN 1 AND 200),
+  group_id    uuid NOT NULL UNIQUE REFERENCES public.groups (id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.sso_used_assertions (
   assertion_hash text PRIMARY KEY CHECK (assertion_hash ~ '^[0-9a-f]{64}$'),
   expires_at     timestamptz NOT NULL,
@@ -103,7 +117,7 @@ CREATE TABLE IF NOT EXISTS public.sso_ldap_group_links (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links', 'sso_saml_group_links', 'sso_used_assertions'] LOOP
+  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links', 'sso_saml_group_links', 'sso_oidc_group_links', 'sso_used_assertions'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
@@ -123,12 +137,14 @@ GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links', 'sso_saml_group_links', 'sso_used_assertions'] LOOP
+  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links', 'sso_saml_group_links', 'sso_oidc_group_links', 'sso_used_assertions'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
     EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
-    EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
+      CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+        THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
   END LOOP;
 END $$;
 
@@ -140,17 +156,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
     'enabled', false, 'tenant_id', '', 'issuer_template', 'https://login.microsoftonline.com/{tenant}/v2.0',
     'oidc_enabled', false, 'saml_enabled', false, 'jit_provision', false, 'allowed_domains', '[]'::jsonb,
-    'oidc_client_id', '', 'oidc_client_secret_enc', NULL, 'oidc_scopes', 'openid profile email',
+    'oidc_client_id', '', 'oidc_client_secret_enc', NULL, 'oidc_scopes', 'openid profile email', 'oidc_issuer_url', '',
+    'oidc_group_sync_enabled', false, 'oidc_group_mapping', '[]'::jsonb, 'oidc_client_secret_expires_at', '',
     'saml_entity_id', '', 'saml_idp_sso_url', '', 'saml_idp_entity_id', '', 'saml_idp_cert_enc', NULL,
     'saml_nameid_format', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
-    'saml_idp_metadata_url', '', 'saml_idp_metadata_xml', '', 'saml_acs_url', '',
+    'saml_idp_metadata_url', '', 'saml_idp_metadata_xml', '', 'saml_acs_url', '', 'saml_idp_slo_url', '',
     'saml_require_signed_assertions', true, 'saml_clock_skew_seconds', 300,
-    'saml_email_attribute', 'email', 'saml_display_name_attribute', 'displayName',
+    'saml_email_attribute', 'email') || jsonb_build_object( 'saml_display_name_attribute', 'displayName',
     'saml_groups_attribute', 'groups', 'saml_group_sync_enabled', false, 'saml_group_mapping', '[]'::jsonb,
     'saml_jit_enabled', false, 'saml_jit_require_allowed_domain', true,
     'saml_button_text_en', 'Sign in with SAML', 'saml_button_text_ar', 'تسجيل الدخول عبر SAML',
     'ldap_enabled', false, 'ldap_url', '', 'ldap_start_tls', true, 'ldap_bind_dn', '',
-    'ldap_bind_password_enc', NULL, 'ldap_base_dn', '',
+    'ldap_bind_password_enc', NULL, 'ldap_ca_certificate_enc', NULL, 'ldap_base_dn', '',
     'ldap_user_filter', '(sAMAccountName={username})', 'ldap_username_attribute', 'sAMAccountName',
     'ldap_email_attribute', 'mail', 'ldap_display_name_attribute', 'displayName',
     'ldap_group_base_dn', '', 'ldap_group_filter', '(member={dn})',
@@ -177,6 +194,11 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, p
 DECLARE s public.settings%ROWTYPE; c jsonb := public.sso_settings_cfg();
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  -- Defence in depth, like the write door: the state names the tenant, client id, LDAP bind DN
+  -- and group mappings, so the database itself re-checks the settings view/edit right.
+  IF NOT (public.app_actor_is_admin('settings', 'view') OR public.app_actor_is_admin('settings', 'edit')) THEN
+    RAISE EXCEPTION 'permission denied: the SSO settings are read only by a settings admin' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'security.m365_sso';
   RETURN jsonb_build_object(
     'enabled', (c ->> 'enabled')::boolean,
@@ -187,7 +209,11 @@ BEGIN
     'jit_provision', (c ->> 'jit_provision')::boolean,
     'allowed_domains', COALESCE(c -> 'allowed_domains', '[]'::jsonb),
     'oidc_client_id', c ->> 'oidc_client_id',
+    'oidc_issuer_url', coalesce(c ->> 'oidc_issuer_url', ''),
     'oidc_scopes', c ->> 'oidc_scopes',
+    'oidc_group_sync_enabled', coalesce((c ->> 'oidc_group_sync_enabled')::boolean, false),
+    'oidc_group_mapping', coalesce(c -> 'oidc_group_mapping', '[]'::jsonb),
+    'oidc_client_secret_expires_at', coalesce(c ->> 'oidc_client_secret_expires_at', ''),
     'client_secret_set', c ->> 'oidc_client_secret_enc' IS NOT NULL,
     'saml_entity_id', c ->> 'saml_entity_id',
     'saml_idp_sso_url', c ->> 'saml_idp_sso_url',
@@ -198,12 +224,13 @@ BEGIN
     'saml_idp_metadata_url', coalesce(c ->> 'saml_idp_metadata_url', ''),
     'saml_idp_metadata_xml_set', coalesce(c ->> 'saml_idp_metadata_xml', '') <> '',
     'saml_acs_url', coalesce(c ->> 'saml_acs_url', ''),
+    'saml_idp_slo_url', coalesce(c ->> 'saml_idp_slo_url', ''),
     'saml_require_signed_assertions', coalesce((c ->> 'saml_require_signed_assertions')::boolean, true),
     'saml_clock_skew_seconds', coalesce((c ->> 'saml_clock_skew_seconds')::int, 300),
     'saml_email_attribute', coalesce(c ->> 'saml_email_attribute', 'email'),
     'saml_display_name_attribute', coalesce(c ->> 'saml_display_name_attribute', 'displayName'),
     'saml_groups_attribute', coalesce(c ->> 'saml_groups_attribute', 'groups'),
-    'saml_group_sync_enabled', coalesce((c ->> 'saml_group_sync_enabled')::boolean, false),
+    'saml_group_sync_enabled', coalesce((c ->> 'saml_group_sync_enabled')::boolean, false)) || jsonb_build_object(
     'saml_group_mapping', coalesce(c -> 'saml_group_mapping', '[]'::jsonb),
     'saml_jit_enabled', coalesce((c ->> 'saml_jit_enabled')::boolean, false),
     'saml_jit_require_allowed_domain', coalesce((c ->> 'saml_jit_require_allowed_domain')::boolean, true),
@@ -214,6 +241,7 @@ BEGIN
     'ldap_start_tls', coalesce((c ->> 'ldap_start_tls')::boolean, true),
     'ldap_bind_dn', coalesce(c ->> 'ldap_bind_dn', ''),
     'ldap_bind_password_set', c ->> 'ldap_bind_password_enc' IS NOT NULL,
+    'ldap_ca_certificate_set', c ->> 'ldap_ca_certificate_enc' IS NOT NULL,
     'ldap_base_dn', coalesce(c ->> 'ldap_base_dn', ''),
     'ldap_user_filter', coalesce(c ->> 'ldap_user_filter', '(sAMAccountName={username})'),
     'ldap_username_attribute', coalesce(c ->> 'ldap_username_attribute', 'sAMAccountName'),
@@ -234,12 +262,16 @@ BEGIN
       'saml_login', '/api/v1/auth/sso/saml/login',
       'scim_users', '/api/v1/scim/v2/Users',
       'scim_groups', '/api/v1/scim/v2/Groups',
-      'ldap_login', '/api/v1/auth/sso/ldap/login'),
+      'ldap_login', '/api/v1/auth/sso/ldap/login',
+      'oidc_logout', '/api/v1/auth/sso/oidc/logout',
+      'saml_slo', '/api/v1/auth/sso/saml/slo',
+      'saml_logout', '/api/v1/auth/sso/saml/logout'),
     'scim', jsonb_build_object(
       'enabled', public.ext_enabled('scim'),
       'has_token', EXISTS (SELECT 1 FROM public.ext_integration_settings WHERE kind = 'scim' AND secret_enc IS NOT NULL)),
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
     'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
+    'is_set', s.key IS NOT NULL,
     'version', public.settings_etag('security.m365_sso'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
 END $$;
@@ -276,7 +308,8 @@ BEGIN
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
    WHERE key NOT IN ('enabled', 'tenant_id', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'allowed_domains',
-                     'oidc_client_id', 'oidc_scopes', 'oidc_client_secret_enc', 'clear_client_secret',
+                     'oidc_client_id', 'oidc_scopes', 'oidc_client_secret_enc', 'clear_client_secret', 'oidc_issuer_url',
+                     'oidc_group_sync_enabled', 'oidc_group_mapping', 'oidc_client_secret_expires_at', 'saml_idp_slo_url',
                      'saml_entity_id', 'saml_idp_sso_url', 'saml_idp_entity_id', 'saml_nameid_format',
                      'saml_idp_cert_enc', 'clear_saml_cert', 'saml_idp_metadata_url', 'saml_idp_metadata_xml',
                      'saml_acs_url', 'saml_require_signed_assertions', 'saml_clock_skew_seconds',
@@ -284,7 +317,7 @@ BEGIN
                      'saml_group_sync_enabled', 'saml_group_mapping', 'saml_jit_enabled',
                      'saml_jit_require_allowed_domain', 'saml_button_text_en', 'saml_button_text_ar',
                      'ldap_enabled', 'ldap_url', 'ldap_start_tls', 'ldap_bind_dn', 'ldap_bind_password_enc',
-                     'clear_ldap_bind_password', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
+                     'clear_ldap_bind_password', 'ldap_ca_certificate_enc', 'clear_ldap_ca_certificate', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
                      'ldap_email_attribute', 'ldap_display_name_attribute', 'ldap_group_base_dn',
                      'ldap_group_filter', 'ldap_timeout_ms', 'ldap_tls_reject_unauthorized',
                      'ldap_bind_mode', 'ldap_direct_bind_dn', 'ldap_group_sync_enabled',
@@ -294,7 +327,7 @@ BEGIN
   END IF;
   nxt := cur;
   FOR d IN SELECT key FROM jsonb_object_keys(p_body) key LOOP
-    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled', 'saml_require_signed_assertions', 'saml_group_sync_enabled', 'saml_jit_enabled', 'saml_jit_require_allowed_domain') THEN
+    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'clear_ldap_ca_certificate', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled', 'saml_require_signed_assertions', 'saml_group_sync_enabled', 'saml_jit_enabled', 'oidc_group_sync_enabled', 'saml_jit_require_allowed_domain') THEN
       IF jsonb_typeof(p_body -> d) <> 'boolean' THEN PERFORM public.wfe_err1('/' || d, 'invalid', 'Say yes or no.'); END IF;
       nxt := jsonb_set(nxt, ARRAY[d], p_body -> d);
     END IF;
@@ -311,8 +344,8 @@ BEGIN
   IF p_body ? 'oidc_client_id' THEN
     v_client := p_body ->> 'oidc_client_id';
     IF jsonb_typeof(p_body -> 'oidc_client_id') <> 'string'
-       OR (btrim(v_client) <> '' AND btrim(v_client) !~ '^[0-9a-fA-F-]{36}$') THEN
-      PERFORM public.wfe_err1('/oidc_client_id', 'invalid', 'The client id is the Entra application id (a GUID).');
+       OR (btrim(v_client) <> '' AND btrim(v_client) !~ '^[A-Za-z0-9][A-Za-z0-9._~-]{0,199}$') THEN
+      PERFORM public.wfe_err1('/oidc_client_id', 'invalid', 'The client id is the application id from the identity provider (an Entra GUID, or the generic OIDC client id).');
     END IF;
     nxt := jsonb_set(nxt, '{oidc_client_id}', to_jsonb(btrim(v_client)));
   END IF;
@@ -324,7 +357,7 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{oidc_scopes}', to_jsonb(btrim(v_scopes)));
   END IF;
-  FOR d IN SELECT k FROM (VALUES ('saml_entity_id'), ('saml_idp_sso_url'), ('saml_idp_metadata_url'), ('saml_acs_url')) AS t(k) LOOP
+  FOR d IN SELECT k FROM (VALUES ('saml_entity_id'), ('saml_idp_sso_url'), ('saml_idp_metadata_url'), ('saml_acs_url'), ('oidc_issuer_url')) AS t(k) LOOP
     IF p_body ? d THEN
       v_url := p_body ->> d;
       IF jsonb_typeof(p_body -> d) <> 'string' OR char_length(btrim(v_url)) > 500
@@ -385,6 +418,35 @@ BEGIN
     nxt := jsonb_set(nxt, '{saml_group_mapping}',
       COALESCE((SELECT jsonb_agg(jsonb_build_object('idp_group', btrim(m ->> 'idp_group'), 'local_group', btrim(m ->> 'local_group')))
                   FROM jsonb_array_elements(p_body -> 'saml_group_mapping') m), '[]'::jsonb));
+  END IF;
+  IF p_body ? 'oidc_group_mapping' THEN
+    IF jsonb_typeof(p_body -> 'oidc_group_mapping') <> 'array'
+       OR jsonb_array_length(p_body -> 'oidc_group_mapping') > 100
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_body -> 'oidc_group_mapping') m
+                   WHERE jsonb_typeof(m) <> 'object'
+                      OR coalesce(btrim(m ->> 'idp_group'), '') = '' OR char_length(btrim(m ->> 'idp_group')) > 200
+                      OR coalesce(btrim(m ->> 'local_group'), '') = '' OR char_length(btrim(m ->> 'local_group')) > 200) THEN
+      PERFORM public.wfe_err1('/oidc_group_mapping', 'invalid', 'The OIDC group mapping is a list of at most 100 rows, each with an Entra group and a local group name.');
+    END IF;
+    nxt := jsonb_set(nxt, '{oidc_group_mapping}',
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('idp_group', btrim(m ->> 'idp_group'), 'local_group', btrim(m ->> 'local_group')))
+                  FROM jsonb_array_elements(p_body -> 'oidc_group_mapping') m), '[]'::jsonb));
+  END IF;
+  IF p_body ? 'oidc_client_secret_expires_at' THEN
+    IF jsonb_typeof(p_body -> 'oidc_client_secret_expires_at') <> 'string'
+       OR (btrim(p_body ->> 'oidc_client_secret_expires_at') <> ''
+           AND btrim(p_body ->> 'oidc_client_secret_expires_at') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') THEN
+      PERFORM public.wfe_err1('/oidc_client_secret_expires_at', 'invalid', 'The client secret expiry is a date like 2027-01-31 (empty clears it).');
+    END IF;
+    nxt := jsonb_set(nxt, '{oidc_client_secret_expires_at}', to_jsonb(btrim(p_body ->> 'oidc_client_secret_expires_at')));
+  END IF;
+  IF p_body ? 'saml_idp_slo_url' THEN
+    v_url := btrim(p_body ->> 'saml_idp_slo_url');
+    IF jsonb_typeof(p_body -> 'saml_idp_slo_url') <> 'string' OR char_length(v_url) > 500
+       OR (v_url <> '' AND v_url !~ '^https://[^/\s]+') THEN
+      PERFORM public.wfe_err1('/saml_idp_slo_url', 'invalid', 'An https URL of at most 500 characters (empty clears it).');
+    END IF;
+    nxt := jsonb_set(nxt, '{saml_idp_slo_url}', to_jsonb(v_url));
   END IF;
   FOR d IN SELECT k FROM (VALUES ('saml_button_text_en'), ('saml_button_text_ar')) AS t(k) LOOP
     IF p_body ? d THEN
@@ -483,11 +545,20 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{ldap_bind_password_enc}', p_body -> 'ldap_bind_password_enc');
   END IF;
+  IF p_body ? 'ldap_ca_certificate_enc' THEN
+    v_cert := p_body ->> 'ldap_ca_certificate_enc';
+    IF v_cert IS NOT NULL AND (jsonb_typeof(p_body -> 'ldap_ca_certificate_enc') <> 'string'
+        OR char_length(v_cert) NOT BETWEEN 1 AND 16000) THEN
+      PERFORM public.wfe_err1('/ldap_ca_certificate_enc', 'invalid', 'The LDAP CA certificate envelope is a text of at most 16000 characters.');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_ca_certificate_enc}', p_body -> 'ldap_ca_certificate_enc');
+  END IF;
   -- Secrets: clear removes, a new envelope replaces, an absent key keeps what is stored.
   IF (nxt ->> 'clear_client_secret')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{oidc_client_secret_enc}', 'null'::jsonb); END IF;
   IF (nxt ->> 'clear_saml_cert')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{saml_idp_cert_enc}', 'null'::jsonb); END IF;
   IF (nxt ->> 'clear_ldap_bind_password')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{ldap_bind_password_enc}', 'null'::jsonb); END IF;
-  nxt := nxt - 'clear_client_secret' - 'clear_saml_cert' - 'clear_ldap_bind_password';
+  IF (nxt ->> 'clear_ldap_ca_certificate')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{ldap_ca_certificate_enc}', 'null'::jsonb); END IF;
+  nxt := nxt - 'clear_client_secret' - 'clear_saml_cert' - 'clear_ldap_bind_password' - 'clear_ldap_ca_certificate';
   -- Enablement guards on the merged settings.
   IF (nxt ->> 'enabled')::boolean AND NOT ((nxt ->> 'oidc_enabled')::boolean OR (nxt ->> 'saml_enabled')::boolean OR coalesce((nxt ->> 'ldap_enabled')::boolean, false)) THEN
     PERFORM public.wfe_err1('/enabled', 'invalid', 'Turn on OIDC, SAML or LDAP before the master switch.');
@@ -502,14 +573,28 @@ BEGIN
           OR (coalesce(nxt ->> 'ldap_bind_dn', '') <> '' AND nxt ->> 'ldap_bind_password_enc' IS NULL)) THEN
     PERFORM public.wfe_err1('/ldap_enabled', 'invalid', 'LDAP needs a server address first, then either a base DN and a user filter with {username} (search mode) or a direct-bind DN template with {username}; a bind DN also needs its bind password.');
   END IF;
-  IF (nxt ->> 'oidc_enabled')::boolean
-     AND ((nxt ->> 'tenant_id') = '' OR (nxt ->> 'oidc_client_id') = '' OR (nxt ->> 'oidc_client_secret_enc') IS NULL) THEN
-    PERFORM public.wfe_err1('/oidc_enabled', 'invalid', 'OIDC needs a tenant id, a client id and a client secret first.');
+  IF (nxt ->> 'oidc_enabled')::boolean AND coalesce(nxt ->> 'tenant_id', '') = ''
+     AND coalesce(nxt ->> 'oidc_issuer_url', '') = '' THEN
+    PERFORM public.wfe_err1('/tenant_id', 'invalid', 'OIDC cannot be turned on yet: enter the Entra tenant id, or a generic OIDC issuer URL.');
   END IF;
-  IF (nxt ->> 'saml_enabled')::boolean
-     AND (coalesce(nxt ->> 'saml_idp_sso_url', '') = '' OR coalesce(nxt ->> 'saml_idp_entity_id', '') = ''
-          OR nxt ->> 'saml_idp_cert_enc' IS NULL) THEN
-    PERFORM public.wfe_err1('/saml_enabled', 'invalid', 'SAML needs the IdP SSO URL, the IdP entity id and the IdP signing certificate first (paste the IdP metadata XML or fill them in).');
+  IF (nxt ->> 'oidc_enabled')::boolean AND coalesce(nxt ->> 'oidc_client_id', '') = '' THEN
+    PERFORM public.wfe_err1('/oidc_client_id', 'invalid', 'OIDC cannot be turned on yet: the client id is missing.');
+  END IF;
+  IF (nxt ->> 'oidc_enabled')::boolean AND nxt ->> 'oidc_client_secret_enc' IS NULL THEN
+    PERFORM public.wfe_err1('/client_secret', 'invalid', 'OIDC cannot be turned on yet: the client secret is missing.');
+  END IF;
+  IF (nxt ->> 'oidc_enabled')::boolean AND coalesce(nxt ->> 'oidc_client_secret_expires_at', '') <> ''
+     AND (nxt ->> 'oidc_client_secret_expires_at')::date < CURRENT_DATE THEN
+    PERFORM public.wfe_err1('/oidc_client_secret_expires_at', 'invalid', 'OIDC cannot be turned on: the client secret expiry date has passed. Enter a new client secret and its expiry date.');
+  END IF;
+  IF (nxt ->> 'saml_enabled')::boolean AND coalesce(nxt ->> 'saml_idp_sso_url', '') = '' THEN
+    PERFORM public.wfe_err1('/saml_idp_sso_url', 'invalid', 'SAML cannot be turned on yet: the IdP SSO URL is missing (paste the IdP metadata XML or fill it in).');
+  END IF;
+  IF (nxt ->> 'saml_enabled')::boolean AND coalesce(nxt ->> 'saml_idp_entity_id', '') = '' THEN
+    PERFORM public.wfe_err1('/saml_idp_entity_id', 'invalid', 'SAML cannot be turned on yet: the IdP entity id is missing (paste the IdP metadata XML or fill it in).');
+  END IF;
+  IF (nxt ->> 'saml_enabled')::boolean AND nxt ->> 'saml_idp_cert_enc' IS NULL THEN
+    PERFORM public.wfe_err1('/saml_idp_cert', 'invalid', 'SAML cannot be turned on yet: the IdP signing certificate is missing (paste the IdP metadata XML or fill it in).');
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('security.m365_sso', public.sso_settings_cfg(),
@@ -524,12 +609,12 @@ BEGIN
    WHERE key = 'security.m365_sso';
   res := public.sso_settings_state();
   PERFORM public.log_audit_write('sso_settings_update', 'setting', 'security.m365_sso',
-    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'saml_idp_metadata_xml')
+    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'ldap_ca_certificate_enc' - 'saml_idp_metadata_xml')
       || jsonb_build_object('client_secret_set', cur ->> 'oidc_client_secret_enc' IS NOT NULL,
-                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL),
-    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'saml_idp_metadata_xml')
+                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL, 'ldap_ca_certificate_set', cur ->> 'ldap_ca_certificate_enc' IS NOT NULL),
+    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'ldap_ca_certificate_enc' - 'saml_idp_metadata_xml')
       || jsonb_build_object('client_secret_set', nxt ->> 'oidc_client_secret_enc' IS NOT NULL,
-                            'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', nxt ->> 'ldap_bind_password_enc' IS NOT NULL),
+                            'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', nxt ->> 'ldap_bind_password_enc' IS NOT NULL, 'ldap_ca_certificate_set', nxt ->> 'ldap_ca_certificate_enc' IS NOT NULL),
     btrim(p_reason));
   -- Central notifications: the System Admins hear about an SSO configuration change (never blocks the save).
   BEGIN
@@ -540,6 +625,59 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN NULL;
   END;
   RETURN res;
+END $$;
+
+-- The whole-configuration delete (Settings > Security > SSO): the settings row with every sealed
+-- secret and all pending login states are removed, the safe off-by-default preset answers again
+-- (is_set false, version 0) and nothing of the deleted configuration can revive. Linked
+-- identities and the SCIM token (its own Integrations setting) are not configuration and stay.
+-- System Admin or a settings-edit delegate for all regions, a reason, a step-up (API) and
+-- If-Match; audited sso_settings_delete with the before state masked; deleting when nothing is
+-- saved is refused.
+CREATE OR REPLACE FUNCTION public.admin_delete_sso_settings(p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb := public.sso_settings_cfg(); res jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM 1 FROM public.settings WHERE key = 'security.m365_sso' FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The SSO settings are not saved, so there is nothing to delete.'));
+  END IF;
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('security.m365_sso') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  DELETE FROM public.sso_auth_states;
+  DELETE FROM public.settings WHERE key = 'security.m365_sso';
+  res := public.sso_settings_state();
+  PERFORM public.log_audit_write('sso_settings_delete', 'setting', 'security.m365_sso',
+    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'ldap_ca_certificate_enc' - 'saml_idp_metadata_xml')
+      || jsonb_build_object('client_secret_set', cur ->> 'oidc_client_secret_enc' IS NOT NULL,
+                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL, 'ldap_ca_certificate_set', cur ->> 'ldap_ca_certificate_enc' IS NOT NULL),
+    jsonb_build_object('is_set', false, 'enabled', false, 'oidc_enabled', false, 'saml_enabled', false, 'ldap_enabled', false),
+    btrim(p_reason));
+  BEGIN
+    PERFORM public.notify_admins('sso_settings_changed', 'setting', public.app_actor(),
+      'SSO settings deleted / حُذفت إعدادات تسجيل الدخول الموحّد',
+      'A System Admin deleted the whole single sign-on configuration. / حذف مسؤول النظام ضبط تسجيل الدخول الموحّد كاملا.',
+      '/admin/settings/security/sso');
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
+  RETURN res;
+END $$;
+
+-- The SCIM test probe for a settings admin: what the inbound list doors would return (provisioned
+-- user and group counts), without the enable gate, so the test passes on the saved token before
+-- activation. The inbound SCIM doors themselves stay shut while SCIM is off; this door needs a
+-- signed-in settings-edit admin and returns counts only, never a secret.
+CREATE OR REPLACE FUNCTION public.sso_scim_test_probe() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL OR NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'permission denied: only a System Admin tests SCIM' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'provisioned_users', (SELECT count(*)::int FROM public.scim_identities),
+    'provisioned_groups', (SELECT count(*)::int FROM public.groups WHERE is_active));
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -620,6 +758,11 @@ BEGIN
   SELECT * INTO ident FROM public.sso_identities WHERE provider = p_provider AND external_id = v_ext FOR UPDATE;
   IF FOUND THEN
     SELECT * INTO u FROM public.users WHERE id = ident.user_id FOR UPDATE;
+    -- ARCH46-23 (one SSO stack, containment of the competing carriers): no SSO door signs a
+    -- System Admin or break-glass account in, and such an account is never a link target.
+    IF u.is_break_glass OR public.app_user_is_system_admin(u.id) THEN
+      PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Single sign-on never signs a System Admin account in; use local sign-in.'));
+    END IF;
     -- The link is keyed by external_id; the display name follows the IdP, the email stays as provisioned.
     UPDATE public.users SET display_name = left(v_name, 200), updated_at = now() WHERE id = u.id;
     UPDATE public.sso_identities SET display_name = left(v_name, 200), updated_at = now()
@@ -627,6 +770,9 @@ BEGIN
   ELSE
     SELECT * INTO u FROM public.users WHERE lower(email) = v_mail FOR UPDATE;
     IF FOUND THEN
+      IF u.is_break_glass OR public.app_user_is_system_admin(u.id) THEN
+        PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Single sign-on never signs a System Admin account in; use local sign-in.'));
+      END IF;
       IF EXISTS (SELECT 1 FROM public.sso_identities WHERE user_id = u.id AND provider = p_provider) THEN
         PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked to another external account.'));
       END IF;
@@ -679,6 +825,7 @@ BEGIN
     RAISE EXCEPTION 'invalid session token' USING ERRCODE = 'invalid_parameter_value';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user AND u.deleted_at IS NULL AND NOT u.is_break_glass
+                 AND NOT public.app_user_is_system_admin(u.id)
                  AND u.status IN ('active', 'pending_assignment')) THEN
     RAISE EXCEPTION 'account may not sign in' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -831,14 +978,129 @@ BEGIN
   RETURN jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped));
 END $$;
 
+-- OIDC group mapping: the Entra groups claim mapped to local groups, the SAML rule over its own links.
+CREATE OR REPLACE FUNCTION public.sso_oidc_groups_sync(p_user uuid, p_groups text[]) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_name text; g public.groups%ROWTYPE; l public.sso_oidc_group_links%ROWTYPE;
+  v_synced text[] := ARRAY[]::text[]; v_skipped text[] := ARRAY[]::text[];
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  FOR v_name IN
+    SELECT DISTINCT btrim(x) FROM unnest(coalesce(p_groups, ARRAY[]::text[])) AS x
+     WHERE btrim(x) <> '' AND char_length(btrim(x)) <= 200
+     ORDER BY 1 LIMIT 100
+  LOOP
+    SELECT * INTO l FROM public.sso_oidc_group_links WHERE oidc_name = v_name FOR UPDATE;
+    IF FOUND THEN
+      SELECT * INTO g FROM public.groups WHERE id = l.group_id FOR UPDATE;
+    ELSE
+      SELECT * INTO g FROM public.groups WHERE name = v_name FOR UPDATE;
+      IF FOUND AND EXISTS (SELECT 1 FROM public.sso_scim_group_links WHERE group_id = g.id) THEN
+        v_skipped := v_skipped || v_name;
+        CONTINUE;
+      END IF;
+      IF NOT FOUND THEN
+        INSERT INTO public.groups (name, is_active) VALUES (v_name, true) RETURNING * INTO g;
+      END IF;
+      INSERT INTO public.sso_oidc_group_links (oidc_name, group_id) VALUES (v_name, g.id)
+      ON CONFLICT (oidc_name) DO NOTHING;
+      IF NOT EXISTS (SELECT 1 FROM public.sso_oidc_group_links WHERE oidc_name = v_name AND group_id = g.id) THEN
+        v_skipped := v_skipped || v_name;
+        CONTINUE;
+      END IF;
+    END IF;
+    INSERT INTO public.group_members (group_id, user_id) VALUES (g.id, p_user) ON CONFLICT DO NOTHING;
+    v_synced := v_synced || v_name;
+  END LOOP;
+  DELETE FROM public.group_members gm USING public.sso_oidc_group_links lk
+   WHERE gm.group_id = lk.group_id AND gm.user_id = p_user AND NOT (lk.oidc_name = ANY (v_synced));
+  PERFORM public.sso_audit('sso_oidc_group_sync', 'user', p_user::text, NULL,
+    jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped)), 'OIDC sign-in group mapping.');
+  RETURN jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped));
+END $$;
+
+
+-- Single logout: the OIDC callback stores the Entra session id (sid) on the identity link; the front-channel
+-- logout call (and the SAML SLO call, by NameID) revokes that person's live sessions and audits it. Rows are
+-- never deleted; revoked_at is stamped like a manual revoke (the 8109 pattern).
+CREATE OR REPLACE FUNCTION public.sso_identity_sid(p_provider text, p_external_id text, p_sid text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE public.sso_identities SET last_sid = left(coalesce(p_sid, ''), 512), updated_at = now()
+   WHERE provider = p_provider AND external_id = p_external_id;
+  RETURN jsonb_build_object('ok', FOUND);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.sso_logout_revoke(p_provider text, p_external_id text, p_sid text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_user uuid; v_count integer := 0;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_verify' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_verify job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT user_id INTO v_user FROM public.sso_identities
+   WHERE provider = p_provider
+     AND ((coalesce(p_external_id, '') <> '' AND external_id = p_external_id)
+          OR (coalesce(p_sid, '') <> '' AND last_sid = p_sid))
+   LIMIT 1;
+  IF v_user IS NULL THEN
+    RETURN jsonb_build_object('ok', false, 'revoked', 0);
+  END IF;
+  UPDATE public.user_sessions SET revoked_at = now(), revoke_reason = 'single logout'
+   WHERE user_id = v_user AND revoked_at IS NULL;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  PERFORM public.sso_audit('sso_single_logout', 'user', v_user::text, NULL,
+    jsonb_build_object('provider', p_provider, 'revoked', v_count), 'Single logout from the identity provider.');
+  RETURN jsonb_build_object('ok', true, 'revoked', v_count);
+END $$;
+GRANT UPDATE (revoked_at, revoke_reason) ON public.user_sessions TO pmis_definer;
+
+
+-- Test-connection audit: every admin test result is recorded (provider, ok, detail; never a secret).
+CREATE OR REPLACE FUNCTION public.sso_test_audit(p_provider text, p_ok boolean, p_detail text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL OR NOT public.app_actor_is_admin('settings', 'edit') THEN
+    RAISE EXCEPTION 'permission denied: only a System Admin records an SSO test' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.sso_audit('sso_test_connection', 'setting', 'security.m365_sso', NULL,
+    jsonb_build_object('provider', left(coalesce(p_provider,''), 20), 'ok', coalesce(p_ok,false),
+                       'detail', left(coalesce(p_detail,''), 500), 'checked_at', now()),
+    'SSO test connection from Settings.');
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- SCIM groups (the group side 4296 left out): provisioned on top of the local groups, linked by external_id.
 -- Membership is Entra-owned for a provisioned group: a member list replaces the membership.
 -- ---------------------------------------------------------------------------------------------------------------------
+-- Member ids out of a SCIM members array: Entra sends [{value: "<user resource id>"}], a bare
+-- string is accepted too; anything else is dropped, never guessed.
+CREATE OR REPLACE FUNCTION public.scim_member_ids(p_members jsonb) RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT COALESCE(ARRAY(
+    SELECT CASE WHEN jsonb_typeof(e) = 'object' THEN e ->> 'value' ELSE e #>> '{}' END
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_members) = 'array' THEN p_members ELSE '[]'::jsonb END) e
+     WHERE CASE WHEN jsonb_typeof(e) = 'object' THEN e ->> 'value' ELSE e #>> '{}' END IS NOT NULL
+  ), ARRAY[]::text[])
+$$;
+
 CREATE OR REPLACE FUNCTION public.scim_group_json(p_group_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', g.id, 'external_id', l.external_id, 'display_name', g.name, 'active', g.is_active,
-    'members', COALESCE((SELECT jsonb_agg(gm.user_id) FROM public.group_members gm WHERE gm.group_id = g.id), '[]'::jsonb))
+    'members', COALESCE((SELECT jsonb_agg(COALESCE(i.id::text, gm.user_id::text))
+                           FROM public.group_members gm
+                           LEFT JOIN public.scim_identities i ON i.user_id = gm.user_id
+                          WHERE gm.group_id = g.id), '[]'::jsonb))
   FROM public.groups g LEFT JOIN public.sso_scim_group_links l ON l.group_id = g.id WHERE g.id = p_group_id
 $$;
 
@@ -846,10 +1108,16 @@ CREATE OR REPLACE FUNCTION public.scim_group_set_members(p_group_id uuid, p_exte
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m text; uid uuid;
 BEGIN
+  -- A member id is the user resource id Entra was given (the SCIM identity id); the
+  -- external id and the local user id resolve too, so no caller form is silently dropped.
   DELETE FROM public.group_members WHERE group_id = p_group_id
-    AND user_id NOT IN (SELECT i.user_id FROM public.scim_identities i WHERE i.external_id = ANY (p_external_ids));
+    AND user_id NOT IN (SELECT i.user_id FROM public.scim_identities i
+                         WHERE i.external_id = ANY (p_external_ids)
+                            OR i.id::text = ANY (p_external_ids)
+                            OR i.user_id::text = ANY (p_external_ids));
   FOREACH m IN ARRAY p_external_ids LOOP
-    SELECT user_id INTO uid FROM public.scim_identities WHERE external_id = btrim(m);
+    SELECT user_id INTO uid FROM public.scim_identities
+     WHERE external_id = btrim(m) OR id::text = btrim(m) OR user_id::text = btrim(m);
     IF uid IS NOT NULL THEN
       INSERT INTO public.group_members (group_id, user_id) VALUES (p_group_id, uid) ON CONFLICT DO NOTHING;
     END IF;
@@ -863,7 +1131,7 @@ DECLARE
   v_ext text := btrim(COALESCE(p_json ->> 'external_id', ''));
   v_name text := btrim(COALESCE(p_json ->> 'displayName', ''));
   v_active boolean := COALESCE((p_json ->> 'active')::boolean, true);
-  v_members text[] := COALESCE(ARRAY(SELECT jsonb_array_elements_text(p_json -> 'members')), ARRAY[]::text[]);
+  v_members text[] := public.scim_member_ids(p_json -> 'members');
   v_has_members boolean := jsonb_typeof(p_json -> 'members') = 'array';
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
@@ -928,7 +1196,8 @@ BEGIN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.ext_require_enabled('scim');
-  SELECT * INTO l FROM public.sso_scim_group_links WHERE external_id = v_ext FOR UPDATE;
+  SELECT * INTO l FROM public.sso_scim_group_links
+   WHERE external_id = v_ext OR (v_ext ~ '^[0-9a-fA-F-]{36}$' AND group_id = v_ext::uuid) FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT * INTO g FROM public.groups WHERE id = l.group_id FOR UPDATE;
   FOR op IN SELECT value FROM jsonb_array_elements(COALESCE(p_json -> 'Operations', '[]'::jsonb)) LOOP
@@ -942,7 +1211,7 @@ BEGIN
       ELSIF lower(op ->> 'path') = 'active' THEN
         UPDATE public.groups SET is_active = COALESCE((op ->> 'value')::boolean, true) WHERE id = g.id;
       ELSIF lower(op ->> 'path') = 'members' AND jsonb_typeof(op -> 'value') = 'array' THEN
-        v_members := COALESCE(ARRAY(SELECT jsonb_array_elements_text(op -> 'value')), ARRAY[]::text[]);
+        v_members := public.scim_member_ids(op -> 'value');
         IF lower(op ->> 'op') = 'add' THEN
           -- Add keeps the members the group already has (resolved back to their external ids first).
           PERFORM public.scim_group_set_members(g.id, v_members || ARRAY(
@@ -957,14 +1226,16 @@ BEGIN
           UPDATE public.sso_scim_group_links SET display_name = left(btrim(op -> 'value' ->> 'displayName'), 200), updated_at = now() WHERE external_id = v_ext;
         END IF;
         IF jsonb_typeof(op -> 'value' -> 'members') = 'array' THEN
-          v_members := COALESCE(ARRAY(SELECT jsonb_array_elements_text(op -> 'value' -> 'members')), ARRAY[]::text[]);
+          v_members := public.scim_member_ids(op -> 'value' -> 'members');
           PERFORM public.scim_group_set_members(g.id, v_members);
         END IF;
       END IF;
     ELSIF lower(op ->> 'op') = 'remove' AND lower(op ->> 'path') = 'members' THEN
       DELETE FROM public.group_members WHERE group_id = g.id
         AND user_id IN (SELECT i.user_id FROM public.scim_identities i
-                        WHERE i.external_id = ANY (COALESCE(ARRAY(SELECT jsonb_array_elements_text(op -> 'value')), ARRAY[]::text[])));
+                        WHERE i.external_id = ANY (public.scim_member_ids(op -> 'value'))
+                           OR i.id::text = ANY (public.scim_member_ids(op -> 'value'))
+                           OR i.user_id::text = ANY (public.scim_member_ids(op -> 'value')));
     END IF;
   END LOOP;
   PERFORM public.sso_audit('scim_group_patch', 'scim_group', g.id::text, NULL,
@@ -1003,7 +1274,10 @@ BEGIN
   PERFORM public.ext_require_enabled('scim');
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(jsonb_build_object('id', g.id, 'external_id', l.external_id, 'display_name', g.name,
-      'members', COALESCE((SELECT jsonb_agg(gm.user_id) FROM public.group_members gm WHERE gm.group_id = g.id),
+      'members', COALESCE((SELECT jsonb_agg(COALESCE(i.id::text, gm.user_id::text))
+                              FROM public.group_members gm
+                              LEFT JOIN public.scim_identities i ON i.user_id = gm.user_id
+                             WHERE gm.group_id = g.id),
                            '[]'::jsonb)) ORDER BY g.name)
     FROM public.groups g LEFT JOIN public.sso_scim_group_links l ON l.group_id = g.id WHERE g.is_active), '[]'::jsonb));
 END $$;
@@ -1016,25 +1290,37 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'sso_settings_cfg()', 'sso_audit(text,text,text,jsonb,jsonb,text)', 'sso_settings_state()', 'sso_settings_for()',
-    'admin_set_sso_settings(jsonb,text,integer)', 'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)',
+    'admin_set_sso_settings(jsonb,text,integer)', 'admin_delete_sso_settings(text,integer)', 'sso_scim_test_probe()',
+    'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)',
     'auth_sso_result(uuid,text,text)', 'sso_signin_audit(uuid,text,text,text,text)',
-    'sso_ldap_groups_sync(uuid,text[])', 'sso_saml_groups_sync(uuid,text[])',
+    'sso_ldap_groups_sync(uuid,text[])', 'sso_saml_groups_sync(uuid,text[])', 'sso_oidc_groups_sync(uuid,text[])',
+    'sso_identity_sid(text,text,text)', 'sso_logout_revoke(text,text,text)', 'sso_test_audit(text,boolean,text)',
     'sso_saml_assertion_consume(text,timestamptz)',
-    'scim_group_json(uuid)', 'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
-    'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
+    'scim_member_ids(jsonb)', 'scim_group_json(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   -- SSO links write users, so those doors belong to the identity owner (the only writer the users guard allows),
   -- like the 4296 SCIM user doors.
-  FOREACH f IN ARRAY ARRAY['sso_identity_lookup(text,text)', 'sso_identity_provision(text,text,text,text,boolean)'] LOOP
+  FOREACH f IN ARRAY ARRAY['sso_identity_lookup(text,text)', 'sso_identity_provision(text,text,text,text,boolean)',
+      'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
+      'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
   END LOOP;
   GRANT SELECT, INSERT, UPDATE ON public.sso_identities TO pmis_identity_owner;
   GRANT SELECT, INSERT, UPDATE ON public.users TO pmis_identity_owner;
-  GRANT EXECUTE ON FUNCTION sso_audit(text,text,text,jsonb,jsonb,text), wf_err(text, jsonb) TO pmis_identity_owner;
+  -- The SCIM group doors write the identity tables groups/group_members, whose
+  -- backstop lets only the identity owner write them (0009/0143), exactly like
+  -- the 4296 SCIM user doors; the link table and nested doors follow.
+  GRANT SELECT, INSERT, UPDATE ON public.groups TO pmis_identity_owner;
+  GRANT SELECT, INSERT, DELETE ON public.group_members TO pmis_identity_owner;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.sso_scim_group_links TO pmis_identity_owner;
+  GRANT SELECT ON public.scim_identities TO pmis_identity_owner;
+  GRANT EXECUTE ON FUNCTION sso_audit(text,text,text,jsonb,jsonb,text), wf_err(text, jsonb),
+    scim_member_ids(jsonb), scim_group_json(uuid), ext_require_enabled(text) TO pmis_identity_owner;
   -- The SSO session creator runs as the identity owner, like auth_session_create (0014): the app role never inserts
   -- a session row directly.
   ALTER FUNCTION auth_session_create_sso(uuid,text,text,inet,text) OWNER TO pmis_identity_owner;
@@ -1042,10 +1328,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY[
       'sso_settings_state()', 'sso_settings_for()', 'admin_set_sso_settings(jsonb,text,integer)',
+      'admin_delete_sso_settings(text,integer)', 'sso_scim_test_probe()',
       'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)', 'sso_identity_lookup(text,text)',
       'sso_identity_provision(text,text,text,text,boolean)', 'auth_sso_result(uuid,text,text)',
       'sso_signin_audit(uuid,text,text,text,text)', 'sso_ldap_groups_sync(uuid,text[])',
-      'sso_saml_groups_sync(uuid,text[])', 'sso_saml_assertion_consume(text,timestamptz)',
+      'sso_saml_groups_sync(uuid,text[])', 'sso_oidc_groups_sync(uuid,text[])', 'sso_identity_sid(text,text,text)',
+      'sso_logout_revoke(text,text,text)', 'sso_test_audit(text,boolean,text)', 'sso_saml_assertion_consume(text,timestamptz)',
       'auth_session_create_sso(uuid,text,text,inet,text)',
       'scim_group_upsert(jsonb)', 'scim_group_get(text)', 'scim_group_patch(jsonb)', 'scim_group_deactivate(text)',
       'scim_groups_json()'] LOOP
@@ -1066,5 +1354,317 @@ VALUES ('sso_carriers_applied', 'workflow', NULL,
           'scim_groups', jsonb_build_object('list', '/scim/v2/Groups', 'create', '/scim/v2/Groups', 'patch', '/scim/v2/Groups/:id'),
           'ldap', jsonb_build_object('login', '/auth/sso/ldap/login', 'bind_modes', jsonb_build_array('search', 'direct'),
             'group_sync', 'sso_ldap_groups_sync'),
-          'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'audit', jsonb_build_array('sso_settings_update')),
+          'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'delete', 'admin_delete_sso_settings',
+          'audit', jsonb_build_array('sso_settings_update', 'sso_settings_delete', 'sso_test_connection')),
         'Migration 9632: OIDC carrier (Entra ID, PKCE) + SAML 2.0 sign-in (SP-initiated, signed assertions, group mapping, JIT) + LDAP sign-in (search or direct bind, group mapping) + SCIM group provisioning + SSO settings doors. All carriers off by default.');
+
+
+-- Generic OIDC + LDAP CA + SP-initiated SAML single logout (9632 completion): a generic OIDC
+-- issuer URL (empty keeps the Entra tenant issuer), the LDAP CA certificate entered in Settings
+-- and stored sealed like the bind password, and the identity lookup the SP-initiated SAML
+-- logout needs (the signed-in person's SAML NameID; no secret).
+CREATE OR REPLACE FUNCTION public.sso_saml_identity_for_actor() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_external text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT external_id INTO v_external FROM public.sso_identities
+   WHERE user_id = public.app_actor() AND provider = 'saml';
+  RETURN jsonb_build_object('name_id', coalesce(v_external, ''));
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.sso_saml_identity_for_actor() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.sso_saml_identity_for_actor() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_saml_identity_for_actor() TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_saml_identity_for_actor() TO pmis_app';
+END $$;
+
+-- RP-initiated OIDC single logout (9632 completion): the signed-in person's stored OIDC
+-- identity (external id + last provider session id; no secret), the lookup the end-session
+-- redirect needs. Local sessions are revoked through sso_logout_revoke before the redirect.
+CREATE OR REPLACE FUNCTION public.sso_oidc_identity_for_actor() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_external text; v_sid text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT external_id, coalesce(last_sid, '') INTO v_external, v_sid FROM public.sso_identities
+   WHERE user_id = public.app_actor() AND provider = 'oidc';
+  RETURN jsonb_build_object('external_id', coalesce(v_external, ''), 'sid', coalesce(v_sid, ''));
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.sso_oidc_identity_for_actor() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.sso_oidc_identity_for_actor() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_oidc_identity_for_actor() TO pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.sso_oidc_identity_for_actor() TO pmis_app';
+END $$;
+
+-- 9632 (activation card 16, sessions/trusted devices): the caller's own known (trusted) devices become
+-- visible and revocable from the profile screen, and two session limits join ops.limits so a System Admin
+-- sets them from Settings with no server environment and no code after entry:
+--   session.max_concurrent (0 = unlimited, the previous behaviour) enforced at session creation, and
+--   session.trusted_device_days (0 = a known device never expires, the previous behaviour) enforced in
+--   auth_device_check. Revoking a known device deletes its row, so the next sign-in from that browser
+--   is challenged again exactly like a new device. Own rows only: every door checks app_actor().
+SELECT set_config('app.region_ids', '*', true);
+
+DO $$
+DECLARE d text; anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
+  entry text := E'jsonb_build_object(''key'', ''session.max_concurrent'', ''group'', ''security'', ''unit'', ''sessions'', ''default'', 0, ''min'', 0, ''max'', 50),\n    jsonb_build_object(''key'', ''session.trusted_device_days'', ''group'', ''security'', ''unit'', ''days'', ''default'', 0, ''min'', 0, ''max'', 365),\n    ';
+BEGIN
+  d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
+  IF position('session.max_concurrent' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'ops_limits_catalogue(): session.idle_hours anchor not found'; END IF;
+  EXECUTE replace(d, anchor, entry || anchor);
+END $$;
+
+-- Trusted-device expiry inside the existing sign-in door, patched in place on its stored text.
+DO $$
+DECLARE d text;
+  anchor text := 'UPDATE public.auth_known_device SET last_seen = now() WHERE user_id = p_user AND device_hash = p_device;';
+  patched text := 'UPDATE public.auth_known_device SET last_seen = now() WHERE user_id = p_user AND device_hash = p_device'
+    || ' AND (public.ops_limit(''session.trusted_device_days'') = 0'
+    || ' OR last_seen > now() - make_interval(days => public.ops_limit(''session.trusted_device_days'')));';
+BEGIN
+  d := pg_get_functiondef('public.auth_device_check(uuid,text,boolean)'::regprocedure);
+  IF position('session.trusted_device_days' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'auth_device_check(): known-device update anchor not found'; END IF;
+  EXECUTE replace(d, anchor, patched);
+END $$;
+
+CREATE OR REPLACE FUNCTION my_trusted_devices() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); days int := public.ops_limit('session.trusted_device_days');
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'device_id', k.device_hash, 'first_seen_at', k.first_seen, 'last_seen_at', k.last_seen,
+      'ip', host(k.ip), 'expires_at', CASE WHEN days > 0 THEN k.last_seen + make_interval(days => days) END,
+      'expired', days > 0 AND k.last_seen <= now() - make_interval(days => days))
+      ORDER BY k.last_seen DESC)
+    FROM public.auth_known_device k WHERE k.user_id = a), '[]'::jsonb);
+END $$;
+
+CREATE OR REPLACE FUNCTION my_trusted_device_revoke(p_device text) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); n int;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_device IS NULL OR p_device !~ '^[0-9a-f]{64}$' THEN RETURN 0; END IF;
+  DELETE FROM public.auth_known_device WHERE user_id = a AND device_hash = p_device;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    PERFORM public.log_audit_write('trusted_device_revoked', 'user', a::text, NULL,
+      jsonb_build_object('device', left(p_device, 12)), 'self');
+  END IF;
+  RETURN n;
+END $$;
+
+CREATE OR REPLACE FUNCTION my_trusted_devices_revoke_all() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); n int;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  DELETE FROM public.auth_known_device WHERE user_id = a;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    PERFORM public.log_audit_write('trusted_device_revoked', 'user', a::text, NULL,
+      jsonb_build_object('count', n), 'self');
+  END IF;
+  RETURN n;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['my_trusted_devices()', 'my_trusted_device_revoke(text)', 'my_trusted_devices_revoke_all()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION my_trusted_devices(), my_trusted_device_revoke(text),
+      my_trusted_devices_revoke_all() TO pmis_app;
+  END IF;
+END $$;
+
+-- 9632 (activation card 17, invitations/domains/password policy/lockout): a System Admin sets all of
+-- it from the screen, with no server environment and no code after entry. Every default is the number
+-- the code used before, so nothing changes until a value is saved:
+--   password.min_length 12 / password.max_length 128 / password.require_upper|lower|digit|symbol 0
+--     (Settings > Security > Limits, enforced by passwordPolicyErrors on every password door),
+--   login.lock_attempts 5 (0 = account lockout off) / login.lock_minutes 15 (auth_local_result),
+--   invitations.enabled 1 (0 = no new or resent invitations), and the allowed invitation domains
+--     (setting invitations.allowed_domains; empty = every domain, the previous behaviour) edited in
+--     Users > Invitations through inv_domains_state / admin_set_inv_domains (reason, step-up at the
+--     API, If-Match, audited invitation_domains_update) and enforced inside inv_create/inv_resend.
+SELECT set_config('app.region_ids', '*', true);
+
+DO $$
+DECLARE d text; anchor text := 'jsonb_build_object(''key'', ''session.idle_hours''';
+  entry text := E'jsonb_build_object(''key'', ''password.min_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 12, ''min'', 8, ''max'', 64),\n    jsonb_build_object(''key'', ''password.max_length'', ''group'', ''security'', ''unit'', ''characters'', ''default'', 128, ''min'', 32, ''max'', 128),\n    jsonb_build_object(''key'', ''password.require_upper'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_digit'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''password.require_symbol'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1),\n    jsonb_build_object(''key'', ''login.lock_attempts'', ''group'', ''security'', ''unit'', ''attempts'', ''default'', 5, ''min'', 0, ''max'', 20),\n    jsonb_build_object(''key'', ''login.lock_minutes'', ''group'', ''security'', ''unit'', ''minutes'', ''default'', 15, ''min'', 1, ''max'', 1440),\n    jsonb_build_object(''key'', ''invitations.enabled'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 1, ''min'', 0, ''max'', 1),\n    ';
+BEGIN
+  d := pg_get_functiondef('public.ops_limits_catalogue()'::regprocedure);
+  -- Heal a catalogue written by the earlier broken entry text (the require_lower object was split
+  -- into two odd-argument jsonb_build_object calls, which made ops_limit() fail at runtime and
+  -- broke every local sign-in through auth_session_create): rewrite it as the one object it is.
+  IF position('''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'') || jsonb_build_object( 0, ''max'', 1)' IN d) > 0 THEN
+    EXECUTE replace(d,
+      '''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'') || jsonb_build_object( 0, ''max'', 1)',
+      '''password.require_lower'', ''group'', ''security'', ''unit'', ''switch'', ''default'', 0, ''min'', 0, ''max'', 1)');
+    RETURN;
+  END IF;
+  IF position('password.min_length' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'ops_limits_catalogue(): session.idle_hours anchor not found'; END IF;
+  EXECUTE replace(d, anchor, entry || anchor);
+END $$;
+
+-- The longest password length cannot be shorter than the shortest (same rule shape as 0402/0563).
+DO $$
+DECLARE d text;
+  anchor text := 'INSERT INTO public.settings (key, value, description, updated_at)';
+  rule text := E'IF coalesce((clean ->> ''password.max_length'')::int, 128) < coalesce((clean ->> ''password.min_length'')::int, 12) THEN\n    PERFORM public.wfe_err1(''/values/password.max_length'', ''invalid'', ''The longest password length cannot be shorter than the shortest.'');\n  END IF;\n  ';
+BEGIN
+  d := pg_get_functiondef('public.admin_set_ops_limits(jsonb,text,integer)'::regprocedure);
+  IF position('password.max_length' IN d) > 0 THEN RETURN; END IF;
+  IF position(anchor IN d) = 0 THEN RAISE EXCEPTION 'admin_set_ops_limits(): settings insert anchor not found'; END IF;
+  EXECUTE replace(d, anchor, rule || anchor);
+END $$;
+
+-- Account lockout thresholds from the same setting, patched in place on the stored text.
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.auth_local_result(uuid,boolean)'::regprocedure);
+  IF position('login.lock_attempts' IN d) > 0 THEN RETURN; END IF;
+  IF position('IF n >= 5 THEN' IN d) = 0 THEN RAISE EXCEPTION 'auth_local_result(): lock threshold anchor not found'; END IF;
+  IF position('interval ''15 minutes''' IN d) = 0 THEN RAISE EXCEPTION 'auth_local_result(): lock duration anchor not found'; END IF;
+  d := replace(d, 'IF n >= 5 THEN',
+    'IF public.ops_limit(''login.lock_attempts'') > 0 AND n >= public.ops_limit(''login.lock_attempts'') THEN');
+  d := replace(d, 'locked_until = now() + interval ''15 minutes''',
+    'locked_until = now() + make_interval(mins => public.ops_limit(''login.lock_minutes''))');
+  EXECUTE d;
+END $$;
+
+-- Allowed invitation domains: one guarded setting, empty list = every domain (previous behaviour).
+GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
+INSERT INTO settings (key, value, description, updated_at)
+VALUES ('invitations.allowed_domains', '{"domains": []}'::jsonb,
+        '9632 card 17: allowed invitation email domains {domains}; empty = every domain. Changed only through admin_set_inv_domains.', now())
+ON CONFLICT (key) DO NOTHING;
+DROP TRIGGER IF EXISTS b_settings_inv_domains ON settings;
+DROP TRIGGER IF EXISTS b_settings_inv_domains_update ON settings;
+DROP TRIGGER IF EXISTS b_settings_inv_domains_delete ON settings;
+CREATE TRIGGER b_settings_inv_domains BEFORE INSERT ON settings FOR EACH ROW
+  WHEN (NEW.key = 'invitations.allowed_domains') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_inv_domains_update BEFORE UPDATE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'invitations.allowed_domains' OR NEW.key = 'invitations.allowed_domains') EXECUTE FUNCTION settings_guarded_keys();
+CREATE TRIGGER b_settings_inv_domains_delete BEFORE DELETE ON settings FOR EACH ROW
+  WHEN (OLD.key = 'invitations.allowed_domains') EXECUTE FUNCTION settings_guarded_keys();
+
+CREATE OR REPLACE FUNCTION inv_domains_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE; doms jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'invitations.allowed_domains';
+  doms := CASE WHEN jsonb_typeof(s.value -> 'domains') = 'array' THEN s.value -> 'domains' ELSE '[]'::jsonb END;
+  RETURN jsonb_build_object(
+    'domains', doms,
+    'version', public.settings_etag('invitations.allowed_domains'),
+    'can_edit', coalesce(public.app_actor_is_system_admin(), false),
+    'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
+    'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION admin_set_inv_domains(p_domains jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; res jsonb; clean jsonb; d text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT coalesce(public.app_actor_is_system_admin(), false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin changes the allowed invitation domains.'));
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_domains IS NULL OR jsonb_typeof(p_domains) <> 'array' OR jsonb_array_length(p_domains) > 50 THEN
+    PERFORM public.wfe_err1('/domains', 'invalid', 'Send up to 50 domains as a list.');
+  END IF;
+  FOR d IN SELECT jsonb_array_elements_text(p_domains) LOOP
+    IF d !~ '^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$' THEN
+      PERFORM public.wfe_err1('/domains', 'invalid', 'Use a domain such as example.com.');
+    END IF;
+  END LOOP;
+  SELECT coalesce(jsonb_agg(x ORDER BY x), '[]'::jsonb) INTO clean
+    FROM (SELECT DISTINCT lower(btrim(jsonb_array_elements_text(p_domains))) AS x) t;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('invitations.allowed_domains', '{"domains": []}'::jsonb,
+          '9632 card 17: allowed invitation email domains {domains}; empty = every domain. Changed only through admin_set_inv_domains.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'invitations.allowed_domains' FOR UPDATE;
+  cur := public.inv_domains_state();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF (cur -> 'domains') = clean THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the allowed invitation domains.'));
+  END IF;
+  UPDATE public.settings SET value = jsonb_build_object('domains', clean), updated_by = public.app_actor(), updated_at = clock_timestamp()
+   WHERE key = 'invitations.allowed_domains';
+  res := public.inv_domains_state();
+  PERFORM public.log_audit_write('invitation_domains_update', 'setting', 'invitations.allowed_domains',
+    jsonb_build_object('domains', cur -> 'domains'), jsonb_build_object('domains', clean), btrim(p_reason));
+  RETURN res;
+END $$;
+
+-- The enforcement door (internal): invitations off, or a domain outside the list, refuses the invite.
+CREATE OR REPLACE FUNCTION inv_assert_invitable(p_email text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE host text := split_part(lower(btrim(coalesce(p_email, ''))), '@', 2); doms jsonb;
+BEGIN
+  IF public.ops_limit('invitations.enabled') <> 1 THEN
+    RAISE EXCEPTION 'invitations are switched off' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT CASE WHEN jsonb_typeof(value -> 'domains') = 'array' THEN value -> 'domains' ELSE '[]'::jsonb END
+    INTO doms FROM public.settings WHERE key = 'invitations.allowed_domains';
+  IF doms IS NULL OR jsonb_array_length(doms) = 0 THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(doms) AS d WHERE host = d OR host LIKE '%.' || d) THEN
+    RAISE EXCEPTION 'email domain is not allowed for invitations' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.inv_create(text,text,text,text,jsonb,uuid,uuid,uuid[],boolean,text,text)'::regprocedure);
+  IF position('inv_assert_invitable' IN d) = 0 THEN
+    IF position('PERFORM public.inv_expire_due();' IN d) = 0 THEN RAISE EXCEPTION 'inv_create(): expire anchor not found'; END IF;
+    EXECUTE replace(d, 'PERFORM public.inv_expire_due();',
+      'PERFORM public.inv_assert_invitable(em);' || chr(10) || '  PERFORM public.inv_expire_due();');
+  END IF;
+  d := pg_get_functiondef('public.inv_resend(uuid,text,text)'::regprocedure);
+  IF position('inv_assert_invitable' IN d) = 0 THEN
+    IF position('IF NOT FOUND THEN RAISE EXCEPTION ''invitation not found''; END IF;' IN d) = 0 THEN
+      RAISE EXCEPTION 'inv_resend(): not-found anchor not found';
+    END IF;
+    EXECUTE replace(d, 'IF NOT FOUND THEN RAISE EXCEPTION ''invitation not found''; END IF;',
+      'IF NOT FOUND THEN RAISE EXCEPTION ''invitation not found''; END IF;' || chr(10) || '  PERFORM public.inv_assert_invitable(i.email);');
+  END IF;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['inv_domains_state()', 'admin_set_inv_domains(jsonb,text,integer)', 'inv_assert_invitable(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  -- inv_create/inv_resend (identity-owner doors) call inv_assert_invitable
+  -- nested: the identity owner needs EXECUTE or every invitation is refused.
+  GRANT EXECUTE ON FUNCTION inv_assert_invitable(text) TO pmis_identity_owner;
+  GRANT EXECUTE ON FUNCTION ops_limit(text) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION inv_domains_state(), admin_set_inv_domains(jsonb, text, integer) TO pmis_app;
+  END IF;
+END $$;

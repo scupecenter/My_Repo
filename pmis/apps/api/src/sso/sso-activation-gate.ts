@@ -52,10 +52,12 @@ export function ssoConfigProblems(cfg: SsoGateConfig, now: Date = new Date()): s
   return problems;
 }
 
+/** Fingerprint of the exact configuration; the sealed-envelope digest already
+ * covers certificate/secret rotation, expiry itself is a config problem. */
 export function ssoFingerprint(cfg: SsoGateConfig): string {
   return createHash('sha256').update(JSON.stringify({
     p: cfg.protocol, e: cfg.endpoint.toLowerCase(), c: cfg.clientId,
-    s: cfg.secretSealed, d: cfg.secretDigest ?? '', cert: cfg.certificateExpiresAt ?? '',
+    s: cfg.secretSealed, d: cfg.secretDigest ?? '',
   })).digest('hex');
 }
 
