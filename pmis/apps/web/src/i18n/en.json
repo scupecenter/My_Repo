@@ -2,6 +2,7 @@
   "inboundmsg.title": "Inbound WhatsApp, Telegram, SMS and SMPP",
   "inboundmsg.note": "Off by default. Replies, commands and delivery statuses are signature-verified and linked to the local ticket, permit or register.",
   "inboundmsg.test": "Test connection",
+  "inboundmsg.wipe": "Delete configuration",
   "indexTexts": {
     "title": "SPI and CPI wording",
     "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",

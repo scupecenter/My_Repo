@@ -1,5 +1,5 @@
-import { Body, Controller, Headers, Post, Req } from "@nestjs/common";
-import type { Request } from "express";
+import { Body, Controller, Get, Headers, Post, Query, Req, Res } from "@nestjs/common";
+import type { Request, Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth, Public } from "../auth/decorators";
 import { InboundMessagingService } from "./inbound-messaging.service";
@@ -8,6 +8,18 @@ import { InboundMessagingService } from "./inbound-messaging.service";
 @Controller("notifications/inbound")
 export class InboundMessagingController {
   constructor(private readonly svc: InboundMessagingService) {}
+
+  /** Meta webhook registration handshake: hub.challenge echoed only with the Settings verify token. */
+  @Public()
+  @Get("whatsapp")
+  async whatsappVerify(
+    @Query("hub.mode") mode: string, @Query("hub.verify_token") token: string,
+    @Query("hub.challenge") challenge: string, @Res() res: Response,
+  ) {
+    const ok = await this.svc.whatsappVerify(mode ?? "", token ?? "");
+    if (!ok) { res.status(403).send("verify token refused"); return; }
+    res.status(200).send(String(challenge ?? ""));
+  }
 
   @Public()
   @Post("whatsapp")
@@ -22,7 +34,12 @@ export class InboundMessagingController {
   }
 
   @Post("sms")
-  sms(@Auth() auth: AuthContext, @Body() body: never) { return this.svc.sms(auth, body); }
+  sms(@Auth() auth: AuthContext, @Headers("x-sms-secret") secret: string, @Body() body: never) {
+    return this.svc.sms(auth, secret ?? "", body);
+  }
+
+  @Post("wipe")
+  wipe(@Auth() auth: AuthContext) { return this.svc.wipe(auth); }
 
   @Post("test")
   test(@Auth() auth: AuthContext) { return this.svc.testConnection(auth); }

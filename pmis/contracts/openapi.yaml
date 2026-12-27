@@ -27600,6 +27600,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /notifications/inbound/whatsapp:
+    get:
+      operationId: inboundWhatsappVerify
+      summary: Meta webhook registration handshake (hub.challenge with Settings verify token)
+      responses: { '200': { description: Challenge echoed }, '403': { description: Verify token refused } }
     post:
       operationId: inboundWhatsapp
       summary: WhatsApp inbound webhook (signature-verified replies, commands, statuses)
@@ -27634,6 +27638,11 @@ paths:
       operationId: inboundTest
       summary: Test inbound connector configuration (no secret shown)
       responses: { '200': { description: Configuration checks } }
+  /notifications/inbound/wipe:
+    post:
+      operationId: inboundWipe
+      summary: Full delete of inbound messaging config and secrets
+      responses: { '200': { description: Wiped, back to OFF } }
   /notifications:
     get:
       tags: [notifications]

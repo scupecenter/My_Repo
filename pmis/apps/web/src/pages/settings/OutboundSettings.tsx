@@ -12,6 +12,7 @@ import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { WhatsappChannelSettings } from "./WhatsappChannelSettings";
+import { InboundMessaging } from "./InboundMessaging";
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -73,6 +74,7 @@ export function OutboundSettings() {
         </ul>
       </section>
       <WhatsappChannelSettings />
+      <InboundMessaging />
       <fieldset className="space-y-2 rounded-md border border-line p-3">
         <legend className="px-1 text-sm font-semibold">{t("outbound.title")}</legend>
         <p className="text-xs text-mute">{t("outbound.note")}</p>

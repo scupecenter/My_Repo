@@ -14,6 +14,19 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
    'Inbound messaging (999764, package 45): WhatsApp/Telegram/SMS replies, commands, statuses + local SMPP. Sealed secrets in Settings, off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('notifications.inbound', 'registers', 'object',
+   '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null}'::jsonb,
+   'admin_save_setting', '/admin/settings/registers',
+   'Inbound messaging (999764): enable switch, SMPP host/port/system id; channel secrets write-only.',
+   'inbound messaging (999764)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id"]}'::jsonb,
+   '{"control":"json","section":"registers/notifications-inbound","label_en":"Inbound WhatsApp/Telegram/SMS/SMPP","label_ar":"الوارد WhatsApp وTelegram وSMS وSMPP","order":766}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/settings/alerts/outbound","en":"Outbound settings","ar":"إعدادات الصادر"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 CREATE OR REPLACE FUNCTION public.inbound_message_record(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
