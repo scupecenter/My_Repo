@@ -887,13 +887,34 @@ if (( CLAM_ON )); then say "Setting up the ClamAV virus scan"; bash "$SYSTEM_DIR
 # activation and delete live in Settings > Backup (sealed secret, pinned-https
 # upload). Only a backup already configured on this server stays on across an
 # update (an update never disables a working backup).
-DB_BACKUP_ENV=${DB_BACKUP_ENV:-/etc/pgbackrest/db-backup.env}
+DB_BACKUP_ENV=${DB_BACKUP_ENV:-$SYSTEM_PGBACKREST_DIR/db-backup.env}
 # backup_choice RECORDED_KEY EXPLICIT LABEL CONFIGURED: sets BACKUP_CHOICE_ON (1/0)
 backup_choice() {
   local key=$1 explicit=$2 label=$3 configured=${4:-0}
-  # Environment/command-line values never activate a backup (screen only);
-  # an already-configured backup stays on across an update.
-  if [[ $configured == 1 ]]; then
+  # An explicit owner choice (on/off) wins and is recorded in the system
+  # environment file; a recorded choice is kept across updates and beats
+  # an already-configured backup. With no choice, only an already-configured
+  # backup stays on; schedule and activation live in Settings > Backup.
+  local recorded=''
+  if [[ -n ${SYSTEM_ENV_FILE-} && -f $SYSTEM_ENV_FILE ]]; then
+    recorded=$(sed -n "s/^$key=//p" "$SYSTEM_ENV_FILE" | tail -1)
+  fi
+  local choice=$recorded
+  if [[ $explicit == on || $explicit == off ]]; then
+    choice=$explicit
+    if [[ -n ${SYSTEM_ENV_FILE-} ]]; then
+      local tmp; tmp=$(mktemp)
+      if [[ -f $SYSTEM_ENV_FILE ]]; then grep -v "^$key=" "$SYSTEM_ENV_FILE" > "$tmp" || true; fi
+      printf '%s=%s\n' "$key" "$explicit" >> "$tmp"
+      cat "$tmp" > "$SYSTEM_ENV_FILE"; rm -f "$tmp"
+    fi
+  fi
+  if [[ $choice == on ]]; then
+    BACKUP_CHOICE_ON=1
+  elif [[ $choice == off ]]; then
+    BACKUP_CHOICE_ON=0
+    warn "$label: OFF (explicit owner choice, recorded; schedule and enable it in Settings > Backup). Not recommended for production."
+  elif [[ $configured == 1 ]]; then
     BACKUP_CHOICE_ON=1
   else
     BACKUP_CHOICE_ON=0
@@ -901,7 +922,7 @@ backup_choice() {
   fi
 }
 FILES_BACKUP_CONFIGURED=0
-[[ -f ${CONF_DIR:-${SYSTEM_CONF_DIR:-/etc/sham}}/backup.env ]] && FILES_BACKUP_CONFIGURED=1
+[[ -f ${CONF_DIR:-$SYSTEM_CONF_DIR}/backup.env ]] && FILES_BACKUP_CONFIGURED=1
 DB_BACKUP_CONFIGURED=0
 [[ -f $DB_BACKUP_ENV ]] && DB_BACKUP_CONFIGURED=1
 backup_choice BACKUP_FILES "${SHAM_BACKUP_FILES-}" "Nightly backup of the stored files" "$FILES_BACKUP_CONFIGURED"
