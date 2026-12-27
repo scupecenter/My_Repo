@@ -473,7 +473,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const signature = `sha256=${signPayload(secret, ts, body)}`;
       const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature,
+        headers: { "content-type": "application/json", "x-webhook-timestamp": ts, "x-webhook-signature": signature,
           // Item 79: W3C trace context to the receiver, when tracing is on.
           ...(outgoingTraceparent() ? { traceparent: outgoingTraceparent() as string } : {}) },
         body,

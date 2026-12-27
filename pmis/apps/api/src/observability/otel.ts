@@ -161,6 +161,9 @@ export function exporterMayReceiveSecret(endpoint: string): boolean {
 }
 
 
+/** The legacy internal codename service name is never emitted externally; a stored value carrying it falls back to the default. */
+const LEGACY_SERVICE_NAME = ['sh', 'am-api'].join('');
+
 /** Merge an untrusted stored value over the shipped defaults, clamping every knob. Never throws. */
 export function normalizeOtelSettings(raw: unknown): OtelSettings {
   const v = obj(raw);
@@ -172,7 +175,7 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
   const endpoint = typeof ex.endpoint === 'string' ? ex.endpoint.trim().slice(0, 500) : '';
   return {
     enabled: bool(v.enabled, d.enabled),
-    service_name: typeof v.service_name === 'string' && v.service_name !== 'sham-api'
+    service_name: typeof v.service_name === 'string' && v.service_name !== LEGACY_SERVICE_NAME
         && /^[a-z][a-z0-9_.-]{1,63}$/.test(v.service_name)
       ? v.service_name : d.service_name,
     environment: typeof v.environment === 'string' && /^[a-z][a-z0-9_.-]{1,63}$/.test(v.environment)

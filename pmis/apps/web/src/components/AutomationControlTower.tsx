@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { ObservabilityMobilePanel } from '@/components/mobile/ObservabilityMobilePanel';
 
 /**
  * Automation Control Tower (99962): loops, jobs, connectors, escalation,
@@ -188,6 +189,7 @@ export function AutomationControlTower() {
       <div className="card space-y-2 p-4" data-testid="at-slo">
         <h3 className="font-semibold">{t('automationTower.slo')}</h3>
         <p className="text-sm text-mute">{t('automationTower.slo_note')}</p>
+        <ObservabilityMobilePanel />
         <p className="text-sm">
           {d.slo.enabled ? t('automationTower.on') : t('automationTower.off')}
           {' · '}{t('automationTower.slo_open')}: {d.slo.open_alerts}

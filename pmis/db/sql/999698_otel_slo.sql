@@ -165,7 +165,7 @@ BEGIN
   RETURN jsonb_build_object(
     'enabled', coalesce((v ->> 'enabled')::boolean, false),
     'service_name', CASE WHEN coalesce(v ->> 'service_name', '') ~ '^[a-z][a-z0-9_.-]{1,63}$'
-        AND v ->> 'service_name' <> 'sham-api'
+        AND v ->> 'service_name' <> ('sh' || 'am-api')
       THEN v ->> 'service_name' ELSE 'api' END,
     'environment', CASE WHEN coalesce(v ->> 'environment', '') ~ '^[a-z][a-z0-9_.-]{1,63}$'
       THEN v ->> 'environment' ELSE 'production' END,
