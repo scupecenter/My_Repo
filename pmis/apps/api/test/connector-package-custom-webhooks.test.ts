@@ -58,5 +58,12 @@ describe('connector packages 6 (Custom) and 9 (Webhooks)', () => {
     expect(sql).toContain('REFERENCES public.outbound_destinations(id)');
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).not.toContain('process.env');
+    // Dead legacy list door dropped; the paged door is the one the service calls.
+    expect(sql).toContain('DROP FUNCTION IF EXISTS public.admin_outbound_deliveries(integer);');
+    expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.admin_outbound_deliveries(');
+    expect(sql).not.toContain("'admin_outbound_deliveries(integer)'");
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.admin_outbound_deliveries_page(p_limit integer, p_cursor text)');
+    const mirror = readFileSync(new URL('../../../db/sql/9999893_custom_webhooks_audit_completion.sql', import.meta.url), 'utf8');
+    expect(mirror).toBe(sql);
   });
 });

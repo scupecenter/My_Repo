@@ -503,7 +503,7 @@ BEGIN
   END IF;
 END $$;
 
--- Admin requeue / legacy list / delivery log page: the one outbox.
+-- Admin requeue / delivery log page: the one outbox.
 CREATE OR REPLACE FUNCTION public.admin_outbound_requeue(p_id uuid, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -530,29 +530,10 @@ BEGIN
   RETURN jsonb_build_object('id', p_id, 'status', 'queued');
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_outbound_deliveries(p_limit integer)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
-  RETURN coalesce((SELECT jsonb_agg(r ORDER BY r.created_at DESC) FROM (
-    SELECT o.id, coalesce(d.label, o.subject ->> 'channel') AS destination,
-           coalesce(d.kind, o.subject ->> 'kind') AS kind,
-           o.subject ->> 'event' AS event,
-           o.subject ->> 'legacy_status' AS status, o.attempts,
-           (o.subject ->> 'last_status')::int AS last_status,
-           o.last_error, o.created_at, o.processed_at AS sent_at,
-           o.subject ->> 'channel' AS channel,
-           o.subject ->> 'provider_message_id' AS provider_message_id,
-           (o.subject ->> 'held_since')::timestamptz AS held_since
-      FROM public.automation_event_outbox o
-      LEFT JOIN public.outbound_destinations d
-        ON d.id = CASE WHEN o.subject ->> 'destination_id' ~ '^[0-9a-f-]{36}$'
-          THEN (o.subject ->> 'destination_id')::uuid END
-     WHERE o.subject ? 'outbound_delivery'
-     ORDER BY o.created_at DESC
-     LIMIT least(greatest(coalesce(p_limit, 50), 1), 200)) r), '[]'::jsonb);
-END $$;
+-- The legacy non-paged delivery list has no caller: the service reads
+-- admin_outbound_deliveries_page(integer,text) only, so drop the dead door
+-- (it may exist from an earlier migration on upgraded installs).
+DROP FUNCTION IF EXISTS public.admin_outbound_deliveries(integer);
 
 CREATE OR REPLACE FUNCTION public.admin_outbound_deliveries_page(p_limit integer, p_cursor text)
 RETURNS jsonb
@@ -945,7 +926,6 @@ REVOKE ALL ON FUNCTION public.admin_outbound_inbound_apply(uuid,text,jsonb,text,
   public.outbound_mark(uuid,boolean,integer,text),
   public.outbound_mark_channel(uuid,boolean,boolean,text,integer,text),
   public.admin_outbound_requeue(uuid,text),
-  public.admin_outbound_deliveries(integer),
   public.outbound_deadletter_auto(),
   public.outbound_defer_adaptive(uuid,integer,text),
   public.outbound_mark_suppressed(uuid),
@@ -967,7 +947,6 @@ BEGIN
       'outbound_mark(uuid,boolean,integer,text)',
       'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)',
       'admin_outbound_requeue(uuid,text)',
-      'admin_outbound_deliveries(integer)',
       'outbound_deadletter_auto()',
       'outbound_defer_adaptive(uuid,integer,text)',
       'outbound_mark_suppressed(uuid)',
