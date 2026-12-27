@@ -5,9 +5,9 @@
  * a credential. The door itself needs admin.settings view on the server;
  * this client only shapes what the server already authorised.
  */
-export const ERP_MOBILE_SUMMARY_PATH = '/integrations/erp/mobile-summary';
+const ERP_MOBILE_SUMMARY_PATH = '/integrations/erp/mobile-summary';
 
-export interface ErpMobileSummary {
+interface ErpMobileSummary {
   kind: 'erp';
   enabled: boolean;
   provider: string;
@@ -18,7 +18,7 @@ export interface ErpMobileSummary {
   outbox_pending: number;
 }
 
-export interface ErpMobileSummaryCard {
+interface ErpMobileSummaryCard {
   visible: boolean;
   provider: string;
   items: number;
@@ -32,7 +32,7 @@ const num = (v: unknown): number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.trunc(v) : 0;
 
 /** Shape the server summary into the Mobile card; anything malformed hides. */
-export function erpMobileSummaryCard(raw: unknown): ErpMobileSummaryCard {
+function erpMobileSummaryCard(raw: unknown): ErpMobileSummaryCard {
   const r = (raw ?? {}) as Partial<ErpMobileSummary>;
   const entities = Array.isArray(r.entities)
     ? r.entities
