@@ -121,7 +121,7 @@ function fakeProvider(opts: { authOk?: boolean; oauthOk?: boolean } = {}) {
 }
 
 /** Save OFF, Test Connection (fake provider) for the fingerprint proof, then enable. */
-async function enableSlack(api: { call: (m: string, u: string, b?: unknown) => Promise<{ status: number; body: Record<string, unknown> }> },
+async function enableSlack(api: Api,
   config: Record<string, unknown>, secret?: string) {
   const off = await api.call('put', '/settings/integrations/external/slack',
     { enabled: false, config, ...(secret ? { secret } : {}), reason });
@@ -222,6 +222,8 @@ describe('channel chat integration (99959)', () => {
         .get(`${API}/integrations/slack/oauth/callback?code=good-code&state=${encodeURIComponent(state ?? '')}`);
       expect(ok.status).toBe(200);
       expect(ok.body.ok).toBe(true);
+      expect(ok.body.test_ok).toBe(true);
+      expect(typeof ok.body.fingerprint).toBe('string');
       expect(ok.body.workspace_name).toBe('Acme');
       expect(JSON.stringify(ok.body)).not.toContain(BOT);
       // Replay of the same state stores nothing twice.

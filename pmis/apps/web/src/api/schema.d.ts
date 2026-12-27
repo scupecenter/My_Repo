@@ -3353,10 +3353,30 @@ export interface paths {
         put?: never;
         /**
          * Connection test with a real provider proof (reason, audited)
-         * @description 0.15.99959. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list. 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
+         * @description 0.15.99959. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list, a non-secret test fingerprint and the activation-proof expiry. A successful test is required before enabling (exact channel/base URL/secret, 10 minutes). 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
          */
         post: operations["slackTestConnectionReal"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/slack/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the Slack connection (full-delete lifecycle, audited)
+         * @description Package 5 completion. System Admin. Disabled, config emptied and the sealed secret wiped in one audited save; message log/history stay as records and nothing can send or receive until settings are re-entered and tested again. Enabling Slack (or changing channel/base URL/secret while on) requires a successful Test Connection of exactly those values within 10 minutes; the test result carries a non-secret fingerprint and proof expiry. The channel list follows Slack cursor pagination inbound, deduped by channel id.
+         */
+        delete: operations["deleteSlackConnection"];
         options?: never;
         head?: never;
         patch?: never;
@@ -92408,6 +92428,32 @@ export interface operations {
         };
         responses: {
             /** @description The recorded test result with its checks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteSlackConnection: {
+        parameters: {
+            query: {
+                reason: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; unconfigured and off. */
             200: {
                 headers: {
                     [name: string]: unknown;

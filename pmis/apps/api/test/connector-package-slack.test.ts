@@ -29,6 +29,8 @@ describe('connector package 5 (Slack) completion contract', () => {
     const r = await collectPages(async (c) => pages[c ?? '']!, (i) => i.id);
     expect(r.items.map((i) => i.id)).toEqual(['C1', 'C2', 'C3']); expect(r.pages).toBe(2);
     expect(nextCursorOf('cursor', { response_metadata: { next_cursor: 'abc' } })).toBe('abc');
+    const capped = await collectPages(async (c) => ({ items: [{ id: c ?? 'C0' }], next: `${c ?? ''}x` }), (i) => i.id, 3);
+    expect(capped.truncated).toBe(true); expect(capped.pages).toBe(3);
   });
   it('retry/DLQ, dedupe, log redaction and SSRF literal screen', () => {
     expect(retryDecision({ http: 429, attempt: 1, retryAfterSeconds: 12 })).toEqual({ action: 'retry', delaySeconds: 12 });

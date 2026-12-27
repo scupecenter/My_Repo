@@ -38,8 +38,9 @@ export async function callAskBridge(
     const r = await fn(auth, { thread_id: threadId, question, ...(projectId ? { project_id: projectId } : {}), ...(portfolioId ? { portfolio_id: portfolioId } : {}) });
     if (!r || typeof r.written !== 'boolean') return { written: false, reason: 'bridge_unavailable' };
     return r.written ? { written: true, ...(r.id ? { id: r.id } : {}) } : { written: false, reason: r.reason ?? 'bridge_unavailable' };
-  } catch (e) {
-    // Item 20: never silent — the failure reason travels to the caller/audit.
-    return { written: false, reason: `bridge_failed:${e instanceof Error ? e.message.slice(0, 200) : 'unknown'}` };
+  } catch {
+    // Guarded contract: a loader/bridge failure is bridge_unavailable; the
+    // raw error message never travels to the caller (no internal detail leak).
+    return { written: false, reason: 'bridge_unavailable' };
   }
 }

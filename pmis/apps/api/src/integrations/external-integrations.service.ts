@@ -2504,24 +2504,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { s, webhookUrl, botToken };
   }
 
-  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
-  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
-    try {
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
-      return res.ok ? null : `provider answered ${res.status}`;
-    } catch {
-      return 'provider request failed';
-    }
-  }
-
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {
     let s: { enabled: boolean; config: Json; secret: string | null };
     let webhookUrl: string;
@@ -4021,14 +4003,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** All Slack channels, following conversations.list cursor pagination inbound
    *  (package 5 native pagination), deduped by channel id. */
   private async slackChannelList(config: Json, env: Json): Promise<Json[]> {
-    const { items } = await collectPages<Json>(async (cursor) => {
+    const { items, truncated } = await collectPages<Json>(async (cursor) => {
       const r = await this.slackCall(config, env, 'conversations.list',
         { types: 'public_channel,private_channel', limit: 200, ...(cursor ? { cursor } : {}) });
       if (!r.ok) {
         throw new ProblemException(403, 'action_forbidden', { detail: `The provider refused the channel list: ${r.error ?? 'unknown'}.` });
       }
       return { items: Array.isArray(r.data.channels) ? (r.data.channels as Json[]) : [], next: nextCursorOf('cursor', r.data) };
-    }, (c) => String(c.id ?? ''));
+    }, (c) => String(c.id ?? ''), 500);
+    // Never present a truncated list as complete: the channel proof and the
+    // admin list both fail closed instead of silently dropping channels.
+    if (truncated) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'The provider channel list did not finish paginating; try again.' });
+    }
     return items;
   }
 
@@ -4303,12 +4290,27 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const team = (data.team as Json) ?? {};
     const merged = { ...env, bot_token: data.access_token };
     const enc = encryptSecret(this.encKey(), 'ext:slack', Buffer.from(JSON.stringify(merged), 'utf8'));
-    return this.doorJob(Prisma.sql`SELECT slack_oauth_store(${JSON.stringify({
+    const stored = await this.doorJob(Prisma.sql`SELECT slack_oauth_store(${JSON.stringify({
       secret_enc: enc, state_nonce: nonce,
       workspace_name: typeof team.name === 'string' ? team.name : null,
       team_id: typeof team.id === 'string' ? team.id : null,
       bot_user_id: typeof data.bot_user_id === 'string' ? data.bot_user_id : null,
     })}::jsonb) AS r`, 'slack_oauth');
+    // The OAuth exchange replaced the secret, so the earlier test proof no
+    // longer matches it: prove the exact new token+channel now and store a
+    // fresh fingerprint proof; a failed proof switches Slack off (fail
+    // closed) instead of running on an untested credential.
+    const test = await this.slackTestConnection({ reason: 'OAuth callback connection test' });
+    if (test.ok !== true) {
+      const fresh = await this.setting('slack');
+      await this.door(Prisma.sql`SELECT ext_setting_save('slack'::text, false::boolean,
+        ${JSON.stringify(withoutSlackActivationProof(fresh.config))}::jsonb,
+        ${null}::text, false::boolean, ${'OAuth connection test failed; Slack switched off'}::text) AS r`);
+      return { ...stored, ok: false, enabled: false, test_ok: false,
+        detail: 'The OAuth token was stored but its connection test failed, so Slack was switched off. Test the connection before enabling it again.' };
+    }
+    return { ...stored, test_ok: true, fingerprint: test.fingerprint ?? null,
+      activation_proof_expires_at: test.activation_proof_expires_at ?? null };
   }
 
   /** Admin dispatch now (the scheduler does the same every minute; this is only a retry shortcut). */
