@@ -226,10 +226,10 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'calendar_sync', provider: 'calendar-sync', display_name: 'Calendar sync (Google / Outlook)', auth_type: 'oauth2',
     deployment_modes: ['cloud'],
-    config_defaults: { calendar_id: 'primary', direction: 'two_way' },
+    config_defaults: { calendar_id: 'primary', direction: 'two_way', conflict_policy: 'manual', webhook_enabled: true },
     required_config: ['client_id'], secret_fields: ['client_secret'],
     scopes: [{ name: 'https://www.googleapis.com/auth/calendar', purpose: 'Two-way calendar sync.' }],
-    webhook_events: ['sync'], expiry_fields: ['secret_expires_at'],
+    webhook_events: ['calendar.changed'], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({

@@ -323,6 +323,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | calendar_connections | KEEP | A person's own Google or Outlook calendar connection (migration 4252); tokens encrypted, never returned. |
 | calendar_oauth_states | KEEP | Open calendar connect flows (migration 9993): hashes only, single use. |
 | calendar_task_links | KEEP | Calendar sync links of a task (migration 4252); they go with their task (migration 9347). |
+| calendar_webhook_channels | KEEP | Calendar provider push channels/subscriptions (migration 999810): token hashes only, no secret; full calendar delete removes them. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |

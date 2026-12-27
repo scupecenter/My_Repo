@@ -14,6 +14,12 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinne
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
+import {
+  GOOGLE_STOP_URL, GOOGLE_WATCH_TTL_MS, OUTLOOK_SUBSCRIPTIONS_URL, OUTLOOK_SUBSCRIPTION_TTL_MS,
+  calendarWebhookAddress, channelDueForRenewal, channelTokenHash, googleStopBody, googleWatchBody,
+  googleWatchUrl, newChannelToken, outlookSubscriptionBody, outlookSubscriptionUrl,
+  parseGoogleNotification, parseOutlookNotifications, type CalendarNotification,
+} from './calendar-webhooks'; // 999810
 import { WorkflowService } from '../workflow/workflow.service';
 import {
   GoogleCalendarClient, OAUTH_SECRET_RE, OAUTH_STATE_MINUTES, OutlookCalendarClient, newOAuthSecrets, planPull, planPush, sha256Hex,
@@ -230,13 +236,29 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         return r[0]!.j;
       })();
     }, { maxWait: 10_000, timeout: 30_000 });
+    // Provider push channel for this connection (999810): registered now
+    // and renewed by the worker; a failure never blocks the connect flow,
+    // the scheduled pull remains the fallback.
+    await this.door.ownTransaction((tx) => applyContext(tx, { ...jobContext('calendar_sync'), userId }), async () => {
+      const conns = await this.door.queryRows<{ j: { items: { id: string; provider: string; calendar_id: string }[] } }[]>(
+        Prisma.sql`SELECT calendar_connections_json() AS j`);
+      const mine = (conns[0]?.j.items ?? []).find((c) => c.provider === provider && c.calendar_id === calendarId);
+      if (mine) {
+        const tokens = await this.tokens(mine.id);
+        if (tokens) await this.webhookEnsure(tokens);
+      }
+    }, { maxWait: 10_000, timeout: 30_000 }).catch((e: unknown) =>
+      this.log.warn(`calendar webhook register failed: ${e instanceof Error ? e.message : 'error'}`));
     return { provider, calendar_id: saved.calendar_id, enabled: saved.enabled };
   }
 
   /** DELETE /me/calendar-sync/connections/:id: disconnects (the links go with the connection). */
   async remove(auth: AuthContext, id: string): Promise<{ items: unknown[] }> {
-    void auth;
     const u = parse(uuidSchema, id);
+    const tokens = await this.tokens(u).catch(() => null);
+    if (tokens && tokens.user_id === auth.user.id) {
+      await this.webhookStopAll(tokens).catch(() => undefined);
+    }
     const r = await this.door.queryRows<{ j: { items: unknown[] } }[]>(Prisma.sql`SELECT calendar_connection_delete(${u}::uuid) AS j`);
     return r[0]!.j;
   }
@@ -278,6 +300,8 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
                 const tokens = await this.tokens(c.id);
                 if (!tokens || !tokens.enabled) return;
                 const authCtx = { user: { id: c.user_id } } as unknown as AuthContext;
+                await this.webhookEnsure(tokens).catch((e: unknown) =>
+                  this.log.warn(`calendar webhook renew failed: ${e instanceof Error ? e.message : 'error'}`));
                 await this.syncConnection(tokens, authCtx, { push: st.push, pull: st.pull });
               })();
             }, { maxWait: 10_000, timeout: 120_000 });
@@ -393,6 +417,161 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       }
     }
     return { items };
+  }
+
+  // ---- Provider push notifications (999810, package 37) ----
+  // Google watch channel / Graph subscription per connection. The token is
+  // random per registration, stored hashed only; a verified notification
+  // runs the existing syncConnection pull (mapping + conflict unchanged).
+
+  private async webhookChannels(connectionId: string): Promise<Record<string, unknown>[]> {
+    const r = await this.door.queryRows<{ j: { items: Record<string, unknown>[] } }[]>(
+      Prisma.sql`SELECT calendar_webhook_channels_list('user'::text, ${connectionId}::uuid) AS j`);
+    return r[0]?.j.items ?? [];
+  }
+
+  private async webhookStopRemote(tokens: ConnectionTokens, access: string, c: Record<string, unknown>): Promise<void> {
+    const client = await this.client(tokens.provider, tokens.calendar_id);
+    void client;
+    const pinned = this.pinnedFetch();
+    if (tokens.provider === 'google') {
+      await pinned(GOOGLE_STOP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+        body: JSON.stringify(googleStopBody(String(c.channel_id), String(c.resource_id ?? ''))),
+      });
+    } else {
+      await pinned(outlookSubscriptionUrl(String(c.channel_id)), {
+        method: 'DELETE', headers: { Authorization: `Bearer ${access}` },
+      });
+    }
+  }
+
+  /** Pinned-HTTPS fetch for provider calls (same transport as sync). */
+  private pinnedFetch(): (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; ok: boolean; json: () => Promise<Record<string, unknown>> }> {
+    return async (url, init = {}) => {
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+        timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+      });
+      const text = res.body.toString('utf8');
+      return {
+        status: res.status, ok: res.status >= 200 && res.status < 300,
+        json: async () => { try { return JSON.parse(text) as Record<string, unknown>; } catch { return {}; } },
+      };
+    };
+  }
+
+  async webhookStopAll(tokens: ConnectionTokens): Promise<void> {
+    const channels = await this.webhookChannels(tokens.id).catch(() => []);
+    if (channels.length) {
+      const client = await this.client(tokens.provider, tokens.calendar_id).catch(() => null);
+      const access = client ? await this.freshAccess(tokens, client).catch(() => '') : '';
+      if (access) {
+        for (const c of channels) await this.webhookStopRemote(tokens, access, c).catch(() => undefined);
+      }
+    }
+    await this.door.queryRows(
+      Prisma.sql`SELECT calendar_webhook_channels_delete('user'::text, ${tokens.id}::uuid) AS j`);
+  }
+
+  /** Register/renew this connection's channel when due. Never blocks sync. */
+  async webhookEnsure(tokens: ConnectionTokens): Promise<{ ok: boolean; error?: string }> {
+    const address = calendarWebhookAddress(this.config.appBaseUrl);
+    if (!address) return { ok: false, error: 'public address is not set; pull only' };
+    const st = await this.publicState();
+    if (!st.enabled || !st.pull) return { ok: false, error: 'calendar sync is off' };
+    const channels = (await this.webhookChannels(tokens.id))
+      .filter((c) => c.provider === tokens.provider && c.status === 'active');
+    const current = channels[0];
+    if (current && !channelDueForRenewal(typeof current.expiration === 'string' ? current.expiration : null)) {
+      return { ok: true };
+    }
+    const client = await this.client(tokens.provider, tokens.calendar_id);
+    const access = await this.freshAccess(tokens, client);
+    const pinned = this.pinnedFetch();
+    const channelToken = newChannelToken();
+    let channelId = tokens.provider === 'google' ? randomUUID() : '';
+    let resourceId: string | null = null;
+    let expiration: string;
+    if (tokens.provider === 'google') {
+      const res = await pinned(googleWatchUrl(tokens.calendar_id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+        body: JSON.stringify(googleWatchBody(channelId, address, channelToken)),
+      });
+      if (!res.ok) return { ok: false, error: `Google watch registration answered ${res.status}` };
+      const data = await res.json();
+      resourceId = typeof data.resourceId === 'string' ? data.resourceId : null;
+      const expMs = typeof data.expiration === 'string' ? Number(data.expiration) : NaN;
+      expiration = Number.isFinite(expMs) ? new Date(expMs).toISOString()
+        : new Date(Date.now() + GOOGLE_WATCH_TTL_MS).toISOString();
+    } else {
+      const res = await pinned(OUTLOOK_SUBSCRIPTIONS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+        body: JSON.stringify(outlookSubscriptionBody('/me/events', address, channelToken)),
+      });
+      if (!res.ok) return { ok: false, error: `Graph subscription registration answered ${res.status}` };
+      const data = await res.json();
+      channelId = typeof data.id === 'string' ? data.id : '';
+      if (!channelId) return { ok: false, error: 'Graph returned no subscription id' };
+      expiration = typeof data.expirationDateTime === 'string' ? data.expirationDateTime
+        : new Date(Date.now() + OUTLOOK_SUBSCRIPTION_TTL_MS).toISOString();
+    }
+    await this.door.queryRows(Prisma.sql`SELECT calendar_webhook_channel_save(${JSON.stringify({
+      provider: tokens.provider, scope: 'user', connection_id: tokens.id,
+      owner_user_id: tokens.user_id, calendar_id: tokens.calendar_id,
+      channel_id: channelId, resource_id: resourceId,
+      client_state_hash: channelTokenHash(channelToken), expiration, status: 'active',
+    })}::jsonb) AS j`);
+    for (const oldChannel of channels) {
+      if (oldChannel.channel_id === channelId) continue;
+      await this.webhookStopRemote(tokens, access, oldChannel).catch(() => undefined);
+      await this.door.queryRows(
+        Prisma.sql`SELECT calendar_webhook_channel_delete(${String(oldChannel.channel_id)}::text) AS j`)
+        .catch(() => undefined);
+    }
+    return { ok: true };
+  }
+
+  /**
+   * One provider notification delivery (public door): parse, verify the
+   * channel token in the database (hash only, deduped in calendar_events),
+   * then run the existing pull for the named scope. Shared-scope pulls are
+   * delegated to the external-integrations service by the controller.
+   */
+  async webhookNotifications(
+    headers: Record<string, string | string[] | undefined>, body: unknown,
+  ): Promise<{ notifications: CalendarNotification[]; recorded: Record<string, unknown>[] }> {
+    const google = parseGoogleNotification(headers);
+    const notifications = google ? [google] : parseOutlookNotifications(body);
+    const recorded: Record<string, unknown>[] = [];
+    for (const n of notifications) {
+      const r = await this.door.ownTransaction((tx) => applyContext(tx, jobContext('calendar_sync')), async () => {
+        const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(
+          Prisma.sql`SELECT calendar_webhook_notification_record(${n.channel_id}::text,
+            ${channelTokenHash(n.token)}::text, ${n.dedup_key}::text, ${n.resource_state}::text) AS j`);
+        return rows[0]!.j;
+      }, { maxWait: 10_000, timeout: 30_000 });
+      recorded.push(r);
+      if (r.duplicate === true) continue;
+      if (r.scope === 'user' && typeof r.connection_id === 'string' && typeof r.owner_user_id === 'string') {
+        const ownerId = r.owner_user_id;
+        const connectionId = r.connection_id;
+        await this.door.ownTransaction((tx) => applyContext(tx, { ...jobContext('calendar_sync'), userId: ownerId }), async () => {
+          const st = await this.publicState();
+          if (!st.enabled) return;
+          const tokens = await this.tokens(connectionId);
+          if (!tokens || !tokens.enabled) return;
+          const authCtx = { user: { id: ownerId } } as unknown as AuthContext;
+          await this.syncConnection(tokens, authCtx, { push: st.push, pull: st.pull });
+        }, { maxWait: 10_000, timeout: 120_000 });
+      }
+    }
+    return { notifications, recorded };
   }
 
   /**

@@ -25,6 +25,11 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import {
+  GOOGLE_STOP_URL, GOOGLE_WATCH_TTL_MS, OUTLOOK_SUBSCRIPTIONS_URL, OUTLOOK_SUBSCRIPTION_TTL_MS,
+  calendarWebhookAddress, channelDueForRenewal, channelTokenHash, googleStopBody, googleWatchBody,
+  googleWatchUrl, newChannelToken, outlookSubscriptionBody, outlookSubscriptionUrl,
+} from '../calendar/calendar-webhooks'; // 999810
 
 type Json = Record<string, unknown>;
 /** Deterministic Google event id (base32hex alphabet a-v0-9) for one link, so
@@ -88,6 +93,7 @@ export function calendarFingerprint(config: Json, secretPart: string | null, oau
     typeof config.outlook_user_id === 'string' ? config.outlook_user_id : '',
     typeof config.google_client_id === 'string' ? config.google_client_id : '',
     typeof config.outlook_client_id === 'string' ? config.outlook_client_id : '',
+    config.webhook_enabled === false ? 'webhook:off' : 'webhook:on',
     secretPart ?? '',
     oauthParts,
   ]);
@@ -286,6 +292,9 @@ const configSchema = z.object({
   // Google Meet above; the per-person connections read google_client_id /
   // outlook_client_id from this same card, never from the environment.
   calendar_provider: z.enum(['google', 'outlook']).optional(),
+  // Provider push notifications (999810): Google watch channel / Graph
+  // subscription registered automatically once enabled; off = pull only.
+  webhook_enabled: z.boolean().optional(),
   per_user_enabled: z.boolean().optional(),
   google_client_id: z.string().trim().min(3).max(300).optional(),
   outlook_client_id: z.string().trim().min(3).max(300).optional(),
@@ -2648,17 +2657,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
   private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
+    // Pinned HTTPS only: resolve once, public addresses only, no redirects
+    // (a plain fetch after a DNS check would reopen the rebinding window).
+    const resolved = await resolveWebhookUrl(webhookUrl);
+    if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await requestPinnedHttpsBody(resolved.target, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
+        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
       });
-      return res.ok ? null : `provider answered ${res.status}`;
+      return res.status >= 200 && res.status < 300 ? null : `provider answered ${res.status}`;
     } catch {
       return 'provider request failed';
     }
@@ -4783,6 +4793,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let s: { enabled: boolean; config: Json; secret: string | null };
     try { s = await this.setting('calendar', true); } catch { return; }
     if (!s.enabled || !s.secret) return;
+    // Provider push channel registration/renewal (999810) rides the tick;
+    // a failure is logged and retried next minute, pull remains the fallback.
+    await this.calendarWebhookEnsure()
+      .catch((e: unknown) => this.log.warn(`calendar webhook ensure failed: ${e instanceof Error ? e.message : 'error'}`));
     const rawInterval = s.config.sync_interval_minutes;
     const interval = typeof rawInterval === 'number' && rawInterval >= 5 && rawInterval <= 1440 ? rawInterval : 15;
     if (Date.now() - this.calendarLastRunAt < interval * 60_000) return;
@@ -5124,9 +5138,136 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
+  // ---- Calendar provider push notifications (999810, package 37) ----
+  // Google watch channel / Graph subscription for the shared calendar,
+  // registered and renewed automatically by the calendar_sync tick while
+  // the kind is enabled, direction allows inbound and webhook_enabled is
+  // not off. The channel token is random per registration and stored as a
+  // SHA-256 hash only; a verified notification triggers the existing pull
+  // (field mapping + conflict policy), never a second sync path.
+
+  private calendarWebhookAddress(): string | null {
+    return calendarWebhookAddress(this.config.appBaseUrl);
+  }
+
+  /** Stop every shared channel at the provider, then delete the rows. */
+  async calendarWebhookStopAll(reason: string): Promise<Json> {
+    const listed = await this.door(Prisma.sql`SELECT calendar_webhook_channels_list('shared'::text, NULL::uuid) AS r`)
+      .catch(() => ({ items: [] }) as Json);
+    const items = (Array.isArray(listed.items) ? listed.items : []) as Json[];
+    if (items.length) {
+      try {
+        const { provider, config, parts } = await this.calendarSetting(true);
+        const token = await this.calendarAccessToken(provider, config, parts).catch(() => '');
+        if (token) {
+          for (const c of items) await this.calendarWebhookStopRemote(provider, token, c).catch(() => undefined);
+        }
+      } catch { /* rows still go; an orphan channel expires at the provider */ }
+    }
+    void reason;
+    return this.door(Prisma.sql`SELECT calendar_webhook_channels_delete('shared'::text, NULL::uuid) AS r`);
+  }
+
+  private async calendarWebhookStopRemote(provider: string, token: string, c: Json): Promise<void> {
+    if (provider === 'google') {
+      await this.pinnedFetch(GOOGLE_STOP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(googleStopBody(String(c.channel_id), String(c.resource_id ?? ''))),
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+    } else {
+      await this.pinnedFetch(outlookSubscriptionUrl(String(c.channel_id)), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000), redirect: 'error',
+      });
+    }
+  }
+
+  /** Register or renew the shared channel when due. Job context; never throws. */
+  async calendarWebhookEnsure(): Promise<Json> {
+    const address = this.calendarWebhookAddress();
+    if (!address) return { ok: false, error: 'public address is not set; pull only' };
+    let setting: { provider: string; calendarId: string; config: Json; parts: Json };
+    try { setting = await this.calendarSetting(false, true); } catch { return { ok: false, error: 'calendar is off' }; }
+    const { provider, calendarId, config, parts } = setting;
+    if (config.webhook_enabled === false || config.direction === 'outbound') {
+      await this.calendarWebhookStopAll('Calendar webhook turned off.').catch(() => undefined);
+      return { ok: false, error: 'webhook is off in Settings' };
+    }
+    const listed = await this.doorJob(
+      Prisma.sql`SELECT calendar_webhook_channels_list('shared'::text, NULL::uuid) AS r`, 'calendar_sync')
+      .catch(() => ({ items: [] }) as Json);
+    const items = ((Array.isArray(listed.items) ? listed.items : []) as Json[])
+      .filter((c) => c.provider === provider && c.calendar_id === calendarId && c.status === 'active');
+    const current = items[0];
+    if (current && !channelDueForRenewal(typeof current.expiration === 'string' ? current.expiration : null)) {
+      return { ok: true, channel_id: current.channel_id, expiration: current.expiration, renewed: false };
+    }
+    const token = await this.calendarAccessToken(provider, config, parts);
+    // Renewal registers a fresh channel/subscription and stops the old
+    // one (uniform for Google and Graph; the token rotates every renewal).
+    const channelToken = newChannelToken();
+    const channelId = provider === 'google' ? randomUUID() : '';
+    let registeredId = channelId;
+    let resourceId: string | null = null;
+    let expiration: string;
+    if (provider === 'google') {
+      const res = await this.pinnedFetch(googleWatchUrl(calendarId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(googleWatchBody(channelId, address, channelToken)),
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+      });
+      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `Google watch registration answered ${res.status}.` });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      resourceId = typeof data.resourceId === 'string' ? data.resourceId : null;
+      const expMs = typeof data.expiration === 'string' ? Number(data.expiration) : NaN;
+      expiration = Number.isFinite(expMs) ? new Date(expMs).toISOString()
+        : new Date(Date.now() + GOOGLE_WATCH_TTL_MS).toISOString();
+    } else {
+      const resource = `/users/${String(config.outlook_user_id)}/calendars/${calendarId}/events`;
+      const res = await this.pinnedFetch(OUTLOOK_SUBSCRIPTIONS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(outlookSubscriptionBody(resource, address, channelToken)),
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+      });
+      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `Graph subscription registration answered ${res.status}.` });
+      const data = (await res.json().catch(() => ({}))) as Json;
+      registeredId = typeof data.id === 'string' ? data.id : '';
+      if (!registeredId) throw new ProblemException(502, 'internal_error', { detail: 'Graph returned no subscription id.' });
+      expiration = typeof data.expirationDateTime === 'string' ? data.expirationDateTime
+        : new Date(Date.now() + OUTLOOK_SUBSCRIPTION_TTL_MS).toISOString();
+    }
+    await this.doorJob(Prisma.sql`SELECT calendar_webhook_channel_save(${JSON.stringify({
+      provider, scope: 'shared', calendar_id: calendarId, channel_id: registeredId,
+      resource_id: resourceId, client_state_hash: channelTokenHash(channelToken),
+      expiration, status: 'active',
+    })}::jsonb) AS r`, 'calendar_sync');
+    // Stop replaced channels at the provider and locally.
+    for (const old of items) {
+      if (old.channel_id === registeredId) continue;
+      await this.calendarWebhookStopRemote(provider, token, old).catch(() => undefined);
+    }
+    for (const old of items) {
+      if (old.channel_id === registeredId) continue;
+      await this.doorJob(Prisma.sql`SELECT calendar_webhook_channel_delete(${String(old.channel_id)}::text) AS r`, 'calendar_sync')
+        .catch(() => undefined);
+    }
+    return { ok: true, channel_id: registeredId, expiration, renewed: Boolean(current) };
+  }
+
+  /** A verified shared notification: run the existing inbound pull now. */
+  async calendarWebhookPull(): Promise<Json> {
+    return this.pullCalendarInternal('Calendar provider push notification (webhook).', undefined, undefined, true);
+  }
+
   /** Full delete of the one calendar system: config, sealed secret, links, log,
    *  per-person connections/tokens, OAuth states and outbox rows, audited. */
   async deleteCalendar(reason: string): Promise<Json> {
+    await this.calendarWebhookStopAll(reason).catch(() => undefined);
     const r = await this.door(Prisma.sql`SELECT calendar_delete_all(${reason}::text) AS r`);
     this.calTokenCache.clear();
     return r;

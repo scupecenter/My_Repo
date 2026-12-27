@@ -227,6 +227,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **baseline_versions**: `baseline_entries` (version_id), `baseline_versions` (source_baseline_version_id), `pmo_baseline_cost_matches` (version_id), `pmo_baseline_costs` (version_id), `pmo_change_requests` (baseline_version_id), `pmo_schedule_runs` (baseline_version_id)
 - **calendar_connections**: `calendar_task_links` (connection_id)
 - **calendar_links**: `calendar_events` (link_id)
+- **calendar_webhook_channels**: `calendar_connections` (connection_id), `users` (owner_user_id); a verified notification triggers the existing calendar pull, deduped in `calendar_events` (999810).
 - **change_requests**: `site_scope_exceptions` (change_request_id)
 - **client_import_runs**: `client_import_rows` (run_id)
 - **clusters**: `sites` (cluster_id)

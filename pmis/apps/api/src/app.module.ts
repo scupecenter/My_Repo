@@ -200,6 +200,7 @@ import { SamlProvidersController, SsoAuthController } from './sso/sso.controller
 import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
 import { CalendarSyncController } from './calendar/calendar-sync.controller';
 import { CalendarSyncService } from './calendar/calendar-sync.service';
+import { CalendarWebhookController } from './calendar/calendar-webhook.controller'; // 999810
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
@@ -596,6 +597,7 @@ GuestAccessController,
       ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)
       SlackEventsController, // slack (own line)
       CalendarSyncController, // calendar per-person sync (own line)
+      CalendarWebhookController, // 999810 calendar provider webhooks (own line)
       TeamsWebhookController, // teams (own line)
       ZoomWebhookController, // zoom (own line)
       GoogleMeetWebhookController, // google meet oauth (99979)
