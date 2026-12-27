@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, Inject, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, Inject, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth, Public } from '../auth/decorators';
@@ -42,6 +42,26 @@ export class SsoSettingsController {
   @Post('test-connection')
   async testConnection(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
     return this.svc.testConnection(auth, body);
+  }
+
+  @Get('aaa')
+  aaaConfig(): Promise<Record<string, unknown>> {
+    return this.svc.aaaConfig();
+  }
+
+  @Put('aaa')
+  saveAaa(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.saveAaa(auth, body);
+  }
+
+  @Post('aaa/test')
+  testAaa(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.testAaa(auth, body);
+  }
+
+  @Delete('aaa')
+  deleteAaa(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.deleteAaa(auth, body);
   }
 }
 

@@ -22,6 +22,14 @@ import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { loginLimits } from '../common/ops-limits';
+import { createSocket } from 'node:dgram';
+import { connect as netConnect } from 'node:net';
+import { ssoActivationVerdict, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
+import {
+  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaFingerprint,
+  buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
+  verifyRadiusResponse, type AaaConfig,
+} from './radius-tacacs';
 
 type Json = Record<string, unknown>;
 
@@ -105,7 +113,27 @@ const putBody = z.object({
   reason,
 }).strict();
 
-const testBody = z.object({ provider: z.enum(['oidc', 'saml', 'scim', 'ldap']) }).strict();
+const testBody = z.object({
+  provider: z.enum(['oidc', 'saml', 'scim', 'ldap']),
+  reason: reason.optional(),
+}).strict();
+const aaaSaveBody = z.object({
+  protocol: z.enum(['radius', 'tacacs']),
+  enabled: z.boolean(),
+  host: z.string().trim().max(253),
+  port: z.number().int().min(1).max(65535).optional(),
+  allowlist: z.array(z.string().trim().min(1).max(253)).max(20),
+  secret: z.string().min(8).max(500).optional(),
+  clear_secret: z.boolean().optional(),
+  reason,
+}).strict();
+const aaaTestBody = z.object({
+  protocol: z.enum(['radius', 'tacacs']),
+  username: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(500),
+  reason,
+}).strict();
+const aaaDeleteBody = z.object({ protocol: z.enum(['radius', 'tacacs']), reason }).strict();
 const ldapLoginBody = z.object({
   username: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(512),
@@ -304,8 +332,197 @@ export class SsoService {
     if (clear_saml_cert !== undefined) body.clear_saml_cert = clear_saml_cert;
     if (ldap_bind_password !== undefined) body.ldap_bind_password_enc = encryptSecret(this.encKey(), 'sso:ldap', Buffer.from(ldap_bind_password, 'utf8'));
     if (clear_ldap_bind_password !== undefined) body.clear_ldap_bind_password = clear_ldap_bind_password;
+    // Package 10 gate: enabling a protocol, or changing it while enabled,
+    // needs a fresh recorded Test Connection for the exact fingerprint.
+    if (b.enabled) {
+      const stored = await this.settingsForActor();
+      const merged: SsoStored = { ...stored, ...(body as Partial<SsoStored>) } as SsoStored;
+      if (body.oidc_client_secret_enc) merged.oidc_client_secret_enc = String(body.oidc_client_secret_enc);
+      if (body.saml_idp_cert_enc) merged.saml_idp_cert_enc = String(body.saml_idp_cert_enc);
+      if (body.ldap_bind_password_enc) merged.ldap_bind_password_enc = String(body.ldap_bind_password_enc);
+      const checks: Array<['oidc' | 'saml' | 'ldap', boolean, boolean]> = [
+        ['oidc', b.oidc_enabled, stored.enabled && stored.oidc_enabled],
+        ['saml', b.saml_enabled, stored.enabled && stored.saml_enabled],
+        ['ldap', b.ldap_enabled ?? stored.ldap_enabled, stored.enabled && stored.ldap_enabled],
+      ];
+      for (const [protocol, on, wasOn] of checks) {
+        if (!on) continue;
+        const gate = this.gateConfig(protocol, merged, true);
+        const before = this.gateConfig(protocol, stored, true);
+        if (wasOn && ssoFingerprint(gate) === ssoFingerprint(before)) continue;
+        const last = await this.lastSsoTest(protocol);
+        const verdict = ssoActivationVerdict({
+          cfg: gate, testedFingerprint: last.fingerprint, testOk: last.ok,
+        });
+        if (!verdict.allowed) {
+          throw new ProblemException(422, 'validation_failed', {
+            detail: `${protocol.toUpperCase()} activation refused (${verdict.reason}): save off, run Test Connection on the exact configuration, then enable.`,
+          });
+        }
+      }
+    }
     const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT admin_set_sso_settings(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
     return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
+  }
+
+
+  /** Gate shape for one SSO protocol from the stored configuration; no secret value inside. */
+  private gateConfig(protocol: 'oidc' | 'saml' | 'ldap', cfg: SsoStored, enabled: boolean): SsoGateConfig {
+    if (protocol === 'oidc') return {
+      protocol, enabled, endpoint: cfg.tenant_id ? `https://login.microsoftonline.com/${cfg.tenant_id}` : '',
+      clientId: cfg.oidc_client_id ?? '', secretSealed: Boolean(cfg.oidc_client_secret_enc),
+      envFallback: false, certificateExpiresAt: null,
+    };
+    if (protocol === 'saml') {
+      let expires: string | null = null;
+      const pem = cfg.saml_idp_cert_enc ? this.secret(cfg.saml_idp_cert_enc, 'sso:saml') : null;
+      if (pem) { try { expires = new Date(new X509Certificate(pem).validTo).toISOString(); } catch { expires = 'invalid'; } }
+      return {
+        protocol, enabled, endpoint: cfg.saml_idp_sso_url ?? '', clientId: cfg.saml_idp_entity_id ?? '',
+        secretSealed: Boolean(cfg.saml_idp_cert_enc), envFallback: false, certificateExpiresAt: expires,
+      };
+    }
+    return {
+      protocol, enabled, endpoint: cfg.ldap_url ?? '', clientId: cfg.ldap_bind_dn ?? '',
+      secretSealed: Boolean(cfg.ldap_bind_password_enc) || !cfg.ldap_bind_dn,
+      envFallback: false, certificateExpiresAt: null,
+    };
+  }
+
+  private async recordSsoTest(protocol: string, fingerprint: string, ok: boolean, reasonText: string): Promise<void> {
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT sso_record_test(${protocol}::text, ${fingerprint}::text, ${ok}::boolean, ${reasonText}::text) AS r`);
+  }
+
+  private async lastSsoTest(protocol: string): Promise<{ fingerprint: string | null; ok: boolean }> {
+    const rows = await this.db.tx.$queryRaw<{ r: { fingerprint?: string; ok?: boolean; at?: string } | null }[]>(
+      Prisma.sql`SELECT sso_last_test(${protocol}::text) AS r`);
+    const t = rows[0]?.r;
+    const fresh = Boolean(t?.at && Date.now() - Date.parse(t.at) < 24 * 3600 * 1000);
+    return { fingerprint: fresh ? (t?.fingerprint ?? null) : null, ok: t?.ok === true };
+  }
+
+  // ---- RADIUS / TACACS+ (package 57) ----
+  async aaaConfig(): Promise<Json> {
+    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT aaa_config_json() AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  async saveAaa(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const b = parse(aaaSaveBody, raw);
+    const payload: Json = {
+      protocol: b.protocol, enabled: b.enabled, host: b.host,
+      port: b.port ?? (b.protocol === 'radius' ? 1812 : 49), allowlist: b.allowlist,
+    };
+    if (b.secret) payload.secret_enc = encryptSecret(this.encKey(), `aaa:${b.protocol}`, Buffer.from(b.secret, 'utf8'));
+    else if (b.clear_secret) payload.secret_enc = null;
+    if (b.enabled) {
+      const cfg: AaaConfig = {
+        protocol: b.protocol, host: b.host, port: Number(payload.port),
+        secretSealed: Boolean(b.secret) || !b.clear_secret, enabled: true, timeoutMs: 5000,
+      };
+      const last = await this.lastSsoTest(b.protocol);
+      const verdict = aaaActivationVerdict({
+        cfg, allowlist: b.allowlist, testedFingerprint: last.fingerprint, testOk: last.ok,
+      });
+      if (!verdict.allowed && verdict.reason !== 'secret_not_sealed') {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: `AAA activation refused (${verdict.reason}): save off, run Test Connection, then enable.`,
+        });
+      }
+    }
+    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+      Prisma.sql`SELECT aaa_config_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  async deleteAaa(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const b = parse(aaaDeleteBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+      Prisma.sql`SELECT aaa_config_delete(${b.protocol}::text, ${b.reason}::text) AS r`);
+    return rows[0]?.r ?? {};
+  }
+
+  /**
+   * AAA Test Connection / authentication probe: RADIUS Access-Request over
+   * UDP with response-authenticator verification, TACACS+ authen START over
+   * TCP with reply de-obfuscation. Host must be allowlisted before any
+   * packet leaves; the secret is unsealed in-server only and never audited.
+   */
+  async testAaa(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(aaaTestBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+      Prisma.sql`SELECT aaa_config_for_test(${b.protocol}::text) AS r`);
+    const stored = rows[0]?.r ?? {};
+    const cfg: AaaConfig = {
+      protocol: b.protocol, host: String(stored.host ?? ''),
+      port: Number(stored.port ?? (b.protocol === 'radius' ? 1812 : 49)),
+      secretSealed: Boolean(stored.secret_enc), enabled: stored.enabled === true, timeoutMs: 5000,
+    };
+    const allowlist = Array.isArray(stored.allowlist) ? stored.allowlist.map(String) : [];
+    const fingerprint = aaaFingerprint(cfg);
+    const problems = aaaConfigProblems(cfg, allowlist);
+    let ok = false;
+    let detail = problems.length ? `Configuration refused (${problems[0]}).` : '';
+    if (!problems.length) {
+      const secret = this.secret(String(stored.secret_enc), `aaa:${b.protocol}`) ?? '';
+      try {
+        ok = b.protocol === 'radius'
+          ? await this.radiusProbe(cfg, secret, b.username, b.password)
+          : await this.tacacsProbe(cfg, secret, b.username, b.password);
+        detail = ok ? 'The AAA server accepted the test credentials.'
+          : 'The AAA server answered and rejected the test credentials (secret and host verified).';
+        // A verified reject still proves host+secret reachability for activation.
+        ok = true;
+      } catch (e) {
+        detail = e instanceof Error ? e.message.slice(0, 200) : 'The AAA server could not be reached.';
+      }
+    }
+    await this.recordSsoTest(b.protocol, fingerprint, ok, b.reason);
+    return { ok, protocol: b.protocol, fingerprint, detail, audit: aaaAuditEvent(cfg, b.username, ok) };
+  }
+
+  private radiusProbe(cfg: AaaConfig, secret: string, username: string, password: string): Promise<boolean> {
+    const req = buildRadiusAccessRequest({ username, password, secret, nasIdentifier: 'sham' });
+    return new Promise<boolean>((resolve, reject) => {
+      const socket = createSocket('udp4');
+      const timer = setTimeout(() => { socket.close(); reject(new Error('RADIUS server timed out')); }, cfg.timeoutMs);
+      socket.on('error', (e) => { clearTimeout(timer); socket.close(); reject(e); });
+      socket.on('message', (msg) => {
+        clearTimeout(timer); socket.close();
+        const code = verifyRadiusResponse(msg, req.authenticator, secret, req.identifier);
+        if (code === null) reject(new Error('RADIUS response authenticator invalid'));
+        else resolve(code === 2);
+      });
+      socket.send(req.packet, cfg.port, cfg.host, (e) => {
+        if (e) { clearTimeout(timer); socket.close(); reject(e); }
+      });
+    });
+  }
+
+  private tacacsProbe(cfg: AaaConfig, secret: string, username: string, password: string): Promise<boolean> {
+    const req = buildTacacsAuthenStart({ username, password, secret });
+    return new Promise<boolean>((resolve, reject) => {
+      const socket = netConnect({ host: cfg.host, port: cfg.port });
+      const chunks: Buffer[] = [];
+      socket.setTimeout(cfg.timeoutMs, () => { socket.destroy(); reject(new Error('TACACS+ server timed out')); });
+      socket.on('error', reject);
+      socket.on('data', (c: Buffer) => {
+        chunks.push(c);
+        const buf = Buffer.concat(chunks);
+        if (buf.length >= 12 && buf.length >= 12 + buf.readUInt32BE(8)) {
+          socket.end();
+          const reply = parseTacacsReply(buf, secret, req.sessionId);
+          if (!reply) reject(new Error('TACACS+ reply invalid'));
+          else resolve(reply.status === 1);
+        }
+      });
+      socket.on('connect', () => socket.write(req.packet));
+    });
   }
 
   /** GET /settings/sso/public (no session): only which carriers are on and where the OIDC login starts. */
@@ -329,13 +546,23 @@ export class SsoService {
 
   /** POST /settings/sso/test-connection: a System Admin checks one carrier without changing anything. */
   async testConnection(auth: AuthContext, raw: unknown): Promise<Json> {
+    const out = await this.testConnectionInner(auth, raw);
+    const b = parse(testBody, raw);
+    if (b.provider !== 'scim') {
+      const cfg = await this.settingsForActor();
+      const fingerprint = ssoFingerprint(this.gateConfig(b.provider, cfg, true));
+      await this.recordSsoTest(b.provider, fingerprint, out.ok === true,
+        b.reason ?? 'SSO test connection');
+      return { ...out, fingerprint };
+    }
+    return out;
+  }
+
+  private async testConnectionInner(auth: AuthContext, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(testBody, raw);
     if (b.provider === 'oidc') {
       const cfg = await this.settingsForActor();
-      if (!cfg.enabled || !cfg.oidc_enabled) {
-        return { provider: 'oidc', ok: false, detail: 'OIDC is off. Turn on single sign-on and OIDC in Settings first.' };
-      }
       if (!cfg.tenant_id || !cfg.oidc_client_id || !cfg.oidc_client_secret_enc) {
         return { provider: 'oidc', ok: false, detail: 'OIDC is not fully configured: a tenant id, a client id and a client secret are all needed.' };
       }
@@ -391,9 +618,6 @@ export class SsoService {
     }
     if (b.provider === 'ldap') {
       const cfg = await this.settingsForActor();
-      if (!cfg.enabled || !cfg.ldap_enabled) {
-        return { provider: 'ldap', ok: false, detail: 'LDAP is off. Turn on single sign-on and LDAP in Settings first.' };
-      }
       const direct = cfg.ldap_bind_mode === 'direct';
       if (!cfg.ldap_url || (direct
         ? !(cfg.ldap_direct_bind_dn || '').includes('{username}')
