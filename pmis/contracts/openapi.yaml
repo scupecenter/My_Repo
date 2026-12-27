@@ -3870,6 +3870,117 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '502': {$ref: '#/components/responses/InternalServerError'}
+  /settings/integrations/external/schedule/import-file:
+    post:
+      tags: [settings]
+      operationId: importScheduleFile
+      summary: Import a native schedule file MPP/XER/XML (reason, audited)
+      description: |
+        0.15.9622. System Admin. Parses the native provider format (Primavera P6 XER or P6 XML, Microsoft Project XML, MPP container with embedded Project XML), applies the configured custom field map and conflict policy, then the same preview/confirm/apply path as the JSON import. A binary MPP14 record stream without embedded XML is refused by name (422), nothing applied.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, reason]
+              properties:
+                format: {type: string, enum: [mpp, xml, xer]}
+                content_base64: {type: string}
+                content: {type: string}
+                mode: {type: string, enum: [preview, apply]}
+                confirm: {type: boolean}
+                file_ref: {type: string, maxLength: 1000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Imported or previewed., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/sync:
+    post:
+      tags: [settings]
+      operationId: syncSchedule
+      summary: Paginated inbound sync from the provider API, applied locally (reason, audited)
+      description: |
+        0.15.9622. System Admin. Pulls the provider native activity/task list page by page (pinned https, retry with backoff, dead-letter run on failure) and applies it locally through the import path. The scheduled schedule_sync job runs the same pass on the configured interval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Synced., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/schedule/links/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteScheduleLink
+      summary: Delete one schedule link completely (reason, audited)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/schedule:
+    delete:
+      tags: [settings]
+      operationId: deleteSchedule
+      summary: Delete the schedule integration completely (reason, audited)
+      description: |
+        0.15.9622. System Admin. Disables the kind, clears the sealed secret and config, and removes every link and run row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/schedule/webhook:
+    post:
+      tags: [settings]
+      operationId: scheduleWebhook
+      summary: Inbound schedule webhook (HMAC-signed, deduped)
+      description: |
+        0.15.9622. Public; X-Signature sha256=HMAC-SHA256 of the raw body with the sealed webhook secret, X-Delivery-Id dedupes. Applies tasks locally; delete propagation only when enabled in Settings.
+      parameters:
+        - {name: x-signature, in: header, required: true, schema: {type: string}}
+        - {name: x-delivery-id, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Applied or duplicate., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /settings/integrations/external/teams/notify:
     post:
       tags: [settings]

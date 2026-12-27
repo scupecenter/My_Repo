@@ -235,9 +235,11 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'schedule', provider: 'schedule-sync', display_name: 'MS Project / Primavera P6 schedule sync', auth_type: 'api_key',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { direction: 'two_way', sync_interval_minutes: 60, evm_in_export: true, test_path: '/' },
-    required_config: ['schedule_provider', 'project_key', 'base_url', 'file_format'], secret_fields: ['secret'],
-    scopes: [], webhook_events: [], expiry_fields: ['secret_expires_at'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 60, evm_in_export: true,
+      conflict_policy: 'manual', page_size: 100, webhook_enabled: false, delete_propagation: false },
+    required_config: ['schedule_provider', 'project_key', 'file_format'],
+    secret_fields: ['api_token', 'webhook_secret'],
+    scopes: [], webhook_events: ['schedule_updated', 'schedule_deleted'], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({

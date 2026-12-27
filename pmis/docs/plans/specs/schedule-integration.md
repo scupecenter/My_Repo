@@ -41,11 +41,27 @@ Enabling also requires a secret (shared DB rule: `ext_setting_save`).
 - Inbound: the audited admin/automation endpoint `POST
   /settings/integrations/external/schedule/import` (provider schedule JSON + optional
   `file_ref`) is the single firing point. It upserts links and writes the linked
-  tasks' planned dates. No background job is added.
+  tasks' planned dates. The scheduled `schedule_sync` job (job_registry, minutes cadence, no-op while the kind is
+  off) pulls the provider native activity/task list page by page on the configured interval
+  and applies it locally; `POST .../schedule/sync` is the manual run-now. Inbound webhook
+  `POST /integrations/schedule/webhook` is HMAC-signed with the sealed webhook secret,
+  deduped by delivery id, with optional delete propagation.
 - Outbound: the audited admin/automation endpoint `POST
   /settings/integrations/external/schedule/export` is the single firing point. It
-  posts the payload to the configured provider API when one is set, otherwise returns
-  the payload for file download; the run is marked either way.
+  posts the native file (XER / P6 XML / Project XML) to the configured provider API
+  when one is set, otherwise returns it for file download; retry with backoff,
+  dead-letter run state and an idempotency key on every attempt.
+- Native files: `POST .../schedule/import-file` parses Primavera P6 XER, P6 XML and
+  Microsoft Project XML, and reads the MPP OLE2 container (embedded Project XML).
+  A binary MPP14 record stream without embedded XML, and binary MPP writing, have no
+  published layout and are refused/named, never guessed; Project XML is the native
+  MS Project exchange file. Custom `field_map` and `conflict_policy`
+  (manual/external_wins/local_wins) apply on every inbound path.
+- Delete: `DELETE .../schedule/links/{id}` removes one link; `DELETE
+  .../schedule` disables the kind, clears the sealed secret/config and removes every
+  link and run row. Links carry real FKs (`task_id`/`site_id`, ON DELETE CASCADE).
+  Schedule events enter the single `automation_event_outbox` through
+  `automation_emit_event`; no second outbox exists.
 
 ## Input
 

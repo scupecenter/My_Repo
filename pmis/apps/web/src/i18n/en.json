@@ -18311,7 +18311,18 @@
     "file_ref": "File reference",
     "empty_runs": "No runs yet.",
     "tasks_json": "Tasks (JSON array)",
-    "evm_in_export": "Include EVM status in export"
+    "evm_in_export": "Include EVM status in export",
+    "page_size": "Page size",
+    "webhook_enabled": "Inbound webhook",
+    "webhook_callback_url": "Webhook callback URL",
+    "delete_propagation": "Delete propagation",
+    "import_file": "Import native file",
+    "file_content": "File content (XER/XML text)",
+    "sync_now": "Sync now",
+    "api_token": "Provider API token",
+    "webhook_secret": "Webhook secret",
+    "field_map": "Custom field mapping",
+    "field_map_hint": "JSON list of {source, target, required}"
   },
   "intfw": {
     "health": "Health",

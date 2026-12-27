@@ -105,6 +105,8 @@ CREATE TABLE IF NOT EXISTS public.schedule_links (
   payload          jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
   last_error       text,
   last_synced_at   timestamptz,
+  task_id          uuid REFERENCES public.task_instances (id) ON DELETE CASCADE,
+  site_id          uuid REFERENCES public.sites (id) ON DELETE CASCADE,
   created_by       uuid REFERENCES public.users (id),
   created_at       timestamptz NOT NULL DEFAULT now(),
   updated_at       timestamptz NOT NULL DEFAULT now(),
@@ -122,6 +124,9 @@ CREATE TABLE IF NOT EXISTS public.schedule_runs (
   counts       jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(counts) = 'object'),
   note         text,
   payload      jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+  dedupe_key   text,
+  attempts     integer NOT NULL DEFAULT 0,
+  next_retry_at timestamptz,
   received_at  timestamptz NOT NULL DEFAULT now(),
   processed_at timestamptz
 );
@@ -172,7 +177,8 @@ CREATE OR REPLACE FUNCTION public.schedule_run_json(p public.schedule_runs) RETU
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('id', p.id, 'provider', p.provider, 'project_key', p.project_key,
     'direction', p.direction, 'file_ref', p.file_ref, 'status', p.status, 'counts', p.counts,
-    'note', p.note, 'received_at', p.received_at, 'processed_at', p.processed_at)
+    'note', p.note, 'dedupe_key', p.dedupe_key, 'attempts', p.attempts,
+    'next_retry_at', p.next_retry_at, 'received_at', p.received_at, 'processed_at', p.processed_at)
 $$;
 
 -- The local row a link names must exist, so every relation resolves; an unknown id is refused.
@@ -195,7 +201,7 @@ DECLARE
   v_ext text := btrim(COALESCE(p_json->>'external_id', ''));
 BEGIN
   PERFORM public.ext_require_enabled('schedule');
-  PERFORM public.ext_require_write();
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN PERFORM public.ext_require_write(); END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF v_provider NOT IN ('ms_project', 'p6') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A schedule provider (ms_project or p6) is required.'));
@@ -241,7 +247,8 @@ END $$;
 CREATE OR REPLACE FUNCTION public.schedule_links_json(p_provider text, p_project text, p_limit integer DEFAULT 100, p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync'
+     AND NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
@@ -280,7 +287,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE run public.schedule_runs%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_enabled('schedule');
-  PERFORM public.calc_require_admin('admin.settings', true);
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN PERFORM public.calc_require_admin('admin.settings', true); END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF p_provider NOT IN ('ms_project', 'p6') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A schedule provider (ms_project or p6) is required.'));
@@ -304,8 +311,8 @@ CREATE OR REPLACE FUNCTION public.schedule_run_mark(p_id uuid, p_status text, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE run public.schedule_runs%ROWTYPE;
 BEGIN
-  PERFORM public.ext_require_write();  -- in-DB proof: the signed-in actor may write integrations (admin check inside the database)
-  IF p_status NOT IN ('processed', 'sent', 'failed', 'conflict', 'dead_letter') THEN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN PERFORM public.ext_require_write(); END IF;
+  IF p_status NOT IN ('processed', 'sent', 'failed', 'conflict', 'dead_letter', 'retry', 'duplicate') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   UPDATE public.schedule_runs SET status = p_status, note = p_note,
@@ -322,7 +329,8 @@ CREATE OR REPLACE FUNCTION public.schedule_export_json(p_provider text, p_projec
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   PERFORM public.ext_require_enabled('schedule');
-  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync'
+     AND NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
@@ -364,7 +372,7 @@ DECLARE
   v_status text := 'processed';
 BEGIN
   PERFORM public.ext_require_enabled('schedule');
-  PERFORM public.calc_require_admin('admin.settings', true);
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN PERFORM public.calc_require_admin('admin.settings', true); END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF v_provider NOT IN ('ms_project', 'p6') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A schedule provider (ms_project or p6) is required.'));
@@ -535,6 +543,190 @@ BEGIN
       schedule_run_start(text, text, text, text, text), schedule_run_mark(uuid, text, text, jsonb),
       schedule_export_json(text, text), schedule_import_apply(jsonb, text)
       TO pmis_app;
+  END IF;
+END $$;
+
+-- Native completion (point 36, criteria 1-8): real foreign keys, complete delete, the single
+-- automation outbox, dedupe/retry/dead-letter run state and the scheduled-sync loop seed.
+-- Additive and idempotent, like the rest of this migration.
+
+-- Real FKs: a link names a task_instances row or a sites row, enforced by the database,
+-- and deleting the local row deletes its link (no orphan can survive). local_id stays as
+-- the text mirror the doors already return; the trigger keeps the FK columns in step.
+ALTER TABLE public.schedule_links
+  ADD COLUMN IF NOT EXISTS task_id uuid REFERENCES public.task_instances (id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS site_id uuid REFERENCES public.sites (id) ON DELETE CASCADE;
+UPDATE public.schedule_links l SET task_id = t.id
+  FROM public.task_instances t WHERE l.entity_type = 'task' AND t.id::text = l.local_id AND l.task_id IS NULL;
+UPDATE public.schedule_links l SET site_id = s.id
+  FROM public.sites s WHERE l.entity_type = 'site' AND s.id::text = l.local_id AND l.site_id IS NULL;
+-- A link whose local row is already gone names nothing; it is removed, never kept as an orphan.
+DELETE FROM public.schedule_links
+ WHERE (entity_type = 'task' AND task_id IS NULL) OR (entity_type = 'site' AND site_id IS NULL);
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'schedule_links_fk_check') THEN
+    ALTER TABLE public.schedule_links ADD CONSTRAINT schedule_links_fk_check CHECK (
+      (entity_type = 'task' AND task_id IS NOT NULL AND site_id IS NULL)
+      OR (entity_type = 'site' AND site_id IS NOT NULL AND task_id IS NULL));
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS schedule_links_task_idx ON public.schedule_links (task_id);
+CREATE INDEX IF NOT EXISTS schedule_links_site_idx ON public.schedule_links (site_id);
+
+CREATE OR REPLACE FUNCTION public.schedule_link_fk_sync() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.entity_type = 'task' THEN
+    SELECT id INTO NEW.task_id FROM public.task_instances WHERE id::text = NEW.local_id;
+    NEW.site_id := NULL;
+  ELSIF NEW.entity_type = 'site' THEN
+    SELECT id INTO NEW.site_id FROM public.sites WHERE id::text = NEW.local_id;
+    NEW.task_id := NULL;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS schedule_links_fk_sync ON public.schedule_links;
+CREATE TRIGGER schedule_links_fk_sync BEFORE INSERT OR UPDATE OF entity_type, local_id
+  ON public.schedule_links FOR EACH ROW EXECUTE FUNCTION public.schedule_link_fk_sync();
+
+-- Run state for scheduled/webhook sync: dedupe (one delivery applied once), retry with a
+-- next-attempt time, and dead_letter as the terminal failure state (already in the check).
+ALTER TABLE public.schedule_runs
+  ADD COLUMN IF NOT EXISTS dedupe_key text,
+  ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS next_retry_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS schedule_runs_dedupe_idx
+  ON public.schedule_runs (dedupe_key) WHERE dedupe_key IS NOT NULL;
+DO $$ BEGIN
+  ALTER TABLE public.schedule_runs DROP CONSTRAINT IF EXISTS schedule_runs_direction_check;
+  ALTER TABLE public.schedule_runs ADD CONSTRAINT schedule_runs_direction_check
+    CHECK (direction IN ('import', 'export', 'sync', 'webhook'));
+  ALTER TABLE public.schedule_runs DROP CONSTRAINT IF EXISTS schedule_runs_status_check;
+  ALTER TABLE public.schedule_runs ADD CONSTRAINT schedule_runs_status_check
+    CHECK (status IN ('queued', 'processed', 'sent', 'failed', 'conflict', 'dead_letter', 'retry', 'duplicate'));
+END $$;
+
+-- The single outbox: schedule events enter automation_event_outbox through the one
+-- automation_emit_event intake (4297/4298) with its dedupe key; no second outbox table,
+-- queue or dispatcher is created here. Subject carries ids/counts only, never a secret.
+CREATE OR REPLACE FUNCTION public.schedule_outbox_emit(p_event text, p_subject jsonb, p_dedupe text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NULL THEN
+    RETURN jsonb_build_object('status', 'outbox_unavailable', 'event', p_event);
+  END IF;
+  RETURN public.automation_emit_event('schedule', p_event,
+    COALESCE(p_subject, '{}'::jsonb) - 'secret' - 'api_token' - 'webhook_secret', p_dedupe);
+END $$;
+
+-- Dedupe-aware run start: the same delivery (same dedupe key) returns the existing run
+-- marked duplicate and writes nothing new, so a retried webhook/sync applies once.
+CREATE OR REPLACE FUNCTION public.schedule_run_start_dedupe(
+  p_provider text, p_project text, p_direction text, p_file_ref text, p_dedupe text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE run public.schedule_runs%ROWTYPE;
+BEGIN
+  PERFORM public.ext_require_enabled('schedule');
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN PERFORM public.calc_require_admin('admin.settings', true); END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_dedupe IS NOT NULL THEN
+    SELECT * INTO run FROM public.schedule_runs WHERE dedupe_key = p_dedupe;
+    IF FOUND THEN
+      RETURN public.schedule_run_json(run) || jsonb_build_object('duplicate', true);
+    END IF;
+  END IF;
+  INSERT INTO public.schedule_runs (provider, project_key, direction, file_ref, status, dedupe_key)
+  VALUES (p_provider, p_project, p_direction, NULLIF(btrim(COALESCE(p_file_ref, '')), ''), 'queued', p_dedupe)
+  RETURNING * INTO run;
+  PERFORM public.ext_audit('schedule_run_start', 'schedule_run', run.id::text, NULL,
+    jsonb_build_object('provider', run.provider, 'project_key', run.project_key,
+                       'direction', run.direction), btrim(p_reason));
+  RETURN public.schedule_run_json(run) || jsonb_build_object('duplicate', false);
+END $$;
+
+-- Complete delete, one link: admin, reason, audited, outbox event, row gone.
+CREATE OR REPLACE FUNCTION public.schedule_link_delete(p_id uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.schedule_links%ROWTYPE;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.schedule_links WHERE id = p_id RETURNING * INTO row;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  PERFORM public.ext_audit('schedule_link_delete', 'schedule_link', row.id::text,
+    jsonb_build_object('provider', row.provider, 'project_key', row.project_key,
+                       'entity_type', row.entity_type, 'local_id', row.local_id,
+                       'external_id', row.external_id), NULL, btrim(p_reason));
+  PERFORM public.schedule_outbox_emit('schedule_link_deleted',
+    jsonb_build_object('provider', row.provider, 'project_key', row.project_key,
+                       'external_id', row.external_id),
+    'schedule:link-deleted:' || row.id::text);
+  RETURN jsonb_build_object('deleted', true, 'id', row.id, 'external_id', row.external_id);
+END $$;
+
+-- Complete delete, whole integration data: every link and run row is removed (the service
+-- first disables the kind and clears the sealed secret through ext_setting_save, so no
+-- credential, config, link or run history of this integration remains). Audited with counts.
+CREATE OR REPLACE FUNCTION public.schedule_delete_all(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n_links int; n_runs int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.schedule_links; GET DIAGNOSTICS n_links = ROW_COUNT;
+  DELETE FROM public.schedule_runs; GET DIAGNOSTICS n_runs = ROW_COUNT;
+  PERFORM public.ext_audit('schedule_delete_all', 'schedule', NULL,
+    jsonb_build_object('links', n_links, 'runs', n_runs), NULL, btrim(p_reason));
+  PERFORM public.schedule_outbox_emit('schedule_deleted',
+    jsonb_build_object('links', n_links, 'runs', n_runs),
+    'schedule:deleted:' || n_links::text || ':' || n_runs::text || ':' || txid_current()::text);
+  RETURN jsonb_build_object('deleted', true, 'links', n_links, 'runs', n_runs);
+END $$;
+
+-- The signed schedule_sync job reads its setting through this door only (m365 pattern):
+-- no person, no request transaction, and the secret stays sealed in secret_enc.
+CREATE OR REPLACE FUNCTION public.schedule_job_setting() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'schedule_sync' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed schedule_sync job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('kind', 'schedule', 'enabled', public.ext_enabled('schedule'),
+    'config', COALESCE(s.config, '{}'::jsonb), 'secret_enc', s.secret_enc)
+  FROM (SELECT 1) one LEFT JOIN public.ext_integration_settings s ON s.kind = 'schedule');
+END $$;
+
+-- The scheduled-sync loop (job_registry, 8040 pattern): seeded ON at minutes cadence; the
+-- loop itself does nothing while the schedule integration is off, so activation stays the
+-- one admin decision on the integration screen (provider, project, secret, interval).
+DO $$ BEGIN
+  IF to_regclass('public.job_registry') IS NOT NULL THEN
+    INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+      ('schedule_sync', 'Schedule sync tick (MS Project / Primavera P6)', 'مزامنة الجدول الزمني', 'minutes', true)
+    ON CONFLICT (code) DO UPDATE SET label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar,
+      cadence = EXCLUDED.cadence;
+  END IF;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['schedule_link_fk_sync()',
+      'schedule_outbox_emit(text,jsonb,text)',
+      'schedule_run_start_dedupe(text,text,text,text,text,text)',
+      'schedule_link_delete(uuid,text)', 'schedule_delete_all(text)', 'schedule_job_setting()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION schedule_outbox_emit(text, jsonb, text),
+      schedule_run_start_dedupe(text, text, text, text, text, text),
+      schedule_link_delete(uuid, text), schedule_delete_all(text), schedule_job_setting() TO pmis_app;
   END IF;
 END $$;
 

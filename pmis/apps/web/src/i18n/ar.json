@@ -18445,7 +18445,18 @@
     "file_ref": "مرجع الملف",
     "empty_runs": "لا توجد تشغيلات بعد.",
     "tasks_json": "المهام (مصفوفة JSON)",
-    "evm_in_export": "تضمين حالة القيمة المكتسبة (EVM) في التصدير"
+    "evm_in_export": "تضمين حالة القيمة المكتسبة (EVM) في التصدير",
+    "page_size": "حجم الصفحة",
+    "webhook_enabled": "Webhook وارد",
+    "webhook_callback_url": "رابط رد Webhook",
+    "delete_propagation": "نشر الحذف",
+    "import_file": "استيراد ملف أصلي",
+    "file_content": "محتوى الملف (نص XER/XML)",
+    "sync_now": "مزامنة الآن",
+    "api_token": "رمز API للمزود",
+    "webhook_secret": "سر Webhook",
+    "field_map": "تعيين الحقول المخصص",
+    "field_map_hint": "قائمة JSON من {source, target, required}"
   },
   "intfw": {
     "health": "الصحة",

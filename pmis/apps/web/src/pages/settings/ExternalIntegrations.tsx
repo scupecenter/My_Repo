@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useScheduleTestConnection, useImportSchedule, useExportSchedule, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useScheduleLinks, useSaveScheduleLink, useScheduleTestConnection, useImportSchedule, useExportSchedule, useImportScheduleFile, useSyncSchedule, useDeleteScheduleLink, useDeleteSchedule, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -146,7 +146,12 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'file_format', label: 'extint.file_format', type: 'select', options: [{ value: 'mpp', label: 'MPP' }, { value: 'xml', label: 'XML' }, { value: 'xer', label: 'XER' }] },
     { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
+    { key: 'page_size', label: 'extint.page_size', type: 'number' },
+    { key: 'webhook_enabled', label: 'extint.webhook_enabled', type: 'bool' },
+    { key: 'webhook_callback_url', label: 'extint.webhook_callback_url', type: 'text' },
+    { key: 'delete_propagation', label: 'extint.delete_propagation', type: 'bool' },
     { key: 'evm_in_export', label: 'extint.evm_in_export', type: 'bool' },
   ],
   // __MORE_KIND_FIELDS__
@@ -185,6 +190,7 @@ const SECRET_PARTS: Record<string, string[]> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
+  schedule: ['api_token', 'webhook_secret'],
 };
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
 export function pruneConfig(config: Record<string, unknown>): Record<string, unknown> {
@@ -824,12 +830,19 @@ function LinksSection({ empty, children }: { empty: boolean; children: ReactNode
   );
 }
 
-function ScheduleActivity({ ar }: { ar: boolean }) {
+function ScheduleActivity({ ar, item }: { ar: boolean; item?: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
   const links = useScheduleLinks();
   const saveLink = useSaveScheduleLink();
   const imp = useImportSchedule();
+  const impFile = useImportScheduleFile();
+  const syncNow = useSyncSchedule();
+  const delLink = useDeleteScheduleLink();
+  const delAll = useDeleteSchedule();
+  const saveSetting = useSaveExternalIntegration();
+  const [fieldMapOpen, setFieldMapOpen] = useState(false);
+  const [fieldMapJson, setFieldMapJson] = useState(() => JSON.stringify(item?.config.field_map ?? [], null, 2));
   const exp = useExportSchedule();
   const testConn = useScheduleTestConnection();
   const [testOpen, setTestOpen] = useState(false);
@@ -849,6 +862,12 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
   const [importMode, setImportMode] = useState<'preview' | 'apply'>('preview');
   const [importResult, setImportResult] = useState<Awaited<ReturnType<typeof imp.mutateAsync>> | null>(null);
   const [exportPayload, setExportPayload] = useState<string | null>(null);
+  const [fileOpen, setFileOpen] = useState(false);
+  const [fileFormat, setFileFormat] = useState('xer');
+  const [fileContent, setFileContent] = useState('');
+  const [syncOpen, setSyncOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteLinkId, setDeleteLinkId] = useState<string | null>(null);
   if (!links.data) return <QueryFallback queries={[links]} testid="schedule-links-loading" />;
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-schedule">
@@ -874,6 +893,7 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
           <li key={l.id} className="py-2 text-sm">
             <span className="font-medium">{l.external_id}</span>
             <span className="text-mute"> · {l.entity_type} · {l.wbs ?? ''} · {l.direction} · {l.status}</span>
+            <button className="btn btn-secondary ms-2" onClick={() => setDeleteLinkId(l.id)}>{t('extint.delete_item')}</button>
           </li>
         ))}
       </LinksSection>
@@ -882,7 +902,54 @@ function ScheduleActivity({ ar }: { ar: boolean }) {
         <button className="btn btn-secondary" onClick={() => { setImportMode('apply'); setImportOpen(true); }}>{t('extint.import')}</button>
         <button className="btn btn-secondary" onClick={() => setExportOpen(true)}>{t('extint.export')}</button>
         <button className="btn btn-secondary" disabled={testConn.isPending} onClick={() => setTestOpen(true)}>{t('extint.test_connection')}</button>
+        <button className="btn btn-secondary" onClick={() => setFileOpen(true)}>{t('extint.import_file')}</button>
+        <button className="btn btn-secondary" disabled={syncNow.isPending} onClick={() => setSyncOpen(true)}>{t('extint.sync_now')}</button>
+        <button className="btn btn-secondary" onClick={() => setFieldMapOpen(true)}>{t('extint.field_map')}</button>
+        <button className="btn btn-secondary" onClick={() => setDeleteOpen(true)}>{t('extint.delete_config')}</button>
       </div>
+      {(impFile.isError || syncNow.isError || delLink.isError || delAll.isError) && (
+        <p className="mt-2 text-sm text-danger" role="alert">{errText(impFile.error ?? syncNow.error ?? delLink.error ?? delAll.error, t)}</p>
+      )}
+      <FormDialog open={fileOpen} onClose={() => setFileOpen(false)} title={t('extint.import_file')} testid="extint-schedule-import-file" onSubmit={async (reason) => {
+        const r = await impFile.mutateAsync({ format: fileFormat, content: fileContent, mode: 'apply', confirm: true, reason });
+        setImportResult(r as never);
+        toast(t('settings.audited'));
+        setFileOpen(false);
+      }}>
+        <SelectField label="extint.file_format" value={fileFormat} onChange={setFileFormat} options={[{ value: 'xer', label: 'XER' }, { value: 'xml', label: 'XML' }, { value: 'mpp', label: 'MPP' }]} />
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.file_content')}</span>
+          <textarea className="input w-full" rows={6} value={fileContent} onChange={(e) => setFileContent(e.target.value)} />
+        </label>
+      </FormDialog>
+      <FormDialog open={fieldMapOpen} onClose={() => setFieldMapOpen(false)} title={t('extint.field_map')} testid="extint-schedule-field-map" onSubmit={async (reason) => {
+        if (!item) throw new Error('Settings not loaded');
+        const fieldMap = JSON.parse(fieldMapJson || '[]') as unknown;
+        await saveSetting.mutateAsync({ kind: 'schedule', enabled: item.enabled,
+          config: { ...item.config, field_map: fieldMap }, reason });
+        toast(t('settings.audited'));
+        setFieldMapOpen(false);
+      }}>
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">{t('extint.field_map_hint')}</span>
+          <textarea className="input w-full" rows={6} value={fieldMapJson} onChange={(e) => setFieldMapJson(e.target.value)} />
+        </label>
+      </FormDialog>
+      <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.sync_now')} testid="extint-schedule-sync" onSubmit={async (reason) => {
+        await syncNow.mutateAsync({ reason });
+        toast(t('settings.audited'));
+        setSyncOpen(false);
+      }} />
+      <FormDialog open={deleteLinkId !== null} onClose={() => setDeleteLinkId(null)} title={t('extint.delete_item')} testid="extint-schedule-delete-link" onSubmit={async (reason) => {
+        if (deleteLinkId) await delLink.mutateAsync({ id: deleteLinkId, reason });
+        toast(t('settings.audited'));
+        setDeleteLinkId(null);
+      }} />
+      <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid="extint-schedule-delete" onSubmit={async (reason) => {
+        await delAll.mutateAsync({ reason });
+        toast(t('settings.audited'));
+        setDeleteOpen(false);
+      }} />
       {testResult && <p className="mt-2 text-sm" role="status" data-testid="extint-schedule-test-result">{testResult}</p>}
       {testConn.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(testConn.error, t)}</p>}
       <FormDialog open={testOpen} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-schedule-test" onSubmit={async (reason) => {
@@ -946,7 +1013,7 @@ function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
-  if (kind === 'schedule') return <ScheduleActivity ar={ar} />;
+  if (kind === 'schedule') return <ScheduleActivity ar={ar} item={item} />;
   // __MORE_ACTIVITIES__
   return null;
 }

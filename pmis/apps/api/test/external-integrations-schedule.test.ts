@@ -160,4 +160,38 @@ describe('project schedule sync integration (9622)', () => {
     expect((await api.call('post', '/settings/integrations/external/schedule/import',
       { template: 'schedule-import', version: 1, provider: 'p6', project_key: 'SHAM_P6', tasks: [], reason })).status).toBe(422);
   });
+
+  it('native file import previews, sync needs a base_url, webhook is off, delete is complete', async () => {
+    const { api } = await adminApi(app, db);
+    // Native XER content for the configured MS Project provider is refused by name.
+    const wrong = await api.call('post', '/settings/integrations/external/schedule/import-file',
+      { format: 'xer', content: 'ERMHDR\t19.12', mode: 'preview', reason });
+    expect(wrong.status).toBe(422);
+    const xml = ['<?xml version="1.0"?>', '<Project xmlns="http://schemas.microsoft.com/project">',
+      '<Name>SHAM_MSP</Name><Tasks><Task><UID>11</UID><Name>Design</Name><WBS>W1</WBS>',
+      '<Start>2026-01-05T08:00:00</Start><Finish>2026-01-20T17:00:00</Finish></Task></Tasks></Project>'].join('');
+    const preview = await api.call('post', '/settings/integrations/external/schedule/import-file',
+      { format: 'xml', content: xml, mode: 'preview', reason });
+    expect(preview.status).toBe(200);
+    expect(preview.body.parsed_tasks).toBe(1);
+    expect(preview.body.imported).toBe(0);
+    // No provider base_url configured: API sync names the missing setting.
+    expect((await api.call('post', '/settings/integrations/external/schedule/sync', { reason })).status).toBe(422);
+    // Webhook off (no webhook secret/switch): unsigned delivery is refused.
+    expect((await api.call('post', '/integrations/schedule/webhook', { tasks: [] })).status).toBe(401);
+    // Delete: unknown link 404; complete delete disables, clears the secret and empties data.
+    expect((await api.call('delete', `/settings/integrations/external/schedule/links/${UNKNOWN_ID}`,
+      { reason })).status).toBe(404);
+    const deleted = await api.call('delete', '/settings/integrations/external/schedule', { reason });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.deleted).toBe(true);
+    const list = await api.call('get', '/settings/integrations/external/schedule/links');
+    expect(list.body.items).toEqual([]);
+    expect(list.body.runs).toEqual([]);
+    const settings = await api.call('get', '/settings/integrations/external');
+    const schedule = (settings.body.items as Record<string, unknown>[]).find((i) => i.kind === 'schedule');
+    expect(schedule?.enabled).toBe(false);
+    expect(schedule?.has_secret).toBe(false);
+    expect(JSON.stringify(settings.body)).not.toContain(SECRET);
+  });
 });

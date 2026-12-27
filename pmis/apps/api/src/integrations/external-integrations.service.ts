@@ -20,6 +20,11 @@ import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, google
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import {
+  applyFieldMap, conflictDecision, exportScheduleFile, parseProviderPage, parseScheduleFile,
+  scheduleDedupeKey, scheduleListPath, verifyScheduleWebhook, ScheduleFormatError,
+  type ScheduleFileFormat, type ScheduleProvider, type ScheduleTask,
+} from './schedule-native';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive', 'schedule'] as const;
@@ -27,6 +32,8 @@ const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
+  // Schedule (9622): provider API token + inbound webhook signing secret, sealed together.
+  schedule: ['api_token', 'webhook_secret'],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
 
@@ -38,6 +45,17 @@ const configSchema = z.object({
   schedule_provider: z.enum(['ms_project', 'p6']).optional(),
   file_format: z.enum(['mpp', 'xml', 'xer']).optional(),
   evm_in_export: z.boolean().optional(),
+  // Schedule native sync (9622): custom field mapping, inbound webhook, page size,
+  // delete propagation. All entered on the Settings screen; nothing from the environment.
+  field_map: z.array(z.object({
+    source: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/),
+    target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/),
+    required: z.boolean().default(false),
+  }).strict()).max(50).optional(),
+  webhook_enabled: z.boolean().optional(),
+  webhook_callback_url: httpsUrl.optional(),
+  page_size: z.number().int().min(1).max(500).optional(),
+  delete_propagation: z.boolean().optional(),
   workspace_name: z.string().trim().min(1).max(200).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
@@ -212,15 +230,36 @@ export function withoutExtActivationProof(config: Json): Json {
   return rest;
 }
 
-/** The exact schedule connection a test proves: provider, project, format, API base and secret. */
+/** Schedule credentials from the sealed secret: the {api_token, webhook_secret} envelope;
+ *  a legacy plain token is the api_token, never dropped. */
+export function scheduleSecrets(raw: string | null): { apiToken: string; webhookSecret: string } {
+  if (!raw) return { apiToken: '', webhookSecret: '' };
+  try {
+    const parsed = JSON.parse(raw) as Json;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      && ('api_token' in parsed || 'webhook_secret' in parsed)) {
+      return {
+        apiToken: typeof parsed.api_token === 'string' ? parsed.api_token : '',
+        webhookSecret: typeof parsed.webhook_secret === 'string' ? parsed.webhook_secret : '',
+      };
+    }
+  } catch { /* legacy plain token below */ }
+  return { apiToken: raw, webhookSecret: '' };
+}
+
+/** The exact schedule connection a test proves: provider, project, format, API base,
+ *  webhook switch/callback and both sealed credentials. */
 export function scheduleFingerprint(config: Json, secret: string | null): string {
+  const { apiToken, webhookSecret } = scheduleSecrets(secret);
   return JSON.stringify([
     typeof config.schedule_provider === 'string' ? config.schedule_provider : '',
     typeof config.project_key === 'string' ? config.project_key : '',
     typeof config.file_format === 'string' ? config.file_format : '',
     typeof config.base_url === 'string' ? config.base_url.replace(/\/+$/, '') : '',
     typeof config.test_path === 'string' ? config.test_path : '',
-    secret ?? '',
+    config.webhook_enabled === true ? 'webhook' : '',
+    typeof config.webhook_callback_url === 'string' ? config.webhook_callback_url : '',
+    apiToken, webhookSecret,
   ]);
 }
 
@@ -257,6 +296,8 @@ const scheduleImportBody = z.object({
     predecessors: z.array(z.string().trim().min(1).max(512)).max(200).default([]),
     entity_type: z.enum(['task', 'site']).optional(),
     local_id: z.string().trim().min(1).max(200).optional(),
+    external_version: z.string().trim().max(200).optional(),
+    custom: z.record(z.string().max(120), z.string().max(1000)).optional(),
   }).strict()).max(5000),
   file_ref: z.string().trim().max(1000).optional(),
   reason,
@@ -412,6 +453,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private readonly log = new Logger('ExternalIntegrations');
   private teamsTimer: NodeJS.Timeout | undefined;
   private maintenanceTimer: NodeJS.Timeout | undefined;
+  private scheduleTimer: NodeJS.Timeout | undefined;
+  private scheduleBusy: Promise<unknown> | null = null;
+  private scheduleLastRunAt = 0;
   private teamsDispatchInflight = false;
   private zoomTimer: NodeJS.Timeout | undefined;
   private zoomBusy: Promise<unknown> | null = null;
@@ -453,6 +497,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`));
     }, 3_600_000);
     this.maintenanceTimer.unref();
+    // 9622 scheduled sync: every minute the signed schedule_sync job checks whether the
+    // admin-configured interval has elapsed; off/unconfigured is a silent no-op.
+    this.scheduleTimer = setInterval(() => {
+      void gated(this.db, 'schedule_sync', () => this.scheduleSyncTick())
+        .catch((e: unknown) => this.log.warn(`schedule_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+    }, 60_000);
+    this.scheduleTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -462,6 +513,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.teamsTimer = undefined;
     if (this.maintenanceTimer) clearInterval(this.maintenanceTimer);
     this.maintenanceTimer = undefined;
+    if (this.scheduleTimer) clearInterval(this.scheduleTimer);
+    this.scheduleTimer = undefined;
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
   }
 
@@ -625,6 +678,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private async mergedEnvelopeSecret(kind: ExtKind, keys: string[], incoming: string): Promise<string> {
     let parsed: unknown;
     try { parsed = JSON.parse(incoming); } catch { parsed = null; }
+    if (kind === 'schedule' && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))) {
+      parsed = { api_token: incoming };
+    }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
     }
@@ -635,7 +691,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const cur = await this.setting(kind);
     let merged: Json = {};
     if (cur.secret) {
-      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch { merged = {}; }
+      try { merged = { ...this.secretEnvelope(cur.secret) }; } catch {
+        merged = kind === 'schedule' ? { api_token: cur.secret } : {};
+      }
     }
     for (const k of keys) {
       const v = (parsed as Json)[k];
@@ -668,7 +726,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         effectiveEnv = JSON.parse(secretText) as Json;
       } else {
         const cur = await this.setting(kind);
-        effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+        effectiveEnv = cur.secret
+          ? (kind === 'schedule' && !cur.secret.trim().startsWith('{')
+            ? { api_token: cur.secret } : this.secretEnvelope(cur.secret))
+          : {};
       }
     }
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
@@ -704,6 +765,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (b.enabled && kind === 'schedule' && (!b.config.schedule_provider || !b.config.project_key)) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A schedule provider and project key are required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'schedule' && !effectiveEnv.api_token) {
+      throw problems.validation([{ path: '/secret/api_token', code: 'invalid', message: 'A provider API token is required to enable this integration.' }]);
+    }
+    if (b.enabled && kind === 'schedule' && b.config.webhook_enabled && !effectiveEnv.webhook_secret) {
+      throw problems.validation([{ path: '/secret/webhook_secret', code: 'invalid', message: 'A webhook secret is required to enable the schedule webhook.' }]);
+    }
+    if (b.enabled && kind === 'schedule' && b.config.webhook_enabled && !b.config.webhook_callback_url) {
+      throw problems.validation([{ path: '/config/webhook_callback_url', code: 'invalid', message: 'The public webhook callback URL is required to enable the schedule webhook.' }]);
     }
     if (b.enabled && kind === 'slack' && !effectiveEnv.webhook_url && !effectiveEnv.bot_token) {
       throw problems.validation([{ path: '/secret/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required to enable this integration.' }]);
@@ -2910,8 +2980,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
   // ---- Project schedule sync (migration 9622) ----
-  private async scheduleSetting(): Promise<{ provider: string; projectKey: string; config: Json; secret: string }> {
-    const s = await this.setting('schedule');
+  private async scheduleSetting(job = false): Promise<{
+    provider: ScheduleProvider; projectKey: string; config: Json; secret: string;
+    apiToken: string; webhookSecret: string;
+  }> {
+    const s = job
+      ? await (async () => {
+          const r = await this.doorJob(Prisma.sql`SELECT schedule_job_setting() AS r`, 'schedule_sync');
+          return { enabled: r.enabled === true, config: (r.config as Json) ?? {},
+            secret: this.decryptStoredSecret('schedule', r) };
+        })()
+      : await this.setting('schedule');
     if (!s.enabled || !s.secret) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'Project schedule sync is off. A System Admin enables it in Settings first.' });
     }
@@ -2923,7 +3002,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!/^[A-Z][A-Z0-9_]{1,19}$/.test(projectKey)) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required.' }]);
     }
-    return { provider, projectKey, config: s.config, secret: s.secret };
+    const { apiToken, webhookSecret } = scheduleSecrets(s.secret);
+    return { provider: provider as ScheduleProvider, projectKey, config: s.config,
+      secret: s.secret, apiToken, webhookSecret };
+  }
+
+  /** The one automation outbox (automation_event_outbox via automation_emit_event):
+   *  ids/counts only, never a secret; a failure to emit never fails the sync itself. */
+  private async scheduleOutbox(event: string, subject: Json, dedupe: string, job = false): Promise<void> {
+    const sql = Prisma.sql`SELECT schedule_outbox_emit(${event}::text, ${JSON.stringify(subject)}::jsonb, ${dedupe}::text) AS r`;
+    await (job ? this.doorJob(sql, 'schedule_sync') : this.door(sql)).catch(() => undefined);
   }
 
   /**
@@ -2955,7 +3043,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if ((provider === 'p6' && format === 'mpp') || (provider === 'ms_project' && format === 'xer')) {
       missing.push({ path: '/config/file_format', code: 'invalid', message: 'The file format does not belong to the chosen schedule provider (MS Project: mpp/xml, P6: xer/xml).' });
     }
-    if (!secret) missing.push({ path: '/secret', code: 'invalid', message: 'A provider secret is required to test.' });
+    if (!scheduleSecrets(secret).apiToken) missing.push({ path: '/secret/api_token', code: 'invalid', message: 'A provider API token is required to test.' });
+    if (config.webhook_enabled === true && !scheduleSecrets(secret).webhookSecret) {
+      missing.push({ path: '/secret/webhook_secret', code: 'invalid', message: 'A webhook secret is required to test the webhook connection.' });
+    }
     if (missing.length) throw problems.validation(missing);
     const baseUrl = typeof config.base_url === 'string' ? config.base_url.replace(/\/+$/, '') : '';
     const mode = baseUrl ? 'api' : 'file';
@@ -2964,10 +3055,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       : 'A provider base_url is required for a real connection test; file-only settings cannot prove activation.';
     let status: number | null = null;
     if (baseUrl) {
-      const testPath = typeof config.test_path === 'string' && config.test_path ? config.test_path : '/';
+      // Native probe: the provider's own paginated activity/task list (first page, one row),
+      // unless the admin pinned a test_path. Pinned https, no redirects (SSRF guard).
+      const testPath = typeof config.test_path === 'string' && config.test_path
+        ? config.test_path
+        : scheduleListPath(provider as ScheduleProvider, projectKey, 1, 1);
       try {
         const res = await this.pinnedFetch(`${baseUrl}${testPath}`, {
-          headers: { Authorization: `Bearer ${secret}` },
+          headers: { Authorization: `Bearer ${scheduleSecrets(secret).apiToken}`, Accept: 'application/json' },
         });
         status = res.status;
         ok = res.ok;
@@ -3006,10 +3101,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT schedule_links_json(${provider}::text, ${projectKey}::text, ${limit}::int, ${offset}::int) AS r`);
   }
 
-  private async allScheduleLinks(): Promise<Json[]> {
+  private async allScheduleLinks(job = false): Promise<Json[]> {
     const out: Json[] = [];
     for (let offset = 0; ; offset += 500) {
-      const page = await this.listScheduleLinks('500', String(offset));
+      const page = job
+        ? await this.doorJob(Prisma.sql`SELECT schedule_links_json(NULL::text, NULL::text, 500::int, ${offset}::int) AS r`, 'schedule_sync')
+        : await this.listScheduleLinks('500', String(offset));
       const items = (page.items as Json[] | undefined) ?? [];
       out.push(...items);
       if (page.next_offset === null || page.next_offset === undefined || items.length === 0) return out;
@@ -3049,18 +3146,40 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  file is refused. Preview classifies new/existing/duplicate/conflict writing nothing; apply
    *  refuses whole on any conflict (no partial), SQL pre-validates every row before any write. */
   async importSchedule(raw: unknown): Promise<Json> {
+    return this.importScheduleInternal(raw, false);
+  }
+
+  private async importScheduleInternal(raw: unknown, job: boolean): Promise<Json> {
     const b = parse(scheduleImportBody, raw);
-    const { provider, projectKey } = await this.scheduleSetting();
+    const { provider, projectKey, config } = await this.scheduleSetting(job);
     if (b.provider !== provider || b.project_key !== projectKey) {
       throw problems.validation([{ path: '/provider', code: 'invalid', message: 'The file belongs to another schedule provider or project; nothing was applied.' }]);
     }
-    const storedLinks = (await this.allScheduleLinks()).map((l) => ({
+    // Custom field mapping (Settings): mapped sources land on their targets before
+    // classification; a missing required source refuses the whole file.
+    let mappedTasks: typeof b.tasks;
+    try {
+      mappedTasks = applyFieldMap(b.tasks as ScheduleTask[],
+        config.field_map as { source: string; target: string; required?: boolean }[] | undefined) as typeof b.tasks;
+    } catch (e) {
+      if (e instanceof ScheduleFormatError) {
+        throw problems.validation([{ path: '/config/field_map', code: 'invalid', message: e.message }]);
+      }
+      throw e;
+    }
+    const policy = (typeof config.conflict_policy === 'string' ? config.conflict_policy : 'manual') as
+      'manual' | 'external_wins' | 'local_wins';
+    const storedLinks = (await this.allScheduleLinks(job)).map((l) => ({
       entity_type: String(l.entity_type ?? ''), local_id: String(l.local_id ?? ''), external_id: String(l.external_id ?? ''),
+      planned_start: typeof l.planned_start === 'string' ? l.planned_start.slice(0, 10) : null,
+      planned_finish: typeof l.planned_finish === 'string' ? l.planned_finish.slice(0, 10) : null,
+      external_version: typeof l.external_version === 'string' ? l.external_version : null,
     }));
     const seen = new Map<string, string>(); const tasks: typeof b.tasks = []; const items: Json[] = [];
     let duplicates = 0; let conflicts = 0;
-    for (let i = 0; i < b.tasks.length; i += 1) {
-      const task = b.tasks[i]!;
+    let skipped = 0;
+    for (let i = 0; i < mappedTasks.length; i += 1) {
+      const task = mappedTasks[i]!;
       const pairing = `${task.entity_type ?? ''}\u0000${task.local_id ?? ''}`;
       const prior = seen.get(task.external_id);
       const sameExternal = storedLinks.find((l) => l.external_id === task.external_id);
@@ -3069,27 +3188,51 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (prior !== undefined || (sameExternal && task.local_id && sameExternal.local_id !== task.local_id) || (sameLocal && sameLocal.external_id !== task.external_id)) {
         conflicts += 1; items.push({ row: i + 1, status: 'conflict', external_id: task.external_id }); continue;
       }
+      // Conflict policy: changed planned dates against a stored link are a conflict
+      // under manual (apply refused whole), applied under external_wins, skipped
+      // under local_wins; an unchanged external version is a dedupe skip.
+      if (sameExternal && (task.planned_start || task.planned_finish)) {
+        const datesDiffer = (task.planned_start !== undefined && task.planned_start !== sameExternal.planned_start)
+          || (task.planned_finish !== undefined && task.planned_finish !== sameExternal.planned_finish);
+        const decision = conflictDecision(policy, task.external_version, sameExternal.external_version, datesDiffer);
+        if (decision === 'conflict') {
+          conflicts += 1; items.push({ row: i + 1, status: 'conflict', external_id: task.external_id }); continue;
+        }
+        if (decision === 'skip') {
+          skipped += 1; items.push({ row: i + 1, status: 'skipped', external_id: task.external_id }); continue;
+        }
+      }
       seen.set(task.external_id, pairing); tasks.push(task);
       items.push({ row: i + 1, status: sameExternal ? 'existing' : 'new', external_id: task.external_id });
     }
     const classified = { template: b.template, version: b.version, provider, project_key: projectKey,
       requires_confirmation: b.mode !== 'apply' || !b.confirm,
       previewed: items.filter((x) => x.status === 'new').length, existing: items.filter((x) => x.status === 'existing').length,
-      duplicates, conflicts, items };
+      duplicates, conflicts, skipped, conflict_policy: policy, items };
     if (b.mode === 'preview') return { ...classified, mode: 'preview', imported: 0 };
     if (!b.confirm) return { ...classified, mode: 'apply', status: 'confirmation_required', imported: 0 };
     if (conflicts > 0) return { ...classified, mode: 'apply', status: 'refused', imported: 0 };
     const rest: Record<string, unknown> = { ...b };
     delete rest.confirm;
     const payload = { ...rest, tasks, provider, project_key: projectKey };
-    const applied = await this.door(Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
+    const sql = Prisma.sql`SELECT schedule_import_apply(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`;
+    const applied = job ? await this.doorJob(sql, 'schedule_sync') : await this.door(sql);
+    await this.scheduleOutbox('schedule_imported',
+      { provider, project_key: projectKey, run_id: applied.run_id ?? null, counts: applied.counts ?? {} },
+      scheduleDedupeKey(provider, projectKey, 'import', String(applied.run_id ?? '')), job);
     return { ...applied, ...classified, mode: 'apply' };
   }
 
-  /** Exports the linked schedule: posts it to the provider API when one is configured, else returns the payload for file download. */
+  /** Exports the linked schedule in the native provider format (XER / P6 XML / Project XML):
+   *  posts the file to the provider API when one is configured, else returns it for download.
+   *  Retry with backoff, dead_letter run state and an idempotency key on every attempt. */
   async exportSchedule(raw: unknown): Promise<Json> {
-    const b = parse(pushBody, raw);
-    const { provider, projectKey, config, secret } = await this.scheduleSetting();
+    const b = parse(z.object({
+      payload: z.record(z.string(), z.unknown()).default({}),
+      format: z.enum(['mpp', 'xml', 'xer']).optional(),
+      reason,
+    }).strict(), raw);
+    const { provider, projectKey, config, apiToken } = await this.scheduleSetting();
     const run = await this.door(Prisma.sql`SELECT schedule_run_start(${provider}::text, ${projectKey}::text, 'export'::text, NULL::text, ${b.reason}::text) AS r`);
     const payload = await this.door(Prisma.sql`SELECT schedule_export_json(${provider}::text, ${projectKey}::text) AS r`);
     // Item 83 EVM link: the export carries the earned-value status of every linked
@@ -3109,10 +3252,29 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       payload.evm = evm;
     }
+    const requestedFormat = (b.format ?? (typeof config.file_format === 'string' ? config.file_format : 'xml')) as ScheduleFileFormat;
+    // Binary MPP writing has no published layout: export Project XML (MS Project opens it
+    // as the same schedule) and say so in the answer, never label XML bytes as MPP.
+    const format: ScheduleFileFormat = requestedFormat === 'mpp' ? 'xml' : requestedFormat;
+    const formatNote = requestedFormat === 'mpp'
+      ? 'Exported as Microsoft Project XML; binary MPP writing is not a published format.' : undefined;
+    let file: { filename: string; content_type: string; content: string };
+    try {
+      file = exportScheduleFile((payload.tasks as ScheduleTask[] | undefined) ?? [], provider, format, projectKey);
+    } catch (e) {
+      if (e instanceof ScheduleFormatError) {
+        await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid, 'failed'::text, ${e.message}::text, NULL::jsonb) AS r`);
+        throw problems.validation([{ path: '/format', code: 'invalid', message: e.message }]);
+      }
+      throw e;
+    }
     const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
     if (!baseUrl) {
-      const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid, 'processed'::text, 'export payload returned for file download'::text, NULL::jsonb) AS r`);
-      return { ...run, ...marked, payload };
+      const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid, 'processed'::text, 'native export file returned for download'::text, NULL::jsonb) AS r`);
+      await this.scheduleOutbox('schedule_exported',
+        { provider, project_key: projectKey, run_id: run.id, format },
+        scheduleDedupeKey(provider, projectKey, 'export', String(run.id)));
+      return { ...run, ...marked, payload, file, ...(formatNote ? { format_note: formatNote } : {}) };
     }
     const url = baseUrl.replace(/\/$/, '');
     let error: string | null = null;
@@ -3123,9 +3285,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       try {
         const res = await this.pinnedFetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}`,
-            'Idempotency-Key': String(run.id) },
-          body: JSON.stringify(payload),
+          headers: { 'Content-Type': file.content_type, Authorization: `Bearer ${apiToken}`,
+            'Idempotency-Key': scheduleDedupeKey(provider, projectKey, 'export', String(run.id)),
+            'X-Schedule-Filename': file.filename },
+          body: file.content,
         });
         if (!res.ok) { error = `provider answered ${res.status}`; transient = res.status === 429 || res.status >= 500; }
       } catch (e) {
@@ -3138,7 +3301,218 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const counts = JSON.stringify({ attempts, dead_letter: Boolean(error) });
     const marked = await this.door(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
       ${error ? 'dead_letter' : 'sent'}::text, ${error ?? 'exported'}::text, ${counts}::jsonb) AS r`);
-    return { ...run, ...marked, attempts };
+    if (error) this.log.warn(`schedule export dead-letter run ${String(run.id)} after ${attempts} attempts: ${error}`);
+    await this.scheduleOutbox(error ? 'schedule_export_dead_letter' : 'schedule_exported',
+      { provider, project_key: projectKey, run_id: run.id, attempts },
+      scheduleDedupeKey(provider, projectKey, 'export', String(run.id)));
+    return { ...run, ...marked, attempts, file: { filename: file.filename, content_type: file.content_type } };
+  }
+
+  /** Native file import: MPP/XER/XML content (base64 or text) parsed by schedule-native,
+   *  then the same preview/confirm/conflict/apply path as the JSON template import. */
+  async importScheduleFile(raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      format: z.enum(['mpp', 'xml', 'xer']),
+      content_base64: z.string().max(36_000_000).optional(),
+      content: z.string().max(26_000_000).optional(),
+      mode: z.enum(['preview', 'apply']).default('preview'),
+      confirm: z.boolean().default(false),
+      file_ref: z.string().trim().max(1000).optional(),
+      reason,
+    }).strict().refine((v) => Boolean(v.content_base64) !== Boolean(v.content),
+      'Send exactly one of content_base64 or content.'), raw);
+    const { provider, projectKey } = await this.scheduleSetting();
+    const bytes = b.content_base64 ? Buffer.from(b.content_base64, 'base64') : Buffer.from(b.content ?? '', 'utf8');
+    let parsed;
+    try {
+      parsed = parseScheduleFile(bytes, provider, b.format);
+    } catch (e) {
+      if (e instanceof ScheduleFormatError) {
+        throw problems.validation([{ path: '/content', code: 'invalid', message: e.message }]);
+      }
+      throw e;
+    }
+    if (parsed.project_key && /^[A-Z][A-Z0-9_]{1,19}$/.test(parsed.project_key)
+      && parsed.project_key !== projectKey && b.format !== 'xml') {
+      throw problems.validation([{ path: '/content', code: 'invalid',
+        message: 'The file belongs to another project; nothing was applied.' }]);
+    }
+    const result = await this.importScheduleInternal({
+      template: 'schedule-import', version: 1, provider, project_key: projectKey,
+      mode: b.mode, confirm: b.confirm, file_ref: b.file_ref, reason: b.reason,
+      tasks: parsed.tasks.map((t) => ({
+        external_id: t.external_id, wbs: t.wbs, name: t.name,
+        planned_start: t.planned_start, planned_finish: t.planned_finish,
+        predecessors: t.predecessors, entity_type: t.entity_type, local_id: t.local_id,
+        custom: t.custom,
+      })),
+    }, false);
+    return { ...result, format: b.format, parsed_tasks: parsed.tasks.length };
+  }
+
+  /** Paginated inbound pull from the provider's native API, applied locally through the
+   *  same import path. Manual (admin) and scheduled (signed schedule_sync job) share it. */
+  async syncSchedule(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    return this.syncScheduleInternal(b.reason, false);
+  }
+
+  private async syncScheduleInternal(reasonText: string, job: boolean): Promise<Json> {
+    const { provider, projectKey, config, apiToken } = await this.scheduleSetting(job);
+    const baseUrl = typeof config.base_url === 'string' ? config.base_url.replace(/\/+$/, '') : '';
+    if (!baseUrl) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid',
+        message: 'A provider base_url is required for API sync; file import/export works without one.' }]);
+    }
+    if (config.direction === 'outbound') {
+      return { status: 'skipped', detail: 'Direction is outbound only; inbound sync is off.' };
+    }
+    const pageSize = typeof config.page_size === 'number' ? config.page_size : 100;
+    const dedupe = scheduleDedupeKey(provider, projectKey, 'sync',
+      job ? new Date().toISOString().slice(0, 13) : randomUUID());
+    const runSql = Prisma.sql`SELECT schedule_run_start_dedupe(${provider}::text, ${projectKey}::text,
+      'sync'::text, NULL::text, ${dedupe}::text, ${reasonText}::text) AS r`;
+    const run = job ? await this.doorJob(runSql, 'schedule_sync') : await this.door(runSql);
+    if (run.duplicate === true) return { ...run, status: 'duplicate', imported: 0 };
+    const tasks: ScheduleTask[] = [];
+    let pages = 0;
+    let error: string | null = null;
+    for (let page = 1; page <= 100; page += 1) {
+      let pageTasks: ScheduleTask[] = [];
+      let hasMore = false;
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        error = null;
+        try {
+          const res = await this.pinnedFetch(
+            `${baseUrl}${scheduleListPath(provider, projectKey, page, pageSize)}`,
+            { headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' } });
+          if (!res.ok) {
+            error = `provider answered ${res.status}`;
+            if (res.status !== 429 && res.status < 500) break;
+          } else {
+            const parsedPage = parseProviderPage(provider, await res.json(), pageSize);
+            pageTasks = parsedPage.tasks; hasMore = parsedPage.hasMore;
+            break;
+          }
+        } catch (e) {
+          error = e instanceof Error ? e.message : 'provider request failed';
+        }
+        if (attempt < 3) await new Promise((r) => { const t = setTimeout(r, 250 * 2 ** (attempt - 1)); t.unref?.(); });
+      }
+      if (error) break;
+      pages += 1;
+      tasks.push(...pageTasks);
+      if (!hasMore || pageTasks.length === 0) break;
+    }
+    const markSql = (status: string, note: string, counts: Json) => Prisma.sql`
+      SELECT schedule_run_mark(${run.id as string}::uuid, ${status}::text, ${note}::text,
+        ${JSON.stringify(counts)}::jsonb) AS r`;
+    if (error) {
+      const marked = job
+        ? await this.doorJob(markSql('dead_letter', error, { pages, fetched: tasks.length }), 'schedule_sync')
+        : await this.door(markSql('dead_letter', error, { pages, fetched: tasks.length }));
+      this.log.warn(`schedule sync dead-letter run ${String(run.id)}: ${error}`);
+      await this.scheduleOutbox('schedule_sync_dead_letter',
+        { provider, project_key: projectKey, run_id: run.id, pages },
+        scheduleDedupeKey(provider, projectKey, 'sync-dead-letter', String(run.id)), job);
+      return { ...run, ...marked, pages, fetched: tasks.length };
+    }
+    const applied = await this.importScheduleInternal({
+      template: 'schedule-import', version: 1, provider, project_key: projectKey,
+      mode: 'apply', confirm: true, reason: reasonText,
+      tasks: tasks.map((t) => ({ ...t, predecessors: t.predecessors ?? [] })),
+    }, job);
+    const counts = { pages, fetched: tasks.length,
+      imported: (applied.counts as Json | undefined)?.imported ?? applied.imported ?? 0 };
+    const marked = job
+      ? await this.doorJob(markSql('processed', 'scheduled sync applied locally', counts), 'schedule_sync')
+      : await this.door(markSql('processed', 'sync applied locally', counts));
+    return { ...run, ...marked, ...applied, pages, fetched: tasks.length };
+  }
+
+  /** One scheduled pass: runs only when the integration is on and the admin interval elapsed. */
+  private async scheduleSyncTick(): Promise<void> {
+    if (this.scheduleBusy) return;
+    let setting: { config: Json };
+    try {
+      setting = await this.scheduleSetting(true);
+    } catch {
+      return; // off or unconfigured: silent no-op, never an error loop
+    }
+    const intervalMs = (typeof setting.config.sync_interval_minutes === 'number'
+      ? setting.config.sync_interval_minutes : 60) * 60_000;
+    if (Date.now() - this.scheduleLastRunAt < intervalMs) return;
+    this.scheduleLastRunAt = Date.now();
+    this.scheduleBusy = this.syncScheduleInternal('Scheduled schedule sync (schedule_sync).', true)
+      .catch((e: unknown) => this.log.warn(`schedule_sync pass failed: ${e instanceof Error ? e.message : 'error'}`));
+    try { await this.scheduleBusy; } finally { this.scheduleBusy = null; }
+  }
+
+  /** Inbound provider webhook: HMAC-signed with the sealed webhook secret, rate-limited,
+   *  deduped by delivery id/body hash, applied locally through the signed job doors. */
+  async scheduleWebhook(rawBody: Buffer | undefined, signature: string | undefined,
+    delivery: string | undefined, body: Json, ip: string | null): Promise<Json> {
+    const wait = await this.limiter.hit(`schedule-webhook:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const s = await this.setting('schedule', true);
+    const { webhookSecret } = scheduleSecrets(s.secret);
+    if (!s.enabled || s.config.webhook_enabled !== true || !webhookSecret
+      || !verifyScheduleWebhook(webhookSecret, rawBody?.toString('utf8') ?? '', signature)) {
+      throw problems.unauthenticated('The schedule webhook is off or the signature does not match.');
+    }
+    const { provider, projectKey } = await this.scheduleSetting(true);
+    const dedupe = scheduleDedupeKey(provider, projectKey, 'webhook',
+      delivery ?? rawBody?.toString('utf8') ?? '');
+    const run = await this.doorJob(Prisma.sql`SELECT schedule_run_start_dedupe(${provider}::text,
+      ${projectKey}::text, 'webhook'::text, ${delivery ?? null}::text, ${dedupe}::text,
+      'Schedule webhook delivery.'::text) AS r`, 'schedule_sync');
+    if (run.duplicate === true) return { ...run, status: 'duplicate', imported: 0 };
+    const rawTasks = Array.isArray(body.tasks) ? body.tasks : [body];
+    const tasks = (rawTasks as Json[]).map((t) => ({
+      external_id: String(t.external_id ?? t.Id ?? t.id ?? ''),
+      wbs: typeof t.wbs === 'string' ? t.wbs : undefined,
+      name: typeof t.name === 'string' ? t.name : undefined,
+      planned_start: typeof t.planned_start === 'string' ? t.planned_start.slice(0, 10) : undefined,
+      planned_finish: typeof t.planned_finish === 'string' ? t.planned_finish.slice(0, 10) : undefined,
+      predecessors: Array.isArray(t.predecessors) ? (t.predecessors as unknown[]).map(String) : [],
+      entity_type: t.entity_type === 'site' ? 'site' as const : 'task' as const,
+      local_id: typeof t.local_id === 'string' ? t.local_id : undefined,
+      external_version: typeof t.external_version === 'string' ? t.external_version : undefined,
+    })).filter((t) => t.external_id);
+    if (body.event_type === 'deleted' && typeof body.external_id === 'string'
+      && s.config.delete_propagation === true) {
+      const links = await this.allScheduleLinks(true);
+      const link = links.find((l) => l.external_id === body.external_id);
+      if (link) {
+        await this.doorJob(Prisma.sql`SELECT schedule_link_delete(${link.id as string}::uuid,
+          'Schedule webhook delete propagation.'::text) AS r`, 'schedule_sync').catch(() => undefined);
+      }
+    }
+    const applied = tasks.length ? await this.importScheduleInternal({
+      template: 'schedule-import', version: 1, provider, project_key: projectKey,
+      mode: 'apply', confirm: true, reason: 'Schedule webhook delivery.', tasks,
+    }, true) : { imported: 0 };
+    const marked = await this.doorJob(Prisma.sql`SELECT schedule_run_mark(${run.id as string}::uuid,
+      'processed'::text, 'webhook applied locally'::text,
+      ${JSON.stringify({ tasks: tasks.length })}::jsonb) AS r`, 'schedule_sync');
+    return { ...run, ...marked, ...applied };
+  }
+
+  /** Delete one schedule link completely (admin, reason, audited, outbox event). */
+  async deleteScheduleLink(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(reasonBody, raw);
+    return this.door(Prisma.sql`SELECT schedule_link_delete(${id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** Complete delete: disable the kind, clear the sealed secret and config, then remove
+   *  every link and run row. Nothing of this integration remains configured or stored. */
+  async deleteSchedule(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    await this.saveSetting('schedule', {
+      enabled: false, config: {}, clear_secret: true, reason: b.reason,
+    });
+    return this.door(Prisma.sql`SELECT schedule_delete_all(${b.reason}::text) AS r`);
   }
 
   // ---- Release management (FT-43) ----

@@ -1351,8 +1351,36 @@ export const useImportSchedule = () => {
 };
 export const useExportSchedule = () => {
   const qc = useQueryClient();
-  return useMutation<{ run_id: string; status: string; payload?: unknown }, ApiError, { reason: string }>({
+  return useMutation<{ run_id: string; status: string; payload?: unknown; file?: { filename: string; content_type: string; content?: string } }, ApiError, { format?: string; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/schedule/export', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useImportScheduleFile = () => {
+  const qc = useQueryClient();
+  return useMutation<{ status?: string; mode?: string; format?: string; parsed_tasks?: number; previewed?: number; duplicates?: number; conflicts?: number; imported?: number; counts?: Record<string, number> }, ApiError, { format: string; content_base64?: string; content?: string; mode?: 'preview' | 'apply'; confirm?: boolean; file_ref?: string; reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/import-file', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useSyncSchedule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ status: string; pages?: number; fetched?: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/schedule/sync', { body }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useDeleteScheduleLink = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; id: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.del(`/settings/integrations/external/schedule/links/${id}`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'schedule-links'),
+  });
+};
+export const useDeleteSchedule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; links: number; runs: number }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/settings/integrations/external/schedule', { body }),
     onSettled: () => refresh(qc, 'schedule-links'),
   });
 };

@@ -2056,6 +2056,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/external/schedule/import-template'],
   ['post', '/settings/integrations/external/schedule/import'],
   ['post', '/settings/integrations/external/schedule/export'],
+  ['post', '/settings/integrations/external/schedule/import-file'],
+  ['post', '/settings/integrations/external/schedule/sync'],
+  ['delete', '/settings/integrations/external/schedule/links/:id'],
+  ['delete', '/settings/integrations/external/schedule'],
+  ['post', '/integrations/schedule/webhook'],
   // Channel chat (migration 9986).
   ['post', '/settings/integrations/external/slack/notify'],
   ['post', '/settings/integrations/external/slack/test-connection'],

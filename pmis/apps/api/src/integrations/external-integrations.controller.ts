@@ -230,6 +230,46 @@ export class ScheduleSettingsController {
   export(@Body() body: unknown) {
     return this.svc.exportSchedule(body);
   }
+
+  @Post('import-file')
+  @HttpCode(200)
+  importFile(@Body() body: unknown) {
+    return this.svc.importScheduleFile(body);
+  }
+
+  @Post('sync')
+  @HttpCode(200)
+  sync(@Body() body: unknown) {
+    return this.svc.syncSchedule(body);
+  }
+
+  @Delete('links/:id')
+  @HttpCode(200)
+  deleteLink(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.deleteScheduleLink(id, body);
+  }
+
+  @Delete()
+  @HttpCode(200)
+  deleteAll(@Body() body: unknown) {
+    return this.svc.deleteSchedule(body);
+  }
+}
+
+/** Inbound schedule webhook (public, HMAC-signed with the sealed webhook secret; migration 9622). */
+@Controller('integrations/schedule')
+export class ScheduleWebhookController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  webhook(@Req() req: RawRequest,
+    @Headers('x-signature') signature: string | undefined,
+    @Headers('x-delivery-id') delivery: string | undefined) {
+    return this.svc.scheduleWebhook(req.rawBody, signature, delivery,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
 }
 
 
