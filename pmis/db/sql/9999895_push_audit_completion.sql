@@ -2,13 +2,13 @@
 -- 60 Expo-OneSignal): central catalogue tab 2 (messaging_notifications) in
 -- settings_registry for every provider (ar/en, OFF by default, web/report/
 -- mobile consumers), complete FCM/APNs delete (sealed key, recorded test,
--- config keys, delivery log, outbox rows), Report Center source, and the
+-- config keys, outbox outcome and queue rows), Report Center source, and the
 -- ONE automation_event_outbox as the only push queue / DLQ / outcome log:
 -- push_queue_sync mirrors every subscription's due state into the outbox
 -- (dedupe push:<subscription>, no endpoint/token in the subject), push_due
 -- and push_device_due claim through the outbox, retry is its available_at,
 -- dead-letter is its dead status, and every delivery outcome is recorded
--- on the outbox beside the read-only delivery log. Sealed secrets only,
+-- on that same outbox; no parallel delivery-log table exists. Sealed secrets only,
 -- never env; FORCE RLS unchanged.
 -- Mirror: db/sql/9999895_push_audit_completion.sql (byte-identical).
 
@@ -28,7 +28,7 @@ BEGIN
       jsonb_build_array(
         jsonb_build_object('surface', 'web', 'route', '/admin/settings/alerts/web-push', 'en', x.label || ' settings', 'ar', 'إعدادات ' || x.label_ar),
         jsonb_build_object('surface', 'report', 'route', '/reports', 'en', 'Push delivery report', 'ar', 'تقرير تسليم الإشعارات'),
-        jsonb_build_object('surface', 'mobile', 'route', 'push-status', 'en', x.label || ' status', 'ar', 'حالة ' || x.label_ar))
+        jsonb_build_object('surface', 'mobile', 'route', '/admin/push-providers/catalogue', 'en', x.label || ' status', 'ar', 'حالة ' || x.label_ar))
     FROM (VALUES
       ('push', 'Web Push (VAPID)', 'إشعارات الويب', 8, 240, 'push_vapid_delete'),
       ('fcm', 'Firebase Cloud Messaging', 'إشعارات فايربيس', 23, 241, 'mobile_push_delete'),
@@ -43,7 +43,7 @@ BEGIN
              'section', 'integrations/messaging_notifications'),
            consumers = coalesce(consumers, '[]'::jsonb) || jsonb_build_array(
              jsonb_build_object('surface', 'report', 'route', '/reports', 'en', 'Push delivery report', 'ar', 'تقرير تسليم الإشعارات'),
-             jsonb_build_object('surface', 'mobile', 'route', 'push-status', 'en', 'Push status', 'ar', 'حالة الإشعارات'))
+             jsonb_build_object('surface', 'mobile', 'route', '/admin/push-providers/catalogue', 'en', 'Push status', 'ar', 'حالة الإشعارات'))
      WHERE key IN ('push.providers', 'push.providers.test', 'push.vapid.test', 'push.mobile.test');
   END IF;
 END $$;
@@ -87,20 +87,21 @@ SELECT 'push:' || s.id::text, 'push', 'push_delivery',
 FROM public.push_subscriptions s
 ON CONFLICT (dedupe_key) DO NOTHING;
 
--- Every outcome also lands on the one outbox (delivery log stays read-only).
-CREATE OR REPLACE FUNCTION public.push_log_outcome(p_sub uuid, p_provider text, p_outcome text, p_reason text)
+-- Every outcome lands on the one outbox only; no parallel log table.
+CREATE OR REPLACE FUNCTION public.push_record_outcome(p_sub uuid, p_provider text, p_outcome text, p_reason text)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-DECLARE v_id uuid;
+DECLARE v_id uuid := gen_random_uuid();
 BEGIN
-  INSERT INTO public.push_delivery_log(subscription_id, provider, outcome, reason)
-  VALUES (p_sub, p_provider, p_outcome, left(coalesce(nullif(p_reason,''), p_outcome), 80))
-  RETURNING id INTO v_id;
+  -- The ONE automation_event_outbox is the only outcome record: no parallel
+  -- delivery-log table or queue exists beside it.
   INSERT INTO public.automation_event_outbox
-    (dedupe_key, source, event, subject, subject_key, status, attempts, available_at, created_at, updated_at, processed_at)
-  VALUES ('push-log:' || v_id::text, 'push', 'push_delivery_log',
+    (dedupe_key, source, event, subject, subject_key, status, attempts,
+     available_at, created_at, updated_at, processed_at)
+  VALUES ('push-outcome:' || v_id::text, 'push', 'push_delivery_outcome',
     jsonb_build_object('push_delivery', true, 'subscription_id', p_sub,
-      'provider', p_provider, 'outcome', p_outcome),
-    'push-log:' || v_id::text,
+      'provider', p_provider, 'outcome', p_outcome,
+      'reason', left(coalesce(nullif(p_reason,''), p_outcome), 80)),
+    'push-outcome:' || v_id::text,
     CASE WHEN p_outcome IN ('dead', 'gone') THEN 'dead' ELSE 'done' END,
     0, now(), now(), now(), now())
   ON CONFLICT (dedupe_key) DO NOTHING;
@@ -167,8 +168,8 @@ BEGIN
                  || jsonb_build_object('push_'||p_provider||'_enabled', false),
          updated_by=public.app_actor(), updated_at=clock_timestamp()
    WHERE key='mobile.features';
-  DELETE FROM public.push_delivery_log WHERE provider=p_provider;
-  GET DIAGNOSTICS log_deleted=ROW_COUNT;
+  SELECT count(*) INTO log_deleted FROM public.automation_event_outbox
+   WHERE source='push' AND event='push_delivery_outcome' AND subject->>'provider'=p_provider;
   DELETE FROM public.automation_event_outbox
    WHERE source='push' AND subject->>'provider'=p_provider;
   GET DIAGNOSTICS outbox_deleted=ROW_COUNT;
@@ -179,7 +180,7 @@ BEGIN
     'secrets_deleted',n,'log_deleted',log_deleted,'outbox_deleted',outbox_deleted);
 END $$;
 
--- Report Center source: counts per provider from log + one outbox.
+-- Report Center source: counts per provider from the one outbox.
 CREATE OR REPLACE FUNCTION public.push_report_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
@@ -187,10 +188,12 @@ BEGIN
   RETURN jsonb_build_object('tab', 2, 'tab_key', 'messaging_notifications',
     'states', (SELECT coalesce(jsonb_object_agg(provider, jsonb_build_object(
         'enabled', false, 'deadLetters', dead_n, 'delivered', ok_n)), '{}'::jsonb)
-      FROM (SELECT provider,
-              count(*) FILTER (WHERE outcome='dead') AS dead_n,
-              count(*) FILTER (WHERE outcome='ok') AS ok_n
-            FROM public.push_delivery_log GROUP BY provider) s),
+      FROM (SELECT subject->>'provider' AS provider,
+              count(*) FILTER (WHERE subject->>'outcome'='dead') AS dead_n,
+              count(*) FILTER (WHERE subject->>'outcome'='ok') AS ok_n
+            FROM public.automation_event_outbox
+            WHERE source='push' AND event='push_delivery_outcome'
+            GROUP BY subject->>'provider') s),
     'outbox', (SELECT jsonb_build_object(
         'pending', count(*) FILTER (WHERE status='pending'),
         'dead', count(*) FILTER (WHERE status='dead'),
@@ -200,7 +203,7 @@ END $$;
 
 REVOKE ALL ON FUNCTION public.push_queue_sync(), public.mobile_push_delete(text,text),
   public.push_report_json(), public.push_due(integer), public.push_device_due(integer),
-  public.push_log_outcome(uuid,text,text,text) FROM PUBLIC;
+  public.push_record_outcome(uuid,text,text,text) FROM PUBLIC;
 DO $$
 DECLARE f text; roles text;
 BEGIN
@@ -209,7 +212,7 @@ BEGIN
   IF roles IS NOT NULL THEN
     FOREACH f IN ARRAY ARRAY['mobile_push_delete(text,text)','push_report_json()',
       'push_due(integer)','push_device_due(integer)',
-      'push_log_outcome(uuid,text,text,text)'] LOOP
+      'push_record_outcome(uuid,text,text,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f, roles);
     END LOOP;
   END IF;

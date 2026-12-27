@@ -5,7 +5,7 @@
 -- fallback. Enabling requires a fresh recorded Test Connection whose fingerprint
 -- covers the exact configuration including a hash of the sealed secret, so rotating
 -- a secret invalidates an earlier test. Complete delete removes config, sealed
--- secret, recorded test and subscriptions; the delivery log stays read-only history.
+-- secret, recorded test and subscriptions; outbox outcomes stay read-only history.
 -- Mirror: db/sql/999987_push_providers.sql (kept byte-identical).
 ALTER TABLE public.push_subscriptions
   ADD COLUMN IF NOT EXISTS provider text NOT NULL DEFAULT 'web'
@@ -30,28 +30,6 @@ CREATE INDEX IF NOT EXISTS push_subscriptions_receipt_idx
   ON public.push_subscriptions(expo_receipt_at) WHERE expo_receipt_id IS NOT NULL;
 ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.push_subscriptions FORCE ROW LEVEL SECURITY;
-
-CREATE TABLE IF NOT EXISTS public.push_delivery_log (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  subscription_id uuid NOT NULL,
-  provider text NOT NULL CHECK (provider IN ('web','expo','onesignal','apns','fcm')),
-  outcome text NOT NULL CHECK (outcome IN ('ok','gone','retry','dead')),
-  reason text NOT NULL CHECK (length(reason) BETWEEN 1 AND 80),
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-DO $$ BEGIN
-  ALTER TABLE public.push_delivery_log DROP CONSTRAINT IF EXISTS push_delivery_log_provider_check;
-  ALTER TABLE public.push_delivery_log ADD CONSTRAINT push_delivery_log_provider_check
-    CHECK (provider IN ('web','expo','onesignal','apns','fcm'));
-EXCEPTION WHEN OTHERS THEN NULL; END $$;
-CREATE INDEX IF NOT EXISTS push_delivery_log_sub_idx
-  ON public.push_delivery_log(subscription_id, created_at DESC);
-REVOKE ALL ON public.push_delivery_log FROM PUBLIC;
-ALTER TABLE public.push_delivery_log ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.push_delivery_log FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS rls_definer ON public.push_delivery_log;
-CREATE POLICY rls_definer ON public.push_delivery_log TO pmis_definer, pmis_reset_owner
-  USING (true) WITH CHECK (true);
 
 CREATE OR REPLACE FUNCTION public.push_subscriptions_owner_change() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
@@ -84,11 +62,24 @@ BEGIN
   END;
 END $$;
 
-CREATE OR REPLACE FUNCTION public.push_log_outcome(p_sub uuid, p_provider text, p_outcome text, p_reason text)
-RETURNS void LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-  INSERT INTO public.push_delivery_log(subscription_id, provider, outcome, reason)
-  VALUES (p_sub, p_provider, p_outcome, left(coalesce(nullif(p_reason,''), p_outcome), 80))
-$$;
+CREATE OR REPLACE FUNCTION public.push_record_outcome(p_sub uuid, p_provider text, p_outcome text, p_reason text)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE v_id uuid := gen_random_uuid();
+BEGIN
+  -- The ONE automation_event_outbox is the only outcome record: no parallel
+  -- delivery-log table or queue exists beside it.
+  INSERT INTO public.automation_event_outbox
+    (dedupe_key, source, event, subject, subject_key, status, attempts,
+     available_at, created_at, updated_at, processed_at)
+  VALUES ('push-outcome:' || v_id::text, 'push', 'push_delivery_outcome',
+    jsonb_build_object('push_delivery', true, 'subscription_id', p_sub,
+      'provider', p_provider, 'outcome', p_outcome,
+      'reason', left(coalesce(nullif(p_reason,''), p_outcome), 80)),
+    'push-outcome:' || v_id::text,
+    CASE WHEN p_outcome IN ('dead', 'gone') THEN 'dead' ELSE 'done' END,
+    0, now(), now(), now(), now())
+  ON CONFLICT (dedupe_key) DO NOTHING;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.push_provider_fingerprint(
   p_provider text,p_app_id text,p_secret_enc text,p_mapping jsonb,p_policy text)
@@ -277,7 +268,7 @@ BEGIN
   IF p_outcome NOT IN ('ok','gone','retry','dead') THEN RAISE EXCEPTION 'push_device_mark: bad outcome'; END IF;
   SELECT provider INTO v_provider FROM public.push_subscriptions WHERE id=p_sub;
   IF v_provider IS NULL THEN RETURN; END IF;
-  PERFORM public.push_log_outcome(p_sub, v_provider, p_outcome, p_reason);
+  PERFORM public.push_record_outcome(p_sub, v_provider, p_outcome, p_reason);
   IF p_outcome='ok' THEN
     UPDATE public.push_subscriptions SET last_notification_at=p_up_to,last_pushed_at=now(),
       failed_count=0,next_attempt_at=NULL WHERE id=p_sub;
@@ -320,7 +311,7 @@ BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
     RAISE EXCEPTION 'push_expo_receipt_mark: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
   IF p_outcome NOT IN ('ok','gone','retry','dead') THEN RAISE EXCEPTION 'push_expo_receipt_mark: bad outcome'; END IF;
-  PERFORM public.push_log_outcome(p_sub,'expo',p_outcome,'expo_receipt');
+  PERFORM public.push_record_outcome(p_sub,'expo',p_outcome,'expo_receipt');
   IF p_outcome='gone' THEN DELETE FROM public.push_subscriptions WHERE id=p_sub;
   ELSIF p_outcome='ok' THEN
     UPDATE public.push_subscriptions SET expo_receipt_id=NULL,expo_receipt_at=NULL,failed_count=0 WHERE id=p_sub;
@@ -406,7 +397,7 @@ BEGIN
     RAISE EXCEPTION 'push_mark: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
   IF p_outcome NOT IN ('ok','gone','retry','dead') THEN RAISE EXCEPTION 'push_mark: bad outcome'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.push_subscriptions WHERE id=p_sub AND provider='web') THEN RETURN; END IF;
-  PERFORM public.push_log_outcome(p_sub,'web',p_outcome,p_reason);
+  PERFORM public.push_record_outcome(p_sub,'web',p_outcome,p_reason);
   IF p_outcome='ok' THEN
     UPDATE public.push_subscriptions SET last_notification_at=p_up_to,last_pushed_at=now(),
       failed_count=0,next_attempt_at=NULL WHERE id=p_sub;
@@ -546,7 +537,7 @@ END $$;
 
 
 -- Package 8 complete delete (point 5): VAPID config, sealed private key,
--- recorded test and every web subscription; delivery log stays history.
+-- recorded test and every web subscription; outbox outcomes stay history.
 CREATE OR REPLACE FUNCTION public.push_vapid_delete(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE n bigint;
@@ -577,9 +568,10 @@ BEGIN
   RETURN jsonb_build_object('pruned',n);
 END $$;
 
--- Delivery log report (points 7/9): secret-free outcomes for every push
--- provider, admin only, cursor-paginated newest first.
-CREATE OR REPLACE FUNCTION public.push_delivery_log_page(
+-- Delivery outcomes report (points 7/9): secret-free outcomes for every push
+-- provider from the ONE automation_event_outbox, admin only, cursor-paginated
+-- newest first. No parallel delivery-log table exists.
+CREATE OR REPLACE FUNCTION public.push_delivery_outcomes_page(
   p_provider text,p_limit integer,p_cursor uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE lim integer:=greatest(1,least(coalesce(p_limit,50),200)); items jsonb; nxt uuid; total integer;
@@ -590,11 +582,14 @@ BEGIN
   END IF;
   SELECT coalesce(jsonb_agg(x ORDER BY x->>'created_at' DESC, x->>'id' DESC),'[]'::jsonb), count(*)
     INTO items, total FROM (
-    SELECT jsonb_build_object('id',id,'provider',provider,'outcome',outcome,
-      'reason',reason,'created_at',created_at) AS x
-    FROM public.push_delivery_log
-    WHERE provider=p_provider AND (p_cursor IS NULL OR (created_at,id) <
-      (SELECT created_at,id FROM public.push_delivery_log WHERE id=p_cursor))
+    SELECT jsonb_build_object('id',id,'provider',subject->>'provider',
+      'outcome',subject->>'outcome','reason',subject->>'reason',
+      'created_at',created_at) AS x
+    FROM public.automation_event_outbox
+    WHERE source='push' AND event='push_delivery_outcome'
+      AND subject->>'provider'=p_provider
+      AND (p_cursor IS NULL OR (created_at,id) <
+        (SELECT created_at,id FROM public.automation_event_outbox WHERE id=p_cursor))
     ORDER BY created_at DESC, id DESC LIMIT lim+1) s;
   IF total>lim THEN nxt:=(items->(lim-1)->>'id')::uuid; items:=items-lim; END IF;
   RETURN jsonb_build_object('items',items,'next_cursor',nxt,'limit',lim);
@@ -603,7 +598,7 @@ END $$;
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
     'push_subscriptions_owner_change()','push_emit_delivered(uuid,text,timestamptz)',
-    'push_log_outcome(uuid,text,text,text)',
+    'push_record_outcome(uuid,text,text,text)',
     'push_provider_fingerprint(text,text,text,jsonb,text)','push_provider_config_json()',
     'push_provider_save(jsonb,text)','push_provider_record_test(text,text,boolean,text)',
     'push_provider_for_test(text)','push_provider_delete(text,text)',
@@ -618,7 +613,7 @@ DO $$ DECLARE f text; BEGIN
     'mobile_push_fingerprint(text,jsonb)','mobile_push_record_test(text,boolean,text)',
     'mobile_push_test_state()','mobile_push_activation_check(jsonb)',
     'push_admin_subscriptions_page(integer,uuid)','push_vapid_delete(text)',
-    'push_onesignal_prune(text[])','push_delivery_log_page(text,integer,uuid)'] LOOP
+    'push_onesignal_prune(text[])','push_delivery_outcomes_page(text,integer,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer',f);
@@ -627,5 +622,4 @@ DO $$ DECLARE f text; BEGIN
     IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app',f); END IF;
   END LOOP;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.push_delivery_log TO pmis_definer;
 END $$;

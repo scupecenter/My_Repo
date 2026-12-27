@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
-import { createECDH, createHash } from 'node:crypto';
+import { createECDH } from 'node:crypto';
 import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
 import webpush from 'web-push';
@@ -17,7 +17,7 @@ import { pinnedLookup, resolveWebhookUrl, requestPinnedHttpsBody } from '../inte
 import { Agent as HttpsAgent } from 'node:https';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
-import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint , PUSH_PROVIDER_CATALOG, pushReportRows, pushMobileStatus } from './push-delivery';
+import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushActivationVerdict, pushConfigFingerprint, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint, vapidSubjectProblem, PUSH_PROVIDER_CATALOG, pushReportRows, pushMobileStatus } from './push-delivery';
 import { chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall, oneSignalSendCall, oneSignalSubscriptionsCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult, parseOneSignalSubscriptions } from './expo-onesignal';
 
 const PUSH_EVERY_MS = 30_000;
@@ -158,8 +158,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** VAPID fingerprint: public key + subject + SHA-256 of the private key (never the key itself). */
   private vapidFingerprint(publicKey: string, subject: string, privateKey: string): string {
-    return createHash('sha256').update(
-      [publicKey, subject, createHash('sha256').update(privateKey).digest('hex')].join('|')).digest('hex');
+    return pushConfigFingerprint({ provider: 'web', public_key: publicKey, subject, private_key: privateKey });
   }
 
   /**
@@ -187,7 +186,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         const ecdh = createECDH('prime256v1');
         ecdh.setPrivateKey(Buffer.from(privateKey, 'base64url'));
         const derived = ecdh.getPublicKey(null, 'uncompressed').toString('base64url');
-        ok = derived === publicKey && /^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(subject);
+        ok = derived === publicKey && vapidSubjectProblem(subject) === null;
         detail = ok ? 'The sealed private key matches the public key and the subject is valid.'
           : 'The sealed private key does not match the public key, or the subject is invalid.';
       } catch { detail = 'The sealed VAPID private key cannot be read. Re-enter it.'; }
@@ -201,6 +200,12 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   /** Save VAPID settings; enabling requires a fresh recorded test of this exact fingerprint. */
   async saveTransport(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const body = (raw ?? {}) as Record<string, unknown>;
+    const subjectIn = String(((body.config ?? {}) as Record<string, unknown>).subject ?? '');
+    if (subjectIn && vapidSubjectProblem(subjectIn)) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: 'The VAPID subject must be a mailto: or https: contact.',
+      });
+    }
     if (body.enabled === true) {
       const config = (body.config ?? {}) as Record<string, unknown>;
       const publicKey = String(config.public_key ?? ''); const subject = String(config.subject ?? '');
@@ -218,7 +223,10 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         Prisma.sql`SELECT push_vapid_test_state() AS r`);
       const fresh = typeof state?.at === 'string'
         && Date.now() - Date.parse(state.at) < 24 * 3600 * 1000;
-      if (!privateKey || state?.ok !== true || state?.fingerprint !== fingerprint || !fresh) {
+      const verdict = pushActivationVerdict({ enabled: true, fingerprint,
+        testedFingerprint: fresh && typeof state?.fingerprint === 'string' ? state.fingerprint : null,
+        testOk: state?.ok === true });
+      if (!privateKey || !verdict.allowed) {
         throw new ProblemException(422, 'validation_failed', {
           detail: 'Save the VAPID settings off, run Test Connection on this exact configuration, then enable.',
         });
@@ -299,7 +307,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
 
   /** Complete delete (point 5): VAPID config, sealed private key, recorded
-   * test and every web subscription; delivery log stays read-only history. */
+   * test and every web subscription; outbox outcomes stay read-only history. */
   async deleteVapid(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can delete VAPID settings.' });
     const b = parse(z.object({ reason }).strict(), raw);
@@ -309,7 +317,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return r;
   }
 
-  /** Delivery log report (points 7/9): secret-free outcomes, cursor page. */
+  /** Delivery outcomes report (points 7/9): secret-free outbox outcomes, cursor page. */
   async deliveryLog(auth: AuthContext, provider: string, limit: number, cursor?: string) {
     if (!['web', 'expo', 'onesignal', 'apns', 'fcm'].includes(provider)) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Unknown push provider.' });
@@ -318,7 +326,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       throw new ProblemException(422, 'validation_failed', { detail: 'Invalid cursor.' });
     }
     return this.registers.call<Record<string, unknown>>(auth,
-      Prisma.sql`SELECT push_delivery_log_page(${provider}::text, ${Math.max(1, Math.min(limit || 50, 200))}::int, ${cursor ?? null}::uuid) AS r`);
+      Prisma.sql`SELECT push_delivery_outcomes_page(${provider}::text, ${Math.max(1, Math.min(limit || 50, 200))}::int, ${cursor ?? null}::uuid) AS r`);
   }
 
   /** Own Expo/OneSignal device token on the one push_subscriptions register (999987). */
@@ -429,7 +437,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /** Complete delete FCM/APNs (package 23): sealed key, test, config keys,
-   * delivery log and outbox rows for the provider. */
+   * outbox outcome and queue rows for the provider. */
   async deleteMobileProvider(auth: AuthContext, provider: string, raw: unknown): Promise<Record<string, unknown>> {
     if (!['fcm', 'apns'].includes(provider)) throw new ProblemException(422, 'validation_failed', { detail: 'Unknown mobile push provider.' });
     const b = parse(z.object({ reason }).strict(), raw);

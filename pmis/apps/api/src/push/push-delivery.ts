@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 /**
  * Packages 8 / 23 / 60 push delivery rules, shared by Web Push (VAPID),
  * FCM/APNs (connect_mobile_push) and Expo/OneSignal: endpoint SSRF refusal,
- * delivery-outcome classification for the delivery log and dead-letter
- * queue, token pruning, and the test-before-activate fingerprint gate.
+ * delivery-outcome classification for the one automation_event_outbox
+ * outcome record and dead-letter queue, token pruning, and the test-before-activate fingerprint gate.
  * Pure functions; secrets never appear in any return value.
  */
 export type PushOutcomeKind = 'delivered' | 'prune_token' | 'retry' | 'dead_letter';
@@ -17,7 +17,7 @@ export interface PushOutcome {
   reason: string;
 }
 
-/** Classify one provider answer for the delivery log (point 7). */
+/** Classify one provider answer for the outbox outcome record (point 7). */
 export function classifyPushOutcome(
   status: number, retryAfterHeader?: string | null, providerCode?: string | null,
 ): PushOutcome {
@@ -113,16 +113,6 @@ export function pushActivationVerdict(input: {
   return { allowed: true, reason: 'tested' };
 }
 
-/** Complete delete (point 5) for a push provider configuration. */
-export function pushDeletePlan(provider: string): string[] {
-  return [
-    `delete ${provider} configuration`,
-    `delete sealed ${provider} secrets`,
-    `delete ${provider} device subscriptions and links`,
-    'keep historical delivery log read-only',
-  ];
-}
-
 /** Canonical Expo/OneSignal fingerprint shared with push_provider_fingerprint (999987).
  * The sealed secret contributes only its SHA-256, so rotating the secret changes the
  * fingerprint (a test recorded for the old secret can never enable the new one) while
@@ -147,33 +137,10 @@ export function applyFieldMapping(
   return out;
 }
 
-/** Conflict policy (point 6) for a device token re-registering to another person. */
-export function pushConflictVerdict(
-  policy: string, sameOwner: boolean,
-): { allowed: boolean; reason: string } {
-  if (sameOwner) return { allowed: true, reason: 'same_owner' };
-  if (policy === 'keep_first') return { allowed: false, reason: 'conflict_keep_first' };
-  if (policy === 'reject') return { allowed: false, reason: 'conflict_rejected' };
-  return { allowed: true, reason: 'newest_wins' };
-}
-
 /** Dedupe (point 7): one send per device token per pass, first occurrence wins. */
 export function dedupeByToken<T extends { device_token: string }>(rows: T[]): T[] {
   const seen = new Set<string>();
   return rows.filter((r) => (seen.has(r.device_token) ? false : (seen.add(r.device_token), true)));
-}
-
-/** Cursor pagination (point 6) for incoming subscription/receipt lists. */
-export function paginatePush<T extends { id: string }>(
-  rows: T[], limit: number, cursor?: string | null,
-): { items: T[]; next_cursor: string | null } {
-  const lim = Math.max(1, Math.min(limit || 50, 200));
-  const found = cursor ? rows.findIndex((r) => r.id === cursor) : -1;
-  if (cursor && found < 0) return { items: [], next_cursor: null };
-  const start = cursor ? found + 1 : 0;
-  const items = rows.slice(start, start + lim);
-  const next = start + lim < rows.length ? items[items.length - 1]!.id : null;
-  return { items, next_cursor: next };
 }
 
 /** Fixed official hosts per provider (point 7): every external push request

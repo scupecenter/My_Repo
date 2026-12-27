@@ -256,7 +256,7 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
           // log refusal never rolls back the cursor mark above.
           await tx.$executeRaw`SAVEPOINT mobile_push_log`;
           try {
-            await tx.$executeRaw(Prisma.sql`SELECT push_log_outcome(${r.device_row_id}::uuid, ${r.platform === 'ios' ? 'apns' : 'fcm'}::text, ${outcome === 'ok' ? 'ok' : outcome === 'gone' ? 'gone' : 'retry'}::text, ${outcome}::text)`);
+            await tx.$executeRaw(Prisma.sql`SELECT push_record_outcome(${r.device_row_id}::uuid, ${r.platform === 'ios' ? 'apns' : 'fcm'}::text, ${outcome === 'ok' ? 'ok' : outcome === 'gone' ? 'gone' : 'retry'}::text, ${outcome}::text)`);
             await tx.$executeRaw`RELEASE SAVEPOINT mobile_push_log`;
           } catch {
             await tx.$executeRaw`ROLLBACK TO SAVEPOINT mobile_push_log`;

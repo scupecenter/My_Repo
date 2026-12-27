@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, paginatePush,
-  pushActivationVerdict, pushConfigFingerprint, pushConflictVerdict, pushDeletePlan,
+  applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem,
+  pushActivationVerdict, pushConfigFingerprint,
   apnsPushHost, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint, vapidSubjectProblem,
 } from '../src/push/push-delivery';
 import {
@@ -49,7 +49,6 @@ describe('push packages', () => {
     expect(fp).not.toContain('sealed-value');
     expect(pushActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(pushActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: fp, testOk: true }).allowed).toBe(true);
-    expect(pushDeletePlan('onesignal')).toHaveLength(4);
   });
   it('builds Expo send/receipt calls, chunks at 100 and parses tickets', () => {
     const msgs = Array.from({ length: 250 }, (_, i) => ({
@@ -92,18 +91,11 @@ describe('push packages', () => {
     ]);
     expect(classifyPushOutcome(400, null, receipts[1]!.errorCode).kind).toBe('prune_token');
   });
-  it('field mapping, conflict policy, dedupe and pagination', () => {
+  it('field mapping and dedupe (conflict policy and cursor paging live in the database doors)', () => {
     expect(applyFieldMapping({ type: 'notification', url: '/inbox' }, { type: 'kind' }))
       .toEqual({ kind: 'notification', url: '/inbox' });
-    expect(pushConflictVerdict('keep_first', false).allowed).toBe(false);
-    expect(pushConflictVerdict('newest_wins', false).allowed).toBe(true);
-    expect(pushConflictVerdict('reject', true).allowed).toBe(true);
     expect(dedupeByToken([{ device_token: 'a' }, { device_token: 'a' }, { device_token: 'b' }]))
       .toHaveLength(2);
-    const rows = [{ id: '1' }, { id: '2' }, { id: '3' }];
-    expect(paginatePush(rows, 2)).toEqual({ items: rows.slice(0, 2), next_cursor: '2' });
-    expect(paginatePush(rows, 2, '2')).toEqual({ items: rows.slice(2), next_cursor: null });
-    expect(paginatePush(rows, 2, 'missing')).toEqual({ items: [], next_cursor: null });
   });
   it('registered in the central catalogue, OFF, sealed secrets, test smoke check', () => {
     for (const k of ['push', 'fcm_apns', 'expo_onesignal']) {
@@ -162,10 +154,6 @@ describe('push packages', () => {
     ]);
     expect(parseOneSignalSubscriptions(null)).toEqual([]);
   });
-  it('complete delete plan covers VAPID config, secret, subscriptions (package 8 point 5)', () => {
-    expect(pushDeletePlan('web')).toHaveLength(4);
-    expect(pushDeletePlan('web').join(' ')).toContain('sealed web secrets');
-  });
 });
 
 import { PUSH_PROVIDER_CATALOG, pushReportRows, pushMobileStatus } from "../src/push/push-delivery";
@@ -190,5 +178,10 @@ describe("packages 8/23/60 audit completion", () => {
     expect(sql).toContain("automation_event_outbox");
     expect(sql).toContain("push_report_json");
     expect(sql).not.toContain("process.env");
+    expect(sql).not.toContain("push_delivery_log");
+    const base = readFileSync(new URL("../prisma/migrations/999987_push_providers/migration.sql", import.meta.url), "utf8");
+    expect(base).not.toContain("push_delivery_log");
+    expect(base).toContain("push_record_outcome");
+    expect(base).toContain("push_delivery_outcomes_page");
   });
 });

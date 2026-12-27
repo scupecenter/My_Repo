@@ -155,6 +155,15 @@ export class NotificationCenterService {
     const pushProviders = await this.db.tx.$queryRaw<{ v: Record<string, { enabled?: boolean; secret_enc?: string }> | null }[]>(
       Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'push.providers') AS v`,
     ).catch(() => []);
+    const mobile = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null; t: Record<string, { ok?: boolean; matches?: boolean }> | null }[]>(
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'mobile.features') AS v, mobile_push_test_state() AS t`,
+    ).catch(() => []);
+    const mf = mobile[0]?.v ?? {}; const mt = mobile[0]?.t ?? {};
+    const mobileOn = (["apns", "fcm"] as const).some((p) =>
+      mf[`push_${p}_enabled`] === true && mt[p]?.ok === true && mt[p]?.matches === true);
+    out.mobile_push = mobileOn
+      ? { on: true, reason: "FCM/APNs is on with a sealed key and a matching recorded test." }
+      : { on: false, reason: "FCM/APNs are off, unsealed, or without a matching recorded test in Connect Mobile settings." };
     for (const k of ["expo", "onesignal"] as const) {
       const row = pushProviders[0]?.v?.[k];
       if (row) out[k] = row.enabled === true && Boolean(row.secret_enc)

@@ -13,4 +13,3 @@ export * from './surf-admin.js';
 export * from './device-acceptance.js';
 export * from './portal.js';
 export * from './role-companion.js';
-export * from './push-status.js';
