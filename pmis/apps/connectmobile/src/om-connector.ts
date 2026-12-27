@@ -6,14 +6,14 @@
  * the web screen. Everything is OFF by default server-side. There is no
  * parallel delivery queue: bridge publishes are synchronous server-side.
  */
-export interface OmConnectorCard {
+interface OmConnectorCard {
   key: 'om.oss_ingestion' | 'om.snmp_syslog' | 'om.kafka_mqtt_bridge';
   nameEn: string;
   nameAr: string;
   configPath: string;
   unmappedPath: string;
 }
-export const OM_CONNECTOR_CARDS: OmConnectorCard[] = [
+const OM_CONNECTOR_CARDS: OmConnectorCard[] = [
   {
     key: 'om.oss_ingestion', nameEn: 'OSS/NMS alarms', nameAr: 'إنذارات OSS/NMS',
     configPath: '/om/operations/connector/config',
@@ -30,8 +30,8 @@ export const OM_CONNECTOR_CARDS: OmConnectorCard[] = [
     unmappedPath: '/om/operations/connector/unmapped',
   },
 ];
-export interface OmUnmappedSummary { total: number; critical: number; high: number }
-export function summarizeOmUnmapped(
+interface OmUnmappedSummary { total: number; critical: number; high: number }
+function summarizeOmUnmapped(
   rows: readonly { severity?: string }[],
 ): OmUnmappedSummary {
   const out: OmUnmappedSummary = { total: 0, critical: 0, high: 0 };
@@ -42,7 +42,7 @@ export function summarizeOmUnmapped(
   }
   return out;
 }
-export function omSeverityLabel(severity: string, lang: 'ar' | 'en'): string {
+function omSeverityLabel(severity: string, lang: 'ar' | 'en'): string {
   const labels: Record<string, { ar: string; en: string }> = {
     critical: { ar: 'حرج', en: 'Critical' },
     high: { ar: 'عالٍ', en: 'High' },
@@ -51,7 +51,7 @@ export function omSeverityLabel(severity: string, lang: 'ar' | 'en'): string {
   };
   return labels[severity]?.[lang] ?? severity;
 }
-export interface OmConnectorHomeCard extends OmConnectorCard {
+interface OmConnectorHomeCard extends OmConnectorCard {
   enabled: boolean;
   unmapped: OmUnmappedSummary;
   worstSeverityLabelAr: string;
