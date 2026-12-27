@@ -102,6 +102,9 @@ export function useSetLoopActivation() {
       void qc.invalidateQueries({ queryKey: ['loop-activation'] });
       void qc.invalidateQueries({ queryKey: ['job-registry'] });
     },
+  });
+}
+
 /** Point 26: the background-job monitor and its operator controls. */
 interface JobMonitorControls {
   automation_enabled: boolean; concurrency: number; retry_base_minutes: number;
