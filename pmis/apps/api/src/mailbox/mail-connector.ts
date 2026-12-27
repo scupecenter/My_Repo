@@ -148,7 +148,7 @@ export function mailTestGate(
  * of spinning forever.
  */
 export async function collectAllPages<T extends { id: string }>(
-  fetchPage: (cursor: string | null) => Promise<{ messages: T[]; cursor: string | null }>,
+  fetchPage: (cursor: string | null) => Promise<{ messages: T[]; cursor: string | null; more?: boolean }>,
   startCursor: string | null = null,
 ): Promise<{ messages: T[]; cursor: string | null; pages: number }> {
   const seenIds = new Set<string>();
@@ -165,6 +165,9 @@ export async function collectAllPages<T extends { id: string }>(
         messages.push(m);
       }
     }
+    // more=false: the cursor is the NEXT sync's cursor (Graph deltaLink),
+    // not another page of this sync — stop here and keep it for next time.
+    if (page.more === false) return { messages, cursor: page.cursor, pages };
     if (page.cursor === null || page.cursor === '') return { messages, cursor: null, pages };
     if (seenCursors.has(page.cursor)) return { messages, cursor: page.cursor, pages };
     seenCursors.add(page.cursor);

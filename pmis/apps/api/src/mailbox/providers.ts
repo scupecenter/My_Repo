@@ -50,6 +50,8 @@ export interface ProviderMessage {
 interface ProviderFetch {
   messages: ProviderMessage[];
   cursor: string | null;
+  /** false = cursor belongs to the next sync (Graph deltaLink), not a next page. */
+  more?: boolean;
 }
 
 export interface MailProvider {
@@ -212,7 +214,7 @@ class GraphProvider implements MailProvider {
     // is only the cursor for the next sync once every page was read.
     const nextLink = strip(r['@odata.nextLink']);
     const delta = strip(r['@odata.deltaLink']);
-    return { messages, cursor: nextLink ?? delta };
+    return { messages, cursor: nextLink ?? delta, more: nextLink !== null };
   }
 
   async send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string> {
@@ -290,7 +292,8 @@ class EwsProvider implements MailProvider {
     const messages: ProviderMessage[] = [];
     const re = /<t:Message>([\s\S]*?)<\/t:Message>/g;
     let m: RegExpExecArray | null;
-    const tag = (src: string, t: string): string => new RegExp(`<t:${t}[^>]*>([^<]*)</t:${t}>`).exec(src)?.[1] ?? '';
+    const unesc = (v: string): string => v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_m, n: string) => String.fromCodePoint(Number(n))).replace(/&amp;/g, '&');
+    const tag = (src: string, t: string): string => unesc(new RegExp(`<t:${t}[^>]*>([^<]*)</t:${t}>`).exec(src)?.[1] ?? '');
     const mailboxes = (src: string, t: string): string[] => {
       const sec = new RegExp(`<t:${t}>([\\s\\S]*?)</t:${t}>`).exec(src)?.[1] ?? '';
       return [...sec.matchAll(/<t:EmailAddress>([^<]*)<\/t:EmailAddress>/g)].map((x) => x[1] ?? '').filter((x) => x !== '');
@@ -416,7 +419,7 @@ class ImapProvider implements MailProvider {
       const top = cursor !== null && /^imap:\d+$/.test(cursor) ? Math.min(total, Number(cursor.slice(5))) : total;
       if (top < 1) return { messages, cursor: null };
       const from = Math.max(1, top - n + 1);
-      const raw = await talk(`FETCH ${from}:${top} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      const raw = await talk(`FETCH ${from}:${top} (UID FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
       const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
       for (const p of parts) {
         const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
@@ -426,9 +429,9 @@ class ImapProvider implements MailProvider {
         while ((mm = re.exec(env)) !== null) fields.push(mm[1] ?? '');
         const body = /BODY\[TEXT\]<0>\s*\{?\d*\}?\r?\n([\s\S]*)/i.exec(p)?.[1] ?? '';
         const flags = /FLAGS \(([^)]*)\)/i.exec(p)?.[1] ?? '';
-        const seq = /^\s*\d+/.exec(p)?.[0] ?? `${total}`;
+        const uid = /\bUID (\d+)/i.exec(p)?.[1] ?? (/^\s*(\d+)/.exec(p)?.[1] ?? `${total}`);
         messages.push({
-          id: `imap:${seq}`,
+          id: `imap:uid:${uid}`,
           folder: 'inbox',
           subject: fields[1] ?? '',
           from: fields[2] ?? '',

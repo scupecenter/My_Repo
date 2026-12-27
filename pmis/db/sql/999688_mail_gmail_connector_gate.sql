@@ -310,6 +310,22 @@ BEGIN
   RETURN jsonb_build_object('stored', n, 'status', p_status);
 END $$;
 
+-- Complete delete (lifecycle end): the account row goes and the sealed
+-- secret, stored messages, attachments, sync log and delivery log cascade
+-- with it through their FKs. Nothing is kept; reconnecting starts clean.
+CREATE OR REPLACE FUNCTION mail_account_off() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE me uuid := public.app_actor(); gone uuid;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'mail account: a signed-in user only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  DELETE FROM public.mail_accounts WHERE user_id = me RETURNING id INTO gone;
+  IF gone IS NOT NULL THEN
+    PERFORM public.log_audit_write('mail_account_delete', 'mail_account', gone::text, NULL,
+      jsonb_build_object('deleted', true), 'mailbox complete delete');
+  END IF;
+  RETURN jsonb_build_object('deleted', gone IS NOT NULL);
+END $$;
+
 -- 5. grants: the door convention, nothing wider
 GRANT SELECT ON public.mail_delivery_log TO pmis_app;
 DO $$ DECLARE f text;
@@ -318,7 +334,7 @@ BEGIN
     'mail_my_account()', 'mail_account_save(text,text,text,jsonb)',
     'mail_connector_test_record(uuid,text,text)', 'mail_account_activate(uuid,text)',
     'mail_delivery_claim(uuid,text,text)', 'mail_delivery_finish(uuid,text,text,integer,text)',
-    'mail_delivery_log_json(integer)',
+    'mail_delivery_log_json(integer)', 'mail_account_off()',
     'mail_sync_write_v2(uuid,text,text,text,jsonb,text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -328,7 +344,7 @@ BEGIN
     GRANT EXECUTE ON FUNCTION mail_my_account(), mail_account_save(text,text,text,jsonb),
       mail_connector_test_record(uuid,text,text), mail_account_activate(uuid,text),
       mail_delivery_claim(uuid,text,text), mail_delivery_finish(uuid,text,text,integer,text),
-      mail_delivery_log_json(integer),
+      mail_delivery_log_json(integer), mail_account_off(),
       mail_sync_write_v2(uuid,text,text,text,jsonb,text,text,text) TO pmis_app;
   END IF;
 END $$;

@@ -21963,7 +21963,7 @@ paths:
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. The SMTP settings come from the server environment (`SMTP_*` in the env file) and are never edited here; the password is never shown.
+      description: System Admin or `view` on `admin.system_log`. Packages 17/49: the sealed Settings transport row is the only source (no environment fallback); the secret is never shown.
       responses:
         '200':
           description: Status.
@@ -21976,8 +21976,8 @@ paths:
     get:
       tags: [notifications]
       operationId: getMailTransportSetting
-      summary: the stored SMTP settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
+      summary: the stored mail channel settings (SMTP/Outlook/Gmail/API, sealed store)
+      description: Packages 17/49 (migration 999688). OFF by default; the secret is write-only (has_secret only). Save as a draft, run POST /admin/mail/transport/test, then enable; any later edit voids the test.
       responses:
         '200':
           description: The stored row.
@@ -21989,8 +21989,8 @@ paths:
     put:
       tags: [notifications]
       operationId: saveMailTransportSetting
-      summary: Save the stored SMTP settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+      summary: Save the stored mail channel settings (admin.settings, reason, audited)
+      description: Packages 17/49. The secret is sealed write-only; clear_secret removes it. Enabling requires a fresh server-stamped Test Connection for the exact stored config and secret; a client-supplied test stamp is stripped and never honoured.
       requestBody:
         required: true
         content:
@@ -22002,6 +22002,22 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /admin/mail/transport/test:
+    post:
+      tags: [notifications]
+      operationId: testMailTransportSetting
+      summary: Test Connection on the stored mail channel draft (System Admin)
+      description: |
+        Packages 17/49 (migration 999688). Proves the exact saved config and sealed secret against the provider (SMTP: a real test mail to the admin; Outlook/Gmail/API: their native profile/key door), then server-stamps the configuration fingerprint. Enabling afterwards is refused unless that stamp is fresh and still matches config and secret.
+      responses:
+        '200':
+          description: Test outcome.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailTransportTestResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -76696,6 +76712,13 @@ components:
         subject: {type: string, maxLength: 500}
         body_text: {type: string, maxLength: 100000}
         idempotency_key: {type: string, maxLength: 200, description: Optional client idempotency key; a repeat answers the recorded outcome and sends nothing twice.}
+    MailTransportTestResult:
+      type: object
+      required: [ok, detail, fingerprint]
+      properties:
+        ok: {type: boolean}
+        detail: {type: string}
+        fingerprint: {type: string, description: Configuration fingerprint the server test stamp is bound to (config + secret hash; no secret material).}
     MailDeliveryRow:
       type: object
       required: [id, kind, status, attempts, detail, created_at]
@@ -98128,8 +98151,8 @@ components:
       type: object
       required: [enabled, state, settings, verified_at, counts, last_sent_at, last_error]
       properties:
-        enabled: { type: boolean, description: 'A mail channel is configured (stored Settings channel or SMTP_HOST).' }
-        provider: { type: [string, 'null'], enum: [smtp, resend, sendgrid, mailgun, outlook, null], description: 'The channel in force; outlook is Microsoft 365 Graph sendMail from the sealed Settings store (tenant/client/sender entered on screen, client secret sealed write-only).' }
+        enabled: { type: boolean, description: 'A mail channel is configured in the sealed Settings store (no environment fallback).' }
+        provider: { type: [string, 'null'], enum: [smtp, resend, sendgrid, mailgun, outlook, gmail, null], description: 'The channel in force; outlook is Microsoft 365 Graph sendMail and gmail is the Gmail API, both from the sealed Settings store (ids entered on screen, secrets sealed write-only).' }
         state: { type: string, enum: [disabled, unverified, verified, failing], description: '`verified` only after a test mail went out with the current settings; `failing` when a mail was given up in the last 24 hours.' }
         settings:
           oneOf:

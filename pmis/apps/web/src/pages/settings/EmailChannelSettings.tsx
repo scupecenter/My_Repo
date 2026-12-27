@@ -50,6 +50,8 @@ export function EmailChannelSettings() {
   const [tenantId, setTenantId] = useState('');
   const [clientId, setClientId] = useState('');
   const [cloud, setCloud] = useState('global');
+  const [gmailRefresh, setGmailRefresh] = useState('');
+  const [gmailClientSecret, setGmailClientSecret] = useState('');
   // Seed the form once from the stored values (or the live settings): adjusting state during
   // render is the React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
@@ -76,7 +78,8 @@ export function EmailChannelSettings() {
   const errs: Record<string, string> = {};
   if (provider === 'smtp' && !/^[A-Za-z0-9.-]{1,253}$/.test(host.trim())) errs.host = 'emailchan.err_host';
   if (provider === 'smtp' && (!Number.isInteger(portN) || portN < 1 || portN > 65535)) errs.port = 'emailchan.err_port';
-  if (provider !== 'smtp' && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
+  if (provider === 'gmail' && !stored.data?.has_secret && (!gmailRefresh.trim() || !gmailClientSecret.trim())) errs.password = 'emailchan.err_password';
+  if (provider !== 'smtp' && provider !== 'gmail' && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
   if (provider === 'mailgun' && !/^[A-Za-z0-9.-]{1,253}$/.test(domain.trim())) errs.domain = 'emailchan.err_host';
   if (provider === 'outlook' && !/^[A-Za-z0-9.-]{1,253}$/.test(tenantId.trim())) errs.tenantId = 'emailchan.err_host';
   if (provider === 'outlook' && !/^[A-Za-z0-9-]{1,64}$/.test(clientId.trim())) errs.clientId = 'emailchan.err_host';
@@ -148,6 +151,12 @@ export function EmailChannelSettings() {
                   {errs.clientId && <span className="text-xs text-danger">{t(errs.clientId)}</span>}
                 </label>
                 <p className="text-xs text-mute">{t('emailchan.gmail_note')}</p>
+                <label className="block text-sm">{t('emailchan.gmail_refresh_token')}
+                  <input className="input mt-1 w-full" dir="ltr" type="password" data-testid="emailchan-gmail-refresh" value={gmailRefresh} maxLength={500} autoComplete="new-password" onChange={(e) => { setGmailRefresh(e.target.value); setChecked(false); }} />
+                </label>
+                <label className="block text-sm">{t('emailchan.gmail_client_secret')}
+                  <input className="input mt-1 w-full" dir="ltr" type="password" data-testid="emailchan-gmail-client-secret" value={gmailClientSecret} maxLength={500} autoComplete="new-password" onChange={(e) => { setGmailClientSecret(e.target.value); setChecked(false); }} />
+                </label>
               </>
             )}
             {provider === 'outlook' && (
@@ -221,7 +230,11 @@ export function EmailChannelSettings() {
         <button className="btn" data-testid="emailchan-check" disabled={bad || reason.trim().length < 3 || saveStored.isPending}
           onClick={() => saveStored.mutate(
             { enabled, reason: reason.trim(), version: stored.data?.version, clear_secret: clearSecret,
-              ...(password ? { secret: password } : {}),
+              ...(provider === 'gmail'
+                ? (gmailRefresh.trim() && gmailClientSecret.trim()
+                  ? { secret: JSON.stringify({ refresh_token: gmailRefresh.trim(), client_secret: gmailClientSecret.trim() }) }
+                  : {})
+                : password ? { secret: password } : {}),
               config: provider === 'smtp'
                 ? { provider, host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
                     ...(username.trim() ? { username: username.trim() } : {}) }
@@ -233,7 +246,7 @@ export function EmailChannelSettings() {
                   : { provider, from: from.trim(), from_name: fromName.trim(),
                       ...(domain.trim() ? { domain: domain.trim() } : {}),
                       ...(apiBase.trim() ? { api_base: apiBase.trim() } : {}) } },
-            { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
+            { onSuccess: () => { setChecked(true); setPassword(''); setGmailRefresh(''); setGmailClientSecret(''); toast(t('emailchan.saved')); },
               onError: (err) => toast(errText(err, t)) })}>
           {t('emailchan.save')}
         </button>

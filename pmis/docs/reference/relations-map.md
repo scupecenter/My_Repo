@@ -278,7 +278,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **list_catalogues**: `list_catalogues` (parent_catalogue), `list_values` (catalogue_code), `master_columns` (list_catalogue), `register_fields` (list_catalogue), `template_task_fields` (list_catalogue)
 - **list_values**: `list_values` (parent_value_id)
 - **m365_file_links**: `m365_decision_queue` (link_id)
-- **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
+- **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id), `mail_delivery_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_outbox**: `mail_outbox_attachments` (mail_id)
 - **mail_shared_inboxes**: `mail_shared_items` (inbox_id), `mail_shared_members` (inbox_id)

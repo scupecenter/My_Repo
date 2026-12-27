@@ -84,25 +84,29 @@ export function getTransport(db: DbService, channel: TransportChannel): Promise<
 
 /**
  * The fingerprint a transport Test Connection is bound to: the whole
- * non-secret config (minus the test stamp itself). A secret change is caught
- * separately in saveTransport: enabling in the same save that changes the
- * secret is refused, so the tested secret is always the activated secret.
+ * non-secret config (minus the test stamp itself) plus a one-way hash of
+ * the sealed secret, so swapping the secret after a test voids it. The
+ * stamp is written by the server test door only: saveTransport strips any
+ * client-supplied _test and, on enable, verifies the STORED stamp against
+ * the stored secret — a forged stamp in the request can never activate.
  */
-export function transportFingerprint(config: Record<string, unknown>): string {
+export function transportFingerprint(config: Record<string, unknown>, secret?: string | null): string {
   const { _test, ...rest } = config as Record<string, unknown> & { _test?: unknown };
   void _test;
   const canonical = Object.keys(rest).sort().map((k) => `${k}=${JSON.stringify(rest[k])}`).join('|');
-  return createHash('sha256').update(canonical).digest('hex').slice(0, 48);
+  const secretHash = createHash('sha256').update(secret ?? '').digest('hex');
+  return createHash('sha256').update(`${canonical}|${secretHash}`).digest('hex').slice(0, 48);
 }
 
 /** The save/activate gate: enabled only on a fresh ok test of this config. */
 export function transportTestGate(
   config: Record<string, unknown>,
   now: Date = new Date(),
+  secret?: string | null,
 ): { ok: boolean; reason: string } {
   const t = config._test as { fingerprint?: unknown; status?: unknown; at?: unknown } | undefined;
   if (!t || t.status !== 'ok') return { ok: false, reason: 'Save as a draft, run Test Connection, then enable.' };
-  if (t.fingerprint !== transportFingerprint(config)) {
+  if (t.fingerprint !== transportFingerprint(config, secret)) {
     return { ok: false, reason: 'The settings changed after the last Test Connection; test the current settings again.' };
   }
   const at = typeof t.at === 'string' ? Date.parse(t.at) : Number.NaN;
@@ -118,17 +122,29 @@ export async function saveTransport(
   config: AppConfig,
   channel: TransportChannel,
   raw: unknown,
+  opts: { testStamp?: boolean } = {},
 ): Promise<Record<string, unknown>> {
   const b = parse(saveSchema(channel), raw);
-  if (channel === 'smtp' && b.enabled) {
+  if (channel === 'smtp' && opts.testStamp !== true) {
+    // The test stamp is server-written only; a client _test is stripped,
+    // and enabling verifies the stored stamp + stored secret (below).
+    delete (b.config as Record<string, unknown>)._test;
+  }
+  if (channel === 'smtp' && b.enabled && opts.testStamp !== true) {
     if (b.secret || b.clear_secret) {
       throw problems.validation([{ path: '/enabled', code: 'test_connection_required',
         message: 'Save the new secret as a draft, run Test Connection, then enable.' }]);
     }
-    const gate = transportTestGate(b.config as Record<string, unknown>);
+    const stored = await runtimeTransport(db, config, 'smtp', { includeDisabled: true });
+    const submitted = b.config as Record<string, unknown>;
+    const gate = stored
+      ? transportTestGate({ ...submitted, _test: stored.config._test }, new Date(), stored.secret)
+      : { ok: false, reason: 'Save as a draft, run Test Connection, then enable.' };
     if (!gate.ok) {
       throw problems.validation([{ path: '/enabled', code: 'test_connection_required', message: gate.reason }]);
     }
+    // Keep the proven stamp on the enabled row.
+    submitted._test = stored!.config._test;
   }
   // 99985: one permission per secret — saving the SMTP/VAPID secret needs that
   // secret's own edit right (System Admins pass), not settings admin alone.

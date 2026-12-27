@@ -5,6 +5,7 @@ import {
   parseGmailMessage, resolveMailConflict, scrubMailSecrets, secretKeysInConfig,
   withMailRetry,
 } from '../src/mailbox/mail-connector';
+import { transportFingerprint, transportTestGate } from '../src/db/transport-settings';
 
 /** Packages 17 + 49: SMTP/Graph/EWS/IMAP and Gmail share one activation contract. */
 describe('mail connector catalogue (packages 17 and 49)', () => {
@@ -56,6 +57,30 @@ describe('pagination without a ceiling', () => {
     expect(all.pages).toBe(5);
     const loop = await collectAllPages(async () => ({ messages: [{ id: 'x' }], cursor: 'same' }));
     expect(loop.messages).toHaveLength(1);
+  });
+  it('keeps a Graph deltaLink for the next sync instead of paging on it forever', async () => {
+    let calls = 0;
+    const all = await collectAllPages(async (c) => {
+      calls += 1;
+      return c === null
+        ? { messages: [{ id: 'a' }], cursor: '/me/mailFolders/inbox/messages/delta?$deltatoken=next', more: false }
+        : { messages: [{ id: 'b' }], cursor: '/me/x?$deltatoken=rotated', more: false };
+    });
+    expect(calls).toBe(1);
+    expect(all.messages.map((m) => m.id)).toEqual(['a']);
+    expect(all.cursor).toContain('$deltatoken=next');
+  });
+});
+
+describe('transport test stamp (SMTP/Outlook/Gmail channel)', () => {
+  it('binds the stamp to config AND secret; a secret swap voids it', () => {
+    const config = { provider: 'gmail', from: 'a@example.com', client_id: 'c1' };
+    const fp = transportFingerprint(config, 'sealed-envelope-1');
+    const stamped = { ...config, _test: { fingerprint: fp, status: 'ok', at: new Date().toISOString() } };
+    expect(transportTestGate(stamped, new Date(), 'sealed-envelope-1').ok).toBe(true);
+    expect(transportTestGate(stamped, new Date(), 'sealed-envelope-2').ok).toBe(false);
+    expect(transportTestGate({ ...stamped, client_id: 'c2' }, new Date(), 'sealed-envelope-1').ok).toBe(false);
+    expect(fp).not.toContain('sealed-envelope-1');
   });
 });
 

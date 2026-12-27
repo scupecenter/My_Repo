@@ -277,10 +277,10 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
       // the channel is described as working only after a test mail went out with these settings (owner answer Q167)
       state: !cfg.enabled && !api ? 'disabled' : n('dead_24h') > 0 ? 'failing' : verifiedAt ? 'verified' : 'unverified',
       settings: api
-        ? { host: api.apiBase || (api.provider === 'outlook'
-            ? (api.provider === 'gmail' ? 'gmail.googleapis.com'
-              : api.cloud === 'us_gov' ? 'graph.microsoft.us' : api.cloud === 'china' ? 'microsoftgraph.chinacloudapi.cn' : 'graph.microsoft.com')
-            : api.provider), port: 443, tls: 'tls', from: api.fromAddress, auth: true, verify_certificate: true }
+        ? { host: api.apiBase || (api.provider === 'gmail' ? 'gmail.googleapis.com'
+            : api.provider === 'outlook'
+              ? (api.cloud === 'us_gov' ? 'graph.microsoft.us' : api.cloud === 'china' ? 'microsoftgraph.chinacloudapi.cn' : 'graph.microsoft.com')
+              : api.provider), port: 443, tls: 'tls', from: api.fromAddress, auth: true, verify_certificate: true }
         : cfg.enabled
           ? { host: cfg.host, port: cfg.port, tls: cfg.tls, from: cfg.fromHeader, auth: !!cfg.user, verify_certificate: cfg.rejectUnauthorized }
           : null,
@@ -328,14 +328,14 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     } else {
       throw new ProblemException(422, 'mail_not_configured', { detail: 'The saved mail channel settings are incomplete; complete them in Settings, then run Test Connection.' });
     }
-    const fingerprint = transportFingerprint(rt.config);
+    const fingerprint = transportFingerprint(rt.config, rt.secret);
     const stored = await getTransport(this.db, 'smtp');
     await saveTransport(this.db, this.config, 'smtp', {
       enabled: rt.enabled && ok,
       config: { ...rt.config, _test: { fingerprint, status: ok ? 'ok' : 'error', at: new Date().toISOString() } },
       reason: 'mail channel test connection',
       version: typeof stored.version === 'number' ? stored.version : undefined,
-    });
+    }, { testStamp: true });
     return { ok, detail: this.scrub(detail, smtp ?? MailService.OFF, api), fingerprint };
   }
 
