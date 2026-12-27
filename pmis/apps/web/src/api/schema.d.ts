@@ -26434,6 +26434,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/external-monitoring/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteExternalMonitorProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/monitoring/{provider}/webhook": {
+        parameters: {
+            query?: never;
+            header: {
+                "x-monitoring-secret": string;
+            };
+            path: {
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["monitoringProviderWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/api-perf": {
         parameters: {
             query?: never;
@@ -54974,6 +55012,15 @@ export interface components {
             };
             recent?: components["schemas"]["ExternalMonitorDelivery"][];
             dead_letter_count?: number;
+            providers?: {
+                /** @enum {string} */
+                provider?: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+                enabled?: boolean;
+                base_url?: string;
+                routing_key?: string;
+                project_id?: string;
+                secret_configured?: boolean;
+            }[];
         };
         ExternalMonitorSettingsInput: {
             enabled?: boolean;
@@ -54989,6 +55036,16 @@ export interface components {
             include_health_words?: boolean;
             heartbeat_url?: string | null;
             alert_url?: string | null;
+            providers?: {
+                /** @enum {string} */
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+                enabled?: boolean;
+                base_url?: string;
+                secret?: string;
+                clear_secret?: boolean;
+                routing_key?: string;
+                project_id?: string;
+            }[];
             reason: string;
         };
         ExternalMonitorTestResult: {
@@ -132293,6 +132350,72 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteExternalMonitorProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        provider?: string;
+                        deleted?: boolean;
+                        links_deleted?: number;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    monitoringProviderWebhook: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-monitoring-secret": string;
+            };
+            path: {
+                provider: "prometheus" | "grafana" | "datadog" | "sentry" | "pagerduty" | "opsgenie" | "zabbix";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getApiPerf: {

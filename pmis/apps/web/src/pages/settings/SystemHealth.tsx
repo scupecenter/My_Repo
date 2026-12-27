@@ -6,7 +6,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { useExternalMonitorSettings, useHealthCheckSettings, useSaveExternalMonitorSettings, useSaveHealthCheckSettings, useTestExternalMonitor, type ExternalMonitorSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
+import { useExternalMonitorSettings, useHealthCheckSettings, useSaveExternalMonitorSettings, useSaveHealthCheckSettings, useDeleteExternalMonitorProvider, useTestExternalMonitor, type ExternalMonitorSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -156,6 +156,9 @@ function ExternalMonitorSlice() {
   const q = useExternalMonitorSettings();
   const save = useSaveExternalMonitorSettings();
   const test = useTestExternalMonitor();
+  const deleteProvider = useDeleteExternalMonitorProvider();
+  const [providerDraft, setProviderDraft] = useState<Record<string, { enabled: boolean; base_url: string; secret: string; routing_key: string; project_id: string }> | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
   const [draft, setDraft] = useState<ExternalMonitorSettings | null>(null);
   const [urls, setUrls] = useState({ heartbeat_url: '', alert_url: '' });
   const [clearUrls, setClearUrls] = useState({ heartbeat_url: false, alert_url: false });
@@ -164,7 +167,15 @@ function ExternalMonitorSlice() {
   if (!q.data) return <div data-testid="ext-monitor"><QueryFallback queries={[q]} testid="ext-monitor-loading" /></div>;
   const row = draft ?? q.data;
   const set = (patch: Partial<ExternalMonitorSettings>) => setDraft({ ...row, ...patch });
+  const providerNames = ['prometheus', 'grafana', 'datadog', 'sentry', 'pagerduty', 'opsgenie', 'zabbix'] as const;
+  const providers = providerDraft ?? Object.fromEntries(providerNames.map((name) => {
+    const cur = (row.providers ?? []).find((x) => x.provider === name);
+    return [name, { enabled: cur?.enabled ?? false, base_url: cur?.base_url ?? '', secret: '', routing_key: cur?.routing_key ?? '', project_id: cur?.project_id ?? '' }];
+  }));
+  const setProvider = (name: string, patch: Partial<(typeof providers)[string]>) =>
+    setProviderDraft({ ...providers, [name]: { ...providers[name]!, ...patch } });
   const body = () => ({
+    providers: providerNames.map((name) => ({ provider: name, ...providers[name]! })),
     enabled: row.enabled, heartbeat_interval_minutes: row.heartbeat_interval_minutes,
     failure_threshold: row.failure_threshold, alert_cooldown_minutes: row.alert_cooldown_minutes,
     escalation_after_minutes: row.escalation_after_minutes, escalation_repeat_minutes: row.escalation_repeat_minutes,
@@ -211,6 +222,39 @@ function ExternalMonitorSlice() {
             onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<ExternalMonitorSettings>)} />
         </div>
       ))}
+      <div className="space-y-2" data-testid="ext-providers">
+        <p className="text-sm font-semibold">{t('health.ext_providers')}</p>
+        <p className="text-xs text-mute">{t('health.ext_providers_note')}</p>
+        {providerNames.map((name) => (
+          <div key={name} className="flex flex-wrap items-center gap-2" data-testid={`ext-provider-${name}`}>
+            <label className="flex items-center gap-1 text-sm">
+              <input type="checkbox" data-testid={`ext-provider-${name}-enabled`} checked={providers[name]!.enabled} disabled={!row.can_edit}
+                onChange={(e) => setProvider(name, { enabled: e.target.checked })} />{name}
+            </label>
+            <input className="input flex-1" data-testid={`ext-provider-${name}-base-url`} placeholder="https://…" value={providers[name]!.base_url} disabled={!row.can_edit}
+              onChange={(e) => setProvider(name, { base_url: e.target.value })} />
+            <input className="input w-40" type="password" autoComplete="new-password" data-testid={`ext-provider-${name}-secret`}
+              placeholder={t((row.providers ?? []).some((x) => x.provider === name && x.secret_configured) ? 'health.ext_provider_secret_set' : 'health.ext_provider_secret')}
+              value={providers[name]!.secret} disabled={!row.can_edit}
+              onChange={(e) => setProvider(name, { secret: e.target.value })} />
+            <input className="input w-32" data-testid={`ext-provider-${name}-routing`} placeholder={t('health.ext_provider_routing')} value={providers[name]!.routing_key} disabled={!row.can_edit}
+              onChange={(e) => setProvider(name, { routing_key: e.target.value })} />
+            <input className="input w-28" data-testid={`ext-provider-${name}-project`} placeholder={t('health.ext_provider_project')} value={providers[name]!.project_id} disabled={!row.can_edit}
+              onChange={(e) => setProvider(name, { project_id: e.target.value })} />
+            {row.can_edit && (row.providers ?? []).some((x) => x.provider === name) && (
+              <button type="button" className="btn" data-testid={`ext-provider-${name}-delete`} disabled={deleteProvider.isPending || deleteReason.trim().length < 3}
+                onClick={() => deleteProvider.mutate({ provider: name, reason: deleteReason.trim() }, {
+                  onSuccess: () => { toast(t('health.ext_provider_deleted')); setProviderDraft(null); },
+                  onError: (e) => toast(errText(e, t)),
+                })}>{t('health.ext_provider_delete')}</button>
+            )}
+          </div>
+        ))}
+        {row.can_edit && (
+          <input className="input w-full" data-testid="ext-provider-delete-reason" placeholder={t('health.ext_provider_delete_reason')}
+            value={deleteReason} onChange={(e) => setDeleteReason(e.target.value)} />
+        )}
+      </div>
       {(row.recent ?? []).length > 0 && (
         <div data-testid="ext-recent">
           <p className="text-sm font-semibold">{t('health.ext_recent')}</p>

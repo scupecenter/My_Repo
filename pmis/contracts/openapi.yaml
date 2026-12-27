@@ -35811,6 +35811,35 @@ paths:
       responses:
         '200': {description: Per-URL delivery result with attempts and delivery_state., content: {application/json: {schema: {$ref: '#/components/schemas/ExternalMonitorTestResult'}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/external-monitoring/providers/{provider}:
+    delete:
+      tags: [settings]
+      operationId: deleteExternalMonitorProvider
+      summary: Full delete of one monitoring provider (config, sealed secret and incident links; admin, reason, audited)
+      parameters: [{name: provider, in: path, required: true, schema: {type: string, enum: [prometheus, grafana, datadog, sentry, pagerduty, opsgenie, zabbix]}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The provider was deleted., content: {application/json: {schema: {type: object, properties: {provider: {type: string}, deleted: {type: boolean}, links_deleted: {type: integer}}}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/monitoring/{provider}/webhook:
+    post:
+      tags: [integrations]
+      operationId: monitoringProviderWebhook
+      summary: Inbound provider incident webhook (machine auth by the sealed provider secret header)
+      description: 'The caller proves the sealed provider secret in x-monitoring-secret; the incident is normalised and applied to the linked local ticket. Zero secrets in the stored payload.'
+      parameters:
+        - {name: provider, in: path, required: true, schema: {type: string, enum: [prometheus, grafana, datadog, sentry, pagerduty, opsgenie, zabbix]}}
+        - {name: x-monitoring-secret, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: The incident was applied to the local ticket., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/api-perf:
     get:
       tags: [settings]
@@ -74699,6 +74728,18 @@ components:
         state: {type: object, additionalProperties: true}
         recent: {type: array, items: {$ref: '#/components/schemas/ExternalMonitorDelivery'}}
         dead_letter_count: {type: integer, minimum: 0}
+        providers:
+          type: array
+          maxItems: 7
+          items:
+            type: object
+            properties:
+              provider: {type: string, enum: [prometheus, grafana, datadog, sentry, pagerduty, opsgenie, zabbix]}
+              enabled: {type: boolean}
+              base_url: {type: string, maxLength: 1000}
+              routing_key: {type: string, maxLength: 500}
+              project_id: {type: string, maxLength: 200}
+              secret_configured: {type: boolean}
     ExternalMonitorSettingsInput:
       type: object
       required: [reason]
@@ -74716,6 +74757,21 @@ components:
         include_health_words: {type: boolean}
         heartbeat_url: {type: [string, 'null'], maxLength: 1000, writeOnly: true}
         alert_url: {type: [string, 'null'], maxLength: 1000, writeOnly: true}
+        providers:
+          type: array
+          maxItems: 7
+          description: 'Native monitoring providers (package 55). Enabling or changing a provider probes it in the same save (fingerprint-bound); a failed probe refuses the whole save. Secret is write-only and sealed; absent keeps the stored secret.'
+          items:
+            type: object
+            required: [provider]
+            properties:
+              provider: {type: string, enum: [prometheus, grafana, datadog, sentry, pagerduty, opsgenie, zabbix]}
+              enabled: {type: boolean}
+              base_url: {type: string, maxLength: 1000}
+              secret: {type: string, maxLength: 4000, writeOnly: true}
+              clear_secret: {type: boolean}
+              routing_key: {type: string, maxLength: 500}
+              project_id: {type: string, maxLength: 200}
         reason: {type: string, minLength: 3, maxLength: 1000}
     ExternalMonitorTestResult:
       type: object

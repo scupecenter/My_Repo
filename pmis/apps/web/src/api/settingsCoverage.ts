@@ -54,6 +54,7 @@ export interface ExternalMonitorSettings {
   retention_days: number; timeout_ms: number; alert_on_recovery: boolean;
   include_health_words: boolean; has_heartbeat_url: boolean; has_alert_url: boolean;
   can_edit: boolean;
+  providers?: { provider: string; enabled: boolean; base_url: string; routing_key: string; project_id: string; secret_configured: boolean }[];
   state?: { consecutive_failures?: number; last_ok_at?: string | null; last_fail_at?: string | null };
   dead_letter_count?: number;
   recent?: { at: string; kind: string; ok: boolean; status_code: number | null; error_code?: string | null; latency_ms?: number | null; attempt?: number; delivery_state?: 'delivered' | 'retry_pending' | 'dead_letter' | 'not_configured' }[];
@@ -72,6 +73,15 @@ export function useTestExternalMonitor() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => api.post<{ results: Record<string, { configured: boolean; ok?: boolean; attempts?: number; delivery_state?: string }> }>('/settings/external-monitoring/test', { body: {} }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
+  });
+}
+export function useDeleteExternalMonitorProvider() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { provider: string; reason: string }) =>
+      api.del<{ provider: string; deleted: boolean; links_deleted: number }>(
+        `/settings/external-monitoring/providers/${v.provider}`, { body: { reason: v.reason } }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ['external-monitor-settings'] }),
   });
 }
