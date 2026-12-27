@@ -415,7 +415,9 @@ describe('SSO settings (9632)', () => {
     expect(offSave.status).toBe(200);
     await seedSsoTest('oidc');
     const saved = await api.call('put', '/settings/sso', {
-      ...writable(offSave.body), enabled: true, oidc_enabled: true, reason: 'generic oidc and ldap ca test',
+      ...writable(got2.body), tenant_id: '', enabled: true, oidc_enabled: true, saml_enabled: false, ldap_enabled: false,
+      oidc_issuer_url: 'https://idp.example.invalid/realms/main', oidc_client_id: 'generic-client',
+      reason: 'generic oidc and ldap ca test',
     }, { 'If-Match': `"${offSave.body.version}"` });
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body.oidc_issuer_url).toBe('https://idp.example.invalid/realms/main');
