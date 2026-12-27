@@ -12,6 +12,7 @@ paths = [
 ]
 regexes = [
   '''-----BEGIN (OPENSSH )?PRIVATE KEY-----\.\.\.''',  # sealed-secret format hint text, not a key
+  '''-----BEGIN OPENSSH PRIVATE KEY-----\(\[\\s\\S\]\+\?\)-----END OPENSSH PRIVATE KEY-----''',  # SFTP PEM parser regex literal, not a key
   '''gsdn-pmis-sizing-scenarios-v1''',
   '''sham-sizing-scenarios-v1''',
 ]

@@ -65,7 +65,7 @@ const STORAGE_DRIVERS: Record<string, { templateKey: string; template: string;
     secretHint: '{"account_key":"..."} or {"sas_token":"sv=...&sig=..."}' },
   gcs: { templateKey: 'gcs_storage', template: 'gcs-storage',
     provider: 'google-cloud-storage', displayName: 'Google Cloud Storage',
-    secretHint: '{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}' },
+    secretHint: '{"client_email":"...","private_key":"<service-account PEM private key>"}' },
   webdav: { templateKey: 'webdav_storage', template: 'webdav-storage',
     provider: 'webdav', displayName: 'WebDAV storage',
     secretHint: '{"username":"...","password":"..."} or {"bearer_token":"..."}' },
@@ -73,7 +73,7 @@ const STORAGE_DRIVERS: Record<string, { templateKey: string; template: string;
     displayName: 'FTP / FTPS storage', secretHint: '{"password":"..."}' },
   sftp: { templateKey: 'sftp_storage', template: 'sftp-storage', provider: 'sftp',
     displayName: 'SFTP storage',
-    secretHint: '{"password":"..."} or {"private_key":"-----BEGIN OPENSSH PRIVATE KEY-----..."}' },
+    secretHint: '{"password":"..."} or {"private_key":"<PEM or OpenSSH private key>"}' },
 };
 const STORAGE_PROVIDERS = new Set(Object.values(STORAGE_DRIVERS).map((d) => d.provider));
 interface PreviewResult {
