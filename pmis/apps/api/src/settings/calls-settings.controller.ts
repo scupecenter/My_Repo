@@ -52,7 +52,7 @@ export class CallsSettingsController {
     return this.calls.testConfig(auth, body);
   }
 
-  /** Delete the typed configuration; embedded mode with installer keys takes over again (99953). */
+  /** Complete delete (999569): config, both sealed secrets and the test proof are wiped, calls turn off. */
   @Delete('settings/calls-config')
   clearConfig(
     @Auth() auth: AuthContext,

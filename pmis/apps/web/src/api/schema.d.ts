@@ -64470,12 +64470,13 @@ export interface components {
         /** @description 0.15.8064. The call server configuration. Admin-only; the secret is never returned. */
         CallsConfig: {
             /** @enum {string} */
-            mode: "embedded" | "cloud";
+            mode: "cloud";
             configured: boolean;
-            /** @description This deployment ships the embedded LiveKit server with installer keys. */
             embedded_available: boolean;
-            /** @description The coturn TURN relay is part of this deployment. */
             turn_available: boolean;
+            turn_url: string;
+            has_turn_secret: boolean;
+            fingerprint: string;
             health: {
                 /** @enum {string} */
                 status: "unknown" | "healthy" | "failing";
@@ -64483,6 +64484,7 @@ export interface components {
                 last_test_at: string | null;
                 last_test_ok: boolean | null;
                 detail: string | null;
+                fingerprint: string | null;
             };
             url: string | null;
             api_key: string | null;
@@ -64497,6 +64499,7 @@ export interface components {
             ok: boolean;
             detail: string;
             latency_ms: number;
+            fingerprint?: string | null;
             config: components["schemas"]["CallsConfig"];
         };
         /** @description 99956. Call-invitation delivery counts and newest rows; IDs-only payloads. */

@@ -154,3 +154,44 @@ describe('calls activation gate (point 35/42)', () => {
     expect(callsActivationError({ status: 'healthy', last_test_at: fresh, last_test_ok: true }, now)).toBeNull();
   });
 });
+
+describe('activation-only calls: zero env/installer, fingerprint test, TURN from Settings (999569)', () => {
+  it('fingerprint binds url, key, secret hash and TURN values; any change breaks the proof', async () => {
+    const { callsConfigFingerprint, secretHash, turnUrlError } = await import('../src/calls/calls.service');
+    const base = { url: 'wss://calls.example.com', apiKey: 'k', secretHash: secretHash('s1'), turnUrl: 'turn:turn.example.com:3478', turnSecretHash: secretHash('t1') };
+    const fp = callsConfigFingerprint(base);
+    expect(fp).toMatch(/^[0-9a-f]{64}$/);
+    expect(callsConfigFingerprint({ ...base, secretHash: secretHash('s2') })).not.toBe(fp);
+    expect(callsConfigFingerprint({ ...base, turnUrl: '' })).not.toBe(fp);
+    expect(callsConfigFingerprint({ ...base, url: 'wss://other.example.com' })).not.toBe(fp);
+    const now = Date.now();
+    const health = { status: 'healthy', last_test_at: new Date(now).toISOString(), last_test_ok: true, fingerprint: fp };
+    expect(callsActivationError(health, now, fp)).toBeNull();
+    expect(callsActivationError(health, now, 'different')).toContain('changed since the last successful test');
+    expect(turnUrlError('turn:turn.example.com:3478')).toBeNull();
+    expect(turnUrlError('turns:turn.example.com:5349')).toBeNull();
+    expect(turnUrlError('turn:127.0.0.1:3478')).not.toBeNull();
+    expect(turnUrlError('https://turn.example.com')).not.toBeNull();
+    expect(turnUrlError('')).toBeNull();
+  });
+
+  it('testConfig tests draft values from the screen and records the fingerprint proof', async () => {
+    const svc = svcWith({ mode: 'cloud', url: '', api_key: '', secret_enc: null });
+    svc.resolvePinned = async () => ({ target: { url: new URL('https://draft.example.com/x'), host: 'draft.example.com', addresses: [{ address: '203.0.114.10', family: 4 as const }] } });
+    svc.requestPinned = async () => ({ status: 200, body: Buffer.from('{"rooms":[]}'), headers: {} });
+    const r = await svc.testConfig(AUTH, { reason: 'test draft', url: 'wss://draft.example.com', api_key: 'dk', secret: 'ds', turn_url: 'turn:turn.example.com:3478', turn_secret: 'ts' });
+    expect(r.ok).toBe(true);
+    expect(String(r.fingerprint)).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(r)).not.toContain('ds');
+  });
+
+  it('migration 999569 removes embedded mode, wipes on delete and emits through the one outbox', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../prisma/migrations/999569_calls_activation_only/migration.sql', import.meta.url), 'utf8');
+    expect(sql).toContain("CHECK (mode = 'cloud')");
+    expect(sql).toContain('automation_event_outbox');
+    expect(sql).toContain('calls_config_deleted');
+    expect(sql).toContain('last_test_fingerprint');
+    expect(sql).not.toContain('LIVEKIT_EMBEDDED');
+  });
+});

@@ -66,22 +66,22 @@ export const useCallsConfig = (enabled = true) => useQuery({ queryKey: ['calls-c
 
 export function useSetCallsConfig() {
   const qc = useQueryClient();
-  return useMutation<CallsConfig, ApiError, { version?: number; reason: string; mode?: 'embedded' | 'cloud'; url?: string; api_key?: string; secret?: string; clear_secret?: boolean }>({
+  return useMutation<CallsConfig, ApiError, { version?: number; reason: string; url?: string; api_key?: string; secret?: string; clear_secret?: boolean; turn_url?: string; turn_secret?: string; clear_turn_secret?: boolean }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/calls-config', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
   });
 }
 
-/** Live test against the configured call server (99953); the outcome is recorded as connector health. */
+/** Live test against the call server (999569): draft values when given, else the stored configuration; the proof is fingerprint-bound. */
 export function useTestCallsConfig() {
   const qc = useQueryClient();
-  return useMutation<CallsConfigTest, ApiError, { reason: string }>({
+  return useMutation<CallsConfigTest, ApiError, { reason: string; url?: string; api_key?: string; secret?: string; turn_url?: string; turn_secret?: string }>({
     mutationFn: (b) => api.post('/settings/calls-config/test', { body: b }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['calls-config'] }); },
   });
 }
 
-/** Delete the typed configuration; embedded mode takes over again (99953). */
+/** Complete delete (999569): config, both sealed secrets and the test proof are wiped and calls turn off. */
 export function useClearCallsConfig() {
   const qc = useQueryClient();
   return useMutation<CallsConfig, ApiError, { version?: number; reason: string }>({

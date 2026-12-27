@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -31,13 +31,59 @@ const featuresBody = z.object({
 }).strict();
 const configBody = z.object({
   reason: z.string().trim().min(3).max(500),
-  mode: z.enum(['embedded', 'cloud']).optional(),
   url: z.url().max(500).optional(),
   api_key: z.string().trim().min(1).max(200).optional(),
   secret: z.string().min(1).max(500).optional(),
   clear_secret: z.boolean().optional(),
+  turn_url: z.string().trim().max(500).optional(),
+  turn_secret: z.string().min(1).max(500).optional(),
+  clear_turn_secret: z.boolean().optional(),
 }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
+const testBody = z.object({
+  reason: z.string().trim().min(3).max(500),
+  url: z.url().max(500).optional(),
+  api_key: z.string().trim().min(1).max(200).optional(),
+  secret: z.string().min(1).max(500).optional(),
+  turn_url: z.string().trim().max(500).optional(),
+  turn_secret: z.string().min(1).max(500).optional(),
+}).strict();
+
+/** SHA-256 hex of a secret, for the test fingerprint; the plaintext never reaches the database. */
+export function secretHash(secret: string): string {
+  return createHash('sha256').update(secret, 'utf8').digest('hex');
+}
+
+/**
+ * The exact configuration a Test Connection proves (999569): URL, API key,
+ * secret hash, TURN URL and TURN secret hash. The database recomputes the
+ * same digest from the stored row (calls_config_fingerprint) and refuses to
+ * enable calls unless a fresh successful test carries this fingerprint.
+ */
+export function callsConfigFingerprint(c: {
+  url: string; apiKey: string; secretHash: string; turnUrl: string; turnSecretHash: string;
+}): string {
+  return createHash('sha256')
+    .update([c.url, c.apiKey, c.secretHash, c.turnUrl, c.turnSecretHash].join('\n'), 'utf8')
+    .digest('hex');
+}
+
+/** Syntax gate for a typed TURN address (turn:/turns: host[:port], no credentials/query). */
+export function turnUrlError(raw: string): string | null {
+  if (!raw) return null;
+  let u: URL;
+  try { u = new URL(raw); } catch { return 'The TURN address is not a URL.'; }
+  if (u.protocol !== 'turn:' && u.protocol !== 'turns:') return 'The TURN address must start with turn: or turns:.';
+  if (u.username || u.password) return 'The TURN address must not carry credentials.';
+  if (u.search || u.hash) return 'The TURN address must not carry a query or fragment.';
+  const host = u.hostname.toLowerCase();
+  if (!host || host.includes('%')) return 'The TURN address is not allowed.';
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    return 'The TURN address must be a public address, not an internal name.';
+  }
+  if (isIP(host) && isBlockedAddress(host)) return 'The TURN address must be a public address, not a private or internal one.';
+  return null;
+}
 
 /**
  * Retry policy for the LiveKit connection test (RoomService/ListRooms): a
@@ -70,11 +116,15 @@ export const CALL_ACTIVATION_TEST_TTL_MS = 10 * 60 * 1000;
  * Returns the refusal message, or null when enabling may proceed.
  */
 export function callsActivationError(
-  health: { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown } | null | undefined,
+  health: { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown; fingerprint?: unknown } | null | undefined,
   now: number = Date.now(),
+  fingerprint?: string | null,
 ): string | null {
   if (!health || health.status !== 'healthy' || health.last_test_ok !== true) {
     return 'Test the call server connection successfully in Settings > Connect > Calls before enabling calls.';
+  }
+  if (fingerprint !== undefined && health.fingerprint !== fingerprint) {
+    return 'The call server configuration changed since the last successful test; test again in Settings > Connect > Calls before enabling calls.';
   }
   const at = typeof health.last_test_at === 'string' ? Date.parse(health.last_test_at) : NaN;
   if (!Number.isFinite(at) || at > now + 5 * 60 * 1000 || now - at > CALL_ACTIVATION_TEST_TTL_MS) {
@@ -137,9 +187,8 @@ export function livekitHttpBase(url: string): string {
  * connection test additionally resolves the name once, refuses it when ANY
  * answer is non-public (DNS rebinding / mixed answers), and pins the socket
  * to the validated addresses (pinned-https), so the admin token is only ever
- * presented to the validated public endpoint over verified TLS. Embedded
- * mode is exempt: its internal address comes from the installer environment,
- * never from a typed setting.
+ * presented to the validated public endpoint over verified TLS. There is
+ * no embedded/installer mode (999569): every value is typed in Settings.
  */
 export function cloudCallUrlError(raw: string): string | null {
   let u: URL;
@@ -154,6 +203,11 @@ export function cloudCallUrlError(raw: string): string | null {
   }
   if (isIP(host) && isBlockedAddress(host)) return 'The call server address must be a public address, not a private or internal one.';
   return null;
+}
+
+interface CallsStoredConfig {
+  mode: string; url: string; api_key: string; secret_enc: string | null;
+  turn_url?: string; turn_secret_enc?: string | null;
 }
 
 @Injectable()
@@ -206,7 +260,7 @@ export class CallsService {
       };
       if (clean.enabled) {
         const cfg = await this.configState();
-        const gate = callsActivationError(cfg.health as { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown } | null);
+        const gate = callsActivationError(cfg.health as { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown; fingerprint?: unknown } | null, Date.now(), typeof cfg.fingerprint === 'string' ? cfg.fingerprint : null);
         if (gate) throw problems.validation([{ path: '/value/enabled', code: 'invalid', message: gate }]);
       }
       await this.door.rawDoorR<Record<string, unknown>>(
@@ -219,18 +273,10 @@ export class CallsService {
 
   async configState(): Promise<Record<string, unknown>> {
     try {
-      const state = await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_config_json() AS r`);
-      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
+      return await this.door.rawDoorR<Record<string, unknown>>(Prisma.sql`SELECT calls_config_json() AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-  }
-
-  /** The installer-generated embedded server, or null when this deployment ships none. */
-  private embedded(): { url: string; internalUrl: string; apiKey: string; apiSecret: string } | null {
-    const e = this.config.livekitEmbedded;
-    if (!e || !e.url || !e.apiKey || !e.apiSecret) return null;
-    return { url: e.url, internalUrl: e.internalUrl || livekitHttpBase(e.url), apiKey: e.apiKey, apiSecret: e.apiSecret };
   }
 
   async setConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
@@ -240,102 +286,88 @@ export class CallsService {
     if (b.url) {
       const syntax = cloudCallUrlError(b.url);
       if (syntax) throw problems.validation([{ path: '/url', code: 'invalid', message: syntax }]);
-      // Save-time DNS gate: every answer must be public. The test re-resolves
-      // and pins per attempt, so a name that later rebinds inward is refused
-      // then and the admin token is never presented to it.
       const dns = await this.checkPinned(livekitHttpBase(b.url));
       if (dns) throw problems.validation([{ path: '/url', code: 'invalid', message: `The call server address is not a reachable public address (${dns}).` }]);
     }
+    if (b.turn_url) {
+      const turnSyntax = turnUrlError(b.turn_url);
+      if (turnSyntax) throw problems.validation([{ path: '/turn_url', code: 'invalid', message: turnSyntax }]);
+    }
     const enc = b.secret ? encryptSecret(this.encKey(), 'calls:server', Buffer.from(b.secret, 'utf8')) : null;
+    const turnEnc = b.turn_secret ? encryptSecret(this.encKey(), 'calls:turn', Buffer.from(b.turn_secret, 'utf8')) : null;
     try {
-      let state = await this.door.rawDoorR<Record<string, unknown>>(
-        Prisma.sql`SELECT calls_config_save(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${etag}::int) AS r`);
-      if (b.mode && b.mode !== state.mode) {
-        state = await this.door.rawDoorR<Record<string, unknown>>(
-          Prisma.sql`SELECT calls_mode_save(${b.mode}::text, ${b.reason}::text, ${Number(state.version)}::int) AS r`);
-      }
-      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
+      return await this.door.rawDoorR<Record<string, unknown>>(
+        Prisma.sql`SELECT calls_config_save(${b.url ?? null}::text, ${b.api_key ?? null}::text, ${enc}::text,
+          ${b.secret ? secretHash(b.secret) : null}::text, ${b.clear_secret ?? false}::boolean,
+          ${b.turn_url ?? null}::text, ${turnEnc}::text,
+          ${b.turn_secret ? secretHash(b.turn_secret) : null}::text, ${b.clear_turn_secret ?? false}::boolean,
+          ${b.reason}::text, ${etag}::int) AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
   }
 
-  /** Delete the typed configuration and return to the embedded server (99953). Audited, step-up. */
+  /** Complete delete (999569): config, both sealed secrets and the test proof are wiped, calls turn off. Audited, step-up. */
   async clearConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(reasonBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     try {
-      const state = await this.door.rawDoorR<Record<string, unknown>>(
+      return await this.door.rawDoorR<Record<string, unknown>>(
         Prisma.sql`SELECT admin_clear_calls_config(${b.reason}::text, ${etag}::int) AS r`);
-      return { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl };
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
   }
 
   /**
-   * Live connection test against the configured LiveKit server itself (RoomService/ListRooms with an admin
-   * token): a wrong key/secret is refused by LiveKit and reported as such, a right one lists rooms. The
-   * outcome is recorded as connector health and audited (admin_record_calls_test). Embedded mode tests the
-   * internal address; cloud mode tests the typed wss:// address over https.
+   * Live connection test against the LiveKit server itself (RoomService/ListRooms with an admin
+   * token): a wrong key/secret is refused by LiveKit and reported as such, a right one lists rooms.
+   * Draft values from the settings screen are tested when given, else the stored configuration;
+   * either way the recorded proof is bound to the exact fingerprint of what was tested (999569),
+   * and a failure revokes any earlier proof. Zero env/installer: every value comes from Settings.
    */
   async testConfig(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    parse(reasonBody, raw);
+    const b = parse(testBody, raw);
     await this.stepUp.require(auth);
-    const cfg = await this.door.ownTransactionDoorR<{ mode: string; url: string; api_key: string; secret_enc: string | null } | null>(
+    const cfg = await this.door.ownTransactionDoorR<CallsStoredConfig | null>(
       async (tx) => { await applyContext(tx, jobContext('calls_token')); },
       Prisma.sql`SELECT calls_config_for_token() AS r`);
     const started = Date.now();
     let ok = false;
     let detail = '';
     let attempts = 0;
+    let fingerprint: string | null = null;
     try {
-      const target = this.resolveServer(cfg);
-      // Transient failures retry with backoff (shouldRetryCallTest); a refused
-      // key pair (401/403) is reported at once. The recorded health/audit row
-      // below is written once, for the final outcome, however many tries it took.
+      const target = this.resolveServer(cfg, b);
+      fingerprint = callsConfigFingerprint({
+        url: target.url, apiKey: target.apiKey, secretHash: secretHash(target.secret),
+        turnUrl: target.turnUrl, turnSecretHash: target.turnSecret ? secretHash(target.turnSecret) : '',
+      });
       for (attempts = 1; attempts <= CALL_TEST_MAX_ATTEMPTS; attempts++) {
         let status: number | null = null;
         try {
-          // Endpoint pinning: cloud mode resolves the typed host once per
-          // attempt, refuses any non-public answer (internal/rebinding), and
-          // connects only to the validated addresses over verified TLS;
-          // redirects are never followed, so the admin token cannot be
-          // steered to another host. Embedded mode talks to the installer
-          // internal address only, also without following redirects.
-          let resStatus: number;
-          let text: string;
           const headers = { 'content-type': 'application/json', authorization: `Bearer ${mintCallAdminToken(target.apiKey, target.secret)}` };
-          if (target.embedded) {
-            const res = await fetch(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`, {
-              method: 'POST', headers, body: '{}', redirect: 'manual', signal: AbortSignal.timeout(8000),
-            });
-            resStatus = res.status;
-            text = (await res.text()).slice(0, 65536);
-          } else {
-            const syntax = cloudCallUrlError(target.url);
-            if (syntax) throw new Error(syntax);
-            const resolved = await this.resolvePinned(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`);
-            if ('error' in resolved) throw new Error(`The call server address is not a public address (${resolved.error}); the admin token was not sent.`);
-            const res = await this.requestPinned(resolved.target, {
-              method: 'POST', headers, body: '{}', timeoutMs: 8000, maxResponseBytes: 65536,
-            });
-            resStatus = res.status;
-            text = res.body.toString('utf8');
-          }
-          status = resStatus;
-          if (resStatus >= 200 && resStatus < 300) {
+          const syntax = cloudCallUrlError(target.url);
+          if (syntax) throw new Error(syntax);
+          const resolved = await this.resolvePinned(`${target.httpBase}/twirp/livekit.RoomService/ListRooms`);
+          if ('error' in resolved) throw new Error(`The call server address is not a public address (${resolved.error}); the admin token was not sent.`);
+          const res = await this.requestPinned(resolved.target, {
+            method: 'POST', headers, body: '{}', timeoutMs: 8000, maxResponseBytes: 65536,
+          });
+          status = res.status;
+          const text = res.body.toString('utf8');
+          if (res.status >= 200 && res.status < 300) {
             let rooms = 0;
             try { rooms = ((JSON.parse(text) as { rooms?: unknown[] }).rooms ?? []).length; } catch { rooms = 0; }
             ok = true;
             detail = `LiveKit answered ListRooms in ${Date.now() - started} ms (${rooms} live room${rooms === 1 ? '' : 's'}).`;
-          } else if (resStatus === 401 || resStatus === 403) {
-            detail = `LiveKit refused the API key/secret (HTTP ${resStatus}): check the key pair in Settings > Connect > Calls.`;
-          } else if (resStatus >= 300 && resStatus < 400) {
-            detail = `LiveKit answered a redirect (HTTP ${resStatus}) to ListRooms; redirects are never followed with the admin token.`;
+          } else if (res.status === 401 || res.status === 403) {
+            detail = `LiveKit refused the API key/secret (HTTP ${res.status}): check the key pair in Settings > Connect > Calls.`;
+          } else if (res.status >= 300 && res.status < 400) {
+            detail = `LiveKit answered a redirect (HTTP ${res.status}) to ListRooms; redirects are never followed with the admin token.`;
           } else {
-            detail = `LiveKit answered HTTP ${resStatus} to ListRooms.`;
+            detail = `LiveKit answered HTTP ${res.status} to ListRooms.`;
           }
         } catch (e) {
           detail = `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
@@ -349,34 +381,35 @@ export class CallsService {
         : `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
     }
     const state = await this.door.rawDoorR<Record<string, unknown>>(
-      Prisma.sql`SELECT admin_record_calls_test(${ok}::boolean, ${detail}::text) AS r`);
-    return { ok, detail, latency_ms: Date.now() - started, config: { ...state, embedded_available: this.embedded() !== null, turn_available: !!this.config.livekitEmbedded?.turnUrl } };
+      Prisma.sql`SELECT admin_record_calls_test(${ok}::boolean, ${detail}::text, ${ok ? fingerprint : null}::text) AS r`);
+    return { ok, detail, latency_ms: Date.now() - started, fingerprint: ok ? fingerprint : null, config: state };
   }
 
-  /** The effective server for the stored mode: embedded keys from the installer, or the typed cloud pair. */
-  private resolveServer(cfg: { mode: string; url: string; api_key: string; secret_enc: string | null } | null):
-    { url: string; httpBase: string; apiKey: string; secret: string; embedded: boolean } {
-    if (!cfg || cfg.mode === 'embedded') {
-      const e = this.embedded();
-      if (!e) {
-        throw new ProblemException(409, 'invalid_transition', {
-          detail: 'The embedded call server is not part of this deployment; choose cloud mode and enter the LiveKit URL, API key and secret (Settings > Connect > Calls).',
-        });
-      }
-      return { url: e.url, httpBase: livekitHttpBase(e.internalUrl), apiKey: e.apiKey, secret: e.apiSecret, embedded: true };
+  /** The effective server: draft values from the screen win, else the stored Settings row. */
+  private resolveServer(cfg: CallsStoredConfig | null, draft?: {
+    url?: string; api_key?: string; secret?: string; turn_url?: string; turn_secret?: string;
+  }): { url: string; httpBase: string; apiKey: string; secret: string; turnUrl: string; turnSecret: string } {
+    const url = draft?.url ?? cfg?.url ?? '';
+    const apiKey = draft?.api_key ?? cfg?.api_key ?? '';
+    let secret = draft?.secret ?? '';
+    if (!secret && cfg?.secret_enc) {
+      try { secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8'); }
+      catch { throw new ProblemException(500, 'internal_error', { detail: 'The stored call secret cannot be read.' }); }
     }
-    if (!cfg.url || !cfg.api_key || !cfg.secret_enc) {
+    const turnUrl = draft?.turn_url ?? cfg?.turn_url ?? '';
+    let turnSecret = draft?.turn_secret ?? '';
+    if (!turnSecret && cfg?.turn_secret_enc) {
+      try { turnSecret = decryptSecret(this.encKey(), 'calls:turn', cfg.turn_secret_enc).toString('utf8'); }
+      catch { throw new ProblemException(500, 'internal_error', { detail: 'The stored TURN secret cannot be read.' }); }
+    }
+    if (!url || !apiKey || !secret) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'The call server is not configured yet (Settings > Connect > Calls).' });
     }
-    const urlError = cloudCallUrlError(cfg.url);
+    const urlError = cloudCallUrlError(url);
     if (urlError) throw new ProblemException(409, 'invalid_transition', { detail: urlError });
-    let secret: string;
-    try {
-      secret = decryptSecret(this.encKey(), 'calls:server', cfg.secret_enc).toString('utf8');
-    } catch {
-      throw new ProblemException(500, 'internal_error', { detail: 'The stored call secret cannot be read.' });
-    }
-    return { url: cfg.url, httpBase: livekitHttpBase(cfg.url), apiKey: cfg.api_key, secret, embedded: false };
+    const turnError = turnUrlError(turnUrl);
+    if (turnError) throw new ProblemException(409, 'invalid_transition', { detail: turnError });
+    return { url, httpBase: livekitHttpBase(url), apiKey, secret, turnUrl, turnSecret };
   }
 
   /** The call-invitation delivery log (99956): admin.settings only, IDs-only payloads, newest first. */
@@ -442,14 +475,13 @@ export class CallsService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
-    const cfg = await this.door.ownTransactionDoorR<{ mode: string; url: string; api_key: string; secret_enc: string | null } | null>(
+    const cfg = await this.door.ownTransactionDoorR<CallsStoredConfig | null>(
       async (tx) => { await applyContext(tx, jobContext('calls_token')); },
       Prisma.sql`SELECT calls_config_for_token() AS r`);
     const server = this.resolveServer(cfg);
     const name = auth.user.displayName ?? auth.user.id;
-    const turn = this.config.livekitEmbedded;
-    const ice_servers = server.embedded && turn?.turnUrl && turn.turnSecret
-      ? [{ urls: turn.turnUrl, ...turnCredential(turn.turnSecret, auth.user.id) }]
+    const ice_servers = server.turnUrl && server.turnSecret
+      ? [{ urls: server.turnUrl, ...turnCredential(server.turnSecret, auth.user.id) }]
       : [];
     return { token: mintCallToken(server.apiKey, server.secret, room, auth.user.id, name), url: server.url, room, ttl_seconds: TOKEN_TTL, ice_servers };
   }

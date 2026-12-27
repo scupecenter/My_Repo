@@ -487,7 +487,8 @@ export function QrLabelsSettingsCard() {
  * written through the one settings engine door with a reason and a step-up, audited.
  * The call server configuration (url, API key, secret) is a typed activation door:
  * the secret is write-only, stored encrypted and never returned (has_secret marks it),
- * with a live connection test and delete returning to the embedded server.
+ * with a fingerprint-bound live connection test and complete delete (999569:
+ * zero env/installer; the TURN address and its sealed secret are entered here too).
  */
 export function CallsSettings() {
   const { t, i18n } = useTranslation();
@@ -502,7 +503,9 @@ export function CallsSettings() {
   const [apiKey, setApiKey] = useState('');
   const [secret, setSecret] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
-  const [mode, setMode] = useState<'embedded' | 'cloud'>('embedded');
+  const [turnUrl, setTurnUrl] = useState('');
+  const [turnSecret, setTurnSecret] = useState('');
+  const [clearTurnSecret, setClearTurnSecret] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Audio/video device test (99953): microphone level and camera preview on this device only; nothing is
@@ -571,7 +574,7 @@ export function CallsSettings() {
       <span><span className="font-semibold">{t(label)}</span>{note && <span className="block text-xs text-mute">{t(note)}</span>}</span>
     </label>
   );
-  const openCfg = () => { setMode(cfg.data?.mode ?? 'embedded'); setUrl(cfg.data?.url ?? ''); setApiKey(cfg.data?.api_key ?? ''); setSecret(''); setClearSecret(false); setCfgOpen(true); };
+  const openCfg = () => { setUrl(cfg.data?.url ?? ''); setApiKey(cfg.data?.api_key ?? ''); setSecret(''); setClearSecret(false); setTurnUrl(cfg.data?.turn_url ?? ''); setTurnSecret(''); setClearTurnSecret(false); setCfgOpen(true); };
   return (
     <section className="card space-y-4 p-4" data-testid="page-calls-settings">
       <div>
@@ -586,15 +589,11 @@ export function CallsSettings() {
       <div className="rounded-md bg-soft p-3" data-testid="callset-config">
         <h3 className="text-sm font-semibold">{t('callset.config')}</h3>
         <p className="mt-1 text-sm" data-testid="callset-config-state">
-          {cfg.data.mode === 'embedded'
-            ? t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')
-            : cfg.data.configured
-              ? t('callset.config_set', { url: cfg.data.url, key: cfg.data.api_key })
-              : t('callset.config_missing')}
+          {cfg.data.configured
+            ? t('callset.config_set', { url: cfg.data.url, key: cfg.data.api_key })
+            : t('callset.config_missing')}
           {cfg.data.has_secret && <span className="ms-1 text-xs text-mute">{t('callset.has_secret')}</span>}
         </p>
-        <p className="mt-1 text-sm" data-testid="callset-mode-state">{t(cfg.data.mode === 'embedded' ? 'callset.mode_embedded' : 'callset.mode_cloud')}</p>
-        {cfg.data.mode === 'embedded' && <p className="mt-1 text-sm text-mute" data-testid="callset-embedded-state">{t(cfg.data.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
         <p className="mt-1 text-sm text-mute" data-testid="callset-turn-state">
           {t(cfg.data.turn_available ? 'callset.turn_ready' : 'callset.turn_missing')}
           <span className="block text-xs" data-testid="callset-turn-ports">{t('callset.turn_ports')}</span>
@@ -654,16 +653,12 @@ export function CallsSettings() {
       {cfgOpen && (
         <FormDialog open onClose={() => setCfgOpen(false)} testid="callset-config-dialog" title={t('callset.config')} busy={setCfg.isPending} error={setCfg.isError ? errText(setCfg.error, t) : null}
           onSubmit={(reason) => setCfg.mutate({
-            version: cfg.data?.version, reason, mode,
+            version: cfg.data?.version, reason,
             url: url.trim() || undefined, api_key: apiKey.trim() || undefined,
             secret: secret || undefined, clear_secret: clearSecret || undefined,
+            turn_url: turnUrl.trim(), turn_secret: turnSecret || undefined,
+            clear_turn_secret: clearTurnSecret || undefined,
           }, { onSuccess: () => { toast(t('settings.audited')); setCfgOpen(false); } })}>
-          <label className="block text-sm font-semibold">{t('callset.mode')}
-            <select className="input mt-1 font-normal" data-testid="callset-mode" value={mode} onChange={(e) => setMode(e.target.value as 'embedded' | 'cloud')}>
-              <option value="embedded">{t('callset.mode_embedded')}</option>
-              <option value="cloud">{t('callset.mode_cloud')}</option>
-            </select></label>
-          {mode === 'embedded' && <p className="text-sm text-mute" data-testid="callset-embedded-note">{t(cfg.data?.embedded_available ? 'callset.embedded_ready' : 'callset.embedded_missing')}</p>}
           <label className="block text-sm font-semibold">{t('callset.url')}
             <input className="input mt-1 font-normal" dir="ltr" data-testid="callset-url" maxLength={500} placeholder="wss://" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
           <label className="block text-sm font-semibold">{t('callset.api_key')}
@@ -675,6 +670,18 @@ export function CallsSettings() {
               <input type="checkbox" data-testid="callset-clear-secret" checked={clearSecret} onChange={(e) => setClearSecret(e.target.checked)} />{t('callset.clear_secret')}
             </label>
           )}
+          <label className="block text-sm font-semibold">{t('callset.turn_url')}
+            <input className="input mt-1 font-normal" dir="ltr" data-testid="callset-turn-url" maxLength={500} placeholder="turn:" value={turnUrl} onChange={(e) => setTurnUrl(e.target.value)} /></label>
+          <label className="block text-sm font-semibold">{t('callset.turn_secret')}
+            <input type="password" className="input mt-1 font-normal" dir="ltr" data-testid="callset-turn-secret" maxLength={500} placeholder={cfg.data?.has_turn_secret ? t('callset.secret_keep') : ''} value={turnSecret} onChange={(e) => setTurnSecret(e.target.value)} /></label>
+          {cfg.data?.has_turn_secret && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid="callset-clear-turn-secret" checked={clearTurnSecret} onChange={(e) => setClearTurnSecret(e.target.checked)} />{t('callset.clear_turn_secret')}
+            </label>
+          )}
+          <button type="button" className="btn" data-testid="callset-test-draft" disabled={testCfg.isPending}
+            onClick={() => testCfg.mutate({ reason: 'Test the entered call server before saving', url: url.trim() || undefined, api_key: apiKey.trim() || undefined, secret: secret || undefined, turn_url: turnUrl.trim() || undefined, turn_secret: turnSecret || undefined },
+              { onSuccess: (r) => toast(t(r.ok ? 'callset.test_ok' : 'callset.test_failed')) })}>{t('callset.test_draft')}</button>
         </FormDialog>
       )}
       {testOpen && (

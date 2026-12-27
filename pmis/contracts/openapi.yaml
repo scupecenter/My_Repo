@@ -14872,11 +14872,13 @@ paths:
               required: [reason]
               properties:
                 reason: { type: string, minLength: 3, maxLength: 500 }
-                mode: { type: string, enum: [embedded, cloud], description: '99990. embedded: the shipped LiveKit + coturn with installer keys, activation only. cloud: the typed URL/key/secret (LiveKit Cloud or external).' }
                 url: { type: string, format: uri, maxLength: 500 }
                 api_key: { type: string, minLength: 1, maxLength: 200 }
                 secret: { type: string, minLength: 1, maxLength: 500, description: 'Write-only.' }
                 clear_secret: { type: boolean }
+                turn_url: { type: string, maxLength: 500, description: '999569. TURN address (turn:/turns:) entered in Settings; empty clears it.' }
+                turn_secret: { type: string, minLength: 1, maxLength: 500, description: 'Write-only sealed TURN secret; never returned.' }
+                clear_turn_secret: { type: boolean }
       responses:
         '200':
           description: The configuration in force after the change.
@@ -14890,8 +14892,8 @@ paths:
     delete:
       tags: [settings]
       operationId: clearCallsConfig
-      summary: Delete the typed call server configuration (back to embedded)
-      description: '99990. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Clears URL, API key and sealed secret and returns to embedded mode.'
+      summary: Completely delete the call server configuration
+      description: '999569. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Complete delete: URL, API key, sealed secret, TURN address, sealed TURN secret and the test proof are wiped, calls are switched off and pending invitations expire. Zero env/installer: there is no embedded server to return to.'
       x-db-path: admin_clear_calls_config
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -14907,7 +14909,7 @@ paths:
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200':
-          description: The embedded configuration in force after the delete.
+          description: The unconfigured state after the complete delete.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CallsConfig' }
@@ -14920,7 +14922,7 @@ paths:
       tags: [settings]
       operationId: testCallsConfig
       summary: Test the call server connection live (LiveKit RoomService)
-      description: '99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.'
+      description: '999569. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the entered server (draft values from the screen when given, else the stored configuration); the recorded proof is bound to the exact fingerprint of what was tested and enabling calls requires it fresh and matching; a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.'
       x-db-path: admin_record_calls_test
       requestBody:
         required: true
@@ -14932,6 +14934,11 @@ paths:
               required: [reason]
               properties:
                 reason: { type: string, minLength: 3, maxLength: 500 }
+                url: { type: string, format: uri, maxLength: 500, description: '999569. Draft server address to test before saving; omit to test the stored configuration.' }
+                api_key: { type: string, minLength: 1, maxLength: 200 }
+                secret: { type: string, minLength: 1, maxLength: 500 }
+                turn_url: { type: string, maxLength: 500 }
+                turn_secret: { type: string, minLength: 1, maxLength: 500 }
       responses:
         '200':
           description: The test outcome with the recorded health.
@@ -84023,7 +84030,7 @@ components:
         ttl_seconds: { type: integer }
         ice_servers:
           type: array
-          description: '99990. Time-limited coturn TURN credentials in embedded mode; empty in cloud mode.'
+          description: '999569. Time-limited TURN credentials from the TURN address/secret entered in Settings; empty when no TURN relay is configured.'
           items:
             type: object
             additionalProperties: false
@@ -84054,21 +84061,25 @@ components:
       type: object
       additionalProperties: false
       description: '0.15.8064. The call server configuration. Admin-only; the secret is never returned.'
-      required: [mode, configured, embedded_available, turn_available, health, url, api_key, has_secret, updated_at, updated_by, version]
+      required: [mode, configured, embedded_available, turn_available, turn_url, has_turn_secret, fingerprint, health, url, api_key, has_secret, updated_at, updated_by, version]
       properties:
-        mode: { type: string, enum: [embedded, cloud] }
+        mode: { type: string, enum: [cloud], description: '999569. The only mode: an external LiveKit entered in Settings. Zero env/installer.' }
         configured: { type: boolean }
-        embedded_available: { type: boolean, description: 'This deployment ships the embedded LiveKit server with installer keys.' }
-        turn_available: { type: boolean, description: 'The coturn TURN relay is part of this deployment.' }
+        embedded_available: { type: boolean, description: '999569. Always false: no embedded/installer call server exists.' }
+        turn_url: { type: string, description: 'TURN address entered in Settings (turn:/turns:), empty when none.' }
+        has_turn_secret: { type: boolean, description: 'A sealed TURN secret is stored; it is never returned.' }
+        fingerprint: { type: string, description: 'Digest of the exact configuration a test must prove (999569).' }
+        turn_available: { type: boolean, description: 'A TURN address and sealed TURN secret are entered in Settings.' }
         health:
           type: object
           additionalProperties: false
-          required: [status, last_test_at, last_test_ok, detail]
+          required: [status, last_test_at, last_test_ok, detail, fingerprint]
           properties:
             status: { type: string, enum: [unknown, healthy, failing] }
             last_test_at: { type: [string, 'null'], format: date-time }
             last_test_ok: { type: [boolean, 'null'] }
             detail: { type: [string, 'null'] }
+            fingerprint: { type: [string, 'null'], description: 'Fingerprint the last successful test proved; null after a failure or a configuration change.' }
         url: { type: [string, 'null'] }
         api_key: { type: [string, 'null'] }
         has_secret: { type: boolean }
