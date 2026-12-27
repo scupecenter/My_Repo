@@ -40,7 +40,7 @@ export class ScanConnectorsService {
     await this.admin(auth);
     const s = await this.settings(key);
     const { api_key_envelope: _sealed, ...visible } = s;
-    let ok = false; let detail = "";
+    let ok: boolean; let detail: string;
     if (key === "documents.scan_connectors") {
       const ocr = ocrConfigVerdict(s as { enabled?: boolean; languages?: string[] });
       const scanner = new ClamdScanner({
