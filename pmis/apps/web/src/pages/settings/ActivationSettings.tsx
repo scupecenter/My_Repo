@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   useCancelPayment, useCheckout, useDisputeAction, useListDisputes, type PaymentDispute, useLanguages, useRefundPayment, useSettlementStatus, useLicenseKey, usePaymentSettings, useSaveLanguage, useSaveLicenseKey,
-  useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSaveVoiceMeeting, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useTestVoiceMeeting, useVoiceMeetingSettings, useWipeLanguage,
+  useDeletePaymentSettings, useRevokePaymentSecret, useRotatePaymentSecret, useSavePayment, useSaveVoiceMeeting, useSetLanguageEnabled, useTestLanguage, useTestLicenseKey, useTestPayment, useTestVoiceMeeting, useVoiceMeetingSettings, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
 import { applyLanguagePack, forgetLanguagePack, nextLanguageGeneration } from '@/i18n';
@@ -34,6 +34,8 @@ function PaymentSection() {
   const settlement = useSettlementStatus(); const refund = useRefundPayment(); const cancel = useCancelPayment();
   const [refundAmount, setRefundAmount] = useState('');
   const rotate = useRotatePaymentSecret(); const revoke = useRevokePaymentSecret();
+  const deleteAll = useDeletePaymentSettings();
+  const [marketplaceOn, setMarketplaceOn] = useState<boolean | null>(null);
   const listDisputes = useListDisputes(); const disputeAction = useDisputeAction();
   const [disputes, setDisputes] = useState<PaymentDispute[]>([]);
   const [disputeCursor, setDisputeCursor] = useState<string | null>(null);
@@ -53,7 +55,9 @@ function PaymentSection() {
     min_amount_minor: String(cur.min_amount_minor), max_amount_minor: String(cur.max_amount_minor),
     allowed_currencies: cur.allowed_currencies.join(', '),
     allowed_countries: cur.allowed_countries.join(', '),
-    three_d_secure: cur.three_d_secure };
+    three_d_secure: cur.three_d_secure,
+    marketplace_seller_id: cur.marketplace_seller_id ?? '',
+    marketplace_fee_bps: String(cur.marketplace_fee_bps ?? 0) };
   const on = enabled ?? cur.enabled;
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
   // Switching gateway or environment loads that slot's own saved values (never the
@@ -72,7 +76,10 @@ function PaymentSection() {
       max_amount_minor: String(g?.max_amount_minor ?? 0),
       allowed_currencies: (g?.allowed_currencies ?? []).join(', '),
       allowed_countries: (g?.allowed_countries ?? []).join(', '),
-      three_d_secure: g?.three_d_secure ?? 'when_supported' });
+      three_d_secure: g?.three_d_secure ?? 'when_supported',
+      marketplace_seller_id: g?.marketplace_seller_id ?? '',
+      marketplace_fee_bps: String(g?.marketplace_fee_bps ?? 0) });
+    setMarketplaceOn(g ? g.marketplace_enabled : false);
   };
   const list = (v: string) => v.split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
   const body = { provider: f.provider as 'stripe' | 'paypal' | 'generic',
@@ -87,7 +94,10 @@ function PaymentSection() {
     max_amount_minor: Number(f.max_amount_minor) || 0,
     allowed_currencies: list(f.allowed_currencies),
     allowed_countries: list(f.allowed_countries),
-    three_d_secure: f.three_d_secure as 'off' | 'when_supported' | 'required' };
+    three_d_secure: f.three_d_secure as 'off' | 'when_supported' | 'required',
+    marketplace_enabled: marketplaceOn ?? cur.marketplace_enabled ?? false,
+    marketplace_seller_id: f.marketplace_seller_id ?? '',
+    marketplace_fee_bps: Number(f.marketplace_fee_bps) || 0 };
   const field = (k: string, label: string, type = 'text') => (
     <label className="block text-sm">{t(label)}
       <input className="input mt-1 w-full font-mono" dir="ltr" type={type} data-testid={`pay-${k}`} value={f[k]}
@@ -128,6 +138,24 @@ function PaymentSection() {
         {field('allowed_currencies', 'activation.pay_allowed_currencies')}
         {field('allowed_countries', 'activation.pay_allowed_countries')}
       </div>
+      <div className="space-y-2 border-t border-line pt-3" data-testid="pay-marketplace">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="pay-marketplace-enabled"
+            checked={marketplaceOn ?? cur.marketplace_enabled ?? false}
+            onChange={(e) => setMarketplaceOn(e.target.checked)} />
+          {t('activation.pay_marketplace', { defaultValue: 'Marketplace split (off by default) / تقسيم السوق (مغلق افتراضيًا)' })}</label>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block text-sm">{t('activation.pay_marketplace_seller', { defaultValue: 'Seller account id / معرّف حساب البائع' })}
+            <input className="input mt-1 w-full font-mono" dir="ltr" data-testid="pay-marketplace-seller-id"
+              value={f.marketplace_seller_id ?? ''} onChange={(e) => set('marketplace_seller_id', e.target.value)} autoComplete="off" /></label>
+          <label className="block text-sm">{t('activation.pay_marketplace_fee', { defaultValue: 'Platform fee (basis points) / رسم المنصة (نقاط أساس)' })}
+            <input className="input mt-1 w-full font-mono" dir="ltr" type="number" min="0" max="10000"
+              data-testid="pay-marketplace-fee-bps" value={f.marketplace_fee_bps ?? '0'}
+              onChange={(e) => set('marketplace_fee_bps', e.target.value)} autoComplete="off" /></label>
+        </div>
+        {cur.tested_fingerprint && <p className="text-xs text-mute" data-testid="pay-tested-fingerprint">
+          {t('activation.pay_tested_fingerprint', { defaultValue: 'Tested config fingerprint / بصمة الإعداد المختبر' })}: {cur.tested_fingerprint}</p>}
+      </div>
       <p className="text-xs text-mute" data-testid="pay-no-card-storage">{t('activation.pay_no_card_storage')}</p>
       {(cur.gateways ?? []).length > 0 && (
         <div className="flex flex-wrap gap-2" data-testid="pay-gateways">
@@ -151,7 +179,7 @@ function PaymentSection() {
       {result && <p className="text-sm" data-testid="pay-result">{result}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="pay-test" disabled={test.isPending}
-          onClick={() => test.mutate(body, { onSuccess: (r) => setResult(r.detail), onError: err })}>{t('activation.test')}</button>
+          onClick={() => test.mutate(body, { onSuccess: (r) => setResult(r.fingerprint ? `${r.detail} (${r.fingerprint})` : r.detail), onError: err })}>{t('activation.test')}</button>
         <button type="button" className="btn btn-accent" data-testid="pay-save" disabled={save.isPending || reason.trim().length < 3}
           onClick={() => save.mutate({ ...body, enabled: on, reason, version: cur.version },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.saved')); }, onError: err })}>
@@ -164,6 +192,7 @@ function PaymentSection() {
               cancel_path: '/cancel', settlement_timeout_minutes: 1440,
               min_amount_minor: 0, max_amount_minor: 0, allowed_currencies: [],
               allowed_countries: [], three_d_secure: 'when_supported',
+              marketplace_enabled: false, marketplace_seller_id: '', marketplace_fee_bps: 0,
               reason, version: cur.version },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); setResult(null); toast(t('activation.wiped')); }, onError: err })}>
           {t('activation.wipe')}</button>
@@ -175,6 +204,13 @@ function PaymentSection() {
           onClick={() => revoke.mutate({ reason, version: cur.version, provider: f.provider, environment: f.environment },
             { onSuccess: () => { setForm(null); setEnabled(null); setReason(''); toast(t('activation.pay_secret_revoked_done')); }, onError: err })}>
           {t('activation.pay_revoke_secret')}</button>
+        <button type="button" className="btn" data-testid="pay-delete-all"
+          disabled={deleteAll.isPending || reason.trim().length < 3}
+          onClick={() => deleteAll.mutate({ reason },
+            { onSuccess: () => { setForm(null); setEnabled(null); setMarketplaceOn(null); setReason('');
+                toast(t('activation.pay_deleted_all', { defaultValue: 'Payment settings deleted / حُذفت إعدادات الدفع' })); },
+              onError: err })}>
+          {t('activation.pay_delete_all', { defaultValue: 'Delete all payment settings / حذف كل إعدادات الدفع' })}</button>
         <label className="block text-sm">{t('activation.pay_invoice_id')}
           <input className="input mt-1 w-full font-mono" dir="ltr" data-testid="pay-invoice-id" value={invoiceId}
             onChange={(e) => setInvoiceId(e.target.value)} autoComplete="off" /></label>

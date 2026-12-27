@@ -1,14 +1,12 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
  * { payload, signature } where signature is base64 Ed25519 over the canonical JSON of payload,
- * verified offline against the vendor public key — the same key infrastructure as signed updates
- * (9967): SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
- * tools/install/trusted-update-key.pub. The private key stays offline with the vendor and never
- * reaches an installation. While the placeholder key is in place every import is refused (fail
+ * verified offline against the vendor public key entered and sealed from
+ * Settings > Activation — no embedded placeholder, environment or installer
+ * key. The private key stays offline with the vendor and never reaches an
+ * installation. While no screen key is entered every import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned
  * documents are refused here before anything reaches the database.
  */
@@ -47,27 +45,10 @@ export function publicKeyFingerprint(pem: string): string {
   return createHash("sha256").update(der).digest("hex");
 }
 
-const KEY_CANDIDATES = [
-  "tools/install/trusted-update-key.pub",
-  "pmis/tools/install/trusted-update-key.pub",
-  "../tools/install/trusted-update-key.pub",
-  "../../tools/install/trusted-update-key.pub",
-  "../../../tools/install/trusted-update-key.pub",
-];
-
-/** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
-export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_VENDOR_PUBLIC_KEY_PEM?.trim();
-  if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
-  const paths = env.SHAM_VENDOR_PUBLIC_KEY_PATH
-    ? [env.SHAM_VENDOR_PUBLIC_KEY_PATH]
-    : KEY_CANDIDATES.map((p) => join(process.cwd(), p));
-  for (const path of paths) {
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8");
-    const match = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----/);
-    if (match) return match[0];
-  }
+/** No embedded placeholder, environment or installer key: the only vendor
+ * key is the one entered and sealed from Settings > Activation
+ * (ActivationService.vendorKeyPem), passed in by the caller. */
+export function loadVendorPublicKey(): string | null {
   return null;
 }
 
@@ -127,7 +108,7 @@ export function verifySignedLicense(
   if (!publicKeyPem)
     throw new SignedLicenseError(
       "no_vendor_key",
-      "No vendor public key is installed yet (the release placeholder is still in place), so a signed license cannot be verified. Existing use keeps working.",
+      "No vendor public key is entered in Settings > Activation yet, so a signed license cannot be verified. Existing use keeps working.",
     );
   let keyFingerprint: string;
   try {

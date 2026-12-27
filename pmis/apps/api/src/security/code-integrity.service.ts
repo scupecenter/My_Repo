@@ -74,8 +74,10 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     const rows = await this.db.client.$queryRaw<{ a: unknown; b: unknown }[]>`
       SELECT calc_setting('security.code_integrity', '{}'::jsonb) AS a,
              calc_setting('security.integrity_alerts', '{}'::jsonb) AS b`;
+    const rawIntegrity = (rows[0]?.a ?? {}) as { public_key_pem?: string };
     return {
-      integrity: parseCodeIntegritySettings(rows[0]?.a),
+      integrity: { ...parseCodeIntegritySettings(rows[0]?.a),
+        public_key_pem: rawIntegrity.public_key_pem } as CodeIntegritySettings,
       alerts: parseIntegrityAlertSettings(rows[0]?.b),
     };
   }
@@ -95,12 +97,14 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     return resolve(process.cwd());
   }
 
-  private publicKey(settings: CodeIntegritySettings, root: string): string | null {
-    const path =
-      settings.public_key_path ||
-      process.env.SHAM_INTEGRITY_PUBLIC_KEY ||
-      join(root, 'pmis', 'tools', 'install', 'integrity-public-key.pub');
+  /** The vendor key entered on screen: security.code_integrity.public_key_pem
+   * (Registry screen) or the fixed /etc/sham file the Activation screen
+   * writes. No embedded placeholder and no environment key. */
+  private publicKey(settings: CodeIntegritySettings, _root: string): string | null {
+    const pem = (settings as CodeIntegritySettings & { public_key_pem?: string }).public_key_pem;
+    if (pem && pem.includes('BEGIN PUBLIC KEY')) return pem;
     try {
+      const path = '/etc/sham/integrity-public-key.pub';
       return existsSync(path) ? readFileSync(path, 'utf8') : null;
     } catch {
       return null;

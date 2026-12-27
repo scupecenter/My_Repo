@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Injectable, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHmac, createPublicKey, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -19,6 +20,10 @@ import {
 } from './language-reference';
 import type { AuthContext } from '../auth/auth.types';
 import { disputeRequest, disputeStateOf, normaliseDisputePage } from './payment-disputes';
+import {
+  marketplacePaypalUnit, marketplaceProblem, marketplaceSplit, marketplaceStripeFields,
+  paymentConfigFingerprint, paymentDeliveryStatus, type MarketplaceConfig,
+} from './payment-package';
 export { disputeRequest, disputeStateOf, normaliseDisputePage } from './payment-disputes';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -64,6 +69,10 @@ const paymentObject = z.object({
   allowed_currencies: z.array(z.string().trim().regex(/^[A-Za-z]{3}$/)).max(60).default([]),
   allowed_countries: z.array(z.string().trim().regex(/^[A-Za-z]{2}$/)).max(250).default([]),
   three_d_secure: z.enum(['off', 'when_supported', 'required']).default('when_supported'),
+  // Marketplace split, OFF by default (Stripe Connect / PayPal payee).
+  marketplace_enabled: z.boolean().default(false),
+  marketplace_seller_id: z.string().trim().max(200).default(''),
+  marketplace_fee_bps: z.number().int().min(0).max(10000).default(0),
   reason,
 }).strict();
 const paymentRefine = (b: z.infer<typeof paymentObject>, ctx: z.RefinementCtx) => {
@@ -675,6 +684,11 @@ export class ActivationService {
       secret_generation: Number(cfg.secret_generation ?? (cfg.secret_enc ? 1 : 0)),
       secret_rotated_at: cfg.secret_rotated_at ?? null,
       secret_revoked_at: cfg.secret_revoked_at ?? null,
+      marketplace_enabled: cfg.marketplace_enabled === true,
+      marketplace_seller_id: jsonStr(cfg.marketplace_seller_id),
+      marketplace_fee_bps: Number(cfg.marketplace_fee_bps ?? 0),
+      tested_fingerprint: jsonStr(cfg.tested_fingerprint),
+      tested_at: cfg.tested_at ?? null,
     };
   }
   private gatewaySlots(value: Json): Record<string, Json> {
@@ -713,6 +727,11 @@ export class ActivationService {
       secret_generation: Number(cfg.secret_generation ?? (cfg.secret_enc ? 1 : 0)),
       secret_rotated_at: cfg.secret_rotated_at ?? null,
       secret_revoked_at: cfg.secret_revoked_at ?? null,
+      marketplace_enabled: cfg.marketplace_enabled === true,
+      marketplace_seller_id: jsonStr(cfg.marketplace_seller_id),
+      marketplace_fee_bps: Number(cfg.marketplace_fee_bps ?? 0),
+      tested_fingerprint: jsonStr(cfg.tested_fingerprint) || null,
+      tested_at: cfg.tested_at ?? null,
     };
   }
   private paymentDto(value: Json, version: number,
@@ -797,6 +816,9 @@ export class ActivationService {
       allowed_currencies: (cfg.allowed_currencies as string[] | undefined) ?? [],
       allowed_countries: (cfg.allowed_countries as string[] | undefined) ?? [],
       three_d_secure: (jsonStr(cfg.three_d_secure, 'when_supported')) as 'off' | 'when_supported' | 'required',
+      marketplace_enabled: cfg.marketplace_enabled === true,
+      marketplace_seller_id: jsonStr(cfg.marketplace_seller_id),
+      marketplace_fee_bps: Number(cfg.marketplace_fee_bps ?? 0),
     });
   }
   private async probePayment(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): Promise<{ ok: boolean; detail: string }> {
@@ -825,10 +847,52 @@ export class ActivationService {
         : { ok: false, detail: `${c.provider} (${c.environment}) refused the credentials (${res.status}).` };
     } catch (e) { return { ok: false, detail: `Connection failed: ${(e as Error).message}` }; }
   }
+  /** Fingerprint of the exact tested config (secret hashed, never stored);
+   * enabling stores it and every later use re-checks it, so any edit after
+   * the passing test invalidates the enable until re-tested. */
+  private candidateFingerprint(c: Awaited<ReturnType<ActivationService['paymentCandidate']>>): string {
+    const { clear_secret: _c, clear_webhook_secret: _w, webhook_secret: _ws,
+      enabled: _e, reason: _r, ...rest } = c as typeof c & { enabled?: boolean; reason?: string };
+    return paymentConfigFingerprint({ ...rest,
+      currency: String(rest.currency ?? 'USD').toUpperCase(),
+      marketplace_seller_id: String(rest.marketplace_seller_id ?? '').trim(),
+      allowed_currencies: [...new Set((rest.allowed_currencies ?? []).map((x) => x.toUpperCase()))].sort(),
+      allowed_countries: [...new Set((rest.allowed_countries ?? []).map((x) => x.toUpperCase()))].sort() });
+  }
+  private marketplaceOf(c: { marketplace_enabled?: boolean; marketplace_seller_id?: string;
+    marketplace_fee_bps?: number }): MarketplaceConfig {
+    return { enabled: c.marketplace_enabled === true,
+      seller_id: c.marketplace_seller_id ?? '', fee_bps: c.marketplace_fee_bps ?? 0 };
+  }
   async testPayment(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     this.assertNoCardData(raw);
-    return this.probePayment(await this.paymentCandidate(parse(paymentTestSchema, raw)));
+    const candidate = await this.paymentCandidate(parse(paymentTestSchema, raw));
+    const problem = marketplaceProblem(this.marketplaceOf(candidate), candidate.provider);
+    if (problem) return { ok: false, detail: problem, fingerprint: null };
+    const result = await this.probePayment(candidate);
+    return { ...result, fingerprint: result.ok ? this.candidateFingerprint(candidate) : null };
+  }
+  /** Full delete from Settings: step-up + confirm + reason, then the one
+   * payment_settings_delete door removes the setting row and its outbox rows. */
+  async deletePaymentSettings(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const b = parse(z.object({ confirm: z.literal(true), reason }).strict(), raw);
+    await this.stepUp.require(auth);
+    const r = await this.door.doorJ<Json>(Prisma.sql`
+      SELECT payment_settings_delete(${b.reason}::text) AS j`);
+    return { deleted: r.deleted === true, rows_deleted: Number(r.rows_deleted ?? 0),
+      label_en: 'Payments, licence & Marketplace (deleted)',
+      label_ar: 'المدفوعات والترخيص والسوق (حُذفت)' };
+  }
+  /** One delivery record on the one automation_event_outbox (best effort). */
+  private async paymentOutbox(event: string, dedupe: string, httpStatus: number, attempt = 1) {
+    try {
+      await this.door.doorJ<Json>(Prisma.sql`
+        SELECT payment_outbox_record(${event}::text, ${dedupe}::text,
+          ${paymentDeliveryStatus(httpStatus, attempt)}::text, ${attempt}::int,
+          ${httpStatus >= 200 && httpStatus < 300 ? null : `http_${httpStatus}`}::text) AS j`);
+    } catch { /* the payment outcome itself is already recorded and returned */ }
   }
   private async saveSlots(slots: Record<string, Json>, defaultKey: string,
     why: string, version: number | null) {
@@ -842,11 +906,19 @@ export class ActivationService {
     this.assertNoCardData(raw);
     const version = parseIfMatch(ifMatch);
     const b = parse(paymentSchema, raw);
+    const mpProblem = marketplaceProblem(this.marketplaceOf(b), b.provider);
+    if (mpProblem) throw problems.validation(
+      [{ path: '/marketplace_seller_id', code: 'marketplace', message: mpProblem }],
+      'The payment gateway was not saved: the marketplace split is incomplete.');
+    let testedFingerprint = '';
     if (b.enabled) {
-      // Enable only after a passing real connection test in that same environment.
-      const result = await this.probePayment(await this.paymentCandidate(b));
+      // Enable only after a passing real connection test in that same environment;
+      // the passing config fingerprint is stored and re-checked on every use.
+      const candidate = await this.paymentCandidate(b);
+      const result = await this.probePayment(candidate);
       if (!result.ok) throw problems.validation([{ path: '/provider', code: 'connection_failed', message: result.detail }],
         'The payment gateway was not enabled: the connection test failed, so nothing was saved.');
+      testedFingerprint = this.candidateFingerprint(candidate);
     }
     const cur = (await this.setting('payment.gateway')).value;
     const slots = this.gatewaySlots(cur);
@@ -893,6 +965,16 @@ export class ActivationService {
       allowed_currencies: [...new Set(b.allowed_currencies.map((c) => c.toUpperCase()))],
       allowed_countries: [...new Set(b.allowed_countries.map((c) => c.toUpperCase()))],
       three_d_secure: b.three_d_secure,
+      marketplace_enabled: b.marketplace_enabled,
+      marketplace_seller_id: b.marketplace_seller_id,
+      marketplace_fee_bps: b.marketplace_fee_bps,
+      // Disabled saves keep a fingerprint only while the config is unchanged;
+      // any edit clears it, so re-enabling always needs a fresh passing test.
+      tested_fingerprint: b.enabled ? testedFingerprint
+        : slot && jsonStr(slot.tested_fingerprint)
+          && this.candidateFingerprint(await this.paymentCandidate(b)) === jsonStr(slot.tested_fingerprint)
+          ? jsonStr(slot.tested_fingerprint) : '',
+      tested_at: b.enabled ? now : slot?.tested_at ?? null,
       secret_enc: b.clear_secret ? '' : b.secret
         ? this.sealSlot('gateway', b.provider, b.environment, b.secret)
         : reusable ? slot!.secret_enc ?? '' : '',
@@ -953,6 +1035,8 @@ export class ActivationService {
       secret_enc: this.sealSlot('gateway', provider, environment, b.secret),
       secret_generation: Number(cfg.secret_generation ?? 1) + 1,
       secret_rotated_at: new Date().toISOString(), secret_revoked_at: null,
+      tested_fingerprint: this.candidateFingerprint(candidate),
+      tested_at: new Date().toISOString(),
     }, provider, environment);
     const saved = await this.saveSlots(slots, key, b.reason, version);
     return this.paymentDto(saved.value, saved.version, { provider, environment });
@@ -976,7 +1060,7 @@ export class ActivationService {
     const slots = this.gatewaySlots(cur);
     slots[key] = this.normalizeGateway({ ...cfg, enabled: false, secret_enc: '',
       secret_generation: Number(cfg.secret_generation ?? 1) + 1,
-      secret_revoked_at: new Date().toISOString(),
+      secret_revoked_at: new Date().toISOString(), tested_fingerprint: '', tested_at: null,
     }, provider, environment);
     const saved = await this.saveSlots(slots, key, b.reason, version);
     return this.paymentDto(saved.value, saved.version, { provider, environment });
@@ -1030,6 +1114,15 @@ export class ActivationService {
     if (hostProblem) throw problems.badRequest(hostProblem);
     const envProblem = paymentEnvironmentProblem(c.provider, c.environment, c.base_url, c.secret);
     if (envProblem) throw problems.badRequest(envProblem);
+    const mpProblem = marketplaceProblem(this.marketplaceOf(c), c.provider);
+    if (mpProblem) throw problems.badRequest(mpProblem);
+    // The enabled config must be exactly the config that passed the test.
+    if (!jsonStr(cfg.tested_fingerprint)
+        || this.candidateFingerprint(c) !== jsonStr(cfg.tested_fingerprint)) {
+      throw problems.badRequest(
+        'The payment gateway config changed after its passing connection test (or was never tested). '
+        + 'Test it in Settings and save it enabled again before taking payments.');
+    }
     const resolved = await resolveWebhookUrl(c.base_url);
     if ('error' in resolved) throw problems.badRequest(`The payment gateway address was refused: ${resolved.error}`);
     return { cur, cfg, c };
@@ -1153,6 +1246,7 @@ export class ActivationService {
       });
       // 3D Secure policy of this slot: required forces the challenge on card
       // payments, when_supported asks Stripe to apply it where the card supports it.
+      for (const [k, v] of Object.entries(marketplaceStripeFields(minor, this.marketplaceOf(c)))) form.set(k, v);
       const threeDSecure = stripeThreeDSecure(c.three_d_secure);
       if (threeDSecure) {
         form.set('payment_method_options[card][request_three_d_secure]', threeDSecure);
@@ -1171,7 +1265,8 @@ export class ActivationService {
           'PayPal-Request-Id': idempotencyKey },
         body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description,
           custom_id: b.invoice_id,
-          amount: { currency_code: currency, value: paypalAmount(minor, currency) } }],
+          amount: { currency_code: currency, value: paypalAmount(minor, currency) },
+          ...marketplacePaypalUnit(minor, currency, this.marketplaceOf(c), paypalAmount) }],
           application_context: { return_url: b.success_url, cancel_url: b.cancel_url } }),
       });
     } else {
@@ -1182,12 +1277,16 @@ export class ActivationService {
         body: JSON.stringify({ invoice_id: b.invoice_id, idempotency_key: idempotencyKey,
           amount_minor: minor, currency, description, environment: c.environment,
           three_d_secure: c.three_d_secure,
+          marketplace: this.marketplaceOf(c).enabled
+            ? { seller_id: c.marketplace_seller_id,
+                ...marketplaceSplit(minor, this.marketplaceOf(c)) } : null,
           success_url: b.success_url, cancel_url: b.cancel_url }),
       });
     }
     const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
     if (!res.ok || !out.id
         || !(out.url ?? jsonArr(out.links).find((l) => l.rel === 'approve')?.href)) {
+      await this.paymentOutbox('checkout_failed', `checkout:${idempotencyKey}`, res.status);
       await this.paymentAlert(b.invoice_id, 'payment_checkout_failed',
         'Payment checkout failed',
         `${c.provider} (${c.environment}) refused the checkout for invoice `
@@ -1204,7 +1303,11 @@ export class ActivationService {
     if (recorded.duplicate === true && recorded.gateway_ref !== String(out.id)) {
       throw problems.badRequest('This invoice already has a pending checkout. Check its settlement status before creating another.');
     }
+    await this.paymentOutbox(this.marketplaceOf(c).enabled ? 'marketplace_checkout' : 'checkout_created',
+      `checkout:${idempotencyKey}`, res.status);
     return { id: String(out.id), url: String(url), provider: c.provider,
+      marketplace: this.marketplaceOf(c).enabled
+        ? { seller_id: c.marketplace_seller_id, ...marketplaceSplit(minor, this.marketplaceOf(c)) } : null,
       environment: c.environment, three_d_secure: c.three_d_secure,
       invoice_id: b.invoice_id,
       settlement_state: recorded.settlement_state ?? 'pending', duplicate: recorded.duplicate === true };
@@ -1859,11 +1962,35 @@ export class ActivationService {
   }
 
   // ---- Signed-license vendor key (entered in Settings, not a server file) ----
-  private licenseDto(value: Json, version: number) {
+  /** The vendor public key entered on screen, sealed at rest (legacy plain
+   * rows still read, then re-seal on the next save); never returned. */
+  private licensePem(value: Json): string {
+    const enc = jsonStr(value.public_key_enc);
+    if (enc) { try { return this.unseal('license:vendor_key', enc); } catch { return ''; } }
+    return jsonStr(value.public_key_pem);
+  }
+  private licenseDto(value: Json, version: number, keyFileWritten?: boolean) {
     let fingerprint: string | null = null;
-    const pem = jsonStr(value.public_key_pem);
+    const pem = this.licensePem(value);
     if (pem) { try { fingerprint = publicKeyFingerprint(pem); } catch { fingerprint = null; } }
-    return { enabled: value.enabled === true, has_key: Boolean(pem), fingerprint, version };
+    return { enabled: value.enabled === true, has_key: Boolean(pem), fingerprint, version,
+      ...(keyFileWritten === undefined ? {} : { key_file_written: keyFileWritten }) };
+  }
+  /** Transport the screen-entered public key to the fixed verifier path
+   * (/etc/sham, fingerprint beside it). Best effort: the sealed setting is
+   * the truth; the shell verifier fails closed while the file is absent. */
+  private writeVendorKeyFile(pem: string): boolean {
+    try {
+      if (!pem) return false;
+      mkdirSync('/etc/sham', { recursive: true });
+      writeFileSync('/etc/sham/trusted-update-key.pub', `${pem.trim()}\n`, { mode: 0o644 });
+      writeFileSync('/etc/sham/trusted-update-key.fingerprint',
+        `${publicKeyFingerprint(pem)}\n`, { mode: 0o644 });
+      writeFileSync('/etc/sham/integrity-public-key.pub', `${pem.trim()}\n`, { mode: 0o644 });
+      writeFileSync('/etc/sham/integrity-public-key.fingerprint',
+        `${publicKeyFingerprint(pem)}\n`, { mode: 0o644 });
+      return true;
+    } catch { return false; }
   }
   async getLicenseKey() {
     await this.access.requireAdmin('admin.settings', 'view');
@@ -1911,7 +2038,7 @@ export class ActivationService {
     const b = parse(licenseKeySchema, raw);
     await this.stepUp.require(auth);
     const cur = (await this.setting('license.vendor_key')).value;
-    const pem = b.clear_key ? '' : b.public_key_pem || jsonStr(cur.public_key_pem);
+    const pem = b.clear_key ? '' : b.public_key_pem || this.licensePem(cur);
     // A non-empty key is validated even while disabled: garbage is never stored to fail later
     // at enable or import time, and enabling still requires a passing test on the same value.
     if (pem && !isEd25519PublicKeyPem(pem)) {
@@ -1933,7 +2060,7 @@ export class ActivationService {
           'The vendor key was not saved: its fingerprint does not match the trusted fingerprint.');
       }
     }
-    const changing = pem !== (cur.public_key_pem ?? '') || b.enabled !== (cur.enabled === true);
+    const changing = pem !== this.licensePem(cur) || b.enabled !== (cur.enabled === true);
     if (changing && !b.confirm_replace) {
       const lic = await this.door.doorJ<{ signed?: boolean; signing_key_fingerprint?: string | null; license_id?: string | null }>(
         Prisma.sql`SELECT license_signed_state() AS j`).catch(() => null);
@@ -1946,13 +2073,16 @@ export class ActivationService {
           'The vendor key was not changed: confirm the replacement under the existing signed license first.');
       }
     }
-    const saved = await this.save('license.vendor_key', { enabled: b.enabled, public_key_pem: pem }, b.reason, version);
-    return this.licenseDto(saved.value, saved.version);
+    const saved = await this.save('license.vendor_key',
+      { enabled: b.enabled, public_key_enc: pem ? this.seal('license:vendor_key', pem) : '',
+        fingerprint: pem ? publicKeyFingerprint(pem) : null }, b.reason, version);
+    return this.licenseDto(saved.value, saved.version, this.writeVendorKeyFile(pem));
   }
   /** The Settings vendor key while enabled; signed-license verification uses this key only, with no server fallback. */
   async vendorKeyPem(): Promise<string | null> {
     const s = await this.setting('license.vendor_key');
-    return s.value.enabled === true && s.value.public_key_pem ? String(s.value.public_key_pem) : null;
+    const pem = this.licensePem(s.value);
+    return s.value.enabled === true && pem ? pem : null;
   }
 
   // ---- Added languages (language packs) ----
@@ -2083,6 +2213,10 @@ export class ActivationController {
   }
   @Post('payment/test') @HttpCode(200)
   testPayment(@Body() body: unknown) { return this.svc.testPayment(body); }
+  @Delete('payment') @HttpCode(200)
+  deletePayment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.deletePaymentSettings(auth, body);
+  }
   @Post('payment/rotate-secret') @HttpCode(200)
   async rotatePaymentSecret(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.rotatePaymentSecret(auth, ifMatch, body); res.setHeader('ETag', etagHeader(r.version)); return r;

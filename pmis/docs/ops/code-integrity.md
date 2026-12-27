@@ -11,18 +11,18 @@ can still patch the check itself: this is tamper evidence plus an immediate aler
 ## Packaging (vendor side)
 
 The private key is generated once, kept offline, and never ships to a client. Only the public key
-ships, at `pmis/tools/install/integrity-public-key.pub` (replace the placeholder at packaging).
+is entered by the owner in Settings > Activation (sealed, fingerprint confirmed) and written by the system to `/etc/sham/integrity-public-key.pub`; there is no embedded placeholder key.
 
 ```bash
 node pmis/tools/install/code-integrity.mjs keygen \
-  --private vendor-private.pem --public pmis/tools/install/integrity-public-key.pub
+  --private vendor-private.pem --public /etc/sham/integrity-public-key.pub
 node pmis/tools/install/code-integrity.mjs generate \
   --root . --key vendor-private.pem --out pmis/integrity-manifest.json
 node pmis/tools/install/code-integrity.mjs verify \
   --root . --manifest pmis/integrity-manifest.json \
-  --public-key pmis/tools/install/integrity-public-key.pub
+  --public-key /etc/sham/integrity-public-key.pub
 node pmis/tools/install/code-integrity.mjs verify-update \
-  --descriptor update.json --public-key pmis/tools/install/integrity-public-key.pub
+  --descriptor update.json --public-key /etc/sham/integrity-public-key.pub
 ```
 
 Exit codes: `0` clean/signed, `1` tamper or unsigned update, `2` usage/unreadable input. The
@@ -34,15 +34,14 @@ the API also verifies at start-up and every `check_interval_minutes`, and checks
 
 - `security.code_integrity`: `enabled` (on), `strict_mode` (off; on = refuse to start on
   tampering), `check_interval_minutes` (60), `exclusions` (path patterns), `manifest_path`,
-  `public_key_path`, `code_root` (empty = packaged defaults / auto-detected).
+  `public_key_pem` (screen-entered vendor key), `code_root` (empty = auto-detected).
 - `security.integrity_alerts`: `enabled` (on), `channels` (`in_app`, `email` by default; also
   `sms`, `whatsapp`, `push` through the central notification policy/matrix),
   `recipient_user_ids` (empty = System Admins), `recipient_roles` (`system_admin`),
   `throttle_minutes` (60 between repeat alerts of the same kind), `alert_on_tamper`,
   `alert_on_unsigned_update`.
 
-Environment overrides: `SHAM_CODE_ROOT`, `SHAM_INTEGRITY_MANIFEST`, `SHAM_INTEGRITY_PUBLIC_KEY`,
-`SHAM_UPDATE_DESCRIPTOR`. A missing manifest before packaging generates one is a start-up warning
+Environment overrides: `SHAM_CODE_ROOT`, `SHAM_INTEGRITY_MANIFEST`, `SHAM_UPDATE_DESCRIPTOR` (never the key). A missing manifest before packaging generates one is a start-up warning
 only (a finding in strict mode), so a fresh source install is never bricked by default.
 
 ## Retest steps (protection checks)

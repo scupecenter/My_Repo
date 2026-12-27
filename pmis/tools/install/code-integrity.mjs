@@ -5,8 +5,8 @@
 //     node code-integrity.mjs keygen --private vendor-private.pem --public integrity-public-key.pub
 //     node code-integrity.mjs generate --root <repo> --key vendor-private.pem --out pmis/integrity-manifest.json [--exclude <pattern>]...
 //   Installed copy / update flow (public key only):
-//     node code-integrity.mjs verify --root <repo> --manifest pmis/integrity-manifest.json --public-key pmis/tools/install/integrity-public-key.pub
-//     node code-integrity.mjs verify-update --descriptor update.json --public-key pmis/tools/install/integrity-public-key.pub
+//     node code-integrity.mjs verify --root <repo> --manifest pmis/integrity-manifest.json --public-key /etc/sham/integrity-public-key.pub
+//     node code-integrity.mjs verify-update --descriptor update.json --public-key /etc/sham/integrity-public-key.pub
 //
 // Exit codes: 0 clean / signed, 1 tamper or unsigned update found, 2 usage or unreadable input.
 // The manifest format is sham-integrity-manifest/1, shared with apps/api/src/security/code-integrity.ts.

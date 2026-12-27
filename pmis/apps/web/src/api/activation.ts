@@ -11,6 +11,8 @@ type PaymentGatewaySettings = {
   min_amount_minor: number; max_amount_minor: number;
   allowed_currencies: string[]; allowed_countries: string[];
   three_d_secure: 'off' | 'when_supported' | 'required';
+  marketplace_enabled: boolean; marketplace_seller_id: string; marketplace_fee_bps: number;
+  tested_fingerprint: string | null; tested_at: string | null;
   secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null;
 };
 export type PaymentSettings = PaymentGatewaySettings & {
@@ -20,7 +22,7 @@ export type PaymentSettings = PaymentGatewaySettings & {
 type PaymentSecretMeta = { secret_generation: number; secret_rotated_at: string | null; secret_revoked_at: string | null };
 // base_url is optional on a save (PaymentSettingsInput in the contract): absent means
 // the provider default, which is also how the wipe resets it.
-type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret' | 'base_url' | 'gateways' | 'default_gateway' | 'card_storage' | 'secret_generation' | 'secret_rotated_at' | 'secret_revoked_at'> & { base_url?: string;
+type PaymentSave = Omit<PaymentSettings, 'has_secret' | 'has_webhook_secret' | 'base_url' | 'gateways' | 'default_gateway' | 'card_storage' | 'secret_generation' | 'secret_rotated_at' | 'secret_revoked_at' | 'tested_fingerprint' | 'tested_at'> & { base_url?: string;
   secret?: string; clear_secret?: boolean;
   webhook_secret?: string; clear_webhook_secret?: boolean; reason: string };
 export const usePaymentSettings = () =>
@@ -32,9 +34,16 @@ export const useSavePayment = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
   });
 };
-export const useTestPayment = () => useMutation<{ ok: boolean; detail: string }, ApiError, Omit<PaymentSave, 'enabled' | 'reason' | 'version'>>({
+export const useTestPayment = () => useMutation<{ ok: boolean; detail: string; fingerprint: string | null }, ApiError, Omit<PaymentSave, 'enabled' | 'reason' | 'version'>>({
   mutationFn: (body) => api.post('/settings/payment/test', { body }),
 });
+export const useDeletePaymentSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; rows_deleted: number }, ApiError, { reason: string }>({
+    mutationFn: ({ reason }) => api.del('/settings/payment', { body: { confirm: true, reason } }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['activation-payment'] }),
+  });
+};
 export const useRotatePaymentSecret = () => {
   const qc = useQueryClient();
   return useMutation<PaymentSettings & PaymentSecretMeta, ApiError, { secret: string; reason: string; version: number; provider?: string; environment?: string }>({
