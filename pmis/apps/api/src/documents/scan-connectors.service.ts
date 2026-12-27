@@ -5,7 +5,8 @@ import type { AuthContext } from "../auth/auth.types";
 import { parseEncKey } from "../common/totp";
 import { problems } from "../common/problem";
 import { APP_CONFIG, type AppConfig } from "../config/config";
-import { DbService } from "../db/db.service";
+import { Prisma } from "../generated/prisma/client";
+import { DbCallService } from "../db/db-call.service";
 import { makeVault } from "../integrations/framework/secret-vault";
 import { ClamdScanner } from "./clamav";
 import { ocrWorkerFactory } from "./ocr-extract";
@@ -51,7 +52,7 @@ const VT_UPLOAD_MAX_BYTES = 32 * 1024 * 1024;
 @Injectable()
 export class ScanConnectorsService {
   constructor(
-    private readonly db: DbService,
+    private readonly call: DbCallService,
     private readonly access: AccessService,
     private readonly storage: StorageService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -65,8 +66,8 @@ export class ScanConnectorsService {
   }
 
   private async settings(key: string): Promise<Record<string, unknown>> {
-    const r = await this.db.tx.$queryRaw<{ value: Record<string, unknown> }[]>`
-      SELECT value FROM public.settings WHERE key = ${key}`;
+    const r = await this.call.rows<{ value: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT value FROM public.settings WHERE key = ${key}`);
     return r[0]?.value ?? { enabled: false };
   }
 
@@ -80,8 +81,8 @@ export class ScanConnectorsService {
 
   /** Sealed key only, read from the secret store; plaintext in Settings is never read. */
   private async apiKey(): Promise<string> {
-    const rows = await this.db.tx.$queryRaw<{ r: string | null }[]>`
-      SELECT scan_connector_secret_get('documents.virustotal_icap'::text) AS r`;
+    const rows = await this.call.rows<{ r: string | null }[]>(Prisma.sql`
+      SELECT scan_connector_secret_get('documents.virustotal_icap'::text) AS r`);
     const envelope = rows[0]?.r ?? "";
     if (!envelope) return "";
     try { return this.vault().decrypt("documents.virustotal_icap", envelope); } catch { return ""; }
@@ -133,15 +134,15 @@ export class ScanConnectorsService {
       next.icap_url = icap.url;
     }
     if (raw?.clear_secret === true) {
-      await this.db.tx.$queryRaw`SELECT scan_connector_secret_delete(${key}::text)`;
+      await this.call.rows(Prisma.sql`SELECT scan_connector_secret_delete(${key}::text)`);
       next.secret_set = false;
       next.secret_version = null;
     }
     if (typeof raw?.api_key === "string" && raw.api_key.trim()) {
       if (key !== "documents.virustotal_icap") throw problems.badRequest("only VirusTotal/ICAP takes an API key");
       const envelope = this.vault().encrypt(key, raw.api_key.trim());
-      const rows = await this.db.tx.$queryRaw<{ r: string }[]>`
-        SELECT scan_connector_secret_set(${key}::text, ${envelope}::text) AS r`;
+      const rows = await this.call.rows<{ r: string }[]>(Prisma.sql`
+        SELECT scan_connector_secret_set(${key}::text, ${envelope}::text) AS r`);
       next.secret_set = true;
       next.secret_version = rows[0]?.r ?? createHash("sha256").update(envelope).digest("hex");
     }
@@ -159,8 +160,8 @@ export class ScanConnectorsService {
           message: `Save the settings, run Test Connection, then enable: ${verdict.error}` }]);
       }
     }
-    await this.db.tx.$queryRaw`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
-      ${JSON.stringify(next)}::jsonb, 'scan connector save'::text, NULL::text)`;
+    await this.call.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+      ${JSON.stringify(next)}::jsonb, 'scan connector save'::text, NULL::text)`);
     return this.visible(key, next);
   }
 
@@ -246,13 +247,13 @@ export class ScanConnectorsService {
       }
     }
     const fingerprint = scanConfigFingerprint(s);
-    await this.db.tx.$queryRaw`SELECT scan_connector_test_record(${key}::text, ${fingerprint}::text, ${ok}::boolean)`;
+    await this.call.rows(Prisma.sql`SELECT scan_connector_test_record(${key}::text, ${fingerprint}::text, ${ok}::boolean)`);
     return { key, ok, detail: parts.join("; "), fingerprint };
   }
 
   private async consumeQuota(s: Record<string, unknown>): Promise<{ allowed: boolean; remaining: number }> {
-    const rows = await this.db.tx.$queryRaw<{ r: { allowed: boolean; remaining: number } }[]>`
-      SELECT scan_connector_quota_consume(${Number(s.daily_quota ?? 500)}::int) AS r`;
+    const rows = await this.call.rows<{ r: { allowed: boolean; remaining: number } }[]>(Prisma.sql`
+      SELECT scan_connector_quota_consume(${Number(s.daily_quota ?? 500)}::int) AS r`);
     return rows[0]?.r ?? { allowed: false, remaining: 0 };
   }
 
@@ -263,7 +264,7 @@ export class ScanConnectorsService {
       dedupe_key: createHash("sha256").update(dedupe).digest("hex"),
       connector_key: "documents.virustotal_icap", kind, payload, max_attempts: maxAttempts,
     };
-    await this.db.tx.$queryRaw`SELECT scan_connector_delivery_enqueue(${JSON.stringify(body)}::jsonb)`;
+    await this.call.rows(Prisma.sql`SELECT scan_connector_delivery_enqueue(${JSON.stringify(body)}::jsonb)`);
   }
 
   /** Apply an inbound verdict to the stored attachment (clean releases, infected quarantines + alerts). */
@@ -304,8 +305,8 @@ export class ScanConnectorsService {
     if (!valid.ok) throw problems.badRequest(valid.error ?? "invalid virustotal_base_url");
     const mapping = (s.field_mapping && typeof s.field_mapping === "object")
       ? s.field_mapping as Record<string, string> : {};
-    const cached = await this.db.tx.$queryRaw<{ r: { status: ScanStatus; signature: string | null } | null }[]>`
-      SELECT scan_connector_verdict_get('documents.virustotal_icap'::text, ${sha}::text) AS r`;
+    const cached = await this.call.rows<{ r: { status: ScanStatus; signature: string | null } | null }[]>(Prisma.sql`
+      SELECT scan_connector_verdict_get('documents.virustotal_icap'::text, ${sha}::text) AS r`);
     if (cached[0]?.r) {
       if (raw.storage_key) await this.applyVerdict(String(raw.storage_key), cached[0].r.status, cached[0].r.signature);
       return { ...cached[0].r, cached: true };
@@ -352,8 +353,8 @@ export class ScanConnectorsService {
       return { status: "pending_rescan", signature: null, detail: "uploaded for analysis", analysis_id: uploaded.analysisId, quota_remaining: uploadQuota.remaining };
     }
     if (out.verdict.status !== "pending_rescan") {
-      await this.db.tx.$queryRaw`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${sha}::text,
-        ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`;
+      await this.call.rows(Prisma.sql`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${sha}::text,
+        ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`);
       if (raw.storage_key) await this.applyVerdict(String(raw.storage_key), out.verdict.status, out.verdict.signature);
     }
     return { ...out.verdict, detail: out.detail, quota_remaining: quota.remaining };
@@ -389,8 +390,8 @@ export class ScanConnectorsService {
     await this.admin(auth);
     const s = await this.settings("documents.virustotal_icap");
     const limit = Math.min(100, Math.max(1, Math.floor(Number(raw?.limit ?? s.page_size ?? 20)) || 20));
-    const rows = await this.db.tx.$queryRaw<{ r: { items: unknown[]; next_cursor: string | null } }[]>`
-      SELECT scan_connector_delivery_page(${limit}::int, ${raw?.cursor ?? null}::text) AS r`;
+    const rows = await this.call.rows<{ r: { items: unknown[]; next_cursor: string | null } }[]>(Prisma.sql`
+      SELECT scan_connector_delivery_page(${limit}::int, ${raw?.cursor ?? null}::text) AS r`);
     return rows[0]?.r ?? { items: [], next_cursor: null };
   }
 
@@ -408,8 +409,8 @@ export class ScanConnectorsService {
   private async retryCore(auth: AuthContext | null): Promise<unknown> {
     const s = await this.settings("documents.virustotal_icap");
     if (!scanGateVerdict(s).ok) return { claimed: 0, delivered: 0, failed: 0, skipped: "connector off or test fingerprint not passed" };
-    const claimed = await this.db.tx.$queryRaw<{ r: { id: string; kind: string; payload: { sha256?: string; analysis_id?: string; storage_key?: string } }[] }[]>`
-      SELECT scan_connector_delivery_claim(${20}::int) AS r`;
+    const claimed = await this.call.rows<{ r: { id: string; kind: string; payload: { sha256?: string; analysis_id?: string; storage_key?: string } }[] }[]>(Prisma.sql`
+      SELECT scan_connector_delivery_claim(${20}::int) AS r`);
     let delivered = 0; let failed = 0;
     for (const d of claimed[0]?.r ?? []) {
       let ok = false; let error = "unsupported delivery kind";
@@ -433,8 +434,8 @@ export class ScanConnectorsService {
           ok = out.verdict.status !== "pending_rescan";
           error = ok ? "" : out.detail;
           if (ok && d.payload.sha256) {
-            await this.db.tx.$queryRaw`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${d.payload.sha256}::text,
-              ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`;
+            await this.call.rows(Prisma.sql`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${d.payload.sha256}::text,
+              ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`);
           }
           if (ok && d.payload.storage_key) await this.applyVerdict(d.payload.storage_key, out.verdict.status, out.verdict.signature);
         } else if (d.kind === "icap_scan" && d.payload?.storage_key && typeof s.icap_url === "string" && s.icap_url) {
@@ -452,7 +453,7 @@ export class ScanConnectorsService {
         error = (e instanceof Error ? e.message : "delivery failed").slice(0, 500);
       }
       const body = { id: d.id, ok, error };
-      await this.db.tx.$queryRaw`SELECT scan_connector_delivery_finish(${JSON.stringify(body)}::jsonb)`;
+      await this.call.rows(Prisma.sql`SELECT scan_connector_delivery_finish(${JSON.stringify(body)}::jsonb)`);
       if (ok) delivered++; else failed++;
     }
     return { claimed: (claimed[0]?.r ?? []).length, delivered, failed };
@@ -461,8 +462,8 @@ export class ScanConnectorsService {
   async requeue(auth: AuthContext, raw: { id?: string }): Promise<unknown> {
     await this.admin(auth);
     const body = { id: String(raw?.id ?? "") };
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>`
-      SELECT scan_connector_delivery_requeue(${JSON.stringify(body)}::jsonb) AS r`;
+    const rows = await this.call.rows<{ r: unknown }[]>(Prisma.sql`
+      SELECT scan_connector_delivery_requeue(${JSON.stringify(body)}::jsonb) AS r`);
     return rows[0]?.r ?? { ok: false };
   }
 
@@ -479,9 +480,9 @@ export class ScanConnectorsService {
           vt_upload_enabled: false, field_mapping: {}, conflict_policy: "infected_wins", max_attempts: 5,
           page_size: 20, secret_set: false, secret_version: null, quota_day: null, quota_used: 0,
           test_fingerprint: null, test_ok: false, tested_at: null };
-    await this.db.tx.$queryRaw`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
-      ${JSON.stringify(defaults)}::jsonb, 'scan connector full delete'::text, NULL::text)`;
-    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>`SELECT scan_connector_wipe(${key}::text) AS r`;
+    await this.call.rows(Prisma.sql`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+      ${JSON.stringify(defaults)}::jsonb, 'scan connector full delete'::text, NULL::text)`);
+    const rows = await this.call.rows<{ r: unknown }[]>(Prisma.sql`SELECT scan_connector_wipe(${key}::text) AS r`);
     return { key, wiped: true, enabled: false, ledger: rows[0]?.r ?? null };
   }
 }

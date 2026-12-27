@@ -71,7 +71,7 @@ DO $$ BEGIN
   ALTER TABLE public.scan_connector_secrets OWNER TO pmis_definer;
   REVOKE ALL ON public.scan_connector_secrets FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scan_connector_secrets FROM pmis_app;
+    REVOKE ALL ON public.scan_connector_secrets FROM sham_app, pmis_app;
   END IF;
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.scan_connector_secrets TO pmis_definer;
 END $$;
@@ -205,7 +205,7 @@ DO $$ BEGIN
   ALTER TABLE public.scan_connector_verdicts OWNER TO pmis_definer;
   REVOKE ALL ON public.scan_connector_verdicts FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scan_connector_verdicts FROM pmis_app;
+    REVOKE ALL ON public.scan_connector_verdicts FROM sham_app, pmis_app;
   END IF;
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.scan_connector_verdicts TO pmis_definer;
 END $$;
@@ -268,7 +268,7 @@ DO $$ BEGIN
   ALTER TABLE public.scan_connector_deliveries OWNER TO pmis_definer;
   REVOKE ALL ON public.scan_connector_deliveries FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scan_connector_deliveries FROM pmis_app;
+    REVOKE ALL ON public.scan_connector_deliveries FROM sham_app, pmis_app;
   END IF;
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.scan_connector_deliveries TO pmis_definer;
 END $$;

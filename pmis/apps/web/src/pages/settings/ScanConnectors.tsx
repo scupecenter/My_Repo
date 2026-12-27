@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useScanConnectorDeliveries, useScanConnectorRead, useScanConnectorRequeue,
@@ -39,20 +39,21 @@ export function ScanConnectors() {
   const [confirmWipe, setConfirmWipe] = useState<string | null>(null);
   const busy = read.isPending || save.isPending || test.isPending || wipe.isPending;
 
-  const apply = (state: ScanConnectorState) => {
+  const apply = useCallback((state: ScanConnectorState) => {
     if (state.key === SCAN_KEY) { setScan(state); setScanCfg(state.config); }
     else {
       setVt(state); setVtCfg(state.config);
       setMappingText(JSON.stringify(state.config.field_mapping ?? {}, null, 2));
     }
-  };
-  const load = async () => {
+  }, []);
+  const { mutateAsync: readMutate } = read;
+  const load = useCallback(async () => {
     try {
-      apply(await read.mutateAsync(SCAN_KEY));
-      apply(await read.mutateAsync(VT_KEY));
+      apply(await readMutate(SCAN_KEY));
+      apply(await readMutate(VT_KEY));
     } catch { setMessage(t("scanconn.load_failed")); }
-  };
-  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apply, readMutate, t]);
+  useEffect(() => { void load(); }, [load]);
 
   const loadDeliveries = async (next?: string) => {
     try {
