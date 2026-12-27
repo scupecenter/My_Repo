@@ -72,7 +72,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
   private async schedule(tick: () => void): Promise<void> {
     let minutes = EXTERNAL_MONITOR_DEFAULTS.heartbeat_interval_minutes;
     try {
-      const rows = await this.db.rows<{ j: Json }>(Prisma.sql`SELECT external_monitor_cfg() AS j`);
+      const rows = await this.db.jobRows<{ j: Json }>('external_monitor', Prisma.sql`SELECT external_monitor_cfg() AS j`);
       const v = rows[0]?.j?.heartbeat_interval_minutes;
       if (typeof v === 'number' && v > 0) minutes = v;
     } catch (e) { this.log.warn(`external monitor cadence read failed (${e instanceof Error ? e.name : 'unknown'}); default cadence stands`); }
@@ -163,7 +163,13 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
         return {
           provider: cfg.provider, enabled: cfg.enabled, base_url: cfg.base_url,
           routing_key: cfg.routing_key, project_id: cfg.project_id,
-          field_map: cfg.field_map, conflict_policy: cfg.conflict_policy,
+          // Absent field_map/conflict_policy (the screen sends neither) keeps
+          // the stored mapping, like the sealed secret above; an explicit
+          // value replaces it. The mapping's caller is providerWebhook and
+          // the conflict policy's caller is external_monitor_link_apply.
+          field_map: rawEntry.field_map === undefined ? (previous?.field_map ?? {}) : cfg.field_map,
+          conflict_policy: rawEntry.conflict_policy === undefined
+            ? (previous?.conflict_policy ?? 'newest_wins') : cfg.conflict_policy,
           secret_enc: secret ? this.vault().encrypt(VAULT_KEY, secret) : '',
         };
       });
@@ -192,7 +198,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     cfg: MonitoringProviderConfig, action: MonitoringAction, failures: number, timeoutMs: number,
   ): Promise<{ ok: boolean; status: number | null; error: string | null; latency: number }> {
     const req = buildMonitoringRequest(cfg, action,
-      { dedupe_key: 'sham-external-monitoring', failures });
+      { dedupe_key: 'external-monitoring', failures });
     if (!req.url.startsWith('https://')) {
       return { ok: false, status: null, error: 'url_refused', latency: 0 };
     }

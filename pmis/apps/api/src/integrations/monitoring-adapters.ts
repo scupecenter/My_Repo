@@ -111,20 +111,6 @@ function atPath(raw: unknown, path: string): unknown {
   return cur;
 }
 
-/**
- * Duplicate-incident conflict decision (point 6): a repeat webhook for the
- * same provider+external_id either replaces the linked state (newest_wins,
- * the sync default) or is ignored once resolved (keep_first never reopens).
- */
-export function monitoringConflictDecision(
-  existingState: 'firing' | 'resolved' | null,
-  incomingState: 'firing' | 'resolved',
-  policy: 'newest_wins' | 'keep_first',
-): 'apply' | 'ignore' {
-  if (!existingState || existingState === incomingState) return 'apply';
-  if (policy === 'keep_first' && existingState === 'resolved') return 'ignore';
-  return 'apply';
-}
 
 export interface MonitoringRequest {
   method: 'POST' | 'PUT' | 'GET';
@@ -165,7 +151,7 @@ export function buildMonitoringRequest(
         event_action: eventAction,
         dedup_key: ev.dedupe_key,
         payload: {
-          summary, source: 'sham-external-monitoring',
+          summary, source: 'external-monitoring',
           severity: action === 'recovery' ? 'info' : 'critical',
           timestamp: now.toISOString(),
           custom_details: { consecutive_failures: ev.failures, status: action === 'recovery' ? 'ok' : 'down' },
@@ -187,7 +173,7 @@ export function buildMonitoringRequest(
       return json(`${base}/v2/alerts`, {
         message: summary, alias: ev.dedupe_key, priority: 'P1',
         description: 'Sustained health failure reported by external monitoring. Status words only.',
-        tags: ['sham', 'external-monitoring'],
+        tags: ['external-monitoring'],
         details: { consecutive_failures: String(ev.failures), status: 'down' },
       }, headers);
     }
@@ -196,9 +182,9 @@ export function buildMonitoringRequest(
         title: summary,
         text: `External monitoring ${action}. Consecutive failures: ${ev.failures}.`,
         alert_type: action === 'recovery' ? 'success' : action === 'test' ? 'info' : 'error',
-        source_type_name: 'sham',
+        source_type_name: 'external-monitoring',
         aggregation_key: ev.dedupe_key,
-        tags: ['source:sham', 'service:external-monitoring', `action:${action}`],
+        tags: ['source:external-monitoring', 'service:external-monitoring', `action:${action}`],
       }, { 'dd-api-key': cfg.secret });
     }
     case 'sentry': {
@@ -215,10 +201,10 @@ export function buildMonitoringRequest(
         JSON.stringify({
           event_id: eventId, timestamp: now.toISOString(), platform: 'other',
           level: action === 'test' ? 'info' : 'error',
-          logger: 'sham.external-monitoring',
+          logger: 'external-monitoring',
           message: { formatted: summary },
           fingerprint: [ev.dedupe_key],
-          tags: { source: 'sham', action },
+          tags: { source: 'external-monitoring', action },
           extra: { consecutive_failures: ev.failures, status: action === 'recovery' ? 'ok' : 'down' },
         }),
       ].join('\n');
@@ -227,7 +213,7 @@ export function buildMonitoringRequest(
         url: `${base}/api/${encodeURIComponent(cfg.project_id)}/envelope/`,
         headers: {
           'content-type': 'application/x-sentry-envelope',
-          'x-sentry-auth': `Sentry sentry_version=7, sentry_key=${cfg.secret}, sentry_client=sham-external-monitoring/1`,
+          'x-sentry-auth': `Sentry sentry_version=7, sentry_key=${cfg.secret}, sentry_client=external-monitoring/1`,
         },
         body: envelope,
       };
@@ -239,12 +225,12 @@ export function buildMonitoringRequest(
         : '/api/v2/alerts';
       const alert: Record<string, unknown> = {
         labels: {
-          alertname: 'ShamExternalMonitoringDown', severity: 'critical',
-          source: 'sham', dedupe_key: ev.dedupe_key,
+          alertname: 'ExternalMonitoringDown', severity: 'critical',
+          source: 'external-monitoring', dedupe_key: ev.dedupe_key,
         },
         annotations: { summary },
         startsAt: now.toISOString(),
-        generatorURL: 'sham://external-monitoring',
+        generatorURL: 'external-monitoring://down',
       };
       if (action === 'recovery') alert.endsAt = now.toISOString();
       return json(`${base}${path}`, [alert],

@@ -25,6 +25,7 @@ describe('native monitoring adapters (package 55)', () => {
     const rec = buildMonitoringRequest(cfg('pagerduty'), 'recovery', { dedupe_key: 'health-down', failures: 0 });
     expect(JSON.parse(rec.body).event_action).toBe('resolve');
     expect(alert.body).not.toContain('s3cr3t-value');
+    expect(alert.body.toLowerCase()).not.toContain('sham');
   });
 
   it('Opsgenie, Datadog, Grafana, Prometheus and Zabbix build native requests', () => {
@@ -44,6 +45,7 @@ describe('native monitoring adapters (package 55)', () => {
     const zb = buildMonitoringRequest(cfg('zabbix'), 'test', { dedupe_key: 'd1', failures: 0 });
     expect(JSON.parse(zb.body).method).toBe('apiinfo.version');
     expect(zb.body).not.toContain('s3cr3t-value');
+    for (const r of [og, dd, gf, prom]) expect(r.body.toLowerCase()).not.toContain('sham');
   });
 
   it('Sentry sends an envelope event and resolves by issue id', () => {
@@ -51,6 +53,7 @@ describe('native monitoring adapters (package 55)', () => {
     const alert = buildMonitoringRequest(c, 'alert', { dedupe_key: 'd1', failures: 2 });
     expect(alert.url).toContain('/api/42/envelope/');
     expect(alert.headers['x-sentry-auth']).toContain('sentry_key=tok');
+    expect((alert.body + JSON.stringify(alert.headers)).toLowerCase()).not.toContain('sham');
     const rec = buildMonitoringRequest(c, 'recovery', { dedupe_key: 'd1', failures: 0, external_id: '99' });
     expect(rec.method).toBe('PUT');
     expect(JSON.parse(rec.body)).toEqual({ status: 'resolved' });

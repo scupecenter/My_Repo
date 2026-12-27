@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  monitoringConflictDecision, normaliseMonitoringFieldMap, normaliseMonitoringProviders,
-  parseMonitoringWebhook,
+  normaliseMonitoringFieldMap, normaliseMonitoringProviders, parseMonitoringWebhook,
 } from '../src/integrations/monitoring-adapters';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
 
@@ -22,11 +21,9 @@ describe('packages 40/55 point 6: field mapping + conflict', () => {
     expect(cfg?.field_map).toEqual({ external_id: 'data.issue.id' });
     expect(cfg?.conflict_policy).toBe('keep_first');
   });
-  it('keep_first never reopens a resolved incident', () => {
-    expect(monitoringConflictDecision('resolved', 'firing', 'keep_first')).toBe('ignore');
-    expect(monitoringConflictDecision('resolved', 'firing', 'newest_wins')).toBe('apply');
-    expect(monitoringConflictDecision(null, 'firing', 'keep_first')).toBe('apply');
-  });
+  // keep_first itself is decided atomically in external_monitor_link_apply
+  // (999661), called by ExternalMonitorService.providerWebhook with the
+  // stored conflict_policy; there is no second TypeScript decision to drift.
   it('catalog carries external monitoring, OFF by default', () => {
     const t = connectorTemplate('external_monitoring');
     expect(t?.config_defaults.enabled).toBe(false);
