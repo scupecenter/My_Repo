@@ -4,6 +4,7 @@ import { useNotificationQuietSummary, useSetNotificationQuietSummary, type Notif
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { Select } from '@/components/ui/Select';
 
 /** Settings > Alerts: the quiet-time summary and the channel digest (contract 0.15.9652). Both off by default. Audited, reason required. */
 export function NotificationQuietSummaryCard() {
@@ -27,14 +28,14 @@ function Card({ s }: { s: NotificationQuietSummary }) {
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="qs-digest" checked={d.channel_digest} onChange={(e) => setD({ ...d, channel_digest: e.target.checked })} />{t('npp.qs_digest')}</label>
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm">{t('npp.qs_hour')}
-          <select className="input mt-1 block" data-testid="qs-hour" value={d.channel_digest_hour} onChange={(e) => setD({ ...d, channel_digest_hour: Number(e.target.value) })}>
+          <Select className="input mt-1 block" data-testid="qs-hour" value={d.channel_digest_hour} onChange={(e) => setD({ ...d, channel_digest_hour: Number(e.target.value) })}>
             {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-          </select>
+          </Select>
         </label>
         <label className="text-sm">{t('npp.qs_weekday')}
-          <select className="input mt-1 block" data-testid="qs-weekday" value={d.channel_digest_weekday} onChange={(e) => setD({ ...d, channel_digest_weekday: Number(e.target.value) })}>
+          <Select className="input mt-1 block" data-testid="qs-weekday" value={d.channel_digest_weekday} onChange={(e) => setD({ ...d, channel_digest_weekday: Number(e.target.value) })}>
             {[0, 1, 2, 3, 4, 5, 6].map((day) => <option key={day} value={day}>{new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + day)))}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       <fieldset className="space-y-1" data-testid="qs-channels">

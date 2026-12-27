@@ -129,6 +129,11 @@ describe('Sidebar tree (N1-N12)', () => {
     const first = await screen.findByTestId('nav-dashboard');
     // Dashboard is its own first row (above Favourites, Recent and every group); the Home heading no longer draws it a second time
     expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-pmo')); // the PMO entry sits under the PMO heading of the hierarchy
+    expect(screen.getByTestId('nav-group-home')).toContainElement(screen.getByTestId('nav-steering_committee')); // 144: prominent in Dashboard, above PMO
+    const committee = screen.getByTestId('nav-steering_committee');
+    expect(committee).toHaveAttribute('href', '/steering-committee');
+    expect(committee).toHaveTextContent('Steering Committee');
+    expect(committee.compareDocumentPosition(screen.getByTestId('nav-pmo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByTestId('nav-group-home')).not.toContainElement(first); // Dashboard is not drawn a second time in home
     expect(screen.getByTestId('nav-first')).toContainElement(first);
     expect(screen.getByTestId('nav-group-work')).not.toContainElement(first);
@@ -247,7 +252,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument(); // no independent Dismantle register entry
     expect(screen.getByTestId('nav-group-site_register')).toContainElement(screen.getByTestId('nav-site-master-dismantle')); // Dismantle is project execution work under Projects (Site Hub sub-menu)
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(expect.arrayContaining(['inbox', 'approvals', 'workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO
+    expect(regs).toEqual(expect.arrayContaining(['workload', 'pmo', 'procurement', 'gecol', 'invoices', 'warehouse', 'quality', 'issues', 'risks', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`))); // central registers and hubs under PMO, folded by category (144)
     expect(regs).not.toContain('nav-dismantle');
     expect(regs).not.toContain('nav-site-master-dismantle'); // never under PMO
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
@@ -320,7 +325,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-sites');
     expect(screen.getByTestId('nav-site-master-cw')).toBeInTheDocument();
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-group-registers')).toBeInTheDocument(); // PMO heading stays for the requests the engineer may use
+    expect(screen.getByTestId('nav-group-work')).toBeInTheDocument(); // My Work holds the requests the engineer may use (144)
     cleanup();
     await signIn('reviewer');
     app();
@@ -394,10 +399,10 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(screen.getByTestId('nav-site-master-om')).toHaveTextContent('التشغيل والصيانة');
     expect(screen.queryByTestId('nav-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-sites')).toHaveTextContent('الموقع 360°');
-    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('مكتب إدارة المشاريع (PMO)');
+    expect(screen.getByTestId('nav-group-toggle-registers')).toHaveTextContent('السجلات التشغيلية (PMO)');
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('سجل التغييرات');
     expect(screen.getByTestId('nav-sites-toggle')).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('العمل');
+    expect(screen.getByTestId('nav-group-toggle-work')).toHaveTextContent('عملي');
   });
 });
 

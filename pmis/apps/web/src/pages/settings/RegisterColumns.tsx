@@ -22,6 +22,7 @@ import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
 import { SiteMasterColumns } from './SiteMasterColumns';
 import { LoadingSkeleton } from '@/components/States';
+import { Select } from '@/components/ui/Select';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -68,7 +69,7 @@ function ColumnsPicker({ value, onChange }: { value: string; onChange: (k: strin
   const defs = useRegisterDefs();
   const lang = i18n.language;
   return (
-    <select className="input w-auto" aria-label={t('regcols.register')} data-testid="regcols-register" value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select className="input w-auto" aria-label={t('regcols.register')} data-testid="regcols-register" value={value} onChange={(e) => onChange(e.target.value)}>
       <optgroup label={t('regcols.group_streams')}>
         {STREAM_MENUS.map((m) => <option key={m} value={STREAM_PREFIX + m}>{t(`studio.columns.menu_${m}`)}</option>)}
       </optgroup>
@@ -78,7 +79,7 @@ function ColumnsPicker({ value, onChange }: { value: string; onChange: (k: strin
       <optgroup label={t('regcols.group_registers')}>
         {(defs.data ?? []).map((d) => <option key={d.register_key} value={d.register_key}>{(lang === 'ar' && d.name_ar) || d.name_en}</option>)}
       </optgroup>
-    </select>
+    </Select>
   );
 }
 
@@ -210,6 +211,7 @@ function RegisterColumnsOf() {
             <p className="text-xs text-mute">{t('regcols.inline_hint')}</p>
           </div>
           <table className="w-full text-sm" data-testid="regcols-table">
+            <caption className="sr-only">{t('regcols.title')}</caption>
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
               <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />

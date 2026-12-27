@@ -39,6 +39,7 @@ import {
   type SalesProtectionSettings,
   type SalesReadinessAuditExportResult,
 } from "@/api/salesReadiness";
+import { Select } from '@/components/ui/Select';
 
 const TONE: Record<string, string> = {
   ok: "bg-okSoft text-okText",
@@ -275,10 +276,10 @@ function EntitlementsSection() {
           <label className={labelCls}>{t("salesReadiness.ent_vendor_name")}
             <input name="vendor_name" required maxLength={120} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.plan")}
-            <select name="plan" className={inputCls} defaultValue="standard">
+            <Select name="plan" className={inputCls} defaultValue="standard">
               <option value="standard">{t("salesReadiness.plan_standard")}</option>
               <option value="premium">{t("salesReadiness.plan_premium")}</option>
-            </select></label>
+            </Select></label>
           <label className={labelCls}>{t("salesReadiness.ent_vendor_email")}
             <input name="support_email" type="email" maxLength={200} className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("salesReadiness.ent_vendor_phone")}
@@ -292,11 +293,11 @@ function EntitlementsSection() {
           <label className={labelCls}>{t("salesReadiness.ent_modules_csv")}
             <input name="included_modules" maxLength={500} className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("salesReadiness.status")}
-            <select name="status" className={inputCls} defaultValue="active">
+            <Select name="status" className={inputCls} defaultValue="active">
               <option value="active">{t("salesReadiness.st_active")}</option>
               <option value="expired">{t("salesReadiness.st_expired")}</option>
               <option value="terminated">{t("salesReadiness.ent_terminated")}</option>
-            </select></label>
+            </Select></label>
           {reason}
           <button type="submit" className="btn self-end" disabled={saveContract.isPending} aria-busy={saveContract.isPending} data-testid="sales-ent-save-contract">{t("salesReadiness.ent_save_contract")}</button>
         </form>
@@ -355,11 +356,11 @@ function EntitlementsSection() {
           <label className={labelCls}>{t("salesReadiness.ent_package_ref")}
             <input name="package_ref" required maxLength={80} className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("salesReadiness.kind")}
-            <select name="kind" className={inputCls} defaultValue="upgrade">
+            <Select name="kind" className={inputCls} defaultValue="upgrade">
               <option value="install">{t("salesReadiness.ent_kind_install")}</option>
               <option value="upgrade">{t("salesReadiness.kind_upgrade")}</option>
               <option value="patch">{t("salesReadiness.ent_kind_patch")}</option>
-            </select></label>
+            </Select></label>
           <label className={labelCls}>{t("salesReadiness.from_version")}
             <input name="from_version" maxLength={50} className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("salesReadiness.to_version")}
@@ -378,13 +379,13 @@ function EntitlementsSection() {
             <input name="database" maxLength={120} className={inputCls} dir="ltr" /></label>
           {check("requires_backup", t("salesReadiness.ent_requires_backup"), true)}
           <label className={labelCls}>{t("salesReadiness.status")}
-            <select name="status" className={inputCls} defaultValue="recorded">
+            <Select name="status" className={inputCls} defaultValue="recorded">
               <option value="recorded">{t("salesReadiness.ent_pkg_recorded")}</option>
               <option value="verified">{t("salesReadiness.ent_pkg_verified")}</option>
               <option value="applied">{t("salesReadiness.ent_pkg_applied")}</option>
               <option value="rejected">{t("salesReadiness.ent_pkg_rejected")}</option>
               <option value="rolled_back">{t("salesReadiness.st_rolled_back")}</option>
-            </select></label>
+            </Select></label>
           {reason}
           <button type="submit" className="btn self-end" disabled={savePackage.isPending} aria-busy={savePackage.isPending} data-testid="sales-ent-save-package">{t("salesReadiness.ent_save_package")}</button>
         </form>
@@ -543,11 +544,11 @@ function ProtectionSection() {
         <label className={labelCls}>{t("salesReadiness.prot_warn_days")}
           <input name="warn_days" type="number" min={0} max={365} defaultValue={st.warn_days} className={inputCls} /></label>
         <label className={labelCls}>{t("salesReadiness.prot_integrity_status_field")}
-          <select name="integrity_status" className={inputCls} defaultValue={st.integrity_status}>
+          <Select name="integrity_status" className={inputCls} defaultValue={st.integrity_status}>
             {["unknown", "ok", "mismatch", "not_configured"].map((v) => (
               <option key={v} value={v}>{t(`salesReadiness.prot_int_${v}`)}</option>
             ))}
-          </select></label>
+          </Select></label>
         <label className={labelCls}>{t("salesReadiness.prot_integrity_detail")}
           <input name="integrity_detail" maxLength={1000} defaultValue={st.integrity_detail} className={inputCls} /></label>
         {reason}
@@ -701,19 +702,19 @@ export function SalesReadinessSettings() {
           }}
         >
           <label className={labelCls}>{t("salesReadiness.kind")}
-            <select name="kind" className={inputCls} defaultValue="upgrade">
+            <Select name="kind" className={inputCls} defaultValue="upgrade">
               <option value="upgrade">{t("salesReadiness.kind_upgrade")}</option>
               <option value="rollback">{t("salesReadiness.kind_rollback")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.from_version")}<input name="from_version" required maxLength={50} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.to_version")}<input name="to_version" required maxLength={50} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.status")}
-            <select name="status" className={inputCls} defaultValue="ok">
+            <Select name="status" className={inputCls} defaultValue="ok">
               <option value="ok">{t("salesReadiness.st_ok")}</option>
               <option value="failed">{t("salesReadiness.st_failed")}</option>
               <option value="rolled_back">{t("salesReadiness.st_rolled_back")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.backup_ref")}<input name="backup_ref" maxLength={500} className={inputCls} /></label>
           {reasonField()}
@@ -816,18 +817,18 @@ export function SalesReadinessSettings() {
           }}
         >
           <label className={labelCls}>{t("salesReadiness.step")}
-            <select name="step" className={inputCls} defaultValue="domain">
+            <Select name="step" className={inputCls} defaultValue="domain">
               {(["domain", "branding", "identity", "mfa", "license", "backup"] as const).map((k) => (
                 <option key={k} value={k}>{t(`salesReadiness.step_${k}`)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.status")}
-            <select name="status" className={inputCls} defaultValue="done">
+            <Select name="status" className={inputCls} defaultValue="done">
               <option value="done">{t("salesReadiness.st_done")}</option>
               <option value="pending">{t("salesReadiness.st_pending")}</option>
               <option value="skipped">{t("salesReadiness.st_skipped")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.choice")}<input name="choice" maxLength={200} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.detail")}<input name="detail" maxLength={1000} className={inputCls} /></label>
@@ -882,20 +883,20 @@ export function SalesReadinessSettings() {
           }}
         >
           <label className={labelCls}>{t("salesReadiness.kind")}
-            <select name="kind" className={inputCls} defaultValue="full">
+            <Select name="kind" className={inputCls} defaultValue="full">
               <option value="full">{t("salesReadiness.kind_full")}</option>
               <option value="incremental">{t("salesReadiness.kind_incremental")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.location")}<input name="location" required maxLength={500} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.size_bytes")}<input name="size_bytes" type="number" min={0} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.checksum")}<input name="checksum" maxLength={64} className={inputCls} dir="ltr" /></label>
           <label className={labelCls}>{t("salesReadiness.status")}
-            <select name="status" className={inputCls} defaultValue="ok">
+            <Select name="status" className={inputCls} defaultValue="ok">
               <option value="ok">{t("salesReadiness.st_ok")}</option>
               <option value="failed">{t("salesReadiness.st_failed")}</option>
               <option value="running">{t("salesReadiness.st_running")}</option>
-            </select>
+            </Select>
           </label>
           {reasonField()}
           <button type="submit" className="btn self-end" disabled={recordBackup.isPending} aria-busy={recordBackup.isPending} data-testid="sales-record-backup">{t("salesReadiness.record_backup")}</button>
@@ -923,10 +924,10 @@ export function SalesReadinessSettings() {
             <input value={drillBackupId} onChange={(e) => setDrillBackupId(e.target.value)} required className={inputCls} dir="ltr" />
           </label>
           <label className={labelCls}>{t("salesReadiness.result")}
-            <select name="result" className={inputCls} defaultValue="ok">
+            <Select name="result" className={inputCls} defaultValue="ok">
               <option value="ok">{t("salesReadiness.st_ok")}</option>
               <option value="failed">{t("salesReadiness.st_failed")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.detail")}<input name="note" maxLength={1000} className={inputCls} /></label>
           {reasonField()}
@@ -981,10 +982,10 @@ export function SalesReadinessSettings() {
           <label className={labelCls}>{t("salesReadiness.since")}<input name="since" type="datetime-local" required className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.until")}<input name="until" type="datetime-local" required className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.format")}
-            <select name="format" className={inputCls} defaultValue="json">
+            <Select name="format" className={inputCls} defaultValue="json">
               <option value="json">JSON</option>
               <option value="csv">CSV</option>
-            </select>
+            </Select>
           </label>
           {reasonField()}
           <button type="submit" className="btn self-end" disabled={exportAudit.isPending} aria-busy={exportAudit.isPending} data-testid="sales-export">{t("salesReadiness.export")}</button>
@@ -1092,10 +1093,10 @@ export function SalesReadinessSettings() {
           }}
         >
           <label className={labelCls}>{t("salesReadiness.plan")}
-            <select value={slaPlan} onChange={(e) => setSlaPlan(e.target.value)} className={inputCls}>
+            <Select value={slaPlan} onChange={(e) => setSlaPlan(e.target.value)} className={inputCls}>
               <option value="standard">{t("salesReadiness.plan_standard")}</option>
               <option value="premium">{t("salesReadiness.plan_premium")}</option>
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.business_hours")}<input name="business_hours" required maxLength={200} className={inputCls} /></label>
           {(["critical", "high", "medium", "low"] as const).map((sev) => (
@@ -1137,11 +1138,11 @@ export function SalesReadinessSettings() {
         >
           <label className={labelCls}>{t("salesReadiness.case_title")}<input name="title" required maxLength={200} className={inputCls} /></label>
           <label className={labelCls}>{t("salesReadiness.severity")}
-            <select name="severity" className={inputCls} defaultValue="medium">
+            <Select name="severity" className={inputCls} defaultValue="medium">
               {(["critical", "high", "medium", "low"] as const).map((k) => (
                 <option key={k} value={k}>{t(`salesReadiness.sev_${k}`)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.description")}<input name="description" maxLength={2000} className={inputCls} /></label>
           {reasonField()}
@@ -1178,11 +1179,11 @@ export function SalesReadinessSettings() {
             <input value={caseId} onChange={(e) => setCaseId(e.target.value)} required className={inputCls} dir="ltr" />
           </label>
           <label className={labelCls}>{t("salesReadiness.status")}
-            <select name="status" className={inputCls} defaultValue="in_progress">
+            <Select name="status" className={inputCls} defaultValue="in_progress">
               {(["open", "in_progress", "waiting", "resolved", "closed"] as const).map((k) => (
                 <option key={k} value={k}>{t(`salesReadiness.st_${k}`)}</option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className={labelCls}>{t("salesReadiness.detail")}<input name="note" maxLength={1000} className={inputCls} /></label>
           {reasonField()}

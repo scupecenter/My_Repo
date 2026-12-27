@@ -26,6 +26,7 @@ import { fmtDate } from '@/lib/time';
 import { useToast } from './Toast';
 import { useVirtual } from './useVirtual';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge, TIMING_SORTS, ballHolders, sortByTiming, type TimingSort } from './TaskTiming';
+import { Select } from '@/components/ui/Select';
 
 const ROWS = { comfortable: 56, normal: 48, compact: 40 } as const;
 const DATE_FIELD = { plan: 'planned_date', actual: 'actual_date' } as const;
@@ -143,12 +144,12 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
   const tq = sp.get('tq') ?? '';
   const tadv = sp.get('tadv') ?? '';
   const advTree = decodeFilter(tadv);
-  const shown = useMemo(() => stages.map((st) => ({ ...st, shown: sortByTiming(st.tasks.filter((x) => quick.every((q) => QUICK[q](x)) && (!holder || ballHolders(x).some((h) => h.id === holder)) && taskMatches(x, tq, (ar && x.name_ar) || x.name_en)), sortKey, (x) => x) })), [stages, qkey, holder, sortKey, tq, ar]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useMemo(() => stages.map((st) => ({ ...st, shown: sortByTiming(st.tasks.filter((x) => quick.every((q) => QUICK[q](x)) && (!holder || ballHolders(x).some((h) => h.id === holder)) && taskMatches(x, tq, (ar && x.name_ar) || x.name_en)), sortKey, (x) => x) })), [stages, qkey, holder, sortKey, tq, ar]); // eslint-disable-line react-hooks/exhaustive-deps -- shown rows keyed by stages/qkey/holder/sortKey/tq/ar; quick is encoded in qkey
   const totalTasks = stages.reduce((n, st) => n + st.tasks.length, 0);
   const shownTasks = shown.flatMap((st) => st.shown);
   const listKey = shownTasks.map((x) => x.id).join(',');
-  const rowNo = useMemo(() => new Map(shownTasks.map((x, i) => [x.id, i + 1])), [listKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { onVisible?.(listKey ? listKey.split(',') : []); }, [listKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rowNo = useMemo(() => new Map(shownTasks.map((x, i) => [x.id, i + 1])), [listKey]); // eslint-disable-line react-hooks/exhaustive-deps -- row numbers keyed by listKey, the identity of shownTasks
+  useEffect(() => { onVisible?.(listKey ? listKey.split(',') : []); }, [listKey]); // eslint-disable-line react-hooks/exhaustive-deps -- report visible ids when listKey changes; onVisible identity must not retrigger it
 
   const rows = useMemo<Row[]>(() => shown.flatMap((s) => {
     if ((quick.length || holder) && !s.shown.length) return [];
@@ -277,15 +278,15 @@ export function TaskGrid({ siteId, stages, onOpen, selected, onVisible, views, l
         <QuickFilter testid="tf-amber" on={quick.includes('amber')} onClick={() => toggleQuick('amber')}>{t('timing.filter_amber')}</QuickFilter>
         <QuickFilter testid="tf-stale" on={quick.includes('stale')} onClick={() => toggleQuick('stale')}>{t('timing.filter_stale')}</QuickFilter>
         <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.holder')}</span>
-          <select className="input py-1" data-testid="tf-holder" value={holder} onChange={(e) => setParam('tb', e.target.value)}>
+          <Select className="input py-1" data-testid="tf-holder" value={holder} onChange={(e) => setParam('tb', e.target.value)}>
             <option value="">{t('timing.holder_all')}</option>
             {holderOptions.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="flex items-center gap-1 text-sm"><span className="text-mute">{t('timing.sort')}</span>
-          <select className="input py-1" data-testid="tf-sort" value={sortKey} onChange={(e) => setParam('ts', e.target.value)}>
+          <Select className="input py-1" data-testid="tf-sort" value={sortKey} onChange={(e) => setParam('ts', e.target.value)}>
             {TIMING_SORTS.map((k) => <option key={k} value={k}>{t(`timing.sort_${k}`)}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       <ActiveChips chips={chips} onClear={clearAll} />

@@ -3,7 +3,7 @@
 A second way to run the same system on any server that has Docker with the Compose plugin. The Ubuntu installer
 (`tools/install/install-ubuntu.sh`) stays the main path and is the one with backups, virus scan and certificates from Let's Encrypt.
 
-Three containers: `db` (PostgreSQL 16 with pgvector, `pgvector/pgvector:pg16`, which migration 9735 requires), `api` (built from `apps/api`), `web` (the web app behind nginx, from the same template and security headers as the installer).
+Four containers: `clamav` (virus scan for uploads, on by default, `MALWARE_SCAN=clamd` with `SCAN_FAILURE=fail_closed`, the same posture as the Ubuntu installer), `db` (PostgreSQL 16 with pgvector, `pgvector/pgvector:pg16`, which migration 9735 requires), `api` (built from `apps/api`), `web` (the web app behind nginx, from the same template and security headers as the installer).
 A fourth one-shot container, `migrate`, runs before the API on every start. It uses the same library as the installer
 (`tools/install/lib-migrate.sh`): creates the application role, applies the migrations, refreshes the rights, loads the session key, records the
 deployment and creates the first System Admin when none exists.
@@ -34,7 +34,7 @@ Back up the database with `docker compose -f infra/docker/docker-compose.yml exe
 
 ## What this option does not include
 
-Compared with the Ubuntu installer: no scheduled backups and restore tests (pgBackRest, restic), no virus scan (`MALWARE_SCAN=off`), no MinIO (documents go to the
+Compared with the Ubuntu installer: no scheduled backups and restore tests (pgBackRest, restic), no MinIO (documents go to the
 `storage` volume), no Let's Encrypt, no firewall setup, no system timers. Add them on the host, or use the installer.
 
 ## Test

@@ -16,6 +16,10 @@ const ALLOW = new Set([
   'mailbox.provider_graph',
   // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
   'cmset.f.connect.whatsappEnabled',
+  'cmset.f.notifications.googleServices.configured', 'cmset.f.notifications.googleServices.projectId',
+  'cmset.f.notifications.googleServices.packageName', 'cmset.f.notifications.googleServices.uploadedAt',
+  'cmset.pushkeys.google_file', 'cmset.pushkeys.google_note', 'cmset.pushkeys.google_paste',
+  'cmset.pushkeys.google_title', 'cmset.pushkeys.apns_note', 'cmset.pushkeys.fcm_note',
   'cmset.f.connect.telegramEnabled',
   // Notification matrix (9623): channel labels for the external systems; they keep their own names.
   'np.ch_whatsapp',
@@ -36,6 +40,17 @@ const ALLOW = new Set([
   'gis.provider_google', 'gis.provider_note',
   // Backup Drive destination (12434): the external provider keeps its own name in its settings label; not our product naming.
   'backupSettings.act_drive',
+  // External tracker sync (9625, #4303): provider labels for the external tracker; it keeps its own name, not our product naming.
+  'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
+  'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',
+  'extint.api_token', 'extint.webhook_secret',
+  // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
+  'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
+  // Chat channels (9621): provider labels for the external chat services; they keep their own names, not our product naming.
+  'outbound.kind_slack', 'outbound.kind_teams', 'outbound.format_slack', 'outbound.format_teams',
+  // Support Centre (9704): the company contact channel label; the external
+  // messenger keeps its own name, this is not our product naming.
+  'supportcentre.whatsapp', 'supportcentre.set_company_whatsapp',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }

@@ -5,7 +5,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
 import {
   automationEmitSchema,
@@ -86,8 +86,8 @@ const tickCodeSchema = z.enum([
  */
 @Injectable()
 export class PmoPathService extends PmoJsonDoorService {
-  constructor(db: DbService, access: AccessService) {
-    super(db, access);
+  constructor(door: DbDoorService, access: AccessService) {
+    super(door, access);
   }
 
   private async read(auth: AuthContext) {
@@ -100,7 +100,7 @@ export class PmoPathService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(demandAcceptSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_demand_accept(${parse(uuidSchema, id)}::uuid, ${b.funding_amount}::numeric, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -110,7 +110,7 @@ export class PmoPathService extends PmoJsonDoorService {
     void auth;
     await this.access.requireAdmin("admin.settings", "edit");
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_demand_project_drain() AS j`,
     );
   }
@@ -119,7 +119,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async demandProject(auth: AuthContext, id: string) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_demand_projects_json(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -129,7 +129,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.read(auth);
     const n = amount === undefined || amount === null || amount === "" ? null : Number(amount);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_demand_intake_capacity(${parse(uuidSchema, siteId)}::uuid, ${Number.isFinite(n) ? n : null}::numeric) AS j`,
     );
   }
@@ -138,7 +138,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async dedupeCheck(auth: AuthContext, siteId: unknown, title: unknown, requestedBy: unknown) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_demand_dedupe_check(${parse(uuidSchema, siteId)}::uuid, ${parse(z.string().trim().min(1).max(200), title)}::text, ${parse(uuidSchema, requestedBy)}::uuid) AS j`,
     );
   }
@@ -147,7 +147,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async fundingQuorum(auth: AuthContext, id: string) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_funding_quorum_check(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -156,7 +156,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async fundingDeciders(auth: AuthContext, id: string) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_funding_deciders(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -165,7 +165,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async gateDecision(auth: AuthContext, id: string) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_decision_json(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -174,7 +174,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async notifyGateDecision(_auth: AuthContext, id: string) {
     await this.access.requireAdmin("admin.settings", "edit");
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_decision_notify(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -183,7 +183,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async gateDeliveries(auth: AuthContext, id: string) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_decision_deliveries_json(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -193,7 +193,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(executionCompleteSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_execution_complete(${parse(uuidSchema, id)}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -202,7 +202,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async gateDue(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_due_status() AS j`,
     );
   }
@@ -212,7 +212,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(gateDueSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_due_save(${b.gate_key}::text, ${b.subject_kind}::text, ${b.subject_id}::uuid, ${b.due_date}::date, ${b.reason}::text) AS j`,
     );
   }
@@ -221,7 +221,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async automationKinds(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_automation_kinds() AS j`,
     );
   }
@@ -230,7 +230,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async automationFlows(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_automation_flows_json() AS j`,
     );
   }
@@ -240,7 +240,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(automationRegisterSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_automation_register(${b.kind}::text, ${b.code}::text, ${b.name_en}::text, ${b.name_ar}::text, ${JSON.stringify(b.actions)}::jsonb, ${b.reason}::text) AS j`,
     );
   }
@@ -250,7 +250,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(automationEnableSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_automation_flow_set_enabled(${parse(uuidSchema, id)}::uuid, ${b.enabled}::boolean, ${b.reason}::text) AS j`,
     );
   }
@@ -260,7 +260,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(automationEmitSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_automation_emit(${b.kind}::text, ${JSON.stringify(b.subject)}::jsonb) AS j`,
     );
   }
@@ -269,7 +269,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async ticks(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ticks_json() AS j`,
     );
   }
@@ -279,7 +279,7 @@ export class PmoPathService extends PmoJsonDoorService {
     void auth;
     await this.access.requireAdmin("admin.settings", "edit");
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_tick_run_all() AS j`,
     );
   }
@@ -288,7 +288,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async runTick(_auth: AuthContext, code: string) {
     await this.access.requireAdmin("admin.settings", "edit");
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_tick_run(${parse(tickCodeSchema, code)}::text) AS j`,
     );
   }
@@ -298,7 +298,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(tickEnableSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_tick_set_enabled(${parse(tickCodeSchema, code)}::text, ${b.enabled}::boolean, ${b.reason}::text) AS j`,
     );
   }
@@ -307,7 +307,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async portfolioReviews(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_reviews_json() AS j`,
     );
   }
@@ -317,7 +317,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(portfolioReviewDecideSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_review_decide(${parse(uuidSchema, id)}::uuid, ${b.outcome}::text,
           ${b.rationale}::text, ${b.conditions ?? null}::text) AS j`,
     );
@@ -327,7 +327,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async governanceTypes(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_governance_types_json() AS j`,
     );
   }
@@ -337,7 +337,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.read(auth);
     const kind = parse(subjectKindSchema, subjectKind);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_governance_route(${kind}::text, ${parse(uuidSchema, subjectId)}::uuid, ${area === undefined || area === null || area === "" ? null : String(area)}::text) AS j`,
     );
   }
@@ -346,7 +346,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async board(auth: AuthContext, id: string) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_board_json(${parse(uuidSchema, id)}::uuid) AS j`,
     );
   }
@@ -356,7 +356,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(boardSaveSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_board_save(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.seat}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -366,7 +366,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(boardRemoveSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_board_remove(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -376,7 +376,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.read(auth);
     const s = parse(scopeSchema, scope);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_maturity_measure(${s}::text, ${siteId === undefined || siteId === null || siteId === "" ? null : parse(uuidSchema, siteId)}::uuid, ${portfolioId === undefined || portfolioId === null || portfolioId === "" ? null : parse(uuidSchema, portfolioId)}::uuid) AS j`,
     );
   }
@@ -386,7 +386,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(maturityAssessSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_maturity_assess(${b.subject_kind}::text, ${b.subject_id}::uuid, ${b.level}::int, ${b.note}::text, ${b.evidence ? JSON.stringify(b.evidence) : null}::jsonb, ${b.reason}::text) AS j`,
     );
   }
@@ -395,7 +395,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async approvalAreas(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_approval_areas_json() AS j`,
     );
   }
@@ -404,7 +404,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async settlements(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_settlements_json() AS j`,
     );
   }
@@ -414,7 +414,7 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(settlementSettleSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_settlement_settle(${parse(uuidSchema, id)}::uuid, ${b.amount}::numeric, ${b.currency}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -423,7 +423,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async reconciliationRuns(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_reconciliation_runs_json() AS j`,
     );
   }
@@ -491,7 +491,7 @@ export class PmoPathService extends PmoJsonDoorService {
    * door reads the same definition again and refuses a stale pin.
    */
   private async plcProjectCopyInput(b: z.infer<typeof plcProjectCopyPreviewSchema>) {
-    const hubRows = await this.db.tx.$queryRaw<{ j: { version?: number; sections?: { site_hub?: { names?: unknown } } } }[]>`
+    const hubRows = await this.door.queryRows<{ j: { version?: number; sections?: { site_hub?: { names?: unknown } } } }[]>`
       SELECT ui_features_json() AS j`;
     const hub = hubRows[0]?.j;
     const hubNames = Array.isArray(hub?.sections?.site_hub?.names) ? hub.sections.site_hub.names : undefined;
@@ -604,7 +604,7 @@ export class PmoPathService extends PmoJsonDoorService {
       ]);
     }
     const stored = await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT plc_site_hub_pin_approve(
           ${b.project_id}::uuid, ${preview.copy.templateCode}::text,
           ${preview.copy.lifecycleVersion}::int, ${preview.copy.fingerprint}::text,
@@ -679,7 +679,7 @@ export class PmoPathService extends PmoJsonDoorService {
     const action = b.action ?? "generation";
     if (b.plan_id) {
       const row = await this.one<{ blockers: string[] }>(
-        this.db.tx.$queryRaw<{ j: { blockers: string[] } }[]>`
+        this.door.queryRows<{ j: { blockers: string[] } }[]>`
           SELECT site_hub_generation_blockers(${b.plan_id}::uuid) AS j`,
       );
       const blockers = [...row.blockers];
@@ -734,7 +734,7 @@ export class PmoPathService extends PmoJsonDoorService {
         { path: "/record_id", code: "required", message: "record_id names the saved source record." },
       ]);
     }
-    const rows = await this.db.tx.$queryRaw<{
+    const rows = await this.door.queryRows<{
       id: string; entity_id: string; register_key: string;
       version_no: number; version: number; site_id: string | null;
       region_id: number | null; project_id: string | null;
@@ -766,7 +766,7 @@ export class PmoPathService extends PmoJsonDoorService {
       ]);
     }
     const emit = await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT automation_emit_event(${event.source}::text, ${event.event}::text,
           ${JSON.stringify(event.subject)}::jsonb, ${event.occurrenceKey}::text) AS j`,
     );
@@ -818,7 +818,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async plcTracePlan(auth: AuthContext, raw: unknown) {
     await this.read(auth);
     const b = parse(plcTracePlanSchema, raw ?? {});
-    const store = new Plc28Store(this.db, this.access);
+    const store = new Plc28Store(this.door.underlyingDb(), this.access);
     const stored = await store.effectiveSettings(PLC28_SETTINGS_KEY, PLC28_DEFAULTS, b.project ?? null);
     const settings = plcTraceSettingsFromStored(
       (stored.trace ?? {}) as Record<string, unknown>,
@@ -885,7 +885,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async pathMetrics(auth: AuthContext) {
     await this.read(auth);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_path_metrics() AS j`,
     );
   }
@@ -894,7 +894,7 @@ export class PmoPathService extends PmoJsonDoorService {
   async pathSettings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_path_settings_json() AS j`,
     );
   }
@@ -906,7 +906,7 @@ export class PmoPathService extends PmoJsonDoorService {
     const b = parse(pmoPathSettingsPutSchema, raw);
     const { reason, ...config } = b;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT admin_save_pmo_path_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`,
     );
   }

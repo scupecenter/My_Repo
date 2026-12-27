@@ -6,7 +6,7 @@ import { App } from '@/App';
 import { api, ApiError } from '@/api/client';
 import type { Me, UiIdentity } from '@/api/types';
 import { applyBrand, savedBrand } from '@/lib/brands';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { AuthShell } from '@/components/AuthShell';
 import { FaviconSync } from '@/components/PublicLogo';
 import type { UiPublicIdentity } from '@/api/types';
@@ -231,8 +231,8 @@ describe('My profile > Appearance', () => {
     const sel = await screen.findByTestId('pf-brand');
     expect(sel).toBeEnabled();
     expect(sel).toHaveValue('');
-    expect(screen.getByRole('option', { name: 'Use organization default (Current (standard))' })).toBeInTheDocument();
-    await u.selectOptions(sel, 'field');
+    expect(await selectHasOption(u, sel, 'Use organization default (Current (standard))')).toBe(true);
+    await pickSelect(u, sel, 'field');
     await u.click(screen.getByTestId('pf-save'));
     await waitFor(async () => expect((await api.get<Me>('/me')).user).toMatchObject({ ui_brand: 'field', brand: 'field' }));
   });
@@ -253,6 +253,6 @@ describe('My profile > Appearance', () => {
     await signIn('pm');
     renderApp(<Profile />, { locale: 'ar' });
     expect(await screen.findByLabelText('التصميم')).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'ميداني (تباين عالٍ)' })).toBeInTheDocument();
+    expect(await selectHasOption(userEvent.setup(), screen.getByTestId('pf-brand'), 'ميداني (تباين عالٍ)')).toBe(true);
   });
 });

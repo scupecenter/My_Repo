@@ -1,6 +1,6 @@
 # Site Master restructure, SLA and weight in the workflow editor, dropdown lists (F14 to F18)
 
-Status (checked against main 2026-12-04): mostly not in the code, 0 of 1 identifiers and paths it names exist in the code. Treat as superseded or not built until checked.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 Owner request of 2026-11-15, based on the Master workbook (sheet Master: 187 columns, 3 header rows, frozen at column Z, SUBTOTAL row 4, 26 list validations, 24 conditional-format rules).
 Missing data in the workbook does not block work; it will be filled later.

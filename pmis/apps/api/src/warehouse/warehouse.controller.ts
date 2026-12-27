@@ -287,9 +287,10 @@ export class WarehouseController {
   async movement(
     @Auth() auth: AuthContext,
     @Param("id") id: string,
+    @Query("perspective") perspective: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const r = await this.wh.getMovement(auth, id);
+    const r = await this.wh.getMovement(auth, id, perspective);
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
   }

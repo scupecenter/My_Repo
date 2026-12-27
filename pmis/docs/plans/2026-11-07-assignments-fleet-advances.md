@@ -1,6 +1,6 @@
 # Field assignments in Procurement, Car Dispatcher and Financial Advances (plan, 2026-11-07)
 
-Status (checked against main 2026-12-09): 54 of 54 points executed, 0 open.
+Status: historical record. Its dated snapshot line was re-checked for the artifacts it names against main on 2026-12-18 and archived verbatim in [status-snapshots-2026-12-18.md](../archive/status-snapshots-2026-12-18.md); read the code and `pmis/HANDOVER.md` for current behavior.
 
 ## 0. Hard limits (owner instruction)
 - **No change** to the 10 milestones, the 9 phase gates, their conditions, stage order, Project Status weights, the SLA of existing tasks, or the Master-format export (the PR-PO sheet keeps its 15 columns).

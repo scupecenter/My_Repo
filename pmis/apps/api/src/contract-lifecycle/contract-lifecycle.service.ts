@@ -3,10 +3,11 @@ import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
+import { likePattern } from '../common/cursor';
 import { checkIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { finalAccountBalance, isOverdue, ltifr, noticeDeadline, recoveryPct } from './construction-pack.rules';
 import type { ContractListItem, ContractState } from './contract-lifecycle.types';
 import { SITE_ESG_ASSET_LABELS, co2eKg, daysLeft, esgScore, nextMaintenance, warrantyExpiring } from './site-esg-asset.rules';
@@ -169,11 +170,11 @@ function invalid(detail: string, path: string, code = 'invalid'): never {
  */
 @Injectable()
 export class ContractLifecycleService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
 
   /** contract_lifecycle section of ui.features + read-only PMO type from #3865's settings key. */
   async settings(): Promise<ContractLifecycleSettings> {
-    const rows = await this.db.tx.$queryRaw<{ cl: Record<string, unknown> | null; pmo_type: string | null }[]>(
+    const rows = await this.door.queryRows<{ cl: Record<string, unknown> | null; pmo_type: string | null }[]>(
       Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl,
         (SELECT value #>> '{}' FROM public.settings WHERE key = 'pmo.type') AS pmo_type`);
     const cl = rows[0]?.cl ?? {};
@@ -231,7 +232,7 @@ export class ContractLifecycleService {
   }
 
   private async registerRecordExists(registerKey: string, entityId: string): Promise<boolean> {
-    const r = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ n: number }[]>(Prisma.sql`
       SELECT count(*)::int AS n FROM register_records WHERE register_key = ${registerKey} AND entity_id = ${entityId}::uuid`);
     return (r[0]?.n ?? 0) > 0;
   }
@@ -239,7 +240,7 @@ export class ContractLifecycleService {
   private async resolveContractor(auth: AuthContext, recordId: string | null): Promise<{ record_id: string; name: string | null; team_name: string | null; contract_ref: string | null } | null> {
     if (!recordId) return null;
     if (!(await this.access.hasGrant(auth, 'contractors', 'view'))) return { record_id: recordId, name: null, team_name: null, contract_ref: null };
-    const r = await this.db.tx.$queryRaw<{ name: string | null; team_name: string | null; contract_ref: string | null }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ name: string | null; team_name: string | null; contract_ref: string | null }[]>(Prisma.sql`
       SELECT data ->> 'contractor_name' AS name, data ->> 'team_name' AS team_name, data ->> 'contract_ref' AS contract_ref
         FROM register_records WHERE register_key = 'contractors' AND entity_id = ${recordId}::uuid
        ORDER BY version_no DESC LIMIT 1`);
@@ -249,7 +250,7 @@ export class ContractLifecycleService {
 
   private async resolveSite(siteId: string | null): Promise<{ id: string; site_code: string; name: string; name_ar: string | null; region_id: number } | null> {
     if (!siteId) return null;
-    const r = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string; name_ar: string | null; region_id: number }[]>(Prisma.sql`
+    const r = await this.door.queryRows<{ id: string; site_code: string; name: string; name_ar: string | null; region_id: number }[]>(Prisma.sql`
       SELECT id::text AS id, site_code, name, name_ar, region_id FROM sites WHERE id = ${siteId}::uuid`);
     return r[0] ?? null;
   }
@@ -260,7 +261,7 @@ export class ContractLifecycleService {
     // The open balance is the finance register's own number (fin_balance); when the caller cannot execute it the
     // contract still reads, with the balance hidden, instead of failing the whole detail.
     try {
-      const r = await this.db.tx.$queryRaw<{ balance: number | null }[]>(Prisma.sql`SELECT public.fin_balance(${recordId}::uuid)::float8 AS balance`);
+      const r = await this.door.queryRows<{ balance: number | null }[]>(Prisma.sql`SELECT public.fin_balance(${recordId}::uuid)::float8 AS balance`);
       return { record_id: recordId, open_balance: r[0]?.balance ?? null };
     } catch {
       return { record_id: recordId, open_balance: null };
@@ -269,7 +270,7 @@ export class ContractLifecycleService {
 
   private async loadContract(id: string): Promise<ContractRow> {
     this.assertUuid(id);
-    const r = await this.db.tx.$queryRaw<ContractRow[]>(Prisma.sql`SELECT ${CONTRACT_COLS} FROM pmo_contracts c WHERE c.id = ${id}::uuid`);
+    const r = await this.door.queryRows<ContractRow[]>(Prisma.sql`SELECT ${CONTRACT_COLS} FROM pmo_contracts c WHERE c.id = ${id}::uuid`);
     if (!r[0]) throw new ProblemException(404, 'not_found', { detail: 'No contract with that id.' });
     return r[0];
   }
@@ -290,17 +291,17 @@ export class ContractLifecycleService {
   }
 
   private async insertEvent(contractId: string, eventType: string, actorId: string | null, detail: unknown): Promise<void> {
-    await this.db.tx.$queryRaw`INSERT INTO pmo_contract_events (contract_id, event_type, actor_id, detail)
+    await this.door.queryRows`INSERT INTO pmo_contract_events (contract_id, event_type, actor_id, detail)
       VALUES (${contractId}::uuid, ${eventType}, ${actorId}::uuid, ${JSON.stringify(detail ?? {})}::jsonb)`;
   }
 
   private async amendmentsOf(contractId: string): Promise<AmendmentRow[]> {
-    return this.db.tx.$queryRaw<AmendmentRow[]>(Prisma.sql`
+    return this.door.queryRows<AmendmentRow[]>(Prisma.sql`
       SELECT ${AMENDMENT_COLS} FROM pmo_contract_amendments a WHERE a.contract_id = ${contractId}::uuid ORDER BY a.amendment_no`);
   }
 
   private async eventsOf(contractId: string): Promise<EventRow[]> {
-    return this.db.tx.$queryRaw<EventRow[]>(Prisma.sql`
+    return this.door.queryRows<EventRow[]>(Prisma.sql`
       SELECT ${EVENT_COLS} FROM pmo_contract_events e WHERE e.contract_id = ${contractId}::uuid ORDER BY e.created_at DESC, e.id DESC LIMIT 50`);
   }
 
@@ -311,7 +312,7 @@ export class ContractLifecycleService {
       this.resolveAdvance(auth, row.advance_record_id),
       this.amendmentsOf(row.id),
       this.eventsOf(row.id),
-      this.db.tx.$queryRaw<{ e: number | null; r: number | null }[]>(Prisma.sql`
+      this.door.queryRows<{ e: number | null; r: number | null }[]>(Prisma.sql`
         SELECT (end_date - CURRENT_DATE)::int AS e, (renewal_due_date - CURRENT_DATE)::int AS r FROM pmo_contracts WHERE id = ${row.id}::uuid`),
     ]);
     return {
@@ -340,12 +341,12 @@ export class ContractLifecycleService {
     }
     if (q.site_id) conds.push(Prisma.sql`c.site_id = ${q.site_id}::uuid`);
     if (q.contractor_record_id) conds.push(Prisma.sql`c.contractor_record_id = ${q.contractor_record_id}::uuid`);
-    if (q.search) conds.push(Prisma.sql`(c.contract_ref ILIKE ${'%' + q.search + '%'} OR c.title_en ILIKE ${'%' + q.search + '%'})`);
+    if (q.search) conds.push(Prisma.sql`(c.contract_ref ILIKE ${likePattern(q.search)} OR c.title_en ILIKE ${likePattern(q.search)})`);
     if (q.expiring) conds.push(Prisma.sql`c.state IN ('awarded', 'active', 'suspended', 'renewal_pending') AND c.end_date IS NOT NULL AND (c.end_date - CURRENT_DATE) <= ${s.expiry_warn_days}`);
     const where = Prisma.join(conds, ' AND ');
-    const total = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+    const total = await this.door.queryRows<{ n: number }[]>(Prisma.sql`
       SELECT count(*)::int AS n FROM pmo_contracts c LEFT JOIN sites s ON s.id = c.site_id WHERE ${where}`);
-    const rows = await this.db.tx.$queryRaw<ContractListItem[]>(Prisma.sql`
+    const rows = await this.door.queryRows<ContractListItem[]>(Prisma.sql`
       SELECT c.id::text AS id, c.contract_ref, c.title_en, c.title_ar, c.project_label,
              c.site_id::text AS site_id, s.site_code, s.name AS site_name,
              c.contractor_record_id::text AS contractor_record_id,
@@ -373,14 +374,14 @@ export class ContractLifecycleService {
       return { by_state: Object.fromEntries(CONTRACT_STATES.map((k) => [k, 0])), totals: [], expiring: 0, expired: 0, renewal_due: 0, total: 0, pmo_type: s.pmo_type };
     }
     const vis = this.regionFilter(regs);
-    const byState = await this.db.tx.$queryRaw<{ state: string; n: number }[]>(Prisma.sql`
+    const byState = await this.door.queryRows<{ state: string; n: number }[]>(Prisma.sql`
       SELECT c.state::text AS state, count(*)::int AS n FROM pmo_contracts c LEFT JOIN sites s ON s.id = c.site_id
        WHERE ${vis} GROUP BY c.state`);
-    const totals = await this.db.tx.$queryRaw<{ currency: string; total_value: number; n: number }[]>(Prisma.sql`
+    const totals = await this.door.queryRows<{ currency: string; total_value: number; n: number }[]>(Prisma.sql`
       SELECT c.currency, coalesce(sum(c.contract_value), 0)::float8 AS total_value, count(*)::int AS n
         FROM pmo_contracts c LEFT JOIN sites s ON s.id = c.site_id
        WHERE ${vis} AND c.state IN ('awarded', 'active', 'suspended', 'renewal_pending') GROUP BY c.currency ORDER BY c.currency`);
-    const counts = await this.db.tx.$queryRaw<{ expiring: number; expired: number; renewal_due: number; total: number }[]>(Prisma.sql`
+    const counts = await this.door.queryRows<{ expiring: number; expired: number; renewal_due: number; total: number }[]>(Prisma.sql`
       SELECT (count(*) FILTER (WHERE c.state IN ('awarded', 'active', 'suspended', 'renewal_pending') AND c.end_date IS NOT NULL
               AND (c.end_date - CURRENT_DATE) BETWEEN 0 AND ${s.expiry_warn_days}))::int AS expiring,
              (count(*) FILTER (WHERE c.state = 'expired' OR (c.end_date IS NOT NULL AND (c.end_date - CURRENT_DATE) < 0 AND c.state IN ('awarded', 'active', 'suspended', 'renewal_pending'))))::int AS expired,
@@ -404,7 +405,7 @@ export class ContractLifecycleService {
     }
     const regs = await this.regions();
     if (regs !== null && regs.length === 0) return { items: [], settings: s };
-    const rows = await this.db.tx.$queryRaw<{
+    const rows = await this.door.queryRows<{
       contract_id: string; contract_ref: string; title_en: string; site_id: string | null; contractor_record_id: string | null;
       state: string; end_date: string | null; renewal_due_date: string | null; contract_value: number; currency: string;
       days_to_expiry: number | null; days_to_renewal: number | null;
@@ -457,10 +458,10 @@ export class ContractLifecycleService {
     if (b.advance_record_id && !(await this.registerRecordExists('financial_advances', b.advance_record_id))) {
       invalid('No advance record with that id.', '/advance_record_id', 'not_found');
     }
-    const dupe = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+    const dupe = await this.door.queryRows<{ n: number }[]>(Prisma.sql`
       SELECT count(*)::int AS n FROM pmo_contracts WHERE contract_ref = ${b.contract_ref}`);
     if ((dupe[0]?.n ?? 0) > 0) invalid(`A contract with ref ${b.contract_ref} already exists.`, '/contract_ref', 'duplicate');
-    const id = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const id = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       INSERT INTO pmo_contracts (contract_ref, title_en, title_ar, project_label, site_id, contractor_record_id,
         contract_value, currency, advance_amount, advance_record_id, start_date, end_date, signed_date, award_date,
         renewal_due_date, auto_renewal, renewal_notice_days, renewal_terms, created_by, updated_by)
@@ -530,7 +531,7 @@ export class ContractLifecycleService {
     put('renewal_terms', b.renewal_terms);
     if (fields.length > 0) {
       fields.push(Prisma.sql`updated_by = ${auth.user.id}::uuid`);
-      await this.db.tx.$queryRaw(Prisma.sql`UPDATE pmo_contracts SET ${Prisma.join(fields, ', ')} WHERE id = ${id}::uuid`);
+      await this.door.queryRows(Prisma.sql`UPDATE pmo_contracts SET ${Prisma.join(fields, ', ')} WHERE id = ${id}::uuid`);
     }
     return this.detail(auth, await this.loadContract(id));
   }
@@ -544,7 +545,7 @@ export class ContractLifecycleService {
     await this.checkSiteRegion(auth, row);
     if (b.to_state === row.state) invalid(`The contract is already ${row.state}.`, '/to_state');
     if (s.require_reason && !b.reason) invalid('A reason is required for a lifecycle move.', '/reason');
-    const allowed = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+    const allowed = await this.door.queryRows<{ ok: boolean }[]>(Prisma.sql`
       SELECT pmo_contract_allowed_transition(${row.state}::pmo_contract_state, ${b.to_state}::pmo_contract_state) AS ok`);
     if (!allowed[0]?.ok) invalid(`A contract cannot move from ${row.state} to ${b.to_state}.`, '/to_state', 'invalid_transition');
     const closing = b.to_state === 'closed' || b.to_state === 'terminated';
@@ -556,7 +557,7 @@ export class ContractLifecycleService {
     ];
     if (closing) sets.push(Prisma.sql`closed_at = now()`, Prisma.sql`closure_reason = ${closureReason}`);
     if (b.to_state === 'awarded') sets.push(Prisma.sql`award_date = coalesce(award_date, CURRENT_DATE)`);
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contracts SET ${Prisma.join(sets, ', ')} WHERE id = ${id}::uuid`);
     const event = b.to_state === 'awarded' ? 'awarded' : b.to_state === 'active' ? (row.state === 'suspended' ? 'resumed' : 'activated')
       : b.to_state === 'suspended' ? 'suspended' : b.to_state === 'expired' ? 'expired'
@@ -567,7 +568,7 @@ export class ContractLifecycleService {
 
   private async loadAmendment(contractId: string, amendmentId: string): Promise<AmendmentRow> {
     this.assertUuid(amendmentId, '/amendment_id');
-    const r = await this.db.tx.$queryRaw<AmendmentRow[]>(Prisma.sql`
+    const r = await this.door.queryRows<AmendmentRow[]>(Prisma.sql`
       SELECT ${AMENDMENT_COLS} FROM pmo_contract_amendments a WHERE a.id = ${amendmentId}::uuid AND a.contract_id = ${contractId}::uuid`);
     if (!r[0]) throw new ProblemException(404, 'not_found', { detail: 'No amendment with that id on this contract.' });
     return r[0];
@@ -584,9 +585,9 @@ export class ContractLifecycleService {
     }
     if (b.new_end_date && row.start_date && b.new_end_date < row.start_date) invalid('The new end date is before the start date.', '/new_end_date');
     if ((b.value_delta ?? 0) !== 0 && row.contract_value + (b.value_delta ?? 0) < 0) invalid('The amendment would take the contract value below zero.', '/value_delta');
-    const no = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+    const no = await this.door.queryRows<{ n: number }[]>(Prisma.sql`
       SELECT coalesce(max(amendment_no), 0)::int + 1 AS n FROM pmo_contract_amendments WHERE contract_id = ${id}::uuid`);
-    const r = await this.db.tx.$queryRaw<AmendmentRow[]>(Prisma.sql`
+    const r = await this.door.queryRows<AmendmentRow[]>(Prisma.sql`
       INSERT INTO pmo_contract_amendments (contract_id, amendment_no, amendment_type, title, value_delta, new_end_date,
         effective_date, reason, created_by, updated_by)
       VALUES (${id}::uuid, ${no[0]!.n}, ${b.amendment_type}, ${b.title}, ${b.value_delta ?? 0},
@@ -620,7 +621,7 @@ export class ContractLifecycleService {
     put('reason', b.reason);
     if (fields.length > 0) {
       fields.push(Prisma.sql`updated_by = ${auth.user.id}::uuid`);
-      await this.db.tx.$queryRaw(Prisma.sql`UPDATE pmo_contract_amendments SET ${Prisma.join(fields, ', ')} WHERE id = ${amendmentId}::uuid`);
+      await this.door.queryRows(Prisma.sql`UPDATE pmo_contract_amendments SET ${Prisma.join(fields, ', ')} WHERE id = ${amendmentId}::uuid`);
     }
     return this.loadAmendment(id, amendmentId);
   }
@@ -632,7 +633,7 @@ export class ContractLifecycleService {
     await this.checkSiteRegion(auth, row);
     const a = await this.loadAmendment(id, amendmentId);
     if (a.status !== 'draft') invalid(`Only a draft amendment can be approved (this one is ${a.status}).`, '/status');
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contract_amendments SET status = 'approved', updated_by = ${auth.user.id}::uuid WHERE id = ${amendmentId}::uuid`);
     return this.loadAmendment(id, amendmentId);
   }
@@ -645,7 +646,7 @@ export class ContractLifecycleService {
     await this.checkSiteRegion(auth, row);
     const a = await this.loadAmendment(id, amendmentId);
     if (a.status !== 'draft') invalid(`Only a draft amendment can be rejected (this one is ${a.status}).`, '/status');
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contract_amendments SET status = 'rejected', reason = coalesce(${b.reason ?? null}, reason),
         updated_by = ${auth.user.id}::uuid WHERE id = ${amendmentId}::uuid`);
     return this.loadAmendment(id, amendmentId);
@@ -673,7 +674,7 @@ export class ContractLifecycleService {
     if (a.new_end_date && row.renewal_due_date && a.new_end_date < row.renewal_due_date && row.renewal_due_date !== row.end_date) {
       invalid('The new end date is before the renewal date; move the renewal date first.', '/new_end_date');
     }
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contract_amendments SET status = 'applied', updated_by = ${auth.user.id}::uuid WHERE id = ${amendmentId}::uuid`);
     return this.detail(auth, await this.loadContract(id));
   }
@@ -687,7 +688,7 @@ export class ContractLifecycleService {
     await this.checkSiteRegion(auth, row);
     if (!['active', 'expired'].includes(row.state)) invalid(`Only an active or expired contract can start renewal (this one is ${row.state}).`, '/state');
     if (s.require_reason && !b.reason) invalid('A reason is required to start a renewal.', '/reason');
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contracts SET state = 'renewal_pending'::pmo_contract_state, updated_by = ${auth.user.id}::uuid WHERE id = ${id}::uuid`);
     await this.insertEvent(id, 'renewal_started', auth.user.id, { from: row.state, reason: b.reason ?? null });
     return this.detail(auth, await this.loadContract(id));
@@ -710,17 +711,17 @@ export class ContractLifecycleService {
       invalid('The new end date is before the renewal date; move the renewal date first.', '/new_end_date');
     }
     if (row.contract_value + (b.value_delta ?? 0) < 0) invalid('The renewal would take the contract value below zero.', '/value_delta');
-    const no = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+    const no = await this.door.queryRows<{ n: number }[]>(Prisma.sql`
       SELECT coalesce(max(amendment_no), 0)::int + 1 AS n FROM pmo_contract_amendments WHERE contract_id = ${id}::uuid`);
-    const a = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const a = await this.door.queryRows<{ id: string }[]>(Prisma.sql`
       INSERT INTO pmo_contract_amendments (contract_id, amendment_no, amendment_type, title, value_delta, new_end_date,
         status, reason, created_by, updated_by)
       VALUES (${id}::uuid, ${no[0]!.n}, 'renewal', 'Renewal', ${b.value_delta ?? 0}, ${b.new_end_date}::date,
         'approved', ${b.reason ?? null}, ${auth.user.id}::uuid, ${auth.user.id}::uuid)
       RETURNING id::text AS id`);
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contract_amendments SET status = 'applied', updated_by = ${auth.user.id}::uuid WHERE id = ${a[0]!.id}::uuid`);
-    await this.db.tx.$queryRaw(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       UPDATE pmo_contracts SET state = 'active'::pmo_contract_state, updated_by = ${auth.user.id}::uuid WHERE id = ${id}::uuid`);
     await this.insertEvent(id, 'renewal_completed', auth.user.id, { amendment_no: no[0]!.n, new_end_date: b.new_end_date, value_delta: b.value_delta ?? 0, reason: b.reason ?? null });
     return this.detail(auth, await this.loadContract(id));
@@ -732,7 +733,7 @@ export class ContractLifecycleService {
   // the caller's view regions and project memberships (fail closed on an unresolvable reference).
   // Writes need the edit grant here and admin.settings in SQL, a reason, and are audited there.
   private async constructionOne(sql: Prisma.Sql): Promise<Record<string, unknown>> {
-    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(sql);
+    const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(sql);
     return rows[0]!.j;
   }
   private async requirePackView(auth: AuthContext): Promise<void> {
