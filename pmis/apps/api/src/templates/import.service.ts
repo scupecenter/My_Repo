@@ -538,7 +538,7 @@ export class ImportService extends DoorService {
     }
     if (typeof val === 'string') {
       // control characters (other than tab, line feed and carriage return) are never part of a value
-      // eslint-disable-next-line no-control-regex
+      // eslint-disable-next-line no-control-regex -- control characters are the point of this check
       val = val.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
       if (val === '') return { kind: 'empty' };
       if ((val as string).startsWith('=')) return { kind: 'formula' };
@@ -624,7 +624,7 @@ export class ImportService extends DoorService {
       } else val = v;
       if (typeof val === 'string') {
         // control characters (other than tab, line feed and carriage return) are never part of a value
-        // eslint-disable-next-line no-control-regex
+        // eslint-disable-next-line no-control-regex -- control characters are the point of this check
         val = val.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim();
         if (val === '') return;
         if ((val as string).startsWith('=')) { fail(c, 'formula_not_allowed', 'Text that starts with "=" is not accepted.'); any = true; return; }
@@ -640,7 +640,7 @@ export class ImportService extends DoorService {
   }
 
   /**
-   * Q519: the Procurement "members" cell is text, "1234:supervisor:lead; 5678:executor" (employee ID or e-mail : role : optional "lead").
+   * Q519: the field assignment "members" cell is text, "1234:supervisor:lead; 5678:executor" (employee ID or e-mail : role : optional "lead").
    * It becomes the member rows (user ids); the role and the one-lead rule are checked by the database like any manual entry.
    */
   private async resolveMembers(rows: ParsedRow[], cols: TplColumn[]): Promise<void> {

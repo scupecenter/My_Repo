@@ -39,6 +39,7 @@ import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 import { Stocktake } from './WarehouseStocktake';
 import { NewMovement } from './WarehouseNewMovement';
+import { Select } from '@/components/ui/Select';
 
 type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
@@ -197,9 +198,9 @@ function Items() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="wh-f-serial" checked={f.serial_tracked} onChange={(e) => set('serial_tracked')(e.target.checked)} />{t('wh.serial')}</label>
             {fe.serial_tracked && <p role="alert" data-testid="wh-error-serial_tracked" className="text-lateInk">{fe.serial_tracked}</p>}
             <label className="block text-sm font-semibold">{t('wh.code_source')}
-              <select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
+              <Select className="input mt-1 font-normal" data-testid="wh-f-code_source" value={f.code_source} onChange={(e) => set('code_source')(e.target.value)}>
                 {['master', 'internal_provisional'].map((c) => <option key={c} value={c}>{t(`wh.cs_${c}`)}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm font-semibold">{t('wh.expiry_date')}
               <DateInput className="input mt-1 font-normal" data-testid="wh-f-expiry_date" value={f.expiry_date} onChange={(e) => set('expiry_date')(e.target.value)} />
@@ -208,9 +209,9 @@ function Items() {
             {cols.map((c) => (
               <label key={c.code} className="block text-sm font-semibold">{colLabel(c)}
                 {c.data_type === 'bool' ? (
-                  <select className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))}>
+                  <Select className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))}>
                     <option value="" />{['true', 'false'].map((b) => <option key={b} value={b}>{t(b === 'true' ? 'wh.yes' : 'wh.no')}</option>)}
-                  </select>
+                  </Select>
                 ) : (
                   c.data_type === 'date'
                     ? <DateInput className="input mt-1 font-normal" data-testid={`wh-f-cv-${c.code}`} value={cv[c.code] ?? ''} onChange={(e) => setCv((x) => ({ ...x, [c.code]: e.target.value }))} />
@@ -225,10 +226,10 @@ function Items() {
                     <span className="min-w-28">{r.need_unit}</span>
                     <input type="number" min={0} step="any" className="input w-24" aria-label={`${t('wh.need')} ${r.need_unit}`} data-testid={`wh-f-rule-qty-${i}`} value={r.quantity ?? ''}
                       onChange={(e) => setRule(i, { quantity: e.target.value === '' ? null : Number(e.target.value) })} />
-                    <select className="input w-auto" aria-label={t('wh.status')} data-testid={`wh-f-rule-status-${i}`} value={r.status ?? 'pending_configuration'}
+                    <Select className="input w-auto" aria-label={t('wh.status')} data-testid={`wh-f-rule-status-${i}`} value={r.status ?? 'pending_configuration'}
                       onChange={(e) => setRule(i, { status: e.target.value as Rule['status'] })}>
                       {['confirmed', 'pending_configuration'].map((c) => <option key={c} value={c}>{t(`wh.rs_${c}`)}</option>)}
-                    </select>
+                    </Select>
                   </div>
                 ))}
                 {fe.need_rules && <p role="alert" data-testid="wh-error-need_rules" className="text-lateInk">{fe.need_rules}</p>}
@@ -282,9 +283,9 @@ function Movements({ movementId }: { movementId?: string | null }) {
         views={<SavedViews<Record<string, unknown>> screen="warehouse-movements" value={{ status, ...(decodeFilter(adv) ? { advanced: decodeFilter(adv) } : {}) }} empty={{ status: '' }}
           onApply={(v) => { setStatus(String(v.status ?? '')); setAdv(encodeFilter((v as { advanced?: FilterTree }).advanced)); }} />}
         filter={<UnifiedFilter screen="warehouse-movements" value={decodeFilter(adv)} onChange={(tree) => setAdv(encodeFilter(tree))} onClearAll={() => setAdv('')} />}
-        extra={<><button type="button" className="btn" data-testid="wh-nm-open" onClick={() => setCreating(true)}><Plus size={14} />{t('wh.nm_open')}</button><select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<><button type="button" className="btn" data-testid="wh-nm-open" onClick={() => setCreating(true)}><Plus size={14} />{t('wh.nm_open')}</button><Select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-filter-status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
-        </select></>}
+        </Select></>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
     </div>
@@ -370,9 +371,9 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
       <p className="text-sm"><b className="mono">{row.item_code}</b> {row.item_name}</p>
       <p className="text-sm text-mute" data-testid="wh-qx-free">{t('wh.qx_available', { count: free })}</p>
       <label className="block text-sm font-semibold">{t('wh.qx_kind')}
-        <select className="input mt-1 font-normal" data-testid="wh-qx-kind" value={kind} onChange={(e) => setKind(e.target.value as ExitKind)}>
+        <Select className="input mt-1 font-normal" data-testid="wh-qx-kind" value={kind} onChange={(e) => setKind(e.target.value as ExitKind)}>
           {EXIT_KINDS.map((k) => <option key={k} value={k}>{t(`wh.qx_${k}`)}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="block text-sm font-semibold">{t('wh.qx_qty')}
         <input type="number" min={0} step="any" className="input mt-1 font-normal" data-testid="wh-qx-qty" value={qty} onChange={(e) => setQty(e.target.value)} />
@@ -414,17 +415,17 @@ function ReceiveDialog({ items, lotsOn, onClose }: { items: StockLevel[]; lotsOn
       <p className="text-sm text-mute">{t('wh.rc_note')}</p>
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-sm font-semibold">{t('wh.type')}
-          <select className="input mt-1 font-normal" data-testid="wh-rc-type" value={type} onChange={(e) => setType(e.target.value as 'pl' | 'open')}><option value="pl">PL</option><option value="open">OPEN</option></select></label>
+          <Select className="input mt-1 font-normal" data-testid="wh-rc-type" value={type} onChange={(e) => setType(e.target.value as 'pl' | 'open')}><option value="pl">PL</option><option value="open">OPEN</option></Select></label>
         <label className="block text-sm font-semibold">{t('wh.doc_no')}
           <input className="input mt-1 font-normal" data-testid="wh-rc-docno" value={docNo} onChange={(e) => setDocNo(e.target.value)} /></label>
       </div>
       {lines.map((l, i) => (
         <div key={i} className="space-y-2 rounded border border-line p-2" data-testid={`wh-rc-line-${i}`}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${i}`} value={l.item_id} onChange={(e) => setLine(i, { item_id: e.target.value })}>
+            <Select className="input" aria-label={t('wh.code')} data-testid={`wh-rc-item-${i}`} value={l.item_id} onChange={(e) => setLine(i, { item_id: e.target.value })}>
               <option value="">{t('wh.rc_pick_item')}</option>
               {items.map((x) => <option key={x.item_id} value={x.item_id}>{x.item_code} {x.item_name}</option>)}
-            </select>
+            </Select>
             <input className="input" type="number" min="0" step="any" aria-label={t('wh.qty')} placeholder={t('wh.qty')} data-testid={`wh-rc-qty-${i}`} value={l.qty} onChange={(e) => setLine(i, { qty: e.target.value })} />
           </div>
           {lotsOn && (
@@ -500,6 +501,7 @@ function StockLots() {
       <h2 className="mb-1 font-semibold" title={t('whlots.stock_hint')}>{t('whlots.stock_title')}</h2>
       <p className="mb-2 text-xs text-mute">{t('whlots.stock_note')}</p>
       <div className="overflow-x-auto"><table className="w-full text-sm">
+  <caption className="sr-only">{t('whlots.stock_title')}</caption>
         <thead><tr className="text-start text-mute"><th className="text-start">{t('wh.code')}</th><th className="text-start">{t('whlots.lot')}</th><th className="text-start">{t('whlots.expiry')}</th><th className="text-end">{t('wh.on_hand')}</th><th className="text-end">{t('wh.reserved')}</th><th className="text-end">{t('wh.available')}</th></tr></thead>
         <tbody>{d.items.map((l) => (
           <tr key={`${l.item_id}|${l.lot_no}|${l.expiry_date ?? ''}`} data-testid={`wh-lot-${l.item_code}-${l.lot_no}`}>
@@ -529,9 +531,9 @@ function Dispatch() {
       <StandardTable<(typeof items)[number]> screen="warehouse-dispatch" testid="wh-dispatch-table" cols={stdCols} rows={items} rowId={(d) => d.site_id} rowTestId={(d) => `wh-dispatch-${d.site_code}`}
         loading={list.isLoading} error={list.isError} onRetry={() => void list.refetch()} empty={t('wh.empty')} exportName="warehouse-dispatch" noun="items"
         views={<SavedViews<Record<string, unknown>> screen="warehouse-dispatch" value={{ status }} empty={{ status: '' }} onApply={(v) => setStatus(String(v.status ?? ''))} />}
-        extra={<select className="input w-auto" aria-label={t('wh.need_status')} data-testid="wh-dispatch-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
+        extra={<Select className="input w-auto" aria-label={t('wh.need_status')} data-testid="wh-dispatch-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.all_statuses')}</option>{['complete', 'short', 'pending_configuration'].map((x) => <option key={x} value={x}>{t(`wh.ns_${x}`)}</option>)}
-        </select>} />
+        </Select>} />
     </div>
   );
 }
@@ -560,7 +562,8 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
   return (
     <section className="card p-3 md:col-span-2" data-testid="wh-gaps-vendor">
       <h2 className="mb-2 font-semibold">{t('wh.gaps_vendor')} <span className="text-mute">({missing})</span></h2>
-      <table className="w-full text-sm"><tbody>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{t('wh.gaps_vendor')}</caption><tbody>
         {rows.map((r) => (
           <tr key={r.region_id} className="border-b border-line last:border-0" data-testid={`wh-vendor-row-${r.region_id}`}>
             <td className="px-2 py-1">{rn(r.region_id)}</td>
@@ -574,11 +577,11 @@ function RegionVendors({ rn }: { rn: (id: number) => string }) {
           <InlinePanel testid="wh-vendor-panel" title={t('wh.vendor_edit', { region: rn(edit.region_id) })} onClose={() => setEdit(null)} busy={save.isPending}
             error={save.isError ? registerErrorMessage(t, save.error) : null}
             onSubmit={(reason) => save.mutate({ region_id: edit.region_id, version: edit.version, wl_vendor: v === '' ? null : v, reason }, { onSuccess: () => setEdit(null) })}>
-            <select className="input w-auto" aria-label={t('wh.vendor_pick')} data-testid="wh-vendor-select" value={v} onChange={(e) => setV(e.target.value)}>
+            <Select className="input w-auto" aria-label={t('wh.vendor_pick')} data-testid="wh-vendor-select" value={v} onChange={(e) => setV(e.target.value)}>
               <option value="">{t('wh.vendor_unset')}</option>
               {edit.wl_vendor && !vendors.some((x) => x.code === edit.wl_vendor) && <option value={edit.wl_vendor}>{edit.wl_vendor}</option>}
               {vendors.map((x) => <option key={x.code} value={x.code}>{x.label_en}</option>)}
-            </select>
+            </Select>
           </InlinePanel>
         </div>
       )}
@@ -627,6 +630,7 @@ function GateLog() {
       <MoreRowsNote more={!!list.data?.page?.next_cursor} shown={list.data?.items.length ?? 0} testid="wh-gate-more" />
       {list.isLoading ? <LoadingSkeleton rows={3} /> : list.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(list.error, t)}</p> : (
         <table className="w-full text-sm" data-testid="wh-gate-table">
+        <caption className="sr-only">{t('wh.title')}</caption>
           <thead><tr className="border-b border-line text-start text-xs text-mute"><th className="py-1 text-start">{t('wh.gate_when')}</th><th className="text-start">{t('wh.doc_no')}</th><th className="text-start">{t('wh.site')}</th><th className="text-start">{t('wh.gate_direction')}</th><th className="text-start">{t('wh.gate_vehicle')}</th><th className="text-start">{t('wh.gate_driver')}</th></tr></thead>
           <tbody>
             {(list.data?.items ?? []).map((g) => (
@@ -647,10 +651,10 @@ function GateLog() {
         <FormDialog open onClose={() => setOpen(false)} testid="wh-gate-dialog" title={t('wh.gate_add')} busy={add.isPending} disabled={!mv} error={add.isError ? errText(add.error, t) : null}
           onSubmit={() => add.mutate({ movement_id: mv, direction: dir, ...(vehicle.trim() ? { vehicle: vehicle.trim() } : {}), ...(driver.trim() ? { driver: driver.trim() } : {}) }, { onSuccess: () => { setOpen(false); setMv(''); setVehicle(''); setDriver(''); } })}>
           <label className="block text-sm font-semibold">{t('wh.gate_movement')}
-            <select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
+            <Select className="input mt-1 w-full font-normal" data-testid="wh-gate-movement" value={mv} onChange={(e) => setMv(e.target.value)}>
               <option value="">{t('wh.gate_pick')}</option>
               {siteDocs.map((m) => <option key={m.id} value={m.id}>{m.doc_no ?? m.id.slice(0, 8)} · {m.site_code ?? ''} · {(m.record_type ?? m.kind).toUpperCase()}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="flex gap-1" role="radiogroup" aria-label={t('wh.gate_direction')}>
             {(['in', 'out'] as const).map((x) => <button key={x} type="button" role="radio" aria-checked={dir === x} data-testid={`wh-gate-dir-${x}`} onClick={() => setDir(x)} className={`btn px-2 py-1 text-xs ${dir === x ? 'btn-accent' : ''}`}>{t(`wh.gate_${x}`)}</button>)}
@@ -673,15 +677,16 @@ function Demand() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-mute">{t('wh.demand_note')}</p>
         <label className="ms-auto flex items-center gap-2 text-sm">{t('wh.demand_days')}
-          <select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <Select className="input w-auto py-1" data-testid="wh-demand-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
             {[30, 60, 90, 180, 365].map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       {q.isLoading ? <LoadingSkeleton rows={3} /> : q.isError ? <p role="alert" className="card p-4 text-lateInk">{errText(q.error, t)}</p> : (
         <>
           <p className="text-sm" data-testid="wh-demand-sites">{t('wh.demand_sites', { count: q.data!.planned_sites })}</p>
           <table className="w-full text-sm" data-testid="wh-demand-table">
+        <caption className="sr-only">{t('wh.title')}</caption>
             <thead><tr className="border-b border-line text-xs text-mute"><th className="py-1 text-start">{t('wh.demand_unit')}</th><th className="text-start">{t('wh.demand_item')}</th><th className="text-end">{t('wh.demand_needed')}</th><th className="text-end">{t('wh.demand_short')}</th><th className="text-end">{t('wh.demand_sites_col')}</th></tr></thead>
             <tbody>
               {q.data!.items.map((g) => (

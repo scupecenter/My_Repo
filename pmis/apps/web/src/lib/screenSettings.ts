@@ -11,7 +11,7 @@ export const SCREEN_SETTINGS = {
   daily_plan: { tab: 'screens', section: 'daily-plan' },
   inbox: { tab: 'alerts', section: 'policy' },
   approvals: { tab: 'workflow', section: 'editor' },
-  sites: { tab: 'workflow', section: 'columns' },
+  sites: { tab: 'registers', section: 'columns' },
   site_locks: { tab: 'workflow', section: 'sequence' },
   register: { tab: 'registers', section: 'columns' },
   register_gecol: { tab: 'registers', section: 'gecol' },

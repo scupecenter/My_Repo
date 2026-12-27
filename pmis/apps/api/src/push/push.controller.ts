@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PushService } from './push.service';
@@ -38,5 +38,27 @@ export class PushController {
   @Put('admin/web-push/transport')
   saveTransport(@Body() body: unknown) {
     return this.push.saveTransport(body);
+  }
+
+  @Post('admin/web-push/generate')
+  @HttpCode(200)
+  generate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.generateVapid(auth, body);
+  }
+
+  @Post('admin/web-push/test')
+  @HttpCode(200)
+  test(@Auth() auth: AuthContext) {
+    return this.push.testPush(auth);
+  }
+
+  @Get('admin/web-push/subscriptions')
+  subscriptions(@Auth() auth: AuthContext, @Query('limit') limit?: string) {
+    return this.push.adminSubscriptions(auth, Math.min(Math.max(Number(limit) || 200, 1), 500));
+  }
+
+  @Delete('admin/web-push/subscriptions/:id')
+  removeSubscription(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.push.adminDeleteSubscription(auth, id, body);
   }
 }

@@ -12,8 +12,13 @@ export function requestIdMiddleware(req: Request & { id?: string }, res: Respons
   next();
 }
 
-/** Plain security headers for a JSON API behind nginx. */
+/** Plain security headers for a JSON API behind nginx. The CSP is the
+ * strictest a JSON API can carry: nothing may load, frame, or submit from
+ * an API response. The few HTML answers (login page, library) set their
+ * own Content-Security-Policy afterwards, which replaces this one. */
 export function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
+  res.removeHeader('X-Powered-By');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');

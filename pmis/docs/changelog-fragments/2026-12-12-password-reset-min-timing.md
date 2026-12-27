@@ -1,4 +1,4 @@
-## 2026-12-12 (إصلاح): إعادة الحد الأدنى الثابت لتوقيت طلب إعادة تعيين كلمة المرور
-**إصلاح**
-- طلب إعادة تعيين كلمة المرور لا يُجاب أبداً بأسرع من حد أدنى ثابت، والطلب الذي لا يطابق أي حساب يمرّ بتحقق argon2 وهمي كما في تسجيل الدخول؛ فالمدة التي يستغرقها الطلب لم تعد تدلّ على وجود الحساب.
-- لا تغيير في البريد المرسل أو الرابط أو أي توقيت آخر.
+## 2026-12-12 (fix): Restoring the fixed minimum timing of the password-reset request
+**Fix**
+- A password-reset request is never answered faster than a fixed minimum, and a request matching no account goes through a dummy argon2 verification as in sign-in; so how long the request takes no longer indicates whether the account exists.
+- No change to the email sent, the link or any other timing.

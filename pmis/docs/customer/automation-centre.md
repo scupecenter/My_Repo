@@ -23,3 +23,12 @@ The rule kind "Late task reminder" reminds people about tasks that are past thei
 - It fires for every such task once the days late you set (default 1) have passed, and again every "repeat" days (default 7) until the task moves on (submitted, approved, N/A).
 - It notifies the rule audience (System Admins or a module) and, when "Also remind the person who holds the task" is on (default), the person the task is with, or else the people who may enter it in the Matrix cell of the task. Each person gets one notice per step.
 - The task is never changed. The rule can be previewed with "Preview now", locked, and run on the daily job like every rule. Use the template "Late task reminder" to start.
+
+## Starter rules, entry holders and cross-register rules
+
+Four ready-made automation rules are seeded switched OFF: a late approval reminder to the ball holder, an idle draft reminder to the people who enter, a notice when a record is returned, and the missing weekly status. Review one and switch it on when you want it; nothing runs until you do.
+
+- The audience "the people who enter" reaches the entry holders of the record's register and region.
+- A rule may leave the register empty to watch all registers (state, idle, record event and new-version rules). A date rule still names its register, and a rule for all registers takes no extra conditions.
+- Switching a rule on arms it from that moment: state and new-version rules only react to changes after they were switched on, so old records never flood people. Previewing a switched-off rule shows what would happen if you switched it on now, and sends nothing.
+- Every record has an Automations tab: the enabled rules watching its register and the rules that already fired for it.

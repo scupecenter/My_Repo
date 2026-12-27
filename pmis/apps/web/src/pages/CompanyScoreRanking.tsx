@@ -66,6 +66,7 @@ export function CompanyScoreRanking() {
       {q.data && !shown.length && <p className="text-sm">{t('companyScore.none')}</p>}
       {!!shown.length && view === 'table' && (
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('companyScore.ranking_title')}</caption>
           <thead className="text-mute"><tr><th className="p-2 text-start">#</th><th className="p-2 text-start">{t('companyScore.company')}</th><th className="p-2 text-start">{t('companyScore.total')}</th><th className="p-2" /></tr></thead>
           <tbody>
             {shown.map((s, i) => (

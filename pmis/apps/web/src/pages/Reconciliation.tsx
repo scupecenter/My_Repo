@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
+import { Select } from '@/components/ui/Select';
 
 const KINDS = ['diff', 'missing_in_pmis', 'missing_in_master', 'exception'];
 const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored'];
@@ -88,6 +89,7 @@ export function ReconciliationPage() {
             <h2 id="mi-runs" className="mb-2 text-lg font-bold">{t('mi.runs')}</h2>
             <div className="card overflow-x-auto">
               <table className="w-full min-w-[720px] text-sm" data-testid="mi-runs-table">
+                <caption className="sr-only">{t('mi.runs')}</caption>
                 <thead className="bg-card2 text-mute"><tr>{['file', 'hash', 'status', 'rows', 'diffs', 'exceptions', 'uploaded'].map((c) => <th key={c} className="p-2 text-start">{t(`mi.col_${c}`)}</th>)}</tr></thead>
                 <tbody>
                   {(runs.data?.items ?? []).map((r) => (
@@ -251,18 +253,19 @@ function RunDetail({ id }: { id: string }) {
       {r.outcome && <RunOutcome o={r.outcome} />}
 
       <div role="toolbar" className="flex flex-wrap items-center gap-2">
-        <select className="input w-auto" aria-label={t('mi.col_kind')} data-testid="mi-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+        <Select className="input w-auto" aria-label={t('mi.col_kind')} data-testid="mi-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
           <option value="">{t('mi.all_kinds')}</option>
           {KINDS.map((k) => <option key={k} value={k}>{t(`mi.kind_${k}`)}</option>)}
-        </select>
-        <select className="input w-auto" aria-label={t('mi.col_resolution')} data-testid="mi-filter-resolution" value={f.resolution} onChange={(e) => setF({ ...f, resolution: e.target.value })}>
+        </Select>
+        <Select className="input w-auto" aria-label={t('mi.col_resolution')} data-testid="mi-filter-resolution" value={f.resolution} onChange={(e) => setF({ ...f, resolution: e.target.value })}>
           <option value="">{t('mi.all_resolutions')}</option>
           {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
-        </select>
+        </Select>
         <input className="input w-40" aria-label={t('mi.col_site')} placeholder={t('mi.col_site')} data-testid="mi-filter-site" value={f.site_code} onChange={(e) => setF({ ...f, site_code: e.target.value })} />
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm" data-testid="mi-diffs-table">
+                <caption className="sr-only">{t('mi.title')}</caption>
           <thead className="bg-card2 text-mute"><tr>{['site', 'source', 'column', 'field', 'master', 'pmis', 'kind', 'reason', 'resolution', ''].map((c) => <th key={c} className="p-2 text-start">{c ? t(`mi.col_${c}`) : ''}</th>)}</tr></thead>
           <tbody>
             {(diffs.data?.items ?? []).map((d) => (
@@ -316,6 +319,7 @@ function RunOutcome({ o }: { o: MasterImportOutcome }) {
         </div>
       )}
       <table className="w-full text-sm">
+                <caption className="sr-only">{t('mi.outcome_title')}</caption>
         <thead className="text-mute"><tr>{['part', 'rows', 'approved', 'errors', 'skipped'].map((c) => <th key={c} className="p-1 text-start">{t(`mi.outcome_${c}`)}</th>)}</tr></thead>
         <tbody>
           {batches.map((b) => (
@@ -448,9 +452,9 @@ function ResolveDialog({ diff, onClose }: { diff: MasterImportDiff; onClose: () 
     <FormDialog open onClose={onClose} title={t('mi.resolve_title', { site: diff.site_code ?? '', column: diff.master_col ?? '' })} description={t('mi.resolve_hint')} testid="mi-resolve-dialog" withReason={false}
       submitTestid="mi-resolve-save" disabled={(needsNote && note.trim().length < 3) || resolve.isPending} error={err}
       onSubmit={() => resolve.mutate({ id: diff.id, resolution, note: note.trim() || undefined }, { onSuccess: onClose, onError: (e) => setErr(e.problem.detail ?? registerErrorMessage(t, e)) })}>
-      <select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
+      <Select className="input w-full" aria-label={t('mi.col_resolution')} data-testid="mi-resolution" value={resolution} onChange={(e) => setResolution(e.target.value)}>
         {RESOLUTIONS.map((k) => <option key={k} value={k}>{t(`mi.res_${k}`)}</option>)}
-      </select>
+      </Select>
       <textarea className="input w-full" aria-label={t('mi.note')} placeholder={t('mi.note')} data-testid="mi-resolve-note" value={note} onChange={(e) => setNote(e.target.value)} />
     </FormDialog>
   );

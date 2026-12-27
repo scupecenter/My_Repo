@@ -24,7 +24,7 @@ describe('Chooser', () => {
     await u.type(screen.getByTestId('ch'), 'gam');
     expect(screen.queryByTestId('ch-opt-a')).toBeNull();
     fireEvent.keyDown(screen.getByTestId('ch'), { key: 'Enter' });
-    expect(screen.getByRole('button', { name: 'common.remove' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
   it('shows chips with +N past the limit and expands', async () => {
     const u = userEvent.setup();
@@ -32,7 +32,7 @@ describe('Chooser', () => {
     for (const id of ['a', 'b', 'c']) { await u.click(screen.getByTestId('ch')); await u.click(await screen.findByTestId(`ch-opt-${id}`)); }
     expect(screen.getByTestId('ch-more')).toHaveTextContent('+1');
     await u.click(screen.getByTestId('ch-more'));
-    expect(screen.getAllByRole('button', { name: 'common.remove' })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(3);
   });
   it('does not pick a disabled option, remembers recents, offers create', async () => {
     const u = userEvent.setup();
@@ -42,7 +42,7 @@ describe('Chooser', () => {
     expect(screen.getByTestId('ch-opt-d')).toBeDisabled();
     await u.click(screen.getByTestId('ch-opt-b'));
     await u.click(screen.getByTestId('ch'));
-    expect(screen.getByText('ui.recent')).toBeInTheDocument();
+    expect(screen.getByText('Recent')).toBeInTheDocument();
     await u.type(screen.getByTestId('ch'), 'Zeta');
     await u.click(screen.getByTestId('ch-create'));
     expect(create).toHaveBeenCalledWith('Zeta');

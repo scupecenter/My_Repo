@@ -14,6 +14,7 @@ import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
 import { QueryFallback } from '@/components/States';
 import { DEFAULT_PRODUCT_NAME } from '@/lib/useProductName';
+import { Select } from '@/components/ui/Select';
 
 /** 0920: the product name of the browser tab title and the app manifest: one organization label, edited with a reason (audited). */
 function ProductNameCard({ canEdit }: { canEdit: boolean }) {
@@ -160,11 +161,11 @@ export function Identity() {
         <div className="sui-menu-list" data-testid="identity-defaults">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
             <label key={k} className="sui-menu-row text-sm font-semibold" data-dimension={k}><span>{t(`appearance.dim.${k}`)}</span>
-              <select className="input sui-menu-select font-normal" data-testid={`identity-def-${k}`} disabled={ro}
+              <Select className="input sui-menu-select font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
                 <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
-              </select>
+              </Select>
             </label>
           ))}
         </div>
@@ -175,7 +176,7 @@ export function Identity() {
         <p className="mb-2 text-xs text-mute">{t('identity.logo_note')}</p>
         <div className="flex flex-wrap items-center gap-3">
           {cur.logo
-            ? <img src={`${API_BASE}/ui/assets/logo?v=${cur.logo.version}`} alt={t('identity.logo_alt')} data-testid="identity-logo-preview" className="h-10 w-10 rounded-md border border-line object-contain" />
+            ? <img src={`${API_BASE}/ui/assets/logo?v=${cur.logo.version}`} width={40} height={40} alt={t('identity.logo_alt')} data-testid="identity-logo-preview" className="h-10 w-10 rounded-md border border-line object-contain" />
             : <span className="grid h-10 w-10 place-items-center rounded-md bg-accent text-accentInk" data-testid="identity-logo-badge">G</span>}
           <span className="text-sm text-mute" data-testid="identity-logo-state">
             {!cur.logo ? t('identity.logo_none') : cur.logo.enabled ? (cur.logo.updated_by && cur.logo.updated_at ? t('identity.logo_updated', { name: cur.logo.updated_by.display_name, when: fmtDateTime(cur.logo.updated_at, ar ? 'ar' : 'en') }) : '') : t('identity.logo_hidden')}

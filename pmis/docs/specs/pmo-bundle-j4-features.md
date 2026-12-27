@@ -46,7 +46,7 @@ version (max + 1); the change must be approved first.
 
 ### H-08 actuals integration
 
-H-08 lives in J-3 item 3هـ and is not duplicated here. J-4 builds only the consumer side:
+H-08 lives in J-3 item 3e and is not duplicated here. J-4 builds only the consumer side:
 Monte Carlo inputs carry `actuals_jsonb` (progress, elapsed days), which shrinks the
 remaining likely days of that input before the simulation runs.
 

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- initiation payloads are server-shaped JSON documents edited field by field */
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -9,8 +8,9 @@ import {
   useInitiationSave,
   useInitiationSteeringDecide, useInitiationSubmit, useInitiationUsers,
   useSteeringMeetingSave, useSteeringVote,
-  type InitiationPackage, type InitiationUser,
+  type InitiationLinkOptions, type InitiationPackage, type InitiationPolicy, type InitiationUser,
 } from '@/api/plc22';
+import { Select } from '@/components/ui/Select';
 
 const ROLE_CODES = ['admin', 'executive_sponsor', 'sponsor', 'steering_chair', 'steering_member',
   'steering_secretary', 'observer',
@@ -21,6 +21,15 @@ const INTERESTS = ['executive', 'senior_user', 'senior_supplier', 'finance', 'ri
 const NON_VOTING_ROLES = ['admin', 'pmo', 'steering_secretary', 'observer', 'project_manager'];
 const DECISION_KINDS = ['business_case', 'charter', 'stage_gate', 'exception',
   'closure', 'benefits', 'steering'];
+
+interface AssignmentDraft {
+  userId: string; roleCode: string; isPrimary?: boolean; deputyUserId?: string; scopeKind?: string;
+}
+interface MemberDraft {
+  userId: string; interest: string; deputyUserId?: string; voting?: boolean; veto?: boolean;
+  conflictDeclared?: boolean;
+}
+interface AttendanceRow { present: boolean; userId: string; conflictDeclared: boolean }
 
 /**
  * INIT-01/07/08 in its place on the PLC creation screen: one initiation card,
@@ -78,7 +87,7 @@ export function ProjectInitiationPanel() {
   const [forecastRecordId, setForecastRecordId] = useState('');
   const [escalationReason, setEscalationReason] = useState('');
   const [escalationRecordId, setEscalationRecordId] = useState('');
-  const [attendance, setAttendance] = useState<Record<string, any>>({});
+  const [attendance, setAttendance] = useState<Record<string, AttendanceRow>>({});
   const [aiPath, setAiPath] = useState('charter.purpose');
   const [aiAfter, setAiAfter] = useState('');
   const [aiSource, setAiSource] = useState('');
@@ -91,14 +100,14 @@ export function ProjectInitiationPanel() {
     evidenceRef: '', traceRefs: '', pmoMode: 'controlling',
   });
   useUnsavedGuard({ scope: 'pages', dirty: Object.values(form).some((v) => v.trim() !== '' && !['delivery', 'large', 'high', 'controlling'].includes(v)), label: 'Project initiation' });
-  const [assignments, setAssignments] = useState<Array<Record<string, any>>>([
+  const [assignments, setAssignments] = useState<AssignmentDraft[]>([
     { userId: '', roleCode: 'executive_sponsor', isPrimary: true, deputyUserId: '', scopeKind: 'project' },
     { userId: '', roleCode: 'project_manager', isPrimary: true, deputyUserId: '', scopeKind: 'project' },
     { userId: '', roleCode: 'pmo', scopeKind: 'portfolio' },
     { userId: '', roleCode: 'senior_user', scopeKind: 'project' },
     { userId: '', roleCode: 'senior_supplier', scopeKind: 'project' },
   ]);
-  const [members, setMembers] = useState<Array<Record<string, any>>>([
+  const [members, setMembers] = useState<MemberDraft[]>([
     { userId: '', interest: 'executive', deputyUserId: '', voting: true, veto: true },
     { userId: '', interest: 'senior_user', deputyUserId: '', voting: true },
     { userId: '', interest: 'senior_supplier', deputyUserId: '', voting: true },
@@ -109,9 +118,9 @@ export function ProjectInitiationPanel() {
   const userOptions: InitiationUser[] = users.data?.items ?? [];
   const primarySponsor = assignments.find((a) => a.roleCode === 'executive_sponsor' && a.isPrimary)?.userId ?? '';
   const pm = assignments.find((a) => a.roleCode === 'project_manager')?.userId ?? '';
-  const policy: Record<string, any> = useMemo(
+  const policy: InitiationPolicy = useMemo(
     () => dashboard.data?.settings ?? selected?.policy ?? {}, [dashboard.data, selected]);
-  const linkOptions: Record<string, any> = useMemo(
+  const linkOptions: InitiationLinkOptions = useMemo(
     () => selected?.link_options ?? {}, [selected]);
   const nonVotingUser = useCallback((userId: string) => assignments.some((a) => a.userId === userId
     && NON_VOTING_ROLES.includes(a.roleCode)) || userId === secretaryId, [assignments, secretaryId]);
@@ -135,8 +144,7 @@ export function ProjectInitiationPanel() {
   };
   // The exception decision pack reads a prior escalation record back
   // verbatim, with its real escalating actor and server-recorded time.
-  const escalationRecords: Array<Record<string, any>> =
-    selected?.exception_escalations ?? [];
+  const escalationRecords = selected?.exception_escalations ?? [];
   const selectedEscalation = escalationRecords.find(
     (r) => String(r.id) === escalationRecordId)
     ?? escalationRecords.find((r) => r.subject_ref === subjectRef);
@@ -193,7 +201,7 @@ export function ProjectInitiationPanel() {
       stage: { costPct: 5, scheduleDays: 14, benefitShortfallPct: 5 },
       workPackage: { costPct: 2, scheduleDays: 5, benefitShortfallPct: 0 } },
     evidence: form.evidenceRef ? [{ kind: 'evidence', ref: form.evidenceRef,
-      ownerId: (linkOptions.evidence ?? []).find((x: any) => x.ref === form.evidenceRef)?.owner_id
+      ownerId: (linkOptions.evidence ?? []).find((x) => x.ref === form.evidenceRef)?.owner_id
         ?? primarySponsor, version: '1' }] : [],
     trace: ['requirement', 'acceptance', 'gate', 'closure', 'benefit'].map((kind) => ({
       kind, ref: form.traceRefs ? `${kind}:${form.traceRefs}` : '', ownerId: pm })),
@@ -209,11 +217,11 @@ export function ProjectInitiationPanel() {
     </label>
   );
   const userSelect = (value: string, onChange: (v: string) => void, testid: string) => (
-    <select className="input" data-testid={testid} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select className="input" data-testid={testid} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{L('Select actual user', 'اختر مستخدمًا فعليًا')}</option>
       {userOptions.map((u) => <option key={u.id} value={u.id}>
         {u.display_name}{u.employee_id ? ` · ${u.employee_id}` : ''} · {(u.system_roles ?? []).join(', ')}</option>)}
-    </select>
+    </Select>
   );
   const error = [save, submit, decide, activate, steeringDecide, exceptionEscalate, steeringVote, meetingSave, aiSave, aiApply]
     .find((m) => m.isError)?.error;
@@ -257,25 +265,25 @@ export function ProjectInitiationPanel() {
           {field('nameEn', L('Name (English)', 'الاسم بالإنجليزية'))}
           {field('nameAr', L('Name (Arabic)', 'الاسم بالعربية'))}
           <label className="block text-sm">{L('Type', 'النوع')}
-            <select className="input mt-1 block w-full" value={form.type}
+            <Select className="input mt-1 block w-full" value={form.type}
               onChange={(e) => setForm({ ...form, type: e.target.value })}>
               {['delivery', 'program', 'operations', 'strategic'].map((x) => <option key={x}>{x}</option>)}
-            </select></label>
+            </Select></label>
           <label className="block text-sm">{L('Size', 'الحجم')}
-            <select className="input mt-1 block w-full" value={form.size}
+            <Select className="input mt-1 block w-full" value={form.size}
               onChange={(e) => setForm({ ...form, size: e.target.value })}>
               {['small', 'medium', 'large'].map((x) => <option key={x}>{x}</option>)}
-            </select></label>
+            </Select></label>
           <label className="block text-sm">{L('Risk', 'المخاطر')}
-            <select className="input mt-1 block w-full" value={form.risk}
+            <Select className="input mt-1 block w-full" value={form.risk}
               onChange={(e) => setForm({ ...form, risk: e.target.value })}>
               {['low', 'medium', 'high', 'critical'].map((x) => <option key={x}>{x}</option>)}
-            </select></label>
+            </Select></label>
           <label className="block text-sm">PMO
-            <select className="input mt-1 block w-full" data-testid="init-pmo-mode" value={form.pmoMode}
+            <Select className="input mt-1 block w-full" data-testid="init-pmo-mode" value={form.pmoMode}
               onChange={(e) => setForm({ ...form, pmoMode: e.target.value })}>
               {['supportive', 'controlling', 'directive', 'strategic'].map((x) => <option key={x}>{x}</option>)}
-            </select></label>
+            </Select></label>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {field('mandateSource', 'Business Mandate', true)}
@@ -290,13 +298,13 @@ export function ProjectInitiationPanel() {
           {field('scopeOut', L('Scope out (comma separated)', 'النطاق خارج (بفواصل)'))}
           {field('deliverables', L('Deliverables (comma separated)', 'التسليمات (بفواصل)'))}
           <label className="block text-sm">{L('Evidence record (live)', 'سجل دليل حي')}
-            <select className="input mt-1 block w-full" data-testid="init-evidenceRef"
+            <Select className="input mt-1 block w-full" data-testid="init-evidenceRef"
               value={form.evidenceRef}
               onChange={(e) => setForm({ ...form, evidenceRef: e.target.value })}>
               <option value="">{L('Select a live evidence record for this package/project', 'اختر سجل دليل حيًا لهذه الحزمة/المشروع')}</option>
-              {(linkOptions.evidence ?? []).map((x: any) => (
+              {(linkOptions.evidence ?? []).map((x) => (
                 <option key={x.ref} value={x.ref}>{x.record_kind} · {x.title || x.ref}</option>))}
-            </select></label>
+            </Select></label>
           {field('traceRefs', L('Trace reference suffix', 'لاحقة مرجع التتبع'))}
         </div>
       </section>
@@ -306,14 +314,14 @@ export function ProjectInitiationPanel() {
         {assignments.map((a, i) => (
           <div key={i} className="flex flex-wrap gap-2">
             {userSelect(a.userId, (v) => setAssignments(assignments.map((x, j) => j === i ? { ...x, userId: v } : x)), `init-assignment-user-${i}`)}
-            <select className="input" value={a.roleCode} data-testid={`init-assignment-role-${i}`}
+            <Select className="input" value={a.roleCode} data-testid={`init-assignment-role-${i}`}
               onChange={(e) => setAssignments(assignments.map((x, j) => j === i ? { ...x, roleCode: e.target.value } : x))}>
-              {roles.map((r: any) => <option key={r.code} value={r.code}>{ar ? r.label_ar : r.label_en}</option>)}
-            </select>
-            <select className="input" value={a.scopeKind ?? 'project'}
+              {roles.map((r) => <option key={r.code} value={r.code}>{ar ? r.label_ar : r.label_en}</option>)}
+            </Select>
+            <Select className="input" value={a.scopeKind ?? 'project'}
               onChange={(e) => setAssignments(assignments.map((x, j) => j === i ? { ...x, scopeKind: e.target.value } : x))}>
               {['system', 'organization', 'portfolio', 'project', 'stage', 'work_package', 'record'].map((x) => <option key={x}>{x}</option>)}
-            </select>
+            </Select>
             <label><input type="checkbox" checked={Boolean(a.isPrimary)}
               onChange={(e) => setAssignments(assignments.map((x, j) => j === i ? { ...x, isPrimary: e.target.checked } : x))} />
               {L('Primary', 'رئيسي')}</label>
@@ -342,10 +350,10 @@ export function ProjectInitiationPanel() {
         {members.map((m, i) => (
           <div key={i} className="flex flex-wrap gap-2">
             {userSelect(m.userId, (v) => setMembers(members.map((x, j) => j === i ? { ...x, userId: v } : x)), `init-member-user-${i}`)}
-            <select className="input" value={m.interest} data-testid={`init-member-interest-${i}`}
+            <Select className="input" value={m.interest} data-testid={`init-member-interest-${i}`}
               onChange={(e) => setMembers(members.map((x, j) => j === i ? { ...x, interest: e.target.value } : x))}>
               {INTERESTS.map((x) => <option key={x}>{x}</option>)}
-            </select>
+            </Select>
             {userSelect(m.deputyUserId ?? '', (v) => setMembers(members.map((x, j) => j === i ? { ...x, deputyUserId: v } : x)), `init-member-deputy-${i}`)}
             <label><input type="checkbox" data-testid={`init-member-voting-${i}`}
               checked={m.voting !== false && !nonVotingUser(m.userId)}
@@ -366,7 +374,7 @@ export function ProjectInitiationPanel() {
         <button type="button" className="btn btn-accent" data-testid="init-save" disabled={save.isPending}
           onClick={() => save.mutate({ id: selected?.status === 'draft' || selected?.status === 'returned' ? selected.id : undefined,
             payload, idempotencyKey: `init-${form.code}` },
-            { onSuccess: (r: any) => setSelectedId(r.id) })}>
+            { onSuccess: (r) => setSelectedId(r.id) })}>
           {L('Save initiation card', 'حفظ بطاقة التأسيس')}</button>
         <button type="button" className="btn" data-testid="init-submit" disabled={!selected || submit.isPending}
           onClick={() => selected && submit.mutate({ id: selected.id })}>
@@ -374,13 +382,13 @@ export function ProjectInitiationPanel() {
       </div>
       {save.data?.deficiencies?.length ? (
         <section data-testid="init-deficiencies"><h2>{L('One deficiency list', 'قائمة نواقص واحدة')}</h2>
-          <ul>{save.data.deficiencies.map((d: any, i: number) => (
+          <ul>{save.data.deficiencies.map((d, i) => (
             <li key={i}><Link className="underline" to={d.link}>{d.section}:{d.field}</Link>
               {' '}· {ar ? d.message_ar : d.message_en} · {d.owner_role}</li>))}</ul>
         </section>) : null}
       {selected?.deficiencies?.length ? (
         <section data-testid="init-selected-deficiencies"><h2>{L('Selected package deficiencies', 'نواقص الحزمة المختارة')}</h2>
-          <ul>{selected.deficiencies.map((d: any, i: number) => (
+          <ul>{selected.deficiencies.map((d, i) => (
             <li key={i}>{d.section}:{d.field} · {ar ? d.message_ar : d.message_en}</li>))}</ul>
         </section>) : null}
 
@@ -391,18 +399,18 @@ export function ProjectInitiationPanel() {
             'كل مصوت يدلي بصوته الحي بنفسه (أو البديل المسمى ضمن تفويض محدود). لا أحد يسجل أصوات غيره؛ المحضر سجل لا قرار.')}</p>
           <div className="flex flex-wrap gap-2">
             <label className="text-sm">{L('Seat', 'المقعد')}
-              <select className="input" data-testid="init-vote-seat" value={voteSeat}
+              <Select className="input" data-testid="init-vote-seat" value={voteSeat}
                 onChange={(e) => setVoteSeat(e.target.value)}>
                 <option value="">{L('My own seat', 'مقعدي')}</option>
-                {(selected.steering_committee?.members ?? []).map((m: any) => (
+                {(selected.steering_committee?.members ?? []).map((m) => (
                   <option key={m.user_id} value={m.user_id} disabled={!m.voting}>
                     {m.interest} · {m.user_id}{m.voting ? '' : ` · ${L('non-voting', 'غير مصوت')}`}</option>))}
-              </select></label>
+              </Select></label>
             <label className="text-sm">{L('My vote', 'صوتي')}
-              <select className="input" data-testid="init-my-vote" value={myVote}
+              <Select className="input" data-testid="init-my-vote" value={myVote}
                 onChange={(e) => setMyVote(e.target.value)}>
                 {['approve', 'reject', 'abstain', 'veto', 'recused'].map((x) => <option key={x}>{x}</option>)}
-              </select></label>
+              </Select></label>
             <label className="text-sm">{L('Subject reference', 'مرجع الموضوع')}
               <input className="input" data-testid="init-subject-ref" value={subjectRef}
                 onChange={(e) => setSubjectRef(e.target.value)} /></label>
@@ -419,55 +427,55 @@ export function ProjectInitiationPanel() {
                 quorumPolicyId: quorumPolicyId || undefined })}>
               {L('Vote on initiation package', 'تصويت على حزمة التأسيس')}</button>
           </div>
-          <ul>{(selected.votes ?? []).map((v: any) => (
+          <ul>{(selected.votes ?? []).map((v) => (
             <li key={v.id}>{v.kind} · {v.subject_ref} · {v.vote} · {v.voter_id}</li>))}</ul>
           <div className="grid gap-3 sm:grid-cols-3" data-testid="init-decision-pack">
             <label className="block text-sm">{L('Decision kind', 'نوع القرار')}
-              <select className="input mt-1 block w-full" data-testid="init-decision-kind"
+              <Select className="input mt-1 block w-full" data-testid="init-decision-kind"
                 value={decisionKind} onChange={(e) => setDecisionKind(e.target.value)}>
                 {DECISION_KINDS.map((x) => <option key={x}>{x}</option>)}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">{L('Gate decision (live, required for stage_gate)', 'قرار البوابة (حي، إلزامي لـstage_gate)')}
-              <select className="input mt-1 block w-full" data-testid="init-gate-decision"
+              <Select className="input mt-1 block w-full" data-testid="init-gate-decision"
                 value={gateDecisionId} onChange={(e) => setGateDecisionId(e.target.value)}>
                 <option value="">{L('Select live gate decision', 'اختر قرار بوابة حيًا')}</option>
-                {(linkOptions.gate_decisions ?? []).map((x: any) => (
+                {(linkOptions.gate_decisions ?? []).map((x) => (
                   <option key={x.ref} value={x.ref}>{x.decision} · {x.ref}</option>))}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">{L('Quorum policy (required: named active or stored active default)', 'سياسة النصاب (إلزامية: مسماة نشطة أو افتراضية مخزنة نشطة)')}
-              <select className="input mt-1 block w-full" data-testid="init-quorum-policy"
+              <Select className="input mt-1 block w-full" data-testid="init-quorum-policy"
                 value={quorumPolicyId} onChange={(e) => setQuorumPolicyId(e.target.value)}>
                 <option value="">{L('Stored default quorum policy', 'سياسة النصاب الافتراضية المخزنة')}
                   {linkOptions.default_quorum_policy_id ? ` · ${linkOptions.default_quorum_policy_id}` : ''}</option>
-                {(linkOptions.quorum_policies ?? []).map((x: any) => (
+                {(linkOptions.quorum_policies ?? []).map((x) => (
                   <option key={x.ref} value={x.ref}>{x.area} · {x.register_key} · {x.ref}</option>))}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">{L('Held meeting', 'اجتماع منعقد')}
-              <select className="input mt-1 block w-full" data-testid="init-decision-meeting"
+              <Select className="input mt-1 block w-full" data-testid="init-decision-meeting"
                 value={decisionMeetingId} onChange={(e) => setDecisionMeetingId(e.target.value)}>
                 <option value="">{L('No meeting (live votes only)', 'بلا اجتماع (أصوات حية فقط)')}</option>
-                {(selected.meetings ?? []).filter((mt: any) => mt.status === 'held').map((mt: any) => (
+                {(selected.meetings ?? []).filter((mt) => mt.status === 'held').map((mt) => (
                   <option key={mt.id} value={mt.id}>{mt.title} · {mt.scheduled_at}</option>))}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">{L('Evidence record (live)', 'سجل دليل حي')}
-              <select className="input mt-1 block w-full" data-testid="init-link-evidence"
+              <Select className="input mt-1 block w-full" data-testid="init-link-evidence"
                 value={linkEvidence} onChange={(e) => setLinkEvidence(e.target.value)}>
                 <option value="">{L('Select live evidence record', 'اختر سجل دليل حيًا')}</option>
-                {(linkOptions.evidence ?? []).map((x: any) => (
+                {(linkOptions.evidence ?? []).map((x) => (
                   <option key={x.ref} value={x.ref}>{x.record_kind} · {x.title || x.ref}</option>))}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">Business Case
-              <select className="input mt-1 block w-full" data-testid="init-link-business-case"
+              <Select className="input mt-1 block w-full" data-testid="init-link-business-case"
                 value={linkBusinessCase} onChange={(e) => setLinkBusinessCase(e.target.value)}>
-                {(linkOptions.business_case ?? [{ ref: selected.id, title: selected.code }]).map((x: any) => (
+                {(linkOptions.business_case ?? [{ ref: selected.id, title: selected.code }]).map((x) => (
                   <option key={x.ref} value={x.ref}>{x.title || x.ref}</option>))}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">Charter
-              <select className="input mt-1 block w-full" data-testid="init-link-charter"
+              <Select className="input mt-1 block w-full" data-testid="init-link-charter"
                 value={linkCharter} onChange={(e) => setLinkCharter(e.target.value)}>
-                {(linkOptions.charter ?? [{ ref: selected.id, title: selected.code }]).map((x: any) => (
+                {(linkOptions.charter ?? [{ ref: selected.id, title: selected.code }]).map((x) => (
                   <option key={x.ref} value={x.ref}>{x.title || x.ref}</option>))}
-              </select></label>
+              </Select></label>
             <label className="block text-sm">{L('Follow-up title (required)', 'عنوان المتابعة (إلزامي)')}
               <input className="input mt-1 block w-full" data-testid="init-followup-title"
                 value={followUpTitle} onChange={(e) => setFollowUpTitle(e.target.value)} /></label>
@@ -481,22 +489,22 @@ export function ProjectInitiationPanel() {
           {decisionKind === 'exception' ? (
             <div className="grid gap-3 sm:grid-cols-3" data-testid="init-tolerance-pack">
               <label className="block text-sm">{L('Tolerance level', 'مستوى السماح')}
-                <select className="input mt-1 block w-full" data-testid="init-tol-level"
+                <Select className="input mt-1 block w-full" data-testid="init-tol-level"
                   value={tolLevel} onChange={(e) => setTolLevel(e.target.value)}>
                   {['project', 'stage', 'work_package'].map((x) => <option key={x}>{x}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm">{L('Tolerance metric', 'مقياس السماح')}
-                <select className="input mt-1 block w-full" data-testid="init-tol-metric"
+                <Select className="input mt-1 block w-full" data-testid="init-tol-metric"
                   value={tolMetric} onChange={(e) => setTolMetric(e.target.value)}>
                   {['costPct', 'scheduleDays', 'benefitShortfallPct'].map((x) => <option key={x}>{x}</option>)}
-                </select></label>
+                </Select></label>
               <label className="block text-sm">{L('Forecast record (live owner record)', 'سجل التوقع (سجل مالك حي)')}
-                <select className="input mt-1 block w-full" data-testid="init-forecast-record"
+                <Select className="input mt-1 block w-full" data-testid="init-forecast-record"
                   value={forecastRecordId} onChange={(e) => setForecastRecordId(e.target.value)}>
                   <option value="">{L('Select live forecast record', 'اختر سجل توقع حيًا')}</option>
-                  {(linkOptions.forecast_records ?? []).map((x: any) => (
+                  {(linkOptions.forecast_records ?? []).map((x) => (
                     <option key={x.ref} value={x.ref}>{x.record_kind} · {x.title || x.ref}</option>))}
-                </select></label>
+                </Select></label>
               <label className="block text-sm">{L('Forecast (must match record)', 'التوقع (يطابق السجل)')}
                 <input className="input mt-1 block w-full" type="number" data-testid="init-tol-forecast"
                   value={tolForecast} onChange={(e) => setTolForecast(e.target.value)} /></label>
@@ -515,17 +523,17 @@ export function ProjectInitiationPanel() {
                   pack: { tolerance: newEscalationPack } })}>
                 {L('Record escalation before commitment (server actor and time)', 'تسجيل التصعيد قبل الالتزام (فاعل ووقت خادميان)')}</button>
               <label className="block text-sm">{L('Prior escalation record for the exception decision (real actor and time)', 'سجل تصعيد سابق لقرار الاستثناء (فاعل ووقت حقيقيان)')}
-                <select className="input mt-1 block w-full" data-testid="init-escalation-record"
+                <Select className="input mt-1 block w-full" data-testid="init-escalation-record"
                   value={escalationRecordId}
                   onChange={(e) => setEscalationRecordId(e.target.value)}>
                   <option value="">{L('Select a recorded escalation', 'اختر تصعيدًا مسجلًا')}</option>
-                  {escalationRecords.map((r: any) => (
+                  {escalationRecords.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.subject_ref} · {r.escalated_by} · {r.escalated_at}
                       {' '}· {r.tolerance?.level} {r.tolerance?.metric}
                       {' '}{r.tolerance?.forecast}/{r.tolerance?.matched_limit ?? r.tolerance?.limit}
                     </option>))}
-                </select></label>
+                </Select></label>
               {selectedEscalation ? (
                 <p data-testid="init-escalation-selected">
                   {L('Escalated by', 'صعّد بواسطة')} {selectedEscalation.escalated_by}
@@ -552,10 +560,10 @@ export function ProjectInitiationPanel() {
                   ? L('returned (return for rework, not a committee decision)', 'إرجاع (إعادة عمل، ليس قرار لجنة)')
                   : decision}</button>
             ))}
-            <select className="input" data-testid="init-steering-outcome" value={steeringOutcome}
+            <Select className="input" data-testid="init-steering-outcome" value={steeringOutcome}
               onChange={(e) => setSteeringOutcome(e.target.value)}>
               {['approved', 'rejected', 'vetoed'].map((x) => <option key={x}>{x}</option>)}
-            </select>
+            </Select>
             <button type="button" className="btn" data-testid="init-steering-decide"
               onClick={() => steeringDecide.mutate({ id: selected.id, kind: decisionKind, subjectRef,
                 decision: steeringOutcome, reason,
@@ -599,15 +607,15 @@ export function ProjectInitiationPanel() {
           </div>
           <p>{L('Attendance is per seat: mark only who was actually present, as the member or their named deputy. Nobody is marked present in bulk.',
             'الحضور لكل مقعد: علم فقط من حضر فعلًا، العضو أو بديله المسمى. لا تعليم جماعي للحضور.')}</p>
-          <ul>{(selected.meetings ?? []).map((mt: any) => (
+          <ul>{(selected.meetings ?? []).map((mt) => (
             <li key={mt.id}>{mt.title} · {mt.status} · {mt.scheduled_at}
-              {' '}· {L('attendance', 'حضور')}: {(mt.attendance ?? []).filter((a: any) => a.present).length}
+              {' '}· {L('attendance', 'حضور')}: {(mt.attendance ?? []).filter((a) => a.present).length}
               {mt.minutes ? <> · {L('minutes recorded (not a decision)', 'محضر مسجل (ليس قرارًا)')}</> : null}
-              {(selected.steering_committee?.members ?? []).map((m: any) => {
+              {(selected.steering_committee?.members ?? []).map((m) => {
                 const key = `${mt.id}:${m.user_id}`;
                 const row = attendance[key] ?? { present: false, userId: m.user_id,
                   conflictDeclared: Boolean(m.conflict_declared) };
-                const setRow = (patch: Record<string, any>) =>
+                const setRow = (patch: Partial<AttendanceRow>) =>
                   setAttendance({ ...attendance, [key]: { ...row, ...patch } });
                 return (
                   <div key={key} className="flex flex-wrap gap-2">
@@ -616,12 +624,12 @@ export function ProjectInitiationPanel() {
                       checked={Boolean(row.present)}
                       onChange={(e) => setRow({ present: e.target.checked })} />
                       {L('Present', 'حاضر')}</label>
-                    <select className="input" data-testid={`init-attendance-user-${mt.id}-${m.user_id}`}
+                    <Select className="input" data-testid={`init-attendance-user-${mt.id}-${m.user_id}`}
                       value={row.userId} onChange={(e) => setRow({ userId: e.target.value })}>
                       <option value={m.user_id}>{L('Member', 'العضو')} · {m.user_id}</option>
                       {m.deputy_user_id ? (
                         <option value={m.deputy_user_id}>{L('Named deputy', 'البديل المسمى')} · {m.deputy_user_id}</option>) : null}
-                    </select>
+                    </Select>
                     <label><input type="checkbox" checked={Boolean(row.conflictDeclared)}
                       onChange={(e) => setRow({ conflictDeclared: e.target.checked })} />
                       {L('Conflict declared', 'تضارب معلن')}</label>
@@ -631,7 +639,7 @@ export function ProjectInitiationPanel() {
                 onClick={() => meetingSave.mutate({ id: selected.id, meetingId: mt.id,
                   title: mt.title, scheduledAt: mt.scheduled_at, agenda: mt.agenda ?? [],
                   status: 'held', minutes: minutes || undefined,
-                  attendance: (selected.steering_committee?.members ?? []).map((m: any) => {
+                  attendance: (selected.steering_committee?.members ?? []).map((m) => {
                     const row = attendance[`${mt.id}:${m.user_id}`]
                       ?? { present: false, userId: m.user_id,
                            conflictDeclared: Boolean(m.conflict_declared) };
@@ -668,7 +676,7 @@ export function ProjectInitiationPanel() {
               idempotencyKey: `ai-${selected.id}-${selected.version}-${aiPath}` })}>
             {L('Create AI Draft with Diff', 'إنشاء مسودة AI مع Diff')}</button>
           <ul>
-            {(selected.ai_drafts ?? []).map((d: any) => (
+            {(selected.ai_drafts ?? []).map((d) => (
               <li key={d.id}>{d.status} · <pre>{JSON.stringify(d.diff, null, 2)}</pre>
                 <button type="button" className="btn" data-testid={`init-ai-apply-${d.id}`}
                   onClick={() => aiApply.mutate({ draftId: d.id, action: 'apply' })}>

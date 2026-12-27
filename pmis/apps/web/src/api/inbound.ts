@@ -20,10 +20,23 @@ export interface InboundSource {
   pull_interval_min: number;
   pull_last_at: string | null;
   pull_token: boolean;
+  retry_policy_enabled?: boolean;
+  retry_max_attempts?: number;
+  retry_backoff_base_seconds?: number;
+  retry_backoff_multiplier?: number;
+  retry_backoff_max_seconds?: number;
+  retry_jitter_percent?: number;
+  retry_dead_letter_enabled?: boolean;
+  retry_alert_enabled?: boolean;
+  retry_alert_on?: "dead" | "retry" | "both";
   archived: boolean;
   mode: "create_draft" | "propose_change";
   match_field: string | null;
   pending_proposals: number;
+  link_id?: string | null;
+  match_mode?: "create" | "match" | "upsert";
+  match_key?: string | null;
+  ops_enabled?: boolean;
   rev: number;
   keys: InboundKey[];
   today: { accepted: number; dry_run: number; rejected: number; retry: number };
@@ -109,6 +122,26 @@ export function useSaveInboundPull() {
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
+interface InboundRetryPolicyInput {
+  retry_policy_enabled: boolean;
+  retry_max_attempts: number;
+  retry_backoff_base_seconds: number;
+  retry_backoff_multiplier: number;
+  retry_backoff_max_seconds: number;
+  retry_jitter_percent: number;
+  retry_dead_letter_enabled: boolean;
+  retry_alert_enabled: boolean;
+  retry_alert_on: "dead" | "retry" | "both";
+  reason: string;
+}
+export function useSaveInboundRetryPolicy() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; body: InboundRetryPolicyInput }>({
+    mutationFn: ({ id, body }) => api.put(`${BASE}/sources/${id}/retry-policy`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
 export interface InboundProposal {
   id: string;
   record_id: string;

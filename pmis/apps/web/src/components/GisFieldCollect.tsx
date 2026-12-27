@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMapSettings } from '@/api/mapSettings';
 import type { GisCollectionInput } from '@/lib/gis';
 import { gisCollect } from '@/api/gis';
+import { Select } from '@/components/ui/Select';
 
 /**
  * ISDP-08 mobile field collection: capture the device point (with accuracy) for the chosen
@@ -55,11 +56,11 @@ export function GisFieldCollect({ siteId, onQueue }: {
       <p className="text-sm text-mute">{t('gis.field_note', { radius: cfg.gis_geofence_radius_m })}</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">{t('gis.kind')}
-          <select className="input mt-1 block" value={kind} onChange={(e) => setKind(e.target.value as GisCollectionInput['kind'])} data-testid="gis-kind">
+          <Select className="input mt-1 block" value={kind} onChange={(e) => setKind(e.target.value as GisCollectionInput['kind'])} data-testid="gis-kind">
             {(['point', 'coordinate_correction', 'inspection', 'note', 'photo_note'] as const).map((k) => (
               <option key={k} value={k}>{t(`gis.kind_${k}`)}</option>
             ))}
-          </select></label>
+          </Select></label>
         <label className="text-sm">{t('gis.note')}
           <input className="input mt-1 block" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} data-testid="gis-note" /></label>
         <button type="button" className="btn btn-accent px-3 py-1" disabled={busy || !siteId} onClick={capture} data-testid="gis-capture">
