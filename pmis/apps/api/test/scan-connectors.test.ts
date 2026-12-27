@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  icapRequest, mergeScanVerdicts, ocrConfigVerdict, parseIcapResponse,
+  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, parseIcapResponse,
   quotaVerdict, scanConfigFingerprint, virusTotalVerdict,
 } from "../src/documents/scan-connectors.rules";
 
@@ -24,6 +24,10 @@ describe("scan connectors 30/58", () => {
     expect(parseIcapResponse("ICAP/1.0 204 No Content\r\n\r\n").status).toBe("clean");
     expect(parseIcapResponse("ICAP/1.0 200 OK\r\nX-Virus-ID: Eicar\r\n\r\n").status).toBe("infected");
     expect(parseIcapResponse("ICAP/1.0 500 Error\r\n\r\n").status).toBe("pending_rescan");
+  });
+  it("ICAP body framing carries the real bytes chunked", () => {
+    const framed = icapChunkedBody(Buffer.from("hello"));
+    expect(framed.toString("utf8")).toBe("5\r\nhello\r\n0\r\n\r\n");
   });
   it("quota and OCR config verdicts are explicit", () => {
     expect(quotaVerdict(500, 500).allowed).toBe(false);

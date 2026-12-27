@@ -11,7 +11,8 @@ import { APP_CONFIG, AppConfig, ScanConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
-import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
+import { ClamdScanner, ScannerUnavailable, type ScanVerdict, type Scanner } from './clamav';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**
@@ -273,6 +274,10 @@ export class ProtectedStorage implements ObjectStorage {
       });
     } catch (e) {
       if (!(e instanceof ScannerUnavailable)) throw e;
+      if (e.message === 'settings-scanner-off' || e.message === 'virustotal-pending') {
+        await this.events.log('warn', 'upload stored unscanned or pending an external verdict: flagged for rescan', { storage_key: key, reason: e.message });
+        return 'pending_rescan';
+      }
       if (this.scanFailure === 'fail_closed') {
         await this.events.log('error', 'upload refused: virus scanner unavailable', { storage_key: key, reason: e.message });
         throw new ProblemException(503, 'malware_scan_unavailable', { detail: 'The virus scanner is not available: try again later.' });
@@ -524,13 +529,72 @@ export function scannerFor(scan: ScanConfig): Scanner | null {
 /** Objects up to this size are decrypted and verified in memory before release; larger ones go through an encrypted private spool file. */
 const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
 
+/**
+ * Packages 30/58 actual linking: when no env scanner is configured, the
+ * Settings connectors drive the upload scan. ClamAV host/port and the
+ * VirusTotal key come from Settings (documents.scan_connectors /
+ * documents.virustotal_icap, OFF by default); off means pending_rescan,
+ * never clean; an infected verdict from either refuses the upload.
+ */
+export class SettingsScanner implements Scanner {
+  constructor(private readonly db: DbService) {}
+
+  private async settings(key: string): Promise<Record<string, unknown>> {
+    const rows = await this.db.client.$queryRaw<{ value: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT value FROM public.settings WHERE key = ${key}`);
+    return rows[0]?.value ?? { enabled: false };
+  }
+
+  async ping(): Promise<boolean> {
+    const s = await this.settings('documents.scan_connectors');
+    if (s.enabled !== true || s.clamav_enabled !== true) return false;
+    return new ClamdScanner({
+      host: String(s.clamd_host ?? '127.0.0.1'), port: Number(s.clamd_port ?? 3310),
+      timeoutMs: Number(s.timeout_ms ?? 10000),
+    }).ping();
+  }
+
+  async scan(body: Buffer | Readable): Promise<ScanVerdict> {
+    const s = await this.settings('documents.scan_connectors');
+    const vt = await this.settings('documents.virustotal_icap');
+    const clamOn = s.enabled === true && s.clamav_enabled === true;
+    const vtOn = vt.enabled === true && typeof vt.api_key === 'string' && vt.api_key.length > 0;
+    if (!clamOn && !vtOn) throw new ScannerUnavailable('settings-scanner-off');
+    if (clamOn) {
+      const verdict = await new ClamdScanner({
+        host: String(s.clamd_host ?? '127.0.0.1'), port: Number(s.clamd_port ?? 3310),
+        timeoutMs: Number(s.timeout_ms ?? 10000),
+      }).scan(body);
+      if (verdict.infected) return verdict;
+    }
+    if (vtOn) {
+      if (!Buffer.isBuffer(body)) throw new ScannerUnavailable('virustotal-pending');
+      const sha = sha256Hex(body);
+      const base = String(vt.virustotal_base_url ?? 'https://www.virustotal.com');
+      const resolved = await resolveWebhookUrl(`${base}/api/v3/files/${sha}`);
+      if ('error' in resolved) throw new ScannerUnavailable('virustotal-pending');
+      const out = await requestPinnedHttpsBody(resolved.target, {
+        method: 'GET', headers: { 'x-apikey': String(vt.api_key), accept: 'application/json' },
+        timeoutMs: 30000, maxResponseBytes: 1048576,
+      });
+      if (out.status !== 200) throw new ScannerUnavailable('virustotal-pending');
+      const parsed = JSON.parse(out.body.toString('utf8') || '{}') as {
+        data?: { attributes?: { last_analysis_stats?: { malicious?: number; suspicious?: number } } } };
+      const stats = parsed.data?.attributes?.last_analysis_stats ?? {};
+      if ((stats.malicious ?? 0) > 0) return { infected: true, signature: `virustotal:${stats.malicious} engines` };
+      if ((stats.suspicious ?? 0) > 0) throw new ScannerUnavailable('virustotal-pending');
+    }
+    return { infected: false };
+  }
+}
+
 @Injectable()
 export class StorageService {
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
-    const scanner = scannerFor(config.scan);
+    const scanner = scannerFor(config.scan) ?? new SettingsScanner(db);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored unscanned (pending_rescan) and stay in download quarantine until a scanner rescans them');
     this.meta = new DbMetaStore(db);
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {

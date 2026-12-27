@@ -36,6 +36,17 @@ export function icapRequest(serviceUrl: string, fileName: string, sizeBytes: num
   ].join("\r\n");
 }
 
+/** ICAP chunked body framing for the encapsulated file bytes. */
+export function icapChunkedBody(content: Buffer): Buffer {
+  const parts: Buffer[] = [];
+  for (let off = 0; off < content.length; off += 65536) {
+    const chunk = content.subarray(off, off + 65536);
+    parts.push(Buffer.from(`${chunk.length.toString(16)}\r\n`, "ascii"), chunk, Buffer.from("\r\n", "ascii"));
+  }
+  parts.push(Buffer.from("0\r\n\r\n", "ascii"));
+  return Buffer.concat(parts);
+}
+
 export function parseIcapResponse(head: string): { status: ScanStatus; signature: string | null } {
   const statusLine = head.split(/\r?\n/)[0] ?? "";
   const virus = /X-Virus-ID:\s*(.+)/i.exec(head)?.[1]?.trim().slice(0, 200) ?? null;
