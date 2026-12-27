@@ -1090,17 +1090,6 @@ function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
           ))}
         </ul>
       )}
-      {(testSend.isError || saveAdapter.isError || savePolicy.isError) && (
-        <p className="mt-2 text-sm text-danger" role="alert">
-          {errText(testSend.error ?? saveAdapter.error ?? savePolicy.error, t)}
-        </p>
-      )}
-      <FormDialog open={pending !== null} onClose={() => setPending(null)}
-        title={pending?.title ?? ''} testid="extint-esign-action" onSubmit={async (reason) => {
-          await pending?.run(reason);
-          toast(t('settings.audited'));
-          setPending(null);
-        }} />
       <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); ask(async (reason) => { const r = await defaultFolders.mutateAsync({ entity_type: folderEntity, local_id: folderLocalId, name: folderName2 || undefined, register: folderRegister || undefined, reason }); setSyncResult(`${t('extint.default_folder_ready')}: ${r.path}`); toast(t('settings.audited')); }); }}>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.entity')}</span>
