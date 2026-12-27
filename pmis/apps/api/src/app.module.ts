@@ -208,7 +208,7 @@ import { IntegrationFrameworkService } from './integrations/framework/integratio
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
 import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
-import { CalendarSyncAdminController, CalendarSyncController } from './calendar/calendar-sync.controller';
+import { CalendarSyncController } from './calendar/calendar-sync.controller';
 import { CalendarSyncService } from './calendar/calendar-sync.service';
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
@@ -594,7 +594,6 @@ GuestAccessController,
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
-      CalendarSyncAdminController, // 0.15.9993 (own line: FT-17 admin settings and events)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       SlackSettingsController, SlackEventsController, // slack (own line)

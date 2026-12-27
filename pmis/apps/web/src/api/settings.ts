@@ -1094,10 +1094,18 @@ export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuer
   enabled: timeMin !== '' && timeMax !== '',
 });
 interface CalendarConnectionTest { ok: boolean; enabled: boolean; provider: string; calendar_id: string; summary: string | null; checks: { name: string; ok: boolean; detail: string }[] }
-export const useCalendarTestConnection = () => useMutation<CalendarConnectionTest, ApiError, { reason: string }>({
+export const useCalendarTestConnection = () => useMutation<CalendarConnectionTest, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/calendar/test-connection', { body }),
 });
 
+/** Full delete of the one calendar system (config, secret, links, connections, outbox). */
+export const useDeleteCalendar = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/settings/integrations/external/calendar', { body }) as Promise<{ deleted: boolean }>,
+    onSettled: () => refresh(qc, 'calendar-links', 'external-integrations'),
+  });
+};
 export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
 interface SlackConnectionTest { ok: boolean; mode: string; message_id: string; team: string | null; checks: { name: string; ok: boolean; detail: string }[] }
 export const useSlackTestConnection = () => {

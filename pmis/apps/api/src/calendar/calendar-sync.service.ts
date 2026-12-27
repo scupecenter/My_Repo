@@ -2,14 +2,15 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '../generated/prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
-import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { parseCookie } from '../auth/session.service';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, type CalendarOAuthClient } from '../config/config';
+import { makeVault } from '../integrations/framework/secret-vault';
+import { integrationEncKeys } from '../integrations/external-integrations.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -27,30 +28,7 @@ const CAL_STATE_COOKIE_PATH = '/api/v1/me/calendar-sync';
 const PROVIDERS = ['google', 'outlook'] as const;
 type Provider = (typeof PROVIDERS)[number];
 
-const providerSchema = z.enum(PROVIDERS);
-const putSchema = z.object({
-  enabled: z.boolean(),
-  poll_minutes: z.number().int().min(5).max(1440),
-  push: z.boolean(),
-  pull: z.boolean(),
-  pull_days: z.number().int().min(1).max(365),
-  reason: z.string().trim().min(3).max(500),
-}).strict();
-const appSchema = z.object({
-  client_id: z.string().trim().min(3).max(300),
-  client_secret: z.string().min(3).max(500),
-  reason: z.string().trim().min(3).max(500),
-}).strict();
-
 interface PublicState { enabled: boolean; push: boolean; pull: boolean; pull_days: number; google: boolean; outlook: boolean }
-interface AdminState { version: number; [k: string]: unknown }
-
-const saveSchema = z.object({
-  provider: z.enum(PROVIDERS),
-  calendar_id: z.string().trim().min(1).max(200),
-  display_name: z.string().trim().max(200).optional(),
-  enabled: z.boolean().optional(),
-}).strict();
 
 interface ConnectionTokens {
   id: string; user_id: string; provider: Provider; calendar_id: string;
@@ -94,9 +72,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   }
 
   private redirectUri(): string | null {
-    const env = this.config.calendar?.google?.redirectUri ?? this.config.calendar?.outlook?.redirectUri;
-    if (env) return env;
-    return this.config.appBaseUrl ? `${this.config.appBaseUrl}${CALLBACK_PATH}` : null;
+    return this.config.appBaseUrl ? `${this.config.appBaseUrl.replace(/\/$/, '')}${CALLBACK_PATH}` : null;
   }
 
   private notConfigured(provider: Provider, why: string): ProblemException {
@@ -105,7 +81,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   /** Whether the sync is on (an administrator's switch, off by default and off under the export lock) and its push and pull switches. Needs a signed-in actor or a worker user context. */
   private async publicState(): Promise<PublicState> {
-    const r = await this.door.queryRows<{ j: PublicState }[]>(Prisma.sql`SELECT calendar_sync_public_state() AS j`);
+    const r = await this.door.queryRows<{ j: PublicState }[]>(Prisma.sql`SELECT calendar_unified_public_state() AS j`);
     return r[0]!.j;
   }
 
@@ -115,56 +91,56 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
    */
   private async appCfg(provider: Provider): Promise<CalendarOAuthClient> {
     if (!(await this.publicState()).enabled) throw this.notConfigured(provider, 'it is turned off');
-    // the encrypted secret is released to the internal (job) context only, never to a user session: read it in its own transaction without an actor
+    // One sealed envelope in the catalog kind 'calendar': the encrypted secret is
+    // released to the internal (job) context only, never to a user session.
     const stored = await this.door.ownTransaction((tx) => applyContext(tx, jobContext('calendar_sync')), async () => {
-      const r = await this.door.queryRows<{ j: { client_id: string; client_secret_enc: string } | null }[]>(Prisma.sql`SELECT calendar_sync_app_get(${provider}::text) AS j`);
+      const r = await this.door.queryRows<{ j: { enabled: boolean; config: Record<string, unknown>; secret_enc: string | null } | null }[]>(
+        Prisma.sql`SELECT calendar_unified_setting() AS j`);
       return r[0]?.j ?? null;
     }, { maxWait: 10_000, timeout: 30_000 });
-    if (stored) {
-      const redirectUri = this.redirectUri();
-      if (!redirectUri) throw this.notConfigured(provider, 'the public address of the workspace is not set');
-      return { clientId: stored.client_id, clientSecret: decryptSecret(this.key(), `app:${provider}`, stored.client_secret_enc).toString('utf8'), redirectUri };
+    const clientId = stored?.config[`${provider}_client_id`];
+    if (!stored?.enabled || typeof clientId !== 'string' || !clientId || !stored.secret_enc) {
+      throw this.notConfigured(provider, 'no client is set up in Settings');
     }
-    const env = this.config.calendar?.[provider];
-    if (!env) throw this.notConfigured(provider, 'no client is set up');
-    return env;
+    const keys = integrationEncKeys(this.config.totpEncKey, this.config.integrationEncKey);
+    if (!keys) throw this.notConfigured(provider, 'the integration secret key is not configured');
+    let envelope: Record<string, unknown>;
+    try {
+      envelope = JSON.parse(makeVault(this.config.fileEnc, keys[0]!).decrypt('calendar', stored.secret_enc)) as Record<string, unknown>;
+    } catch {
+      throw this.notConfigured(provider, 'the stored client secret cannot be read');
+    }
+    const secret = envelope[`${provider}_oauth_client_secret`];
+    if (typeof secret !== 'string' || !secret) throw this.notConfigured(provider, 'no client secret is set up in Settings');
+    const redirectUri = this.redirectUri();
+    if (!redirectUri) throw this.notConfigured(provider, 'the public address of the workspace is not set');
+    return { clientId, clientSecret: secret, redirectUri };
   }
 
   private clientFrom(provider: Provider, calendarId: string, cfg: CalendarOAuthClient): ProviderClient {
-    return provider === 'google' ? new GoogleCalendarClient(cfg, calendarId) : new OutlookCalendarClient(cfg, calendarId);
+    // Pinned HTTPS only (SSRF/DNS-rebinding): resolve once, public addresses only,
+    // redirects never followed — the same transport the shared calendar uses.
+    const pinned = (async (url: string, init: RequestInit = {}) => {
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+      const headers: Record<string, string> = {};
+      new Headers(init.headers).forEach((v, k) => { headers[k] = v; });
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: init.method ?? 'GET', headers,
+        body: typeof init.body === 'string' ? init.body : undefined,
+        timeoutMs: 15_000, maxResponseBytes: 25 * 1024 * 1024,
+      });
+      const text = res.body.toString('utf8');
+      return { status: res.status, ok: res.status >= 200 && res.status < 300,
+        json: async () => JSON.parse(text) as Record<string, unknown>, text: async () => text };
+    }) as unknown as typeof fetch;
+    return provider === 'google'
+      ? new GoogleCalendarClient(cfg, calendarId, pinned)
+      : new OutlookCalendarClient(cfg, calendarId, pinned);
   }
 
   private async client(provider: Provider, calendarId: string): Promise<ProviderClient> {
     return this.clientFrom(provider, calendarId, await this.appCfg(provider));
-  }
-
-  // ------------------------------------------------------------------ admin (Settings, SLA and time, Calendar)
-  private adminView(j: AdminState) {
-    return { ...j, redirect_uri: this.redirectUri() };
-  }
-
-  /** GET /settings/calendar-sync (the database door checks admin.settings). */
-  async adminState() {
-    const r = await this.door.queryRows<{ j: AdminState }[]>(Prisma.sql`SELECT admin_calendar_sync_state() AS j`);
-    return this.adminView(r[0]!.j);
-  }
-
-  /** PUT /settings/calendar-sync (If-Match, a reason, audited by the door). */
-  async adminSet(ifMatch: string | undefined, raw: unknown) {
-    const version = parseIfMatch(ifMatch);
-    const b = parse(putSchema, raw);
-    const r = await this.door.queryRows<{ j: AdminState }[]>(Prisma.sql`
-      SELECT admin_set_calendar_sync(${b.enabled}::boolean, ${b.poll_minutes}::int, ${b.push}::boolean, ${b.pull}::boolean, ${b.pull_days}::int, ${b.reason}::text, ${version}::int) AS j`);
-    return this.adminView(r[0]!.j);
-  }
-
-  /** PUT /settings/calendar-sync/apps/:provider: the client secret is encrypted here, never returned, never audited. */
-  async adminSetApp(providerRaw: string, raw: unknown) {
-    const provider = parse(providerSchema, providerRaw);
-    const b = parse(appSchema, raw);
-    const enc = encryptSecret(this.key(), `app:${provider}`, Buffer.from(b.client_secret, 'utf8'));
-    const r = await this.door.queryRows<{ j: AdminState }[]>(Prisma.sql`SELECT admin_set_calendar_sync_app(${provider}::text, ${b.client_id}::text, ${enc}::text, ${b.reason}::text) AS j`);
-    return this.adminView(r[0]!.j);
   }
 
   /** GET /me/calendar-sync: the caller's connections (tokens never returned). */
@@ -176,8 +152,8 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       ...r[0]!.j,
       enabled: st.enabled,
       providers: [
-        { provider: 'google', configured: st.google || !!this.config.calendar?.google },
-        { provider: 'outlook', configured: st.outlook || !!this.config.calendar?.outlook },
+        { provider: 'google', configured: st.google },
+        { provider: 'outlook', configured: st.outlook },
       ],
     };
   }
@@ -349,6 +325,18 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     })}::jsonb)`);
   }
 
+  private async outbox(key: string, event: string, subject: Record<string, unknown>, ok: boolean | null, error?: string): Promise<void> {
+    try {
+      if (ok === null) {
+        await this.door.queryRows(Prisma.sql`SELECT calendar_outbox_enqueue(${key}::text, ${event}::text, ${JSON.stringify(subject)}::jsonb) AS j`);
+      } else {
+        await this.door.queryRows(Prisma.sql`SELECT calendar_outbox_mark(${key}::text, ${ok}::boolean, ${error ?? null}::text) AS j`);
+      }
+    } catch (e) {
+      this.log.warn(`calendar outbox ${key}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
+    }
+  }
+
   private async mark(id: string, syncToken: string | null, error: string | null): Promise<void> {
     await this.door.execute(Prisma.sql`SELECT calendar_connection_mark(${id}::uuid, ${syncToken}::text, ${error}::text)`).catch(() => undefined);
   }
@@ -437,29 +425,41 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
       const freshLinks = await this.loadLinks(conn.id);
       const push = flags.push ? planPush(freshTasks, freshLinks) : { create: [], update: [], delete: [] };
       for (const t of push.create) {
+        const boxKey = `user:${conn.id}:${t.id}:create:${t.updated_at}`;
+        await this.outbox(boxKey, 'calendar_user_push', { connection_id: conn.id, task_id: t.id }, null);
         try {
           const created = await client.createEvent(access, t);
+          await this.outbox(boxKey, 'calendar_user_push', {}, true);
           await this.upsertLink(conn, t, created.id, created.updatedAt);
           out.pushed++;
         } catch (e) {
+          await this.outbox(boxKey, 'calendar_user_push', {}, false, e instanceof Error ? e.message : 'failed');
           errors.push(`push create ${t.id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
         }
       }
       for (const u of push.update) {
+        const boxKey = `user:${conn.id}:${u.task.id}:update:${u.task.updated_at}`;
+        await this.outbox(boxKey, 'calendar_user_push', { connection_id: conn.id, task_id: u.task.id }, null);
         try {
           const updated = await client.updateEvent(access, u.link.external_event_id, u.task);
+          await this.outbox(boxKey, 'calendar_user_push', {}, true);
           await this.upsertLink(conn, u.task, u.link.external_event_id, updated.updatedAt);
           out.pushed++;
         } catch (e) {
+          await this.outbox(boxKey, 'calendar_user_push', {}, false, e instanceof Error ? e.message : 'failed');
           errors.push(`push update ${u.task.id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
         }
       }
       for (const l of push.delete) {
+        const boxKey = `user:${conn.id}:${l.task_id}:delete:${l.external_event_id}`;
+        await this.outbox(boxKey, 'calendar_user_push', { connection_id: conn.id, task_id: l.task_id }, null);
         try {
           await client.deleteEvent(access, l.external_event_id);
+          await this.outbox(boxKey, 'calendar_user_push', {}, true);
           await this.door.execute(Prisma.sql`SELECT calendar_link_delete(${conn.id}::uuid, ${l.task_id}::uuid)`);
           out.pushed++;
         } catch (e) {
+          await this.outbox(boxKey, 'calendar_user_push', {}, false, e instanceof Error ? e.message : 'failed');
           errors.push(`push delete ${l.task_id}: ${e instanceof Error ? e.message.split('\n')[0] : 'failed'}`);
         }
       }

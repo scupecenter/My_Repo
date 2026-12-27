@@ -124,50 +124,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/calendar-sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Calendar sync with Google and Outlook, the switch and the settings (0.15.9993)
-         * @description 0.15.9993 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
-         */
-        get: operations["getCalendarSync"];
-        /**
-         * Change the calendar sync settings (reason, If-Match, audited)
-         * @description 0.15.9993 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
-         */
-        put: operations["setCalendarSync"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/calendar-sync/apps/{provider}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Save the OAuth client of a provider (reason, audited)
-         * @description 0.15.9993 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
-         */
-        put: operations["setCalendarSyncApp"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/pmo-integration/connectors": {
         parameters: {
             query?: never;
@@ -3191,6 +3147,26 @@ export interface paths {
          */
         post: operations["calendarTestConnection"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the whole calendar system (reason, audited)
+         * @description System Admin. Full delete in one audited transaction: config, sealed secret, shared links and sync log, per-person connections and tokens, OAuth states and pending outbox rows. Nothing revives; the kind returns unconfigured and off.
+         */
+        delete: operations["calendarDeleteAll"];
         options?: never;
         head?: never;
         patch?: never;
@@ -78941,100 +78917,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    getCalendarSync: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSyncState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setCalendarSync: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    enabled: boolean;
-                    poll_minutes: number;
-                    push: boolean;
-                    pull: boolean;
-                    pull_days: number;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSyncState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    setCalendarSyncApp: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                provider: "google" | "outlook";
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    client_id: string;
-                    client_secret: string;
-                };
-            };
-        };
-        responses: {
-            /** @description OK. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CalendarSyncState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listPmoConnectors: {
         parameters: {
             query?: never;
@@ -84178,6 +84060,12 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Draft (unsaved) config merged over the stored config; tested, never persisted. */
+                    config?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description Draft sealed-envelope parts as JSON, merged over the stored envelope; never returned. */
+                    secret?: string;
                     reason: string;
                 };
             };
@@ -84198,6 +84086,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    calendarDeleteAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Deleted counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     slackNotify: {

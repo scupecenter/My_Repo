@@ -2,7 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client, type Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { beginAs, API, Api, makeUser, setCookies, startApp, superDb } from './helpers';
+import { beginAs, API, Api, makeUser, setCookies, startApp, superDb, TEST_TOTP_ENC_KEY } from './helpers';
+import { integrationEncKeys } from '../src/integrations/external-integrations.service';
+import { encryptSecret } from '../src/common/totp';
 import { actor, plainAdmin } from './wf-helpers';
 import {
   GRAPH_HOSTS, OAUTH_SECRET_RE, OutlookCalendarClient, assertProviderUrl, fromGoogleEvent, fromOutlookEvent, newOAuthSecrets, planPull, planPush, sha256Hex, toGoogleEvent, toOutlookEvent, upcomingFromGoogle, upcomingFromOutlook,
@@ -317,53 +319,29 @@ describe('own events for the My Work overlay (0.15.9993)', () => {
   });
 });
 
-describe('calendar sync admin settings (0.15.9993)', () => {
-  it('is off by default, refuses a person without admin rights, and needs If-Match and a reason', async () => {
+describe('one calendar system: the catalog kind governs per-person connections', () => {
+  it('is off by default and the former separate admin doors are gone', async () => {
     const a = await actor(app, db, { level: 'entry', regions: [5] });
-    expect((await a.api.call('get', '/settings/calendar-sync')).status).toBe(403);
+    expect((await a.api.call('get', '/settings/calendar-sync')).status).toBe(404);
     const list = await a.api.call('get', '/me/calendar-sync');
     expect(list.body.enabled).toBe(false);
+    expect(list.body.providers).toEqual([
+      { provider: 'google', configured: false }, { provider: 'outlook', configured: false }]);
     expect((await a.api.call('get', '/me/calendar-sync/events')).body.items).toEqual([]);
-
-    const admin = await plainAdmin(app, db, true);
-    const got = await admin.api.call('get', '/settings/calendar-sync');
-    expect(got.status).toBe(200);
-    expect(got.body.enabled).toBe(false);
-    const body = { enabled: true, poll_minutes: 30, push: true, pull: true, pull_days: 30, reason: 'turn it on' };
-    expect((await admin.api.call('put', '/settings/calendar-sync', body)).status).toBe(428);
-    expect((await admin.api.call('put', '/settings/calendar-sync', { ...body, reason: 'x' }, { 'If-Match': String(got.headers.etag) })).status).toBe(422);
-    const ok = await admin.api.call('put', '/settings/calendar-sync', body, { 'If-Match': String(got.headers.etag) });
-    expect(ok.status).toBe(200);
-    expect(ok.body.enabled).toBe(true);
-    expect((await admin.api.call('put', '/settings/calendar-sync', body, { 'If-Match': String(got.headers.etag) })).status).toBe(412);
   });
 
-  it('stores a client secret encrypted and never returns it', async () => {
+  it('the sealed unified setting is released to the signed job context only', async () => {
     const admin = await plainAdmin(app, db, true);
-    const r = await admin.api.call('put', '/settings/calendar-sync/apps/google', { client_id: 'client-1', client_secret: 'secret-value-1', reason: 'set the client' });
-    expect(r.status).toBe(200);
-    expect(JSON.stringify(r.body)).not.toContain('secret-value-1');
-    const rows = await db.query('SELECT client_id, client_secret_enc FROM calendar_sync_apps WHERE provider = $1', ['google']);
-    expect(rows.rows[0].client_id).toBe('client-1');
-    expect(rows.rows[0].client_secret_enc).not.toContain('secret-value-1');
-    // the encrypted secret is released to the internal context only: a signed-in session (a non-admin and an admin alike) is refused
-    const person = await actor(app, db, { level: 'entry', regions: [5] });
-    for (const uid of [person.user.id, admin.user.id]) {
+    for (const uid of [admin.user.id]) {
       await db.query('BEGIN');
       await db.query("SELECT set_config('app.user_id', $1, true)", [uid]);
-      await expect(db.query("SELECT calendar_sync_app_get('google')")).rejects.toThrow(/job only/);
+      await expect(db.query('SELECT calendar_unified_setting()')).rejects.toThrow(/job only/);
       await db.query('ROLLBACK');
     }
-    await db.query('BEGIN');
-    await db.query("SELECT set_config('app.job_name', 'calendar_sync', true)");
-    const internal = await db.query("SELECT calendar_sync_app_get('google') AS j");
-    await db.query('ROLLBACK');
-    expect(internal.rows[0].j.client_id).toBe('client-1');
-    // a user-less session without the signed calendar_sync job context is refused, also for the application role with a plain setting
     const appRole = new Client({ connectionString: process.env.DATABASE_URL });
     await appRole.connect();
     try {
-      for (const sql of ["SELECT calendar_sync_app_get('google')", 'SELECT calendar_due_connections()']) {
+      for (const sql of ['SELECT calendar_unified_setting()', 'SELECT calendar_due_connections()']) {
         await expect(appRole.query(sql)).rejects.toMatchObject({ code: '42501' });
         await appRole.query("SELECT set_config('app.job_name', 'calendar_sync', false)");
         await expect(appRole.query(sql)).rejects.toMatchObject({ code: '42501' });
@@ -372,17 +350,22 @@ describe('calendar sync admin settings (0.15.9993)', () => {
     } finally {
       await appRole.end();
     }
-    expect((await admin.api.call('put', '/settings/calendar-sync/apps/other', { client_id: 'c1', client_secret: 'secret-2', reason: 'bad provider' })).status).toBe(422);
   });
 });
 
 describe('calendar sync callback: the state travels with its browser', () => {
   let app2: NestExpressApplication;
   beforeAll(async () => {
-    const c = { clientId: 'cid', clientSecret: 'csecret', redirectUri: 'https://app.example/api/v1/me/calendar-sync/callback' };
-    app2 = await startApp({ calendar: { google: c, outlook: c } });
-    // the administrator's switch is on (an environment client is used when none is stored in Settings)
-    await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb) WHERE key = 'calendar.sync'`);
+    app2 = await startApp({ appBaseUrl: 'https://app.example' });
+    // The one catalog kind is on with per-person clients in its sealed envelope (no env).
+    const key = integrationEncKeys(TEST_TOTP_ENC_KEY)![0]!;
+    const enc = encryptSecret(key, 'ext:calendar', Buffer.from(JSON.stringify({
+      google_oauth_client_secret: 'csecret', outlook_oauth_client_secret: 'csecret' })));
+    await db.query(`INSERT INTO ext_integration_settings (kind, enabled, config, secret_enc)
+      VALUES ('calendar', true, $1::jsonb, $2)
+      ON CONFLICT (kind) DO UPDATE SET enabled = true, config = EXCLUDED.config, secret_enc = EXCLUDED.secret_enc`,
+      [JSON.stringify({ calendar_provider: 'google', calendar_id: 'primary', per_user_enabled: true,
+        google_client_id: 'cid', outlook_client_id: 'cid' }), enc]);
   });
   afterAll(async () => {
     await app2.close();

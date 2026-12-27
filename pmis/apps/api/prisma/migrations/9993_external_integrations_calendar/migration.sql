@@ -320,11 +320,19 @@ BEGIN
   IF v_start IS NULL AND v_end IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'This link has no dates to sync.'));
   END IF;
+  -- Deterministic dedupe (link + content): a repeated push of the same content is one
+  -- outbox occurrence; the caller-supplied key is only a fallback salt for a first push.
   INSERT INTO public.calendar_events (provider, calendar_id, direction, event_type, external_event_id,
     link_id, dedup_key, status, payload)
   VALUES (link.provider, link.calendar_id, 'outbound', 'push', link.external_event_id, link.id,
-          p_dedup, 'queued', jsonb_build_object('title', v_title, 'start', v_start, 'end', v_end))
+          'push:' || link.id::text || ':' || md5(COALESCE(v_title,'') || '|' || COALESCE(v_start::text,'')
+            || '|' || COALESCE(v_end::text,'') || '|' || COALESCE(link.external_event_id,'')),
+          'queued', jsonb_build_object('title', v_title, 'start', v_start, 'end', v_end,
+            'outbox_key', 'push:' || link.id::text))
+  ON CONFLICT (dedup_key) DO UPDATE SET status = 'queued', processed_at = NULL
   RETURNING * INTO ev;
+  PERFORM public.calendar_outbox_enqueue('push:' || link.id::text, 'calendar_push',
+    jsonb_build_object('link_id', link.id, 'event_id', ev.id, 'provider', link.provider));
   PERFORM public.ext_audit('calendar_event_outbound', 'calendar_event', ev.id::text, NULL,
     jsonb_build_object('provider', link.provider, 'external_event_id', link.external_event_id),
     btrim(p_reason));
@@ -349,6 +357,9 @@ BEGIN
       last_error = CASE WHEN p_status = 'sent' THEN NULL ELSE p_note END,
       last_synced_at = CASE WHEN p_status = 'sent' THEN now() ELSE last_synced_at END,
       updated_at = now() WHERE id = ev.link_id;
+  END IF;
+  IF ev.link_id IS NOT NULL THEN
+    PERFORM public.calendar_outbox_mark('push:' || ev.link_id::text, p_status = 'sent', p_note);
   END IF;
   PERFORM public.ext_audit('calendar_event_mark', 'calendar_event', ev.id::text, NULL,
     jsonb_build_object('status', ev.status, 'note', p_note), 'Calendar push result.');
@@ -377,7 +388,10 @@ BEGIN
   INSERT INTO public.calendar_events (provider, calendar_id, direction, event_type, external_event_id,
     dedup_key, payload)
   VALUES (v_provider, v_cal, 'inbound', COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'update'),
-          v_ext, v_provider || ':' || v_cal || ':' || v_ext, COALESCE(p_json->'payload', '{}'::jsonb))
+          v_ext, v_provider || ':' || v_cal || ':' || v_ext || ':' ||
+            md5(COALESCE(p_json->>'external_version','') || '|' || COALESCE(p_json->>'start','')
+              || '|' || COALESCE(p_json->>'end','') || '|' || COALESCE(p_json->>'title','')),
+          COALESCE(p_json->'payload', '{}'::jsonb))
   ON CONFLICT (dedup_key) DO NOTHING RETURNING * INTO ev;
   IF ev.id IS NULL THEN RETURN jsonb_build_object('duplicate', true); END IF;
   SELECT * INTO link FROM public.calendar_links
@@ -398,11 +412,18 @@ BEGIN
     v_status := 'conflict';
     v_note := 'link is outbound only; the provider change needs a manual decision';
     UPDATE public.calendar_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
-  ELSIF (link.start_date IS NOT NULL AND v_start IS NOT NULL AND link.start_date <> v_start)
-     OR (link.end_date IS NOT NULL AND v_end IS NOT NULL AND link.end_date <> v_end) THEN
-    v_status := 'conflict';
-    v_note := 'dates differ from the linked task; the link needs a manual decision';
-    UPDATE public.calendar_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
+  ELSIF ((link.start_date IS NOT NULL AND v_start IS NOT NULL AND link.start_date <> v_start)
+     OR (link.end_date IS NOT NULL AND v_end IS NOT NULL AND link.end_date <> v_end))
+     AND COALESCE((SELECT config->>'conflict_policy' FROM public.ext_integration_settings
+                    WHERE kind = 'calendar'), 'manual') <> 'external_wins' THEN
+    IF COALESCE((SELECT config->>'conflict_policy' FROM public.ext_integration_settings
+                  WHERE kind = 'calendar'), 'manual') = 'local_wins' THEN
+      v_note := 'dates differ; the local date wins by the configured conflict policy';
+    ELSE
+      v_status := 'conflict';
+      v_note := 'dates differ from the linked task; the link needs a manual decision';
+      UPDATE public.calendar_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
+    END IF;
   ELSE
     UPDATE public.calendar_links SET status = 'synced', last_error = NULL, last_synced_at = now(),
       title = COALESCE(NULLIF(btrim(COALESCE(p_json->>'title', '')), ''), title),
@@ -410,6 +431,12 @@ BEGIN
       external_version = COALESCE(NULLIF(p_json->>'external_version', ''), external_version),
       payload = payload || COALESCE(p_json->'payload', '{}'::jsonb), updated_at = now()
       WHERE id = link.id RETURNING * INTO link;
+    -- Incoming is applied locally, not only recorded: a linked task takes the provider
+    -- start date as its planned_date (the SLA due_date is never written).
+    IF link.entity_type = 'task' AND v_start IS NOT NULL THEN
+      UPDATE public.task_instances SET planned_date = v_start::date, updated_at = now()
+       WHERE id::text = link.local_id;
+    END IF;
     v_note := 'applied to link ' || link.id::text;
   END IF;
   UPDATE public.calendar_events SET status = v_status, note = v_note, link_id = link.id,
@@ -987,3 +1014,183 @@ BEGIN
 END $$;
 
 GRANT SELECT, UPDATE ON public.calendar_sync_apps TO pmis_reset_owner;
+
+-- ===== union repair: ONE calendar system (catalog kind 'calendar' governs the shared
+-- calendar AND the per-person Google/Outlook connections; no calendar.sync setting, no
+-- calendar_sync_apps secret store and no environment client is read any more), draft
+-- connection test, full delete, and the sole automation_event_outbox for outbound work.
+-- calendar_events stays the audited sync log/dedupe record, never a second queue. =====
+
+CREATE OR REPLACE FUNCTION public.calendar_unified_public_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r record; cfg jsonb;
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'sign in or run as the calendar sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT enabled, config, secret_enc INTO r FROM public.ext_integration_settings WHERE kind = 'calendar';
+  cfg := COALESCE(r.config, '{}'::jsonb);
+  RETURN jsonb_build_object(
+    'enabled', COALESCE(r.enabled, false) AND COALESCE((cfg->>'per_user_enabled')::boolean, false)
+      AND NOT public.security_lock_active('disable_export'),
+    'shared_enabled', COALESCE(r.enabled, false),
+    'push', COALESCE(cfg->>'direction', 'two_way') <> 'inbound',
+    'pull', COALESCE(cfg->>'direction', 'two_way') <> 'outbound',
+    'pull_days', LEAST(GREATEST(COALESCE((cfg->>'pull_days')::int, 60), 1), 365),
+    'poll_minutes', LEAST(GREATEST(COALESCE((cfg->>'sync_interval_minutes')::int, 60), 5), 1440),
+    'google', COALESCE(cfg->>'google_client_id', '') <> '' AND COALESCE(r.secret_enc, '') <> '',
+    'outlook', COALESCE(cfg->>'outlook_client_id', '') <> '' AND COALESCE(r.secret_enc, '') <> '');
+END $$;
+
+-- The sealed unified setting for the API only: signed calendar_sync job context with no
+-- person, exactly like the former app getter; the secret leaves encrypted, never plain.
+CREATE OR REPLACE FUNCTION public.calendar_unified_setting() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r record;
+BEGIN
+  IF public.app_actor() IS NOT NULL THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'calendar sync job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT enabled, config, secret_enc INTO r FROM public.ext_integration_settings WHERE kind = 'calendar';
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN jsonb_build_object('enabled', r.enabled, 'config', COALESCE(r.config, '{}'::jsonb),
+    'secret_enc', r.secret_enc);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.calendar_sync_public_state() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT public.calendar_unified_public_state()
+$$;
+
+CREATE OR REPLACE FUNCTION public.calendar_due_connections() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.calendar_unified_public_state();
+BEGIN
+  IF public.app_actor() IS NOT NULL THEN RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'calendar sync job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF (st->>'enabled') <> 'true' THEN RETURN '[]'::jsonb; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id', k.id, 'user_id', k.user_id) ORDER BY k.created_at)
+                   FROM public.calendar_connections k
+                   WHERE k.enabled AND (k.last_sync_at IS NULL
+                     OR k.last_sync_at <= clock_timestamp() - make_interval(mins => (st->>'poll_minutes')::int))), '[]'::jsonb);
+END $$;
+
+-- Sole Outbox: every outbound calendar delivery (shared link push and per-person task
+-- push/update/delete) is enqueued once in automation_event_outbox under a canonical
+-- dedupe key; retry/backoff/dead-letter state lives only there.
+CREATE OR REPLACE FUNCTION public.calendar_outbox_enqueue(p_key text, p_event text, p_subject jsonb)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_key text := 'calendar:' || left(btrim(COALESCE(p_key, '')), 220); v_status text;
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'sign in or run as the calendar sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF btrim(COALESCE(p_key, '')) = '' OR COALESCE(p_event, '') !~ '^[a-z][a-z0-9_]{1,60}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A dedupe key and an event code are required.'));
+  END IF;
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject)
+  VALUES (v_key, 'calendar', p_event, COALESCE(p_subject, '{}'::jsonb))
+  ON CONFLICT (dedupe_key) DO UPDATE SET
+    status = CASE WHEN public.automation_event_outbox.status = 'dead' THEN 'pending'
+                  ELSE public.automation_event_outbox.status END,
+    available_at = CASE WHEN public.automation_event_outbox.status = 'dead' THEN now()
+                        ELSE public.automation_event_outbox.available_at END,
+    subject = EXCLUDED.subject, updated_at = now()
+  RETURNING status INTO v_status;
+  RETURN jsonb_build_object('dedupe_key', v_key, 'status', v_status);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.calendar_outbox_mark(p_key text, p_ok boolean, p_error text)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_key text := 'calendar:' || left(btrim(COALESCE(p_key, '')), 220); o record;
+BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'sign in or run as the calendar sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE public.automation_event_outbox SET
+    attempts = attempts + 1,
+    status = CASE WHEN p_ok THEN 'done' WHEN attempts + 1 >= 5 THEN 'dead' ELSE 'pending' END,
+    available_at = CASE WHEN p_ok OR attempts + 1 >= 5 THEN available_at
+                        ELSE now() + make_interval(mins => LEAST(5 * (2 ^ attempts), 240)) END,
+    last_error = CASE WHEN p_ok THEN NULL ELSE left(COALESCE(p_error, 'provider request failed'), 500) END,
+    processed_at = CASE WHEN p_ok OR attempts + 1 >= 5 THEN now() ELSE processed_at END,
+    updated_at = now()
+  WHERE dedupe_key = v_key RETURNING status, attempts INTO o;
+  RETURN jsonb_build_object('dedupe_key', v_key, 'status', o.status, 'attempts', o.attempts);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.calendar_outbox_due(p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'calendar sync job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('dedupe_key', dedupe_key, 'event', event, 'subject', subject)
+                     ORDER BY available_at)
+    FROM (SELECT * FROM public.automation_event_outbox
+           WHERE source = 'calendar' AND status = 'pending' AND available_at <= now()
+           ORDER BY available_at LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200)) due),
+    '[]'::jsonb));
+END $$;
+
+-- Full delete: config, sealed secret, shared links/log, per-person connections and
+-- tokens, OAuth states, the former app store/setting and pending outbox rows all go in
+-- one audited transaction; nothing is left to revive.
+CREATE OR REPLACE FUNCTION public.calendar_delete_all(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n_links int; n_events int; n_conns int; n_outbox int;
+BEGIN
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  DELETE FROM public.automation_event_outbox WHERE source = 'calendar';
+  GET DIAGNOSTICS n_outbox = ROW_COUNT;
+  DELETE FROM public.calendar_events; GET DIAGNOSTICS n_events = ROW_COUNT;
+  DELETE FROM public.calendar_links; GET DIAGNOSTICS n_links = ROW_COUNT;
+  DELETE FROM public.calendar_task_links;
+  DELETE FROM public.calendar_connections; GET DIAGNOSTICS n_conns = ROW_COUNT;
+  DELETE FROM public.calendar_oauth_states;
+  DELETE FROM public.calendar_sync_apps;
+  DELETE FROM public.settings WHERE key = 'calendar.sync';
+  DELETE FROM public.ext_integration_settings WHERE kind = 'calendar';
+  PERFORM public.ext_audit('calendar_delete_all', 'ext_integration', 'calendar', NULL,
+    jsonb_build_object('links', n_links, 'events', n_events, 'connections', n_conns, 'outbox', n_outbox),
+    btrim(p_reason));
+  RETURN jsonb_build_object('deleted', true, 'kind', 'calendar', 'enabled', false,
+    'has_secret', false, 'config', '{}'::jsonb, 'links', n_links, 'events', n_events,
+    'connections', n_conns, 'outbox', n_outbox);
+END $$;
+
+-- A link can never name a local row that does not exist, whichever door writes it.
+CREATE OR REPLACE FUNCTION public.calendar_link_local_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT public.calendar_local_exists(NEW.entity_type, NEW.local_id) THEN
+    RAISE EXCEPTION 'calendar link names a local record that does not exist' USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS b_calendar_links_local_guard ON public.calendar_links;
+CREATE TRIGGER b_calendar_links_local_guard BEFORE INSERT OR UPDATE OF entity_type, local_id
+  ON public.calendar_links FOR EACH ROW EXECUTE FUNCTION public.calendar_link_local_guard();
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['calendar_unified_public_state()', 'calendar_unified_setting()',
+      'calendar_outbox_enqueue(text,text,jsonb)', 'calendar_outbox_mark(text,boolean,text)',
+      'calendar_outbox_due(integer)', 'calendar_delete_all(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION calendar_unified_public_state(), calendar_unified_setting(),
+      calendar_outbox_enqueue(text, text, jsonb), calendar_outbox_mark(text, boolean, text),
+      calendar_outbox_due(integer), calendar_delete_all(text) TO pmis_app;
+  END IF;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.automation_event_outbox TO pmis_definer;
+END $$;

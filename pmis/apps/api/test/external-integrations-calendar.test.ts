@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { calendarGoogleEventId, calendarOutlookNextLink } from '../src/integrations/external-integrations.service';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
-import { calendarFingerprint, extActivationProof, integrationEncKeys, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { calendarFingerprint, calendarMappedField, calendarOauthParts, extActivationProof, integrationEncKeys, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 // The provider is unreachable in tests (bad key, 502), so a successful test
 // cannot be produced through the door here: seed the exact proof a successful
@@ -11,7 +11,7 @@ import { calendarFingerprint, extActivationProof, integrationEncKeys, EXT_ACTIVA
 // is covered by the schedule/Jira pattern and the failed-test revocation below.
 async function seedProof(config: Record<string, unknown>, secretPart: string): Promise<void> {
   const key = integrationEncKeys(TEST_TOTP_ENC_KEY)![0]!;
-  const proof = extActivationProof(key, 'calendar', calendarFingerprint(config, secretPart), Date.now() + EXT_ACTIVATION_PROOF_TTL_MS);
+  const proof = extActivationProof(key, 'calendar', calendarFingerprint(config, secretPart, calendarOauthParts({})), Date.now() + EXT_ACTIVATION_PROOF_TTL_MS);
   await db.query(
     `UPDATE ext_integration_settings SET config = config || jsonb_build_object($1::text, $2::jsonb) WHERE kind = 'calendar'`,
     [EXT_ACTIVATION_PROOF_KEY, JSON.stringify(proof)]);
@@ -182,14 +182,33 @@ describe('calendar sync integration (9993)', () => {
     expect(ok.body.config.sync_interval_minutes).toBe(30);
   });
 
-  it('delete wipes config and secret in one save and nothing revives', async () => {
+  it('draft test tests unsaved values, names missing draft fields and persists no draft config', async () => {
     const { api } = await adminApi(app, db);
-    const deleted = await api.call('put', '/settings/integrations/external/calendar',
-      { enabled: false, config: {}, clear_secret: true, reason });
+    const missing = await api.call('post', '/settings/integrations/external/calendar/test-connection',
+      { config: { calendar_provider: 'outlook', calendar_id: 'draft-cal' }, reason });
+    expect(missing.status).toBe(422);
+    expect(JSON.stringify(missing.body)).toContain('outlook_user_id');
+    const draft = await api.call('post', '/settings/integrations/external/calendar/test-connection',
+      { config: { calendar_provider: 'google', calendar_id: 'draft-only-calendar' }, secret: SECRET, reason });
+    expect(draft.status).toBe(502); // bad key reaches the provider; the draft was tested
+    const settings = await api.call('get', '/settings/integrations/external');
+    const cal = settings.body.items.find((i: { kind: string }) => i.kind === 'calendar');
+    expect(cal.config.calendar_id).not.toBe('draft-only-calendar'); // draft never persisted
+  });
+
+  it('delete wipes config, secret, links, connections and outbox and nothing revives', async () => {
+    const { api } = await adminApi(app, db);
+    await db.query(`INSERT INTO automation_event_outbox (dedupe_key, source, event, subject)
+      VALUES ('calendar:push:delete-me', 'calendar', 'calendar_push', '{}'::jsonb)
+      ON CONFLICT (dedupe_key) DO NOTHING`);
+    const deleted = await api.call('delete', '/settings/integrations/external/calendar', { reason });
     expect(deleted.status).toBe(200);
     expect(deleted.body.enabled).toBe(false);
     expect(deleted.body.has_secret).toBe(false);
     expect(deleted.body.config).toEqual({});
+    expect((await db.query(`SELECT count(*)::int AS n FROM automation_event_outbox WHERE source = 'calendar'`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM calendar_events`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM calendar_connections`)).rows[0].n).toBe(0);
     expect((await api.call('post', '/settings/integrations/external/calendar/test-connection', { reason })).status).toBe(422);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',
       { entity_type: 'task', local_id: UNKNOWN_ID, reason })).status).toBe(403);
@@ -207,5 +226,12 @@ describe('calendar pagination/idempotency helpers', () => {
     expect(calendarOutlookNextLink('https://graph.microsoft.com/v1.0/x?$skiptoken=1')).toContain('graph.microsoft.com');
     expect(calendarOutlookNextLink('https://169.254.169.254/latest')).toBeNull();
     expect(calendarOutlookNextLink('http://graph.microsoft.com/v1.0/x')).toBeNull();
+  });
+  it('custom field mapping reads safe dotted paths and never a prototype walk', () => {
+    const item = { custom: { headline: 'Mapped', when: { at: '2026-12-20T09:00:00Z' } } };
+    expect(calendarMappedField(item, 'custom.headline', 'fallback')).toBe('Mapped');
+    expect(calendarMappedField(item, 'custom.when.at', null)).toBe('2026-12-20T09:00:00Z');
+    expect(calendarMappedField(item, '__proto__.polluted', 'fallback')).toBe('fallback');
+    expect(calendarMappedField(item, 'missing.path', 'fallback')).toBe('fallback');
   });
 });

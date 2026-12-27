@@ -14,3 +14,10 @@ Profile > Sync my calendar (each person). An administrator turns the sync on and
 
 - Events overlay: `GET /me/calendar-sync/events` reads the caller's own upcoming events live from the connected calendars for the My Work calendar. They are read only, shown to that person alone and never stored; our own copies are left out.
 - Migration 9993: table `calendar_sync_apps` (KEEP in the data reset), owned by the definer role, row level security enabled and forced, no access for the app role; it is read and written only through definer functions.
+
+- One system: per-person connections are governed by the Calendar catalog card in
+  Settings > Integrations (`per_user_enabled` + OAuth client ids in config, client
+  secrets in the sealed envelope). No environment client and no separate admin screen
+  exist. Full delete from that card removes config, secret, links, connections/tokens,
+  OAuth states and outbox rows; outbound work retries only through
+  `automation_event_outbox`.

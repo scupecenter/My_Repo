@@ -398,7 +398,6 @@ describe('hybrid mode list', () => {
       'PUT /admin/document-search-index/ocr-enabled', 'GET /me/push', 'GET /me/calendar-feed',
       'POST /me/calendar-feed', 'DELETE /me/calendar-feed', 'GET /me/calendar-feed/:file',
       'GET /me/calendar-sync', 'DELETE /me/calendar-sync/:id', 'GET /me/calendar-sync/callback', 'GET /me/calendar-sync/events',
-      'GET /settings/calendar-sync', 'PUT /settings/calendar-sync', 'PUT /settings/calendar-sync/apps/:provider',
       'POST /me/calendar-sync/:id/sync', 'POST /me/calendar-sync/auth/:provider', 'POST /me/push/subscribe', 'POST /me/push/unsubscribe', 'GET /me/notification-prefs',
       'PUT /me/notification-prefs', 'POST /me/notification-prefs/snooze', 'POST /me/notification-prefs/test',
       'GET /me/notification-prefs/decisions', 'GET /admin/notification-personal', 'PUT /admin/notification-personal',

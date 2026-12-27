@@ -365,6 +365,14 @@ export class CalendarSettingsController {
     return this.svc.calendarTestConnection(body);
   }
 
+  /** Full delete: config, sealed secret, links, log, per-person connections and outbox. */
+  @Delete()
+  @HttpCode(200)
+  deleteAll(@Body() body: unknown) {
+    const reason = (body as { reason?: unknown })?.reason;
+    return this.svc.deleteCalendar(typeof reason === 'string' ? reason : '');
+  }
+
   @Post('pull')
   @HttpCode(200)
   pull(@Body() body: unknown) {

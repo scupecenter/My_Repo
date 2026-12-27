@@ -243,26 +243,7 @@ const CAL_CONNS: { id: string; provider: 'google' | 'outlook'; calendar_id: stri
 const CAL_ADMIN = { enabled: true, locked: false, poll_minutes: 60, push: true, pull: true, pull_days: 60, version: 1, redirect_uri: 'https://pmis.example/api/v1/me/calendar-sync/callback' as string | null,
   apps: [{ provider: 'google', configured: true, client_id: 'client-google' }, { provider: 'outlook', configured: false, client_id: null }] as { provider: 'google' | 'outlook'; configured: boolean; client_id: string | null }[] };
 const calList = () => ({ items: CAL_CONNS, enabled: CAL_ADMIN.enabled, providers: CAL_ADMIN.apps.map((a) => ({ provider: a.provider, configured: a.configured })) });
-const calAdminOut = () => HttpResponse.json(CAL_ADMIN, { headers: { ETag: `"${CAL_ADMIN.version}"` } });
 const calSyncHandlers = [
-  http.get(`${B}/settings/calendar-sync`, () => { const g = guard(); if (g) return g; return calAdminOut(); }),
-  http.put(`${B}/settings/calendar-sync`, async ({ request }) => {
-    const g = guard(); if (g) return g;
-    if (request.headers.get('if-match') !== `"${CAL_ADMIN.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { enabled: boolean; poll_minutes: number; push: boolean; pull: boolean; pull_days: number; reason?: string };
-    if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is needed.');
-    Object.assign(CAL_ADMIN, { enabled: b.enabled, poll_minutes: b.poll_minutes, push: b.push, pull: b.pull, pull_days: b.pull_days, version: CAL_ADMIN.version + 1 });
-    return calAdminOut();
-  }),
-  http.put(`${B}/settings/calendar-sync/apps/:provider`, async ({ request, params }) => {
-    const g = guard(); if (g) return g;
-    const a = CAL_ADMIN.apps.find((x) => x.provider === params.provider);
-    if (!a) return problem(422, 'validation_failed', 'google or outlook.');
-    const b = (await request.json()) as { client_id: string; client_secret: string; reason?: string };
-    if (!b.reason || b.reason.trim().length < 3 || b.client_id.length < 3 || b.client_secret.length < 3) return problem(422, 'validation_failed', 'Client id, secret and a reason are needed.');
-    a.configured = true; a.client_id = b.client_id;
-    return calAdminOut();
-  }),
   http.get(`${B}/me/calendar-sync/events`, () => {
     const g = guard(); if (g) return g;
     if (!CAL_ADMIN.enabled || !CAL_ADMIN.pull || CAL_CONNS.length === 0) return HttpResponse.json({ items: [] });

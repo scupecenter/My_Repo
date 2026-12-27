@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useExternalIntegrations, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, useCalendarTestConnection, type ExtIntegrationSetting, useGoogleMeetTest } from '@/api/settings';
+import { useExternalIntegrations, useSaveExternalIntegration, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, useCalendarLinks, useSaveCalendarLink, usePushCalendarLink, usePullCalendar, useCalendarFreeBusy, useCalendarTestConnection, useDeleteCalendar, type ExtIntegrationSetting, useGoogleMeetTest } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -114,6 +114,14 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'timezone', label: 'extint.timezone', type: 'text' },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'text' },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: [{ value: 'manual', label: 'extint.conflict_manual' }, { value: 'external_wins', label: 'extint.conflict_external_wins' }, { value: 'local_wins', label: 'extint.conflict_local_wins' }] },
+    { key: 'per_user_enabled', label: 'extint.per_user_enabled', type: 'boolean' },
+    { key: 'google_client_id', label: 'extint.google_client_id', type: 'text' },
+    { key: 'outlook_client_id', label: 'extint.outlook_client_id', type: 'text' },
+    { key: 'pull_days', label: 'extint.pull_days', type: 'text' },
+    { key: 'field_map_title', label: 'extint.field_map_title', type: 'text' },
+    { key: 'field_map_start', label: 'extint.field_map_start', type: 'text' },
+    { key: 'field_map_end', label: 'extint.field_map_end', type: 'text' },
   ],
   zoom: [
     { key: 'auth_mode', label: 'extint.zoom_auth_mode', type: 'select', options: [{ value: 'server_to_server', label: 'extint.zoom_s2s' }, { value: 'oauth', label: 'extint.zoom_oauth' }] },
@@ -143,13 +151,16 @@ export function pruneConfig(config: Record<string, unknown>): Record<string, unk
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
   teams: ['webhook_url', 'security_token', 'client_secret'],
-  calendar: ['google_service_account_key', 'outlook_client_secret'],
+  calendar: ['google_service_account_key', 'outlook_client_secret', 'google_oauth_client_secret', 'outlook_oauth_client_secret'],
 };
 
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveExternalIntegration();
+  const calendarTest = useCalendarTestConnection();
+  const deleteCalendar = useDeleteCalendar();
+  const [testNote, setTestNote] = useState('');
   const [enabled, setEnabled] = useState(item.enabled);
   const [config, setConfig] = useState<Record<string, unknown>>(item.config);
   const [secret, setSecret] = useState('');
@@ -252,6 +263,18 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           <button type="button" className="btn text-sm" data-testid="extint-calendar-delete" disabled={save.isPending}
             onClick={() => { if (window.confirm(t('extint.delete_confirm_calendar'))) setDeleteOpen(true); }}>{t('extint.delete_config')}</button>
         )}
+        {item.kind === 'calendar' && (
+          <button type="button" className="btn text-sm" data-testid="extint-calendar-test-draft" disabled={calendarTest.isPending}
+            onClick={() => {
+              const cleanConfig = Object.fromEntries(Object.entries(pruneConfig(config))
+                .map(([k, v]) => [k, (k === 'sync_interval_minutes' || k === 'pull_days') && typeof v === 'string' ? Number(v) : v]));
+              calendarTest.mutate({ config: cleanConfig, secret: effectiveSecret || undefined, reason: 'Calendar draft connection test from settings.' }, {
+                onSuccess: (r) => setTestNote(`${t('extint.test_ok')}: ${r.summary ?? r.calendar_id}`),
+                onError: () => setTestNote(t('extint.test_failed')),
+              });
+            }}>{t('extint.test_connection')}</button>
+        )}
+        {testNote && <span className="text-sm text-mute" data-testid="extint-calendar-test-note">{testNote}</span>}
         <button className="btn btn-primary" disabled={!dirty || save.isPending} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
       {save.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(save.error, t)}</p>}
@@ -259,7 +282,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         // Blank fields are dropped (an empty string is not a valid enum/id) and the one
         // numeric field is sent as a number, so the card alone can activate the kind.
         const cleanConfig = Object.fromEntries(Object.entries(pruneConfig(config))
-          .map(([k, v]) => [k, k === 'sync_interval_minutes' && typeof v === 'string' ? Number(v) : v]));
+          .map(([k, v]) => [k, (k === 'sync_interval_minutes' || k === 'pull_days') && typeof v === 'string' ? Number(v) : v]));
         await save.mutateAsync({ kind: item.kind, enabled, config: cleanConfig, secret: effectiveSecret || undefined, clear_secret: clearSecret || undefined, reason });
         toast(t('settings.audited'));
         resetSecrets();
@@ -269,7 +292,8 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         <FormDialog open={deleteOpen} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
           // Delete = wipe config and the sealed secret and switch off, in one audited save:
           // the kind returns unconfigured and nothing is left to revive.
-          await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
+          if (item.kind === 'calendar') await deleteCalendar.mutateAsync({ reason });
+          else await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
           toast(t('settings.audited'));
           setEnabled(false); setConfig({}); resetSecrets();
           setDeleteOpen(false);

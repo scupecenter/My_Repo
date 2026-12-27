@@ -128,3 +128,29 @@ scoped to the mailbox by an Application Access Policy.
 
 This PR is built on the Teams (9619) and Channel chat (9620) PRs and merges after
 them; rebase onto their merges if they land first.
+
+## One calendar system (union repair)
+
+The shared calendar and the per-person Google/Outlook connections are one system
+governed by this catalog kind only: `per_user_enabled`, `google_client_id` /
+`outlook_client_id`, `pull_days`, `conflict_policy` and the custom field mapping
+(`field_map_title` / `field_map_start` / `field_map_end`, safe dotted paths) live in
+the same config; `google_oauth_client_secret` / `outlook_oauth_client_secret` live in
+the same sealed envelope. There is no separate calendar-sync admin setting, app store
+or environment client (zero env secrets), and no second admin screen.
+
+- Draft test: `POST .../calendar/test-connection` accepts unsaved `config`/`secret`
+  parts, merges them over the stored ones, tests exactly those values over pinned
+  HTTPS, and stores only the fingerprint-bound activation proof (10 minutes). Enabling
+  or changing the tested connection without a fresh matching proof is refused.
+- Full delete: `DELETE .../calendar` (and a wipe save) deletes config, sealed secret,
+  links, sync log, per-person connections/tokens, OAuth states and outbox rows in one
+  audited transaction; nothing revives.
+- Sole Outbox: every outbound delivery (shared link push, per-person task
+  create/update/delete) is enqueued once in `automation_event_outbox` under a canonical
+  dedupe key; retry backoff and dead-letter (5 attempts) live only there and the
+  scheduled job drains due rows. `calendar_events` is the audited log/dedupe record.
+- Inbound is applied locally: a linked task takes the provider start as `planned_date`
+  (never the SLA `due_date`); `conflict_policy` is `manual` (flag), `external_wins`
+  (apply) or `local_wins` (keep). Pagination follows Google `nextPageToken` and the
+  host-pinned Outlook `@odata.nextLink`, bounded at 100 pages.

@@ -1173,88 +1173,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
-  /settings/calendar-sync:
-    get:
-      tags: [settings]
-      operationId: getCalendarSync
-      summary: Calendar sync with Google and Outlook, the switch and the settings (0.15.9993)
-      description: 0.15.9993 (FT-17). `admin.settings` view. Settings, SLA and time, Calendar. Off by default. The client secrets are never returned (`configured` and `client_id` only). `redirect_uri` is the address to register with each provider (null while APP_BASE_URL is not set).
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/CalendarSyncState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: setCalendarSync
-      summary: Change the calendar sync settings (reason, If-Match, audited)
-      description: 0.15.9993 (FT-17). `admin.settings` edit. Audited as `calendar_sync_update`. `poll_minutes` 5 to 1440, `pull_days` 1 to 365. Nothing is synced while the `disable_export` lock is on.
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-              - {$ref: '#/components/schemas/WithReason'}
-              - type: object
-                required: [enabled, poll_minutes, push, pull, pull_days]
-                additionalProperties: false
-                properties:
-                  enabled: {type: boolean}
-                  poll_minutes: {type: integer, minimum: 5, maximum: 1440}
-                  push: {type: boolean}
-                  pull: {type: boolean}
-                  pull_days: {type: integer, minimum: 1, maximum: 365}
-      responses:
-        '200':
-          description: OK.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/CalendarSyncState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/calendar-sync/apps/{provider}:
-    put:
-      tags: [settings]
-      operationId: setCalendarSyncApp
-      summary: Save the OAuth client of a provider (reason, audited)
-      description: 0.15.9993 (FT-17). `admin.settings` edit. The client secret is encrypted before it is stored and is never returned or written to the audit row. Audited as `calendar_sync_app_save`.
-      parameters:
-      - {name: provider, in: path, required: true, schema: {type: string, enum: [google, outlook]}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              allOf:
-              - {$ref: '#/components/schemas/WithReason'}
-              - type: object
-                required: [client_id, client_secret]
-                additionalProperties: false
-                properties:
-                  client_id: {type: string, minLength: 3, maxLength: 300}
-                  client_secret: {type: string, minLength: 3, maxLength: 500, writeOnly: true}
-      responses:
-        '200':
-          description: OK.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/CalendarSyncState'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-integration/connectors:
     get:
       tags: [dashboard]
@@ -4631,6 +4549,8 @@ paths:
               type: object
               required: [reason]
               properties:
+                config: {type: object, additionalProperties: true, description: 'Draft (unsaved) config merged over the stored config; tested, never persisted.'}
+                secret: {type: string, maxLength: 8000, description: 'Draft sealed-envelope parts as JSON, merged over the stored envelope; never returned.'}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:
@@ -4643,6 +4563,32 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '502': {$ref: '#/components/responses/BadGateway'}
+  /settings/integrations/external/calendar:
+    delete:
+      tags: [settings]
+      operationId: calendarDeleteAll
+      summary: Delete the whole calendar system (reason, audited)
+      description: |
+        System Admin. Full delete in one audited transaction: config, sealed secret, shared links and sync log, per-person connections and tokens, OAuth states and pending outbox rows. Nothing revives; the kind returns unconfigured and off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/slack/notify:
     post:
       tags: [settings]
