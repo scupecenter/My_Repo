@@ -19,6 +19,19 @@ import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, google
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
+/** Deterministic Google event id (base32hex alphabet a-v0-9) for one link, so
+ *  a retried create after an ambiguous timeout targets the same event. */
+export function calendarGoogleEventId(linkId: string): string {
+  const hex = createHash('sha256').update(`calendar-link:${linkId}`).digest('hex');
+  return [...hex].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('').slice(0, 48);
+}
+export function calendarOutlookNextLink(value: unknown): string | null {
+  if (typeof value !== 'string' || !value) return null;
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && u.hostname === 'graph.microsoft.com' ? u.toString() : null;
+  } catch { return null; }
+}
 /** Activation proof (point 37): a successful connection test leaves this
  *  server-only entry in the stored config. It is an HMAC (keyed with the
  *  secret-sealing key) over the kind and the exact connection fingerprint
@@ -2439,28 +2452,47 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let error: string | null = null;
     let externalId: string | null = typeof ev.external_event_id === 'string' ? ev.external_event_id : null;
     const googleTime = (v: string | null) => (v ? (/T00:00:00/.test(v) ? { date: v.slice(0, 10) } : { dateTime: v, timeZone: tz }) : undefined);
+    const deterministicId = provider === 'google' && !externalId ? calendarGoogleEventId(linkId) : null;
     const body = provider === 'google'
-      ? { summary: ev.title, start: googleTime(start), end: googleTime(end),
+      ? { ...(deterministicId ? { id: deterministicId } : {}), summary: ev.title, start: googleTime(start), end: googleTime(end),
           extendedProperties: { private: { sham_entity_type: ev.entity_type, sham_local_id: ev.local_id } } }
-      : { subject: ev.title,
+      : { transactionId: linkId, subject: ev.title,
           start: start ? { dateTime: start, timeZone: tz ?? 'UTC' } : undefined,
           end: end ? { dateTime: end, timeZone: tz ?? 'UTC' } : undefined };
     const url = provider === 'google'
       ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`
       : this.outlookCalendarUrl(config, calendarId, `/events${externalId ? `/${encodeURIComponent(externalId)}` : ''}`);
-    try {
-      const res = await this.pinnedFetch(url, {
-        method: externalId ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
-      });
-      const data = (await res.json().catch(() => ({}))) as Json;
-      if (!res.ok) error = `provider answered ${res.status}`;
-      else externalId = typeof data.id === 'string' ? data.id : externalId;
-      if (!error && !externalId) error = 'provider returned no event id';
-    } catch {
-      error = 'provider request failed';
+    let attempts = 0;
+    for (attempts = 1; attempts <= 3; attempts++) {
+      error = null;
+      let transient = false;
+      try {
+        let res = await this.pinnedFetch(url, {
+          method: externalId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
+        });
+        // The deterministic Google id already exists: an earlier ambiguous
+        // attempt created it, so update that same event instead of duplicating.
+        if (deterministicId && res.status === 409) {
+          res = await this.pinnedFetch(`${url}/${encodeURIComponent(deterministicId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify(body), signal: AbortSignal.timeout(10_000), redirect: 'error',
+          });
+        }
+        const data = (await res.json().catch(() => ({}))) as Json;
+        if (!res.ok) { error = `provider answered ${res.status}`; transient = res.status === 429 || res.status >= 500; }
+        else externalId = typeof data.id === 'string' ? data.id : externalId ?? deterministicId;
+        if (!error && !externalId) error = 'provider returned no event id';
+      } catch {
+        error = 'provider request failed';
+        transient = true;
+      }
+      if (!error || !transient || attempts === 3) break;
+      await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempts - 1)));
     }
+    if (error) error = `${error} after ${attempts} attempt${attempts === 1 ? '' : 's'} (dead-lettered in the sync log)`;
     const marked = await this.doorCalendar(Prisma.sql`SELECT calendar_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text, ${externalId}::text) AS r`, job);
     return { ...ev, ...marked };
@@ -2483,14 +2515,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const timeMax = timeMaxRaw ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
     let items: Json[] = [];
     if (provider === 'google') {
-      const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250`;
-      const res = await this.pinnedFetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(15_000), redirect: 'error',
-      });
-      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-      const data = (await res.json().catch(() => ({}))) as Json;
-      items = ((data.items as Json[]) ?? []).map((e) => {
+      const rawItems: Json[] = [];
+      let pageToken: string | null = null;
+      for (let page = 0; page < 100; page++) {
+        const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&singleEvents=true&maxResults=250${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+        const res = await this.pinnedFetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(15_000), redirect: 'error',
+        });
+        if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+        const data = (await res.json().catch(() => ({}))) as Json;
+        rawItems.push(...(((data.items as Json[]) ?? [])));
+        pageToken = typeof data.nextPageToken === 'string' && data.nextPageToken ? data.nextPageToken : null;
+        if (!pageToken) break;
+        if (page === 99) throw new ProblemException(502, 'internal_error', { detail: 'The calendar pull exceeded 100 pages; narrow the window instead of silently truncating.' });
+      }
+      items = rawItems.map((e) => {
         const priv = (((e.extendedProperties as Json) ?? {}).private as Json) ?? {};
         const start = (e.start as Json) ?? {};
         const end = (e.end as Json) ?? {};
@@ -2503,18 +2543,26 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           entity_type: typeof priv.sham_entity_type === 'string' ? priv.sham_entity_type : null,
           local_id: typeof priv.sham_local_id === 'string' ? priv.sham_local_id : null,
           external_version: typeof e.etag === 'string' ? e.etag : null,
-          payload: e,
+          payload: { id: e.id, etag: e.etag ?? null },
         };
       });
     } else {
-      const url = this.outlookCalendarUrl(config, calendarId, `/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`);
-      const res = await this.pinnedFetch(url, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(15_000), redirect: 'error',
-      });
-      if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
-      const data = (await res.json().catch(() => ({}))) as Json;
-      items = ((data.value as Json[]) ?? []).map((e) => {
+      const rawItems: Json[] = [];
+      let nextUrl: string | null = this.outlookCalendarUrl(config, calendarId, `/events?$filter=start/dateTime ge '${encodeURIComponent(timeMin)}' and end/dateTime le '${encodeURIComponent(timeMax)}'&$top=250`);
+      for (let page = 0; page < 100 && nextUrl; page++) {
+        const res = await this.pinnedFetch(nextUrl, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(15_000), redirect: 'error',
+        });
+        if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider could not be reached.' });
+        const data = (await res.json().catch(() => ({}))) as Json;
+        rawItems.push(...(((data.value as Json[]) ?? [])));
+        const rawNext = data['@odata.nextLink'];
+        nextUrl = calendarOutlookNextLink(rawNext);
+        if (rawNext && !nextUrl) throw new ProblemException(502, 'internal_error', { detail: 'The calendar provider returned an untrusted pagination link.' });
+        if (nextUrl && page === 99) throw new ProblemException(502, 'internal_error', { detail: 'The calendar pull exceeded 100 pages; narrow the window instead of silently truncating.' });
+      }
+      items = rawItems.map((e) => {
         const start = (e.start as Json) ?? {};
         const end = (e.end as Json) ?? {};
         return {
@@ -2525,7 +2573,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           event_type: 'update',
           entity_type: null, local_id: null,
           external_version: typeof e.changeKey === 'string' ? e.changeKey : null,
-          payload: e,
+          payload: { id: e.id, changeKey: e.changeKey ?? null },
         };
       });
     }

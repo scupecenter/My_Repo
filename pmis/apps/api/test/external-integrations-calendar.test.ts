@@ -1,6 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { calendarGoogleEventId, calendarOutlookNextLink } from '../src/integrations/external-integrations.service';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { calendarFingerprint, extActivationProof, integrationEncKeys, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
@@ -195,5 +196,16 @@ describe('calendar sync integration (9993)', () => {
     // Re-enabling from the wiped state without a new credential is refused (no resurrection).
     expect((await api.call('put', '/settings/integrations/external/calendar',
       { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary' }, reason })).status).toBe(422);
+  });
+});
+
+describe('calendar pagination/idempotency helpers', () => {
+  it('deterministic Google id is stable and base32hex; Outlook nextLink is host-pinned', () => {
+    const id = calendarGoogleEventId('00000000-0000-0000-0000-000000000001');
+    expect(id).toBe(calendarGoogleEventId('00000000-0000-0000-0000-000000000001'));
+    expect(id).toMatch(/^[a-v0-9]{5,1024}$/);
+    expect(calendarOutlookNextLink('https://graph.microsoft.com/v1.0/x?$skiptoken=1')).toContain('graph.microsoft.com');
+    expect(calendarOutlookNextLink('https://169.254.169.254/latest')).toBeNull();
+    expect(calendarOutlookNextLink('http://graph.microsoft.com/v1.0/x')).toBeNull();
   });
 });
