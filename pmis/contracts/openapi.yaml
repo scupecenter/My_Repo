@@ -24244,6 +24244,20 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/updater/config:
+    get:
+      operationId: updaterRemoteConfig
+      summary: Updater feed and remote catalog config (OFF by default, no secret values)
+      responses: { '200': { description: Both configs with fingerprints } }
+    put:
+      operationId: saveUpdaterRemoteConfig
+      summary: Save updater/remote catalog config (enabling probes the exact config in the same save; admin, reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, remote_catalog: { type: object, additionalProperties: true }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+      responses: { '200': { description: The saved configs }, '422': { description: Refused, including a failed enable probe } }
   /settings/updater/feed/test:
     post:
       operationId: updaterFeedTest
@@ -24295,7 +24309,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+            schema: { type: object, properties: { key: { type: string, enum: [updater.feed, marketplace.remote_catalog] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: Wiped, back to OFF } }
   /settings/marketplace:
     get:

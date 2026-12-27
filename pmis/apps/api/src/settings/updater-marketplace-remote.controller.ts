@@ -1,10 +1,16 @@
-import { Body, Controller, Post } from "@nestjs/common";
+import { Body, Controller, Get, Post, Put } from "@nestjs/common";
 import { UpdaterMarketplaceRemoteService } from "./updater-marketplace-remote.service";
 
 /** Packages 34/41 doors under the existing settings surface. */
 @Controller("settings")
 export class UpdaterMarketplaceRemoteController {
   constructor(private readonly svc: UpdaterMarketplaceRemoteService) {}
+
+  @Get("updater/config")
+  config() { return this.svc.config(); }
+
+  @Put("updater/config")
+  saveConfig(@Body() body: never) { return this.svc.saveConfig(body); }
 
   @Post("updater/feed/test")
   testFeed() { return this.svc.testFeed(); }
@@ -13,5 +19,5 @@ export class UpdaterMarketplaceRemoteController {
   check(@Body() body: never) { return this.svc.checkUpdate(body); }
 
   @Post("updater/wipe")
-  wipe(@Body() body: { key?: string }) { return this.svc.wipe(String(body?.key ?? "updater.feed")); }
+  wipe(@Body() body: { key?: string; reason?: string }) { return this.svc.wipe(String(body?.key ?? "updater.feed"), String(body?.reason ?? "")); }
 }
