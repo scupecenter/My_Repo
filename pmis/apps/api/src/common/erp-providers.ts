@@ -78,12 +78,6 @@ function erpAuthType(v: unknown): ErpAuthType {
     v === "oauth2_client_credentials" || v === "oauth2_refresh_token" ? v : "bearer";
 }
 
-/** OAuth2 auth types: the sealed secret is the client credential, the service
- * exchanges it for a short-lived access token and presents that as Bearer. */
-export function erpIsOAuth(t: ErpAuthType): boolean {
-  return t === "oauth2_client_credentials" || t === "oauth2_refresh_token";
-}
-
 export function erpReadMethod(v: unknown): ErpReadMethod {
   return v === "POST" ? "POST" : "GET";
 }

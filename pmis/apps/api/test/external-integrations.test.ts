@@ -6,9 +6,10 @@ import request from 'supertest';
 import {
   adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
   releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
-  ssoSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY,
+  ssoSettingsLock, startApp, superDb, Api, TEST_FILE_ENC_KEY,
 } from './helpers';
 import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { parseMasterKeys } from '../src/config/file-crypto';
 import { erpConfigFingerprint } from '../src/common/erp-providers';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
@@ -175,7 +176,7 @@ describe('external integrations and releases (4296)', () => {
   it('Jira and ERP two-way sync: links, signed inbound, duplicate, conflict, failed push is recorded', async () => {
     const { api } = await adminApi(app, db);
     // Activation needs the proof a successful connection test leaves for this exact connection.
-    const proofKey = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+    const proofKey = integrationEncKeys(parseMasterKeys({ FILE_ENC_KEY: TEST_FILE_ENC_KEY, FILE_ENC_KEY_ID: 'k1' }))[0];
     if (!proofKey) throw new Error('test enc key');
     await db.query('SET session_replication_role = replica');
     try {

@@ -18892,6 +18892,8 @@
     "oracle_api_version": "إصدار Oracle Fusion REST (مثال 11.13.18.05)",
     "oracle_organization_code": "رمز منظمة Oracle",
     "oracle_resource": "مورد Oracle REST (مثال itemsV2)",
+    "odoo_database": "قاعدة بيانات Odoo (واجهة JSON-RPC الخارجية؛ كلمة المرور/مفتاح API هو السر المختوم)",
+    "odoo_username": "اسم مستخدم Odoo (واجهة JSON-RPC الخارجية)",
     "lan_allowlist": "قائمة السماح للشبكة المحلية (اسم مضيف أو IP أو CIDR دقيق، مفصولة بفواصل؛ فارغة = عناوين عامة فقط)",
     "mtls_enabled": "شهادة عميل mTLS (محفوظة مختومة أدناه؛ لازمة لSAP/Oracle على الشبكة المحلية عند طلب الخادم)",
     "mtls_cert": "شهادة عميل mTLS (PEM، مختومة ولا تُعرض)",

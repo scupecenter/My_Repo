@@ -636,6 +636,7 @@ export class ReportsService {
    * definer function; counts and amounts only, never a secret or payload.
    */
   private async erpSyncRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    void p; void by; // company-wide mirror: no region/join narrowing, no per-user scope
     const rows = await this.door.queryRows<{ r: { entities?: { entity: string; count: number; amount_total: number | null; last_synced_at: string | null }[]; deliveries?: { status: string; count: number }[]; sync_links?: number; open_conflicts?: number } }[]>(
       Prisma.sql`SELECT erp_report_json() AS r`);
     const data = rows[0]?.r ?? {};

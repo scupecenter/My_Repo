@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ERP_ENTITIES, classifyErpEntityPreview, erpEntityCatalogue, erpEntityCompanyMismatch,
-  erpEntityConfigsFromConfig, erpEntityUrl, parseErpEdi, parseErpEntityRecords, serializeErpEdi,
+  erpEntityConfigsFromConfig, erpEntityUrl, parseErpEdi, serializeErpEdi,
 } from '../src/erp-sync/erp-sync.entities';
 import { ERP_PROVIDER_PRESETS, erpConfigFingerprint, erpIdempotencyKey, erpProviderFromConfig,
   erpRetryDelayMs, erpTestGate, parseErpItems, erpEffectiveMapping } from '../src/common/erp-providers';
@@ -45,11 +45,11 @@ describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
     expect(configs.find((c) => c.entity === 'vendors')).toMatchObject({ enabled: true, format: 'json' });
     expect(configs.find((c) => c.entity === 'vendors')!.read_path).not.toContain('evil');
     expect(configs.find((c) => c.entity === 'payments')!.enabled).toBe(false);
-    const rows = parseErpEntityRecords('invoices', { data: { rows: [
+    const rows = parseErpEdi('invoices', JSON.stringify({ data: { rows: [
       { doc: { no: 'INV-1', title: 'Tower steel' }, totals: { gross: '1250.50', ccy: 'LYD' }, state: 'posted',
         po: { no: 'PO-9' }, changed_at: '2026-12-20T10:00:00Z', company: 'HQ', tax: { code: 'VAT15' } },
       { doc: { no: '', title: 'skip' }, changed_at: '2026-12-20T10:00:00Z' },
-    ] } }, inv);
+    ] } }), { ...inv, format: 'json' });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ entity: 'invoices', external_id: 'INV-1', name: 'Tower steel', amount: 1250.5,
       currency: 'LYD', status: 'posted', reference: 'PO-9', company_code: 'HQ', custom_fields: { tax_code: 'VAT15' } });
@@ -62,8 +62,8 @@ describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
   it('4 provider presets parse their native envelopes without admin mapping', () => {
     const sap = erpEntityConfigsFromConfig({ erp_provider: 'sap', erp_entity_mappings: [{ entity: 'vendors', enabled: true }] })
       .find((c) => c.entity === 'vendors')!;
-    const rows = parseErpEntityRecords('vendors', { value: [{ Supplier: 'V-1', SupplierName: 'Acme', CompanyCode: 'HQ',
-      LastChangeDateTime: '2026-12-20T10:00:00Z' }] }, sap);
+    const rows = parseErpEdi('vendors', JSON.stringify({ value: [{ Supplier: 'V-1', SupplierName: 'Acme', CompanyCode: 'HQ',
+      LastChangeDateTime: '2026-12-20T10:00:00Z' }] }), sap);
     expect(rows[0]).toMatchObject({ external_id: 'V-1', name: 'Acme', company_code: 'HQ' });
   });
 

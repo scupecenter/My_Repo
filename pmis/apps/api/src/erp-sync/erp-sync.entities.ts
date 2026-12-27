@@ -339,13 +339,6 @@ function rowsFromPayload(payload: unknown, cfg: ErpEntityConfig): RawRow[] {
   return arr.filter((x): x is RawRow => typeof x === "object" && x !== null && !Array.isArray(x));
 }
 
-/** One JSON page of one entity to mirror records, through the admin's custom mapping. */
-export function parseErpEntityRecords(entity: ErpEntity, payload: unknown, cfg: ErpEntityConfig): ErpEntityRecord[] {
-  return rowsFromPayload(payload, cfg)
-    .map((r) => toRecord(entity, r, cfg))
-    .filter((r): r is ErpEntityRecord => r !== null);
-}
-
 // ------------------------------------------------------------------ EDI formats
 function parseCsv(body: string): RawRow[] {
   const rows: string[][] = [];

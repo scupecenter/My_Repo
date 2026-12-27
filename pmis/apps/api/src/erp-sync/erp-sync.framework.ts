@@ -143,13 +143,13 @@ export const ERP_NATIVE_PROTOCOLS: Record<ErpProvider, ErpNativeProtocol> = {
   generic: { protocol: "generic_rest_json", headers: { accept: "application/json" }, bodyKind: "rest" },
 };
 
-/** Company/tenant headers of the native protocol (SAP client, Xero tenant, NetSuite account). */
+/** Company/tenant headers of the native protocol (SAP client, Xero tenant). */
 export function erpNativeHeaders(provider: ErpProvider, companyCode: string | null): Record<string, string> {
   const out = { ...ERP_NATIVE_PROTOCOLS[provider].headers };
   if (companyCode) {
     if (provider === "sap") out["sap-client"] = companyCode;
     else if (provider === "xero") out["xero-tenant-id"] = companyCode;
-    else if (provider === "netsuite") out["netsuite-account"] = companyCode;
+    // NetSuite carries the account in the SuiteTalk host itself; no account header exists.
   }
   return out;
 }
@@ -162,18 +162,65 @@ const ODOO_MODEL: Partial<Record<ErpEntity | "items", string>> = {
   goods_receipts: "stock.picking",
 };
 
-/** Odoo JSON-RPC `search_read` body for one entity page (native protocol, not REST). */
+/** Odoo external API credentials: database + username are saved config
+ * (`odoo_database`, `odoo_username`); the password/API key is the sealed
+ * secret (or the password half of a Basic `user:password` secret, whose user
+ * half then supplies the username). Null when any part is missing: the
+ * JSON-RPC door cannot authenticate without all three, so the run fails
+ * closed instead of sending an unauthenticated call_kw shape. */
+export interface ErpOdooCredentials { database: string; username: string; password: string }
+export function erpOdooCredentials(
+  config: Record<string, unknown>, secret: string | null, authType: string,
+): ErpOdooCredentials | null {
+  if (!secret || authType === "none" || authType.startsWith("oauth2")) return null;
+  const database = typeof config.odoo_database === "string" ? config.odoo_database.trim() : "";
+  let username = typeof config.odoo_username === "string" ? config.odoo_username.trim() : "";
+  let password = secret;
+  if (authType === "basic") {
+    const i = secret.indexOf(":");
+    if (i <= 0) return null;
+    if (!username) username = secret.slice(0, i).trim();
+    password = secret.slice(i + 1);
+  }
+  if (!database || !username || !password) return null;
+  return { database: database.slice(0, 200), username: username.slice(0, 200), password };
+}
+
+/** An authenticated Odoo session: the uid `common.authenticate` answered. */
+export interface ErpOdooSession extends ErpOdooCredentials { uid: number }
+
+/** Odoo JSON-RPC `common.authenticate` body (POST /jsonrpc): answers the uid
+ * (a number) or false. This is the real external-API login; there is no
+ * bearer/api-key header presentation on the Odoo door. */
+export function erpOdooAuthenticateBody(creds: ErpOdooCredentials): string {
+  return JSON.stringify({
+    jsonrpc: "2.0", method: "call", id: 1,
+    params: { service: "common", method: "authenticate",
+      args: [creds.database, creds.username, creds.password, {}] },
+  });
+}
+
+function erpOdooExecuteKwBody(
+  session: ErpOdooSession, model: string, method: string,
+  args: unknown[], kwargs: Record<string, unknown>,
+): string {
+  return JSON.stringify({
+    jsonrpc: "2.0", method: "call", id: 1,
+    params: { service: "object", method: "execute_kw",
+      args: [session.database, session.uid, session.password, model, method, args, kwargs] },
+  });
+}
+
+/** Odoo JSON-RPC `search_read` through `object.execute_kw` for one entity page. */
 export function erpOdooReadBody(
-  entity: ErpEntity | "items", fields: string[], limit: number, offset: number,
+  session: ErpOdooSession, entity: ErpEntity | "items", fields: string[], limit: number, offset: number,
   domain: [string, string, unknown][] = [],
 ): string {
   const model = ODOO_MODEL[entity] ?? "res.partner";
   const safeFields = [...new Set(fields.filter((f) => /^[A-Za-z0-9_]+$/.test(f)))].slice(0, 60);
   const safeDomain = domain.filter((d) => /^[A-Za-z0-9_.]+$/.test(d[0]) && ["=", "!=", "in"].includes(d[1]));
-  return JSON.stringify({
-    jsonrpc: "2.0", method: "call",
-    params: { model, method: "search_read", args: [safeDomain], kwargs: { fields: safeFields, limit, offset } },
-  });
+  return erpOdooExecuteKwBody(session, model, "search_read", [safeDomain],
+    { fields: safeFields, limit, offset });
 }
 
 /** QuickBooks native query for one entity page (STARTPOSITION is 1-based). */
@@ -277,9 +324,9 @@ export function erpMobileSummary(input: {
   };
 }
 
-/** Odoo JSON-RPC write body (create/write/unlink, native protocol). */
+/** Odoo JSON-RPC write body (create/write/unlink through `object.execute_kw`). */
 export function erpOdooWriteBody(
-  entity: ErpEntity | "items", op: "create" | "write" | "unlink",
+  session: ErpOdooSession, entity: ErpEntity | "items", op: "create" | "write" | "unlink",
   values: Record<string, unknown>, ids: number[] = [],
 ): string {
   const model = ODOO_MODEL[entity] ?? "res.partner";
@@ -288,10 +335,7 @@ export function erpOdooWriteBody(
     if (/^[A-Za-z0-9_]+$/.test(k)) safe[k] = v;
   }
   const args = op === "create" ? [safe] : op === "write" ? [ids, safe] : [ids];
-  return JSON.stringify({
-    jsonrpc: "2.0", method: "call",
-    params: { model, method: op, args, kwargs: {} },
-  });
+  return erpOdooExecuteKwBody(session, model, op, args, {});
 }
 
 /** NetSuite SuiteQL query body for one entity page (native REST record API). */
@@ -310,6 +354,49 @@ export function erpNetSuiteSuiteQl(
     q: `SELECT * FROM ${t} ORDER BY id`,
     limit: Math.min(1000, Math.max(1, limit)), offset: Math.max(0, offset),
   };
+}
+
+/** NetSuite SuiteTalk REST record types per entity (the write side of the
+ * native protocol; reads ride SuiteQL above). */
+const NETSUITE_RECORD_TYPE: Partial<Record<ErpEntity | "items", string>> = {
+  items: "inventoryItem", vendors: "vendor", customers: "customer",
+  purchase_orders: "purchaseOrder", purchase_requisitions: "purchaseRequisition",
+  invoices: "vendorBill", payments: "vendorPayment", contracts: "contract",
+  assets: "fixedAsset", warehouses: "location", cost_centers: "department",
+  goods_receipts: "itemReceipt",
+};
+export function erpNetSuiteRecordType(entity: ErpEntity | "items"): string {
+  return NETSUITE_RECORD_TYPE[entity] ?? "inventoryItem";
+}
+
+/** SuiteTalk upsert-by-external-id path: PATCH creates or updates the one
+ * record carrying this externalId, so a replayed push never duplicates. */
+export function erpNetSuiteUpsertPath(entity: ErpEntity | "items", externalId: string): string {
+  return `/services/rest/record/v1/${erpNetSuiteRecordType(entity)}/eid:${encodeURIComponent(externalId)}`;
+}
+
+/** SuiteTalk record path by internal id (DELETE for delete propagation). */
+export function erpNetSuiteRecordPath(entity: ErpEntity | "items", id: string): string {
+  return `/services/rest/record/v1/${erpNetSuiteRecordType(entity)}/${encodeURIComponent(id)}`;
+}
+
+/** SuiteTalk write body: the mapped fields plus the externalId identity. */
+export function erpNetSuiteWriteBody(
+  externalId: string, values: Record<string, unknown>,
+): string {
+  const safe: Record<string, unknown> = { externalId };
+  for (const [k, v] of Object.entries(values)) {
+    if (/^[A-Za-z][A-Za-z0-9_]*$/.test(k) && v !== null && v !== undefined) safe[k] = v;
+  }
+  return JSON.stringify(safe);
+}
+
+/** SuiteQL page of internal id + externalId, for delete propagation. */
+export function erpNetSuiteExternalIdsQuery(
+  entity: ErpEntity | "items", limit: number, offset: number,
+): { q: string; limit: number; offset: number } {
+  const base = erpNetSuiteSuiteQl(entity, limit, offset);
+  return { ...base, q: base.q.replace("SELECT *", "SELECT id, externalid") };
 }
 
 /** EDI channel descriptor: format is a first-class channel (EDIFACT and X12

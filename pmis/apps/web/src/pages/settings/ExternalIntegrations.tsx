@@ -106,6 +106,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'oracle_api_version', label: 'extint.oracle_api_version', type: 'text' },
     { key: 'oracle_organization_code', label: 'extint.oracle_organization_code', type: 'text' },
     { key: 'oracle_resource', label: 'extint.oracle_resource', type: 'text' },
+    { key: 'odoo_database', label: 'extint.odoo_database', type: 'text' },
+    { key: 'odoo_username', label: 'extint.odoo_username', type: 'text' },
     { key: 'lan_allowlist', label: 'extint.lan_allowlist', type: 'text' },
     { key: 'mtls_enabled', label: 'extint.mtls_enabled', type: 'bool' },
     { key: 'erp_entity_mappings', label: 'extint.erp_entity_mappings', type: 'json' },

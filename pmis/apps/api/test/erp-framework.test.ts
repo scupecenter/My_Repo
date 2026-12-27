@@ -4,11 +4,12 @@ import { describe, expect, it } from 'vitest';
 import {
   ERP_FRAMEWORK, ERP_NATIVE_PROTOCOLS, ERP_REPORT_SOURCE, erpDlqCanResend, erpLocalApplyFromConfig,
   erpMobileSummary, erpNativeHeaders, erpOAuthFromConfig, erpOAuthTokenRequest, erpOAuthTokenUsable,
-  erpOdooReadBody, erpOutboxRegister, erpQuickBooksQuery, erpRelationDescriptors,
+  erpOdooAuthenticateBody, erpOdooCredentials, erpOdooReadBody, erpOutboxRegister,
+  erpQuickBooksQuery, erpRelationDescriptors,
   parseErpOAuthSecret, parseErpOAuthToken,
 } from '../src/erp-sync/erp-sync.framework';
 import { erpEntityConfigsFromConfig } from '../src/erp-sync/erp-sync.entities';
-import { erpAuthFromConfig, erpAuthHeaders, erpIsOAuth } from '../src/common/erp-providers';
+import { erpAuthFromConfig, erpAuthHeaders } from '../src/common/erp-providers';
 
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999503_erp_central_framework', 'migration.sql'), 'utf8');
@@ -53,10 +54,26 @@ describe('erp central framework + OAuth + native protocols + DLQ/outbox/local/mo
     expect(ERP_NATIVE_PROTOCOLS.odoo.bodyKind).toBe('odoo_jsonrpc');
     expect(erpNativeHeaders('sap', '100')['sap-client']).toBe('100');
     expect(erpNativeHeaders('xero', 'tenant-1')['xero-tenant-id']).toBe('tenant-1');
-    const odoo = JSON.parse(erpOdooReadBody('invoices', ['name', 'amount_total', 'bad-field'], 50, 100)) as
-      { params: { model: string; kwargs: { fields: string[]; limit: number; offset: number } } };
-    expect(odoo.params.model).toBe('account.move');
-    expect(odoo.params.kwargs).toEqual({ fields: ['name', 'amount_total'], limit: 50, offset: 100 });
+    // Real Odoo external API: common.authenticate (db, user, password) -> uid,
+    // then object.execute_kw(db, uid, password, model, method, args, kwargs).
+    const creds = erpOdooCredentials(
+      { odoo_database: 'prod', odoo_username: 'sync@x.ly' }, 'api-key-1', 'api_key')!;
+    expect(creds).toEqual({ database: 'prod', username: 'sync@x.ly', password: 'api-key-1' });
+    expect(erpOdooCredentials({ odoo_database: 'prod' }, 'user:pw', 'basic'))
+      .toEqual({ database: 'prod', username: 'user', password: 'pw' });
+    expect(erpOdooCredentials({}, 'api-key-1', 'api_key')).toBeNull();
+    expect(erpOdooCredentials({ odoo_database: 'prod', odoo_username: 'u' }, 'tok', 'oauth2_client_credentials')).toBeNull();
+    const auth = JSON.parse(erpOdooAuthenticateBody(creds)) as
+      { params: { service: string; method: string; args: unknown[] } };
+    expect(auth.params).toEqual({ service: 'common', method: 'authenticate',
+      args: ['prod', 'sync@x.ly', 'api-key-1', {}] });
+    const session = { ...creds, uid: 7 };
+    const odoo = JSON.parse(erpOdooReadBody(session, 'invoices', ['name', 'amount_total', 'bad-field'], 50, 100)) as
+      { params: { service: string; method: string; args: unknown[] } };
+    expect(odoo.params.service).toBe('object');
+    expect(odoo.params.method).toBe('execute_kw');
+    expect(odoo.params.args).toEqual(['prod', 7, 'api-key-1', 'account.move', 'search_read',
+      [[]], { fields: ['name', 'amount_total'], limit: 50, offset: 100 }]);
     expect(erpQuickBooksQuery('invoices', 100, 0)).toContain('FROM Invoice STARTPOSITION 1 MAXRESULTS 100');
 
     const cfg = erpOAuthFromConfig({
@@ -77,7 +94,7 @@ describe('erp central framework + OAuth + native protocols + DLQ/outbox/local/mo
     expect(erpOAuthTokenUsable(token, 1_000_000)).toBe(true);
     expect(erpOAuthTokenUsable(token, token.expiresAtMs + 1)).toBe(false);
     expect(parseErpOAuthToken({ error: 'invalid_client' }, 0)).toBeNull();
-    expect(erpIsOAuth(erpAuthFromConfig({ auth_type: 'oauth2_client_credentials' }).type)).toBe(true);
+    expect(erpAuthFromConfig({ auth_type: 'oauth2_client_credentials' }).type).toBe('oauth2_client_credentials');
     expect(erpAuthHeaders({ type: 'oauth2_client_credentials', header: 'X-Api-Key', prefix: null }, 'tok'))
       .toEqual({ authorization: 'Bearer tok' });
     expect(svc).toContain('presentedSecret');
@@ -131,7 +148,7 @@ describe('erp central framework + OAuth + native protocols + DLQ/outbox/local/mo
   });
 });
 
-import { erpOdooWriteBody, erpNetSuiteSuiteQl, erpEdiChannel } from "../src/erp-sync/erp-sync.framework";
+import { erpOdooWriteBody, erpNetSuiteSuiteQl, erpNetSuiteUpsertPath, erpNetSuiteWriteBody, erpEdiChannel } from "../src/erp-sync/erp-sync.framework";
 import { ERP_PROVIDER_PRESETS } from "../src/common/erp-providers";
 describe("erp audit completion", () => {
   it("every provider preset maps quantity (and unit where native)", () => {
@@ -140,10 +157,22 @@ describe("erp audit completion", () => {
       expect(p.mapping.item_code).toBeTruthy();
     }
   });
-  it("odoo write/create/unlink and netsuite suiteql are native", () => {
-    expect(JSON.parse(erpOdooWriteBody("items", "create", { name: "x" })).params.method).toBe("create");
-    expect(JSON.parse(erpOdooWriteBody("items", "unlink", {}, [3])).params.args).toEqual([[3]]);
+  it("odoo write/create/unlink and netsuite suiteql/record upsert are native", () => {
+    const session = { database: "prod", username: "u", password: "pw", uid: 7 };
+    const create = JSON.parse(erpOdooWriteBody(session, "items", "create", { name: "x" }));
+    expect(create.params.service).toBe("object");
+    expect(create.params.method).toBe("execute_kw");
+    expect(create.params.args).toEqual(["prod", 7, "pw", "product.product", "create", [{ name: "x" }], {}]);
+    const unlink = JSON.parse(erpOdooWriteBody(session, "items", "unlink", {}, [3]));
+    expect(unlink.params.args).toEqual(["prod", 7, "pw", "product.product", "unlink", [[3]], {}]);
     expect(erpNetSuiteSuiteQl("items", 100, 0).q).toContain("FROM item");
+    // SuiteTalk write side: upsert by externalId on the record API.
+    expect(erpNetSuiteUpsertPath("items", "IT 1"))
+      .toBe("/services/rest/record/v1/inventoryItem/eid:IT%201");
+    expect(erpNetSuiteUpsertPath("invoices", "INV-1"))
+      .toBe("/services/rest/record/v1/vendorBill/eid:INV-1");
+    expect(JSON.parse(erpNetSuiteWriteBody("IT-1", { itemId: "IT-1", displayName: "Steel", bad: null })))
+      .toEqual({ externalId: "IT-1", itemId: "IT-1", displayName: "Steel" });
   });
   it("x12 is its own edi channel", () => {
     expect(erpEdiChannel("x12")?.contentType).toBe("application/edi-x12");
@@ -154,7 +183,11 @@ describe("erp audit completion", () => {
 describe('erp audit wave: native write/read wiring, caps, one outbox', () => {
   it('odoo create/write/unlink and netsuite suiteql have production callers in the sync service', () => {
     expect(svc).toContain('erpOdooWriteBody(');
+    expect(svc).toContain('erpOdooAuthenticateBody(');
+    expect(svc).toContain('odooSession(');
     expect(svc).toContain('erpNetSuiteSuiteQl(');
+    expect(svc).toContain('pushNetSuite(');
+    expect(svc).toContain('erpNetSuiteUpsertPath(');
     expect(svc).toContain('"unlink"');
     expect(svc).toContain('deletePropagation');
   });

@@ -18892,6 +18892,8 @@
     "oracle_api_version": "Oracle Fusion REST API version (e.g. 11.13.18.05)",
     "oracle_organization_code": "Oracle organization code",
     "oracle_resource": "Oracle REST resource (e.g. itemsV2)",
+    "odoo_database": "Odoo database (JSON-RPC external API; the password/API key is the sealed secret)",
+    "odoo_username": "Odoo username (JSON-RPC external API)",
     "lan_allowlist": "LAN allowlist for on-premise ERP (exact hostname, IP or CIDR, comma separated; empty = public addresses only)",
     "mtls_enabled": "mTLS client certificate (sealed below; required for LAN SAP/Oracle when the server demands it)",
     "mtls_cert": "mTLS client certificate (PEM, sealed, never shown back)",
