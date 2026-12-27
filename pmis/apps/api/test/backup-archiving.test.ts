@@ -59,13 +59,13 @@ describe('archiving and retention policies (12430)', () => {
   it('archive-before-delete, terminal rows only, and the audit domain never deletes', () => {
     expect(sql).toContain('archive_before_delete');
     expect(sql).toContain('read_at IS NOT NULL');
-    expect(sql).toContain("status IN ('sent', 'dead', 'logged', 'suppressed')");
-    expect(sql).toContain("set_config('pmis.log_purge', 'mail_outbox', true)");
+    expect(sql).toContain("source = 'mail' AND status IN ('done', 'dead')");
+    expect(sql).not.toContain('mail_outbox');
     expect(sql).toContain('INSERT INTO public.audit_log_archive');
     expect(sql).not.toContain('DELETE FROM public.audit_log');
     expect(sql).toContain('LIMIT 5000');
-    // Mail bodies (secret links) never enter the archive payload.
-    expect(sql).toContain("to_jsonb(m) - 'body_text'");
+    // Mail payloads (secret links) never enter the archive payload.
+    expect(sql).toContain("to_jsonb(m) - 'subject'");
   });
 
   it('the routes, screen and contract carry the five archiving operations', () => {

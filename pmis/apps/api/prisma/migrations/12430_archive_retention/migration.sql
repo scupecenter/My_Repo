@@ -5,7 +5,7 @@
 -- and a legal hold that stops every run. Doors are admin.settings with a reason, version-checked and
 -- audited; the dry run counts what is due and changes nothing. A run archives first (when the policy
 -- says so) into archive_records, then deletes the source rows in one batch of at most 5000:
--- read notifications and terminal mail only (mail through its own log_purge guard). The audit domain
+-- read notifications and terminal mail events only (mail on the one automation_event_outbox). The audit domain
 -- is archive-only here: due rows are copied into the existing audit_log_archive (1844) and the live
 -- audit log is never deleted by this door - the signed nightly purge remains its only deleter, and
 -- the logs legal hold (log_legal_hold_active) stops the audit run too. Defaults are disabled, so
@@ -131,8 +131,8 @@ BEGIN
     SELECT count(*) INTO n FROM public.notifications
      WHERE read_at IS NOT NULL AND created_at < now() - make_interval(days => p_days);
   ELSIF p_domain = 'mail' THEN
-    SELECT count(*) INTO n FROM public.mail_outbox
-     WHERE status IN ('sent', 'dead', 'logged', 'suppressed')
+    SELECT count(*) INTO n FROM public.automation_event_outbox
+     WHERE source = 'mail' AND status IN ('done', 'dead')
        AND created_at < now() - make_interval(days => p_days);
   ELSIF p_domain = 'audit' THEN
     SELECT count(*) INTO n FROM public.audit_log a
@@ -190,25 +190,23 @@ BEGIN
     GET DIAGNOSTICS deleted = ROW_COUNT;
   ELSIF p_domain = 'mail' THEN
     WITH due AS (
-      SELECT id FROM public.mail_outbox
-       WHERE status IN ('sent', 'dead', 'logged', 'suppressed')
+      SELECT id FROM public.automation_event_outbox
+       WHERE source = 'mail' AND status IN ('done', 'dead')
          AND created_at < now() - make_interval(days => cur.retention_days)
        ORDER BY created_at LIMIT 5000)
     , moved AS (
       INSERT INTO public.archive_records (domain, source_id, payload)
-      SELECT 'mail', m.id::text, to_jsonb(m) - 'body_text' FROM public.mail_outbox m JOIN due ON due.id = m.id
+      SELECT 'mail', m.id::text, to_jsonb(m) - 'subject' FROM public.automation_event_outbox m JOIN due ON due.id = m.id
        WHERE cur.archive_before_delete
       ON CONFLICT (domain, source_id) DO NOTHING RETURNING 1)
     SELECT count(*) INTO archived FROM moved;
-    PERFORM set_config('pmis.log_purge', 'mail_outbox', true);
     WITH due AS (
-      SELECT id FROM public.mail_outbox
-       WHERE status IN ('sent', 'dead', 'logged', 'suppressed')
+      SELECT id FROM public.automation_event_outbox
+       WHERE source = 'mail' AND status IN ('done', 'dead')
          AND created_at < now() - make_interval(days => cur.retention_days)
        ORDER BY created_at LIMIT 5000)
-    DELETE FROM public.mail_outbox m USING due WHERE m.id = due.id;
+    DELETE FROM public.automation_event_outbox m USING due WHERE m.id = due.id;
     GET DIAGNOSTICS deleted = ROW_COUNT;
-    PERFORM set_config('pmis.log_purge', '', true);
   ELSIF p_domain = 'audit' THEN
     WITH moved AS (
       INSERT INTO public.audit_log_archive (id, "at", actor_id, on_behalf_of, action, entity_type, entity_id,
@@ -247,7 +245,8 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON archive_retention_policies TO pmis_definer;
   GRANT SELECT, INSERT ON archive_records TO pmis_definer;
   GRANT SELECT, DELETE ON public.notifications TO pmis_definer;
-  GRANT SELECT ON public.mail_outbox, public.audit_log TO pmis_definer;
+  GRANT SELECT, DELETE ON public.automation_event_outbox TO pmis_definer;
+  GRANT SELECT ON public.audit_log TO pmis_definer;
   -- audit_log_archive is created by 1844, which sorts after this file on a fresh database and
   -- itself grants SELECT, INSERT on it to pmis_definer; grant here too when it already exists
   -- (an upgraded database), and never fail the fresh order on its absence.

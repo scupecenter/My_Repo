@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useArchivePolicies, useBackupActivation, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSyncBackupObjects, useDeleteBackupConnection, useEnableRestoreDrill, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
+import { useArchivePolicies, useBackupActivation, useBackupObjects, useBackupSettings, useResetArchivePolicy, useRunArchivePolicy, useSaveArchivePolicy, useTestArchivePolicy, type ArchivePolicy, useRestoreLive, useRestoreRun, useRestoreTest, useRunBackup, useSyncBackupObjects, useDeleteBackupConnection, useEnableRestoreDrill, useSaveBackupActivation, useSaveStorageSettings, useStorageSettings, useTestBackupActivation, useTestStorageSettings, type BackupRun } from '@/api/backupSettings';
 import { ApiError } from '@/api/client';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { BACKUP_CATALOGUE } from '../../../../connectmobile/src/backup';
 
 const OUTCOME_TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', failed: 'bg-dangerSoft text-dangerText', running: 'bg-warnSoft text-warnText', skipped: 'bg-card2 text-mute' };
 
@@ -23,6 +24,7 @@ export function BackupSettings() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const q = useBackupSettings();
+  const objects = useBackupObjects();
   if (!q.data) return <QueryFallback queries={[q]} testid="backup-settings-loading" />;
   const s = q.data;
   const refresh = () => { void q.refetch(); };
@@ -45,6 +47,7 @@ export function BackupSettings() {
         <div>
           <h2 className="font-bold">{t('backupSettings.title')}</h2>
           <p className="text-sm text-mute">{t('backupSettings.note')}</p>
+          <p className="text-sm text-mute" data-testid="backup-catalogue">{lang === 'ar' ? BACKUP_CATALOGUE.label_ar : BACKUP_CATALOGUE.label_en}{objects.data ? ` · ${objects.data.total}` : ''}</p>
         </div>
         <button type="button" className="btn gap-1" data-testid="backup-refresh" aria-label={t('backupSettings.refresh')} onClick={refresh}><RefreshCw size={15} aria-hidden />{t('backupSettings.refresh')}</button>
       </div>

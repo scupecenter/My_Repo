@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type { components } from "./schema";
+import {
+  backupDelete, backupObjects, backupStatus, backupSync,
+  type BackupApi, type BackupActivationStatus,
+} from "../../../connectmobile/src/backup";
+
+const backupApi: BackupApi = {
+  get: (path) => api.get(path),
+  post: (path, body) => api.post(path, { body }),
+  del: (path, body) => api.del(path, { body }),
+};
 
 /**
  * Settings > Data > Backup and Storage (settings-completeness audit P14, gap 12; migrations 12322/12422):
@@ -75,7 +85,9 @@ export const useTestStorageSettings = () =>
 type BackupActivation = components["schemas"]["BackupActivation"];
 type BackupActivationSave = components["schemas"]["BackupActivationSave"] & { version: number };
 export const useBackupActivation = () =>
-  useQuery({ queryKey: ["backup-activation"], queryFn: () => api.get<BackupActivation>("/settings/backup/activation"), retry: false });
+  useQuery({ queryKey: ["backup-activation"], queryFn: async () => (await backupStatus(backupApi)) as BackupActivationStatus as BackupActivation, retry: false });
+export const useBackupObjects = () =>
+  useQuery({ queryKey: ["backup-activation-objects"], queryFn: () => backupObjects(backupApi), retry: false });
 export const useSaveBackupActivation = () => {
   const qc = useQueryClient();
   return useMutation<BackupActivation, ApiError, BackupActivationSave>({
@@ -97,7 +109,7 @@ export const useRunBackup = () => {
 export const useSyncBackupObjects = () => {
   const qc = useQueryClient();
   return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
-    mutationFn: (body) => api.post("/settings/backup/activation/sync", { body }),
+    mutationFn: (body) => backupSync(backupApi, body.reason),
     onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
   });
 };
@@ -111,7 +123,7 @@ export const useEnableRestoreDrill = () => {
 export const useDeleteBackupConnection = () => {
   const qc = useQueryClient();
   return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
-    mutationFn: (body) => api.del("/settings/backup/activation", { body }),
+    mutationFn: (body) => backupDelete(backupApi, body.reason),
     onSettled: () => qc.invalidateQueries({ queryKey: ["backup-activation"] }),
   });
 };

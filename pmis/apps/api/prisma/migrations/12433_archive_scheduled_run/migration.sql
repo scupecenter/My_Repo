@@ -78,25 +78,23 @@ BEGIN
     GET DIAGNOSTICS deleted = ROW_COUNT;
   ELSIF p_domain = 'mail' THEN
     WITH due AS (
-      SELECT id FROM public.mail_outbox
-       WHERE status IN ('sent', 'dead', 'logged', 'suppressed')
+      SELECT id FROM public.automation_event_outbox
+       WHERE source = 'mail' AND status IN ('done', 'dead')
          AND created_at < now() - make_interval(days => cur.retention_days)
        ORDER BY created_at LIMIT 5000)
     , moved AS (
       INSERT INTO public.archive_records (domain, source_id, payload)
-      SELECT 'mail', m.id::text, to_jsonb(m) - 'body_text' FROM public.mail_outbox m JOIN due ON due.id = m.id
+      SELECT 'mail', m.id::text, to_jsonb(m) - 'subject' FROM public.automation_event_outbox m JOIN due ON due.id = m.id
        WHERE cur.archive_before_delete
       ON CONFLICT (domain, source_id) DO NOTHING RETURNING 1)
     SELECT count(*) INTO archived FROM moved;
-    PERFORM set_config('pmis.log_purge', 'mail_outbox', true);
     WITH due AS (
-      SELECT id FROM public.mail_outbox
-       WHERE status IN ('sent', 'dead', 'logged', 'suppressed')
+      SELECT id FROM public.automation_event_outbox
+       WHERE source = 'mail' AND status IN ('done', 'dead')
          AND created_at < now() - make_interval(days => cur.retention_days)
        ORDER BY created_at LIMIT 5000)
-    DELETE FROM public.mail_outbox m USING due WHERE m.id = due.id;
+    DELETE FROM public.automation_event_outbox m USING due WHERE m.id = due.id;
     GET DIAGNOSTICS deleted = ROW_COUNT;
-    PERFORM set_config('pmis.log_purge', '', true);
   ELSIF p_domain = 'audit' THEN
     WITH moved AS (
       INSERT INTO public.audit_log_archive (id, "at", actor_id, on_behalf_of, action, entity_type, entity_id,
