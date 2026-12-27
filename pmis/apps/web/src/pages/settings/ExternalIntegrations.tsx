@@ -403,6 +403,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         <button className="btn btn-primary" disabled={!dirty || save.isPending || jiraBlocked} onClick={() => setReasonOpen(true)}>{t('extint.save')}</button>
       </div>
       {jiraBlocked && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
+      {item.kind === 'slack' && enabled && !item.enabled && <p className="mt-2 text-sm text-mute" role="status">{t('extint.test_required_before_enable')}</p>}
       {testResult && <p className="mt-2 text-sm" role="status">{testResult}</p>}
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}

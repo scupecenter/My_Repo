@@ -363,6 +363,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **sla_rule_sets**: `sla_rule_set_items` (set_id), `sla_rules` (rule_set_id)
 - **sla_rules**: `task_instances` (sla_rule_id)
 - **slack_workspaces**: `slack_created_records` (team_id), `slack_user_links` (team_id)
+- **Slack package 5**: `ext_integration_settings` (kind=slack, sealed envelope, server-only test-fingerprint proof) → `slack_messages` (dedup_key, retry/DLQ log) + `slack_workspaces`/`slack_user_links`; activation requires a fresh Test Connection proof, full delete wipes config+secret; channels list follows Slack cursor pagination. Report: message log + connection-test records; Mobile: settings status only, no secret.
 - **snag_photos**: `media_geo` (snag_photo_id)
 - **snag_types**: `document_type_placements` (snag_type_id), `snags` (snag_type_id)
 - **snags**: `snag_level_voters` (snag_id), `snag_photos` (snag_id), `voice_notes` (snag_id)

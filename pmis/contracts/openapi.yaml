@@ -4518,7 +4518,7 @@ paths:
       operationId: slackTestConnectionReal
       summary: Connection test with a real provider proof (reason, audited)
       description: |
-        0.15.99959. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list. 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
+        0.15.99959. System Admin (403 `action_forbidden` otherwise). Runs before activation and after it; notify and inbound keep refusing while off. Bot token: `auth.test`. Webhook only: a real test post through the incoming webhook. Recorded in the message log; the result carries the checks list, a non-secret test fingerprint and the activation-proof expiry. A successful test is required before enabling (exact channel/base URL/secret, 10 minutes). 422 when no webhook URL or bot token is stored. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4531,6 +4531,32 @@ paths:
       responses:
         '200':
           description: The recorded test result with its checks.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/slack/connection:
+    delete:
+      tags: [settings]
+      operationId: deleteSlackConnection
+      summary: Delete the Slack connection (full-delete lifecycle, audited)
+      description: |
+        Package 5 completion. System Admin. Disabled, config emptied and the sealed
+        secret wiped in one audited save; message log/history stay as records and
+        nothing can send or receive until settings are re-entered and tested again.
+        Enabling Slack (or changing channel/base URL/secret while on) requires a
+        successful Test Connection of exactly those values within 10 minutes; the
+        test result carries a non-secret fingerprint and proof expiry. The channel
+        list follows Slack cursor pagination inbound, deduped by channel id.
+      parameters:
+        - name: reason
+          in: query
+          required: true
+          schema: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Deleted; unconfigured and off.
           content:
             application/json:
               schema: {type: object, additionalProperties: true}

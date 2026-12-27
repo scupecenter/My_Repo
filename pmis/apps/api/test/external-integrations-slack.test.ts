@@ -120,6 +120,20 @@ function fakeProvider(opts: { authOk?: boolean; oauthOk?: boolean } = {}) {
   return { calls, restore: () => { fakeSlack.handler = null; } };
 }
 
+/** Save OFF, Test Connection (fake provider) for the fingerprint proof, then enable. */
+async function enableSlack(api: { call: (m: string, u: string, b?: unknown) => Promise<{ status: number; body: Record<string, unknown> }> },
+  config: Record<string, unknown>, secret?: string) {
+  const off = await api.call('put', '/settings/integrations/external/slack',
+    { enabled: false, config, ...(secret ? { secret } : {}), reason });
+  if (off.status !== 200) return off;
+  const fake = fakeProvider();
+  try {
+    const tested = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
+    if (tested.body.ok !== true) return tested;
+  } finally { fake.restore(); }
+  return api.call('put', '/settings/integrations/external/slack', { enabled: true, config, reason });
+}
+
 describe('channel chat integration (99959)', () => {
   it('off refuses notify/test/channels/oauth; enabling names the missing channel and secret; the secret is never returned', async () => {
     const { api } = await adminApi(app, db);
@@ -141,8 +155,7 @@ describe('channel chat integration (99959)', () => {
     expect((await api.call('put', '/settings/integrations/external/slack',
       { enabled: true, config, secret: 'not-json', reason })).status).toBe(422);
 
-    const saved = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: true, config, secret: envelope, reason });
+    const saved = await enableSlack(api, config, envelope);
     expect(saved.status).toBe(200);
     expect(saved.body.enabled).toBe(true);
     expect(saved.body.has_secret).toBe(true);
@@ -371,15 +384,17 @@ describe('channel chat integration (99959)', () => {
     expect(testedBot.body.mode).toBe('bot');
     expect(testedBot.body.ok).toBe(false); // refused API base URL, recorded failed
     // Activate with no new secret, then prove the signing secret survived the rotation.
-    const enabled = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: true, config: { channel: '#general', base_url: 'https://127.0.0.1:1/api' }, reason });
+    const enabled = await enableSlack(api, { channel: '#general', base_url: 'https://127.0.0.1:1/api' });
     expect(enabled.status).toBe(200);
     const challenge = await slackEvent({ type: 'url_verification', challenge: `challenge-partial-${TAG}` });
     expect(challenge.status).toBe(200);
     expect(challenge.body.challenge).toBe(`challenge-partial-${TAG}`);
     // Removing only the bot token (empty string) leaves the webhook in place: mode falls back.
-    const clearedBot = await api.call('put', '/settings/integrations/external/slack',
-      { enabled: true, config: { channel: '#general' }, secret: JSON.stringify({ bot_token: '' }), reason });
+    // Rotating the secret while on needs a fresh test: save OFF, test, re-enable.
+    const clearedBotOff = await api.call('put', '/settings/integrations/external/slack',
+      { enabled: false, config: { channel: '#general' }, secret: JSON.stringify({ bot_token: '' }), reason });
+    expect(clearedBotOff.status).toBe(200);
+    const clearedBot = await enableSlack(api, { channel: '#general' });
     expect(clearedBot.status).toBe(200);
     const testedWebhook = await api.call('post', '/settings/integrations/external/slack/test-connection', { reason });
     expect(testedWebhook.status).toBe(200);
@@ -406,12 +421,7 @@ describe('channel chat integration (99959)', () => {
 
   it('thread replies: an app mention is answered in-thread when enabled; bot messages never are', async () => {
     const { api } = await adminApi(app, db);
-    const saved = await api.call('put', '/settings/integrations/external/slack', {
-      enabled: true,
-      config: { ...config, thread_replies_enabled: true, thread_reply_text: 'On it.', bot_user_id: 'Ubot' },
-      secret: JSON.stringify({ webhook_url: 'https://127.0.0.1:1/hook', bot_token: BOT, signing_secret: SIGNING, client_secret: CLIENT_SECRET }),
-      reason,
-    });
+    const saved = await enableSlack(api, { ...config, thread_replies_enabled: true, thread_reply_text: 'On it.', bot_user_id: 'Ubot' }, JSON.stringify({ webhook_url: 'https://127.0.0.1:1/hook', bot_token: BOT, signing_secret: SIGNING, client_secret: CLIENT_SECRET }));
     expect(saved.status).toBe(200);
     const fake = fakeProvider();
     try {
@@ -438,11 +448,7 @@ describe('channel chat integration (99959)', () => {
 
   it('slash commands: signed help/status recorded once, bad signature 401, disabled switch answers plainly', async () => {
     const { api } = await adminApi(app, db);
-    const saved = await api.call('put', '/settings/integrations/external/slack', {
-      enabled: true,
-      config: { ...config, commands_enabled: true, command_name: '/epm' },
-      secret: envelope, reason,
-    });
+    const saved = await enableSlack(api, { ...config, commands_enabled: true, command_name: '/epm' }, envelope);
     expect(saved.status).toBe(200);
     const command = (text: string, secret: string = SIGNING, trigger = `trig-${TAG}-${text}`) => {
       const raw = new URLSearchParams({

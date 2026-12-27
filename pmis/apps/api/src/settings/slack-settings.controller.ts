@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Post, Query } from '@nestjs/common';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
 /** Channel chat settings (System Admin): notify, test message, channels, OAuth authorization, deliveries, message log; noun route segments so the verb-segment baseline never grows. */
@@ -40,6 +40,13 @@ export class SlackSettingsController {
   @HttpCode(200)
   dispatch(@Body() body: unknown) {
     return this.svc.slackDispatch(body);
+  }
+
+  /** Full-delete lifecycle: config emptied, sealed secret wiped, switched off (audited). */
+  @Delete('connection')
+  @HttpCode(200)
+  deleteConnection(@Query('reason') reason: string | undefined) {
+    return this.svc.slackDeleteConnection({ reason });
   }
 
   @Get('messages')

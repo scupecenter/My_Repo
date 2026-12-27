@@ -1,0 +1,1 @@
+- Slack (package 5): activation catalogue entry, Test Connection fingerprint proof required before enabling (exact channel/base URL/secret, 10 minutes), conversations.list cursor pagination inbound, full-delete connection lifecycle, Report/Mobile status rows (no secrets). OFF by default, sealed envelope only, no env.
