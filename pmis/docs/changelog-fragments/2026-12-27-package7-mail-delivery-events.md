@@ -1,0 +1,1 @@
+Package 7 (Resend/SendGrid/Mailgun): signed delivery-event door — signature verification (Svix, SendGrid ECDSA, Mailgun HMAC), normalised bounce/complaint/delivered events with dedupe and suppression classification, test-before-activate fingerprint gate, and complete-delete plan. Sending, sealed store, settings screen and pinned-https transport already exist beside SMTP.
