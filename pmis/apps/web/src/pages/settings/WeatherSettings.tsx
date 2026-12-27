@@ -48,6 +48,7 @@ export function WeatherSettings() {
           <input type="checkbox" data-testid="weather-enabled" checked={v.enabled} onChange={(e) => setDraft({ ...v, enabled: e.target.checked })} />
           {t("weatherSettings.enabled")}
         </label>
+        <FieldErr errs={errs} path="/enabled" />
         <label className="block text-sm">
           <span className="font-semibold">{t("weatherSettings.provider")}</span>
           <Select className="input mt-1 w-full max-w-xl" data-testid="weather-provider" value={v.provider} onChange={(e) => setDraft({ ...v, provider: e.target.value as WeatherConfigInput["provider"] })} {...fieldAria(errs, '/provider')}>

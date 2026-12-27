@@ -16,6 +16,11 @@
 --   * admin_delete_weather_config(reason, version): complete delete --
 --     OFF defaults, the site_weather cache rows and the recorded test all
 --     go, audited.
+--   * weather_store refuses to write while OFF or for a provider other
+--     than the configured one, so a refresh already in flight cannot
+--     resurrect the cache after a complete delete, a disable or a
+--     provider switch; site_weather.site_id gains its FK to sites
+--     (ON DELETE CASCADE, orphans dropped first).
 --   * weather_settings_guard trigger on settings: the same gate at EVERY
 --     door, not only admin_save_weather_config. The generic settings
 --     engine (admin_save_setting, 9640), a marketplace snapshot restore or
@@ -53,6 +58,7 @@ BEGIN
   INSERT INTO public.settings (key, value, description, updated_at, updated_by)
   VALUES ('weather.test', v, 'Package 12: last weather Test Connection result for one exact configuration fingerprint.', now(), public.app_actor())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp(), updated_by = public.app_actor();
+  PERFORM set_config('app.weather_test_door', '', true);
   PERFORM public.log_audit_write('weather_test_connection', 'setting', 'weather.config', NULL, v, btrim(p_reason));
   RETURN v;
 END
@@ -97,7 +103,7 @@ BEGIN
      AND (NOT coalesce((cur ->> 'enabled')::boolean, false)
           OR public.weather_config_fingerprint(cur) IS DISTINCT FROM public.weather_config_fingerprint(clean)) THEN
     SELECT value INTO t FROM public.settings WHERE key = 'weather.test';
-    IF t IS NULL OR coalesce((t ->> 'ok')::boolean, false) IS NOT TRUE
+    IF t IS NULL OR (t -> 'ok') IS DISTINCT FROM 'true'::jsonb
        OR (t ->> 'fingerprint') IS DISTINCT FROM public.weather_config_fingerprint(clean)
        OR coalesce((t ->> 'at')::timestamptz, '-infinity'::timestamptz) <= now() - interval '24 hours' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -167,16 +173,24 @@ BEGIN
     RETURN NEW;
   END IF;
   IF NEW.key = 'weather.config'
-     AND coalesce((NEW.value ->> 'enabled')::boolean, false) THEN
+     AND (NEW.value -> 'enabled') IS NOT DISTINCT FROM 'true'::jsonb THEN
+    IF (NEW.value ->> 'provider') NOT IN ('open_meteo', 'met_no')
+       OR EXISTS (SELECT 1 FROM unnest(ARRAY['days','refresh_minutes','rain_mm','wind_kmh','heat_c']) k
+                  WHERE jsonb_typeof(NEW.value -> k) IS DISTINCT FROM 'number'
+                     OR (NEW.value ->> k) !~ '^[0-9]+$') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/enabled', 'invalid',
+          'The weather configuration fields must be whole numbers for a known provider.'))));
+    END IF;
     -- Saving the unchanged enabled configuration stays allowed, exactly
     -- as in admin_save_weather_config; any change re-locks activation.
-    IF TG_OP = 'UPDATE' AND coalesce((OLD.value ->> 'enabled')::boolean, false)
+    IF TG_OP = 'UPDATE' AND (OLD.value -> 'enabled') IS NOT DISTINCT FROM 'true'::jsonb
        AND public.weather_config_fingerprint(OLD.value)
            IS NOT DISTINCT FROM public.weather_config_fingerprint(NEW.value) THEN
       RETURN NEW;
     END IF;
     SELECT value INTO t FROM public.settings WHERE key = 'weather.test';
-    IF t IS NULL OR coalesce((t ->> 'ok')::boolean, false) IS NOT TRUE
+    IF t IS NULL OR (t -> 'ok') IS DISTINCT FROM 'true'::jsonb
        OR (t ->> 'fingerprint') IS DISTINCT FROM public.weather_config_fingerprint(NEW.value)
        OR coalesce((t ->> 'at')::timestamptz, '-infinity'::timestamptz) <= now() - interval '24 hours' THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -193,6 +207,37 @@ CREATE TRIGGER weather_settings_guard
   BEFORE INSERT OR UPDATE OR DELETE ON public.settings
   FOR EACH ROW EXECUTE FUNCTION public.weather_settings_guard();
 
+-- The cache writer obeys the live configuration (package 12 re-audit):
+-- while OFF, or for any provider but the configured one, a store is a
+-- no-op, so an in-flight refresh cannot undo a complete delete, a
+-- disable or a provider switch. Dedupe stays one row per site (PK).
+CREATE OR REPLACE FUNCTION public.weather_store(p_site uuid, p_provider text, p_lat numeric, p_lon numeric, p_forecast jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE c jsonb := public.weather_config_json();
+BEGIN
+  IF p_provider NOT IN ('open_meteo', 'met_no') OR p_forecast IS NULL OR jsonb_typeof(p_forecast) <> 'array' OR jsonb_array_length(p_forecast) > 16 THEN
+    RAISE EXCEPTION 'weather_store: invalid input' USING ERRCODE = '22023';
+  END IF;
+  IF (c -> 'enabled') IS DISTINCT FROM 'true'::jsonb OR (c ->> 'provider') IS DISTINCT FROM p_provider THEN RETURN; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.sites WHERE id = p_site) THEN RETURN; END IF;
+  INSERT INTO public.site_weather (site_id, provider, latitude, longitude, forecast, fetched_at) VALUES (p_site, p_provider, round(p_lat, 6), round(p_lon, 6), p_forecast, now())
+  ON CONFLICT (site_id) DO UPDATE SET provider = excluded.provider, latitude = excluded.latitude, longitude = excluded.longitude, forecast = excluded.forecast, fetched_at = excluded.fetched_at;
+END
+$$;
+
+-- Inbound integrity: the cache row belongs to its site. Orphans (sites
+-- deleted while no FK existed) go first, then the FK cascades.
+DELETE FROM public.site_weather w WHERE NOT EXISTS (SELECT 1 FROM public.sites s WHERE s.id = w.site_id);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'site_weather_site_fk'
+                   AND conrelid = 'public.site_weather'::regclass) THEN
+    ALTER TABLE public.site_weather
+      ADD CONSTRAINT site_weather_site_fk FOREIGN KEY (site_id)
+      REFERENCES public.sites (id) ON DELETE CASCADE;
+  END IF;
+END $$;
+
 -- FORCE RLS on the cache (9151/9565 already force it; re-asserted here so
 -- the package gate is complete in one migration, idempotent).
 ALTER TABLE public.site_weather FORCE ROW LEVEL SECURITY;
@@ -202,7 +247,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['weather_config_fingerprint(jsonb)', 'weather_record_test(text,boolean,text)',
       'admin_save_weather_config(jsonb,text,integer)', 'admin_delete_weather_config(text,integer)',
-      'weather_settings_guard()'] LOOP
+      'weather_settings_guard()', 'weather_store(uuid,text,numeric,numeric,jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

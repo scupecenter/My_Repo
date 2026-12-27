@@ -93,5 +93,15 @@ describe('weather package 12 sync', () => {
     expect(mig).toContain('weather_settings_guard');
     expect(mig).toContain('app.weather_test_door');
     expect(mig).toContain('FORCE ROW LEVEL SECURITY');
+    expect(mig).toContain('site_weather_site_fk');
+    expect(mig).toContain('ON DELETE CASCADE');
+    expect(mig).toContain("c ->> 'provider') IS DISTINCT FROM p_provider");
+  });
+  it('no env, no internal name leaves to the provider, DNS failures retry', () => {
+    const svc = readFileSync(join(__dirname, '..', 'src', 'weather', 'weather.service.ts'), 'utf8');
+    expect(svc).not.toContain('process.env');
+    expect(svc).not.toContain('Sham');
+    expect(svc).toContain('host not found');
+    expect(svc).toContain('count(*)::int');
   });
 });

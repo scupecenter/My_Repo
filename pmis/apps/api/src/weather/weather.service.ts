@@ -23,7 +23,7 @@ const GAP_MS = 200;
 const MAX_ATTEMPTS = 3;
 const MAX_BODY_BYTES = 1_000_000;
 /** MET Norway asks every client to name itself. No contact data of a person goes in. */
-const USER_AGENT = "Sham-PMIS-weather-overlay/1.0 (site planning; non-personal)";
+const USER_AGENT = "Telecom-ALM-weather-overlay/1.0 (site planning; non-personal)";
 
 interface ConfigJson {
   enabled: boolean;
@@ -137,11 +137,13 @@ export class WeatherService extends TickingJobService {
   async forecast(_auth: AuthContext, raw: unknown) {
     const q = parse(weatherForecastQuerySchema, raw);
     // the caller's own region rules decide which sites exist for them
-    const ids = q.site_ids.length
-      ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE id = ANY (${q.site_ids}::uuid[]) ORDER BY id`)
-      : await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM sites WHERE is_active ORDER BY id LIMIT 2000`;
-    const total = ids.length;
-    const page = ids.slice(q.offset, q.offset + q.limit).map((x) => x.id);
+    const where = q.site_ids.length
+      ? Prisma.sql`is_active AND id = ANY (${q.site_ids}::uuid[])`
+      : Prisma.sql`is_active`;
+    const counted = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM sites WHERE ${where}`);
+    const total = counted[0]?.n ?? 0;
+    const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE ${where} ORDER BY id LIMIT ${q.limit}::int OFFSET ${q.offset}::int`);
+    const page = ids.map((x) => x.id);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT weather_forecast_json(${page}::uuid[]) AS j`);
     return { ...r[0]!.j, total, limit: q.limit, offset: q.offset };
   }
@@ -162,7 +164,11 @@ export class WeatherService extends TickingJobService {
       let retryAfter: number | undefined;
       try {
         const resolved = await resolveWebhookUrl(url);
-        if ("error" in resolved || resolved.target.host !== PROVIDER_HOSTS[provider]) return null;
+        if ("error" in resolved) {
+          // A DNS failure is transient and retried; a blocked address never is.
+          if (resolved.error !== "host not found") return null;
+        } else if (resolved.target.host !== PROVIDER_HOSTS[provider]) return null;
+        else {
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: "GET",
           headers: { accept: "application/json", "user-agent": USER_AGENT },
@@ -176,6 +182,7 @@ export class WeatherService extends TickingJobService {
         }
         if (res.status !== 429 && res.status < 500) return null;
         retryAfter = retryAfterOf(res.headers);
+        }
       } catch {
         // network, TLS, timeout or an oversized/malformed body: retry below
       }
