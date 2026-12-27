@@ -233,6 +233,16 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
+    key: 'weather', provider: 'weather', display_name: 'Weather (Open-Meteo / MET Norway)', auth_type: 'none',
+    deployment_modes: ['cloud'],
+    config_defaults: { enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42 },
+    required_config: ['provider'],
+    secret_fields: [],
+    scopes: [{ name: 'forecast:read', purpose: 'Read the site forecast from the fixed official host of the chosen free source.' }],
+    webhook_events: [], expiry_fields: [],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},

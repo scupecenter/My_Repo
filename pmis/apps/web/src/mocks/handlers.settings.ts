@@ -1238,26 +1238,37 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/weather/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Partial<WxCfg>;
-    const cfg = { provider: b.provider === 'met_no' ? 'met_no' : 'open_meteo', days: b.days ?? 3, refresh_minutes: b.refresh_minutes ?? 180, rain_mm: b.rain_mm ?? 10, wind_kmh: b.wind_kmh ?? 40, heat_c: b.heat_c ?? 42 };
+    const b = (await request.json().catch(() => ({}))) as Partial<WxCfg> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (b.provider !== 'open_meteo' && b.provider !== 'met_no') errs.push({ path: '/provider', code: 'invalid' });
+    const range: Record<string, [number, number]> = { days: [1, 7], refresh_minutes: [60, 1440], rain_mm: [1, 500], wind_kmh: [10, 300], heat_c: [20, 60] };
+    for (const [k, [lo, hi]] of Object.entries(range)) { const v = (b as Record<string, unknown>)[k]; if (!Number.isInteger(v) || (v as number) < lo || (v as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); }
+    if (errs.length) return fields(...errs);
+    const cfg = { provider: b.provider!, days: b.days!, refresh_minutes: b.refresh_minutes!, rain_mm: b.rain_mm!, wind_kmh: b.wind_kmh!, heat_c: b.heat_c! };
     wxTestFp = [cfg.provider, cfg.days, cfg.refresh_minutes, cfg.rain_mm, cfg.wind_kmh, cfg.heat_c].join('|');
     return HttpResponse.json({ ok: true, provider: cfg.provider, fingerprint: wxTestFp, tested_at: new Date().toISOString() });
   }),
   http.delete(`${B}/settings/weather`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, settingsState.wxState.version); if (p) return p;
     wxTestFp = null;
     setWxState({ ...settingsState.wxState, enabled: false, provider: 'open_meteo', days: 3, refresh_minutes: 180, rain_mm: 10, wind_kmh: 40, heat_c: 42, version: settingsState.wxState.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json({ ...settingsState.wxState }, tag(settingsState.wxState.version));
   }),
-  http.get(`${B}/weather/forecast`, () => {
+  http.get(`${B}/weather/forecast`, ({ request }) => {
     const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const limit = Math.min(2000, Math.max(1, Number(q.get('limit') ?? 2000) || 2000));
+    const offset = Math.max(0, Number(q.get('offset') ?? 0) || 0);
     const head = { enabled: settingsState.wxState.enabled, provider: settingsState.wxState.provider, days: settingsState.wxState.days, thresholds: { rain_mm: settingsState.wxState.rain_mm, wind_kmh: settingsState.wxState.wind_kmh, heat_c: settingsState.wxState.heat_c } };
-    if (!settingsState.wxState.enabled) return HttpResponse.json({ ...head, sites: [] });
-    const sites = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => ({ i, m: mapItem(i) })).filter((x) => x.m.overall_status !== 'cancelled' && x.m.has_coordinates)
       .map((x) => ({ site_id: x.m.id, provider: settingsState.wxState.provider, fetched_at: new Date().toISOString(), days: wxDays(x.i) }));
-    return HttpResponse.json({ ...head, sites });
+    if (!settingsState.wxState.enabled) return HttpResponse.json({ ...head, sites: [], total: all.length, limit, offset });
+    return HttpResponse.json({ ...head, sites: all.slice(offset, offset + limit), total: all.length, limit, offset });
   }),
   http.get(`${B}/warranty-dlp/default-months`, ({ request }) => {
     const g = guard(); if (g) return g;

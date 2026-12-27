@@ -81,11 +81,14 @@ export class ReportsService {
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
     const boardPack = await this.boardPackCfg();
+    const weatherOn = await this.weatherEnabled();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
+      // Package 12: the weather report is offered only while the overlay is on.
+      if (r.source === 'weather' && !weatherOn) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
@@ -494,6 +497,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'weather') base = await this.weatherRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +591,70 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+  /** Package 12: true only while the weather overlay setting is enabled. */
+  private async weatherEnabled(): Promise<boolean> {
+    try {
+      const r = await this.door.queryRows<{ j: { enabled?: boolean } }[]>`SELECT weather_config_json() AS j`;
+      return r[0]?.j?.enabled === true;
+    } catch { return false; }
+  }
+
+  /**
+   * Package 12 (Weather): one row per site-day from the same server cache
+   * the forecast door serves (weather_forecast_json), for sites inside the
+   * caller's dashboard regions only. While the overlay is OFF the cache
+   * door serves nothing, so the report is empty; no provider is called
+   * from a report run and no secret exists.
+   */
+  private async weatherRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const regions = await this.access.requireRegions('dashboard', 'view');
+    const columns: Col[] = [
+      { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
+      { code: 'name', label_en: 'Site', label_ar: 'الموقع', kind: 'text' },
+      { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
+      { code: 'state', label_en: 'Condition', label_ar: 'الحالة', kind: 'text' },
+      { code: 'date', label_en: 'Date', label_ar: 'التاريخ', kind: 'date' },
+      { code: 'tmax', label_en: 'High (C)', label_ar: 'العظمى (°م)', kind: 'number' },
+      { code: 'tmin', label_en: 'Low (C)', label_ar: 'الصغرى (°م)', kind: 'number' },
+      { code: 'rain_mm', label_en: 'Rain (mm)', label_ar: 'المطر (مم)', kind: 'number' },
+      { code: 'wind_kmh', label_en: 'Wind (km/h)', label_ar: 'الرياح (كم/س)', kind: 'number' },
+      { code: 'gust_kmh', label_en: 'Gusts (km/h)', label_ar: 'الهبّات (كم/س)', kind: 'number' },
+      { code: 'provider', label_en: 'Source', label_ar: 'المصدر', kind: 'text' },
+      { code: 'created_at', label_en: 'Fetched', label_ar: 'جُلب في', kind: 'date' },
+    ];
+    const sites = await this.door.queryRows<{ id: string; site_code: string; name: string; region: string }[]>(Prisma.sql`
+      SELECT s.id::text AS id, s.site_code, s.name, s.region_id::text AS region
+      FROM sites s
+      WHERE s.is_active
+        AND ${regions === null ? Prisma.sql`true` : Prisma.sql`s.region_id = ANY(${regions}::int[])`}
+        AND (${p.region_id ?? null}::int IS NULL OR s.region_id = ${p.region_id ?? null}::int)
+      ORDER BY s.region_id, s.site_code LIMIT 2000`);
+    const byId = new Map(sites.map((x) => [x.id, x]));
+    const fc = await this.door.queryRows<{ j: { enabled: boolean; sites: { site_id: string; provider: string; fetched_at: string; days: Item[] }[] } }[]>(
+      Prisma.sql`SELECT weather_forecast_json(${sites.map((x) => x.id)}::uuid[]) AS j`);
+    const rows: Item[] = [];
+    let truncated = false;
+    for (const site of fc[0]?.j?.sites ?? []) {
+      const meta = byId.get(site.site_id);
+      if (!meta) continue;
+      for (const d of site.days ?? []) {
+        const date = String(d.date ?? '');
+        if (p.from && date && date < p.from) continue;
+        if (p.to && date && date > p.to) continue;
+        if (rows.length >= MAX_ROWS) { truncated = true; break; }
+        rows.push({
+          site_code: meta.site_code, name: meta.name, region: meta.region,
+          state: d.cond ?? '', date, tmax: d.tmax ?? null, tmin: d.tmin ?? null,
+          rain_mm: d.rain_mm ?? null, wind_kmh: d.wind_kmh ?? null,
+          gust_kmh: d.gust_kmh ?? null, provider: site.provider,
+          created_at: site.fetched_at,
+        });
+      }
+      if (truncated) break;
+    }
+    return this.finish(def, p, by, columns, rows, truncated);
   }
 
   /**

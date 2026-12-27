@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  WEATHER_DEFAULTS, weatherActivationVerdict, weatherConfigProblems,
-  weatherDeletePlan, weatherFingerprint,
+  WEATHER_CONFLICT_POLICY, WEATHER_DEFAULTS, WEATHER_FIELD_MAP,
+  weatherActivationVerdict, weatherConfigProblems, weatherDeletePlan,
+  weatherFingerprint, weatherRetryDelayMs,
 } from '../src/weather/weather-activation';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { templateById } from '../src/integrations/framework/activation';
+import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+import { REPORTS, reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
 import { PROVIDER_HOSTS } from '../src/weather/weather.providers';
 import { createHash } from 'node:crypto';
 
@@ -32,5 +38,60 @@ describe('weather activation', () => {
     // Canonical fingerprint shared with weather_config_fingerprint(jsonb).
     expect(weatherFingerprint(WEATHER_DEFAULTS)).toBe(
       createHash('sha256').update('open_meteo|3|180|10|40|42').digest('hex'));
+  });
+});
+
+
+/** Package 12 re-audit: catalog, field mapping, retry, report sync, DB gate. */
+describe('weather package 12 sync', () => {
+  it('is in both unified connector catalogues, no secret, OFF defaults', () => {
+    const a = templateById('weather');
+    expect(a).not.toBeNull();
+    expect(a!.authType).toBe('none');
+    expect(a!.secretFields).toEqual([]);
+    const c = connectorTemplate('weather');
+    expect(c).not.toBeNull();
+    expect(c!.auth_type).toBe('none');
+    expect(c!.secret_fields).toEqual([]);
+    expect(c!.config_defaults).toMatchObject({ enabled: false, provider: 'open_meteo' });
+    expect(c!.smoke_checks).toContain('connection');
+  });
+  it('rejects NaN, fractional and unknown-provider configuration', () => {
+    expect(weatherConfigProblems({ ...WEATHER_DEFAULTS, refresh_minutes: Number.NaN }))
+      .toContain('refresh_out_of_range');
+    expect(weatherConfigProblems({ ...WEATHER_DEFAULTS, rain_mm: 10.5 }))
+      .toContain('rain_out_of_range');
+    expect(weatherConfigProblems({ ...WEATHER_DEFAULTS, provider: 'other' as never }))
+      .toContain('provider_unknown');
+  });
+  it('maps every local day field from both providers with a conflict policy', () => {
+    for (const f of ['date', 'cond', 'tmax', 'tmin', 'rain_mm', 'rain_prob', 'wind_kmh', 'gust_kmh']) {
+      expect(WEATHER_FIELD_MAP[f as keyof typeof WEATHER_FIELD_MAP].open_meteo).toBeTruthy();
+      expect(WEATHER_FIELD_MAP[f as keyof typeof WEATHER_FIELD_MAP].met_no).toBeTruthy();
+    }
+    expect(WEATHER_CONFLICT_POLICY).toContain('provider');
+  });
+  it('backs off retries and honours a bounded Retry-After', () => {
+    expect(weatherRetryDelayMs(0)).toBe(500);
+    expect(weatherRetryDelayMs(1)).toBe(1500);
+    expect(weatherRetryDelayMs(0, 2)).toBe(2000);
+    expect(weatherRetryDelayMs(0, 3600)).toBe(10000);
+  });
+  it('is a ready report reading the weather source', () => {
+    const r = reportByKey('site_weather_forecast');
+    expect(r).toBeDefined();
+    expect(sourceKindOf(r!)).toBe('weather');
+    expect(r!.title_ar).toBeTruthy();
+    expect(REPORTS.filter((x) => x.key === 'site_weather_forecast')).toHaveLength(1);
+  });
+  it('database gate guards every settings door, mirror byte-identical', () => {
+    const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '999989_weather_test_gate', 'migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
+      '999989_weather_test_gate.sql'), 'utf8');
+    expect(mirror).toBe(mig);
+    expect(mig).toContain('weather_settings_guard');
+    expect(mig).toContain('app.weather_test_door');
+    expect(mig).toContain('FORCE ROW LEVEL SECURITY');
   });
 });

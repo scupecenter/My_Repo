@@ -16,6 +16,14 @@
 --   * admin_delete_weather_config(reason, version): complete delete --
 --     OFF defaults, the site_weather cache rows and the recorded test all
 --     go, audited.
+--   * weather_settings_guard trigger on settings: the same gate at EVERY
+--     door, not only admin_save_weather_config. The generic settings
+--     engine (admin_save_setting, 9640), a marketplace snapshot restore or
+--     any other writer cannot enable weather.config without a fresh
+--     successful test for the exact fingerprint, cannot forge
+--     weather.test (only weather_record_test writes it, proved by a
+--     transaction-local flag), and deleting weather.config through any
+--     door cascades the complete delete (cache + recorded test).
 -- Mirror: apps/api/prisma/migrations/999989_weather_test_gate/migration.sql
 -- (byte-identical). Additive, SAFE TO REPEAT. Sorts after 2770 (the doors
 -- it replaces) and before the 9998 definer patch in lexicographic order.
@@ -39,6 +47,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       jsonb_build_array(public.reg_err_item('/fingerprint', 'invalid', 'The configuration fingerprint.'))));
   END IF;
+  PERFORM set_config('app.weather_test_door', '1', true);
   v := jsonb_build_object('fingerprint', p_fingerprint, 'ok', coalesce(p_ok, false),
     'at', to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
   INSERT INTO public.settings (key, value, description, updated_at, updated_by)
@@ -131,11 +140,69 @@ BEGIN
 END
 $$;
 
+-- The gate at every door (package 12 re-audit): see the header. One
+-- trigger, no parallel table, register, engine or queue.
+CREATE OR REPLACE FUNCTION public.weather_settings_guard() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE t jsonb;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.key = 'weather.config' THEN
+      DELETE FROM public.site_weather;
+      BEGIN
+        DELETE FROM public.settings WHERE key = 'weather.test';
+      EXCEPTION WHEN OTHERS THEN
+        -- A bulk delete that also targets weather.test removes it itself.
+        NULL;
+      END;
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF NEW.key = 'weather.test' THEN
+    IF coalesce(current_setting('app.weather_test_door', true), '') <> '1' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/enabled', 'test_connection_required',
+          'The recorded weather test is written only by Test Connection.'))));
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF NEW.key = 'weather.config'
+     AND coalesce((NEW.value ->> 'enabled')::boolean, false) THEN
+    -- Saving the unchanged enabled configuration stays allowed, exactly
+    -- as in admin_save_weather_config; any change re-locks activation.
+    IF TG_OP = 'UPDATE' AND coalesce((OLD.value ->> 'enabled')::boolean, false)
+       AND public.weather_config_fingerprint(OLD.value)
+           IS NOT DISTINCT FROM public.weather_config_fingerprint(NEW.value) THEN
+      RETURN NEW;
+    END IF;
+    SELECT value INTO t FROM public.settings WHERE key = 'weather.test';
+    IF t IS NULL OR coalesce((t ->> 'ok')::boolean, false) IS NOT TRUE
+       OR (t ->> 'fingerprint') IS DISTINCT FROM public.weather_config_fingerprint(NEW.value)
+       OR coalesce((t ->> 'at')::timestamptz, '-infinity'::timestamptz) <= now() - interval '24 hours' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/enabled', 'test_connection_required',
+          'Run Test Connection on this exact weather configuration and let it pass before enabling.'))));
+    END IF;
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+DROP TRIGGER IF EXISTS weather_settings_guard ON public.settings;
+CREATE TRIGGER weather_settings_guard
+  BEFORE INSERT OR UPDATE OR DELETE ON public.settings
+  FOR EACH ROW EXECUTE FUNCTION public.weather_settings_guard();
+
+-- FORCE RLS on the cache (9151/9565 already force it; re-asserted here so
+-- the package gate is complete in one migration, idempotent).
+ALTER TABLE public.site_weather FORCE ROW LEVEL SECURITY;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['weather_config_fingerprint(jsonb)', 'weather_record_test(text,boolean,text)',
-      'admin_save_weather_config(jsonb,text,integer)', 'admin_delete_weather_config(text,integer)'] LOOP
+      'admin_save_weather_config(jsonb,text,integer)', 'admin_delete_weather_config(text,integer)',
+      'weather_settings_guard()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

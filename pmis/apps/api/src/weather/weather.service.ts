@@ -10,15 +10,18 @@ import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
-import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, type Provider, type WeatherDay } from "./weather.providers";
-import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.schema";
-import { WEATHER_DEFAULTS, weatherConfigProblems, weatherFingerprint, type WeatherGateConfig } from "./weather-activation";
+import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, PROVIDER_HOSTS, type Provider, type WeatherDay } from "./weather.providers";
+import { weatherConfigPutSchema, weatherDeleteSchema, weatherForecastQuerySchema, weatherTestSchema } from "./weather.schema";
+import { weatherConfigProblems, weatherFingerprint, weatherRetryDelayMs, type WeatherGateConfig } from "./weather-activation";
 import { problems } from "../common/problem";
+import { requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf } from "../integrations/pinned-https";
 
 const EVERY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
 const PER_RUN = 50;
 const GAP_MS = 200;
+const MAX_ATTEMPTS = 3;
+const MAX_BODY_BYTES = 1_000_000;
 /** MET Norway asks every client to name itself. No contact data of a person goes in. */
 const USER_AGENT = "Sham-PMIS-weather-overlay/1.0 (site planning; non-personal)";
 
@@ -93,28 +96,25 @@ export class WeatherService extends TickingJobService {
    */
   async testConnection(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
-    const o = (raw ?? {}) as Record<string, unknown>;
-    const num = (k: string, d: number) => (typeof o[k] === "number" ? (o[k] as number) : d);
+    const body = parse(weatherTestSchema, raw);
     const cfg: WeatherGateConfig = {
       enabled: true,
-      provider: o.provider === "met_no" ? "met_no" : "open_meteo",
-      days: num("days", WEATHER_DEFAULTS.days),
-      refresh_minutes: num("refresh_minutes", WEATHER_DEFAULTS.refresh_minutes),
-      rain_mm: num("rain_mm", WEATHER_DEFAULTS.rain_mm),
-      wind_kmh: num("wind_kmh", WEATHER_DEFAULTS.wind_kmh),
-      heat_c: num("heat_c", WEATHER_DEFAULTS.heat_c),
+      provider: body.provider,
+      days: body.days,
+      refresh_minutes: body.refresh_minutes,
+      rain_mm: body.rain_mm,
+      wind_kmh: body.wind_kmh,
+      heat_c: body.heat_c,
     };
     const bad = weatherConfigProblems(cfg);
     if (bad.length) throw problems.validation(bad.map((code) => ({ path: "/enabled", code, message: code })));
-    const days = await this.fetchDays(cfg.provider, 32.8872, 13.1913, 1);
+    const days = await this.fetchDays(cfg.provider, 32.8872, 13.1913, cfg.days);
     const ok = days !== null;
     const fingerprint = weatherFingerprint(cfg);
-    const reason = typeof o.reason === "string" && o.reason.trim().length >= 3
-      ? o.reason.trim() : "weather test connection";
     // Recorded in the database (999989): admin_save_weather_config refuses
     // enabling this exact configuration without this fresh successful row.
     const r = await this.db.tx.$queryRaw<{ j: { at: string } }[]>(Prisma.sql`
-      SELECT weather_record_test(${fingerprint}::text, ${ok}::boolean, ${reason}::text) AS j`);
+      SELECT weather_record_test(${fingerprint}::text, ${ok}::boolean, ${body.reason}::text) AS j`);
     return { ok, provider: cfg.provider, fingerprint, tested_at: r[0]?.j?.at ?? null };
   }
 
@@ -127,36 +127,63 @@ export class WeatherService extends TickingJobService {
   async deleteConfig(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const version = parseIfMatch(ifMatch);
-    const reason = typeof (raw as { reason?: unknown } | null)?.reason === "string"
-      ? String((raw as { reason: string }).reason) : "weather configuration deleted";
+    const { reason } = parse(weatherDeleteSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`
       SELECT admin_delete_weather_config(${reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
 
-  /** GET /weather/forecast?site_ids= */
+  /** GET /weather/forecast?site_ids=&limit=&offset= (package 12 pagination) */
   async forecast(_auth: AuthContext, raw: unknown) {
     const q = parse(weatherForecastQuerySchema, raw);
     // the caller's own region rules decide which sites exist for them
     const ids = q.site_ids.length
-      ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE id = ANY (${q.site_ids}::uuid[])`)
-      : await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM sites WHERE is_active LIMIT 2000`;
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT weather_forecast_json(${ids.map((x) => x.id)}::uuid[]) AS j`);
-    return r[0]!.j;
+      ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE id = ANY (${q.site_ids}::uuid[]) ORDER BY id`)
+      : await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM sites WHERE is_active ORDER BY id LIMIT 2000`;
+    const total = ids.length;
+    const page = ids.slice(q.offset, q.offset + q.limit).map((x) => x.id);
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT weather_forecast_json(${page}::uuid[]) AS j`);
+    return { ...r[0]!.j, total, limit: q.limit, offset: q.offset };
   }
 
-  /** One fetch of one source. Returns the days, or null when the source did not answer as expected. Never throws. */
+  /**
+   * One fetch of one source (package 12, point 7): every request goes
+   * through pinned-https (resolve once, validate every address, connect
+   * only to those addresses; SSRF / DNS-rebinding defence) to the fixed
+   * official host of the provider, redirects are never followed, the body
+   * is capped, and a network failure, 429 or 5xx is retried with backoff
+   * (Retry-After honoured, bounded). Returns the days, or null when the
+   * source did not answer as expected after every attempt. Never throws,
+   * never logs a secret (none exists) or the coordinates.
+   */
   async fetchDays(provider: Provider, lat: number, lon: number, days: number): Promise<WeatherDay[] | null> {
-    try {
-      const url = provider === "open_meteo" ? openMeteoUrl(lat, lon, days) : metNoUrl(lat, lon);
-      const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/json", "user-agent": USER_AGENT } });
-      if (res.status !== 200) return null;
-      const j: unknown = await res.json();
-      const out = provider === "open_meteo" ? parseOpenMeteo(j) : parseMetNo(j, days);
-      return out.length > 0 ? out.slice(0, days) : null;
-    } catch {
-      return null;
+    const url = provider === "open_meteo" ? openMeteoUrl(lat, lon, days) : metNoUrl(lat, lon);
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      let retryAfter: number | undefined;
+      try {
+        const resolved = await resolveWebhookUrl(url);
+        if ("error" in resolved || resolved.target.host !== PROVIDER_HOSTS[provider]) return null;
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: "GET",
+          headers: { accept: "application/json", "user-agent": USER_AGENT },
+          timeoutMs: TIMEOUT_MS,
+          maxResponseBytes: MAX_BODY_BYTES,
+        });
+        if (res.status === 200) {
+          const j: unknown = JSON.parse(res.body.toString("utf8"));
+          const out = provider === "open_meteo" ? parseOpenMeteo(j) : parseMetNo(j, days);
+          return out.length > 0 ? out.slice(0, days) : null;
+        }
+        if (res.status !== 429 && res.status < 500) return null;
+        retryAfter = retryAfterOf(res.headers);
+      } catch {
+        // network, TLS, timeout or an oversized/malformed body: retry below
+      }
+      if (attempt < MAX_ATTEMPTS - 1) {
+        await new Promise((r) => setTimeout(r, weatherRetryDelayMs(attempt, retryAfter)));
+      }
     }
+    return null;
   }
 
   /** The job: refreshes what is due. One job_runs row (`weather_refresh`) per run that had something to fetch. Never throws. */
@@ -185,10 +212,13 @@ export class WeatherService extends TickingJobService {
     if (!due.config.enabled || due.sites.length === 0) return out;
     out.due = due.sites.length;
     const run = await this.runs.start("weather_refresh");
+    const deadLetter: string[] = [];
     for (const s of due.sites) {
       const days = await this.fetchDays(due.config.provider, s.latitude, s.longitude, due.config.days);
       if (!days) {
         out.failed++;
+        deadLetter.push(s.site_id);
+        this.log.warn(`weather fetch dead-lettered after retries: site ${s.site_id} provider ${due.config.provider}`);
       } else {
         try {
           await this.db.client.$transaction(async (tx) => {
@@ -198,12 +228,13 @@ export class WeatherService extends TickingJobService {
           out.stored++;
         } catch (e) {
           out.failed++;
+          deadLetter.push(s.site_id);
           this.log.warn(`weather store failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
         }
       }
       await new Promise((r) => setTimeout(r, GAP_MS));
     }
-    await this.runs.finish(run, out.failed > 0 && out.stored === 0 ? "failed" : "ok", out.stored, out.failed > 0 ? `${out.failed} site(s) not refreshed` : null, { stored: out.stored, failed: out.failed });
+    await this.runs.finish(run, out.failed > 0 && out.stored === 0 ? "failed" : "ok", out.stored, out.failed > 0 ? `${out.failed} site(s) dead-lettered after retries: ${deadLetter.slice(0, 20).join(",")}` : null, { stored: out.stored, failed: out.failed, dead_letter: deadLetter });
     return out;
   }
 }

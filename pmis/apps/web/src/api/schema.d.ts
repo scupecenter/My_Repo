@@ -55988,7 +55988,7 @@ export interface components {
                 /** @enum {string} */
                 definition_kind?: "ready";
                 /** @enum {string} */
-                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack";
+                source_kind?: "register" | "company_score" | "sites" | "pmo_metrics" | "board_pack" | "weather";
                 definition_version?: number;
             }[];
         };
@@ -75943,6 +75943,10 @@ export interface components {
             gust_kmh: number | null;
         };
         WeatherForecast: {
+            /** @description Visible sites before pagination (package 12). */
+            total?: number;
+            limit?: number;
+            offset?: number;
             enabled: boolean;
             /** @enum {string} */
             provider: "open_meteo" | "met_no";
@@ -140541,10 +140545,10 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
-                    reason?: string;
+                    reason: string;
                 };
             };
         };
@@ -140571,16 +140575,17 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
-                    provider?: "open_meteo" | "met_no";
-                    days?: number;
-                    refresh_minutes?: number;
-                    rain_mm?: number;
-                    wind_kmh?: number;
-                    heat_c?: number;
-                    reason?: string;
+                    reason: string;
+                    enabled?: boolean;
+                    provider: "open_meteo" | "met_no";
+                    days: number;
+                    refresh_minutes: number;
+                    rain_mm: number;
+                    wind_kmh: number;
+                    heat_c: number;
                 };
             };
         };
@@ -140600,6 +140605,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getWeatherForecast: {
@@ -140607,6 +140613,10 @@ export interface operations {
             query?: {
                 /** @description Comma list of site ids. */
                 site_ids?: string;
+                /** @description Page size over visible sites (package 12). */
+                limit?: number;
+                /** @description Page offset over visible sites (package 12). */
+                offset?: number;
             };
             header?: never;
             path?: never;

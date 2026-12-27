@@ -55,7 +55,7 @@ export interface ConnectorTemplate {
 }
 
 /**
- * The fourteen connectors (points 13-26) as ready-made connection
+ * The connectors (points 13-26, package 12 Weather) as ready-made connection
  * templates. Each connector's own carrier adds its feature logic; the
  * activation contract above is shared by all of them.
  */
@@ -149,6 +149,15 @@ export const CONNECTOR_TEMPLATES: readonly ConnectorTemplate[] = [
     requiredScopes: ['https://www.googleapis.com/auth/calendar'],
     requiredFields: ['client_id'], secretFields: ['client_secret'],
     webhook: { registerPath: '/calendar/v3/calendars/primary/events/watch', renewMethod: 'POST', renewBeforeHours: 24, events: ['sync'] },
+  },
+  {
+    id: 'weather', provider: 'weather', displayName: 'Weather (Open-Meteo / MET Norway)',
+    authType: 'none', hostingModes: ['cloud'], defaultHostingMode: 'cloud',
+    baseUrl: 'https://api.open-meteo.com',
+    testPath: '/v1/forecast?latitude=32.8872&longitude=13.1913&forecast_days=1',
+    testMethod: 'GET', authHeader: null,
+    requiredScopes: [], requiredFields: ['provider', 'days', 'refresh_minutes'],
+    secretFields: [], webhook: null,
   },
   {
     id: 'background-jobs', provider: 'background-jobs', displayName: 'Background jobs / automation',
