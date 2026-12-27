@@ -3,7 +3,7 @@ import {
   MAIL_CONNECTOR_CATALOG, applyMailFieldMapping, collectAllPages, gmailRawMessage,
   isTransientMailError, mailConfigFingerprint, mailIdempotencyKey, mailTestGate,
   parseGmailMessage, resolveMailConflict, scrubMailSecrets, secretKeysInConfig,
-  withMailRetry,
+  withMailRetry, type MappableMessage,
 } from '../src/mailbox/mail-connector';
 import { transportFingerprint, transportTestGate } from '../src/db/transport-settings';
 
@@ -119,8 +119,8 @@ describe('field mapping, conflict policy and secret scrubbing', () => {
     expect(mapped.custom_fields).toEqual({ thread_ref: 't1', headline: 'S' });
   });
   it('applies each conflict policy', () => {
-    const local = { id: 'm1', subject: 'local', body_text: 'L', received_at: '2026-01-01T00:00:00Z' };
-    const incoming = { id: 'm1', subject: 'remote', body_text: 'R', received_at: '2026-01-02T00:00:00Z' };
+    const local: MappableMessage = { id: 'm1', subject: 'local', body_text: 'L', received_at: '2026-01-01T00:00:00Z' };
+    const incoming: MappableMessage = { id: 'm1', subject: 'remote', body_text: 'R', received_at: '2026-01-02T00:00:00Z' };
     expect(resolveMailConflict(local, incoming, 'provider_wins').message.subject).toBe('remote');
     expect(resolveMailConflict(local, incoming, 'local_wins').message.subject).toBe('local');
     expect(resolveMailConflict(local, incoming, 'newest').message.subject).toBe('remote');

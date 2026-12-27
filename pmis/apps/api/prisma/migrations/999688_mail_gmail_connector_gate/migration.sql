@@ -57,13 +57,13 @@ ALTER TABLE public.mail_delivery_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.mail_delivery_log FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'mail_delivery_log' AND policyname = 'rls_owner') THEN
-    CREATE POLICY rls_owner ON public.mail_delivery_log FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
+    CREATE POLICY rls_owner ON public.mail_delivery_log FOR SELECT TO pmis_app, sham_app USING (public.app_is_seeding() OR user_id = public.app_actor());
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'mail_delivery_log' AND policyname = 'rls_door') THEN
     CREATE POLICY rls_door ON public.mail_delivery_log FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'mail_delivery_log' AND policyname = 'rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.mail_delivery_log FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_write ON public.mail_delivery_log FOR ALL TO pmis_app, sham_app, pmis_migrator, sham_migrator USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 

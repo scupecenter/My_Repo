@@ -11,7 +11,7 @@ import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from 
 import {
   applyMailFieldMapping, collectAllPages, mailCatalogEntry, mailConfigFingerprint,
   mailConflictPolicyOf, mailIdempotencyKey, mailTestGate, scrubMailSecrets,
-  secretKeysInConfig, withMailRetry, type MailTestRecord,
+  secretKeysInConfig, withMailRetry, type MailTestRecord, type MappableMessage,
 } from './mail-connector';
 import { normalizeHostAllowlist } from '../integrations/pinned-https';
 
@@ -228,7 +228,7 @@ export class MailboxService {
       const mapping = (acc.config?.field_mapping ?? null) as Record<string, unknown> | null;
       const messages = collected.messages
         .filter((m) => cutoff === null || !m.received_at || Number.isNaN(Date.parse(m.received_at)) || Date.parse(m.received_at) >= cutoff)
-        .map((m) => applyMailFieldMapping(this.sanitizeMessage(m), mapping));
+        .map((m) => applyMailFieldMapping(this.sanitizeMessage(m) as MappableMessage, mapping));
       const policy = mailConflictPolicyOf(acc.config?.conflict_policy);
       return await this.call<J>(
         Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length} in ${collected.pages} page(s)`}::text, ${JSON.stringify(messages)}::jsonb, ${collected.cursor}::text, NULL::text, ${policy}::text) AS j`,
