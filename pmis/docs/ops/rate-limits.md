@@ -4,15 +4,17 @@ Two layers keep a stolen session, a runaway client or a flooded address from ham
 
 ## Per person, in the API (Settings > Security > Limits)
 
-Three ops limits, each per person per minute, 0 = no limit:
+Ops limits, each per minute, 0 = no limit (an admin can raise or remove any of them):
 
 | Key | Default | Range | Guards |
 |---|---|---|---|
 | `rate.export_per_minute` | 10 | 0-600 | Starting a Master export (`POST /exports/master`) |
 | `rate.import_per_minute` | 10 | 0-600 | Uploading a Master file (`POST /master-import/runs`) and applying a run (`POST /master-import/runs/:id/apply`) |
 | `rate.search_per_minute` | 60 | 0-6000 | The global search (`GET /search`, `POST /search/site-ids`) |
+| `rate.global_per_minute` | 1200 | 0-60000 | Every API route, per signed-in person (ARCH46-25, migration 99998) |
+| `rate.global_ip_per_minute` | 6000 | 0-300000 | Every API route, per address, public routes included (ARCH46-25) |
 
-Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`). The limiter keeps its windows in the PostgreSQL database (table `rate_limit_events`, migration 1380; no Redis): a restart of the API does not reset them and several API processes share them. See "Where the counters live" below. Ordinary reads are not limited.
+Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`, `global_rate_limited`). The limiter keeps its windows in the PostgreSQL database (table `rate_limit_events`, migration 1380; no Redis): a restart of the API does not reset them and several API processes share them. See "Where the counters live" below. Ordinary reads sit under the general limit only, whose defaults sit far above ordinary use.
 
 ## Per address, in nginx (installer)
 
@@ -40,3 +42,24 @@ Every limiter in the API (sign-in, two-factor, password reset, invitations, pass
 
 ## Access (hardening)
 Row security is on and forced on `rate_limit_events`. The application role (`pmis_app`) has no right on the table. The limiter reaches it only through five definer functions with EXECUTE for `pmis_app`: `rl_hit`, `rl_fail_state`, `rl_fail_add`, `rl_reset`, `rl_sweep` (the pattern of the Idempotency-Key store, 1406). This also satisfies the RLS coverage check without touching `tools/rls-allowlist.txt`. The table is KEEP in the data reset plan (transient state, no site data). `rl_reset` can wipe every window; it was already possible with the earlier plain grant.
+
+## Upload/AI memory budget (ARCH46-24, migration 99999)
+
+Uploads and AI image JSON allocate memory in proportion to their declared
+size, so they sit under an in-flight budget in Settings > Security > Limits,
+enforced before any body is read (a refusal allocates nothing, writes
+nothing, and answers 429 `memory_budget_exceeded` with `Retry-After`):
+
+| Key | Default | Range | Guards |
+|---|---|---|---|
+| `upload.json_max_kb` | 100 | 0-10240 | General JSON parser ceiling |
+| `upload.ai_doc_json_max_mb` | 15 | 0-256 | AI doc-reading JSON ceiling |
+| `upload.ai_visual_json_max_mb` | 56 | 0-512 | AI visual-inspection JSON ceiling |
+| `upload.inbound_file_max_mb` | 8 | 0-256 | Inbound raw file ceiling |
+| `upload.heavy_threshold_kb` | 1024 | 0-65536 | Declared size above which a request reserves budget |
+| `upload.heavy_max_concurrent` | 8 | 0-256 | Heavy requests in flight at once |
+| `upload.heavy_memory_budget_mb` | 256 | 0-8192 | Total declared heavy bytes in flight |
+
+0 removes any ceiling or cap. Undeclared (chunked) multipart/octet-stream
+bodies reserve their route ceiling, so chunking cannot walk around the
+budget. The reservation is per API process and ends with the response.

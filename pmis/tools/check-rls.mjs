@@ -188,16 +188,11 @@ if (noReason.length) {
   console.error(`RLS classification: ${noReason.length} allow-list entr(ies) without a reason: ${noReason.join(', ')}`);
   if (strict) process.exit(1);
 }
-// Identity tables are no-RLS by design (0003_region_rls): write-protected by privileges,
-// idm_backstop triggers and idm_* SECURITY DEFINER functions, and read by the identity owner.
-// They are classified here, not in rls-allowlist.txt, whose entries the app_grants gate treats
-// as demanding write revokes the identity write path does not allow. Live replay 2026-12-18
-// (all migrations on empty PostgreSQL): exactly these 10 identity tables have no RLS.
-const identityNoRls = new Set([
-  'users', 'groups', 'group_members', 'delegations', 'delegation_grants', 'delegation_regions',
-  'user_role_assignments', 'user_role_assignment_regions', 'user_role_assignment_modules',
-  'user_role_assignment_profiles',
-]);
+// Identity tables were no-RLS by design until 12315 (nominal USING (true) reads) and
+// 12622 (ARCH46-22: real fail-closed party-scoped read policies on all eleven, including
+// user_role_assignment_projects). They are ordinary RLS tables now: no exemption here,
+// so this gate fails if a future migration drops their ENABLE/FORCE.
+const identityNoRls = new Set([]);
 const offenders = [];
 for (const [name, t] of [...tables.entries()].sort()) {
   if (allow.has(name) || identityNoRls.has(name)) continue;
@@ -219,4 +214,4 @@ if (stale.length) {
 }
 const withRls = [...tables.values()].filter((t) => t.rls).length;
 if (offenders.length || stale.length || publicPolicyOffenders.length) process.exit(1);
-console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables classified no-RLS by design, 0 unclassified.`);
+console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security enabled and forced (policy or deny-all), ${allow.size} allow-listed with a reason, ${identityNoRls.size} identity tables exempt, 0 unclassified.`);

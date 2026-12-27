@@ -1,7 +1,7 @@
-## Calendar sync: data reset coverage for the provider client table (migration 9993)
+## مزامنة التقويم: تغطية إعادة الضبط
 
-### البيانات
-- جدول calendar_sync_apps (معرّف عميل OAuth والسر المشفّر لكل مزوّد تقويم) يبقى كما هو عند إعادة ضبط البيانات، ولا تقرأه الإعادة ولا تمسحه (الترحيل 9993).
+- جداول التقويم المشترك وربط الأشخاص تبقى كما هي عند إعادة ضبط البيانات (إعدادات وربط، لا بيانات مواقع)، ولا تقرأها الإعادة ولا تمسحها (الترحيل 9993).
 
-### Data
-- The calendar_sync_apps table (the OAuth client id and encrypted secret of each calendar provider) is kept by a data reset; the reset neither reads nor wipes it (migration 9993).
+## Calendar sync: data reset coverage
+
+- The shared-calendar and per-person connection tables are kept by a data reset (configuration and links, no site data); the reset neither reads nor wipes them (migration 9993).

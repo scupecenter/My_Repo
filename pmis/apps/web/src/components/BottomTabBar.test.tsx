@@ -22,6 +22,21 @@ describe('BottomTabBar', () => {
     fireEvent.click(screen.getByTestId('tabbar-more'));
     expect(more).toHaveBeenCalled();
   });
+  it('renders a resolved role interface tab order over the legacy set', () => {
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <BottomTabBar items={ITEMS} onMore={() => {}} tabs={[
+          { key: 'dashboard', to: '/dashboard', icon: 'dashboard', labelKey: 'nav.dashboard' },
+          { key: 'steering_committee', to: '/steering-committee', icon: 'approval', labelKey: 'nav.steering_committee' },
+          { key: 'approvals', to: '/approvals', icon: 'approval', labelKey: 'nav.approvals' },
+        ]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('tabbar-dashboard')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('tabbar-steering_committee')).toBeTruthy();
+    expect(screen.queryByTestId('tabbar-my_work')).toBeNull();
+    expect(screen.queryByTestId('tabbar-sites')).toBeNull();
+  });
   it('renders nothing when none of the main screens is available', () => {
     const { container } = render(<MemoryRouter><BottomTabBar items={[] as never} onMore={() => {}} /></MemoryRouter>);
     expect(container.querySelector('[data-testid="tabbar"]')).toBeNull();

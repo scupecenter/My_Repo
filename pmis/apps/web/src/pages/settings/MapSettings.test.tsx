@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Link, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { MapSettings } from './MapSettings';
 
 const page = () => renderApp(<Routes><Route path="/x" element={<MapSettings />} /></Routes>, { route: '/x' });
@@ -33,7 +33,7 @@ describe('Map settings (0.15.341)', () => {
     expect(mode).toHaveValue('off');
         expect(screen.queryByTestId('maps-weather-note-en')).toBeNull();
     const u = userEvent.setup();
-    await u.selectOptions(mode, 'forecast');
+    await pickSelect(u, mode, 'forecast');
     expect(screen.getByTestId('maps-weather-external')).toBeInTheDocument();
     await u.click(screen.getByTestId('maps-save'));
     const dialog = await screen.findByTestId('maps-dialog');
@@ -52,7 +52,7 @@ describe('Map settings (0.15.341)', () => {
     page();
     const mode = await screen.findByTestId('maps-weather-mode');
     const u = userEvent.setup();
-    await u.selectOptions(mode, 'manual');
+    await pickSelect(u, mode, 'manual');
         expect(screen.queryByTestId('maps-weather-external')).toBeNull();
     await u.type(await screen.findByTestId('maps-weather-note-en'), 'Rain expected Thursday');
     await u.type(screen.getByTestId('maps-weather-note-ar'), 'أمطار متوقعة الخميس');
@@ -104,7 +104,7 @@ describe('Google Maps settings (0.15.9635)', () => {
     expect(screen.getByTestId('maps-google-key-status').textContent).toMatch(/No key/);
     expect(screen.queryByTestId('maps-geocode-test')).toBeNull();
     const u = userEvent.setup();
-    await u.selectOptions(source, 'google');
+    await pickSelect(u, source, 'google');
     expect(screen.queryByTestId('maps-tile-url')).toBeNull();
     expect(screen.getByTestId('maps-tile-google-note')).toBeTruthy();
     expect(screen.getByTestId('maps-save')).toBeDisabled();
@@ -134,9 +134,9 @@ describe('Google Maps settings (0.15.9635)', () => {
     const u = userEvent.setup();
     await u.type(screen.getByTestId('maps-google-key'), KEY);
     await u.click(screen.getByTestId('maps-google-enabled'));
-    await u.selectOptions(screen.getByTestId('maps-geocoding-provider'), 'google');
-    await u.selectOptions(screen.getByTestId('maps-tile-source'), 'google');
-    await u.selectOptions(screen.getByTestId('maps-google-layer'), 'satellite');
+    await pickSelect(u, screen.getByTestId('maps-geocoding-provider'), 'google');
+    await pickSelect(u, screen.getByTestId('maps-tile-source'), 'google');
+    await pickSelect(u, screen.getByTestId('maps-google-layer'), 'satellite');
     await u.click(screen.getByTestId('maps-save'));
     await u.type(await screen.findByTestId('maps-dialog-reason'), 'Google Maps on');
     await u.click(await screen.findByTestId('maps-dialog-submit'));

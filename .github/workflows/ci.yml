@@ -1,4 +1,14 @@
 # Sham EPM continuous integration.
+# Owner decision 2026-12-22: pull requests run only the 8 required checks
+# (API, Web, OpenAPI, RLS, Installer here; Secrets, SAST, Dependencies in
+# security.yml). Every other check runs on push to main and nightly in its
+# own workflow, never on a pull request.
+# Owner order 2026-12-25 (CI speed, supersedes decision 579 for this PR only;
+# no Merge Queue, post-merge bot or Fast/Full gate): API tests and Playwright
+# e2e run as 4 matrix shards on separate runners behind aggregator jobs that
+# keep the exact required check names, node_modules and the Playwright
+# browser are cached, pull requests target main only, and docs-only changes
+# skip the heavy API/Web shards via the `changes` gate below.
 # Runs the checks a contributor runs locally (see pmis/infra/README.md to reproduce them).
 #
 # Secrets: none. The PostgreSQL passwords below are CI-only test values for a throwaway
@@ -6,30 +16,28 @@
 name: CI
 
 on:
-  # TEST2-20261218-37 (A01): no base-branch filter — stacked carriers (base = another carrier branch)
-  # get the same real CI as main-based ones instead of only the neutral Graphify context.
+  # Owner order 2026-12-25 (CI speed): only pull requests targeting main run
+  # CI. Stacked carriers (base = another carrier branch) get no CI until they
+  # are retargeted to main; that is the accepted cost of not wasting runners
+  # on every stacked branch. No paths-ignore here: a skipped required check
+  # would hang branch protection, so docs-only changes are detected by the
+  # `changes` job below and the API/Web/OpenAPI/RLS aggregators succeed
+  # without running the heavy jobs, so every required check always reports.
   pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
-  # Manual quiet measurement (SKILLS-FIX-20261218-18): dispatch on any branch
-  # with perf_only to run only the Performance budgets job on that exact head
-  # (bundle chunks by name + Web Vitals/LCP on a GitHub runner), without a
-  # restack and without queueing the full suite. A dispatch without perf_only
-  # runs the whole workflow, exactly as a push to main does.
   workflow_dispatch:
-    inputs:
-      # checkov:skip=CKV_GHA_7: perf_only is a boolean job selector only; it is read solely in job if: conditions, never interpolated into a shell command, path or build output, and a dispatch without it runs the whole workflow. Removing it would remove the documented quiet performance measurement.
-      perf_only:
-        description: 'Measure performance only (bundle + Web Vitals/LCP), skip every other job'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }} # never cancel main: a cancellation must not hide a failure
+  # Superseded runs cancel (PR head, merge-queue group, or older main): the newest head always runs the full 8 required checks, so no failure is hidden.
+  cancel-in-progress: true
 
 env:
   # CI-only test values for the pinned pgvector PostgreSQL 16 container. Never reused outside CI.
@@ -38,47 +46,127 @@ env:
   NODE_VERSION: '24'
 
 jobs:
-  # Decides which heavy jobs a pull request needs. Fails open: on a push, on any error, or for a file this list does not know,
-  # both jobs run. A job skipped by its `if:` counts as passed for a required check (the check name is unchanged).
   changes:
-    name: Changed areas
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
+    name: Changed files (docs-only gate)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      api: ${{ steps.scope.outputs.api }}
-      web: ${{ steps.scope.outputs.web }}
+      docs_only: ${{ steps.detect.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
           persist-credentials: false
-          fetch-depth: 2
-
-      # On a pull request HEAD is the merge commit, so HEAD^1 is main: the diff is exactly what the pull request changes.
-      # The path table lives in .github/scripts/changed-areas.sh and its table test runs first, so a
-      # table error fails this job (and the heavy jobs fail open) instead of silently skipping a job.
-      - name: Changed-areas path table test
-        run: bash .github/scripts/changed-areas.test.sh
-      - id: scope
+          fetch-depth: 0
+      # Docs-only = every changed file is Markdown outside src/test/fixture
+      # trees, or a documentation asset under a docs/ directory. JSON/YAML
+      # under docs/ still runs the full CI (tests may consume it), and any
+      # doubt (empty diff, unknown event, missing base) runs the full CI.
+      - name: Detect docs-only change
+        id: detect
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MG_BASE: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD: ${{ github.event.merge_group.head_sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
         run: |
-          if [ "$EVENT" = pull_request ] && files=$(git diff --name-only --no-renames HEAD^1 HEAD 2>/dev/null) && [ -n "$files" ]; then
-            printf '%s\n' "$files" | bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
-          else
-            printf '' | bash .github/scripts/changed-areas.sh >> "$GITHUB_OUTPUT"
+          docs_only=false
+          case "$EVENT_NAME" in
+            pull_request) base="$PR_BASE"; head="$PR_HEAD" ;;
+            merge_group) base="$MG_BASE"; head="$MG_HEAD" ;;
+            # push to main / dispatch always run full: main produces the
+            # single lcov coverage artifacts SonarQube consumes.
+            push|workflow_dispatch) base=""; head="" ;;
+            *) base=""; head="" ;;
+          esac
+          if [ -n "$base" ] && [ -n "$head" ] && [ "$base" != "0000000000000000000000000000000000000000" ]; then
+            files="$(git diff --name-only "$base...$head" 2>/dev/null || true)"
+            if [ -n "$files" ]; then
+              docs_only=true
+              while IFS= read -r f; do
+                case "$f" in
+                  */src/*|*/test/*|*/tests/*|*/fixtures/*|src/*|test/*|tests/*)
+                    docs_only=false ;;
+                  *.md|*.mdx)
+                    ;;
+                  docs/*.txt|docs/*.png|docs/*.jpg|docs/*.jpeg|docs/*.svg|*/docs/*.txt|*/docs/*.png|*/docs/*.jpg|*/docs/*.jpeg|*/docs/*.svg)
+                    ;;
+                  *)
+                    docs_only=false ;;
+                esac
+              done <<< "$files"
+            fi
           fi
-          cat "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only"
 
-  # !cancelled(), not always(): with always() a run cancelled by the concurrency group
-  # still starts API/Web once runners free up, holding the group and leaving the new
-  # head's run pending. Fail-open on a failed changes job is unchanged.
-  api:
-    name: API (typecheck, lint, build, tests on PostgreSQL 16)
+  api-static:
+    name: API static (typecheck, lint, build)
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || !inputs.perf_only) && (needs.changes.result != 'success' || needs.changes.outputs.api == 'true') }}
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: pmis/apps/api/package-lock.json
+
+      # Exact installed-tree cache: the key covers the lockfile, package.json
+      # and the Prisma schema; no restore-keys, so a partial/stale tree is
+      # never reused and `npm ci` below runs on anything but an exact hit.
+      # The generated Prisma client lives in src/generated (schema output),
+      # outside node_modules, so it is NOT in this cache: on a cache hit
+      # `npm ci` (and its postinstall `prisma generate`) is skipped, hence
+      # the explicit generate step after install in both API jobs.
+      - name: Cache node_modules
+        id: api-nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: pmis/apps/api/node_modules
+          key: api-node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/api/package.json', 'pmis/apps/api/prisma/schema.prisma') }}
+
+      - name: Install dependencies
+        if: steps.api-nm-cache.outputs.cache-hit != 'true'
+        working-directory: pmis/apps/api
+        run: npm ci
+
+      - name: Generate Prisma client (not part of the node_modules cache)
+        working-directory: pmis/apps/api
+        run: npx prisma generate
+
+      - name: Typecheck
+        working-directory: pmis/apps/api
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: pmis/apps/api
+        run: npm run lint
+
+      - name: Build
+        working-directory: pmis/apps/api
+        run: npm run build
+
+  api-tests:
+    name: API tests (shard ${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # 4 shards on pull requests / merge groups; one full run on main so
+        # the lcov coverage artifact for SonarQube stays a single complete
+        # file and the serial perf/data-reset suites keep their arrangement.
+        shard: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'merge_group') && '[1, 2, 3, 4]' || '[1]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
@@ -125,14 +213,6 @@ jobs:
           WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
           SQL
 
-      # Prisma engines cache (isolated-test item 13): `npm ci` runs the api postinstall
-      # (`prisma generate`), which downloads the Prisma engines from the default CDN; a
-      # network reset there fails an otherwise clean install (seen 3x ECONNRESET). Cache
-      # ~/.cache/prisma keyed by the api lockfile so a warm cache needs no engine download.
-      # If the default CDN is unreachable from a runner or an install host, point Prisma at
-      # a mirror instead of retrying blindly: set PRISMA_ENGINES_MIRROR to the mirror base
-      # URL (the engines are fetched from $PRISMA_ENGINES_MIRROR/<commit>/<platform>/...)
-      # for the install step; the cache above then stores the mirrored engines the same way.
       - name: Cache the Prisma engines
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
@@ -141,21 +221,28 @@ jobs:
           restore-keys: |
             prisma-engines-${{ runner.os }}-
 
+      # Exact installed-tree cache: the key covers the lockfile, package.json
+      # and the Prisma schema; no restore-keys, so a partial/stale tree is
+      # never reused and `npm ci` below runs on anything but an exact hit.
+      # The generated Prisma client lives in src/generated (schema output),
+      # outside node_modules, so it is NOT in this cache: on a cache hit
+      # `npm ci` (and its postinstall `prisma generate`) is skipped, hence
+      # the explicit generate step after install in both API jobs.
+      - name: Cache node_modules
+        id: api-nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: pmis/apps/api/node_modules
+          key: api-node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/api/package-lock.json', 'pmis/apps/api/package.json', 'pmis/apps/api/prisma/schema.prisma') }}
+
       - name: Install dependencies
+        if: steps.api-nm-cache.outputs.cache-hit != 'true'
         working-directory: pmis/apps/api
         run: npm ci
 
-      - name: Typecheck
+      - name: Generate Prisma client (not part of the node_modules cache)
         working-directory: pmis/apps/api
-        run: npm run typecheck
-
-      - name: Lint
-        working-directory: pmis/apps/api
-        run: npm run lint
-
-      - name: Build
-        working-directory: pmis/apps/api
-        run: npm run build
+        run: npx prisma generate
 
       # global-setup.ts creates the test databases, applies prisma/migrations and
       # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as sham_app.
@@ -181,18 +268,54 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
-      - name: Test (suite, dashboard-perf and data-reset excluded)
+          # Snapshot the freshly migrated database as the test template, so
+          # global-setup reuses it instead of replaying every migration a
+          # second time in this job (TEST_TEMPLATE_PREBUILT below).
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sham_api_test_tpl WITH (FORCE)' -c 'CREATE DATABASE sham_api_test_tpl TEMPLATE mig_probe'
+      # On main (push/dispatch) the same suite runs with lcov coverage and
+      # uploads it as a per-commit artifact, so the SonarQube workflow
+      # consumes that artifact instead of re-running both suites. Pull
+      # requests and merge groups keep the plain run: the 8 required checks
+      # are unchanged in scope and speed.
+      # --no-file-parallelism: suites in a shard share one throwaway DB and
+      # flip global settings, so parallel files race (ai-ask-memory,
+      # asb-pac-link, fr9-import-undo on 6015b565). Shards still run in
+      # parallel on separate runners.
+      - name: Test (shard ${{ matrix.shard }}, dashboard-perf and data-reset excluded)
+        if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
-        run: npx vitest run --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+          TEST_TEMPLATE_PREBUILT: '1'
+        run: npx vitest run --no-file-parallelism --shard=${{ matrix.shard }}/${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 4 || 1 }} --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+      - name: Test with lcov coverage (suite, dashboard-perf and data-reset excluded)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+          TEST_TEMPLATE_PREBUILT: '1'
+        run: |
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
+          test -s coverage/lcov.info
+      - name: Upload API lcov coverage for SonarQube
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: lcov-api-${{ github.sha }}
+          path: pmis/apps/api/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
       - name: Test (dashboard perf, serial)
         if: github.event_name == 'push'
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+          TEST_TEMPLATE_PREBUILT: '1'
         run: npm run test:perf
       - name: Test (data reset, serial)
         if: github.event_name == 'push'
@@ -200,21 +323,44 @@ jobs:
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+          TEST_TEMPLATE_PREBUILT: '1'
         run: npm run test:reset
 
-  web:
-    name: Web (typecheck, lint, unit tests, build, Playwright e2e)
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || !inputs.perf_only) && (needs.changes.result != 'success' || needs.changes.outputs.web == 'true') }}
+  api:
+    name: API (typecheck, lint, build, tests on PostgreSQL 16)
+    needs: [changes, api-static, api-tests]
+    if: always()
     runs-on: ubuntu-24.04
-    # Measured budget, not a hang: e2e used to run against the Vite dev server, which transforms
-    # the lazy route chunks (N-020) on navigation; that took 58.3 min of e2e and first-touch pages
-    # stayed on the Loading skeleton past the 30s expect budget (2026-12-18: run 50360147928,
-    # 4 failed; main run 50351664923, 7 failed, counterparts passing). The suite now runs against
-    # the built app with the mock layer on, served by vite preview (playwright.config.ts, the same
-    # arrangement as the perf job below). The 100-minute ceiling stays until the built-app duration
-    # is measured. No test, assertion or per-test timeout changes.
-    timeout-minutes: 100
+    timeout-minutes: 5
+    steps:
+      # Aggregator keeping the exact required check name while the real work
+      # runs in the sharded/static jobs above. Docs-only: those jobs are
+      # skipped and this succeeds at once. Anything else: every needed job
+      # must have succeeded; failure, cancellation or an unexpected skip
+      # fails this required check.
+      - name: Require the API jobs (or a docs-only skip)
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          STATIC_RESULT: ${{ needs.api-static.result }}
+          TESTS_RESULT: ${{ needs.api-tests.result }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ] && [ "$STATIC_RESULT" = "skipped" ] && [ "$TESTS_RESULT" = "skipped" ]; then
+            echo "Docs-only change: heavy jobs skipped by the changes gate."
+            exit 0
+          fi
+          if [ "$STATIC_RESULT" = "success" ] && [ "$TESTS_RESULT" = "success" ]; then
+            echo "All needed jobs succeeded."
+            exit 0
+          fi
+          echo "::error::A needed job did not succeed (docs_only=$DOCS_ONLY)."
+          exit 1
+
+  web-static:
+    name: Web static (typecheck, lint, unit tests, build)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
@@ -226,7 +372,18 @@ jobs:
           cache: npm
           cache-dependency-path: pmis/apps/web/package-lock.json
 
+      # Exact installed-tree cache: the key covers the lockfile, package.json
+      # and Node version; no restore-keys, so a partial/stale
+      # tree is never reused and `npm ci` below runs on anything but an exact hit.
+      - name: Cache node_modules
+        id: web-nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: pmis/apps/web/node_modules
+          key: web-node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/web/package-lock.json', 'pmis/apps/web/package.json') }}
+
       - name: Install dependencies
+        if: steps.web-nm-cache.outputs.cache-hit != 'true'
         working-directory: pmis/apps/web
         run: npm ci
 
@@ -239,13 +396,70 @@ jobs:
         run: npm run lint
 
       - name: Unit tests
+        if: github.ref != 'refs/heads/main' || (github.event_name != 'push' && github.event_name != 'workflow_dispatch')
         working-directory: pmis/apps/web
         run: npm test
+
+      # Same unit suite with lcov coverage on main only (see the API job):
+      # the artifact feeds SonarQube so it does not re-run the suite.
+
+      - name: Unit tests with lcov coverage
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: pmis/apps/web
+        run: |
+          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
+          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
+          test -s coverage/lcov.info
+      - name: Upload web lcov coverage for SonarQube
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: lcov-web-${{ github.sha }}
+          path: pmis/apps/web/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
 
       # `npm run build` is `tsc --noEmit && vite build`; the Typecheck step above already ran tsc on this tree, so only vite builds here.
       - name: Build
         working-directory: pmis/apps/web
         run: npx vite build
+
+  web-e2e:
+    name: Web e2e (Playwright shard ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: pmis/apps/web/package-lock.json
+
+      # Exact installed-tree cache: the key covers the lockfile, package.json
+      # and Node version; no restore-keys, so a partial/stale
+      # tree is never reused and `npm ci` below runs on anything but an exact hit.
+      - name: Cache node_modules
+        id: web-nm-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: pmis/apps/web/node_modules
+          key: web-node-modules-${{ runner.os }}-node${{ env.NODE_VERSION }}-${{ hashFiles('pmis/apps/web/package-lock.json', 'pmis/apps/web/package.json') }}
+
+      - name: Install dependencies
+        if: steps.web-nm-cache.outputs.cache-hit != 'true'
+        working-directory: pmis/apps/web
+        run: npm ci
 
       # The browser download is cached per Playwright version; the system packages (--with-deps) are still installed on every run.
       - name: Read the Playwright version
@@ -254,14 +468,22 @@ jobs:
         run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Playwright browser
+        id: pw-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
 
+      # Ready browser from the version-keyed cache; only system libraries
+      # are installed on a cache hit, the browser download is skipped.
       - name: Install Chromium for Playwright
         working-directory: pmis/apps/web
-        run: npx playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       # playwright.config.ts uses PW_CHROMIUM_PATH when set, otherwise the local-only
       # /opt/pw-browsers path. Point it at the browser this job just downloaded.
@@ -273,28 +495,62 @@ jobs:
           echo "PW_CHROMIUM_PATH=$CHROME" >> "$GITHUB_ENV"
           echo "Chromium: $CHROME"
 
-      # playwright.config.ts builds the app with the mock layer on and serves it with vite preview
-      # in CI; the Build step above stays the mock-free production build verification.
-      - name: End-to-end tests
+      # One shard per runner (4 runners in parallel), one worker per shard:
+      # the earlier in-job 2-shard arrangement starved a single 4-vCPU runner
+      # when raised to 4 (see git history); separate runners remove that
+      # contention. Every test still runs exactly once across the shards,
+      # any shard failure fails the Web aggregator. No test, assertion or
+      # timeout changes.
+      - name: End-to-end tests (shard ${{ matrix.shard }}/4)
         working-directory: pmis/apps/web
         env:
           PLAYWRIGHT_HTML_OPEN: never
-        run: npm run e2e -- --reporter=list,html
+        run: |
+          VITE_USE_MOCKS=true npx vite build
+          PW_PORT=5174 PW_PREBUILT=1 npx playwright test --shard=${{ matrix.shard }}/4 --workers=1 --reporter=list --output=test-results-shard-${{ matrix.shard }}
 
-      - name: Upload Playwright report
+      - name: Upload Playwright report (shard ${{ matrix.shard }})
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
         with:
-          name: playwright-report
-          path: |
-            pmis/apps/web/playwright-report/
-            pmis/apps/web/test-results/
+          name: playwright-report-shard-${{ matrix.shard }}
+          path: pmis/apps/web/test-results-shard-${{ matrix.shard }}/
           if-no-files-found: ignore
           retention-days: 14
 
+  web:
+    name: Web (typecheck, lint, unit tests, build, Playwright e2e)
+    needs: [changes, web-static, web-e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Aggregator keeping the exact required check name while the real work
+      # runs in the sharded/static jobs above. Docs-only: those jobs are
+      # skipped and this succeeds at once. Anything else: every needed job
+      # must have succeeded; failure, cancellation or an unexpected skip
+      # fails this required check.
+      - name: Require the Web jobs (or a docs-only skip)
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          STATIC_RESULT: ${{ needs.web-static.result }}
+          E2E_RESULT: ${{ needs.web-e2e.result }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ] && [ "$STATIC_RESULT" = "skipped" ] && [ "$E2E_RESULT" = "skipped" ]; then
+            echo "Docs-only change: heavy jobs skipped by the changes gate."
+            exit 0
+          fi
+          if [ "$STATIC_RESULT" = "success" ] && [ "$E2E_RESULT" = "success" ]; then
+            echo "All needed jobs succeeded."
+            exit 0
+          fi
+          echo "::error::A needed job did not succeed (docs_only=$DOCS_ONLY)."
+          exit 1
+
   contract:
-    name: OpenAPI contract lint
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
+    name: OpenAPI contract lint (heavy)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -306,6 +562,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Cache the Redocly CLI download
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.npm
+          key: redocly-cli-1-${{ runner.os }}
       # Fails on errors only. The current warnings are reported but do not fail the job.
       - name: Lint openapi.yaml
         working-directory: pmis
@@ -313,15 +574,44 @@ jobs:
 
       # Every route a controller serves is in the contract, and every contract
       # operation is served or documented contract-only (shrink-only baseline).
-      - name: Served routes match the OpenAPI contract
+      # The generated web client must also carry exactly the contract paths
+      # and operations (parity), so a contract edit without gen:api fails
+      # here in the required checks, not only in nightly quality-tools.
+      - name: Served routes and generated client match the OpenAPI contract
         working-directory: pmis
         run: |
           node tools/checks/check-openapi-routes.mjs
           node --test tools/checks/check-openapi-routes.test.mjs
+          node tools/checks/check-openapi-schema-parity.mjs
+          node --test tools/checks/check-openapi-schema-parity.test.mjs
+
+  contract-gate:
+    name: OpenAPI contract lint
+    needs: [changes, contract]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the OpenAPI job (or a docs-only skip)
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          CONTRACT_RESULT: ${{ needs.contract.result }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ] && [ "$CONTRACT_RESULT" = "skipped" ]; then
+            echo "Docs-only change: OpenAPI job skipped by the changes gate."
+            exit 0
+          fi
+          if [ "$CONTRACT_RESULT" = "success" ]; then
+            echo "OpenAPI job succeeded."
+            exit 0
+          fi
+          echo "::error::OpenAPI job did not succeed (docs_only=$DOCS_ONLY)."
+          exit 1
 
   rls-coverage:
-    name: RLS coverage
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
+    name: RLS coverage (heavy)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -351,7 +641,9 @@ jobs:
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
       - name: Migration reservations (one number one owner, canonical PMO settings)
-        run: node pmis/tools/checks/check-migration-reservations.mjs
+        run: |
+          node pmis/tools/checks/check-migration-reservations.mjs
+          node --test pmis/tools/checks/check-migration-reservations.test.mjs
       # Fails when schema.prisma declares a model/column no migration creates
       # (migrations run through the installer's psql runner, not prisma migrate).
       - name: Schema drift (schema.prisma against the migration history)
@@ -364,6 +656,12 @@ jobs:
         run: |
           node pmis/tools/checks/check-verb-segments.mjs
           node --test pmis/tools/checks/check-verb-segments.test.mjs
+      # Every settings controller lives under src/settings (routes and
+      # permissions unchanged); a settings route outside it fails here.
+      - name: Settings controllers confined inside settings
+        run: |
+          node pmis/tools/checks/check-settings-controllers.mjs
+          node --test pmis/tools/checks/check-settings-controllers.test.mjs
       # Every icon-only button carries an accessible name (ui/IconButton
       # forces aria-label by type; this covers the raw <button> majority).
       - name: Icon-only buttons (accessible name on every one)
@@ -375,16 +673,58 @@ jobs:
         run: |
           node pmis/tools/checks/check-system-identifier.mjs
           node --test pmis/tools/checks/check-system-identifier.test.mjs
+      # Merge waves by ancestor and priority with the rename carrier last, and the
+      # hot-file registry (fragment/generated/union/serialize) with restack of the
+      # affected carriers only. Self-check proves the union drivers are in place.
+      - name: Merge waves and hot files (planners, registry, union drivers)
+        run: |
+          node --test pmis/tools/checks/merge-batches.test.mjs pmis/tools/checks/hot-files.test.mjs
+          node pmis/tools/checks/hot-files.mjs --self-check
       # Shrink-only ratchet: eslint-disable comments in production sources, per rule,
       # never above tools/checks/eslint-disables-baseline.json.
+      # server_url allowlist for the mobile build workflows (99985):
+      # exact https origin, fail closed when unconfigured.
+      - name: Mobile build server_url allowlist
+        run: node --test pmis/tools/checks/server-url-allowlist.test.mjs
       - name: eslint-disable inventory (shrink-only ratchet)
         run: |
           node pmis/tools/checks/check-eslint-disables.mjs
           node --test pmis/tools/checks/check-eslint-disables.test.mjs
+      # Decision 520 unification guards: database-door ratchet (no new raw SQL
+      # outside db/engines, no new PMO->DbService), Single Owner (no new
+      # decisions/proposals table, rule engine, table component or channel
+      # adapter), Schema-Driven screens (no new admin_set_* door or settings
+      # page) and the four PMO facades. Shrink-only baselines.
+      - name: Unification guards (decision 520)
+        run: |
+          node pmis/tools/checks/check-unification-guards.mjs
+          node --test pmis/tools/checks/check-unification-guards.test.mjs
+
+  rls-gate:
+    name: RLS coverage
+    needs: [changes, rls-coverage]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require the RLS job (or a docs-only skip)
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          RLS_RESULT: ${{ needs.rls-coverage.result }}
+        run: |
+          if [ "$DOCS_ONLY" = "true" ] && [ "$RLS_RESULT" = "skipped" ]; then
+            echo "Docs-only change: RLS job skipped by the changes gate."
+            exit 0
+          fi
+          if [ "$RLS_RESULT" = "success" ]; then
+            echo "RLS job succeeded."
+            exit 0
+          fi
+          echo "::error::RLS job did not succeed (docs_only=$DOCS_ONLY)."
+          exit 1
 
   installer:
     name: Installer scripts (syntax and shellcheck)
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.perf_only }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -397,7 +737,7 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh tools/install/offline-bundle.sh tools/install/test-offline-bundle.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -411,13 +751,17 @@ jobs:
         working-directory: pmis
         run: bash tools/install/test-system-identifier.sh && bash tools/install/test-migrate-layout.sh
 
+      - name: Offline bundle verify and installer wiring (ARCH46-42)
+        working-directory: pmis
+        run: bash tools/install/test-offline-bundle.sh
+
       - name: Rollback script (P7)
         working-directory: pmis
         run: tools/install/test-rollback.sh
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/offline-bundle.sh tools/install/test-offline-bundle.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
@@ -451,125 +795,3 @@ jobs:
           python3 -m unittest discover -s tools/master-import/tests -v
 
 
-  # Performance budgets, warn-first (docs/ops/perf-budgets.md): bundle sizes and
-  # Web Vitals on a mid-range mobile profile (Slow 4G budgeted, Slow 3G
-  # report-only). Over-budget results warn and never block a merge until a
-  # baseline is established and enforcement is switched on by a reviewed
-  # change; the vitals capture step is continue-on-error for the same reason.
-  perf-budgets:
-    name: Performance budgets (warn-first)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: pmis/apps/web/package-lock.json
-
-      - name: Perf budget tool tests
-        working-directory: pmis
-        run: node --test tools/perf/check-perf-budgets.test.mjs
-
-      - name: Install web dependencies
-        working-directory: pmis/apps/web
-        run: npm ci
-
-      # Connect Mobile contract tests (safe performance incl. Slow 3G/4G
-      # simulation). The package has no lockfile yet, so its two dev
-      # dependencies (TypeScript, Node types) install on their own.
-      - name: Connect Mobile contract tests
-        working-directory: pmis/apps/connectmobile
-        run: |
-          npm install --no-audit --no-fund
-          npm test
-
-      - name: Build (production bundle, measured below)
-        working-directory: pmis/apps/web
-        run: npx vite build
-
-      - name: Measure bundle
-        working-directory: pmis
-        run: >-
-          node tools/perf/check-perf-budgets.mjs
-          --bundle-dir apps/web/dist
-          --out perf-bundle-report.md
-          --json-out perf-bundle-report.json
-
-      # Vitals run against the built app with the mock layer on (same data the
-      # e2e suite uses), served by vite preview, not the dev server.
-      - name: Build with mocks for vitals measurement
-        working-directory: pmis/apps/web
-        env:
-          VITE_USE_MOCKS: 'true'
-        run: npx vite build
-
-      # Playwright's system dependencies come from the Ubuntu archive. The
-      # runner image also carries an unrelated Microsoft apt source whose
-      # transient 403 broke `apt-get update` inside --with-deps and failed
-      # this job before any measurement ran (CI run 49179371045), while the
-      # same install succeeded minutes later in the Web job. Disable only
-      # that unrelated source, then retry the install a bounded number of
-      # times so a transient mirror failure cannot fail the job either.
-      # The install itself is unchanged: failure after all retries still
-      # fails the job, and no budget or check is weakened.
-      - name: Install Chromium for Playwright
-        working-directory: pmis/apps/web
-        run: |
-          for f in /etc/apt/sources.list.d/*; do
-            if sudo grep -q 'packages.microsoft.com' "$f" 2>/dev/null; then
-              sudo mv "$f" "$f.disabled"
-              echo "Disabled unrelated apt source: $f"
-            fi
-          done
-          for attempt in 1 2 3; do
-            if npx playwright install --with-deps chromium; then
-              exit 0
-            fi
-            echo "::warning::Playwright install attempt $attempt failed"
-            sleep $((attempt * 15))
-          done
-          echo "::error::Playwright install failed after 3 attempts"
-          exit 1
-
-      - name: Measure Web Vitals (mid-range mobile, Slow 4G and Slow 3G)
-        continue-on-error: true
-        working-directory: pmis/apps/web
-        env:
-          PERF_VITALS: '1'
-          PERF_PREVIEW: '1'
-        run: |
-          CHROME="$(node --input-type=module -e "import { chromium } from '@playwright/test'; console.log(chromium.executablePath());")"
-          export PW_CHROMIUM_PATH="$CHROME"
-          npx vite preview --port 5174 --strictPort &
-          PREVIEW_PID=$!
-          trap 'kill $PREVIEW_PID' EXIT
-          for i in $(seq 1 30); do curl -sf http://localhost:5174/login >/dev/null && break; sleep 2; done
-          npx playwright test e2e/perf-vitals.spec.ts --reporter=list
-
-      - name: Evaluate budgets (warn-first)
-        if: always()
-        working-directory: pmis
-        run: >-
-          node tools/perf/check-perf-budgets.mjs
-          --vitals apps/web/test-results/perf-vitals.json
-          --out perf-vitals-report.md
-          --json-out perf-vitals-report.json
-
-      - name: Upload perf reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
-        with:
-          name: perf-budget-reports
-          path: |
-            pmis/perf-bundle-report.md
-            pmis/perf-bundle-report.json
-            pmis/perf-vitals-report.md
-            pmis/perf-vitals-report.json
-            pmis/apps/web/test-results/perf-vitals.json
-          if-no-files-found: ignore
-          retention-days: 30
