@@ -82,6 +82,11 @@ describe('the connect.features.e2e door', () => {
     expect(stale.status).toBe(412);
     const plain = await t.empApi.call('put', '/settings/connect-e2e', { reason: 'Not mine', value: { enabled: true } }, { 'If-Match': tag });
     expect(plain.status).toBe(403);
+    // Activation gate: E2E may not be switched on with key recovery off, or a lost
+    // device would make every encrypted thread unreadable with no way back.
+    const noRecovery = await admin.call('put', '/settings/connect-e2e',
+      { reason: 'Enable without recovery', value: { enabled: true, recovery_policy: 'off' } }, { 'If-Match': tag });
+    expect(noRecovery.status).toBe(422);
     const ok = await admin.call('put', '/settings/connect-e2e', { reason: 'Turn E2E on for the test', value: { enabled: true } }, { 'If-Match': tag });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ enabled: true, can_edit: true });

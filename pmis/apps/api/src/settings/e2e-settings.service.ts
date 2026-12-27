@@ -6,6 +6,7 @@ import { StepUpService } from '../auth/step-up.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
+import { problems } from '../common/problem';
 import { DbCallService } from '../db/db-call.service';
 
 const settingsValueSchema = z.object({
@@ -17,6 +18,23 @@ const settingsValueSchema = z.object({
   recovery_policy: z.enum(['required', 'optional', 'off']).optional(),
 }).strict();
 const settingsPutSchema = z.object({ reason: z.string().trim().min(3).max(1000), value: settingsValueSchema }).strict();
+
+/**
+ * Activation gate: end-to-end encryption may be switched on only while a key
+ * recovery policy is in force. With recovery off, a lost device makes every
+ * encrypted thread permanently unreadable, so enabling in that state is
+ * refused until the admin chooses required or optional recovery.
+ */
+export function e2eActivationError(
+  value: { enabled?: boolean; recovery_policy?: string },
+  current: { recovery_policy?: string } | null,
+): string | null {
+  if (value.enabled !== true) return null;
+  const recovery = value.recovery_policy ?? current?.recovery_policy ?? 'optional';
+  return recovery === 'off'
+    ? 'Choose a key recovery policy (required or optional) before enabling end-to-end encryption; with recovery off a lost device makes encrypted threads unreadable.'
+    : null;
+}
 
 export interface E2eSettingsState {
   enabled: boolean;
@@ -49,6 +67,14 @@ export class E2eSettingsService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const b = parse(settingsPutSchema, raw);
+    if (b.value.enabled === true && b.value.recovery_policy === undefined) {
+      const cur = await this.settingsGet(auth);
+      const gate = e2eActivationError(b.value, cur);
+      if (gate) throw problems.validation([{ path: '/value/recovery_policy', code: 'invalid', message: gate }]);
+    } else {
+      const gate = e2eActivationError(b.value, null);
+      if (gate) throw problems.validation([{ path: '/value/recovery_policy', code: 'invalid', message: gate }]);
+    }
     const r = await this.db.rows<{ j: E2eSettingsState }>(Prisma.sql`
       SELECT admin_set_e2e_settings(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return r[0]!.j;
