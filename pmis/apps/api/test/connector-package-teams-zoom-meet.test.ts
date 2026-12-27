@@ -4,7 +4,7 @@ import {
   connectorPackage, connectorReportRows, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest,
   extraMessagingTestRequest, nextCursorOf, redactForLog, retryDecision, withoutActivationProof,
-  applyFieldMapping, conflictDecision, conflictPolicyOf,
+  applyFieldMapping, conflictDecision, conflictPolicyOf, externalMessageId, inboundDedupeKey,
 } from '../src/integrations/framework/connector-package';
 const key = Buffer.alloc(32, 3);
 describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => {
@@ -73,6 +73,34 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
     expect(conflictDecision('local_wins', true)).toBe('skip');
     expect(conflictDecision('external_wins', true)).toBe('apply');
     expect(conflictDecision('manual', false)).toBe('apply');
+  });
+  it('Zoom/Google Meet fingerprint gate proof binds kind+config+secret and expires', () => {
+    for (const kind of ['zoom', 'google_meet']) {
+      const cfg = { account_id: 'a1' };
+      const proof = activationProof(key, kind, cfg, 'sealed', Date.now() + 60_000);
+      expect(activationProofValid(key, proof, kind, cfg, 'sealed')).toBe(true);
+      expect(activationProofValid(key, proof, kind === 'zoom' ? 'google_meet' : 'zoom', cfg, 'sealed')).toBe(false);
+      expect(activationProofValid(key, proof, kind, { account_id: 'a2' }, 'sealed')).toBe(false);
+      expect(activationProofValid(key, proof, kind, cfg, 'rotated')).toBe(false);
+      const expired = activationProof(key, kind, cfg, 'sealed', Date.now() - 1);
+      expect(activationProofValid(key, expired, kind, cfg, 'sealed')).toBe(false);
+    }
+  });
+  it('Teams/51 inbound identity + external_wins re-applies edited copy only', () => {
+    expect(externalMessageId({ message_id: 'm1' })).toBe('m1');
+    expect(externalMessageId({ external_id: 42 })).toBe('42');
+    expect(externalMessageId({ id: 'x'.repeat(300) })).toBeNull();
+    expect(externalMessageId({})).toBeNull();
+    // 51: identical replay dedupes under every policy; an edited copy gets a
+    // fresh dedupe key (re-emitted) only under external_wins.
+    expect(inboundDedupeKey('external_wins', 'extra_messaging:discord:m1', 'hashA'))
+      .toBe('extra_messaging:discord:m1:hashA');
+    expect(inboundDedupeKey('external_wins', 'extra_messaging:discord:m1', 'hashA'))
+      .toBe(inboundDedupeKey('external_wins', 'extra_messaging:discord:m1', 'hashA'));
+    expect(inboundDedupeKey('manual', 'extra_messaging:discord:m1', 'hashB'))
+      .toBe('extra_messaging:discord:m1');
+    expect(inboundDedupeKey('local_wins', 'extra_messaging:discord:m1', 'hashB'))
+      .toBe('extra_messaging:discord:m1');
   });
   it('retry/DLQ classification and log redaction carry no secret', () => {
     expect(retryDecision({ http: 429, attempt: 1, retryAfterSeconds: 7 }))

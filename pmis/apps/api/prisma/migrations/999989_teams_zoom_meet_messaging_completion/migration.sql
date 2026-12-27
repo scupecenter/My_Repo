@@ -183,3 +183,85 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- Package 2 conflict policy on the Teams inbound door: the API passes the
+-- stable provider identity (dedup_key teams-inbound:<external_id>) and the
+-- stored conflict_policy. manual/local_wins keep the first copy (redelivery
+-- or edited copy = duplicate, never overwritten); external_wins applies an
+-- edited provider copy in place (same row, audited), while an identical
+-- replay stays a duplicate. No provider id: signed-bytes hash identity,
+-- unchanged behaviour.
+CREATE OR REPLACE FUNCTION public.teams_event_inbound(p_json jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  ev public.teams_messages%ROWTYPE;
+  v_entity text := NULLIF(p_json->>'entity_type', '');
+  v_local text := NULLIF(btrim(COALESCE(p_json->>'local_id', '')), '');
+  v_policy text := CASE WHEN p_json->>'conflict_policy' IN ('external_wins', 'local_wins')
+                        THEN p_json->>'conflict_policy' ELSE 'manual' END;
+  v_found boolean := false;
+  v_note text;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'teams_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed teams_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_require_enabled('teams');
+  INSERT INTO public.teams_messages (direction, channel, team_name, entity_type, local_id, external_id,
+    event_type, title, text, status, dedup_key, payload)
+  VALUES ('inbound', COALESCE(NULLIF(btrim(p_json->>'channel'), ''), 'unknown'),
+          NULLIF(btrim(COALESCE(p_json->>'team_name', '')), ''), v_entity, v_local,
+          NULLIF(btrim(COALESCE(p_json->>'external_id', '')), ''),
+          COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'message'),
+          left(COALESCE(p_json->>'title', ''), 300), left(COALESCE(p_json->>'text', ''), 2000),
+          'received', btrim(p_json->>'dedup_key'), COALESCE(p_json->'payload', '{}'::jsonb))
+  ON CONFLICT (dedup_key) DO UPDATE
+    SET channel = EXCLUDED.channel, team_name = EXCLUDED.team_name,
+        entity_type = EXCLUDED.entity_type, local_id = EXCLUDED.local_id,
+        external_id = EXCLUDED.external_id, event_type = EXCLUDED.event_type,
+        title = EXCLUDED.title, text = EXCLUDED.text, payload = EXCLUDED.payload,
+        status = 'received', processed_at = NULL
+    WHERE v_policy = 'external_wins'
+      AND public.teams_messages.direction = 'inbound'
+      AND (public.teams_messages.title, public.teams_messages.text, public.teams_messages.payload)
+          IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.text, EXCLUDED.payload)
+  RETURNING * INTO ev;
+  IF ev.id IS NULL THEN
+    RETURN jsonb_build_object('duplicate', true, 'applied', false, 'conflict_policy', v_policy);
+  END IF;
+  IF v_entity IS NOT NULL AND v_local IS NOT NULL THEN
+    IF v_entity = 'task' THEN
+      SELECT EXISTS (SELECT 1 FROM public.task_instances WHERE id::text = v_local) INTO v_found;
+    ELSIF v_entity = 'site' THEN
+      SELECT EXISTS (SELECT 1 FROM public.sites WHERE id::text = v_local) INTO v_found;
+    ELSIF v_entity = 'record' THEN
+      SELECT EXISTS (SELECT 1 FROM public.register_records WHERE id::text = v_local) INTO v_found;
+    ELSE
+      v_found := true;
+    END IF;
+    v_note := CASE WHEN v_found THEN 'linked to ' || v_entity || ' ' || v_local
+                   ELSE 'unlinked: no ' || v_entity || ' with id ' || v_local END;
+  ELSE
+    v_note := 'unlinked: no local record named';
+  END IF;
+  UPDATE public.teams_messages SET status = 'processed', note = v_note, processed_at = now()
+   WHERE id = ev.id RETURNING * INTO ev;
+  PERFORM public.ext_audit('teams_event_inbound', 'teams_message', ev.id::text, NULL,
+    jsonb_build_object('channel', ev.channel, 'event_type', ev.event_type, 'note', v_note,
+                       'conflict_policy', v_policy),
+    'Inbound Team chat webhook.');
+  RETURN jsonb_build_object('duplicate', false, 'applied', true, 'conflict_policy', v_policy,
+                            'event_id', ev.id, 'status', ev.status, 'note', v_note);
+END $$;
+
+DO $$
+DECLARE roles text;
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.teams_event_inbound(jsonb) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.teams_event_inbound(jsonb) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.teams_event_inbound(jsonb) TO pmis_definer';
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
+   WHERE rolname IN ('sham_app', 'pmis_app');
+  IF roles IS NOT NULL THEN
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.teams_event_inbound(jsonb) TO %s', roles);
+  END IF;
+END $$;

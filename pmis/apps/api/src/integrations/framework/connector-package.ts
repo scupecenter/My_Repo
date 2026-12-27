@@ -327,6 +327,22 @@ export const conflictPolicyOf = (config: Json): ConflictPolicy =>
     ? config.conflict_policy : 'manual';
 export const conflictDecision = (policy: ConflictPolicy, exists: boolean): 'apply' | 'skip' =>
   !exists || policy === 'external_wins' ? 'apply' : 'skip';
+/** Provider message identity of an inbound record (Teams/51), capped; null
+ *  when the provider sent none (the signed-bytes hash is the identity then). */
+export function externalMessageId(record: Json): string | null {
+  for (const k of ['external_id', 'message_id', 'id']) {
+    const v = record[k];
+    if ((typeof v === 'string' || typeof v === 'number') && String(v).trim()
+      && String(v).trim().length <= 200) return String(v).trim();
+  }
+  return null;
+}
+/** Inbound dedupe key under the conflict policy: manual/local_wins dedupe on
+ *  identity alone (an edited provider copy never overwrites), external_wins
+ *  dedupes on identity+content (identical replay still dedupes, an edited
+ *  copy is applied as the winning version). */
+export const inboundDedupeKey = (policy: ConflictPolicy, identity: string, contentHash: string): string =>
+  policy === 'external_wins' ? `${identity}:${contentHash}` : identity;
 export function applyFieldMapping(record: Json, mapping: unknown): Json {
   if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) return record;
   const out: Json = { ...record };

@@ -29,7 +29,7 @@ import {
   ACTIVATION_PROOF_KEY, ACTIVATION_PROOF_TTL_MS, activationProof, activationProofValid,
   collectPages, connectorMobileStatus, connectorPackage, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest, extraMessagingSpec,
-  extraMessagingTestRequest, nextCursorOf, proofFingerprint, redactForLog, retryDecision,
+  extraMessagingTestRequest, externalMessageId, inboundDedupeKey, nextCursorOf, proofFingerprint, redactForLog, retryDecision,
   connectorReportRows, withoutActivationProof, applyFieldMapping, conflictDecision, conflictPolicyOf, canonicalConfig,
 } from './framework/connector-package'; // packages 2/3/4/51
 
@@ -2025,14 +2025,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           throw problems.unauthenticated('The subscription clientState does not match.');
         }
         const resource = typeof n.resource === 'string' ? n.resource : '';
+        const graphId = externalMessageId(
+          (n.resourceData && typeof n.resourceData === 'object' ? n.resourceData : {}) as Json);
         results.push(await this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify({
           channel: typeof s.config.channel === 'string' ? s.config.channel : null,
           team_name: typeof s.config.team_name === 'string' ? s.config.team_name : null,
-          entity_type: null, local_id: null,
+          entity_type: null, local_id: null, external_id: graphId,
+          conflict_policy: conflictPolicyOf(s.config),
           event_type: resource.includes('getAllRecordings') ? 'recording_ready'
             : resource.includes('getAllTranscripts') ? 'transcript_ready' : 'message',
           title: 'Teams subscription notification', text: resource,
-          dedup_key: createHash('sha256').update(JSON.stringify(n)).digest('hex'),
+          // Stable provider identity when present so the DB door can apply
+          // external_wins to an edited copy; else the notification hash.
+          dedup_key: graphId ? `teams-inbound:${graphId}`
+            : createHash('sha256').update(JSON.stringify(n)).digest('hex'),
           payload: n,
         })}::jsonb) AS r`, 'teams_inbound'));
       }
@@ -2041,16 +2047,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     await this.requireTeamsWebhook(authHeader, rawBody, ip);
     const s2 = await this.setting('teams', true);
     const mapped = applyFieldMapping(body, s2.config.field_mapping);
+    const externalId = externalMessageId(mapped);
     const payload = {
       channel: typeof mapped.channelName === 'string' ? mapped.channelName : typeof mapped.channel === 'string' ? mapped.channel : null,
       team_name: typeof mapped.teamName === 'string' ? mapped.teamName : null,
       entity_type: typeof mapped.entity_type === 'string' ? mapped.entity_type : null,
       local_id: typeof mapped.local_id === 'string' ? mapped.local_id : null,
+      external_id: externalId,
+      conflict_policy: conflictPolicyOf(s2.config),
       event_type: typeof mapped.event_type === 'string' ? mapped.event_type : 'message',
       title: typeof mapped.title === 'string' ? mapped.title : '',
       text: typeof mapped.text === 'string' ? mapped.text : '',
-      // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      // Replay closure: with a provider message id the dedup key is that
+      // signed identity (the DB door applies external_wins to an edited
+      // copy, manual/local_wins keep the first); without one it is bound to
+      // the signed bytes, never to an unsigned header.
+      dedup_key: externalId ? `teams-inbound:${externalId}`
+        : createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
       payload: body,
     };
     return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
@@ -3689,15 +3702,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const item = applyFieldMapping(rawItem, s.config.field_mapping);
       const mid = String(item.id ?? item._id ?? '');
       if (!mid) continue;
+      const subject = redactForLog({ provider: spec.provider, message_id: mid,
+        channel_id: item.channel_id ?? item.room_id ?? s.config.channel_id ?? null,
+        author: item.author ?? item.user_id ?? item.sender ?? null,
+        text: typeof item.text === 'string' ? item.text.slice(0, 2000)
+          : typeof item.content === 'string' ? item.content.slice(0, 2000) : null,
+        conflict_policy: conflictPolicyOf(s.config) });
+      // Conflict policy on the inbound door: manual/local_wins dedupe on the
+      // provider message id (edited copy skipped); external_wins dedupes on
+      // id+content hash, so an edited copy is re-emitted as the winning
+      // version while an identical replay still dedupes.
+      const dedupe = inboundDedupeKey(conflictPolicyOf(s.config),
+        `extra_messaging:${spec.provider}:${mid}`,
+        createHash('sha256').update(JSON.stringify(subject)).digest('hex').slice(0, 16));
       const emitted = await this.door(Prisma.sql`SELECT public.automation_emit_event(
         ${'extra_messaging'}::text, ${'message_received'}::text,
-        ${JSON.stringify(redactForLog({ provider: spec.provider, message_id: mid,
-          channel_id: item.channel_id ?? item.room_id ?? s.config.channel_id ?? null,
-          author: item.author ?? item.user_id ?? item.sender ?? null,
-          text: typeof item.text === 'string' ? item.text.slice(0, 2000)
-            : typeof item.content === 'string' ? item.content.slice(0, 2000) : null,
-          conflict_policy: conflictPolicyOf(s.config) }))}::jsonb,
-        ${`extra_messaging:${spec.provider}:${mid}`}::text) AS r`);
+        ${JSON.stringify(subject)}::jsonb,
+        ${dedupe.slice(0, 200)}::text) AS r`);
       if (emitted.duplicate === true || emitted.status === 'duplicate') skipped += 1; else applied += 1;
     }
     return { ok: true, provider: spec.provider, items, pages, truncated, applied, skipped,
