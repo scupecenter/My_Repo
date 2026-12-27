@@ -73,11 +73,71 @@ export interface paths {
         };
         /**
          * Related PO/WO, delivery, invoice and contract records of my assigned, actually-started scope (EntityRelated only, with 3-way match flags)
-         * @description Rows come from EntityRelated's company anchor, filtered to the caller's visible scope (live assignment + work actually started); a same-company user with no such assignment gets an empty list. IPC/RFI/submittal have no register yet; their switches are off and IPC is a separate later carrier.
+         * @description Rows come from EntityRelated's company anchor, filtered to the caller's visible scope (live assignment + work actually started); a same-company user with no such assignment gets an empty list. The answer also carries ipc/rfi/submittal sections (0.15.999696) - IPC from the Invoices register (invoice_kind IPC) and RFI/submittal from their registers in the existing register engine, each behind its switch (off by default) with company isolation and the same visible scope.
          */
         get: operations["listPortalRelated"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/ipc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My company's IPC records from the Invoices register (invoice_kind IPC), visible scope only
+         * @description 0.15.999696. Behind contractors_portal ipc_enabled (off by default); company isolation (external_party_id) plus live assignment with work actually started.
+         */
+        get: operations["listPortalIpc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/rfi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My company's RFI records from the RFI register, visible scope only
+         * @description 0.15.999696. Behind contractors_portal rfi_enabled (off by default).
+         */
+        get: operations["listPortalRfi"];
+        put?: never;
+        post: operations["submitPortalRfi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/submittals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My company's submittal records from the Submittals register, visible scope only
+         * @description 0.15.999696. Behind contractors_portal submittal_enabled (off by default).
+         */
+        get: operations["listPortalSubmittals"];
+        put?: never;
+        post: operations["submitPortalSubmittal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -86926,6 +86986,153 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listPortalIpc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description IPC records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPortalRfi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RFI records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    submitPortalRfi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    question: string;
+                    discipline?: string;
+                    procurement_record_id?: string;
+                    task_id?: string;
+                    site_id?: string;
+                    due_date?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description RFI created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPortalSubmittals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submittal records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    submitPortalSubmittal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    description: string;
+                    spec_ref?: string;
+                    revision?: string;
+                    procurement_record_id?: string;
+                    task_id?: string;
+                    site_id?: string;
+                    due_date?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Submittal created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listPortalTaskDocuments: {

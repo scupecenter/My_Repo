@@ -106,6 +106,21 @@ interface PortalDocumentSlot {
   files: PortalDocumentFile[];
 }
 
+export interface PortalRegisterItem {
+  id: string;
+  entity_id: string;
+  title: string;
+  state: string | null;
+  record_state: string | null;
+  amount?: number | null;
+  currency?: string | null;
+  ipc_no?: string | null;
+  due_date?: string | null;
+  created_at: string;
+}
+
+export interface PortalRegisterSection { available: boolean; items: PortalRegisterItem[] }
+
 export const portalApi = {
   workspace: () => api.get<{ me: PortalMe; settings: PortalSettings }>('/portal/workspace'),
   tasks: () => api.get<{ items: PortalTask[] }>('/portal/tasks'),
@@ -115,8 +130,17 @@ export const portalApi = {
   related: () => api.get<{
     items: PortalRelatedItem[];
     match: { orders_checked: number; flagged: number; truncated: boolean } | null;
-    ipc: { available: boolean; note: string };
+    ipc: PortalRegisterSection;
+    rfi: PortalRegisterSection;
+    submittal: PortalRegisterSection;
   }>('/portal/related'),
+  ipc: () => api.get<PortalRegisterSection>('/portal/ipc'),
+  rfi: () => api.get<PortalRegisterSection>('/portal/rfi'),
+  submitRfi: (body: Record<string, unknown>) =>
+    api.post<Record<string, unknown>>('/portal/rfi', { body }),
+  submittals: () => api.get<PortalRegisterSection>('/portal/submittals'),
+  submitSubmittal: (body: Record<string, unknown>) =>
+    api.post<Record<string, unknown>>('/portal/submittals', { body }),
   documents: (taskId: string) => api.get<{ items: PortalDocumentSlot[] }>(`/portal/tasks/${taskId}/documents`),
   upload: (taskId: string, slotId: string, file: File, replacesFileGroupId?: string) => {
     const form = new FormData();

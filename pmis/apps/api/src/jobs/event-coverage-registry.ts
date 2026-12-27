@@ -1,5 +1,5 @@
 /**
- * Event Coverage Registry (migration 99965): every core unit and the events
+ * Event Coverage Registry (migrations 99965 + 12733): every core unit and the events
  * it emits through the one intake `automation_emit_event` into the
  * transactional Outbox (`automation_event_outbox`). This is the TypeScript
  * mirror of the seeded `automation_event_coverage_registry` table; the
@@ -38,6 +38,17 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
   // daily_plan is not a register (own daily_plans/daily_plan_rows tables;
   // every row/lock change touches the header version), so it needs its unit.
   { unit: 'daily_plan', source: 'daily_plan', events: ['daily_plan_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on daily_plans', tableName: 'daily_plans', sortOrder: 120 },
+  // Item 259 (12733): the core units the first registry missed. Each emits
+  // from the same coverage trigger on its own core table through the same
+  // automation_emit_event intake; warehouse movements and snags are their
+  // own tables (not register_records), so no unit shares a table.
+  { unit: 'sites', source: 'sites', events: ['site_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on sites', tableName: 'sites', sortOrder: 130 },
+  { unit: 'warehouse', source: 'warehouse', events: ['warehouse_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on wh_movements', tableName: 'wh_movements', sortOrder: 140 },
+  { unit: 'snags', source: 'snags', events: ['snag_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on snags', tableName: 'snags', sortOrder: 150 },
+  { unit: 'contractors_portal', source: 'contractors_portal', events: ['contractors_portal_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on external_portal_members', tableName: 'external_portal_members', sortOrder: 160 },
+  { unit: 'wbs', source: 'wbs', events: ['wbs_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on pmo_wbs_nodes', tableName: 'pmo_wbs_nodes', sortOrder: 170 },
+  { unit: 'field_forms', source: 'field_forms', events: ['field_form_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on field_form_submissions', tableName: 'field_form_submissions', sortOrder: 180 },
+  { unit: 'assignments', source: 'assignments', events: ['assignment_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on user_role_assignments', tableName: 'user_role_assignments', sortOrder: 190 },
 ];
 
 /** The engine sources the automation catalogue offers: exactly the registry. */

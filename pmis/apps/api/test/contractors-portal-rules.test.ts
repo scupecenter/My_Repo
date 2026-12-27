@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { portalMayCall } from '../src/auth/guest-routes';
 import {
   classifyRelated, dateProposalErrors, flushDecision, normalizePortalSettings,
-  PORTAL_DEFAULTS, portalFeatureOn, relatedInScope, relatedKindVisible,
+  PORTAL_DEFAULTS, portalFeatureOn, portalRegisterErrors, relatedInScope, relatedKindVisible,
 } from '../src/contractors/portal.rules';
 
 describe('contractors/vendors portal rules (12730)', () => {
@@ -41,11 +41,31 @@ describe('contractors/vendors portal rules (12730)', () => {
     expect(classifyRelated('register', 'quality', 'rfi')).toBe('rfi');
     expect(classifyRelated('register', 'quality', 'submittal')).toBe('submittal');
     expect(classifyRelated('register', 'invoices', 'ipc')).toBe('ipc');
+    // Item 256: IPC is an Invoices record (invoice_kind IPC); RFI/submittal
+    // are registers of the existing register engine.
+    expect(classifyRelated('register', 'invoices', null, 'IPC')).toBe('ipc');
+    expect(classifyRelated('register', 'rfi')).toBe('rfi');
+    expect(classifyRelated('register', 'submittal')).toBe('submittal');
     const on = { ...PORTAL_DEFAULTS, enabled: true, related_enabled: true };
     expect(relatedKindVisible('po_wo', on)).toBe(true);
     expect(relatedKindVisible('ipc', on)).toBe(false);
     expect(relatedKindVisible('rfi', on)).toBe(false);
     expect(relatedKindVisible('submittal', on)).toBe(false);
+    const allOn = { ...on, ipc_enabled: true, rfi_enabled: true, submittal_enabled: true };
+    expect(relatedKindVisible('ipc', allOn)).toBe(true);
+    expect(relatedKindVisible('rfi', allOn)).toBe(true);
+    expect(relatedKindVisible('submittal', allOn)).toBe(true);
+  });
+
+  it('a portal RFI/submittal submission needs its title and question/description (item 256)', () => {
+    expect(portalRegisterErrors('rfi', { title: 'Beam size', question: 'Which size?' })).toEqual([]);
+    expect(portalRegisterErrors('rfi', { title: 'Beam size' }).map((e) => e.path)).toContain('/question');
+    expect(portalRegisterErrors('submittal', { title: 'Cable', description: 'Datasheet' })).toEqual([]);
+    expect(portalRegisterErrors('submittal', { description: 'Datasheet' }).map((e) => e.path)).toContain('/title');
+    expect(portalRegisterErrors('rfi', { title: 'T', question: 'Q', procurement_record_id: 'nope' })
+      .map((e) => e.path)).toContain('/procurement_record_id');
+    expect(portalRegisterErrors('submittal', { title: 'T', description: 'D', due_date: '2027-13-01' })
+      .map((e) => e.code)).toContain('invalid_date');
   });
 
   it('the offline queue is not flushed after suspension or a PO/WO end', () => {
