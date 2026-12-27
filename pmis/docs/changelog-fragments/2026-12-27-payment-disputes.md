@@ -1,1 +1,1 @@
-- Package 41: Stripe/PayPal disputes with evidence deadline and respond/accept, OFF by default (999763).
+- Package 41: Stripe/PayPal native disputes list/accept/evidence/webhook in carrier #4067; catalog/download/remote update in #3345 (999762).
