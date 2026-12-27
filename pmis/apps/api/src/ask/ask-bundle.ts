@@ -221,5 +221,3 @@ export function stateOf(
   };
 }
 
-// Item 20: one canonical bundle shape for every door.
-export { unifyAskBundle, type UnifiedAskBundle } from '../common/ask-bundle';

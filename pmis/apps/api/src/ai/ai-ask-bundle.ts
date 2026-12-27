@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { AI_RECORD_KINDS, kindParam, type AiRecordKind, type AiRecordView } from "./ai-reader.service";
 import type { AiSource } from "./ai-features.service";
-import { unifyAskBundle, type UnifiedAskBundle } from "../common/ask-bundle";
-export type { UnifiedAskBundle };
+import { unifyAskBundle } from "../common/ask-bundle";
 
 /**
  * Ask result bundle + structured dialogue state (AI-02 / ASK / INT-02, carrier #3810, migration 9734).
@@ -260,4 +259,3 @@ export function buildBundle(args: {
     context: unified.context,
   } as AskBundle;
 }
-export { unifyAskBundle };

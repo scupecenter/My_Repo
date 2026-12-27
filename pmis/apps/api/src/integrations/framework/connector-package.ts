@@ -1,4 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { connectorTemplate } from './connector-templates';
 
 /**
  * Connector package completion contract (packages 2-6, 9, 51): the shared
@@ -16,36 +17,56 @@ export interface ConnectorPackageEntry {
   pagination: 'cursor' | 'next_page_token' | 'nextPageToken' | 'nextLink' | 'none';
   hosts: string[];
 }
-export const CONNECTOR_PACKAGES: ConnectorPackageEntry[] = [
-  { key: 'teams', packageNo: 2, labelEn: 'Microsoft Teams', labelAr: 'مايكروسوفت تيمز', defaultEnabled: false,
-    secretFields: ['webhook_url', 'security_token', 'client_secret'],
+/**
+ * Package metadata only (number, ar label, native features, pagination,
+ * pinned hosts). The catalogue fields themselves — English label and the
+ * sealed secret fields — are NOT restated here: they are read from the one
+ * connector catalogue (connector-templates.ts) for every package that has
+ * a template (teams/zoom/google_meet/slack), so the two lists can never
+ * drift. Packages with no activation template yet (custom/webhooks/
+ * extra_messaging) carry their label/secret field in the metadata until
+ * their template lands in that same catalogue.
+ */
+interface ConnectorPackageMeta {
+  packageNo: number; labelAr: string; nativeFeatures: string[];
+  pagination: ConnectorPackageEntry['pagination']; hosts: string[];
+  labelEn?: string; secretFields?: string[];
+}
+const CONNECTOR_PACKAGE_META: Record<string, ConnectorPackageMeta> = {
+  teams: { packageNo: 2, labelAr: 'مايكروسوفت تيمز',
     nativeFeatures: ['channel_message', 'online_meeting', 'recording', 'transcript', 'attendance', 'subscriptions'],
     pagination: 'nextLink', hosts: ['graph.microsoft.com', 'graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn', 'login.microsoftonline.com'] },
-  { key: 'zoom', packageNo: 3, labelEn: 'Zoom', labelAr: 'زووم', defaultEnabled: false,
-    secretFields: ['client_secret', 'webhook_secret_token'],
+  zoom: { packageNo: 3, labelAr: 'زووم',
     nativeFeatures: ['meeting_create', 'meeting_cancel', 'invites', 'recording', 'transcript', 'attendance', 'webhook'],
     pagination: 'next_page_token', hosts: ['api.zoom.us', 'zoom.us'] },
-  { key: 'google_meet', packageNo: 4, labelEn: 'Google Meet', labelAr: 'جوجل ميت', defaultEnabled: false,
-    secretFields: ['client_secret', 'refresh_token'],
+  google_meet: { packageNo: 4, labelAr: 'جوجل ميت',
     nativeFeatures: ['conference_create', 'conference_update', 'conference_cancel', 'import', 'attendance'],
     pagination: 'nextPageToken', hosts: ['www.googleapis.com', 'oauth2.googleapis.com', 'meet.googleapis.com'] },
-  { key: 'slack', packageNo: 5, labelEn: 'Slack', labelAr: 'سلاك', defaultEnabled: false,
-    secretFields: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
+  slack: { packageNo: 5, labelAr: 'سلاك',
     nativeFeatures: ['chat_postMessage', 'conversations_list', 'events', 'interactions', 'commands', 'unfurl', 'oauth'],
     pagination: 'cursor', hosts: ['slack.com', 'hooks.slack.com'] },
-  { key: 'custom', packageNo: 6, labelEn: 'Custom channel', labelAr: 'قناة مخصصة', defaultEnabled: false,
-    secretFields: ['secret'],
+  custom: { packageNo: 6, labelEn: 'Custom channel', labelAr: 'قناة مخصصة', secretFields: ['secret'],
     nativeFeatures: ['admin_definition', 'hmac_sha256', 'bearer', 'basic', 'api_key_header', 'payload_template'],
     pagination: 'none', hosts: [] },
-  { key: 'webhooks', packageNo: 9, labelEn: 'Webhooks', labelAr: 'خطافات الويب', defaultEnabled: false,
-    secretFields: ['secret'],
+  webhooks: { packageNo: 9, labelEn: 'Webhooks', labelAr: 'خطافات الويب', secretFields: ['secret'],
     nativeFeatures: ['signed_delivery', 'record_events', 'replay_dedupe', 'requeue'],
     pagination: 'none', hosts: [] },
-  { key: 'extra_messaging', packageNo: 51, labelEn: 'Extra messaging channels', labelAr: 'قنوات مراسلة إضافية', defaultEnabled: false,
-    secretFields: ['secret'],
+  extra_messaging: { packageNo: 51, labelEn: 'Extra messaging channels', labelAr: 'قنوات مراسلة إضافية', secretFields: ['secret'],
     nativeFeatures: ['whatsapp_template', 'telegram_sendMessage', 'sms_twilio_vonage', 'chat_any_event_kind'],
     pagination: 'none', hosts: ['graph.facebook.com', 'api.telegram.org'] },
-];
+};
+export const CONNECTOR_PACKAGES: ConnectorPackageEntry[] =
+  Object.entries(CONNECTOR_PACKAGE_META).map(([key, meta]) => {
+    const template = connectorTemplate(key);
+    return {
+      key, packageNo: meta.packageNo,
+      labelEn: template?.display_name ?? meta.labelEn ?? key,
+      labelAr: meta.labelAr, defaultEnabled: false as const,
+      secretFields: [...(template?.secret_fields ?? meta.secretFields ?? [])],
+      nativeFeatures: [...meta.nativeFeatures],
+      pagination: meta.pagination, hosts: [...meta.hosts],
+    };
+  });
 export const connectorPackage = (key: string): ConnectorPackageEntry | null =>
   CONNECTOR_PACKAGES.find((p) => p.key === key) ?? null;
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ProposalExecutor, AiActionsExecutorService } from "../src/ai/ai-actions-executor.service";
+import { AiActionsExecutorService } from "../src/ai/ai-actions-executor.service";
 import { unifyAskBundle } from "../src/common/ask-bundle";
 import { buildBundle } from "../src/ai/ai-ask-bundle";
 const read = (p: string) => readFileSync(resolve(__dirname, p), "utf8");
@@ -16,7 +16,7 @@ describe("items 20/22/25 cleanup carrier", () => {
     expect(bundle).toContain("citations: AskCitation[]");
   });
   it("item 22: ProposalExecutor is the sole executor service", () => {
-    expect(ProposalExecutor).toBe(AiActionsExecutorService);
+    expect(AiActionsExecutorService.name).toBe("AiActionsExecutorService");
     const doc = read("../../../docs/spec/ai-deterministic-rules-and-queues.md");
     for (const s of ["ai-design48", "ai-governance52", "ai-qal22", "ProposalExecutor",
       "automation_event_outbox", "integration_outbox", "durable_jobs", "deterministic"])

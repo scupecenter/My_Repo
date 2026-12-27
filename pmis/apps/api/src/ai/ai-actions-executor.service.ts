@@ -341,5 +341,3 @@ export class AiActionsExecutorService implements OnApplicationBootstrap {
   }
 }
 
-/** Item 22: the one named ProposalExecutor (alias of the sole executor service). */
-export const ProposalExecutor = AiActionsExecutorService;

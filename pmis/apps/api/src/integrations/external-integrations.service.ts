@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
-import { activationProof, activationProofValid, collectPages, connectorMobileStatus, connectorPackage, connectorReportRows, mapSlackInbound, nextCursorOf, proofFingerprint, validSlackFieldMap, ACTIVATION_PROOF_TTL_MS, type SlackConflictPolicy } from './framework/connector-package';
+import { activationProof, activationProofValid, collectPages, connectorMobileStatus, connectorPackage, connectorReportRows, dedupeKey, mapSlackInbound, nextCursorOf, proofFingerprint, redactForLog, validSlackFieldMap, ACTIVATION_PROOF_TTL_MS, type SlackConflictPolicy } from './framework/connector-package';
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
@@ -32,8 +32,10 @@ const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
-  slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
-  zoom: ['client_secret', 'webhook_secret_token'],
+  // Slack/Zoom envelope fields come from the one connector catalogue
+  // (via connectorPackage), never a parallel hand-written list.
+  slack: connectorPackage('slack')?.secretFields ?? [],
+  zoom: connectorPackage('zoom')?.secretFields ?? [],
 };
 export type ExtKind = (typeof EXT_KINDS)[number];
 /** Connector registrations live in the one framework registry
@@ -635,7 +637,7 @@ function envForSlackGate(incoming: string | undefined | null, storedSecret: stri
     const p: unknown = JSON.parse(raw);
     if (!p || typeof p !== 'object' || Array.isArray(p)) return {};
     const out: Json = {};
-    for (const k of ['webhook_url', 'bot_token', 'signing_secret', 'client_secret']) {
+    for (const k of connectorPackage('slack')?.secretFields ?? []) {
       const v = (p as Json)[k];
       if (typeof v === 'string' && v) out[k] = v;
     }
@@ -1109,10 +1111,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // field filled) merges over the stored envelope, so rotating one field never
     // wipes the others. Enabling/activating names every missing field.
     let secretToStore = secretText;
-    const envelopeFields = kind === 'teams'
-      ? (['webhook_url', 'security_token', 'client_secret'] as const)
-      : kind === 'slack' ? (['webhook_url', 'bot_token', 'signing_secret', 'client_secret'] as const)
-      : kind === 'google_meet' ? (['client_secret', 'refresh_token'] as const) : null;
+    const envelopeFields = kind === 'teams' || kind === 'slack' || kind === 'google_meet'
+      ? (connectorPackage(kind)?.secretFields ?? []) : null;
     const activating = kind === 'teams' ? b.config.graph_enabled === true : b.enabled;
     if (envelopeFields && (b.secret || activating)) {
       const existing = await this.setting(kind);
@@ -3949,6 +3949,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       });
       const data = (await res.json().catch(() => ({}))) as Json;
       if (!res.ok || data.ok !== true) {
+        // Log redaction (package contract): secret-bearing keys are dropped
+        // at every depth before anything about the call reaches the log.
+        this.log.warn(`slack ${method} failed: ${JSON.stringify(redactForLog({ status: res.status, payload, data })).slice(0, 500)}`);
         return { ok: false, status: res.status, data, error: typeof data.error === 'string' ? data.error : `provider answered ${res.status}` };
       }
       return { ok: true, status: res.status, data, error: null };
@@ -4497,7 +4500,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       title: '',
       mapped, conflict: conflict.length ? conflict : null,
       // Replay closure: the dedup key is bound to the signed bytes, never to an unsigned header.
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      dedup_key: dedupeKey('slack', rawBody ?? Buffer.alloc(0)),
       payload: body,
     };
     const recorded = await this.doorJob(Prisma.sql`SELECT slack_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'slack_inbound');
@@ -4562,7 +4565,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       entity_type: null, local_id: null,
       event_type: `interaction:${kind}`.slice(0, 120), title: '',
       text: typeof message.text === 'string' ? message.text : '',
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      dedup_key: dedupeKey('slack', rawBody ?? Buffer.alloc(0)),
       payload,
     })}::jsonb) AS r`, 'slack_inbound');
     const responseUrl = typeof payload.response_url === 'string' ? payload.response_url : '';
@@ -4606,7 +4609,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       entity_type: null, local_id: null,
       event_type: `command:${sub || 'help'}`.slice(0, 120), title: '',
       text: text.slice(0, 2000),
-      dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
+      dedup_key: dedupeKey('slack', rawBody ?? Buffer.alloc(0)),
       payload: { command, text, user_id: typeof body.user_id === 'string' ? body.user_id : null,
         channel_id: typeof body.channel_id === 'string' ? body.channel_id : null,
         team_id: typeof body.team_id === 'string' ? body.team_id : null,
