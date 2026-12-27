@@ -44,6 +44,7 @@ export const REAL_API_AUTH_USERS = [
   // SSO (migration 9632; apps/api: sso): OIDC login start + callback (Entra ID), SAML metadata + ACS (boundary: ACS refuses).
   ['get', '/auth/sso/oidc/login'],
   ['get', '/auth/sso/oidc/callback'],
+  ['get', '/auth/sso/saml/login'],
   ['get', '/auth/sso/saml/metadata'],
   ['post', '/auth/sso/saml/acs'],
   ['post', '/auth/sso/ldap/login'],

@@ -373,6 +373,7 @@ export class SsoService {
     if (protocol === 'oidc') return {
       protocol, enabled, endpoint: cfg.tenant_id ? `https://login.microsoftonline.com/${cfg.tenant_id}` : '',
       clientId: cfg.oidc_client_id ?? '', secretSealed: Boolean(cfg.oidc_client_secret_enc),
+      secretDigest: cfg.oidc_client_secret_enc ? sha256Hex(cfg.oidc_client_secret_enc) : '',
       envFallback: false, certificateExpiresAt: null,
     };
     if (protocol === 'saml') {
@@ -381,12 +382,15 @@ export class SsoService {
       if (pem) { try { expires = new Date(new X509Certificate(pem).validTo).toISOString(); } catch { expires = 'invalid'; } }
       return {
         protocol, enabled, endpoint: cfg.saml_idp_sso_url ?? '', clientId: cfg.saml_idp_entity_id ?? '',
-        secretSealed: Boolean(cfg.saml_idp_cert_enc), envFallback: false, certificateExpiresAt: expires,
+        secretSealed: Boolean(cfg.saml_idp_cert_enc),
+        secretDigest: cfg.saml_idp_cert_enc ? sha256Hex(cfg.saml_idp_cert_enc) : '',
+        envFallback: false, certificateExpiresAt: expires,
       };
     }
     return {
       protocol, enabled, endpoint: cfg.ldap_url ?? '', clientId: cfg.ldap_bind_dn ?? '',
       secretSealed: Boolean(cfg.ldap_bind_password_enc) || !cfg.ldap_bind_dn,
+      secretDigest: cfg.ldap_bind_password_enc ? sha256Hex(cfg.ldap_bind_password_enc) : '',
       envFallback: false, certificateExpiresAt: null,
     };
   }
@@ -431,15 +435,21 @@ export class SsoService {
     if (b.secret) payload.secret_enc = encryptSecret(this.encKey(), `aaa:${b.protocol}`, Buffer.from(b.secret, 'utf8'));
     else if (b.clear_secret) payload.secret_enc = null;
     if (b.enabled) {
+      const storedRows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+        Prisma.sql`SELECT aaa_config_for_test(${b.protocol}::text) AS r`);
+      const envelope = b.secret ? String(payload.secret_enc)
+        : b.clear_secret ? null : (storedRows[0]?.r?.secret_enc as string | undefined) ?? null;
       const cfg: AaaConfig = {
         protocol: b.protocol, host: b.host, port: Number(payload.port),
-        secretSealed: Boolean(b.secret) || !b.clear_secret, enabled: true, timeoutMs: 5000,
+        secretSealed: Boolean(envelope),
+        secretDigest: envelope ? sha256Hex(envelope) : '',
+        enabled: true, timeoutMs: 5000,
       };
       const last = await this.lastSsoTest(b.protocol);
       const verdict = aaaActivationVerdict({
         cfg, allowlist: b.allowlist, testedFingerprint: last.fingerprint, testOk: last.ok,
       });
-      if (!verdict.allowed && verdict.reason !== 'secret_not_sealed') {
+      if (!verdict.allowed) {
         throw new ProblemException(422, 'validation_failed', {
           detail: `AAA activation refused (${verdict.reason}): save off, run Test Connection, then enable.`,
         });
@@ -474,7 +484,9 @@ export class SsoService {
     const cfg: AaaConfig = {
       protocol: b.protocol, host: String(stored.host ?? ''),
       port: Number(stored.port ?? (b.protocol === 'radius' ? 1812 : 49)),
-      secretSealed: Boolean(stored.secret_enc), enabled: stored.enabled === true, timeoutMs: 5000,
+      secretSealed: Boolean(stored.secret_enc),
+      secretDigest: stored.secret_enc ? sha256Hex(String(stored.secret_enc)) : '',
+      enabled: stored.enabled === true, timeoutMs: 5000,
     };
     const allowlist = Array.isArray(stored.allowlist) ? stored.allowlist.map(String) : [];
     const fingerprint = aaaFingerprint(cfg);

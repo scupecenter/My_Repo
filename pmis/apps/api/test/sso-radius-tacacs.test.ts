@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaDeletePlan,
+  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaDeletePlan, aaaFingerprint,
   buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
   radiusHidePassword, tacacsObfuscate, verifyRadiusResponse,
 } from '../src/sso/radius-tacacs';
@@ -67,6 +67,9 @@ describe('sso and aaa packages', () => {
       secretSealed: true, enabled: true, timeoutMs: 5000 };
     expect(aaaConfigProblems(cfg, ['10.0.0.10'])).toEqual([]);
     expect(aaaConfigProblems(cfg, ['10.0.0.11'])).toEqual(['host_not_allowlisted']);
+    expect(aaaConfigProblems(cfg, [])).toEqual(['host_not_allowlisted']);
+    expect(aaaFingerprint({ ...cfg, secretDigest: 'a'.repeat(64) }))
+      .not.toBe(aaaFingerprint({ ...cfg, secretDigest: 'b'.repeat(64) }));
     expect(aaaActivationVerdict({ cfg, allowlist: ['10.0.0.10'],
       testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(aaaAuditEvent(cfg, 'noc.ops', true)).toMatchObject({ result: 'accept' });
@@ -81,6 +84,8 @@ describe('sso and aaa packages', () => {
     expect(ssoConfigProblems({ ...cfg, envFallback: true })).toEqual(['env_fallback_refused']);
     expect(ssoConfigProblems({ ...cfg, endpoint: 'http://login.example.com' })).toEqual(['endpoint_not_https']);
     expect(ssoActivationVerdict({ cfg, testedFingerprint: null, testOk: false }).allowed).toBe(false);
+    expect(ssoFingerprint({ ...cfg, secretDigest: 'a'.repeat(64) }))
+      .not.toBe(ssoFingerprint({ ...cfg, secretDigest: 'b'.repeat(64) }));
     expect(ssoCertificateDaysLeft('2027-01-27T00:00:00Z', new Date('2026-12-27T00:00:00Z'))).toBe(31);
     expect(ssoDeletePlan('saml')).toHaveLength(4);
   });

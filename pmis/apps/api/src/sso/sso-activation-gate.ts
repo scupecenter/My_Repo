@@ -22,6 +22,8 @@ export interface SsoGateConfig {
   clientId: string;
   /** True when the client secret / bind password is sealed in the vault. */
   secretSealed: boolean;
+  /** SHA-256 of the sealed envelope (never the secret); rotation changes the fingerprint. */
+  secretDigest?: string;
   /** True when any value still comes from an env fallback (refused). */
   envFallback: boolean;
   /** Signing-certificate expiry (SAML/OIDC), ISO date or null. */
@@ -53,7 +55,7 @@ export function ssoConfigProblems(cfg: SsoGateConfig, now: Date = new Date()): s
 export function ssoFingerprint(cfg: SsoGateConfig): string {
   return createHash('sha256').update(JSON.stringify({
     p: cfg.protocol, e: cfg.endpoint.toLowerCase(), c: cfg.clientId,
-    s: cfg.secretSealed, cert: cfg.certificateExpiresAt ?? '',
+    s: cfg.secretSealed, d: cfg.secretDigest ?? '', cert: cfg.certificateExpiresAt ?? '',
   })).digest('hex');
 }
 

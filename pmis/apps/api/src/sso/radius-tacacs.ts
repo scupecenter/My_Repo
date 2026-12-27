@@ -18,6 +18,8 @@ export interface AaaConfig {
   port: number;
   /** True when the shared secret is sealed in the vault (value not here). */
   secretSealed: boolean;
+  /** SHA-256 of the sealed envelope (never the secret); rotation changes the fingerprint. */
+  secretDigest?: string;
   enabled: boolean;
   timeoutMs: number;
 }
@@ -31,7 +33,7 @@ export const AAA_CONNECTOR_REGISTRATION = { kind: 'aaa', category: 'identity', o
 export function aaaConfigProblems(cfg: AaaConfig, allowlist: string[]): string[] {
   const problems: string[] = [];
   if (!cfg.host || /[\s/@]/.test(cfg.host)) problems.push('host_invalid');
-  if (allowlist.length > 0 && !allowlist.includes(cfg.host)) problems.push('host_not_allowlisted');
+  if (!allowlist.includes(cfg.host)) problems.push('host_not_allowlisted');
   if (!Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) problems.push('port_invalid');
   if (!cfg.secretSealed) problems.push('secret_not_sealed');
   if (cfg.timeoutMs < 500 || cfg.timeoutMs > 30000) problems.push('timeout_out_of_range');
@@ -40,7 +42,7 @@ export function aaaConfigProblems(cfg: AaaConfig, allowlist: string[]): string[]
 
 export function aaaFingerprint(cfg: AaaConfig): string {
   return createHash('sha256').update(JSON.stringify({
-    p: cfg.protocol, h: cfg.host.toLowerCase(), port: cfg.port, s: cfg.secretSealed,
+    p: cfg.protocol, h: cfg.host.toLowerCase(), port: cfg.port, s: cfg.secretSealed, d: cfg.secretDigest ?? '',
   })).digest('hex');
 }
 

@@ -88,3 +88,36 @@ revokes its live sessions (migration 8109).
 LDAP settings live in the same SSO settings (Settings > Security > SSO > LDAP directory), **off by default**, bilingual, with full settings: server address (`ldap://`/`ldaps://`, no credentials in the address), StartTLS, bind DN (empty = anonymous) with a write-only encrypted bind password, base DN, user filter containing `{username}`, username/email/display-name attributes, group base DN and group filter containing `{dn}`, timeout (500-30000 ms), TLS certificate verification, the bind mode, and the group-mapping switch with its group-name attribute. No secret is stored in the repository.
 
 Sign-in is `POST /auth/sso/ldap/login` (`{username, password}`, no session). Two bind modes, chosen in the settings: **search** (bind as the service account, search the base DN with the user filter, then bind as the found entry on a fresh connection) and **direct** (bind straight through the DN template containing `{username}`, then read that entry). An empty password is refused before any network call, and test/example addresses never get one (fake-safe). The username, email and display-name attributes map to the local account exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is created only when just-in-time provisioning is on and always as `pending_assignment`, allowed domains apply, and the session is the same proof-checked SSO session. When group mapping is on, the person's directory groups (`memberOf` plus the group search) map to local groups of the same name through `sso_ldap_group_links`: membership is replaced on each sign-in, a group SCIM owns is never touched, and a mapped group grants nothing by itself. Off or incompletely configured answers 403 before any network call; a wrong password, an unknown user and an unlinked account answer the same 401; an unreachable directory answers 502. Rate limiting is the local sign-in one (progressive per address, capped per identifier) and every attempt writes an audit row (a failure records only a hash of the user name). Enabling LDAP requires the address, then a base DN and user filter (search mode) or a direct-bind DN template; a bind DN also requires its password. `POST /settings/sso/test-connection` with `provider: "ldap"` performs one service-account bind and answers `ok: false` with a plain detail when LDAP is off, incomplete, unreachable or a test/example address; it never returns the password.
+
+## Packages 10/57 completion (999986)
+
+- Catalog: one identity-owned SSO connector (`kind: sso`, capabilities
+  OIDC/SAML/LDAP/SCIM/Passkeys) and one AAA connector (`kind: aaa`,
+  capabilities RADIUS/TACACS+), both OFF by default; no second identity
+  store, SCIM stays the external-integrations kind.
+- Screens: Settings > Security > SSO carries OIDC, SAML, LDAP, SCIM
+  status, Passkeys and the AAA (RADIUS/TACACS+) section, Arabic/English,
+  OFF by default, secrets write-only.
+- Test Connection works while a protocol is saved OFF and records the
+  result in the database for the exact configuration fingerprint
+  (SHA-256 incl. the sealed-secret envelope digest, so secret rotation
+  invalidates a recorded pass). Enabling OIDC/SAML/LDAP/RADIUS/TACACS+,
+  or changing one while enabled, is refused without a fresh (24h)
+  recorded pass. Zero env fallback: secrets are sealed only.
+- AAA: native RADIUS Access-Request (PAP hiding, Message-Authenticator,
+  response-authenticator verification) over UDP and TACACS+ authen START
+  (MD5-pad obfuscation, reply de-obfuscation) over TCP. The host must be
+  on the allowlist (an empty allowlist refuses) before any packet leaves.
+- SCIM Users/Groups paginate (`startIndex`/`count`, ListResponse with
+  `totalResults`); field mapping lands through the one local door,
+  deduped by `externalId`, conflicts refused, never merged.
+- Complete delete: `DELETE /settings/sso` removes configuration, sealed
+  secrets, recorded tests, identity links, states, proofs, group links
+  and used assertions; `DELETE /settings/sso/aaa` removes one AAA
+  protocol's configuration, sealed secret and recorded test. Users,
+  groups and the audit log stay.
+- Contract: `contracts/openapi.yaml` and the generated web
+  `apps/web/src/api/schema.d.ts` carry every SSO/AAA/SCIM route above
+  (public state, OIDC login/callback, SAML login/metadata/ACS, LDAP
+  login, settings, test-connection, AAA get/save/test/delete, complete
+  deletes, SCIM Groups CRUD + pagination).

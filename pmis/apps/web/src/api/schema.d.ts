@@ -130,11 +130,33 @@ export interface paths {
          */
         get: operations["scimListGroups"];
         put?: never;
-        post?: never;
+        /** SCIM 2.0 - create or upsert a group (public, migration 9632) */
+        post: operations["scimCreateGroup"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/scim/v2/Groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** SCIM 2.0 - one group (public, migration 9632) */
+        get: operations["scimGetGroup"];
+        put?: never;
+        post?: never;
+        /** SCIM 2.0 - deactivate a group (public; never deletes, migration 9632) */
+        delete: operations["scimDeactivateGroup"];
+        options?: never;
+        head?: never;
+        /** SCIM 2.0 PATCH of one provisioned group (public, migration 9632) */
+        patch: operations["scimPatchGroup"];
         trace?: never;
     };
     "/integrations/esign/envelopes": {
@@ -19365,6 +19387,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SSO settings incl. LDAP (secrets write-only, never returned) */
+        get: operations["getSsoSettings"];
+        /** Save SSO settings incl. LDAP (settings admin, reason, step-up, If-Match) */
+        put: operations["putSsoSettings"];
+        post?: never;
+        /** Complete SSO delete (settings admin, reason, step-up) */
+        delete: operations["deleteSsoSettings"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which SSO carriers are on (public, no session, migration 9632) */
+        get: operations["getSsoPublic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test one carrier (oidc, saml, scim or ldap bind) without changing anything */
+        post: operations["testSsoConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/aaa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RADIUS/TACACS+ AAA configuration (package 57, OFF by default, secret write-only) */
+        get: operations["getAaaConfig"];
+        /** Save one AAA protocol (settings admin, reason, step-up) */
+        put: operations["putAaaConfig"];
+        post?: never;
+        /** Complete AAA delete for one protocol (settings admin, reason, step-up) */
+        delete: operations["deleteAaaConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/sso/aaa/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AAA Test Connection probe (settings admin, reason; works while saved OFF) */
+        post: operations["testAaaConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/oidc/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start OIDC sign-in (Microsoft Entra ID, PKCE, migration 9632) */
+        get: operations["oidcLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OIDC callback (Entra ID answer, migration 9632) */
+        get: operations["oidcCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/saml/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start SAML 2.0 sign-in (SP-initiated, migration 9632) */
+        get: operations["samlLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/saml/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SP metadata XML for the IdP app registration (migration 9632) */
+        get: operations["samlMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sso/saml/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SAML assertion consumer service (HTTP-POST binding, migration 9632) */
+        post: operations["samlAcs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -19452,6 +19648,46 @@ export interface components {
             ldap_direct_bind_dn?: string;
             ldap_group_sync_enabled?: boolean;
             ldap_group_name_attribute?: string;
+            reason: string;
+        };
+        /** @description Public SSO carrier state (migration 9632): only which carriers are on and where each login starts. */
+        SsoPublic: {
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            ldap_enabled: boolean;
+            saml_available: boolean;
+            saml_login_url: string | null;
+            saml_button_text_en: string;
+            saml_button_text_ar: string;
+            oidc_login_url: string | null;
+            ldap_login_url: string | null;
+        };
+        /** @description One AAA protocol (package 57): OFF by default; the shared secret is write-only, only has_secret says whether one is sealed. */
+        AaaProtocolConfig: {
+            enabled: boolean;
+            host: string;
+            port: number;
+            allowlist: string[];
+            has_secret: boolean;
+        };
+        AaaConfig: {
+            radius: components["schemas"]["AaaProtocolConfig"];
+            tacacs: components["schemas"]["AaaProtocolConfig"];
+            /** @description Catalog registration (kind aaa, identity-owned, capabilities radius/tacacs). */
+            catalog?: {
+                [key: string]: unknown;
+            };
+        };
+        AaaSaveInput: {
+            /** @enum {string} */
+            protocol: "radius" | "tacacs";
+            enabled: boolean;
+            host: string;
+            port?: number;
+            allowlist: string[];
+            /** @description Write-only; sealed in the vault, never returned, zero env fallback. */
+            secret?: string;
+            clear_secret?: boolean;
             reason: string;
         };
         MailModule: {
@@ -35766,6 +36002,8 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: string;
+                startIndex?: number;
+                count?: number;
             };
             header?: never;
             path?: never;
@@ -35819,7 +36057,11 @@ export interface operations {
     };
     scimListGroups: {
         parameters: {
-            query?: never;
+            query?: {
+                filter?: string;
+                startIndex?: number;
+                count?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -35838,6 +36080,97 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    scimCreateGroup: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalId: string;
+                    displayName: string;
+                    active?: boolean;
+                    members?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimGetGroup: {
+        parameters: { query?: never; header?: never; path: { id: string; }; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scimPatchGroup: {
+        parameters: { query?: never; header?: never; path: { id: string; }; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/scim+json": {
+                    Operations: {
+                        op: string;
+                        path?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimDeactivateGroup: {
+        parameters: { query?: never; header?: never; path: { id: string; }; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listEsignEnvelopes: {
@@ -36938,6 +37271,286 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putSsoSettings: {
+        parameters: { query?: never; header: { "If-Match": string; }; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SsoSettingsInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: {
+                headers: { [name: string]: unknown; };
+                content?: never;
+            };
+        };
+    };
+    deleteSsoSettings: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown; };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSsoPublic: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SsoPublic"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    testSsoConnection: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "oidc" | "saml" | "scim" | "ldap";
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        provider: "oidc" | "saml" | "scim" | "ldap";
+                        ok: boolean;
+                        detail: string;
+                        fingerprint?: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAaaConfig: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AaaConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putAaaConfig: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AaaSaveInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AaaConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteAaaConfig: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    protocol: "radius" | "tacacs";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": { [key: string]: unknown; };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAaaConfig: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    protocol: "radius" | "tacacs";
+                    username: string;
+                    password: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @enum {string} */
+                        protocol: "radius" | "tacacs";
+                        fingerprint: string;
+                        detail: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    oidcLogin: {
+        parameters: { query?: { redirect_after?: string; }; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    oidcCallback: {
+        parameters: { query?: { code?: string; state?: string; error?: string; }; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    samlLogin: {
+        parameters: { query?: { redirect_after?: string; }; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    samlMetadata: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    samlAcs: {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never; };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    SAMLResponse: string;
+                    RelayState?: string;
+                };
+            };
+        };
+        responses: {
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             429: components["responses"]["TooManyRequests"];
         };
     };
