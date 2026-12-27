@@ -95,7 +95,6 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     return { smtp: smtpFromTransport(rt) ?? this.cfg, api };
   }
 
-  async effectiveCfg(): Promise<MailConfig> { return (await this.effectiveMail()).smtp; }
   async effectiveApi(): Promise<MailApiConfig | null> { return (await this.effectiveMail()).api; }
 
   /** Short identity for mail_stats/test mail (never the API key). */

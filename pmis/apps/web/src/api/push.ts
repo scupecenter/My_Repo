@@ -46,8 +46,8 @@ export const useGenerateVapid = () => {
       void qc.invalidateQueries({ queryKey: ['transportSetting', 'vapid'] }); },
   });
 };
-export const useTestPush = () => useMutation<{ sent: number; failed: number; browsers: number }, ApiError, void>({
-  mutationFn: () => api.post('/admin/web-push/test'),
+export const useTestPush = () => useMutation<{ sent: number; failed: number; browsers: number }, ApiError, { subscription_id?: string } | void>({
+  mutationFn: (body) => api.post('/admin/web-push/test', body ? { body } : undefined),
 });
 export const usePushSubscriptions = () => useQuery({
   queryKey: ['pushSubscriptions'],

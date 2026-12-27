@@ -128,6 +128,11 @@ export function WebPushSettings() {
             <li key={sub.id} className="flex flex-wrap items-center gap-2" data-testid={`wps-sub-${sub.id}`}>
               <span className="min-w-0 flex-1 truncate">{sub.user_name} · <span dir="ltr">{sub.endpoint_host}</span>
                 {sub.failed_count > 0 ? ` · ${t('wps.sub_failed', { count: sub.failed_count })}` : ''}</span>
+              <button className="btn-ghost text-sm" data-testid={`wps-sub-test-${sub.id}`}
+                disabled={testPush.isPending}
+                onClick={() => testPush.mutate({ subscription_id: sub.id },
+                  { onSuccess: (r) => setTestResult(t('wps.test_result', r)),
+                    onError: (err) => toast(errText(err, t)) })}>{t('wps.subs_test_one')}</button>
               <button className="btn-ghost text-sm text-danger" data-testid={`wps-sub-remove-${sub.id}`}
                 disabled={reason.trim().length < 3 || removeSub.isPending}
                 onClick={() => removeSub.mutate({ id: sub.id, reason: reason.trim() },

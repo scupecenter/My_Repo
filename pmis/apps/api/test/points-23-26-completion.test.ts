@@ -65,3 +65,31 @@ describe('push subscription actions (23)', () => {
       .rejects.toMatchObject({ code: 'validation_failed' });
   });
 });
+
+describe('push test to one chosen subscription (23, 99968)', () => {
+  it('targets the chosen subscription through push_test_targets_json and sends once', async () => {
+    const svc = Object.create(PushService.prototype) as PushService & Record<string, unknown>;
+    const id = '123e4567-e89b-12d3-a456-426614174000';
+    const sqlSeen: string[] = [];
+    svc.effective = { enabled: true };
+    svc.refreshTransport = async () => ({ enabled: true });
+    svc.registers = {
+      call: async (_auth: unknown, sql: { strings?: string[] }) => {
+        sqlSeen.push((sql.strings ?? []).join('?'));
+        return { items: [{ id, endpoint: 'https://push.example/x', p256dh: 'p256dh-key', auth: 'auth-key' }] };
+      },
+    };
+    const sentTo: string[] = [];
+    svc.send = async (sub: { endpoint: string }) => { sentTo.push(sub.endpoint); return { statusCode: 201 }; };
+    const out = await svc.testPush({ state: { isAdmin: true } } as never, { subscription_id: id });
+    expect(out).toEqual({ sent: 1, failed: 0, browsers: 1 });
+    expect(sentTo).toEqual(['https://push.example/x']);
+    expect(sqlSeen.some((q) => q.includes('push_test_targets_json'))).toBe(true);
+  });
+
+  it('rejects a non-uuid subscription_id before any send', async () => {
+    const svc = Object.create(PushService.prototype) as PushService;
+    await expect(svc.testPush({ state: { isAdmin: true } } as never, { subscription_id: 'not-a-uuid' }))
+      .rejects.toBeTruthy();
+  });
+});

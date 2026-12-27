@@ -7045,8 +7045,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a test push to the admin's own browsers (System Admin)
-         * @description 0.15.99980 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.
+         * Send a test push to the admin's own browsers or one chosen subscription (System Admin)
+         * @description 0.15.99980 (item 23), chosen subscription 0.15.99968. Optional body subscription_id targets that one subscription (push_test_targets_json, server-only); without it the admin own browsers. 409 while Web Push is not configured; 422 when there is no subscribed browser to test.
          */
         post: operations["testWebPush"];
         delete?: never;
@@ -98971,38 +98971,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    actAdminWebPushSubscription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The action result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getWebPushTransportSetting: {
         parameters: {
             query?: never;
@@ -99093,7 +99061,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    subscription_id?: string;
+                };
+            };
+        };
         responses: {
             /** @description Sent and failed counts. */
             200: {

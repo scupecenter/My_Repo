@@ -64,21 +64,9 @@ BEGIN
     FROM public.push_subscriptions s JOIN public.users u ON u.id = s.user_id), '[]'::jsonb));
 END $$;
 
--- Point 23: audited admin removal of one subscription (reason required).
-CREATE OR REPLACE FUNCTION public.push_admin_subscription_remove(p_id uuid, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_user uuid;
-BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'web push: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN RAISE EXCEPTION 'a reason is required' USING ERRCODE = 'check_violation'; END IF;
-  DELETE FROM public.push_subscriptions WHERE id = p_id RETURNING user_id INTO v_user;
-  IF v_user IS NULL THEN RAISE EXCEPTION 'the subscription does not exist' USING ERRCODE = 'no_data_found'; END IF;
-  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
-  VALUES ('push_subscription_remove', 'push_subscription', p_id::text,
-          jsonb_build_object('user_id', v_user), btrim(p_reason));
-  RETURN jsonb_build_object('id', p_id, 'removed', true);
-END $$;
+-- Point 23: audited admin removal stays on the existing
+-- push_admin_delete_subscription(uuid, text) door (999531), wired from
+-- DELETE /admin/web-push/subscriptions/:id; no second removal door here.
 
 -- Point 23: server-only test targets. With p_id, that one subscription
 -- (System Admin); without, the caller's own browsers. Endpoint and keys are
@@ -217,7 +205,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['push_admin_subscriptions_json()',
-      'push_admin_subscription_remove(uuid,text)', 'push_test_targets_json(uuid)',
+      'push_test_targets_json(uuid)',
       'job_monitor_json()', 'admin_save_job_monitor_controls(jsonb,text,integer)',
       'job_monitor_purge()', 'job_monitor_dead_mail_json(uuid)', 'job_monitor_dead_event_json(bigint)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -226,7 +214,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION push_admin_subscriptions_json(),
-      push_admin_subscription_remove(uuid, text), push_test_targets_json(uuid),
+      push_test_targets_json(uuid),
       job_monitor_json(), admin_save_job_monitor_controls(jsonb, text, integer),
       job_monitor_purge(), job_monitor_dead_mail_json(uuid),
       job_monitor_dead_event_json(bigint) TO pmis_app;

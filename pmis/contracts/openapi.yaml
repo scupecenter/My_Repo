@@ -7821,22 +7821,6 @@ paths:
         '200': {description: The masked subscription list., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [notifications]
-      operationId: actAdminWebPushSubscription
-      summary: Test push or audited subscription removal (System Admin, point 23)
-      description: 0.15.99968. Body action test (own browsers, or one subscription id) sends the fixed test payload; action remove deletes one subscription with a reason, audited.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200': {description: The action result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/web-push/transport:
     get:
       tags: [integrations]
@@ -9696,8 +9680,17 @@ paths:
     post:
       tags: [notifications]
       operationId: testWebPush
-      summary: Send a test push to the admin's own browsers (System Admin)
-      description: '0.15.99980 (item 23). 409 while Web Push is not configured; 422 when the admin has no subscribed browser.'
+      summary: Send a test push to the admin's own browsers or one chosen subscription (System Admin)
+      description: '0.15.99980 (item 23), chosen subscription 0.15.99968. Optional body subscription_id targets that one subscription (push_test_targets_json, server-only); without it the admin own browsers. 409 while Web Push is not configured; 422 when there is no subscribed browser to test.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                subscription_id: { type: string, format: uuid }
       responses:
         '200':
           description: Sent and failed counts.

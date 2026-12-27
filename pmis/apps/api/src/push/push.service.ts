@@ -133,15 +133,22 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       sender_name: b.sender_name ?? null, version: saved.version };
   }
 
-  /** Send a test push to the admin's own subscribed browsers now. */
-  async testPush(auth: AuthContext): Promise<Record<string, unknown>> {
+  /** Send a test push now: to the admin's own subscribed browsers, or to one
+   * chosen subscription (99968 push_test_targets_json, server-only targets). */
+  async testPush(auth: AuthContext, raw?: unknown): Promise<Record<string, unknown>> {
     if (!auth.state.isAdmin) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin can send a test push.' });
+    const b = parse(z.object({ subscription_id: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).optional() }).strict(), raw ?? {});
     await this.refreshTransport();
     if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured: generate or enter the VAPID settings in Settings and switch the channel on.' });
-    const subs = await this.registers.call<Array<{ id: string; endpoint: string; p256dh: string; auth: string }>>(
-      auth, Prisma.sql`SELECT push_my_subscriptions() AS r`);
+    const subs = b.subscription_id
+      ? (await this.registers.call<{ items: Array<{ id: string; endpoint: string; p256dh: string; auth: string }> }>(
+          auth, Prisma.sql`SELECT push_test_targets_json(${b.subscription_id}::uuid) AS r`)).items
+      : await this.registers.call<Array<{ id: string; endpoint: string; p256dh: string; auth: string }>>(
+          auth, Prisma.sql`SELECT push_my_subscriptions() AS r`);
     if (!subs.length) throw problems.validation(
-      [{ path: '/subscriptions', code: 'empty', message: 'This admin has no subscribed browser yet; turn notifications on in this browser first.' }],
+      [{ path: '/subscriptions', code: 'empty', message: b.subscription_id
+        ? 'That subscription does not exist any more.'
+        : 'This admin has no subscribed browser yet; turn notifications on in this browser first.' }],
       'No subscribed browser for the test push.');
     let sent = 0; let failed = 0;
     for (const sub of subs) {
