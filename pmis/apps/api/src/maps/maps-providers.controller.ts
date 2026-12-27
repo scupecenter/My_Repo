@@ -34,6 +34,16 @@ export class MapsProvidersController {
   @Header("Cache-Control", "no-store")
   route(@Auth() auth: AuthContext, @Query() query: unknown) { return this.svc.route(auth, query); }
 
+  @ExternalCall()
+  @Get("maps/providers/tiles/:provider/:z/:x/:y")
+  @Header("Cache-Control", "private, max-age=3600")
+  async tile(@Auth() auth: AuthContext, @Param() params: unknown, @Res() res: Response) {
+    const t = await this.svc.tile(auth, params);
+    res.setHeader("Content-Type", t.contentType);
+    res.setHeader("X-Map-Attribution", t.attribution);
+    res.send(t.body);
+  }
+
   @Post("maps/providers/link")
   @HttpCode(200)
   link(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.link(auth, body); }
@@ -61,6 +71,10 @@ export class MapsProvidersController {
   @Post("settings/maps-providers/:provider/activate")
   @HttpCode(200)
   activate(@Auth() auth: AuthContext, @Param() params: unknown) { return this.svc.activate(auth, params); }
+
+  @Post("settings/maps-providers/:provider/deactivate")
+  @HttpCode(200)
+  deactivate(@Auth() auth: AuthContext, @Param() params: unknown) { return this.svc.deactivate(auth, params); }
 
   @Delete("settings/maps-providers/:provider")
   remove(@Auth() auth: AuthContext, @Param() params: unknown) { return this.svc.remove(auth, params); }

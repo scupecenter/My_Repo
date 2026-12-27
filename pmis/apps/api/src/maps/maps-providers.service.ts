@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { RateLimiter } from "../auth/rate-limiter";
@@ -13,12 +14,13 @@ import { DbCallService } from "../db/db-call.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import {
   MAP_PROVIDERS, activationValid, applyFieldMapping, buildProviderRequest, conflictDecision, dedupeKey,
-  mapProvider, normalizePlaces, normalizeRoute, providerFingerprint, retryDecision, secretHashOf,
+  mapProvider, mapTemplateKey, nextCursor, nextPage, normalizePlaces, normalizeRoute,
+  providerFingerprint, retryDecision, secretHashOf, testFresh,
   type MapOperation, type MapProviderKey, type ProviderInput,
 } from "./maps-providers";
 import {
   mapGeocodeQuerySchema, mapLinkApplySchema, mapProviderParamSchema, mapProviderPutSchema,
-  mapProviderTestSchema, mapReverseQuerySchema, mapRouteQuerySchema,
+  mapProviderTestSchema, mapReverseQuerySchema, mapRouteQuerySchema, mapTileParamsSchema,
 } from "./maps-providers.schema";
 
 interface ProviderState {
@@ -26,6 +28,7 @@ interface ProviderState {
   field_mapping: Record<string, string>; conflict_policy: string;
   has_secret: boolean; fingerprint: string; test_status: string | null;
   test_fingerprint: string | null; tested_at: string | null; version: number;
+  template_key?: string; test_fresh?: boolean; exists?: boolean;
 }
 
 /**
@@ -63,8 +66,12 @@ export class MapsProvidersService {
   private async secret(auth: AuthContext, provider: MapProviderKey): Promise<string> {
     const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(maps_provider_secret(${provider}::text), '') AS r`);
     if (!enc) return "";
-    try { return decryptSecret(this.encKey(), `maps-${provider}`, enc).toString("utf8"); }
-    catch { this.log.warn(`the stored ${provider} secret does not decrypt`); return ""; }
+    // Central AAD first; legacy draft/old-Google envelopes still decrypt after migration.
+    for (const aad of [mapTemplateKey(provider), `maps-${provider}`, "map-google"]) {
+      try { return decryptSecret(this.encKey(), aad, enc).toString("utf8"); } catch { /* try next */ }
+    }
+    this.log.warn(`the stored ${provider} secret does not decrypt`);
+    return "";
   }
 
   /** GET /maps/providers: catalogue + state (has_secret only, never the secret). */
@@ -85,6 +92,9 @@ export class MapsProvidersService {
           conflict_policy: s?.conflict_policy ?? "manual",
           test_status: s?.test_status ?? null,
           tested_at: s?.tested_at ?? null,
+          test_fresh: testFresh(s?.tested_at),
+          fingerprint: s?.fingerprint ?? "",
+          exists: s?.exists ?? false,
           version: s?.version ?? 0,
         };
       }),
@@ -106,19 +116,19 @@ export class MapsProvidersService {
     await this.requireAdmin(auth);
     const currentSecret = b.clear_secret ? "" : b.secret ?? (await this.secret(auth, provider));
     const fingerprint = providerFingerprint(provider, { config: b.config, field_mapping: b.field_mapping, conflict_policy: b.conflict_policy }, secretHashOf(currentSecret));
-    const enc = b.secret ? encryptSecret(this.encKey(), `maps-${provider}`, Buffer.from(b.secret, "utf8")) : null;
+    const enc = b.secret ? encryptSecret(this.encKey(), mapTemplateKey(provider), Buffer.from(b.secret, "utf8")) : null;
     return this.one(auth, Prisma.sql`SELECT maps_provider_save(${provider}::text, ${JSON.stringify(b.config)}::jsonb,
       ${enc}::text, ${b.clear_secret === true}::boolean, ${JSON.stringify(b.field_mapping)}::jsonb,
       ${b.conflict_policy}::text, ${fingerprint}::text, ${b.reason}::text, ${version}::int) AS r`);
   }
 
   /** One pinned call with retry/backoff; logs + outbox-emits the final outcome (DLQ on exhaustion). */
-  private async call(auth: AuthContext, provider: MapProviderKey, op: MapOperation, input: ProviderInput, secret: string, config: Record<string, unknown>) {
+  private async callRaw(auth: AuthContext, provider: MapProviderKey, op: MapOperation, input: ProviderInput, secret: string, config: Record<string, unknown>, reqOverride?: { method: "GET" | "POST"; url: string; headers: Record<string, string>; body?: string }) {
     const def = mapProvider(provider)!;
-    const req = buildProviderRequest(provider, op, input, secret, config);
+    const req = reqOverride ?? buildProviderRequest(provider, op, input, secret, config);
     const host = new URL(req.url).hostname;
     if (!def.hosts.includes(host)) throw new ProblemException(502, "internal_error", { detail: "Provider host is not allowlisted." });
-    const subject = `${op}:${input.q ?? ""}:${input.lat ?? ""},${input.lon ?? ""}:${(input.points ?? []).join(";")}`;
+    const subject = `${op}:${input.q ?? ""}:${input.lat ?? ""},${input.lon ?? ""}:${(input.points ?? []).join(";")}:${input.z ?? ""}/${input.x ?? ""}/${input.y ?? ""}:${randomUUID()}`;
     const dedupe = dedupeKey(provider, op, subject);
     let lastStatus: number | null = null;
     for (let attempt = 0; ; attempt++) {
@@ -132,7 +142,7 @@ export class MapsProvidersService {
         lastStatus = r.status;
         if (r.status >= 200 && r.status < 300) {
           await this.record(auth, provider, op, "delivered", attempt, r.status, dedupe);
-          try { return JSON.parse(r.body.toString("utf8")) as unknown; } catch { return {}; }
+          return r;
         }
       } catch { lastStatus = null; }
       const decision = retryDecision(attempt, lastStatus);
@@ -142,6 +152,11 @@ export class MapsProvidersService {
       }
       await new Promise((res) => setTimeout(res, decision.delay_ms));
     }
+  }
+
+  private async call(auth: AuthContext, provider: MapProviderKey, op: MapOperation, input: ProviderInput, secret: string, config: Record<string, unknown>) {
+    const r = await this.callRaw(auth, provider, op, input, secret, config);
+    try { return JSON.parse(r.body.toString("utf8")) as unknown; } catch { return {}; }
   }
 
   private async record(auth: AuthContext, provider: string, op: string, status: string, attempts: number, httpStatus: number | null, dedupe: string): Promise<void> {
@@ -157,6 +172,7 @@ export class MapsProvidersService {
     const b = parse(mapProviderTestSchema, raw);
     await this.access.requireAdmin("admin.settings", "view");
     const s = await this.state(auth, provider);
+    if (!s.exists) throw problems.validation([{ path: "/provider", code: "invalid", message: "Save the provider config and secret first, then test." }]);
     const secret = b.secret ?? (await this.secret(auth, provider));
     const def = mapProvider(provider)!;
     if (def.secret_required && !secret) throw problems.validation([{ path: "/secret", code: "invalid", message: "A sealed secret is required." }]);
@@ -164,7 +180,7 @@ export class MapsProvidersService {
     let ok = false;
     try {
       const payload = await this.call(auth, provider, "test", { q: "Tripoli", points: [[32.9, 13.2], [32.8, 13.1]] }, secret, s.config);
-      ok = provider === "osrm" ? normalizeRoute(provider, payload).found : normalizePlaces(provider, payload).length > 0 || provider === "google";
+      ok = provider === "osrm" ? normalizeRoute(provider, payload).found : normalizePlaces(provider, payload).length > 0;
     } catch { ok = false; }
     await this.one(auth, Prisma.sql`SELECT maps_provider_record_test(${provider}::text, ${ok}::boolean, ${fingerprint}::text) AS r`);
     return { ok, provider, fingerprint, detail: ok ? "Connection test passed." : "Connection test failed." };
@@ -175,6 +191,13 @@ export class MapsProvidersService {
     const { provider } = parse(mapProviderParamSchema, rawParams);
     await this.requireAdmin(auth);
     return this.one(auth, Prisma.sql`SELECT maps_provider_activate(${provider}::text) AS r`);
+  }
+
+  /** POST /settings/maps-providers/:provider/deactivate — off, config/secret kept. */
+  async deactivate(auth: AuthContext, rawParams: unknown) {
+    const { provider } = parse(mapProviderParamSchema, rawParams);
+    await this.requireAdmin(auth);
+    return this.one(auth, Prisma.sql`SELECT maps_provider_deactivate(${provider}::text) AS r`);
   }
 
   /** DELETE /settings/maps-providers/:provider — full delete: config, secret, links, log, usage. */
@@ -196,27 +219,75 @@ export class MapsProvidersService {
     return { s, secret: await this.secret(auth, provider) };
   }
 
+  private featureOn(s: ProviderState, feature: string): boolean {
+    const f = (s.config.features ?? {}) as Record<string, unknown>;
+    return f[feature] !== false;
+  }
+
+  /** Collect every native page (Google pageToken, Nominatim exclude ids, HERE offset). */
+  private async collect(auth: AuthContext, provider: MapProviderKey, op: "geocode" | "places",
+    input: ProviderInput, secret: string, config: Record<string, unknown>) {
+    const seen = new Set<string>();
+    const results = await nextPage(async (cursor) => {
+      const pageInput = { ...input, cursor: cursor ?? input.cursor };
+      const payload = await this.call(auth, provider, op, pageInput, secret, config);
+      const items = normalizePlaces(provider, payload).filter((i) => {
+        const k = i.external_id ?? `${i.lat},${i.lon},${i.label}`;
+        if (seen.has(k)) return false;
+        seen.add(k); return true;
+      });
+      return { items, next: nextCursor(provider, payload, normalizePlaces(provider, payload), pageInput, config) };
+    });
+    return results;
+  }
+
   async geocode(auth: AuthContext, raw: unknown) {
     const q = parse(mapGeocodeQuerySchema, raw);
     const { s, secret } = await this.gate(auth, q.provider);
-    const payload = await this.call(auth, q.provider, "geocode", { q: q.q, cursor: q.cursor }, secret, s.config);
-    return { provider: q.provider, results: normalizePlaces(q.provider, payload) };
+    if (!this.featureOn(s, "geocoding")) throw problems.notFound("Geocoding is off for this provider.");
+    return { provider: q.provider, results: await this.collect(auth, q.provider, "geocode", { q: q.q, cursor: q.cursor }, secret, s.config) };
   }
   async reverse(auth: AuthContext, raw: unknown) {
     const q = parse(mapReverseQuerySchema, raw);
     const { s, secret } = await this.gate(auth, q.provider);
+    if (!this.featureOn(s, "geocoding")) throw problems.notFound("Geocoding is off for this provider.");
     const payload = await this.call(auth, q.provider, "reverse", { lat: q.lat, lon: q.lon }, secret, s.config);
     return { provider: q.provider, results: normalizePlaces(q.provider, payload) };
   }
   async places(auth: AuthContext, raw: unknown) {
     const q = parse(mapGeocodeQuerySchema, raw);
     const { s, secret } = await this.gate(auth, q.provider);
-    const payload = await this.call(auth, q.provider, "places", { q: q.q, cursor: q.cursor }, secret, s.config);
-    return { provider: q.provider, results: normalizePlaces(q.provider, payload) };
+    if (!this.featureOn(s, "places")) throw problems.notFound("Places is off for this provider.");
+    return { provider: q.provider, results: await this.collect(auth, q.provider, "places", { q: q.q, cursor: q.cursor }, secret, s.config) };
+  }
+
+  /** GET tiles through the server; the provider secret never reaches the browser. */
+  async tile(auth: AuthContext, rawParams: unknown): Promise<{ body: Buffer; contentType: string; attribution: string }> {
+    const p = parse(mapTileParamsSchema, rawParams);
+    const { s, secret } = await this.gate(auth, p.provider);
+    const def = mapProvider(p.provider)!;
+    if (!def.operations.includes("tiles") || !this.featureOn(s, "tiles")) throw problems.notFound("Tiles are off for this provider.");
+    if (p.provider === "google") {
+      const sessionPayload = await this.call(auth, "google", "tiles", {}, secret, s.config) as { session?: unknown };
+      if (typeof sessionPayload.session !== "string" || !sessionPayload.session) {
+        throw new ProblemException(502, "internal_error", { detail: "Google Maps did not answer." });
+      }
+      const layer = s.config.layer === "satellite" ? "satellite" : "roadmap";
+      void layer;
+      const r = await this.callRaw(auth, "google", "tiles", { z: p.z, x: p.x, y: p.y }, secret, s.config, {
+        method: "GET",
+        url: `https://tile.googleapis.com/v1/2dtiles/${p.z}/${p.x}/${p.y}?session=${encodeURIComponent(sessionPayload.session)}`,
+        headers: { Accept: "image/png", "X-Goog-Api-Key": secret },
+      });
+      return { body: r.body, contentType: r.headers["content-type"] ?? "image/png", attribution: def.attribution };
+    }
+    const r = await this.callRaw(auth, p.provider, "tiles", { z: p.z, x: p.x, y: p.y }, secret, s.config);
+    return { body: r.body, contentType: r.headers["content-type"] ?? "image/png", attribution: def.attribution };
   }
   async route(auth: AuthContext, raw: unknown) {
     const q = parse(mapRouteQuerySchema, raw);
     const { s, secret } = await this.gate(auth, q.provider);
+    if (!this.featureOn(s, "routing")) throw problems.notFound("Routing is off for this provider.");
     const points = q.points.split(";").map((p) => p.split(",").map(Number) as [number, number]);
     const payload = await this.call(auth, q.provider, "route", { points }, secret, s.config);
     return { provider: q.provider, ...normalizeRoute(q.provider, payload) };

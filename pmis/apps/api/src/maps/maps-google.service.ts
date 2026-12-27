@@ -13,6 +13,7 @@ import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
 import { geocodeQuerySchema, mapGoogleKeyPutSchema, tileParamsSchema } from "./maps-google.schema";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { activationValid, providerFingerprint, secretHashOf } from "./maps-providers";
 
 type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
@@ -39,7 +40,7 @@ const TIMEOUT_MS = 8000;
 const TILE_TIMEOUT_MS = 10_000;
 export const GOOGLE_MAPS_USER_AGENT = "Telecom-Site-Delivery-Workspace-maps/1.0 (site planning; non-personal)";
 const USER_AGENT = GOOGLE_MAPS_USER_AGENT;
-const GOOGLE_HOSTS = new Set(["maps.googleapis.com", "tile.googleapis.com"]);
+const GOOGLE_HOSTS = new Set(["geocode.googleapis.com", "tile.googleapis.com"]);
 
 /** Paid Google calls are bounded twice (the shared database rate limiter, migration 1380):
  * a per-person per-minute rate and a whole-system daily cap, for geocoding and for tiles
@@ -117,31 +118,62 @@ export class MapsGoogleService {
   /** The map section of ui.features, with the seed filling what was never saved. */
   async cfg(auth: AuthContext): Promise<MapGoogleCfg> {
     const j = await this.one<{ sections?: { map?: Partial<MapGoogleCfg> } }>(auth, Prisma.sql`SELECT ui_features_json() AS r`);
-    return { ...CFG_DEFAULT, ...(j.sections?.map ?? {}) };
+    const ui = { ...CFG_DEFAULT, ...(j.sections?.map ?? {}) };
+    const c = await this.central(auth);
+    const features = (c.config.features ?? {}) as Record<string, unknown>;
+    return {
+      ...ui,
+      google_enabled: c.active,
+      google_layer: c.config.layer === "satellite" ? "satellite" : "roadmap",
+      google_region: typeof c.config.region === "string" ? c.config.region : ui.google_region,
+      geocoding_provider: c.active && features.geocoding !== false ? "google" : "none",
+      tile_source: ui.tile_source === "google" && c.active && features.tiles !== false ? "google" : ui.tile_source,
+    };
+  }
+
+  /** Central Google provider state (intfw_connections google_maps): the one
+   * config/secret/test/fingerprint/activation the old door now rides. */
+  private async central(auth: AuthContext): Promise<{
+    enabled: boolean; active: boolean; has_secret: boolean; version: number;
+    config: Record<string, unknown>; field_mapping: Record<string, string>;
+    conflict_policy: string; fingerprint: string; test_status: string | null;
+    test_fingerprint: string | null; tested_at: string | null; exists: boolean;
+  }> {
+    const j = await this.one<Record<string, unknown>>(auth, Prisma.sql`SELECT maps_provider_json('google'::text) AS r`);
+    const state = {
+      enabled: j.enabled === true, has_secret: j.has_secret === true,
+      version: typeof j.version === "number" ? j.version : 0,
+      config: (j.config ?? {}) as Record<string, unknown>,
+      field_mapping: (j.field_mapping ?? {}) as Record<string, string>,
+      conflict_policy: String(j.conflict_policy ?? "manual"),
+      fingerprint: String(j.fingerprint ?? ""),
+      test_status: (j.test_status as string | null) ?? null,
+      test_fingerprint: (j.test_fingerprint as string | null) ?? null,
+      tested_at: (j.tested_at as string | null) ?? null,
+      exists: j.exists === true,
+    };
+    return { ...state, active: activationValid(state) };
   }
 
   private async keyConfigured(auth: AuthContext): Promise<boolean> {
-    const j = await this.one<{ key_configured?: boolean }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
-    return j.key_configured === true;
+    return (await this.central(auth)).has_secret;
   }
 
   /** Whether a key is stored, and the version of that state (the If-Match value for the write door). Never the key. */
   private async keyState(auth: AuthContext): Promise<{ key_configured: boolean; version: number }> {
-    const j = await this.one<{ key_configured?: boolean; version?: number }>(auth, Prisma.sql`SELECT map_google_key_json() AS r`);
-    return { key_configured: j.key_configured === true, version: typeof j.version === "number" ? j.version : 0 };
+    const c = await this.central(auth);
+    return { key_configured: c.has_secret, version: c.version };
   }
 
   /** The encrypted key, decrypted in memory (server-side only). Null when no key was ever saved. */
   private async secret(auth: AuthContext): Promise<string | null> {
-    // coalesce: DbCallService refuses a NULL result (500); no key is '' here, never an error.
-    const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(map_google_key_secret(), '') AS r`);
+    const enc = await this.dbCall.call<string>(auth, Prisma.sql`SELECT coalesce(maps_provider_secret('google'::text), '') AS r`);
     if (!enc) return null;
-    try {
-      return decryptSecret(this.encKey(), "map-google", enc).toString("utf8");
-    } catch {
-      this.log.warn("the stored Google Maps key does not decrypt");
-      return null;
+    for (const aad of ["google_maps", "maps-google", "map-google"]) {
+      try { return decryptSecret(this.encKey(), aad, enc).toString("utf8"); } catch { /* next */ }
     }
+    this.log.warn("the stored Google Maps key does not decrypt");
+    return null;
   }
 
   /** GET /maps/google/status: what the screens may offer. No key, no usage numbers. */
@@ -179,22 +211,25 @@ export class MapsGoogleService {
     if (b.clear === true && b.key) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "Save a key, or clear it, not both." }]);
     }
-    if (b.clear === true) {
-      const cleared = await this.one<{ key_configured: boolean; version: number }>(
-        auth, Prisma.sql`SELECT admin_set_map_google_key(NULL::text, TRUE, ${b.reason}::text, ${version}::int) AS r`,
-      );
-      this.sessions.clear();
-      return cleared;
-    }
-    if (!b.key || !GOOGLE_KEY_RE.test(b.key)) {
+    if (b.clear !== true && (!b.key || !GOOGLE_KEY_RE.test(b.key))) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "A Google Maps API key." }]);
     }
-    const enc = encryptSecret(this.encKey(), "map-google", Buffer.from(b.key, "utf8"));
-    const saved = await this.one<{ key_configured: boolean; version: number }>(
-      auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text, ${version}::int) AS r`,
-    );
+    const c = await this.central(auth);
+    const config = Object.keys(c.config).length ? c.config
+      : { region: "", language: "ar", layer: "roadmap", features: { geocoding: true, places: true, routing: true, tiles: true } };
+    const nextSecret = b.clear === true ? "" : b.key!;
+    const fingerprint = providerFingerprint("google",
+      { config, field_mapping: c.field_mapping, conflict_policy: c.conflict_policy },
+      secretHashOf(nextSecret));
+    const enc = b.clear === true ? null
+      : encryptSecret(this.encKey(), "google_maps", Buffer.from(b.key!, "utf8"));
+    const saved = await this.one<{ has_secret?: boolean; version?: number }>(auth,
+      Prisma.sql`SELECT maps_provider_save('google'::text, ${JSON.stringify(config)}::jsonb,
+        ${enc}::text, ${b.clear === true}::boolean, ${JSON.stringify(c.field_mapping)}::jsonb,
+        ${c.conflict_policy}::text, ${fingerprint}::text, ${b.reason}::text,
+        ${c.exists ? version : null}::int) AS r`);
     this.sessions.clear();
-    return saved;
+    return { key_configured: saved.has_secret === true, version: saved.version ?? 0 };
   }
 
   /** One pinned-https call to a fixed Google host. The key travels in the X-Goog-Api-Key
@@ -209,6 +244,7 @@ export class MapsGoogleService {
       const r = await requestPinnedHttpsBody(resolved.target, {
         method,
         headers: { "User-Agent": USER_AGENT, Accept: "application/json", "X-Goog-Api-Key": key,
+          ...(url.includes("geocode.googleapis.com") ? { "X-Goog-FieldMask": "results.formattedAddress,results.location,results.placeId" } : {}),
           ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
         body: body === undefined ? undefined : JSON.stringify(body),
         timeoutMs, maxResponseBytes: 4_000_000,
@@ -259,9 +295,8 @@ export class MapsGoogleService {
     const key = await this.secret(auth);
     if (!key || !GOOGLE_KEY_RE.test(key)) throw problems.notFound("Google Maps has no key.");
     await this.spend(auth, "geocode");
-    const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-    url.searchParams.set("address", q);
-    if (c.google_region) url.searchParams.set("region", c.google_region.toLowerCase());
+    const url = new URL(`https://geocode.googleapis.com/v4/geocode/address/${encodeURIComponent(q)}`);
+    if (c.google_region) url.searchParams.set("regionCode", c.google_region.toUpperCase());
     const r = await this.googleGet(url.toString(), key);
     if ("error" in r || r.status !== 200) throw this.googleFail();
     const results = Array.isArray(r.json.results) ? r.json.results : [];
@@ -269,15 +304,15 @@ export class MapsGoogleService {
     for (const item of results.slice(0, 5)) {
       if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
-      const loc = (rec.geometry as Record<string, unknown> | undefined)?.location as Record<string, unknown> | undefined;
-      const lat = typeof loc?.lat === "number" ? loc.lat : Number.NaN;
-      const lon = typeof loc?.lng === "number" ? loc.lng : Number.NaN;
+      const loc = ((rec.geometry as Record<string, unknown> | undefined)?.location ?? rec.location) as Record<string, unknown> | undefined;
+      const lat = typeof (loc?.lat ?? loc?.latitude) === "number" ? Number(loc?.lat ?? loc?.latitude) : Number.NaN;
+      const lon = typeof (loc?.lng ?? loc?.longitude) === "number" ? Number(loc?.lng ?? loc?.longitude) : Number.NaN;
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -85 || lat > 85 || lon < -180 || lon > 180) continue;
       out.push({
         lat,
         lon,
-        label: typeof rec.formatted_address === "string" ? rec.formatted_address : q,
-        place_id: typeof rec.place_id === "string" ? rec.place_id : undefined,
+        label: typeof (rec.formatted_address ?? rec.formattedAddress) === "string" ? String(rec.formatted_address ?? rec.formattedAddress) : q,
+        place_id: typeof (rec.place_id ?? rec.placeId) === "string" ? String(rec.place_id ?? rec.placeId) : undefined,
       });
     }
     return { results: out };

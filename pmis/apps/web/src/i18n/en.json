@@ -718,7 +718,22 @@
     "provider_saved": "Provider saved. Test it before activating.",
     "provider_test_passed": "Connection test passed.",
     "provider_activate": "Activate",
-    "provider_deleted": "Provider deleted."
+    "provider_deleted": "Provider deleted.",
+    "provider_deactivate": "Deactivate",
+    "provider_tested_at": "Tested at",
+    "provider_test_fresh": "test fresh",
+    "provider_test_stale": "test stale — retest",
+    "provider_fingerprint": "Fingerprint",
+    "provider_field_mapping": "Field mapping (JSON)",
+    "provider_conflict": "Conflict policy",
+    "provider_conflict_manual": "Manual review",
+    "provider_conflict_provider": "Provider wins",
+    "provider_conflict_local": "Local wins",
+    "provider_clear_secret": "Clear secret",
+    "provider_feature_geocoding": "Geocoding",
+    "provider_feature_places": "Places",
+    "provider_feature_routing": "Routing",
+    "provider_feature_tiles": "Tiles"
   },
   "field": {
     "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",

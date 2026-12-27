@@ -51,3 +51,10 @@ export const mapLinkApplySchema = z.object({
   site_id: z.string().uuid(),
   record: z.record(z.string(), z.unknown()),
 }).strict();
+
+export const mapTileParamsSchema = z.object({
+  provider: z.enum(["google", "nominatim", "mapbox", "here"]),
+  z: z.coerce.number().int().min(0).max(22),
+  x: z.coerce.number().int().min(0),
+  y: z.coerce.number().int().min(0),
+}).strict().refine((v) => v.x < 2 ** v.z && v.y < 2 ** v.z, { message: "Tile coordinates are outside the zoom level." });

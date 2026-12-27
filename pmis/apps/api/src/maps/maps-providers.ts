@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { CONNECTOR_TEMPLATES } from "../integrations/framework/connector-templates";
 
 /**
  * Unified maps/geocoding/routing provider catalogue (packages 26 + 46).
@@ -11,45 +12,49 @@ import { createHash } from "node:crypto";
  * invalidates the test, so activation must be re-proved.
  */
 export type MapProviderKey = "google" | "nominatim" | "osrm" | "mapbox" | "here";
-export type MapOperation = "geocode" | "reverse" | "places" | "route" | "test";
+export type MapOperation = "geocode" | "reverse" | "places" | "route" | "tiles" | "test";
+export const MAP_TEST_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface MapProviderDef {
   key: MapProviderKey;
+  template_key: string;
   tab: "maps";
   label_en: string;
   label_ar: string;
   default_enabled: false;
-  /** Sealed secret required before activation (write-only, never displayed). */
   secret_required: boolean;
+  secret_fields: string[];
   hosts: string[];
   operations: MapOperation[];
-  /** Native pagination style of the provider list doors. */
-  pagination: "cursor" | "offset" | "page_token" | "none";
+  pagination: "cursor" | "offset" | "page_token" | "exclude_ids" | "none";
   default_config: Record<string, unknown>;
+  config_fields: { key: string; kind: string; label_en: string; label_ar: string; options?: string[] }[];
+  attribution: string;
 }
 
-export const MAP_PROVIDERS: MapProviderDef[] = [
-  { key: "google", tab: "maps", label_en: "Google Maps", label_ar: "خرائط جوجل", default_enabled: false, secret_required: true,
-    hosts: ["maps.googleapis.com", "tile.googleapis.com", "places.googleapis.com", "routes.googleapis.com"],
-    operations: ["geocode", "reverse", "places", "route", "test"], pagination: "page_token",
-    default_config: { region: "", language: "ar", features: { geocoding: false, places: false, routing: false, tiles: false } } },
-  { key: "nominatim", tab: "maps", label_en: "Nominatim (OpenStreetMap)", label_ar: "نوميناتيم (خرائط الشارع المفتوح)", default_enabled: false, secret_required: false,
-    hosts: ["nominatim.openstreetmap.org"], operations: ["geocode", "reverse", "places", "test"], pagination: "offset",
-    default_config: { base_url: "https://nominatim.openstreetmap.org", language: "ar", country_codes: "", limit: 10 } },
-  { key: "osrm", tab: "maps", label_en: "OSRM routing", label_ar: "التوجيه OSRM", default_enabled: false, secret_required: false,
-    hosts: ["router.project-osrm.org"], operations: ["route", "test"], pagination: "none",
-    default_config: { base_url: "https://router.project-osrm.org", profile: "driving" } },
-  { key: "mapbox", tab: "maps", label_en: "Mapbox", label_ar: "ماب بوكس", default_enabled: false, secret_required: true,
-    hosts: ["api.mapbox.com"], operations: ["geocode", "reverse", "places", "route", "test"], pagination: "cursor",
-    default_config: { language: "ar", country: "", profile: "driving" } },
-  { key: "here", tab: "maps", label_en: "HERE Maps", label_ar: "خرائط هير", default_enabled: false, secret_required: true,
-    hosts: ["geocode.search.hereapi.com", "revgeocode.search.hereapi.com", "autosuggest.search.hereapi.com", "router.hereapi.com"],
-    operations: ["geocode", "reverse", "places", "route", "test"], pagination: "cursor",
-    default_config: { language: "ar", country: "", transport_mode: "car" } },
-];
+/** Derived from the central connector catalogue; there is no parallel maps list. */
+export const MAP_PROVIDERS: MapProviderDef[] = CONNECTOR_TEMPLATES
+  .filter((t) => t.tab === "maps" && t.maps_provider)
+  .map((t) => ({
+    key: t.maps_provider as MapProviderKey,
+    template_key: t.key,
+    tab: "maps" as const,
+    label_en: t.label_en ?? t.display_name,
+    label_ar: t.label_ar ?? t.display_name,
+    default_enabled: false as const,
+    secret_required: t.secret_fields.length > 0,
+    secret_fields: [...t.secret_fields],
+    hosts: [...(t.hosts ?? [])],
+    operations: [...(t.operations ?? [])] as MapOperation[],
+    pagination: t.pagination ?? "none",
+    default_config: structuredClone(t.config_defaults),
+    config_fields: structuredClone(t.config_fields ?? []),
+    attribution: t.attribution ?? t.display_name,
+  }));
 
 export const mapProvider = (key: string): MapProviderDef | null =>
   MAP_PROVIDERS.find((p) => p.key === key) ?? null;
+export const mapTemplateKey = (key: string): string => mapProvider(key)?.template_key ?? key;
 
 /** Stable fingerprint of provider + config + secret hash. The raw secret is never an input here. */
 export function providerFingerprint(provider: string, config: unknown, secretHash: string): string {
@@ -66,12 +71,21 @@ function sortKeys(v: unknown): unknown {
 export const secretHashOf = (secret: string): string =>
   secret ? createHash("sha256").update(secret).digest("hex") : "";
 
-/** Activation proof: enabled, last test passed, and its fingerprint still matches the saved state. */
-export function activationValid(s: { enabled: boolean; fingerprint: string; test_fingerprint: string | null; test_status: string | null }): boolean {
-  return s.enabled && s.test_status === "passed" && !!s.test_fingerprint && s.test_fingerprint === s.fingerprint;
+/** Activation proof: enabled, passed, fingerprint-bound, and tested within the freshness window. */
+export function activationValid(
+  s: { enabled: boolean; fingerprint: string; test_fingerprint: string | null; test_status: string | null; tested_at?: string | null },
+  now = Date.now(),
+): boolean {
+  const tested = s.tested_at ? Date.parse(s.tested_at) : Number.NaN;
+  return s.enabled && s.test_status === "passed" && !!s.test_fingerprint && s.test_fingerprint === s.fingerprint
+    && Number.isFinite(tested) && tested <= now && now - tested <= MAP_TEST_FRESH_MS;
+}
+export function testFresh(testedAt: string | null | undefined, now = Date.now()): boolean {
+  const t = testedAt ? Date.parse(testedAt) : Number.NaN;
+  return Number.isFinite(t) && t <= now && now - t <= MAP_TEST_FRESH_MS;
 }
 
-export interface ProviderInput { q?: string; lat?: number; lon?: number; points?: [number, number][]; cursor?: string }
+export interface ProviderInput { q?: string; lat?: number; lon?: number; points?: [number, number][]; cursor?: string; z?: number; x?: number; y?: number }
 export interface ProviderRequest { method: "GET" | "POST"; url: string; headers: Record<string, string>; body?: string }
 
 const enc = encodeURIComponent;
@@ -83,25 +97,32 @@ function baseUrl(config: Record<string, unknown>, fallback: string, hosts: strin
 }
 
 /**
- * One native request per provider/operation. Secrets travel in headers
- * wherever the provider supports it (Google X-Goog-Api-Key, HERE Bearer);
- * Mapbox documents access_token as a query parameter, so it is appended
- * last and the URL is never logged by callers.
+ * One native request per provider/operation. Secrets travel only in headers:
+ * Google X-Goog-Api-Key (Geocoding v4 / Places / Routes / Tiles), Mapbox and
+ * HERE Authorization: Bearer. No provider secret is ever placed in a URL.
  */
 export function buildProviderRequest(provider: MapProviderKey, op: MapOperation, input: ProviderInput, secret: string, config: Record<string, unknown>): ProviderRequest {
   const lang = typeof config.language === "string" && config.language ? config.language : "ar";
   const json = { Accept: "application/json" };
+  const limit = Math.min(Math.max(Number(config.limit ?? 20) || 20, 1), 100);
   switch (provider) {
     case "google": {
       const headers = { ...json, "X-Goog-Api-Key": secret };
+      const region = typeof config.region === "string" && config.region ? `&regionCode=${enc(config.region.toUpperCase())}` : "";
       if (op === "geocode" || op === "test")
-        return { method: "GET", url: `https://maps.googleapis.com/maps/api/geocode/json?address=${enc(input.q ?? "Tripoli")}&language=${enc(lang)}`, headers };
+        return { method: "GET", headers: { ...headers, "X-Goog-FieldMask": "results.formattedAddress,results.location,results.placeId" },
+          url: `https://geocode.googleapis.com/v4/geocode/address/${enc(input.q ?? "Tripoli")}?languageCode=${enc(lang)}${region}` };
       if (op === "reverse")
-        return { method: "GET", url: `https://maps.googleapis.com/maps/api/geocode/json?latlng=${input.lat},${input.lon}&language=${enc(lang)}`, headers };
+        return { method: "GET", headers: { ...headers, "X-Goog-FieldMask": "results.formattedAddress,results.location,results.placeId" },
+          url: `https://geocode.googleapis.com/v4/geocode/location/${input.lat},${input.lon}?languageCode=${enc(lang)}${region}` };
       if (op === "places")
         return { method: "POST", url: "https://places.googleapis.com/v1/places:searchText",
-          headers: { ...headers, "Content-Type": "application/json", "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location" },
-          body: JSON.stringify({ textQuery: input.q ?? "", languageCode: lang, pageSize: 10, ...(input.cursor ? { pageToken: input.cursor } : {}) }) };
+          headers: { ...headers, "Content-Type": "application/json", "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.location,nextPageToken" },
+          body: JSON.stringify({ textQuery: input.q ?? "", languageCode: lang, pageSize: 20, ...(input.cursor ? { pageToken: input.cursor } : {}) }) };
+      if (op === "tiles")
+        return { method: "POST", url: "https://tile.googleapis.com/v1/createSession",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ mapType: config.layer === "satellite" ? "satellite" : "roadmap", language: lang, ...(config.region ? { region: String(config.region).toUpperCase() } : {}) }) };
       const pts = input.points ?? [];
       return { method: "POST", url: "https://routes.googleapis.com/directions/v2:computeRoutes",
         headers: { ...headers, "Content-Type": "application/json", "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline" },
@@ -112,10 +133,13 @@ export function buildProviderRequest(provider: MapProviderKey, op: MapOperation,
     }
     case "nominatim": {
       const base = baseUrl(config, "https://nominatim.openstreetmap.org", ["nominatim.openstreetmap.org"]);
+      if (op === "tiles")
+        return { method: "GET", url: `https://tile.openstreetmap.org/${input.z}/${input.x}/${input.y}.png`, headers: { Accept: "image/png" } };
       const cc = typeof config.country_codes === "string" && config.country_codes ? `&countrycodes=${enc(config.country_codes)}` : "";
       if (op === "reverse")
         return { method: "GET", url: `${base}/reverse?format=jsonv2&lat=${input.lat}&lon=${input.lon}&accept-language=${enc(lang)}`, headers: json };
-      return { method: "GET", url: `${base}/search?format=jsonv2&q=${enc(input.q ?? "Tripoli")}&limit=${Number(config.limit ?? 10)}&accept-language=${enc(lang)}${cc}`, headers: json };
+      const exclude = input.cursor ? `&exclude_place_ids=${enc(input.cursor)}` : "";
+      return { method: "GET", url: `${base}/search?format=jsonv2&q=${enc(input.q ?? "Tripoli")}&limit=${limit}&accept-language=${enc(lang)}${cc}${exclude}`, headers: json };
     }
     case "osrm": {
       const base = baseUrl(config, "https://router.project-osrm.org", ["router.project-osrm.org"]);
@@ -124,30 +148,60 @@ export function buildProviderRequest(provider: MapProviderKey, op: MapOperation,
       return { method: "GET", url: `${base}/route/v1/${profile}/${pts}?overview=full&geometries=polyline&steps=false`, headers: json };
     }
     case "mapbox": {
+      const headers = { ...json, Authorization: `Bearer ${secret}` };
       const profile = ["driving", "walking", "cycling"].includes(String(config.profile)) ? String(config.profile) : "driving";
-      const tok = `access_token=${enc(secret)}`;
+      const country = typeof config.country === "string" && config.country ? `&country=${enc(config.country)}` : "";
+      if (op === "tiles") {
+        const style = typeof config.style === "string" && /^[a-z0-9_-]+\/[a-z0-9_-]+$/i.test(config.style) ? config.style : "mapbox/streets-v12";
+        return { method: "GET", url: `https://api.mapbox.com/styles/v1/${style}/tiles/512/${input.z}/${input.x}/${input.y}@2x`, headers: { Accept: "image/png", Authorization: `Bearer ${secret}` } };
+      }
       if (op === "route") {
         const pts = (input.points ?? []).map(([la, lo]) => `${lo},${la}`).join(";");
-        return { method: "GET", url: `https://api.mapbox.com/directions/v5/mapbox/${profile}/${pts}?overview=full&geometries=polyline&${tok}`, headers: json };
+        return { method: "GET", url: `https://api.mapbox.com/directions/v5/mapbox/${profile}/${pts}?overview=full&geometries=polyline`, headers };
       }
       if (op === "reverse")
-        return { method: "GET", url: `https://api.mapbox.com/search/geocode/v6/reverse?longitude=${input.lon}&latitude=${input.lat}&language=${enc(lang)}&${tok}`, headers: json };
-      return { method: "GET", url: `https://api.mapbox.com/search/geocode/v6/forward?q=${enc(input.q ?? "Tripoli")}&language=${enc(lang)}&limit=10&${tok}`, headers: json };
+        return { method: "GET", url: `https://api.mapbox.com/search/geocode/v6/reverse?longitude=${input.lon}&latitude=${input.lat}&language=${enc(lang)}`, headers };
+      return { method: "GET", url: `https://api.mapbox.com/search/geocode/v6/forward?q=${enc(input.q ?? "Tripoli")}&language=${enc(lang)}&limit=10${country}`, headers };
     }
     case "here": {
       const headers = { ...json, Authorization: `Bearer ${secret}` };
+      const offset = Math.max(Number(input.cursor ?? 0) || 0, 0);
+      if (op === "tiles")
+        return { method: "GET", url: `https://maps.hereapi.com/v3/base/mc/${input.z}/${input.x}/${input.y}/png8?style=explore.day&size=512&lang=${enc(lang)}`,
+          headers: { Accept: "image/png", Authorization: `Bearer ${secret}` } };
       if (op === "route") {
         const pts = input.points ?? [];
         const via = pts.slice(1, -1).map(([la, lo]) => `&via=${la},${lo}`).join("");
         return { method: "GET", url: `https://router.hereapi.com/v8/routes?transportMode=${enc(String(config.transport_mode ?? "car"))}&origin=${pts[0]?.[0]},${pts[0]?.[1]}&destination=${pts[pts.length - 1]?.[0]},${pts[pts.length - 1]?.[1]}${via}&return=summary,polyline&lang=${enc(lang)}`, headers };
       }
       if (op === "reverse")
-        return { method: "GET", url: `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${input.lat},${input.lon}&lang=${enc(lang)}&limit=10`, headers };
+        return { method: "GET", url: `https://revgeocode.search.hereapi.com/v1/revgeocode?at=${input.lat},${input.lon}&lang=${enc(lang)}&limit=${limit}`, headers };
       if (op === "places")
-        return { method: "GET", url: `https://autosuggest.search.hereapi.com/v1/autosuggest?q=${enc(input.q ?? "")}&at=${input.lat ?? 32.9},${input.lon ?? 13.2}&lang=${enc(lang)}&limit=10`, headers };
-      return { method: "GET", url: `https://geocode.search.hereapi.com/v1/geocode?q=${enc(input.q ?? "Tripoli")}&lang=${enc(lang)}&limit=10`, headers };
+        return { method: "GET", url: `https://discover.search.hereapi.com/v1/discover?q=${enc(input.q ?? "")}&at=${input.lat ?? 32.9},${input.lon ?? 13.2}&lang=${enc(lang)}&limit=${limit}&offset=${offset}`, headers };
+      return { method: "GET", url: `https://geocode.search.hereapi.com/v1/geocode?q=${enc(input.q ?? "Tripoli")}&lang=${enc(lang)}&limit=${limit}&offset=${offset}`, headers };
     }
   }
+}
+
+/** Native next cursor for a list page, or null at the end. No fixed page cap. */
+export function nextCursor(provider: MapProviderKey, payload: unknown, items: NormalizedPlace[], input: ProviderInput, config: Record<string, unknown>): string | null {
+  const rec = (payload ?? {}) as Record<string, unknown>;
+  if (provider === "google") return typeof rec.nextPageToken === "string" && rec.nextPageToken ? rec.nextPageToken : null;
+  if (provider === "nominatim") {
+    const limit = Math.min(Math.max(Number(config.limit ?? 20) || 20, 1), 100);
+    if (items.length < limit) return null;
+    const ids = items.map((i) => i.external_id).filter(Boolean) as string[];
+    if (!ids.length) return null;
+    const prior = input.cursor ? input.cursor.split(",").filter(Boolean) : [];
+    const all = [...new Set([...prior, ...ids])];
+    return all.length > prior.length ? all.join(",") : null;
+  }
+  if (provider === "here") {
+    const limit = Math.min(Math.max(Number(config.limit ?? 20) || 20, 1), 100);
+    return items.length >= limit ? String((Number(input.cursor ?? 0) || 0) + items.length) : null;
+  }
+  const links = rec.links as Record<string, unknown> | undefined;
+  return typeof links?.next === "string" && links.next ? links.next : null;
 }
 
 export interface NormalizedPlace { lat: number; lon: number; label: string; external_id?: string }
@@ -162,8 +216,10 @@ export function normalizePlaces(provider: MapProviderKey, payload: unknown): Nor
   let out: NormalizedPlace[] = [];
   if (provider === "google") {
     out = arr(rec.results).map((r) => {
-      const loc = ((r.geometry as Record<string, unknown>)?.location ?? {}) as Record<string, unknown>;
-      return { lat: num(loc.lat), lon: num(loc.lng), label: String(r.formatted_address ?? ""), external_id: r.place_id ? String(r.place_id) : undefined };
+      const loc = ((r.geometry as Record<string, unknown>)?.location ?? r.location ?? {}) as Record<string, unknown>;
+      return { lat: num(loc.lat ?? loc.latitude), lon: num(loc.lng ?? loc.longitude),
+        label: String(r.formatted_address ?? r.formattedAddress ?? ""),
+        external_id: r.place_id || r.placeId ? String(r.place_id ?? r.placeId) : undefined };
     });
     if (!out.length) out = arr(rec.places).map((r) => {
       const loc = (r.location ?? {}) as Record<string, unknown>;
@@ -171,7 +227,7 @@ export function normalizePlaces(provider: MapProviderKey, payload: unknown): Nor
       return { lat: num(loc.latitude), lon: num(loc.longitude), label: String(name), external_id: r.id ? String(r.id) : undefined };
     });
   } else if (provider === "nominatim") {
-    out = arr(payload).map((r) => ({ lat: num(r.lat), lon: num(r.lon), label: String(r.display_name ?? ""), external_id: r.place_id !== undefined ? String(r.place_id) : undefined }));
+    out = (Array.isArray(payload) ? arr(payload) : rec.lat !== undefined ? [rec] : []).map((r) => ({ lat: num(r.lat), lon: num(r.lon), label: String(r.display_name ?? ""), external_id: r.place_id !== undefined ? String(r.place_id) : undefined }));
   } else if (provider === "mapbox") {
     out = arr(rec.features).map((r) => {
       const props = (r.properties ?? {}) as Record<string, unknown>;

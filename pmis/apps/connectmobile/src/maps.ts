@@ -23,3 +23,10 @@ export function mobileRoutePath(provider: string, points: [number, number][]): s
 export function mobileProviderLabel(p: MobileMapProvider, locale: string): string {
   return locale.startsWith('ar') ? p.label_ar : p.label_en;
 }
+
+export function mobilePlacesPath(provider: string, q: string): string {
+  return `/maps/providers/places?provider=${encodeURIComponent(provider)}&q=${encodeURIComponent(q)}`;
+}
+export function mobileTilePath(provider: string, z: number, x: number, y: number): string {
+  return `/maps/providers/tiles/${encodeURIComponent(provider)}/${z}/${x}/${y}`;
+}

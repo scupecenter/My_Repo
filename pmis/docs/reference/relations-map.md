@@ -607,8 +607,6 @@ under `initiation`. Spec `docs/specs/project-initiation.md`.
 
 ## Maps providers (12760, packages 26+46)
 
-- **maps_provider_config**: one row per provider (google, nominatim, osrm, mapbox, here), OFF by default; sealed secret, fingerprint-bound test/activation, `updated_by` -> users.
-- **maps_provider_links**: provider + external_id -> `site_id` (FK sites, cascade), custom-mapped record + conflict decision, `created_by` -> users.
-- **maps_provider_deliveries**: delivery/DLQ log per provider call; outcomes emit once through `automation_event_outbox` (`automation_emit_event`, dedupe-keyed) — no parallel outbox.
+- **Maps providers (12760)**: catalogue = connector templates (`google_maps`, `nominatim`, `osrm`, `mapbox`, `here`); connection/config/sealed secret/test state in `intfw_connections` (OFF = no row, delete never re-seeds); site links in `sync_links` (`system=maps_<provider>`, `entity_type=site`, FK enforced by door); delivery/DLQ outcomes are `automation_event_outbox` rows (`source=maps`, subject provider/operation/status) read by the Report Center `maps_providers` reader. No parallel maps tables.
 - Settings: `settings_registry` keys `maps.provider.*` (maps tab, Arabic/English labels, OFF), screen Settings > Screens > Map.
-- Surfaces: OpenAPI `/maps/providers*` + `/settings/maps-providers/{provider}`, Web MapSettings providers section, Connect Mobile `maps.ts` + `/maps/providers/mobile-summary`, Report Center `maps_providers` report + `/maps/providers/report`.
+- Surfaces: OpenAPI `/maps/providers*` + `/settings/maps-providers/{provider}`, Web MapSettings providers section (full config/mapping/conflict/freshness, deactivate), Connect Mobile `maps.ts` + `/maps/providers/mobile-summary`, tiles `/maps/providers/tiles/{provider}/{z}/{x}/{y}`, Report Center `maps_providers` reader + `/maps/providers/report`.

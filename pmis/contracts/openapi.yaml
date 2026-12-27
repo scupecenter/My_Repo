@@ -69393,6 +69393,15 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /maps/providers/tiles/{provider}/{z}/{x}/{y}:
+    get:
+      tags: [gis]
+      operationId: mapProviderTile
+      summary: One map tile through the server (secret never reaches the browser)
+      parameters: [{ name: provider, in: path, required: true, schema: { type: string, enum: [google, nominatim, mapbox, here] } }, { name: z, in: path, required: true, schema: { type: integer } }, { name: x, in: path, required: true, schema: { type: integer } }, { name: y, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK, content: { image/png: { schema: { type: string, format: binary } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /maps/providers/link:
     post:
       tags: [gis]
@@ -69431,7 +69440,7 @@ paths:
     delete:
       tags: [gis]
       operationId: deleteMapProvider
-      summary: Delete a maps provider completely (config, secret, links, log)
+      summary: Delete a maps provider completely, no re-seed (central row, links, outbox rows)
       parameters: [{ name: provider, in: path, required: true, schema: { type: string, enum: [google, nominatim, osrm, mapbox, here] } }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -69450,7 +69459,16 @@ paths:
     post:
       tags: [gis]
       operationId: activateMapProvider
-      summary: Activate only with a matching passed test
+      summary: Activate only with a matching passed test no older than 7 days
+      parameters: [{ name: provider, in: path, required: true, schema: { type: string, enum: [google, nominatim, osrm, mapbox, here] } }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/maps-providers/{provider}/deactivate:
+    post:
+      tags: [gis]
+      operationId: deactivateMapProvider
+      summary: Deactivate a maps provider (config and secret kept)
       parameters: [{ name: provider, in: path, required: true, schema: { type: string, enum: [google, nominatim, osrm, mapbox, here] } }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
