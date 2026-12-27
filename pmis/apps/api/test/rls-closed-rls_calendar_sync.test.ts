@@ -6,7 +6,7 @@ import { startApp, superDb } from "./helpers";
 /** V2-5 / #3067, #3437 (migration 9177): the tables below are closed to pmis_app by grants AND by row-level security. */
 let app: NestExpressApplication;
 let db: PgClient;
-const TABLES = ["calendar_connections", "calendar_task_links", "calendar_oauth_states"];
+const TABLES = ["calendar_connections", "calendar_oauth_states"];
 
 beforeAll(async () => {
   app = await startApp();

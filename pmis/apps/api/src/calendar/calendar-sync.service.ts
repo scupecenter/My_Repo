@@ -16,8 +16,9 @@ import { applyContext, jobContext } from '../common/context';
 import { JobRunsService } from '../jobs/job-runs.service';
 import {
   GOOGLE_STOP_URL, GOOGLE_WATCH_TTL_MS, OUTLOOK_SUBSCRIPTIONS_URL, OUTLOOK_SUBSCRIPTION_TTL_MS,
-  calendarWebhookAddress, channelDueForRenewal, channelTokenHash, googleStopBody, googleWatchBody,
-  googleWatchUrl, newChannelToken, outlookSubscriptionBody, outlookSubscriptionUrl,
+  calendarWebhookAddress, channelDueForRenewal, channelTokenHash, channelTokenMatches,
+  googleStopBody, googleWatchBody, googleWatchUrl, newChannelToken, outlookSubscriptionBody,
+  outlookSubscriptionRenewBody, outlookSubscriptionUrl, type CalendarWebhookScope,
   parseGoogleNotification, parseOutlookNotifications, type CalendarNotification,
 } from './calendar-webhooks'; // 999810
 import { WorkflowService } from '../workflow/workflow.service';
@@ -425,8 +426,9 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   // runs the existing syncConnection pull (mapping + conflict unchanged).
 
   private async webhookChannels(connectionId: string): Promise<Record<string, unknown>[]> {
+    const scope: CalendarWebhookScope = 'user';
     const r = await this.door.queryRows<{ j: { items: Record<string, unknown>[] } }[]>(
-      Prisma.sql`SELECT calendar_webhook_channels_list('user'::text, ${connectionId}::uuid) AS j`);
+      Prisma.sql`SELECT calendar_webhook_channels_list(${scope}::text, ${connectionId}::uuid) AS j`);
     return r[0]?.j.items ?? [];
   }
 
@@ -492,6 +494,25 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const client = await this.client(tokens.provider, tokens.calendar_id);
     const access = await this.freshAccess(tokens, client);
     const pinned = this.pinnedFetch();
+    // Graph subscriptions renew in place (PATCH expirationDateTime): the
+    // channel id and clientState stay, only the stored expiration moves.
+    // A refused renewal falls through to a fresh registration below.
+    if (tokens.provider === 'outlook' && current) {
+      const renewBody = outlookSubscriptionRenewBody();
+      const res = await pinned(outlookSubscriptionUrl(String(current.channel_id)), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${access}` },
+        body: JSON.stringify(renewBody),
+      }).catch(() => null);
+      if (res?.ok) {
+        const data = await res.json();
+        const expiration = typeof data.expirationDateTime === 'string'
+          ? data.expirationDateTime : String(renewBody.expirationDateTime);
+        await this.door.queryRows(Prisma.sql`SELECT calendar_webhook_channel_renew(
+          ${String(current.channel_id)}::text, ${expiration}::timestamptz) AS j`);
+        return { ok: true };
+      }
+    }
     const channelToken = newChannelToken();
     let channelId = tokens.provider === 'google' ? randomUUID() : '';
     let resourceId: string | null = null;
@@ -539,7 +560,8 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
 
   /**
    * One provider notification delivery (public door): parse, verify the
-   * channel token in the database (hash only, deduped in calendar_events),
+   * channel token against the stored hash (constant-time channelTokenMatches
+   * here, re-verified in the database record door, deduped in sync_events),
    * then run the existing pull for the named scope. Shared-scope pulls are
    * delegated to the external-integrations service by the controller.
    */
@@ -551,6 +573,10 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     const recorded: Record<string, unknown>[] = [];
     for (const n of notifications) {
       const r = await this.door.ownTransaction((tx) => applyContext(tx, jobContext('calendar_sync')), async () => {
+        const hashRows = await this.door.queryRows<{ h: string | null }[]>(
+          Prisma.sql`SELECT calendar_webhook_channel_hash(${n.channel_id}::text) AS h`);
+        const storedHash = hashRows[0]?.h ?? '';
+        if (!channelTokenMatches(n.token, storedHash)) throw new Error('unauthorized');
         const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(
           Prisma.sql`SELECT calendar_webhook_notification_record(${n.channel_id}::text,
             ${channelTokenHash(n.token)}::text, ${n.dedup_key}::text, ${n.resource_state}::text) AS j`);

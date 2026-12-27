@@ -5,7 +5,8 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
  * watch channels and Microsoft Graph change-notification subscriptions for
  * the one calendar system (shared admin calendar + per-person connections).
  * Pure builders/parsers only; the services own transport (pinned HTTPS),
- * storage (calendar_webhook_channels, token stored as a SHA-256 hash only)
+ * storage (calendar_webhook_channels, token stored as a SHA-256 hash only,
+ * verified with channelTokenMatches; Graph renewal via outlookSubscriptionRenewBody)
  * and the pull that a verified notification triggers through the existing
  * sync engine — no second sync path, no second outbox.
  */

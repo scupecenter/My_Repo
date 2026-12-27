@@ -9,17 +9,22 @@
 --     sync_interval_minutes) and its secret envelope entered part by part
 --     (google_service_account_key / outlook_client_secret), stored encrypted and never returned.
 --     The connection test runs before activation (configured but off) and is recorded as a
---     calendar_events connection_test row; push/pull/links/freebusy refuse while off.
+--     sync_events (system 'calendar') connection_test row; push/pull/links/freebusy refuse while off.
 --     Enabling needs calendar_provider + calendar_id (service check) and the secret (existing
 --     ext_setting_save rule). The API acquires access tokens itself (Google RS256 JWT exchange, Outlook
 --     client-credentials flow; no pasted-token fallback); no token is hardcoded.
---   * Links: calendar_links rows link a system row to one provider event. entity_type is task, record or
---     site and local_id IS the system row id (uuid); the door verifies the row exists (task ->
---     task_instances, record -> register_records, site -> sites) and refuses an unknown id, so every
---     relation resolves. calendar_events rows link to their link through link_id (foreign key).
---   * Relations: calendar_links UNIQUE (provider, calendar_id, external_event_id) and UNIQUE (provider,
---     entity_type, local_id); calendar_events.dedup_key UNIQUE (a redelivery is a duplicate, never
---     processed twice); external_event_id is the provider event id.
+--   * Links: the one shared sync_links table (migration 4296, system 'calendar',
+--     payload.calendar.scope 'shared') links a system row to one provider event; there is no
+--     parallel calendar link table. entity_type is task, record or site and local_id IS the system
+--     row id (uuid); the door verifies the row exists (task -> task_instances, record ->
+--     register_records, site -> sites) and refuses an unknown id, so every relation resolves.
+--     sync_events rows (system 'calendar') link to their link through link_id (foreign key);
+--     there is no parallel calendar event queue - outbound retry lives only in
+--     automation_event_outbox.
+--   * Relations: sync_links UNIQUE (system, entity_type, local_id) and UNIQUE (system, external_id),
+--     where external_id is the scoped hash 'calendar:shared:' || md5(provider:calendar_id:event)
+--     and the provider event id itself rides in payload.calendar.external_event_id;
+--     sync_events.dedup_key UNIQUE (a redelivery is a duplicate, never processed twice).
 --   * Triggers: outbound, POST /settings/integrations/external/calendar/links/:id/push (admin, reason,
 --     audited) creates/updates the provider event from the linked task's dates; GET
 --     /settings/integrations/external/calendar/freebusy reads busy times; inbound,
@@ -35,7 +40,7 @@
 --     + an acquired access token. Inbound takes the provider event list in the requested window.
 --     Output: outbound writes the provider event (Google Calendar events.insert/patch or Graph
 --     /calendars/{id}/events) and stores the provider event id on the link; inbound upserts links and
---     writes calendar_events rows, flagging conflicts on the link.
+--     writes sync_events rows, flagging conflicts on the link.
 -- Additive and safe to repeat, in any order with the other external-integration-kind migrations (9993/9986/99994/99986):
 -- the settings-kind CHECK is rebuilt additively from the kinds already present in the live constraint plus
 -- 'calendar', and ext_settings_json() / ext_setting_save() are patched from pg_get_functiondef() (9611 style),
@@ -93,77 +98,34 @@ BEGIN
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS public.calendar_links (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  provider         text NOT NULL CHECK (provider IN ('google', 'outlook')),
-  calendar_id      text NOT NULL CHECK (char_length(btrim(calendar_id)) BETWEEN 1 AND 500),
-  entity_type      text NOT NULL CHECK (entity_type IN ('task', 'record', 'site')),
-  local_id         text NOT NULL CHECK (char_length(btrim(local_id)) BETWEEN 1 AND 200),
-  external_event_id text,
-  title            text NOT NULL DEFAULT '' CHECK (char_length(title) <= 300),
-  start_date       timestamptz,
-  end_date         timestamptz,
-  direction        text NOT NULL DEFAULT 'two_way' CHECK (direction IN ('two_way', 'inbound', 'outbound')),
-  status           text NOT NULL DEFAULT 'linked' CHECK (status IN ('linked', 'synced', 'conflict', 'error', 'paused')),
-  local_version    text,
-  external_version text,
-  payload          jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
-  last_error       text,
-  last_synced_at   timestamptz,
-  created_by       uuid REFERENCES public.users (id),
-  created_at       timestamptz NOT NULL DEFAULT now(),
-  updated_at       timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (provider, calendar_id, external_event_id),
-  UNIQUE (provider, entity_type, local_id)
-);
-CREATE TABLE IF NOT EXISTS public.calendar_events (
-  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  provider          text NOT NULL CHECK (provider IN ('google', 'outlook')),
-  calendar_id       text NOT NULL CHECK (char_length(btrim(calendar_id)) BETWEEN 1 AND 500),
-  direction         text NOT NULL CHECK (direction IN ('inbound', 'outbound')),
-  event_type        text NOT NULL CHECK (char_length(btrim(event_type)) BETWEEN 1 AND 120),
-  external_event_id text,
-  link_id           uuid REFERENCES public.calendar_links (id),
-  dedup_key         text NOT NULL UNIQUE CHECK (char_length(btrim(dedup_key)) BETWEEN 1 AND 512),
-  status            text NOT NULL DEFAULT 'received'
-                    CHECK (status IN ('received', 'queued', 'processed', 'sent', 'failed', 'conflict')),
-  payload           jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
-  note              text,
-  received_at       timestamptz NOT NULL DEFAULT now(),
-  processed_at      timestamptz
-);
-CREATE INDEX IF NOT EXISTS calendar_events_provider_idx ON public.calendar_events (provider, calendar_id, received_at DESC);
-CREATE INDEX IF NOT EXISTS calendar_events_link_idx ON public.calendar_events (link_id);
-
--- Explicit (static) RLS enable+force: 9993 sorts after the 9979 blanket force, so these
--- tables cannot rely on it; the dynamic loop below repeats it idempotently.
-ALTER TABLE public.calendar_links ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.calendar_links FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.calendar_events ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.calendar_events FORCE ROW LEVEL SECURITY;
-
+-- No parallel calendar link/event tables: shared and per-person calendar links are sync_links
+-- rows (system 'calendar') and the audited sync log/dedupe record is sync_events (system
+-- 'calendar'), the same tables ERP/Jira use (migration 4296). Widen their system CHECKs
+-- additively (every system already allowed stays allowed, 'calendar' is added), 9611 style.
 DO $$
-DECLARE t text;
+DECLARE
+  t text; c record; m text[]; vals text[]; old_def text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['calendar_links', 'calendar_events'] LOOP
-    EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
-    EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
-      'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
+  FOREACH t IN ARRAY ARRAY['sync_links', 'sync_events'] LOOP
+    vals := ARRAY['erp', 'jira'];
+    FOR c IN SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+      WHERE conrelid = ('public.' || t)::regclass AND contype = 'c'
+        AND pg_get_constraintdef(oid) LIKE '%system%'
+        AND pg_get_constraintdef(oid) LIKE '%erp%' LOOP
+      old_def := c.def;
+      FOR m IN SELECT regexp_matches(old_def, '''([a-z_]+)''', 'g') LOOP
+        IF NOT (m[1] = ANY(vals)) THEN vals := vals || m[1]; END IF;
+      END LOOP;
+      EXECUTE format('ALTER TABLE public.%I DROP CONSTRAINT %I', t, c.conname);
+    END LOOP;
+    IF NOT ('calendar' = ANY(vals)) THEN vals := array_append(vals, 'calendar'); END IF;
+    EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I CHECK (system IN (%s))',
+      t, t || '_system_check',
+      (SELECT string_agg(quote_literal(v), ', ') FROM unnest(vals) AS v));
+    -- Closed to the application role, definer doors only (4296 grants, repeated for calendar).
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
     EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
-  END LOOP;
-END $$;
-
--- Row-level security (9178 pattern): the tables are closed to pmis_app by grants AND by RLS.
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['calendar_links', 'calendar_events'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_definer ON public.%I TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true)', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
         (SELECT string_agg(quote_ident(rolname), ', ') FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
@@ -171,13 +133,21 @@ BEGIN
   END LOOP;
 END $$;
 
-CREATE OR REPLACE FUNCTION public.calendar_link_json(p public.calendar_links) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.calendar_link_json(p public.sync_links) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object('id', p.id, 'provider', p.provider, 'calendar_id', p.calendar_id,
-    'entity_type', p.entity_type, 'local_id', p.local_id, 'external_event_id', p.external_event_id,
-    'title', p.title, 'start_date', p.start_date, 'end_date', p.end_date, 'direction', p.direction,
-    'status', p.status, 'local_version', p.local_version, 'external_version', p.external_version,
-    'payload', p.payload, 'last_error', p.last_error, 'last_synced_at', p.last_synced_at,
+  SELECT jsonb_build_object('id', p.id,
+    'provider', p.payload->'calendar'->>'provider',
+    'calendar_id', p.payload->'calendar'->>'calendar_id',
+    'entity_type', p.entity_type, 'local_id', p.local_id,
+    'external_event_id', p.payload->'calendar'->>'external_event_id',
+    'title', COALESCE(p.payload->'calendar'->>'title', ''),
+    'start_date', NULLIF(p.payload->'calendar'->>'start_date', '')::timestamptz,
+    'end_date', NULLIF(p.payload->'calendar'->>'end_date', '')::timestamptz,
+    'direction', p.direction,
+    'status', p.status, 'local_version', p.local_version,
+    'external_version', p.external_version,
+    'payload', COALESCE(p.payload->'user', '{}'::jsonb),
+    'last_error', p.last_error, 'last_synced_at', p.last_synced_at,
     'created_at', p.created_at, 'updated_at', p.updated_at)
 $$;
 
@@ -211,8 +181,9 @@ BEGIN
   PERFORM public.ext_require_enabled('calendar');
   RETURN jsonb_build_object('ids', COALESCE((
     SELECT jsonb_agg(id ORDER BY updated_at) FROM (
-      SELECT id, updated_at FROM public.calendar_links
-       WHERE direction IN ('two_way', 'outbound')
+      SELECT id, updated_at FROM public.sync_links
+       WHERE system = 'calendar' AND payload->'calendar'->>'scope' = 'shared'
+         AND direction IN ('two_way', 'outbound')
        ORDER BY updated_at LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200)) due),
     '[]'::jsonb));
 END $$;
@@ -220,11 +191,12 @@ END $$;
 CREATE OR REPLACE FUNCTION public.calendar_link_save(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  row public.calendar_links%ROWTYPE;
+  row public.sync_links%ROWTYPE;
   v_provider text := lower(btrim(COALESCE(p_json->>'provider', '')));
   v_cal text := btrim(COALESCE(p_json->>'calendar_id', ''));
   v_entity text := lower(btrim(COALESCE(p_json->>'entity_type', '')));
   v_local text := btrim(COALESCE(p_json->>'local_id', ''));
+  v_ext text := NULLIF(btrim(COALESCE(p_json->>'external_event_id', '')), '');
 BEGIN
   PERFORM public.ext_require_enabled('calendar');
   PERFORM public.ext_require_write();
@@ -241,27 +213,40 @@ BEGIN
   IF v_local = '' OR NOT public.calendar_local_exists(v_entity, v_local) THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such local record.'));
   END IF;
-  INSERT INTO public.calendar_links (provider, calendar_id, entity_type, local_id, external_event_id,
-    title, start_date, end_date, direction, local_version, external_version, payload, created_by)
-  VALUES (v_provider, v_cal, v_entity, v_local,
-          NULLIF(btrim(COALESCE(p_json->>'external_event_id', '')), ''),
-          COALESCE(p_json->>'title', ''),
-          NULLIF(p_json->>'start', '')::timestamptz, NULLIF(p_json->>'end', '')::timestamptz,
+  INSERT INTO public.sync_links (system, entity_type, local_id, external_id, direction,
+    local_version, external_version, payload, created_by)
+  VALUES ('calendar', v_entity, v_local,
+          'calendar:shared:' || md5(v_provider || ':' || v_cal || ':' ||
+            COALESCE(v_ext, v_entity || ':' || v_local)),
           COALESCE(NULLIF(p_json->>'direction', ''), 'two_way'),
           NULLIF(p_json->>'local_version', ''), NULLIF(p_json->>'external_version', ''),
-          COALESCE(p_json->'payload', '{}'::jsonb), public.app_actor())
-  ON CONFLICT (provider, entity_type, local_id) DO UPDATE SET
-    calendar_id = EXCLUDED.calendar_id,
-    external_event_id = COALESCE(EXCLUDED.external_event_id, public.calendar_links.external_event_id),
-    title = EXCLUDED.title,
-    start_date = COALESCE(EXCLUDED.start_date, public.calendar_links.start_date),
-    end_date = COALESCE(EXCLUDED.end_date, public.calendar_links.end_date),
+          jsonb_build_object('calendar', jsonb_build_object('scope', 'shared',
+            'provider', v_provider, 'calendar_id', v_cal, 'external_event_id', v_ext,
+            'title', COALESCE(p_json->>'title', ''),
+            'start_date', NULLIF(p_json->>'start', '')::timestamptz,
+            'end_date', NULLIF(p_json->>'end', '')::timestamptz),
+            'user', COALESCE(p_json->'payload', '{}'::jsonb)),
+          public.app_actor())
+  ON CONFLICT (system, entity_type, local_id) DO UPDATE SET
+    external_id = CASE WHEN v_ext IS NULL THEN public.sync_links.external_id
+                       ELSE EXCLUDED.external_id END,
     direction = EXCLUDED.direction, local_version = EXCLUDED.local_version,
-    payload = EXCLUDED.payload, status = 'linked', last_error = NULL, updated_at = now()
+    payload = jsonb_build_object('calendar',
+        (public.sync_links.payload->'calendar') || (EXCLUDED.payload->'calendar')
+          || jsonb_build_object('external_event_id',
+               COALESCE(v_ext, public.sync_links.payload->'calendar'->>'external_event_id'),
+               'start_date', CASE WHEN EXCLUDED.payload->'calendar'->'start_date' = 'null'::jsonb
+                                  THEN public.sync_links.payload->'calendar'->'start_date'
+                                  ELSE EXCLUDED.payload->'calendar'->'start_date' END,
+               'end_date', CASE WHEN EXCLUDED.payload->'calendar'->'end_date' = 'null'::jsonb
+                                THEN public.sync_links.payload->'calendar'->'end_date'
+                                ELSE EXCLUDED.payload->'calendar'->'end_date' END),
+        'user', EXCLUDED.payload->'user'),
+    status = 'linked', last_error = NULL, updated_at = now()
   RETURNING * INTO row;
   PERFORM public.ext_audit('calendar_link_save', 'calendar_link', row.id::text, NULL,
-    jsonb_build_object('provider', row.provider, 'entity_type', row.entity_type,
-                       'local_id', row.local_id, 'external_event_id', row.external_event_id), btrim(p_reason));
+    jsonb_build_object('provider', v_provider, 'entity_type', row.entity_type,
+                       'local_id', row.local_id, 'external_event_id', v_ext), btrim(p_reason));
   RETURN public.calendar_link_json(row);
 END $$;
 
@@ -273,13 +258,17 @@ BEGIN
     PERFORM public.wf_err('action_forbidden');
   END IF;
   RETURN jsonb_build_object('items', COALESCE((
-    SELECT jsonb_agg(public.calendar_link_json(l) ORDER BY l.updated_at DESC) FROM public.calendar_links l),
+    SELECT jsonb_agg(public.calendar_link_json(l) ORDER BY l.updated_at DESC)
+      FROM public.sync_links l
+     WHERE l.system = 'calendar' AND l.payload->'calendar'->>'scope' = 'shared'),
     '[]'::jsonb),
     'events', COALESCE((
-    SELECT jsonb_agg(jsonb_build_object('id', e.id, 'provider', e.provider, 'direction', e.direction,
-      'event_type', e.event_type, 'external_event_id', e.external_event_id, 'status', e.status,
+    SELECT jsonb_agg(jsonb_build_object('id', e.id,
+      'provider', e.payload->>'provider', 'direction', e.direction,
+      'event_type', e.event_type, 'external_event_id', e.external_id, 'status', e.status,
       'note', e.note, 'received_at', e.received_at) ORDER BY e.received_at DESC)
-    FROM (SELECT * FROM public.calendar_events ORDER BY received_at DESC LIMIT 50) e),
+    FROM (SELECT * FROM public.sync_events
+           WHERE system = 'calendar' ORDER BY received_at DESC LIMIT 50) e),
     '[]'::jsonb));
 END $$;
 
@@ -288,22 +277,28 @@ END $$;
 CREATE OR REPLACE FUNCTION public.calendar_event_outbound(p_link uuid, p_dedup text, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  link public.calendar_links%ROWTYPE; ev public.calendar_events%ROWTYPE;
+  link public.sync_links%ROWTYPE; ev public.sync_events%ROWTYPE;
+  v_provider text; v_cal text; v_ext text;
   v_title text; v_start timestamptz; v_end timestamptz;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
     PERFORM public.calc_require_admin('admin.settings', true);
   END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO link FROM public.calendar_links WHERE id = p_link FOR UPDATE;
+  SELECT * INTO link FROM public.sync_links
+   WHERE id = p_link AND system = 'calendar'
+     AND payload->'calendar'->>'scope' = 'shared' FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   PERFORM public.ext_require_enabled('calendar');
   IF link.direction = 'inbound' THEN
     PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This link is inbound only.'));
   END IF;
-  v_title := NULLIF(btrim(link.title), '');
-  v_start := link.start_date;
-  v_end := link.end_date;
+  v_provider := link.payload->'calendar'->>'provider';
+  v_cal := link.payload->'calendar'->>'calendar_id';
+  v_ext := link.payload->'calendar'->>'external_event_id';
+  v_title := NULLIF(btrim(COALESCE(link.payload->'calendar'->>'title', '')), '');
+  v_start := NULLIF(link.payload->'calendar'->>'start_date', '')::timestamptz;
+  v_end := NULLIF(link.payload->'calendar'->>'end_date', '')::timestamptz;
   IF link.entity_type = 'task' THEN
     SELECT COALESCE(v_title, td.name_en || ' — ' || s.site_code),
            COALESCE(v_start, t.planned_start, t.planned_date),
@@ -322,38 +317,44 @@ BEGIN
   END IF;
   -- Deterministic dedupe (link + content): a repeated push of the same content is one
   -- outbox occurrence; the caller-supplied key is only a fallback salt for a first push.
-  INSERT INTO public.calendar_events (provider, calendar_id, direction, event_type, external_event_id,
+  -- The sync_events row is the audited log record; retry/dead-letter is automation_event_outbox.
+  INSERT INTO public.sync_events (system, direction, event_type, external_id,
     link_id, dedup_key, status, payload)
-  VALUES (link.provider, link.calendar_id, 'outbound', 'push', link.external_event_id, link.id,
+  VALUES ('calendar', 'outbound', 'push', v_ext, link.id,
           'push:' || link.id::text || ':' || md5(COALESCE(v_title,'') || '|' || COALESCE(v_start::text,'')
-            || '|' || COALESCE(v_end::text,'') || '|' || COALESCE(link.external_event_id,'')),
-          'queued', jsonb_build_object('title', v_title, 'start', v_start, 'end', v_end,
+            || '|' || COALESCE(v_end::text,'') || '|' || COALESCE(v_ext,'')),
+          'queued', jsonb_build_object('provider', v_provider, 'calendar_id', v_cal,
+            'title', v_title, 'start', v_start, 'end', v_end,
             'outbox_key', 'push:' || link.id::text))
   ON CONFLICT (dedup_key) DO UPDATE SET status = 'queued', processed_at = NULL
   RETURNING * INTO ev;
   PERFORM public.calendar_outbox_enqueue('push:' || link.id::text, 'calendar_push',
-    jsonb_build_object('link_id', link.id, 'event_id', ev.id, 'provider', link.provider));
+    jsonb_build_object('link_id', link.id, 'event_id', ev.id, 'provider', v_provider));
   PERFORM public.ext_audit('calendar_event_outbound', 'calendar_event', ev.id::text, NULL,
-    jsonb_build_object('provider', link.provider, 'external_event_id', link.external_event_id),
+    jsonb_build_object('provider', v_provider, 'external_event_id', v_ext),
     btrim(p_reason));
-  RETURN jsonb_build_object('event_id', ev.id, 'provider', link.provider, 'calendar_id', link.calendar_id,
-    'external_event_id', link.external_event_id, 'entity_type', link.entity_type, 'local_id', link.local_id,
+  RETURN jsonb_build_object('event_id', ev.id, 'provider', v_provider, 'calendar_id', v_cal,
+    'external_event_id', v_ext, 'entity_type', link.entity_type, 'local_id', link.local_id,
     'title', v_title, 'start', v_start, 'end', v_end, 'status', ev.status);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.calendar_event_mark(p_event uuid, p_status text, p_note text, p_external_event_id text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE ev public.calendar_events%ROWTYPE;
+DECLARE ev public.sync_events%ROWTYPE; v_ext text := NULLIF(btrim(COALESCE(p_external_event_id, '')), '');
 BEGIN
   PERFORM public.calendar_require_write_or_job();  -- signed-in integration writer, or the signed calendar_sync job
   IF p_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
-  UPDATE public.calendar_events SET status = p_status, note = p_note, processed_at = now()
-   WHERE id = p_event RETURNING * INTO ev;
+  UPDATE public.sync_events SET status = p_status, note = p_note, processed_at = now()
+   WHERE id = p_event AND system = 'calendar' RETURNING * INTO ev;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF ev.link_id IS NOT NULL THEN
-    UPDATE public.calendar_links SET
+    UPDATE public.sync_links SET
       status = CASE WHEN p_status = 'sent' THEN 'synced' ELSE 'error' END,
-      external_event_id = COALESCE(NULLIF(btrim(COALESCE(p_external_event_id, '')), ''), external_event_id),
+      external_id = CASE WHEN v_ext IS NULL THEN external_id
+        ELSE 'calendar:shared:' || md5((payload->'calendar'->>'provider') || ':' ||
+               (payload->'calendar'->>'calendar_id') || ':' || v_ext) END,
+      payload = CASE WHEN v_ext IS NULL THEN payload
+        ELSE jsonb_set(payload, '{calendar,external_event_id}', to_jsonb(v_ext)) END,
       last_error = CASE WHEN p_status = 'sent' THEN NULL ELSE p_note END,
       last_synced_at = CASE WHEN p_status = 'sent' THEN now() ELSE last_synced_at END,
       updated_at = now() WHERE id = ev.link_id;
@@ -374,10 +375,11 @@ DECLARE
   v_provider text := lower(btrim(COALESCE(p_json->>'provider', '')));
   v_cal text := btrim(COALESCE(p_json->>'calendar_id', ''));
   v_ext text := NULLIF(btrim(COALESCE(p_json->>'external_event_id', '')), '');
-  ev public.calendar_events%ROWTYPE; link public.calendar_links%ROWTYPE;
+  ev public.sync_events%ROWTYPE; link public.sync_links%ROWTYPE;
   v_status text := 'processed'; v_note text;
   v_start timestamptz := NULLIF(p_json->>'start', '')::timestamptz;
   v_end timestamptz := NULLIF(p_json->>'end', '')::timestamptz;
+  v_link_start timestamptz; v_link_end timestamptz;
 BEGIN
   PERFORM public.ext_require_enabled('calendar');
   PERFORM public.calendar_require_write_or_job();
@@ -385,35 +387,51 @@ BEGIN
   IF v_provider NOT IN ('google', 'outlook') OR v_cal = '' OR v_ext IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'provider, calendar_id and external_event_id are required.'));
   END IF;
-  INSERT INTO public.calendar_events (provider, calendar_id, direction, event_type, external_event_id,
+  INSERT INTO public.sync_events (system, direction, event_type, external_id,
     dedup_key, payload)
-  VALUES (v_provider, v_cal, 'inbound', COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'update'),
+  VALUES ('calendar', 'inbound', COALESCE(NULLIF(btrim(p_json->>'event_type'), ''), 'update'),
           v_ext, v_provider || ':' || v_cal || ':' || v_ext || ':' ||
             md5(COALESCE(p_json->>'external_version','') || '|' || COALESCE(p_json->>'start','')
               || '|' || COALESCE(p_json->>'end','') || '|' || COALESCE(p_json->>'title','')),
-          COALESCE(p_json->'payload', '{}'::jsonb))
+          jsonb_build_object('provider', v_provider, 'calendar_id', v_cal)
+            || COALESCE(p_json->'payload', '{}'::jsonb))
   ON CONFLICT (dedup_key) DO NOTHING RETURNING * INTO ev;
   IF ev.id IS NULL THEN RETURN jsonb_build_object('duplicate', true); END IF;
-  SELECT * INTO link FROM public.calendar_links
-   WHERE provider = v_provider AND calendar_id = v_cal AND external_event_id = v_ext FOR UPDATE;
+  SELECT * INTO link FROM public.sync_links
+   WHERE system = 'calendar'
+     AND external_id = 'calendar:shared:' || md5(v_provider || ':' || v_cal || ':' || v_ext)
+   FOR UPDATE;
   IF NOT FOUND AND NULLIF(btrim(COALESCE(p_json->>'local_id', '')), '') IS NOT NULL
      AND NULLIF(p_json->>'entity_type', '') IS NOT NULL
      AND public.calendar_local_exists(p_json->>'entity_type', btrim(p_json->>'local_id')) THEN
-    INSERT INTO public.calendar_links (provider, calendar_id, entity_type, local_id, external_event_id,
-      title, start_date, end_date, payload)
-    VALUES (v_provider, v_cal, p_json->>'entity_type', btrim(p_json->>'local_id'), v_ext,
-            COALESCE(p_json->>'title', ''), v_start, v_end, COALESCE(p_json->'payload', '{}'::jsonb))
-    ON CONFLICT (provider, entity_type, local_id) DO UPDATE SET updated_at = now()
+    INSERT INTO public.sync_links (system, entity_type, local_id, external_id, payload)
+    VALUES ('calendar', p_json->>'entity_type', btrim(p_json->>'local_id'),
+            'calendar:shared:' || md5(v_provider || ':' || v_cal || ':' || v_ext),
+            jsonb_build_object('calendar', jsonb_build_object('scope', 'shared',
+              'provider', v_provider, 'calendar_id', v_cal, 'external_event_id', v_ext,
+              'title', COALESCE(p_json->>'title', ''),
+              'start_date', v_start, 'end_date', v_end),
+              'user', COALESCE(p_json->'payload', '{}'::jsonb)))
+    ON CONFLICT (system, entity_type, local_id) DO UPDATE SET
+      external_id = CASE WHEN public.sync_links.payload->'calendar'->>'external_event_id' IS NULL
+                         THEN EXCLUDED.external_id ELSE public.sync_links.external_id END,
+      payload = CASE WHEN public.sync_links.payload->'calendar'->>'external_event_id' IS NULL
+                     THEN jsonb_set(public.sync_links.payload,
+                            '{calendar,external_event_id}', to_jsonb(v_ext))
+                     ELSE public.sync_links.payload END,
+      updated_at = now()
     RETURNING * INTO link;
   END IF;
+  v_link_start := NULLIF(link.payload->'calendar'->>'start_date', '')::timestamptz;
+  v_link_end := NULLIF(link.payload->'calendar'->>'end_date', '')::timestamptz;
   IF link.id IS NULL THEN
     v_note := 'unlinked: no calendar link for this event';
   ELSIF link.direction = 'outbound' THEN
     v_status := 'conflict';
     v_note := 'link is outbound only; the provider change needs a manual decision';
-    UPDATE public.calendar_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
-  ELSIF ((link.start_date IS NOT NULL AND v_start IS NOT NULL AND link.start_date <> v_start)
-     OR (link.end_date IS NOT NULL AND v_end IS NOT NULL AND link.end_date <> v_end))
+    UPDATE public.sync_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
+  ELSIF ((v_link_start IS NOT NULL AND v_start IS NOT NULL AND v_link_start <> v_start)
+     OR (v_link_end IS NOT NULL AND v_end IS NOT NULL AND v_link_end <> v_end))
      AND COALESCE((SELECT config->>'conflict_policy' FROM public.ext_integration_settings
                     WHERE kind = 'calendar'), 'manual') <> 'external_wins' THEN
     IF COALESCE((SELECT config->>'conflict_policy' FROM public.ext_integration_settings
@@ -422,14 +440,20 @@ BEGIN
     ELSE
       v_status := 'conflict';
       v_note := 'dates differ from the linked task; the link needs a manual decision';
-      UPDATE public.calendar_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
+      UPDATE public.sync_links SET status = 'conflict', last_error = v_note, updated_at = now() WHERE id = link.id;
     END IF;
   ELSE
-    UPDATE public.calendar_links SET status = 'synced', last_error = NULL, last_synced_at = now(),
-      title = COALESCE(NULLIF(btrim(COALESCE(p_json->>'title', '')), ''), title),
-      start_date = COALESCE(v_start, start_date), end_date = COALESCE(v_end, end_date),
+    UPDATE public.sync_links SET status = 'synced', last_error = NULL, last_synced_at = now(),
       external_version = COALESCE(NULLIF(p_json->>'external_version', ''), external_version),
-      payload = payload || COALESCE(p_json->'payload', '{}'::jsonb), updated_at = now()
+      payload = jsonb_build_object('calendar',
+          (payload->'calendar') || jsonb_build_object(
+            'title', COALESCE(NULLIF(btrim(COALESCE(p_json->>'title', '')), ''),
+                              payload->'calendar'->>'title', ''),
+            'start_date', COALESCE(v_start, v_link_start),
+            'end_date', COALESCE(v_end, v_link_end)),
+          'user', COALESCE(payload->'user', '{}'::jsonb)
+                  || COALESCE(p_json->'payload', '{}'::jsonb)),
+      updated_at = now()
       WHERE id = link.id RETURNING * INTO link;
     -- Incoming is applied locally, not only recorded: a linked task takes the provider
     -- start date as its planned_date (the SLA due_date is never written).
@@ -439,7 +463,7 @@ BEGIN
     END IF;
     v_note := 'applied to link ' || link.id::text;
   END IF;
-  UPDATE public.calendar_events SET status = v_status, note = v_note, link_id = link.id,
+  UPDATE public.sync_events SET status = v_status, note = v_note, link_id = link.id,
     processed_at = now() WHERE id = ev.id RETURNING * INTO ev;
   PERFORM public.ext_audit('calendar_event_inbound', 'calendar_event', ev.id::text, NULL,
     jsonb_build_object('provider', v_provider, 'status', v_status, 'external_event_id', v_ext),
@@ -455,19 +479,20 @@ END $$;
 CREATE OR REPLACE FUNCTION public.calendar_test_record(p_provider text, p_calendar_id text,
   p_ok boolean, p_note text, p_enabled boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE ev public.calendar_events%ROWTYPE;
+DECLARE ev public.sync_events%ROWTYPE;
 BEGIN
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
   IF p_provider NOT IN ('google', 'outlook') OR btrim(COALESCE(p_calendar_id, '')) = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'provider and calendar_id are required.'));
   END IF;
-  INSERT INTO public.calendar_events (provider, calendar_id, direction, event_type,
+  INSERT INTO public.sync_events (system, direction, event_type,
     dedup_key, status, payload, note, processed_at)
-  VALUES (p_provider, btrim(p_calendar_id), 'outbound', 'connection_test',
+  VALUES ('calendar', 'outbound', 'connection_test',
           'connection_test:' || gen_random_uuid()::text,
           CASE WHEN p_ok THEN 'sent' ELSE 'failed' END,
-          jsonb_build_object('enabled', COALESCE(p_enabled, false)),
+          jsonb_build_object('provider', p_provider, 'calendar_id', btrim(p_calendar_id),
+            'enabled', COALESCE(p_enabled, false)),
           left(COALESCE(p_note, ''), 500), now())
   RETURNING * INTO ev;
   PERFORM public.ext_audit('calendar_test_record', 'calendar_event', ev.id::text, NULL,
@@ -476,22 +501,14 @@ BEGIN
   RETURN jsonb_build_object('event_id', ev.id, 'status', ev.status);
 END $$;
 
--- Data reset: KEEP (integration configuration and sync history are organisation records and audit history).
-DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
-BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('calendar_links' IN def) = 0 THEN
-    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''calendar_links'', ''calendar_events'', ');
-  END IF;
-END $$;
+-- Data reset: KEEP. Calendar links/log are sync_links/sync_events rows (system 'calendar'),
+-- already KEEP with the integration history by migration 4296; nothing calendar-specific to add.
 
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['calendar_require_write_or_job()', 'calendar_links_due(integer)',
-      'calendar_link_json(calendar_links)', 'calendar_local_exists(text,text)',
+      'calendar_link_json(sync_links)', 'calendar_local_exists(text,text)',
       'calendar_link_save(jsonb,text)', 'calendar_links_json()',
       'calendar_event_outbound(uuid,text,text)', 'calendar_event_mark(uuid,text,text,text)',
       'calendar_event_inbound(jsonb,text)', 'calendar_test_record(text,text,boolean,text,boolean,text)'] LOOP
@@ -524,7 +541,7 @@ ON CONFLICT (code) DO UPDATE SET is_active = true, cadence = 'minutes',
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('external_integrations_calendar_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'external_integrations_calendar',
-          'tables', jsonb_build_array('calendar_links', 'calendar_events')),
+          'tables', jsonb_build_array('sync_links', 'sync_events')),
         'External integration kind calendar (migration 9993).');
 
 -- ===== union 2026-12-21: #3847 calendar_sync_admin content concatenated into the one 9993 (nothing dropped) =====
@@ -690,19 +707,25 @@ BEGIN
     WHERE t.ball_in_court_user_id = me AND t.state IN ('open', 'entry', 'in_review', 'in_approval')), '[]'::jsonb);
 END $$;
 
--- The links of one of the caller's own connections (none for anyone else's).
+-- The links of one of the caller's own connections (none for anyone else's), from the shared
+-- sync_links table (system 'calendar', payload.calendar.scope 'user').
 CREATE OR REPLACE FUNCTION calendar_links_json(p_connection_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE me uuid := public.app_actor();
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
-      'id', l.id, 'task_id', l.task_id, 'external_event_id', l.external_event_id,
-      'external_updated_at', l.external_updated_at, 'local_updated_at', l.local_updated_at, 'etag', l.etag)
+      'id', l.id, 'task_id', (l.payload->'calendar'->>'task_id')::uuid,
+      'external_event_id', l.payload->'calendar'->>'external_event_id',
+      'external_updated_at', NULLIF(l.payload->'calendar'->>'external_updated_at', '')::timestamptz,
+      'local_updated_at', NULLIF(l.payload->'calendar'->>'local_updated_at', '')::timestamptz,
+      'etag', l.payload->'calendar'->>'etag')
       ORDER BY l.updated_at)
-    FROM public.calendar_task_links l
-    JOIN public.calendar_connections c ON c.id = l.connection_id AND c.user_id = me
-    WHERE l.connection_id = p_connection_id), '[]'::jsonb);
+    FROM public.sync_links l
+    JOIN public.calendar_connections c
+      ON c.id = (l.payload->'calendar'->>'connection_id')::uuid AND c.user_id = me
+    WHERE l.system = 'calendar' AND l.payload->'calendar'->>'scope' = 'user'
+      AND l.payload->'calendar'->>'connection_id' = p_connection_id::text), '[]'::jsonb);
 END $$;
 
 -- Writes a link on one of the caller's own connections, for one of the caller's own tasks. Anything else writes nothing and answers NULL.
@@ -715,11 +738,19 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.task_instances t WHERE t.id = p_task_id AND t.ball_in_court_user_id = me) THEN
     RETURN NULL;
   END IF;
-  INSERT INTO public.calendar_task_links (connection_id, task_id, external_event_id, external_updated_at, local_updated_at, etag)
-  VALUES (p_connection_id, p_task_id, p_external_event_id, p_external_updated_at, p_local_updated_at, p_etag)
-  ON CONFLICT (connection_id, task_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id,
-    external_updated_at = EXCLUDED.external_updated_at, local_updated_at = EXCLUDED.local_updated_at, etag = EXCLUDED.etag, updated_at = clock_timestamp()
-  RETURNING calendar_task_links.id INTO v_link;
+  INSERT INTO public.sync_links (system, entity_type, local_id, external_id, direction, status, payload, created_by)
+  VALUES ('calendar', 'task', p_connection_id::text || ':' || p_task_id::text,
+    'calendar:user:' || md5(p_connection_id::text || ':' || p_external_event_id), 'two_way', 'synced',
+    jsonb_build_object('calendar', jsonb_build_object('scope', 'user',
+      'connection_id', p_connection_id, 'task_id', p_task_id,
+      'external_event_id', p_external_event_id,
+      'external_updated_at', p_external_updated_at, 'local_updated_at', p_local_updated_at,
+      'etag', p_etag), 'user', '{}'::jsonb), me)
+  ON CONFLICT (system, entity_type, local_id) DO UPDATE SET
+    external_id = EXCLUDED.external_id, payload = EXCLUDED.payload,
+    status = 'synced', last_error = NULL, last_synced_at = clock_timestamp(),
+    updated_at = clock_timestamp()
+  RETURNING sync_links.id INTO v_link;
   RETURN v_link;
 END $$;
 
@@ -728,9 +759,12 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE me uuid := public.app_actor();
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  DELETE FROM public.calendar_task_links l
+  DELETE FROM public.sync_links l
    USING public.calendar_connections c
-   WHERE l.connection_id = p_connection_id AND l.task_id = p_task_id AND c.id = l.connection_id AND c.user_id = me;
+   WHERE l.system = 'calendar' AND l.payload->'calendar'->>'scope' = 'user'
+     AND l.payload->'calendar'->>'connection_id' = p_connection_id::text
+     AND l.payload->'calendar'->>'task_id' = p_task_id::text
+     AND c.id = p_connection_id AND c.user_id = me;
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_connection_mark(p_id uuid, p_sync_token text, p_error text) RETURNS void
@@ -759,12 +793,12 @@ BEGIN
   END IF;
 END $$;
 
--- The reset owner reads the calendar tables on a database reset: the connections and states (SELECT, UPDATE; it re-points
--- sequences and updated_at), and the links SELECT-only (they go with their connection ON DELETE CASCADE).
+-- The reset owner reads the calendar tables on a database reset: the connections and states
+-- (SELECT, UPDATE; it re-points sequences and updated_at). The links are sync_links rows,
+-- already granted to the reset owner by migration 4296.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.calendar_connections, public.calendar_oauth_states TO pmis_reset_owner;
-    GRANT SELECT ON public.calendar_task_links TO pmis_reset_owner;
   END IF;
 END $$;
 
@@ -828,7 +862,7 @@ END $$;
 -- calendar AND the per-person Google/Outlook connections; no calendar.sync setting, no
 -- calendar_sync_apps secret store and no environment client is read any more), draft
 -- connection test, full delete, and the sole automation_event_outbox for outbound work.
--- calendar_events stays the audited sync log/dedupe record, never a second queue. =====
+-- sync_events (system 'calendar') is the audited sync log/dedupe record, never a second queue. =====
 
 CREATE OR REPLACE FUNCTION public.calendar_unified_public_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -957,9 +991,10 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   DELETE FROM public.automation_event_outbox WHERE source = 'calendar';
   GET DIAGNOSTICS n_outbox = ROW_COUNT;
-  DELETE FROM public.calendar_events; GET DIAGNOSTICS n_events = ROW_COUNT;
-  DELETE FROM public.calendar_links; GET DIAGNOSTICS n_links = ROW_COUNT;
-  DELETE FROM public.calendar_task_links;
+  DELETE FROM public.sync_events WHERE system = 'calendar';
+  GET DIAGNOSTICS n_events = ROW_COUNT;
+  DELETE FROM public.sync_links WHERE system = 'calendar';
+  GET DIAGNOSTICS n_links = ROW_COUNT;
   DELETE FROM public.calendar_connections; GET DIAGNOSTICS n_conns = ROW_COUNT;
   DELETE FROM public.calendar_oauth_states;
   DELETE FROM public.settings WHERE key = 'calendar.sync';
@@ -972,18 +1007,21 @@ BEGIN
     'connections', n_conns, 'outbox', n_outbox);
 END $$;
 
--- A link can never name a local row that does not exist, whichever door writes it.
+-- A shared calendar link can never name a local row that does not exist, whichever door
+-- writes it (per-person links name connection:task and are owner-checked by their doors).
 CREATE OR REPLACE FUNCTION public.calendar_link_local_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF NOT public.calendar_local_exists(NEW.entity_type, NEW.local_id) THEN
+  IF NEW.system = 'calendar' AND NEW.payload->'calendar'->>'scope' = 'shared'
+     AND NOT public.calendar_local_exists(NEW.entity_type, NEW.local_id) THEN
     RAISE EXCEPTION 'calendar link names a local record that does not exist' USING ERRCODE = 'foreign_key_violation';
   END IF;
   RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS b_calendar_links_local_guard ON public.calendar_links;
-CREATE TRIGGER b_calendar_links_local_guard BEFORE INSERT OR UPDATE OF entity_type, local_id
-  ON public.calendar_links FOR EACH ROW EXECUTE FUNCTION public.calendar_link_local_guard();
+DROP TRIGGER IF EXISTS b_sync_links_calendar_local_guard ON public.sync_links;
+CREATE TRIGGER b_sync_links_calendar_local_guard
+  BEFORE INSERT OR UPDATE OF system, entity_type, local_id
+  ON public.sync_links FOR EACH ROW EXECUTE FUNCTION public.calendar_link_local_guard();
 
 DO $$
 DECLARE f text;

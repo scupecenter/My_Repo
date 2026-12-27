@@ -207,7 +207,7 @@ describe('calendar sync integration (9993)', () => {
     expect(deleted.body.has_secret).toBe(false);
     expect(deleted.body.config).toEqual({});
     expect((await db.query(`SELECT count(*)::int AS n FROM automation_event_outbox WHERE source = 'calendar'`)).rows[0].n).toBe(0);
-    expect((await db.query(`SELECT count(*)::int AS n FROM calendar_events`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM sync_events WHERE system = 'calendar'`)).rows[0].n).toBe(0);
     expect((await db.query(`SELECT count(*)::int AS n FROM calendar_connections`)).rows[0].n).toBe(0);
     expect((await api.call('post', '/settings/integrations/external/calendar/test-connection', { reason })).status).toBe(422);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',

@@ -519,6 +519,5 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
-REVOKE ALL ON calendar_connections, calendar_task_links FROM sham_app, pmis_app;  -- 4252: calendar OAuth tokens/links only through calendar_* definer functions
-REVOKE ALL ON calendar_links, calendar_events FROM sham_app, pmis_app;  -- 9993: calendar links/log only through calendar_* definer functions
+REVOKE ALL ON calendar_connections FROM sham_app, pmis_app;  -- 4252: calendar OAuth tokens only through calendar_* definer functions; links/log are sync_links/sync_events (system 'calendar'), revoked above with the external integrations
 REVOKE ALL ON calendar_oauth_states FROM sham_app, pmis_app;  -- 9993: calendar OAuth states (hashes) only through calendar_oauth_state_start / calendar_oauth_state_take

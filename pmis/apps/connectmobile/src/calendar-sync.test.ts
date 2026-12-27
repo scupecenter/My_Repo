@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CALENDAR_SYNC_ENDPOINTS, CALENDAR_SYNC_LABELS, buildCalendarConnectRequest,
-  buildCalendarDeleteRequest, buildCalendarPullRequest, buildCalendarReportRequest,
+  CALENDAR_SYNC_ENDPOINTS, CALENDAR_SYNC_LABELS, CALENDAR_SYNC_SURFACE,
+  buildCalendarConnectRequest, buildCalendarDeleteRequest,
+  buildCalendarDisconnectRequest, buildCalendarEventsRequest,
+  buildCalendarPullRequest, buildCalendarReportRequest,
   buildCalendarSyncRequest, calendarSyncEnabled, evaluateCalendarConnect,
   type CalendarSyncState,
 } from './calendar-sync.js';
@@ -34,6 +36,12 @@ test('calendar mobile: request builders carry no secret', () => {
   for (const req of [connect, buildCalendarPullRequest('reason here')]) {
     assert.equal(JSON.stringify(req).includes('secret'), false);
   }
+  assert.equal(buildCalendarDisconnectRequest('c1').method, 'DELETE');
+  assert.equal(buildCalendarDisconnectRequest('c1').path, '/me/calendar-sync/connections/c1');
+  assert.equal(buildCalendarEventsRequest().path, '/me/calendar-sync/events');
+  assert.equal(CALENDAR_SYNC_SURFACE.route_id, 'calendar-sync');
+  assert.equal(CALENDAR_SYNC_SURFACE.permission_key, 'admin.settings');
+  assert.equal(CALENDAR_SYNC_SURFACE.labels.en.title, 'Calendar sync');
   assert.equal(CALENDAR_SYNC_ENDPOINTS.webhook, '/integrations/calendar/webhook');
   assert.ok(CALENDAR_SYNC_LABELS.ar.title.length > 0);
 });

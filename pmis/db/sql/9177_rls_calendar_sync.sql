@@ -18,7 +18,7 @@ BEGIN
   -- are named, so the migration also runs before the sham_app rename.
   SELECT string_agg(quote_ident(rolname), ', ' ORDER BY rolname) INTO app_roles
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
-  FOREACH t IN ARRAY ARRAY['calendar_connections', 'calendar_task_links', 'calendar_oauth_states'] LOOP
+  FOREACH t IN ARRAY ARRAY['calendar_connections', 'calendar_oauth_states'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
       IF app_roles IS NOT NULL THEN

@@ -3,7 +3,7 @@
 -- watch channels and Microsoft Graph subscriptions, for the shared admin
 -- calendar and for per-person connections. A verified notification only
 -- triggers the existing pull (field mapping + conflict policy unchanged);
--- delivery dedupe is the calendar_events log, outbound retry/dead-letter
+-- delivery dedupe is the sync_events log (system 'calendar'), outbound retry/dead-letter
 -- stays in the one automation_event_outbox. The channel token is stored as
 -- a SHA-256 hash only, never returned; the kind stays OFF by default and
 -- no channel is registered while it is off or direction is outbound.
@@ -122,7 +122,7 @@ BEGIN
 END $$;
 
 -- One verified notification: the token hash is the proof (constant-shape
--- refusal otherwise), dedupe is the calendar_events unique key, and the
+-- refusal otherwise), dedupe is the sync_events unique key, and the
 -- answer names the scope the existing pull must run for. No secret, no
 -- event payload is stored from the notification itself.
 CREATE OR REPLACE FUNCTION public.calendar_webhook_notification_record(
@@ -138,11 +138,12 @@ BEGIN
   IF (public.calendar_unified_public_state()->>'enabled') <> 'true' THEN
     RAISE EXCEPTION 'unauthorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  INSERT INTO public.calendar_events
-    (provider, calendar_id, direction, event_type, dedup_key, status, payload, note, processed_at)
-  VALUES (c.provider, c.calendar_id, 'inbound', 'webhook_notification',
+  INSERT INTO public.sync_events
+    (system, direction, event_type, dedup_key, status, payload, note, processed_at)
+  VALUES ('calendar', 'inbound', 'webhook_notification',
     'webhook:' || left(p_dedup_key, 480), 'processed',
-    jsonb_build_object('scope', c.scope, 'connection_id', c.connection_id,
+    jsonb_build_object('provider', c.provider, 'calendar_id', c.calendar_id,
+                       'scope', c.scope, 'connection_id', c.connection_id,
                        'resource_state', left(COALESCE(p_resource_state,''), 60)),
     'provider push notification; pull triggered', now())
   ON CONFLICT (dedup_key) DO NOTHING;
@@ -152,6 +153,45 @@ BEGIN
   RETURN jsonb_build_object('duplicate', v_dup, 'provider', c.provider, 'scope', c.scope,
     'connection_id', c.connection_id, 'owner_user_id', c.owner_user_id,
     'calendar_id', c.calendar_id, 'channel_id', c.channel_id);
+END $$;
+
+-- The stored token hash of one active channel, for the API's constant-time
+-- channelTokenMatches check before it records a notification (the record door
+-- re-verifies the hash in the database). Signed calendar_sync job only; the
+-- hash of a 32-byte random token is the only thing that ever leaves.
+CREATE OR REPLACE FUNCTION public.calendar_webhook_channel_hash(p_channel_id text)
+RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_hash text;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' THEN
+    RAISE EXCEPTION 'calendar sync job context required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT client_state_hash INTO v_hash FROM public.calendar_webhook_channels
+   WHERE channel_id = p_channel_id AND status = 'active';
+  RETURN v_hash;
+END $$;
+
+-- Renew one channel in place (Graph subscription PATCH): only the expiration
+-- moves; channel id and token hash stay, so no re-registration is needed.
+-- Signed calendar_sync job, an admin, or the owning person only.
+CREATE OR REPLACE FUNCTION public.calendar_webhook_channel_renew(
+  p_channel_id text, p_expiration timestamptz)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE c public.calendar_webhook_channels%ROWTYPE;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'calendar_sync' AND public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'sign in or run as the calendar sync job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE public.calendar_webhook_channels
+     SET expiration = p_expiration, status = 'active', last_error = NULL, updated_at = now()
+   WHERE channel_id = p_channel_id
+     AND (scope = 'shared' OR public.app_ctx_get('job_name') = 'calendar_sync'
+          OR owner_user_id = public.app_actor())
+   RETURNING * INTO c;
+  IF c.id IS NULL THEN
+    RAISE EXCEPTION 'no such calendar webhook channel' USING ERRCODE = 'no_data_found';
+  END IF;
+  RETURN public.calendar_webhook_channel_json(c);
 END $$;
 
 -- Delete channels of one scope/connection after the provider stop call;
@@ -195,17 +235,26 @@ BEGIN
     PERFORM public.wf_err('action_forbidden');
   END IF;
   RETURN jsonb_build_object(
-    'links_total', (SELECT count(*)::int FROM public.calendar_links),
+    'links_total', (SELECT count(*)::int FROM public.sync_links
+                     WHERE system = 'calendar' AND payload->'calendar'->>'scope' = 'shared'),
     'connections_total', (SELECT count(*)::int FROM public.calendar_connections),
-    'events_total', (SELECT count(*)::int FROM public.calendar_events),
+    'events_total', (SELECT count(*)::int FROM public.sync_events WHERE system = 'calendar'),
     'webhook_channels_active', (SELECT count(*)::int FROM public.calendar_webhook_channels WHERE status = 'active'),
-    'conflicts', (SELECT count(*)::int FROM public.calendar_links WHERE status = 'conflict'),
+    'conflicts', (SELECT count(*)::int FROM public.sync_links
+                   WHERE system = 'calendar' AND payload->'calendar'->>'scope' = 'shared'
+                     AND status = 'conflict'),
     'by_link_status', COALESCE((SELECT jsonb_object_agg(status, n) FROM
-      (SELECT status, count(*)::int AS n FROM public.calendar_links GROUP BY status) s), '{}'::jsonb),
+      (SELECT status, count(*)::int AS n FROM public.sync_links
+        WHERE system = 'calendar' AND payload->'calendar'->>'scope' = 'shared'
+        GROUP BY status) s), '{}'::jsonb),
     'by_provider', COALESCE((SELECT jsonb_object_agg(provider, n) FROM
-      (SELECT provider, count(*)::int AS n FROM public.calendar_links GROUP BY provider) s), '{}'::jsonb),
+      (SELECT payload->'calendar'->>'provider' AS provider, count(*)::int AS n
+         FROM public.sync_links
+        WHERE system = 'calendar' AND payload->'calendar'->>'scope' = 'shared'
+        GROUP BY payload->'calendar'->>'provider') s), '{}'::jsonb),
     'by_event_status', COALESCE((SELECT jsonb_object_agg(status, n) FROM
-      (SELECT status, count(*)::int AS n FROM public.calendar_events GROUP BY status) s), '{}'::jsonb));
+      (SELECT status, count(*)::int AS n FROM public.sync_events
+        WHERE system = 'calendar' GROUP BY status) s), '{}'::jsonb));
 END $$;
 
 -- Full delete also removes every webhook channel (9993 body + channels).
@@ -218,9 +267,10 @@ BEGIN
   DELETE FROM public.calendar_webhook_channels; GET DIAGNOSTICS n_channels = ROW_COUNT;
   DELETE FROM public.automation_event_outbox WHERE source = 'calendar';
   GET DIAGNOSTICS n_outbox = ROW_COUNT;
-  DELETE FROM public.calendar_events; GET DIAGNOSTICS n_events = ROW_COUNT;
-  DELETE FROM public.calendar_links; GET DIAGNOSTICS n_links = ROW_COUNT;
-  DELETE FROM public.calendar_task_links;
+  DELETE FROM public.sync_events WHERE system = 'calendar';
+  GET DIAGNOSTICS n_events = ROW_COUNT;
+  DELETE FROM public.sync_links WHERE system = 'calendar';
+  GET DIAGNOSTICS n_links = ROW_COUNT;
   DELETE FROM public.calendar_connections; GET DIAGNOSTICS n_conns = ROW_COUNT;
   DELETE FROM public.calendar_oauth_states;
   DELETE FROM public.settings WHERE key = 'calendar.sync';
@@ -264,6 +314,8 @@ BEGIN
       'calendar_webhook_channel_save(jsonb)', 'calendar_webhook_channels_list(text,uuid)',
       'calendar_webhook_channels_due(integer)',
       'calendar_webhook_notification_record(text,text,text,text)',
+      'calendar_webhook_channel_hash(text)',
+      'calendar_webhook_channel_renew(text,timestamptz)',
       'calendar_webhook_channels_delete(text,uuid)', 'calendar_webhook_channel_delete(text)', 'calendar_report()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -273,6 +325,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION calendar_webhook_channel_save(jsonb),
       calendar_webhook_channels_list(text, uuid), calendar_webhook_channels_due(integer),
       calendar_webhook_notification_record(text, text, text, text),
+      calendar_webhook_channel_hash(text),
+      calendar_webhook_channel_renew(text, timestamptz),
       calendar_webhook_channels_delete(text, uuid), calendar_webhook_channel_delete(text), calendar_report() TO pmis_app;
   END IF;
 END $$;

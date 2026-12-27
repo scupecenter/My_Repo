@@ -53,6 +53,15 @@ export const CALENDAR_SYNC_LABELS = {
 
 export type CalendarSyncLanguage = keyof typeof CALENDAR_SYNC_LABELS;
 
+/** The one mobile surface descriptor the shell registers: route, permission
+ *  and labels in both languages; the builders below are its only requests. */
+export const CALENDAR_SYNC_SURFACE = {
+  route_id: CALENDAR_SYNC_ROUTE_ID,
+  permission_key: CALENDAR_SYNC_PERMISSION_KEY,
+  labels: CALENDAR_SYNC_LABELS as Record<CalendarSyncLanguage, Record<string, string>>,
+  endpoints: CALENDAR_SYNC_ENDPOINTS,
+} as const;
+
 export interface CalendarSyncState {
   enabled: boolean;
   providers: { provider: 'google' | 'outlook'; configured: boolean }[];

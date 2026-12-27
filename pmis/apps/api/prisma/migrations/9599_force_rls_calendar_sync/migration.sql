@@ -11,7 +11,7 @@
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['calendar_connections', 'calendar_task_links', 'calendar_oauth_states'] LOOP
+  FOREACH t IN ARRAY ARRAY['calendar_connections', 'calendar_oauth_states'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     END IF;

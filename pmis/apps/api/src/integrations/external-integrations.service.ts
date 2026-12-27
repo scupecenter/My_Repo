@@ -28,7 +28,8 @@ import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 import {
   GOOGLE_STOP_URL, GOOGLE_WATCH_TTL_MS, OUTLOOK_SUBSCRIPTIONS_URL, OUTLOOK_SUBSCRIPTION_TTL_MS,
   calendarWebhookAddress, channelDueForRenewal, channelTokenHash, googleStopBody, googleWatchBody,
-  googleWatchUrl, newChannelToken, outlookSubscriptionBody, outlookSubscriptionUrl,
+  googleWatchUrl, newChannelToken, outlookSubscriptionBody, outlookSubscriptionRenewBody,
+  outlookSubscriptionUrl, type CalendarWebhookScope,
 } from '../calendar/calendar-webhooks'; // 999810
 
 type Json = Record<string, unknown>;
@@ -5048,7 +5049,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * provider itself - a fresh access token (no cache) is acquired from the sealed part and
    * the configured calendar is read back through pinnedFetch. It runs before activation
    * (configured but still off: no 403) and after it; push/pull/links/freebusy keep refusing
-   * while off. Every attempt is recorded as a calendar_events connection_test row (audited,
+   * while off. Every attempt is recorded as a sync_events (system 'calendar') connection_test row (audited,
    * visible in the sync log); the secret and token are never returned.
    */
   async calendarTestConnection(raw: unknown): Promise<Json> {
@@ -5152,7 +5153,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Stop every shared channel at the provider, then delete the rows. */
   async calendarWebhookStopAll(reason: string): Promise<Json> {
-    const listed = await this.door(Prisma.sql`SELECT calendar_webhook_channels_list('shared'::text, NULL::uuid) AS r`)
+    const scope: CalendarWebhookScope = 'shared';
+    const listed = await this.door(Prisma.sql`SELECT calendar_webhook_channels_list(${scope}::text, NULL::uuid) AS r`)
       .catch(() => ({ items: [] }) as Json);
     const items = (Array.isArray(listed.items) ? listed.items : []) as Json[];
     if (items.length) {
@@ -5206,8 +5208,28 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { ok: true, channel_id: current.channel_id, expiration: current.expiration, renewed: false };
     }
     const token = await this.calendarAccessToken(provider, config, parts);
-    // Renewal registers a fresh channel/subscription and stops the old
-    // one (uniform for Google and Graph; the token rotates every renewal).
+    // Graph subscriptions renew in place (PATCH expirationDateTime): the
+    // subscription id and clientState stay, only the stored expiration
+    // moves. A refused renewal falls through to a fresh registration.
+    if (provider === 'outlook' && current) {
+      const renewBody = outlookSubscriptionRenewBody();
+      const res = await this.pinnedFetch(outlookSubscriptionUrl(String(current.channel_id)), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(renewBody),
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+      }).catch(() => null);
+      if (res?.ok) {
+        const data = (await res.json().catch(() => ({}))) as Json;
+        const expiration = typeof data.expirationDateTime === 'string'
+          ? data.expirationDateTime : String(renewBody.expirationDateTime);
+        await this.doorJob(Prisma.sql`SELECT calendar_webhook_channel_renew(
+          ${String(current.channel_id)}::text, ${expiration}::timestamptz) AS r`, 'calendar_sync');
+        return { ok: true, channel_id: current.channel_id, expiration, renewed: true };
+      }
+    }
+    // Google watch channels have no renew call: renewal registers a fresh
+    // channel and stops the old one (the token rotates every renewal).
     const channelToken = newChannelToken();
     const channelId = provider === 'google' ? randomUUID() : '';
     let registeredId = channelId;

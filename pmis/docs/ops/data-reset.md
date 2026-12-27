@@ -318,11 +318,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | teams_meeting_links | KEEP | Teams Graph link per Connect meeting (migration 99986): status, Graph event/meeting ids, join link, recording/transcript/attendance, error. Organisation record, never deleted by a reset. |
 | teams_connection_tests | KEEP | Recorded Teams connection tests (migration 99986): ok flag and per-check detail. Evidence, never deleted by a reset. |
 | slack_messages | KEEP | Channel chat messages (migrations 9986 + 99959): inbound and outbound channel messages, connection tests, OAuth state rows, delivery state and dedup keys. Integration history. |
-| calendar_events | KEEP | Calendar sync events (migration 9993): the deduplicated inbound/outbound event log. Integration audit history. |
-| calendar_links | KEEP | Calendar links (migration 9993): local rows linked to provider events, dates and sync state. Integration history. |
 | calendar_connections | KEEP | A person's own Google or Outlook calendar connection (migration 4252); tokens encrypted, never returned. |
 | calendar_oauth_states | KEEP | Open calendar connect flows (migration 9993): hashes only, single use. |
-| calendar_task_links | KEEP | Calendar sync links of a task (migration 4252); they go with their task (migration 9347). |
 | calendar_webhook_channels | KEEP | Calendar provider push channels/subscriptions (migration 999810): token hashes only, no secret; full calendar delete removes them. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |

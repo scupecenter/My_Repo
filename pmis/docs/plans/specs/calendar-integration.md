@@ -37,15 +37,18 @@ scoped to the mailbox by an Application Access Policy.
 
 ## Links and relations
 
-- `calendar_links` (new table): `provider`, `calendar_id`, `entity_type` (`task` /
-  `record` / `site`), `local_id` (the system row id, UUID), `external_event_id`,
-  `title`, `start_date`, `end_date`, `direction`, `status`, `local_version`,
-  `external_version`, `payload`. UNIQUE `(provider, calendar_id, external_event_id)`
-  and `(provider, entity_type, local_id)`. Guarded by the `ext_guarded()` trigger, RLS
-  definer-only (9178 pattern), data-reset KEEP.
-- `calendar_events` (new table): `link_id` FK to `calendar_links`, `provider`,
-  `direction`, `event_type`, `external_event_id`, `status`, `note`, `dedup_key` UNIQUE.
-  The deduplicated inbound/outbound sync log. Same guard/RLS/KEEP.
+- No parallel calendar link/event tables: shared and per-person links are rows of the
+  one `sync_links` table (migration 4296, system `calendar`,
+  `payload.calendar.scope` shared/user) carrying `provider`, `calendar_id`,
+  `entity_type` (`task` / `record` / `site`), `local_id` (the system row id, UUID),
+  `external_event_id`, `title`, `start_date`, `end_date`, `direction`, `status`,
+  `local_version`, `external_version`, `payload`. UNIQUE `(system, entity_type,
+  local_id)` and `(system, external_id)` (scoped hash of provider/calendar/event).
+  Guarded by the `ext_guarded()` trigger, definer-only, data-reset KEEP.
+- The audited log/dedupe record is `sync_events` (system `calendar`): `link_id` FK to
+  `sync_links`, `direction`, `event_type`, `external_id`, `status`, `note`,
+  `dedup_key` UNIQUE. Same guard/KEEP; outbound retry only in
+  `automation_event_outbox`.
 - Every link verifies the local row exists before it is saved (door
   `calendar_local_exists`): task → `task_instances`, record → `register_records`,
   site → `sites`. A missing row is 404 `not_found`; no orphan link can be created.
@@ -149,7 +152,7 @@ or environment client (zero env secrets), and no second admin screen.
 - Sole Outbox: every outbound delivery (shared link push, per-person task
   create/update/delete) is enqueued once in `automation_event_outbox` under a canonical
   dedupe key; retry backoff and dead-letter (5 attempts) live only there and the
-  scheduled job drains due rows. `calendar_events` is the audited log/dedupe record.
+  scheduled job drains due rows. `sync_events` (system `calendar`) is the audited log/dedupe record.
 - Inbound is applied locally: a linked task takes the provider start as `planned_date`
   (never the SLA `due_date`); `conflict_policy` is `manual` (flag), `external_wins`
   (apply) or `local_wins` (keep). Pagination follows Google `nextPageToken` and the

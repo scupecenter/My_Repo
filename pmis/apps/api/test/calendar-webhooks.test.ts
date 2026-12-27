@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calendarWebhookAddress, channelDueForRenewal, channelTokenHash, channelTokenMatches,
   googleStopBody, googleWatchBody, newChannelToken, outlookSubscriptionBody,
+  outlookSubscriptionRenewBody,
   parseGoogleNotification, parseOutlookNotifications,
 } from '../src/calendar/calendar-webhooks';
 
@@ -37,6 +38,12 @@ describe('calendar webhooks (999810)', () => {
       resource: '/me/events', clientState: 'state-1',
     });
     expect(String(body.expirationDateTime)).toContain('T');
+  });
+
+  it('outlook renewal body is the PATCH expiration only', () => {
+    const body = outlookSubscriptionRenewBody(0);
+    expect(Object.keys(body)).toEqual(['expirationDateTime']);
+    expect(Date.parse(String(body.expirationDateTime))).toBeGreaterThan(0);
   });
 
   it('parses google headers and refuses missing channel/token', () => {

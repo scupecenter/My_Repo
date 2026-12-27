@@ -1,8 +1,9 @@
 -- 4252: Two-way Google/Outlook calendar sync (FT-17, contract 0.15.4252): task dates change in either place.
 --
 -- WHAT. The calendar today is one-way out only (the personal ICS feed). This migration adds the sync state: one connection per person per
--- provider (Google Calendar, Outlook Calendar) holding the OAuth tokens, and one link per (connection, task) holding the external event id
--- and the last-seen stamps on both sides.
+-- provider (Google Calendar, Outlook Calendar) holding the OAuth tokens. The link per (connection, task)
+-- holding the external event id and the last-seen stamps lives in the one shared sync_links table
+-- (system 'calendar', payload.calendar.scope 'user'; migration 4296/9993) - no parallel link table.
 -- WHICH DATE. The synced field is the task's `planned_date` — the user-editable date (wf_save_entry). The SLA `due_date` is derived by the
 -- SLA engine and is never written by the sync. A task with no planned date has no event; clearing the planned date deletes the event.
 -- CONFLICT RULE. Last-writer-wins per side, guarded by the stamps: an external change applies only when the task is untouched since the last
@@ -12,7 +13,7 @@
 -- TOKENS. Access and refresh tokens are stored encrypted with the existing key (AES-256-GCM, the connection id is the authenticated data,
 -- the outbound-destination pattern) and are never returned by the list. The OAuth client id/secret come from the environment only
 -- (config.ts: GOOGLE_CALENDAR_* / OUTLOOK_CALENDAR_* / CALENDAR_REDIRECT_URI); without them no connection can be created.
--- Additive: two tables, seven functions, no change to any existing table or function, no permission key, no role. (The SMS/calendar
+-- Additive: one table, seven functions, no change to any existing table or function, no permission key, no role. (The SMS/calendar
 -- connectors gap, families §2 CON-2 / carrier PR #2817, is referenced, not duplicated: this is the task-date sync, not the SMS connector.)
 
 CREATE TABLE IF NOT EXISTS public.calendar_connections (
@@ -33,31 +34,13 @@ CREATE TABLE IF NOT EXISTS public.calendar_connections (
   UNIQUE (user_id, provider, calendar_id)
 );
 
-CREATE TABLE IF NOT EXISTS public.calendar_task_links (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  connection_id uuid NOT NULL REFERENCES public.calendar_connections (id) ON DELETE CASCADE,
-  task_id uuid NOT NULL REFERENCES public.task_instances (id) ON DELETE CASCADE,
-  external_event_id text NOT NULL,
-  external_updated_at timestamptz,
-  local_updated_at timestamptz,
-  etag text,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  UNIQUE (connection_id, task_id),
-  UNIQUE (connection_id, external_event_id)
-);
-
-CREATE INDEX IF NOT EXISTS calendar_task_links_task_idx ON public.calendar_task_links (task_id);
-
-REVOKE ALL ON public.calendar_connections, public.calendar_task_links FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_connections, public.calendar_task_links TO pmis_definer;
+REVOKE ALL ON public.calendar_connections FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.calendar_connections TO pmis_definer;
 
 -- Row-level security from the start (deny by default): enabled and forced, no policy for the application role. The tables are read and
 -- written only by the SECURITY DEFINER doors below (owner pmis_definer, BYPASSRLS), so nothing a person can do changes.
 ALTER TABLE public.calendar_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.calendar_connections FORCE ROW LEVEL SECURITY;
-ALTER TABLE public.calendar_task_links ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.calendar_task_links FORCE ROW LEVEL SECURITY;
 
 -- The connections of the caller (tokens never returned).
 CREATE OR REPLACE FUNCTION calendar_connections_json() RETURNS jsonb
@@ -125,6 +108,9 @@ BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO old FROM public.calendar_connections WHERE id = p_id AND user_id = me FOR UPDATE;
   IF old.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  DELETE FROM public.sync_links WHERE system = 'calendar'
+    AND payload->'calendar'->>'scope' = 'user'
+    AND payload->'calendar'->>'connection_id' = p_id::text;
   DELETE FROM public.calendar_connections WHERE id = p_id;
   RETURN public.calendar_connections_json();
 END $$;
@@ -168,26 +154,39 @@ BEGIN
     RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
-      'id', l.id, 'task_id', l.task_id, 'external_event_id', l.external_event_id,
-      'external_updated_at', l.external_updated_at, 'local_updated_at', l.local_updated_at, 'etag', l.etag)
+      'id', l.id, 'task_id', (l.payload->'calendar'->>'task_id')::uuid,
+      'external_event_id', l.payload->'calendar'->>'external_event_id',
+      'external_updated_at', NULLIF(l.payload->'calendar'->>'external_updated_at', '')::timestamptz,
+      'local_updated_at', NULLIF(l.payload->'calendar'->>'local_updated_at', '')::timestamptz,
+      'etag', l.payload->'calendar'->>'etag')
       ORDER BY l.updated_at)
-    FROM public.calendar_task_links l WHERE l.connection_id = p_connection_id), '[]'::jsonb);
+    FROM public.sync_links l
+    WHERE l.system = 'calendar' AND l.payload->'calendar'->>'scope' = 'user'
+      AND l.payload->'calendar'->>'connection_id' = p_connection_id::text), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_link_upsert(p_connection_id uuid, p_task_id uuid, p_external_event_id text, p_external_updated_at timestamptz, p_local_updated_at timestamptz, p_etag text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE id uuid;
+DECLARE v_link uuid;
 BEGIN
   -- guard: the sync worker (no actor) or the connection's own owner only (the worker and sync-now both open the owner's context)
   IF public.app_actor() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calendar_connections k WHERE k.id = p_connection_id AND k.user_id = public.app_actor()) THEN
     RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  INSERT INTO public.calendar_task_links (connection_id, task_id, external_event_id, external_updated_at, local_updated_at, etag)
-  VALUES (p_connection_id, p_task_id, p_external_event_id, p_external_updated_at, p_local_updated_at, p_etag)
-  ON CONFLICT (connection_id, task_id) DO UPDATE SET external_event_id = EXCLUDED.external_event_id,
-    external_updated_at = EXCLUDED.external_updated_at, local_updated_at = EXCLUDED.local_updated_at, etag = EXCLUDED.etag, updated_at = clock_timestamp()
-  RETURNING calendar_task_links.id INTO id;
-  RETURN id;
+  INSERT INTO public.sync_links (system, entity_type, local_id, external_id, direction, status, payload)
+  VALUES ('calendar', 'task', p_connection_id::text || ':' || p_task_id::text,
+    'calendar:user:' || md5(p_connection_id::text || ':' || p_external_event_id), 'two_way', 'synced',
+    jsonb_build_object('calendar', jsonb_build_object('scope', 'user',
+      'connection_id', p_connection_id, 'task_id', p_task_id,
+      'external_event_id', p_external_event_id,
+      'external_updated_at', p_external_updated_at, 'local_updated_at', p_local_updated_at,
+      'etag', p_etag), 'user', '{}'::jsonb))
+  ON CONFLICT (system, entity_type, local_id) DO UPDATE SET
+    external_id = EXCLUDED.external_id, payload = EXCLUDED.payload,
+    status = 'synced', last_error = NULL, last_synced_at = clock_timestamp(),
+    updated_at = clock_timestamp()
+  RETURNING sync_links.id INTO v_link;
+  RETURN v_link;
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_link_delete(p_connection_id uuid, p_task_id uuid) RETURNS void
@@ -197,7 +196,10 @@ BEGIN
   IF public.app_actor() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.calendar_connections k WHERE k.id = p_connection_id AND k.user_id = public.app_actor()) THEN
     RAISE EXCEPTION 'job only' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  DELETE FROM public.calendar_task_links WHERE connection_id = p_connection_id AND task_id = p_task_id;
+  DELETE FROM public.sync_links WHERE system = 'calendar'
+    AND payload->'calendar'->>'scope' = 'user'
+    AND payload->'calendar'->>'connection_id' = p_connection_id::text
+    AND payload->'calendar'->>'task_id' = p_task_id::text;
 END $$;
 
 CREATE OR REPLACE FUNCTION calendar_connection_mark(p_id uuid, p_sync_token text, p_error text) RETURNS void
@@ -241,5 +243,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('calendar_sync_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 4252, 'tables', jsonb_build_array('calendar_connections', 'calendar_task_links')),
+        jsonb_build_object('migration', 4252, 'tables', jsonb_build_array('calendar_connections', 'sync_links')),
         'Two-way Google/Outlook calendar sync for task planned dates (migration 4252, contract 0.15.4252).');
