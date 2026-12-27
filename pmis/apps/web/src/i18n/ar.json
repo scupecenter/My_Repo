@@ -19195,7 +19195,20 @@
     "smtpTls": "تشفير SMTP",
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
-    "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
+    "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)",
+    "provider_gmail": "جيميل (Gmail API)",
+    "clientSecret": "سر عميل OAuth (مختوم، لا يُعرض أبدًا)",
+    "gmailLabel": "تصنيف جيميل (اختياري، الافتراضي INBOX)",
+    "testConnection": "اختبار الاتصال",
+    "testOk": "نجح اختبار الاتصال للإعدادات الحالية.",
+    "testNote": "الاتصال يُجري اختبار الاتصال أولًا؛ لا يُحفظ شيء إن فشل. أي تعديل لاحق يُبطل الاختبار، وتبقى المزامنة والإرسال محظورين حتى ينجح اختبار جديد. قطع الاتصال يحذف الحساب وسره المختوم ورسائله وسجلاته كاملة.",
+    "conflictPolicy": "سياسة التعارض",
+    "conflict_manual": "مراجعة يدوية",
+    "conflict_provider": "المزود يفوز",
+    "conflict_local": "المحلي يفوز",
+    "conflict_newest": "الأحدث يفوز",
+    "fieldMapping": "ربط الحقول Field Mapping (JSON، الحقول المخصصة custom: مسموحة)",
+    "deliveryLog": "سجل التسليم (إعادة محاولة / رسائل ميتة)"
   },
   "externalServicesSet": {
     "title": "الخدمات الخارجية",
@@ -22595,6 +22608,11 @@
   "emailchan.client_id": "معرّف التطبيق (Client ID)",
   "emailchan.cloud": "سحابة Microsoft",
   "emailchan.outlook_note": "حقل كلمة المرور أدناه هو سر التطبيق (client secret)، مختوم ولا يُعرض. امنح التطبيق صلاحية Mail.Send (تطبيق) في Microsoft 365، ثم احفظ هنا وفعّل القناة وأرسل رسالة الاختبار.",
+  "emailchan.provider_gmail": "جيميل (Gmail API)",
+  "emailchan.gmail_note": "حقل كلمة المرور أدناه هو مظروف جيميل المختوم: الصق {\"refresh_token\":\"...\",\"client_secret\":\"...\"} مرة واحدة؛ لا يُعرض أبدًا. احفظ مسودة، ثم اختبر الاتصال، ثم فعّل.",
+  "emailchan.test_connection": "اختبار الاتصال",
+  "emailchan.test_connection_ok": "نجح اختبار الاتصال للإعدادات الحالية؛ يمكن تفعيل القناة الآن.",
+  "emailchan.test_connection_note": "احفظ مسودة (القناة مطفأة)، ثم اختبر الاتصال، ثم فعّل. أي تعديل لاحق يُبطل الاختبار ويحظر التفعيل حتى ينجح اختبار جديد.",
   "settingsSystem": {
     "mine_title": "سلوك الإعدادات الخاص بك",
     "mine_note": "كيف تُفتح الإعدادات لك. تُحفظ على ملفك الشخصي دفعة واحدة.",

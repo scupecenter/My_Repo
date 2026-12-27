@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mailApiHostProblem, mailApiProbeCall, mailApiSendCall, outlookSendCall, outlookTokenCall, type MailApiConfig } from '../src/mail/mail-api';
+import { gmailSendCall, gmailTokenCall, mailApiHostProblem, mailApiProbeCall, mailApiSendCall, outlookSendCall, outlookTokenCall, type MailApiConfig } from '../src/mail/mail-api';
 
 const cfg = (provider: MailApiConfig['provider']): MailApiConfig => ({
   provider, apiKey: 'key-1', fromAddress: 'no-reply@example.com', fromName: 'Sham',
@@ -73,5 +73,31 @@ describe('mail API providers (item 24)', () => {
     expect(mailApiHostProblem({ ...outlook, tenantId: '' })).toMatch(/tenant/);
     expect(mailApiHostProblem({ ...outlook, clientId: '' })).toMatch(/client/);
     expect(mailApiHostProblem({ ...outlook, apiBase: 'https://evil.example.com' })).toMatch(/only sent to/);
+  });
+  it('builds the Gmail token and send calls at the official Google hosts only (package 49)', () => {
+    const gmail: MailApiConfig = {
+      ...cfg('gmail'), clientId: 'client-1.apps.googleusercontent.com',
+      gmailRefreshToken: 'refresh-1', gmailClientSecret: 'secret-1',
+    };
+    const token = gmailTokenCall(gmail);
+    expect(token.base).toBe('https://oauth2.googleapis.com');
+    expect(token.path).toBe('/token');
+    const form = new URLSearchParams(String(token.body));
+    expect(form.get('grant_type')).toBe('refresh_token');
+    expect(form.get('client_id')).toBe(gmail.clientId);
+    const send = gmailSendCall(gmail, 'access-token-1', {
+      ...msg, attachments: [{ name: 'shot.txt', contentType: 'text/plain', contentBase64: 'ZmlsZQ==' }],
+    });
+    expect(send.base).toBe('https://gmail.googleapis.com');
+    expect(send.path).toBe('/gmail/v1/users/me/messages/send');
+    const raw = Buffer.from(JSON.parse(String(send.body)).raw, 'base64url').toString('utf8');
+    expect(raw).toContain('To: user@example.com');
+    expect(raw).toContain('filename="shot.txt"');
+    expect(raw).not.toContain('refresh-1');
+    expect(mailApiHostProblem(gmail)).toBeNull();
+    expect(mailApiHostProblem({ ...gmail, clientId: '' })).toMatch(/client id/);
+    expect(mailApiHostProblem({ ...gmail, gmailRefreshToken: '' })).toMatch(/sealed/);
+    expect(mailApiHostProblem({ ...gmail, apiBase: 'https://evil.example.com' })).toMatch(/only sent to/);
+    expect(() => gmailSendCall(gmail, 't', { ...msg, to: 'a@example.com\r\nBcc: x@example.com' })).toThrow(/line break/);
   });
 });

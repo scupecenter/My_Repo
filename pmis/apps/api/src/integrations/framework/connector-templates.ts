@@ -224,6 +224,30 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    key: 'mail_graph_ews_imap', provider: 'mail_graph', display_name: 'Microsoft Graph / EWS / IMAP mail', auth_type: 'oauth2',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { cloud: 'global', direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15 },
+    required_config: ['tenant_id', 'client_id'], secret_fields: ['refresh_token'],
+    scopes: [
+      { name: 'Mail.Read', purpose: 'Read and sync the connected mailbox (Graph); EWS/IMAP use the mailbox password instead.' },
+      { name: 'Mail.Send', purpose: 'Send mail as the connected mailbox.' },
+    ],
+    webhook_events: ['created', 'updated', 'deleted'],
+    expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'gmail', provider: 'gmail', display_name: 'Gmail API', auth_type: 'oauth2',
+    deployment_modes: ['cloud'],
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, label_id: 'INBOX' },
+    required_config: ['client_id'], secret_fields: ['client_secret', 'refresh_token'],
+    scopes: [
+      { name: 'https://www.googleapis.com/auth/gmail.readonly', purpose: 'Read and sync the connected Gmail mailbox with full pagination.' },
+      { name: 'https://www.googleapis.com/auth/gmail.send', purpose: 'Send mail as the connected Gmail account.' },
+    ],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
     key: 'calendar_sync', provider: 'calendar-sync', display_name: 'Calendar sync (Google / Outlook)', auth_type: 'oauth2',
     deployment_modes: ['cloud'],
     config_defaults: { calendar_id: 'primary', direction: 'two_way' },

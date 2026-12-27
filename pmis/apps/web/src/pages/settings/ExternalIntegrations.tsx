@@ -8,6 +8,8 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
+import { EmailChannelSettings } from './EmailChannelSettings';
+import { MailAccountSettings } from './MailSettings';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -1415,6 +1417,10 @@ export function ExternalIntegrations() {
       {list.data.items.map((item) => <IntegrationCard key={item.kind} item={item} />)}
       {list.data.items.map((item) => <KindActivity key={`act-${item.kind}`} kind={item.kind} ar={ar} item={item} />)}
       <IntegrationFramework />
+      {/* Packages 17/49: SMTP/Graph/EWS/IMAP and Gmail live here, in
+          Settings -> Integrations & Connectors, OFF by default. */}
+      <EmailChannelSettings />
+      <MailAccountSettings />
     </section>
   );
 }

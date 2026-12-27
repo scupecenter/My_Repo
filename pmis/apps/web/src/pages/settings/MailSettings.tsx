@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import {
-  useConnectMail, useDisconnectMail, useMailAccount, useMailModule, useMailShared, useMailSharedSave, useMailSyncLog, useSetMailModule,
+  useConnectMail, useDisconnectMail, useMailAccount, useMailDeliveryLog, useMailModule, useMailShared, useMailSharedSave, useMailSyncLog, useMailTestConnection, useSetMailModule,
 } from '@/api/mailbox';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -41,11 +41,16 @@ export function MailAccountSettings() {
   const q = useMailAccount();
   const connect = useConnectMail();
   const disconnect = useDisconnectMail();
+  const testConnection = useMailTestConnection();
+  const delivery = useMailDeliveryLog();
   const log = useMailSyncLog();
   const [provider, setProvider] = useState('graph');
   const [address, setAddress] = useState('');
   const [secret, setSecret] = useState('');
   const [smtpSecret, setSmtpSecret] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+  const [fieldMapping, setFieldMapping] = useState('');
+  const [conflictPolicy, setConflictPolicy] = useState('manual');
   const [window, setWindowDays] = useState('30');
   const [cfg, setCfg] = useState<Record<string, string>>({});
   if (q.isError && q.error instanceof ApiError && (q.error.status === 403 || q.error.problem.code === 'mail_off')) {
@@ -56,7 +61,8 @@ export function MailAccountSettings() {
   const setC = (k: string, v: string) => setCfg({ ...cfg, [k]: v });
   const configFor = (): Record<string, unknown> => {
     const c: Record<string, unknown> = {};
-    if (provider === 'graph') { c.tenant_id = cfg.tenant_id ?? ''; c.client_id = cfg.client_id ?? ''; }
+    if (provider === 'graph') { c.tenant_id = cfg.tenant_id ?? ''; c.client_id = cfg.client_id ?? ''; c.cloud = cfg.cloud ?? 'global'; }
+    if (provider === 'gmail') { c.client_id = cfg.client_id ?? ''; if ((cfg.label_id ?? '') !== '') c.label_id = cfg.label_id; }
     if (provider === 'ews') { c.ews_url = cfg.ews_url ?? ''; c.username = cfg.username ?? ''; }
     if (provider === 'imap') {
       c.host = cfg.host ?? ''; c.port = Number(cfg.port ?? '993'); c.tls = true; c.username = cfg.username ?? '';
@@ -65,6 +71,10 @@ export function MailAccountSettings() {
     }
     const w = Number(window);
     if (Number.isInteger(w) && w >= 1 && w <= 365) c.sync_window_days = w;
+    c.conflict_policy = conflictPolicy;
+    if (fieldMapping.trim() !== '') {
+      try { c.field_mapping = JSON.parse(fieldMapping) as Record<string, unknown>; } catch { c.field_mapping = {}; }
+    }
     return c;
   };
   return (
@@ -74,6 +84,9 @@ export function MailAccountSettings() {
         <div className="space-y-2 text-sm" data-testid="mail-account-current">
           <p>{acc.email_address} · {t(`mailbox.provider_${acc.provider}`)} · {t(`mailbox.status_${acc.status}`)}</p>
           {acc.last_sync_at && <p className="text-mute">{t('mailbox.lastSync', { at: new Date(acc.last_sync_at).toLocaleString() })}</p>}
+          <p className="text-mute" data-testid="mail-test-state">{t('mailbox.testNote')}</p>
+          <button className="btn" data-testid="mail-test-connection" disabled={testConnection.isPending}
+            onClick={() => testConnection.mutate(undefined, { onSuccess: () => toast(t('mailbox.testOk')), onError: (e) => toast(e.problem.detail ?? e.problem.code) })}>{t('mailbox.testConnection')}</button>
           <button className="btn" data-testid="mail-disconnect" disabled={disconnect.isPending}
             onClick={() => disconnect.mutate(undefined, { onError: (e) => toast(e.problem.detail ?? e.problem.code) })}>{t('mailbox.disconnect')}</button>
         </div>
@@ -82,8 +95,9 @@ export function MailAccountSettings() {
         e.preventDefault();
         const smtp_secret = provider === 'imap' && smtpSecret.trim() !== '' ? smtpSecret.trim() : undefined;
         connect.mutate(
-          { provider, email_address: address, display_name: '', config: configFor(), secret, smtp_secret },
-          { onSuccess: () => { setSecret(''); setSmtpSecret(''); toast(t('mailbox.connected')); }, onError: (err) => toast(err.problem.detail ?? err.problem.code) },
+          { provider, email_address: address, display_name: '', config: configFor(), secret, smtp_secret,
+            ...(provider === 'gmail' ? { client_secret: clientSecret } : {}) },
+          { onSuccess: () => { setSecret(''); setSmtpSecret(''); setClientSecret(''); toast(t('mailbox.connected')); }, onError: (err) => toast(err.problem.detail ?? err.problem.code) },
         );
       }}>
         <p className="text-sm text-mute">{acc ? t('mailbox.reconnectNote') : t('mailbox.connectNote')}</p>
@@ -92,6 +106,7 @@ export function MailAccountSettings() {
             <option value="graph">{t('mailbox.provider_graph')}</option>
             <option value="ews">{t('mailbox.provider_ews')}</option>
             <option value="imap">{t('mailbox.provider_imap')}</option>
+            <option value="gmail">{t('mailbox.provider_gmail')}</option>
           </Select>
         </label>
         <input className="input w-full" data-testid="mail-address" placeholder={t('mailbox.address')} type="email" value={address} onChange={(e) => setAddress(e.target.value)} required />
@@ -126,12 +141,39 @@ export function MailAccountSettings() {
             <input className="input w-full" data-testid="mail-smtp-secret" placeholder={t('mailbox.smtpSecret')} type="password" value={smtpSecret} onChange={(e) => setSmtpSecret(e.target.value)} autoComplete="new-password" />
           </>
         )}
-        <input className="input w-full" data-testid="mail-secret" placeholder={provider === 'graph' ? t('mailbox.secretToken') : t('mailbox.secretPassword')} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} required autoComplete="new-password" />
+        {provider === 'gmail' && (
+          <>
+            <input className="input w-full" data-testid="mail-gmail-client" placeholder={t('mailbox.clientId')} value={cfg.client_id ?? ''} onChange={(e) => setC('client_id', e.target.value)} required />
+            <input className="input w-full" data-testid="mail-gmail-label" placeholder={t('mailbox.gmailLabel')} value={cfg.label_id ?? ''} onChange={(e) => setC('label_id', e.target.value)} />
+            <input className="input w-full" data-testid="mail-gmail-client-secret" placeholder={t('mailbox.clientSecret')} type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} required autoComplete="new-password" />
+          </>
+        )}
+        <input className="input w-full" data-testid="mail-secret" placeholder={provider === 'graph' || provider === 'gmail' ? t('mailbox.secretToken') : t('mailbox.secretPassword')} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} required autoComplete="new-password" />
+        <label className="block text-sm">{t('mailbox.conflictPolicy')}
+          <Select className="input ms-2" data-testid="mail-conflict-policy" value={conflictPolicy} onChange={(e) => setConflictPolicy(e.target.value)}>
+            <option value="manual">{t('mailbox.conflict_manual')}</option>
+            <option value="provider_wins">{t('mailbox.conflict_provider')}</option>
+            <option value="local_wins">{t('mailbox.conflict_local')}</option>
+            <option value="newest">{t('mailbox.conflict_newest')}</option>
+          </Select>
+        </label>
+        <label className="block text-sm">{t('mailbox.fieldMapping')}
+          <input className="input mt-1 w-full" dir="ltr" data-testid="mail-field-mapping" placeholder='{"thread_id":"custom:thread_ref"}' value={fieldMapping} onChange={(e) => setFieldMapping(e.target.value)} />
+        </label>
+        <p className="text-xs text-mute">{t('mailbox.testNote')}</p>
         <label className="block text-sm">{t('mailbox.syncWindow')}
           <input className="input ms-2 w-24" data-testid="mail-sync-window" inputMode="numeric" value={window} onChange={(e) => setWindowDays(e.target.value)} />
         </label>
         <button type="submit" className="btn btn-accent" data-testid="mail-connect-submit" disabled={connect.isPending}>{t(acc ? 'mailbox.reconnect' : 'mailbox.connect')}</button>
       </form>
+      {delivery.data && delivery.data.length > 0 && (
+        <details className="text-sm" data-testid="mail-delivery-log">
+          <summary className="font-bold">{t('mailbox.deliveryLog')}</summary>
+          <ul className="mt-1 space-y-1 text-xs text-mute">
+            {delivery.data.map((r) => <li key={r.id}>{new Date(r.created_at).toLocaleString()} · {r.status} · {r.attempts}{r.detail ? ` · ${r.detail}` : ''}</li>)}
+          </ul>
+        </details>
+      )}
       {log.data && log.data.length > 0 && (
         <details className="text-sm" data-testid="mail-sync-log">
           <summary className="font-bold">{t('mailbox.syncLog')}</summary>

@@ -8,6 +8,12 @@ import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
 import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
+import {
+  applyMailFieldMapping, collectAllPages, mailCatalogEntry, mailConfigFingerprint,
+  mailConflictPolicyOf, mailIdempotencyKey, mailTestGate, scrubMailSecrets,
+  secretKeysInConfig, withMailRetry, type MailTestRecord,
+} from './mail-connector';
+import { normalizeHostAllowlist } from '../integrations/pinned-https';
 
 type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
@@ -17,6 +23,18 @@ type J = Record<string, unknown>;
  * (the doors own the module switch, the owner checks and the audit); this service adds what the database must never
  * see: the token encryption (AES-256-GCM, the account id is the authenticated data, the key is TOTP_ENC_KEY), the
  * provider calls and the body sanitizing (the same allow-list as the Library forms, W5).
+ *
+ * Packages 17/49: connecting runs a real Test Connection with the candidate
+ * settings BEFORE anything is saved, and the successful test is recorded
+ * against the configuration fingerprint (999688). Sync and send refuse to run
+ * unless that test is recent and still matches the saved config + secret, so
+ * any edit voids the old test. Sync walks every provider page, applies the
+ * admin Field Mapping (custom fields included) and the conflict policy in the
+ * database door, and inbound mail is applied to the local mail_messages entity
+ * (FK to the account) with an automation_event_outbox event per message. Send
+ * is idempotent, retried with backoff on transient failures, dead-lettered in
+ * the delivery log after the attempts run out, and no secret ever reaches a
+ * log, a delivery row or an error answer.
  */
 @Injectable()
 export class MailboxService {
@@ -56,29 +74,117 @@ export class MailboxService {
     return this.call<J | null>(Prisma.sql`SELECT public.mail_my_account() AS j`);
   }
 
-  /** Connect or reconnect the caller's mailbox. `secret` (token or password) is encrypted here and lands in the definer-only store. */
+  /** Item 253: the private mail-host allowlist from Settings (default empty/OFF), read live per connection. */
+  private async hostAllowlist(): Promise<string[]> {
+    try {
+      const v = await this.call<unknown>(
+        Prisma.sql`SELECT CASE WHEN to_regprocedure('public.security_host_allowlist(text)') IS NULL THEN '[]'::jsonb
+                          ELSE public.security_host_allowlist('security.mail_host_allowlist') END AS j`);
+      return normalizeHostAllowlist(v);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Connect or reconnect the caller's mailbox (packages 17/49). The candidate
+   * settings are proven with a real Test Connection first — nothing is saved
+   * when the provider refuses — then the account is saved as a draft, the
+   * secret is sealed, the test is recorded against the configuration
+   * fingerprint and the activation door opens only on that fresh test.
+   */
   async connect(raw: unknown) {
     const b = body(raw);
-    const provider = oneOf(b.provider, ['graph', 'ews', 'imap'], '/provider');
+    const provider = oneOf(b.provider, ['graph', 'ews', 'imap', 'gmail'], '/provider');
+    if (!mailCatalogEntry(provider)) {
+      throw problems.validation([{ path: '/provider', code: 'invalid', message: 'Not in the central connector catalogue.' }]);
+    }
     const address = str(b.email_address, '/email_address', true);
     const display = str(b.display_name, '/display_name', false) ?? '';
     const config = obj(b.config, '/config');
+    const secretKeys = secretKeysInConfig(config);
+    if (secretKeys.length > 0) {
+      throw problems.validation(secretKeys.map((k) => ({
+        path: `/config/${k}`, code: 'secret_in_config',
+        message: 'Secrets are entered in the sealed secret field, never in config.',
+      })));
+    }
     const secret = str(b.secret, '/secret', true);
     const smtpSecret = str(b.smtp_secret, '/smtp_secret', false);
+    const clientSecret = str(b.client_secret, '/client_secret', false);
+    if (provider === 'gmail' && !clientSecret) {
+      throw problems.validation([{ path: '/client_secret', code: 'required', message: 'The Gmail OAuth client secret.' }]);
+    }
+    const fingerprint = mailConfigFingerprint({
+      provider, emailAddress: address, config, secret,
+      extraSecret: clientSecret ?? smtpSecret,
+    });
+    const candidate: MailboxAccountShape = { id: 'candidate', provider, email_address: address, config };
+    const probe = mailProviderFor(candidate, secret, smtpSecret, await this.hostAllowlist(), clientSecret);
+    try {
+      await withMailRetry(() => probe.check());
+    } catch (e) {
+      const detail = scrubMailSecrets(e instanceof Error ? e.message : 'test failed', [secret, smtpSecret, clientSecret]);
+      throw problems.validation([{ path: '/', code: 'test_connection_failed', message: `Test Connection failed: ${detail}` }]);
+    }
     const acc = await this.call<J>(Prisma.sql`SELECT public.mail_account_save(${provider}::text, ${address}::text, ${display}::text, ${JSON.stringify(config)}::jsonb) AS j`);
     const id = str((acc as J).id, '/id', true);
-    // One envelope per account: the main secret, and an optional separate SMTP password for setups where they differ.
-    const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: secret, smtp: smtpSecret }), 'utf8'));
+    // One sealed envelope per account: the main secret, an optional separate SMTP
+    // password, and the Gmail client secret. Never returned over HTTP.
+    const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: secret, smtp: smtpSecret, client_secret: clientSecret }), 'utf8'));
     await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
-    return acc;
+    await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${id}::uuid, ${fingerprint}::text, 'ok'::text) AS j`);
+    return this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${id}::uuid, ${fingerprint}::text) AS j`);
   }
 
+  /** Re-run Test Connection on the saved settings and re-activate on success. */
+  async testConnection() {
+    const { acc, secret, smtpSecret, clientSecret } = await this.accountWithSecret();
+    const fingerprint = this.fingerprintOf(acc, secret, smtpSecret, clientSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist(), clientSecret);
+    try {
+      await withMailRetry(() => provider.check());
+    } catch (e) {
+      const detail = scrubMailSecrets(e instanceof Error ? e.message : 'test failed', [secret, smtpSecret, clientSecret]);
+      await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${acc.id}::uuid, ${fingerprint}::text, 'error'::text) AS j`)
+        .catch(() => undefined);
+      throw problems.validation([{ path: '/', code: 'test_connection_failed', message: `Test Connection failed: ${detail}` }]);
+    }
+    await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${acc.id}::uuid, ${fingerprint}::text, 'ok'::text) AS j`);
+    return this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${acc.id}::uuid, ${fingerprint}::text) AS j`);
+  }
+
+  private fingerprintOf(acc: MailboxAccountShape, secret: string, smtpSecret: string | null, clientSecret: string | null): string {
+    return mailConfigFingerprint({
+      provider: acc.provider, emailAddress: acc.email_address, config: acc.config ?? {},
+      secret, extraSecret: clientSecret ?? smtpSecret,
+    });
+  }
+
+  /** The gate every operational door (sync, send) passes: fresh test, same fingerprint. */
+  private assertTested(acc: MailboxAccountShape, secret: string, smtpSecret: string | null, clientSecret: string | null): void {
+    const a = acc as unknown as J;
+    const record: MailTestRecord | null = typeof a.last_test_at === 'string' && typeof a.last_test_fingerprint === 'string'
+      ? { fingerprint: a.last_test_fingerprint, status: a.last_test_status === 'ok' ? 'ok' : 'error', at: a.last_test_at }
+      : null;
+    const gate = mailTestGate(record, this.fingerprintOf(acc, secret, smtpSecret, clientSecret));
+    if (!gate.ok) {
+      throw problems.validation([{ path: '/', code: 'test_connection_required', message: gate.reason }]);
+    }
+  }
+
+  /** Complete delete: the account row goes, and the sealed secret, messages,
+   *  attachments, sync log and delivery log cascade with it (FK ON DELETE). */
   disconnect() {
     return this.call<null>(Prisma.sql`SELECT public.mail_account_off() AS j`);
   }
 
+  deliveryLog(q: Query) {
+    return this.call<J[]>(Prisma.sql`SELECT public.mail_delivery_log_json(${qInt(q, 'limit')}::integer) AS j`);
+  }
+
   /** The account row of the caller with its decrypted secret, for the provider adapters only. */
-  private async accountWithSecret(): Promise<{ acc: MailboxAccountShape; secret: string; smtpSecret: string | null }> {
+  private async accountWithSecret(): Promise<{ acc: MailboxAccountShape; secret: string; smtpSecret: string | null; clientSecret: string | null }> {
     const acc = await this.myAccount();
     if (!acc || typeof (acc as J).id !== 'string') throw problems.validation([{ path: '/', code: 'no_mailbox', message: 'Connect your mailbox first (Settings → Mail).' }]);
     const a = acc as unknown as MailboxAccountShape;
@@ -86,37 +192,52 @@ export class MailboxService {
     if (!enc) throw problems.validation([{ path: '/', code: 'no_secret', message: 'The mailbox token is missing. Connect the mailbox again.' }]);
     let secret: string;
     let smtpSecret: string | null;
+    let clientSecret: string | null;
     try {
       const plain = decryptSecret(this.encKey(), a.id, enc).toString('utf8');
-      const parsed = JSON.parse(plain) as { main?: unknown; smtp?: unknown };
+      const parsed = JSON.parse(plain) as { main?: unknown; smtp?: unknown; client_secret?: unknown };
       if (typeof parsed.main !== 'string') throw new Error('shape');
       secret = parsed.main;
       smtpSecret = typeof parsed.smtp === 'string' && parsed.smtp !== '' ? parsed.smtp : null;
+      clientSecret = typeof parsed.client_secret === 'string' && parsed.client_secret !== '' ? parsed.client_secret : null;
     } catch {
       throw problems.validation([{ path: '/', code: 'bad_secret', message: 'The mailbox token cannot be read. Connect the mailbox again.' }]);
     }
-    return { acc: a, secret, smtpSecret };
+    return { acc: a, secret, smtpSecret, clientSecret };
   }
 
-  /** An on-demand sync: fetch from the provider, sanitize every body, store through the door, record the outcome. */
+  /**
+   * An on-demand sync: gated on a fresh fingerprint-matched test, walks EVERY
+   * provider page (no item ceiling), sanitizes and field-maps each message,
+   * then stores through the v2 door, which applies the conflict policy to the
+   * local entity and emits one deduped automation_event_outbox event per mail.
+   */
   async sync() {
-    const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    const { acc, secret, smtpSecret, clientSecret } = await this.accountWithSecret();
+    this.assertTested(acc, secret, smtpSecret, clientSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist(), clientSecret);
     try {
-      await provider.check();
-      const f = await provider.fetch(null, 50);
-      // The sync window is the employee's choice (config.sync_window_days, 1-365): older mail is not stored.
+      const startCursor = typeof (acc as unknown as J).sync_cursor === 'string'
+        ? ((acc as unknown as J).sync_cursor as string) : null;
+      const collected = await withMailRetry(() => collectAllPages(
+        (cursor) => provider.fetch(cursor, 50),
+        acc.provider === 'graph' ? startCursor : null,
+      ));
       const win = Number(acc.config?.sync_window_days ?? 0);
       const cutoff = Number.isInteger(win) && win >= 1 && win <= 365 ? Date.now() - win * 86400000 : null;
-      const messages = f.messages
+      const mapping = (acc.config?.field_mapping ?? null) as Record<string, unknown> | null;
+      const messages = collected.messages
         .filter((m) => cutoff === null || !m.received_at || Number.isNaN(Date.parse(m.received_at)) || Date.parse(m.received_at) >= cutoff)
-        .map((m) => this.sanitizeMessage(m));
+        .map((m) => applyMailFieldMapping(this.sanitizeMessage(m), mapping));
+      const policy = mailConflictPolicyOf(acc.config?.conflict_policy);
       return await this.call<J>(
-        Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length}`}::text, ${JSON.stringify(messages)}::jsonb, ${f.cursor}::text, NULL::text) AS j`,
+        Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length} in ${collected.pages} page(s)`}::text, ${JSON.stringify(messages)}::jsonb, ${collected.cursor}::text, NULL::text, ${policy}::text) AS j`,
       );
     } catch (e) {
-      const detail = e instanceof Error ? e.message.slice(0, 500) : 'sync failed';
-      await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'sync', 'error', ${detail}::text, NULL::jsonb, NULL::text, ${detail}::text) AS j`);
+      if (e instanceof ProblemException) throw e;
+      const detail = scrubMailSecrets(e instanceof Error ? e.message : 'sync failed', [secret, smtpSecret, clientSecret]);
+      await this.call<J>(Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'error', ${detail}::text, NULL::jsonb, NULL::text, ${detail}::text, 'manual'::text) AS j`)
+        .catch(() => undefined);
       throw problems.validation([{ path: '/', code: 'sync_failed', message: `The mailbox sync failed: ${detail}` }]);
     }
   }
@@ -156,7 +277,12 @@ export class MailboxService {
     return this.call<null>(Prisma.sql`SELECT public.mail_message_mark(${id}::uuid, ${b.read}::boolean) AS j`);
   }
 
-  /** A send goes through the mail policy door of 0364 first (mail_send_guard); a refused address never reaches the provider. */
+  /**
+   * A send: mail policy door first, then the fingerprint test gate, then an
+   * idempotent delivery claim (a repeat key answers the recorded outcome and
+   * sends nothing twice), retry with backoff on transient failures, and a
+   * dead-letter delivery row when the attempts run out.
+   */
   async send(raw: unknown) {
     const b = body(raw);
     const to = str(b.to, '/to', true);
@@ -165,15 +291,30 @@ export class MailboxService {
     if (bodyText.length > 20000) throw problems.validation([{ path: '/body_text', code: 'too_long', message: 'Up to 20000 characters.' }]);
     const refused = await this.call<string | null>(Prisma.sql`SELECT public.mail_send_guard(${to}::text) AS j`);
     if (refused) throw problems.validation([{ path: '/to', code: 'mail_policy', message: `The mail policy refuses this address: ${refused}` }]);
-    const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    const { acc, secret, smtpSecret, clientSecret } = await this.accountWithSecret();
+    this.assertTested(acc, secret, smtpSecret, clientSecret);
+    const clientKey = str(b.idempotency_key, '/idempotency_key', false) ?? undefined;
+    const key = mailIdempotencyKey(acc.id, to, subject, bodyText, clientKey);
+    const claim = await this.call<J>(Prisma.sql`SELECT public.mail_delivery_claim(${acc.id}::uuid, ${key}::text, 'send'::text) AS j`);
+    if (claim.claimed !== true) {
+      return { sent: claim.status === 'sent', deduped: true, status: String(claim.status ?? 'queued') };
+    }
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist(), clientSecret);
+    let attempts = 0;
     try {
-      const detail = await provider.send(to, subject, bodyText);
-      await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'send', 'ok', ${`${detail}: ${to}`}::text, NULL::jsonb, NULL::text, NULL::text) AS j`);
-      return { sent: true };
+      const detail = await withMailRetry(async () => {
+        attempts += 1;
+        return provider.send(to, subject, bodyText, key);
+      });
+      await this.call<J>(Prisma.sql`SELECT public.mail_delivery_finish(${acc.id}::uuid, ${key}::text, 'sent'::text, ${attempts}::integer, ${scrubMailSecrets(detail, [secret, smtpSecret, clientSecret])}::text) AS j`);
+      await this.call<J>(Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'send', 'ok', ${`${detail}: ${to}`}::text, NULL::jsonb, NULL::text, NULL::text, 'manual'::text) AS j`);
+      return { sent: true, deduped: false, status: 'sent' };
     } catch (e) {
-      const detail = e instanceof Error ? e.message.slice(0, 500) : 'send failed';
-      await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'send', 'error', ${`${to}: ${detail}`}::text, NULL::jsonb, NULL::text, ${detail}::text) AS j`);
+      const detail = scrubMailSecrets(e instanceof Error ? e.message : 'send failed', [secret, smtpSecret, clientSecret]);
+      await this.call<J>(Prisma.sql`SELECT public.mail_delivery_finish(${acc.id}::uuid, ${key}::text, 'dead'::text, ${Math.max(attempts, 1)}::integer, ${detail}::text) AS j`)
+        .catch(() => undefined);
+      await this.call<J>(Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'send', 'error', ${`${to}: ${detail}`}::text, NULL::jsonb, NULL::text, ${detail}::text, 'manual'::text) AS j`)
+        .catch(() => undefined);
       throw problems.validation([{ path: '/', code: 'send_failed', message: `The send failed: ${detail}` }]);
     }
   }

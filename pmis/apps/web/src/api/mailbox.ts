@@ -24,7 +24,7 @@ export const useMailAccount = () =>
   useQuery({ queryKey: ['mailbox', 'account'], queryFn: () => api.get<MailAccount | null>('/mailbox/account'), retry: false });
 export const useConnectMail = () => {
   const qc = useQueryClient();
-  return useMutation<MailAccount, ApiError, { provider: string; email_address: string; display_name: string; config: Record<string, unknown>; secret: string; smtp_secret?: string }>({
+  return useMutation<MailAccount, ApiError, { provider: string; email_address: string; display_name: string; config: Record<string, unknown>; secret: string; smtp_secret?: string; client_secret?: string }>({
     mutationFn: (b) => api.put('/mailbox/account', { body: b }),
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });
@@ -57,6 +57,16 @@ export const useMailMarkRead = () => {
 };
 export const useMailSend = () =>
   useMutation<{ sent: boolean }, ApiError, { to: string; subject: string; body_text: string }>({ mutationFn: (b) => api.post('/mailbox/send', { body: b }) });
+export const useMailTestConnection = () => {
+  const qc = useQueryClient();
+  return useMutation<MailAccount, ApiError, void>({
+    mutationFn: () => api.post('/mailbox/account/test'),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
+  });
+};
+export interface MailDeliveryRow { id: string; kind: string; status: string; attempts: number; detail: string; created_at: string }
+export const useMailDeliveryLog = () =>
+  useQuery({ queryKey: ['mailbox', 'delivery-log'], queryFn: () => api.get<MailDeliveryRow[]>('/mailbox/delivery-log'), retry: false });
 export const useMailSyncLog = () =>
   useQuery({ queryKey: ['mailbox', 'sync-log'], queryFn: () => api.get<MailSyncLogRow[]>('/mailbox/sync-log'), retry: false });
 

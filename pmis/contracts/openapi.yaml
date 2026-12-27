@@ -56954,7 +56954,7 @@ paths:
       operationId: connectMailAccount
       summary: Connect or replace the caller's mailbox
       description: |
-        0.15.2200 (migration 2200). Saves the account row and writes the secret into the definer-only store (API-side AES-256-GCM; the database never sees the plaintext). `secret` is the access token (graph), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password for IMAP setups where it differs, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`; `sync_window_days` (1-365, default 30) picks how far back a sync stores mail.
+        Packages 17/49 (migration 999688). Runs a real Test Connection with the candidate settings first — nothing is saved when it fails — then saves the account as a draft, seals the secret, records the test against the configuration fingerprint and activates only on that fresh test. `secret` is the refresh token (graph/gmail), password (ews) or IMAP password; `smtp_secret` is an optional separate SMTP password; `client_secret` is the Gmail OAuth client secret, carried in the same encrypted envelope. `config` is provider-shaped: graph `tenant_id`/`client_id`/`cloud`, ews `ews_url`/`username`, imap `host`/`port`/`tls`/`username` plus `smtp_host`/`smtp_port`/`smtp_tls`/`smtp_username`, gmail `client_id`/`label_id`; plus `field_mapping` (custom: targets allowed), `conflict_policy` and `sync_window_days` (1-365). Secret-shaped config keys are refused.
       x-db-path: mail_account_save
       requestBody:
         required: true
@@ -56976,11 +56976,48 @@ paths:
       operationId: disconnectMailAccount
       summary: Disconnect the caller's mailbox
       description: |
-        0.15.2200 (migration 2200). Turns the mailbox off: the account row stays with status `off` and the stored secret is deleted. Stored mail is kept (no auto-delete).
+        Complete delete: the account row is deleted and the sealed secret, stored messages, attachments, sync log and delivery log cascade with it. Nothing is kept.
       x-db-path: mail_account_off
       responses:
         '204':
           description: Disconnected.
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /mailbox/account/test:
+    post:
+      tags: [mailbox]
+      operationId: testMailAccount
+      summary: Re-run Test Connection on the saved mailbox settings
+      description: |
+        Packages 17/49 (migration 999688). Proves the exact saved config and sealed secret against the provider, records the result against the configuration fingerprint and re-activates only on a fresh pass. Sync and send refuse to run without a recent fingerprint-matched test.
+      x-db-path: mail_connector_test_record
+      responses:
+        '200':
+          description: The mailbox after the test.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MailAccount'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/delivery-log:
+    get:
+      tags: [mailbox]
+      operationId: getMailDeliveryLog
+      summary: The caller's mailbox delivery log (idempotency, retry, dead-letter)
+      description: |
+        Packages 17/49 (migration 999688). One row per outbound mailbox send claim: status queued/sent/failed/dead, attempts and a secret-scrubbed detail. Owner-only under FORCE RLS.
+      x-db-path: mail_delivery_log_json
+      responses:
+        '200':
+          description: Delivery rows, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/MailDeliveryRow'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -76589,7 +76626,7 @@ components:
       required: [id, provider, email_address, display_name, config, status, last_error, last_sync_at, created_at]
       properties:
         id: {type: string, format: uuid}
-        provider: {type: string, enum: [graph, ews, imap]}
+        provider: {type: string, enum: [graph, ews, imap, gmail]}
         email_address: {type: string, format: email}
         display_name: {type: string}
         config:
@@ -76599,11 +76636,16 @@ components:
         last_error: {type: [string, 'null']}
         last_sync_at: {type: [string, 'null'], format: date-time}
         created_at: {type: string, format: date-time}
+        sync_cursor: {type: [string, 'null']}
+        config_fingerprint: {type: [string, 'null']}
+        last_test_status: {type: [string, 'null'], enum: [ok, error, null]}
+        last_test_at: {type: [string, 'null'], format: date-time}
+        last_test_fingerprint: {type: [string, 'null']}
     MailConnectInput:
       type: object
       required: [provider, email_address, display_name, config, secret]
       properties:
-        provider: {type: string, enum: [graph, ews, imap]}
+        provider: {type: string, enum: [graph, ews, imap, gmail]}
         email_address: {type: string, format: email}
         display_name: {type: string, maxLength: 200}
         config:
@@ -76612,6 +76654,7 @@ components:
           description: Provider-shaped; see the operation. Unknown keys are refused (422 at `/config/<key>`).
         secret: {type: string, minLength: 1, description: Write-only; stored in the definer-only encrypted store.}
         smtp_secret: {type: string, description: 'Optional separate SMTP password (IMAP), same encrypted envelope.'}
+        client_secret: {type: string, writeOnly: true, description: Gmail OAuth client secret, sealed with the refresh token and never returned.}
     MailMessageRow:
       type: object
       required: [id, folder, subject, from_address, to_addresses, cc_addresses, snippet, received_at, is_read, has_attachments]
@@ -76652,6 +76695,18 @@ components:
         to: {type: string, format: email}
         subject: {type: string, maxLength: 500}
         body_text: {type: string, maxLength: 100000}
+        idempotency_key: {type: string, maxLength: 200, description: Optional client idempotency key; a repeat answers the recorded outcome and sends nothing twice.}
+    MailDeliveryRow:
+      type: object
+      required: [id, kind, status, attempts, detail, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [send]}
+        status: {type: string, enum: [queued, sent, failed, dead]}
+        attempts: {type: integer}
+        detail: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
     MailSyncResult:
       type: object
       required: [stored, status]

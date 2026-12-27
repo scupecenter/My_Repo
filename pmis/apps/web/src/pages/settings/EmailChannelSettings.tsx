@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTranslation } from 'react-i18next';
 import { useMailStatus, useSendTestMail } from '@/api/logs';
-import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
+import { useSaveTransportSetting, useTestTransportSetting, useTransportSetting } from '@/api/transportSettings';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -29,6 +29,7 @@ export function EmailChannelSettings() {
   const test = useSendTestMail();
   const stored = useTransportSetting('smtp');
   const saveStored = useSaveTransportSetting('smtp');
+  const testTransport = useTestTransportSetting();
   const s = q.data?.settings ?? null;
   const [host, setHost] = useState('');
   const [port, setPort] = useState('');
@@ -79,6 +80,7 @@ export function EmailChannelSettings() {
   if (provider === 'mailgun' && !/^[A-Za-z0-9.-]{1,253}$/.test(domain.trim())) errs.domain = 'emailchan.err_host';
   if (provider === 'outlook' && !/^[A-Za-z0-9.-]{1,253}$/.test(tenantId.trim())) errs.tenantId = 'emailchan.err_host';
   if (provider === 'outlook' && !/^[A-Za-z0-9-]{1,64}$/.test(clientId.trim())) errs.clientId = 'emailchan.err_host';
+  if (provider === 'gmail' && clientId.trim() === '') errs.clientId = 'emailchan.err_host';
   if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(from.trim())) errs.from = 'emailchan.err_from';
   if (username.trim() && !password && !stored.data?.has_secret) errs.password = 'emailchan.err_password';
   const bad = Object.keys(errs).length > 0;
@@ -120,6 +122,7 @@ export function EmailChannelSettings() {
             <option value="sendgrid">SendGrid</option>
             <option value="mailgun">Mailgun</option>
             <option value="outlook">{t('emailchan.provider_outlook')}</option>
+            <option value="gmail">{t('emailchan.provider_gmail')}</option>
           </select>
         </label>
         {provider !== 'smtp' && (
@@ -133,10 +136,19 @@ export function EmailChannelSettings() {
                 {errs.domain && <span className="text-xs text-danger">{t(errs.domain)}</span>}
               </label>
             )}
-            {provider !== 'outlook' && (
+            {provider !== 'outlook' && provider !== 'gmail' && (
               <label className="block text-sm">{t('emailchan.api_base')}
                 <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-api-base" value={apiBase} maxLength={500} placeholder="https://" onChange={(e) => { setApiBase(e.target.value); setChecked(false); }} />
               </label>
+            )}
+            {provider === 'gmail' && (
+              <>
+                <label className="block text-sm">{t('emailchan.client_id')}
+                  <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-gmail-client-id" value={clientId} maxLength={200} onChange={(e) => { setClientId(e.target.value); setChecked(false); }} />
+                  {errs.clientId && <span className="text-xs text-danger">{t(errs.clientId)}</span>}
+                </label>
+                <p className="text-xs text-mute">{t('emailchan.gmail_note')}</p>
+              </>
             )}
             {provider === 'outlook' && (
               <>
@@ -216,6 +228,8 @@ export function EmailChannelSettings() {
                 : provider === 'outlook'
                   ? { provider, from: from.trim(), from_name: fromName.trim(),
                       tenant_id: tenantId.trim(), client_id: clientId.trim(), cloud }
+                  : provider === 'gmail'
+                    ? { provider, from: from.trim(), from_name: fromName.trim(), client_id: clientId.trim() }
                   : { provider, from: from.trim(), from_name: fromName.trim(),
                       ...(domain.trim() ? { domain: domain.trim() } : {}),
                       ...(apiBase.trim() ? { api_base: apiBase.trim() } : {}) } },
@@ -224,6 +238,14 @@ export function EmailChannelSettings() {
           {t('emailchan.save')}
         </button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="emailchan-save-error">{errText(saveStored.error, t)}</p>}
+        <button className="btn ms-2" data-testid="emailchan-test-connection" disabled={testTransport.isPending}
+          onClick={() => testTransport.mutate(undefined, {
+            onSuccess: (r) => toast(r.ok ? t('emailchan.test_connection_ok') : r.detail),
+            onError: (err) => toast(errText(err, t)),
+          })}>
+          {t('emailchan.test_connection')}
+        </button>
+        <p className="text-xs text-mute">{t('emailchan.test_connection_note')}</p>
         {checked && !bad && (
           <div className="text-sm" data-testid="emailchan-checked">
             <p className="font-semibold">{t('emailchan.checked_ok')}</p>

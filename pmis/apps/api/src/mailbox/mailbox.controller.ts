@@ -30,6 +30,18 @@ export class MailboxController {
     return this.svc.connect(body);
   }
 
+  @ExternalCall()
+  @Post('account/test')
+  @HttpCode(200)
+  testConnection() {
+    return this.svc.testConnection();
+  }
+
+  @Get('delivery-log')
+  deliveryLog(@Query() q: Record<string, unknown>) {
+    return this.svc.deliveryLog(q);
+  }
+
   @Delete('account')
   @HttpCode(204)
   disconnect() {

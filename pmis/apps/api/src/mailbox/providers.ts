@@ -1,6 +1,7 @@
 /**
- * M5 (migration 2200): the provider-agnostic mailbox interface and its adapters. A mailbox row carries `provider`
- * (graph | ews | imap) and the non-secret `config`; the token or password stays in the definer-only secret store and
+ * M5 (migration 2200) + packages 17/49 (migration 999688): the provider-agnostic mailbox interface and its native
+ * adapters. A mailbox row carries `provider` (graph | ews | imap | gmail) and the non-secret `config`; the token or
+ * password stays in the definer-only secret store and
  * reaches the adapter as plaintext only inside the API process, never through the database.
  *
  *   - graph: Microsoft Graph per-user OAuth (delegated Mail.Read Mail.Send). `config` holds tenant_id and client_id;
@@ -8,6 +9,8 @@
  *   - ews: on-prem Exchange Web Services over HTTPS with basic auth. `config` holds ews_url and username; the secret
  *     is the password. Sync lists the newest inbox items (no subscription: the sync is on demand).
  *   - imap: on-prem IMAP over TLS (node:tls). `config` holds host, port, tls and username; the secret is the password.
+ *   - gmail: Gmail API (package 49). `config` holds client_id; the sealed envelope holds the refresh token and the
+ *     client secret. Every call goes to the official Google hosts through the pinned-https door.
  *
  * Every adapter implements the same three calls: check, fetch (returns provider messages and an optional cursor) and
  * send. The service sanitizes and stores through the database doors; the adapters never touch the database.
@@ -16,7 +19,8 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/pinned-https';
+import { isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { gmailRawMessage, parseGmailMessage, scrubMailSecrets } from './mail-connector';
 
 export interface MailboxAccountShape {
   id: string;
@@ -38,6 +42,9 @@ export interface ProviderMessage {
   received_at?: string;
   is_read?: boolean;
   has_attachments?: boolean;
+  thread_id?: string;
+  labels?: string[];
+  custom_fields?: Record<string, unknown>;
 }
 
 interface ProviderFetch {
@@ -49,7 +56,7 @@ export interface MailProvider {
   /** A cheap reachability + credential check (connect). Throws with a one-line reason. */
   check(): Promise<void>;
   fetch(cursor: string | null, limit: number): Promise<ProviderFetch>;
-  send(to: string, subject: string, bodyText: string): Promise<string>;
+  send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string>;
 }
 
 const UA = 'pmis-mailbox/1.0';
@@ -57,9 +64,14 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
-/** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
-function mailHostAllowlisted(host: string): boolean {
-  return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
+/**
+ * Exact hosts a System Admin allowlisted in Settings (security.mail_host_allowlist,
+ * default empty/OFF; carrier #4511) for legitimate on-prem mail servers. The list is
+ * passed in by the service, read live per connection — never the environment.
+ */
+export function mailHostAllowlisted(host: string, allowlist: readonly string[] = []): boolean {
+  const h = host.trim().toLowerCase().replace(/\.$/, '');
+  return allowlist.some((x) => x.trim().toLowerCase().replace(/\.$/, '') === h);
 }
 
 /** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
@@ -74,13 +86,13 @@ interface ResolvedMailHost { address: string; family: number }
  * metadata/reserved targets unless the exact host is admin-allowlisted, and return the validated addresses so the
  * connection can be pinned to them (no DNS-rebinding window between check and connect).
  */
-async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
+async function resolveMailHost(host: string, allowlist: readonly string[] = []): Promise<ResolvedMailHost[]> {
   const { lookup } = await import('node:dns/promises');
   const addrs: ResolvedMailHost[] = isIP(host)
     ? [{ address: host, family: isIP(host) }]
     : (await lookup(host, { all: true, verbatim: true })).map((x) => ({ address: x.address, family: x.family }));
   if (addrs.length === 0) throw new Error('mail host did not resolve');
-  if (!mailHostAllowlisted(host) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
+  if (!mailHostAllowlisted(host, allowlist) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
     throw new Error('mail host is not allowed');
   }
   return addrs;
@@ -93,25 +105,33 @@ function pinnedLookup(addrs: ResolvedMailHost[]): LookupFunction {
   }) as LookupFunction;
 }
 
-async function readCapped(res: Response): Promise<string> {
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_RESPONSE_BYTES) { await reader.cancel(); throw new Error('mail provider answer is too large'); }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
+const OFFICIAL_MAIL_HOSTS = new Set([
+  'graph.microsoft.com', 'graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn',
+  'login.microsoftonline.com', 'login.microsoftonline.us', 'login.chinacloudapi.cn',
+  'gmail.googleapis.com', 'oauth2.googleapis.com',
+]);
 
-async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await readCapped(res);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+/**
+ * Every provider HTTP call: official host only, resolved once and pinned
+ * (SSRF / DNS-rebinding defence), redirects never followed, the answer capped,
+ * and an error carries the status only — never a body that could echo a secret.
+ */
+async function httpJson(url: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !OFFICIAL_MAIL_HOSTS.has(u.hostname)) {
+    throw new Error(`mail provider host is not allowed: ${u.hostname}`);
+  }
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error(`mail provider host refused: ${resolved.error}`);
+  const headers: Record<string, string> = { 'User-Agent': UA };
+  for (const [k, v] of Object.entries((init.headers ?? {}) as Record<string, string>)) headers[k] = v;
+  const r = await requestPinnedHttpsBody(resolved.target, {
+    method: init.method ?? 'GET', headers,
+    body: typeof init.body === 'string' ? init.body : undefined,
+    timeoutMs: MAIL_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES,
+  });
+  const text = r.body.toString('utf8');
+  if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}: mail provider refused the call`);
   return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
 
@@ -126,6 +146,13 @@ class GraphProvider implements MailProvider {
     return v.trim();
   }
 
+  private cloud(): { authority: string; graph: string } {
+    const c = typeof this.acc.config.cloud === 'string' ? this.acc.config.cloud : 'global';
+    if (c === 'us_gov') return { authority: 'https://login.microsoftonline.us', graph: 'https://graph.microsoft.us' };
+    if (c === 'china') return { authority: 'https://login.chinacloudapi.cn', graph: 'https://microsoftgraph.chinacloudapi.cn' };
+    return { authority: 'https://login.microsoftonline.com', graph: 'https://graph.microsoft.com' };
+  }
+
   private async accessToken(): Promise<string> {
     if (this.token) return this.token;
     const tenant = this.cfg('tenant_id');
@@ -133,9 +160,9 @@ class GraphProvider implements MailProvider {
       client_id: this.cfg('client_id'),
       grant_type: 'refresh_token',
       refresh_token: this.secret,
-      scope: 'https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Mail.Send offline_access',
+      scope: `${this.cloud().graph}/Mail.Read ${this.cloud().graph}/Mail.Send offline_access`,
     });
-    const r = await httpJson(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
+    const r = await httpJson(`${this.cloud().authority}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
@@ -147,7 +174,7 @@ class GraphProvider implements MailProvider {
 
   private async api(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
     const t = await this.accessToken();
-    return httpJson(`https://graph.microsoft.com/v1.0${path}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` } });
+    return httpJson(`${this.cloud().graph}/v1.0${path}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` } });
   }
 
   async check(): Promise<void> {
@@ -180,18 +207,20 @@ class GraphProvider implements MailProvider {
         has_attachments: m.hasAttachments === true,
       };
     });
-    const strip = (v: unknown): string | null => typeof v === 'string' && v.startsWith('https://graph.microsoft.com/v1.0/me/') ? v.replace('https://graph.microsoft.com/v1.0', '') : null;
-    const next = strip(r['@odata.deltaLink']);
+    const strip = (v: unknown): string | null => typeof v === 'string' && v.startsWith(`${this.cloud().graph}/v1.0/me/`) ? v.replace(`${this.cloud().graph}/v1.0`, '') : null;
+    // Pagination first: a nextLink means more pages of THIS sync; the deltaLink
+    // is only the cursor for the next sync once every page was read.
     const nextLink = strip(r['@odata.nextLink']);
-    return { messages, cursor: next ?? nextLink };
+    const delta = strip(r['@odata.deltaLink']);
+    return { messages, cursor: nextLink ?? delta };
   }
 
-  async send(to: string, subject: string, bodyText: string): Promise<string> {
+  async send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string> {
     await this.api('/me/sendMail', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        message: { subject, body: { contentType: 'text', content: bodyText }, toRecipients: [{ emailAddress: { address: to } }] },
+        message: { subject, body: { contentType: 'text', content: bodyText }, toRecipients: [{ emailAddress: { address: to } }], ...(idempotencyKey ? { internetMessageHeaders: [{ name: 'X-Idempotency-Key', value: idempotencyKey }] } : {}) },
         saveToSentItems: true,
       }),
     });
@@ -201,7 +230,7 @@ class GraphProvider implements MailProvider {
 
 /** ews: the smallest useful Exchange Web Services client (FindItem + SendItem as SOAP over HTTPS, basic auth). */
 class EwsProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly allowlist: readonly string[] = []) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -218,8 +247,8 @@ class EwsProvider implements MailProvider {
       `<soap:Header><t:RequestServerVersion Version="Exchange2013"/></soap:Header><soap:Body>${body}</soap:Body></soap:Envelope>`;
     const u = new URL(url);
     if (u.protocol !== 'https:' || u.username || u.password) throw new Error('ews_url must be https without credentials');
-    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname)) throw new Error('ews_url port is 443');
-    const addrs = await resolveMailHost(u.hostname);
+    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname, this.allowlist)) throw new Error('ews_url port is 443');
+    const addrs = await resolveMailHost(u.hostname, this.allowlist);
     const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
       const req = httpsRequest({
         protocol: 'https:', hostname: u.hostname, port: u.port === '' ? 443 : Number(u.port),
@@ -247,15 +276,16 @@ class EwsProvider implements MailProvider {
     await this.soap('GetFolder', `<m:GetFolder><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape><m:FolderIds><t:DistinguishedFolderId Id="inbox"/></m:FolderIds></m:GetFolder>`);
   }
 
-  async fetch(_cursor: string | null, limit: number): Promise<ProviderFetch> {
+  async fetch(cursor: string | null, limit: number): Promise<ProviderFetch> {
     const n = Math.min(Math.max(limit, 1), 50);
+    const offset = cursor !== null && /^ews:\d+$/.test(cursor) ? Number(cursor.slice(4)) : 0;
     const xml = await this.soap(
       'FindItem',
       `<m:FindItem Traversal="Shallow"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>` +
         `<t:FieldURI FieldURI="item:Subject"/><t:FieldURI FieldURI="item:DateTimeReceived"/><t:FieldURI FieldURI="message:From"/>` +
         `<t:FieldURI FieldURI="message:ToRecipients"/><t:FieldURI FieldURI="message:CcRecipients"/><t:FieldURI FieldURI="item:IsRead"/>` +
         `<t:FieldURI FieldURI="item:HasAttachments"/><t:FieldURI FieldURI="item:Preview"/><t:FieldURI FieldURI="item:TextBody"/></t:AdditionalProperties></m:ItemShape>` +
-        `<m:IndexedPageItemView MaxEntriesReturned="${n}" Offset="0" BasePoint="Beginning"/><m:ParentFolderIds><t:DistinguishedFolderId Id="inbox"/></m:ParentFolderIds></m:FindItem>`,
+        `<m:IndexedPageItemView MaxEntriesReturned="${n}" Offset="${offset}" BasePoint="Beginning"/><m:ParentFolderIds><t:DistinguishedFolderId Id="inbox"/></m:ParentFolderIds></m:FindItem>`,
     );
     const messages: ProviderMessage[] = [];
     const re = /<t:Message>([\s\S]*?)<\/t:Message>/g;
@@ -282,7 +312,10 @@ class EwsProvider implements MailProvider {
         has_attachments: tag(row, 'HasAttachments') === 'true',
       });
     }
-    return { messages, cursor: null };
+    const totalAttr = /TotalItemsInView="(\d+)"/.exec(xml)?.[1];
+    const total = totalAttr ? Number(totalAttr) : offset + messages.length;
+    const nextOffset = offset + messages.length;
+    return { messages, cursor: messages.length > 0 && nextOffset < total ? `ews:${nextOffset}` : null };
   }
 
   async send(to: string, subject: string, bodyText: string): Promise<string> {
@@ -299,7 +332,7 @@ class EwsProvider implements MailProvider {
 
 /** imap: a minimal IMAP4rev1 client over TLS (LOGIN, SELECT, FETCH, APPEND-less send is left to the relay). */
 class ImapProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null, private readonly allowlist: readonly string[] = []) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -312,7 +345,7 @@ class ImapProvider implements MailProvider {
     const host = this.cfg('host');
     const port = Number(this.acc.config.port ?? 993);
     if (![993, 995].includes(port)) throw new Error('imap config: port is 993 or 995');
-    const addrs = await resolveMailHost(host);
+    const addrs = await resolveMailHost(host, this.allowlist);
     const sock = tls.connect({ host, port, servername: isIP(host) ? undefined : host, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS, lookup: pinnedLookup(addrs) });
     sock.on('timeout', () => sock.destroy(new Error('imap: timed out')));
     let buf = '';
@@ -369,7 +402,7 @@ class ImapProvider implements MailProvider {
     });
   }
 
-  async fetch(_cursor: string | null, limit: number): Promise<ProviderFetch> {
+  async fetch(cursor: string | null, limit: number): Promise<ProviderFetch> {
     return this.session(async (talk) => {
       const sel = await talk('SELECT INBOX');
       const selWords = sel.split(/\s+/);
@@ -378,8 +411,12 @@ class ImapProvider implements MailProvider {
       const messages: ProviderMessage[] = [];
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
-      const from = Math.max(1, total - n + 1);
-      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      // Cursor = the highest sequence still unread by this sync; each page
+      // walks older mail until sequence 1, so no page size caps the sync.
+      const top = cursor !== null && /^imap:\d+$/.test(cursor) ? Math.min(total, Number(cursor.slice(5))) : total;
+      if (top < 1) return { messages, cursor: null };
+      const from = Math.max(1, top - n + 1);
+      const raw = await talk(`FETCH ${from}:${top} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
       const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
       for (const p of parts) {
         const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
@@ -405,7 +442,7 @@ class ImapProvider implements MailProvider {
           has_attachments: false,
         });
       }
-      return { messages, cursor: null };
+      return { messages, cursor: from > 1 ? `imap:${from - 1}` : null };
     });
   }
 
@@ -416,11 +453,11 @@ class ImapProvider implements MailProvider {
     const port = Number(this.acc.config.smtp_port ?? 587);
     const mode = typeof this.acc.config.smtp_tls === 'string' ? this.acc.config.smtp_tls : 'starttls';
     if (!['none', 'starttls', 'tls'].includes(mode)) throw new Error('imap config: smtp_tls is none, starttls or tls');
-    const allowlisted = mailHostAllowlisted(host);
+    const allowlisted = mailHostAllowlisted(host, this.allowlist);
     if (mode === 'none' && !allowlisted) throw new Error('imap config: smtp_tls none needs an admin-allowlisted host');
     const allowedPorts = allowlisted ? [25, 465, 587] : mode === 'tls' ? [465] : [587];
     if (!allowedPorts.includes(port)) throw new Error(`imap config: smtp_port is ${allowedPorts.join(' or ')}`);
-    const addrs = await resolveMailHost(host);
+    const addrs = await resolveMailHost(host, this.allowlist);
     const user = typeof this.acc.config.smtp_username === 'string' && this.acc.config.smtp_username.trim() !== '' ? this.acc.config.smtp_username.trim() : this.cfg('username');
     const pass = this.smtpSecret ?? this.secret;
     const from = this.acc.email_address;
@@ -519,14 +556,109 @@ class ImapProvider implements MailProvider {
   }
 }
 
-export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null): MailProvider {
+/**
+ * gmail (package 49): the native Gmail API. The sealed envelope holds the
+ * refresh token (main secret) and the OAuth client secret; config holds only
+ * client_id. Token exchange goes to oauth2.googleapis.com and mail calls to
+ * gmail.googleapis.com, both through the pinned-https door; no other host
+ * ever sees either secret.
+ */
+class GmailProvider implements MailProvider {
+  private token: string | null = null;
+  constructor(
+    private readonly acc: MailboxAccountShape,
+    private readonly refreshToken: string,
+    private readonly clientSecret: string | null,
+  ) {}
+
+  private cfg(key: string): string {
+    const v = this.acc.config[key];
+    if (typeof v !== 'string' || v.trim() === '') throw new Error(`gmail config is missing ${key}`);
+    return v.trim();
+  }
+
+  private async accessToken(): Promise<string> {
+    if (this.token) return this.token;
+    if (!this.clientSecret) throw new Error('gmail: the client secret is missing; connect the mailbox again');
+    const body = new URLSearchParams({
+      client_id: this.cfg('client_id'),
+      client_secret: this.clientSecret,
+      grant_type: 'refresh_token',
+      refresh_token: this.refreshToken,
+    });
+    const r = await httpJson('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    if (typeof r.access_token !== 'string') throw new Error('gmail: no access token in the answer');
+    this.token = r.access_token;
+    return this.token;
+  }
+
+  private async api(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
+    const t = await this.accessToken();
+    return httpJson(`https://gmail.googleapis.com/gmail/v1${path}`, {
+      ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` },
+    });
+  }
+
+  async check(): Promise<void> {
+    const profile = await this.api('/users/me/profile');
+    const email = typeof profile.emailAddress === 'string' ? profile.emailAddress.toLowerCase() : '';
+    if (email !== '' && email !== this.acc.email_address.trim().toLowerCase()) {
+      throw new Error('gmail: the connected account is not this mailbox address');
+    }
+  }
+
+  async fetch(cursor: string | null, limit: number): Promise<ProviderFetch> {
+    const n = Math.min(Math.max(limit, 1), 100);
+    const label = typeof this.acc.config.label_id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(this.acc.config.label_id)
+      ? this.acc.config.label_id : 'INBOX';
+    const q = new URLSearchParams({ maxResults: String(n), labelIds: label });
+    if (cursor) q.set('pageToken', cursor);
+    const list = await this.api(`/users/me/messages?${q.toString()}`);
+    const refs = Array.isArray(list.messages) ? (list.messages as { id?: unknown }[]) : [];
+    const messages: ProviderMessage[] = [];
+    for (const ref of refs) {
+      if (typeof ref.id !== 'string' || ref.id === '') continue;
+      const full = await this.api(`/users/me/messages/${encodeURIComponent(ref.id)}?format=full`);
+      messages.push(parseGmailMessage(full) as ProviderMessage);
+    }
+    const next = typeof list.nextPageToken === 'string' && list.nextPageToken !== '' ? list.nextPageToken : null;
+    return { messages, cursor: next };
+  }
+
+  async send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string> {
+    const raw = gmailRawMessage({
+      from: this.acc.email_address, to, subject, bodyText,
+      idempotencyKey: idempotencyKey ?? `gmail:${Date.now()}`,
+    });
+    const r = await this.api('/users/me/messages/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw }),
+    });
+    return scrubMailSecrets(`sent by gmail${typeof r.id === 'string' ? ` (${r.id})` : ''}`, [this.refreshToken, this.clientSecret]);
+  }
+}
+
+export function mailProviderFor(
+  acc: MailboxAccountShape,
+  secret: string,
+  smtpSecret: string | null = null,
+  allowlist: readonly string[] = [],
+  clientSecret: string | null = null,
+): MailProvider {
   switch (acc.provider) {
     case 'graph':
       return new GraphProvider(acc, secret);
     case 'ews':
-      return new EwsProvider(acc, secret);
+      return new EwsProvider(acc, secret, allowlist);
     case 'imap':
-      return new ImapProvider(acc, secret, smtpSecret);
+      return new ImapProvider(acc, secret, smtpSecret, allowlist);
+    case 'gmail':
+      return new GmailProvider(acc, secret, clientSecret);
     default:
       throw new Error(`unknown provider ${acc.provider}`);
   }

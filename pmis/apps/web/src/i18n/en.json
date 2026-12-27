@@ -19195,7 +19195,20 @@
     "smtpTls": "SMTP encryption",
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
-    "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+    "smtpSecret": "SMTP password (optional: the mailbox password is used)",
+    "provider_gmail": "Gmail API",
+    "clientSecret": "OAuth client secret (sealed, never shown)",
+    "gmailLabel": "Gmail label (optional, default INBOX)",
+    "testConnection": "Test Connection",
+    "testOk": "Test Connection passed for the current settings.",
+    "testNote": "Connecting runs Test Connection first; nothing is saved if it fails. Any later edit voids the test, and sync/send stay blocked until a fresh test passes. Disconnect deletes the account, its sealed secret, messages and logs completely.",
+    "conflictPolicy": "Conflict policy",
+    "conflict_manual": "Manual review",
+    "conflict_provider": "Provider wins",
+    "conflict_local": "Local wins",
+    "conflict_newest": "Newest wins",
+    "fieldMapping": "Field Mapping (JSON, custom: fields allowed)",
+    "deliveryLog": "Delivery log (retry / dead-letter)"
   },
   "externalServicesSet": {
     "title": "External services",
@@ -22595,6 +22608,11 @@
   "emailchan.client_id": "Client (app) ID",
   "emailchan.cloud": "Microsoft cloud",
   "emailchan.outlook_note": "The password field below is the app client secret, sealed write-only. Grant the app Mail.Send (application) in Microsoft 365, save here, switch the channel on, then send the test mail.",
+  "emailchan.provider_gmail": "Gmail API",
+  "emailchan.gmail_note": "The password field below is the sealed Gmail envelope: paste {\"refresh_token\":\"...\",\"client_secret\":\"...\"} once; it is never shown. Save as a draft, run Test Connection, then enable.",
+  "emailchan.test_connection": "Test Connection",
+  "emailchan.test_connection_ok": "Test Connection passed for the current settings; the channel can now be enabled.",
+  "emailchan.test_connection_note": "Save as a draft (channel off), run Test Connection, then enable. Any later edit voids the test and blocks enabling until a fresh test passes.",
   "settingsSystem": {
     "mine_title": "Your Settings behaviour",
     "mine_note": "How the Settings open for you. Saved on your profile at once.",

@@ -27,6 +27,12 @@ export class MailController {
     return this.mail.saveTransport(body);
   }
 
+  @Post('transport/test')
+  @HttpCode(200)
+  testTransport(@Auth() auth: AuthContext) {
+    return this.mail.testTransport(auth);
+  }
+
   @Post('test')
   @HttpCode(200)
   test(@Auth() auth: AuthContext) {
