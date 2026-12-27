@@ -10,6 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { ScheduleMobilePanel } from '@/components/mobile/ScheduleMobilePanel';
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
@@ -1447,6 +1448,7 @@ function ScheduleActivity({ ar, item }: { ar: boolean; item?: ExtIntegrationSett
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-schedule">
       <h3 className="font-semibold">{t('extint.kind_schedule')}</h3>
+      <ScheduleMobilePanel />
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
         <SelectField label="extint.entity" value={entity} onChange={setEntity} options={[{ value: 'task', label: 'extint.ent_task' }, { value: 'site', label: 'extint.ent_site' }]} />
         <TextField label="extint.local_id" value={localId} onChange={setLocalId} required />
