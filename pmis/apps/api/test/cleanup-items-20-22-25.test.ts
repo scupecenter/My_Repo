@@ -110,12 +110,16 @@ describe("items 20/22/25 cleanup carrier", () => {
     expect(svc).toContain("records: [], sources, context: b.context");
     expect(svc).not.toContain("state: {}, limit: 0");
   });
-  it("item 25: slack_messages final-schema guard, mirror identical", () => {
+  it("item 25: slack one-outbox final schema, mirror identical", () => {
     const mig = read("../prisma/migrations/999988_cleanup_ask_proposal_slack/migration.sql");
     expect(read("../../../db/sql/999988_cleanup_ask_proposal_slack.sql")).toBe(mig);
-    expect(mig).toContain("final-schema drift");
-    expect(mig).not.toMatch(/DROP TABLE|DROP COLUMN/);
-    expect(mig).toContain("slack_messages_queue_idx");
+    // Package 5: the parallel slack_messages queue is abolished; every
+    // Slack row lives on the one automation_event_outbox under FORCE RLS.
+    expect(mig).toContain("DROP TABLE IF EXISTS public.slack_messages");
+    expect(mig).toContain("automation_event_outbox");
+    expect(mig).toContain("FORCE ROW LEVEL SECURITY");
+    expect(mig).not.toContain("INSERT INTO public.slack_messages");
+    expect(mig).not.toContain("slack_messages_queue_idx");
     expect(mig).not.toContain("slack_messages_status_idx");
   });
 });

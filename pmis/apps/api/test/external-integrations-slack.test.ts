@@ -262,17 +262,25 @@ describe('channel chat integration (99959)', () => {
       expect(reply.body.status).toBe('sent');
       expect(fake.calls.some((c) => c.url.includes('/chat.postMessage') && c.body.includes('thread_ts'))).toBe(true);
 
-      // A queued decision row (as the trigger writes it) drains through dispatch, once.
+      // A queued decision row (as the trigger writes it on the one
+      // automation_event_outbox) drains through dispatch, once.
       await db.query(
-        `INSERT INTO slack_messages (direction, channel, entity_type, local_id, event_type, title, text, status, dedup_key)
-         VALUES ('outbound', 'C1', 'decision', $1, 'decision_recorded', 'Queued decision', 'Body.', 'queued', $2)`,
+        `INSERT INTO automation_event_outbox
+           (dedupe_key, source, event, subject, subject_key, status, attempts, available_at)
+         VALUES ('slack:' || md5($2), 'connector', 'slack_message',
+           jsonb_build_object('connection_key', 'slack', 'direction', 'outbound',
+             'channel', 'C1', 'entity_type', 'decision', 'local_id', $1::text,
+             'event_type', 'decision_recorded', 'title', 'Queued decision',
+             'text', 'Body.', 'payload', '{}'::jsonb),
+           'connector:slack', 'pending', 0, now() + interval '100 years')`,
         [`dec3-${TAG}`, `decision_recorded:decision:dec3-${TAG}`]);
       const dispatched = await api.call('post', '/settings/integrations/external/slack/deliveries', { reason });
       expect(dispatched.status).toBe(200);
       expect(dispatched.body.messages_sent).toBeGreaterThan(0);
       const row = await db.query(
-        `SELECT status FROM slack_messages WHERE dedup_key = $1`, [`decision_recorded:decision:dec3-${TAG}`]);
-      expect(row.rows[0].status).toBe('sent');
+        `SELECT status FROM automation_event_outbox WHERE dedupe_key = 'slack:' || md5($1)`,
+        [`decision_recorded:decision:dec3-${TAG}`]);
+      expect(row.rows[0].status).toBe('done');
     } finally { fake.restore(); }
   });
 
@@ -329,10 +337,12 @@ describe('channel chat integration (99959)', () => {
     const decision = await api.call('post', `/meetings/${created.body.id}/decisions`, { body: `Queue this decision ${TAG}` });
     expect(decision.status).toBe(201);
     const rows = await db.query(
-      `SELECT status, event_type FROM slack_messages WHERE event_type = 'decision_recorded' AND text LIKE $1`,
+      `SELECT status, subject->>'event_type' AS event_type FROM automation_event_outbox
+        WHERE source = 'connector' AND subject_key = 'connector:slack'
+          AND subject->>'event_type' = 'decision_recorded' AND subject->>'text' LIKE $1`,
       [`%${TAG}%`]);
     expect(rows.rows.length).toBe(1);
-    expect(rows.rows[0].status).toBe('queued');
+    expect(rows.rows[0].status).toBe('pending');
   });
 
   it('delete returns unconfigured: config and sealed secret wiped, off, no resurrection (DIRECT-ACT-08)', async () => {
