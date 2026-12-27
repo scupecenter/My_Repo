@@ -12,6 +12,9 @@ import {
 import {
   deliveryDecision, deliveryLogEntry, dispatchEventCode, outboxEvent, retryDelayMinutes,
 } from '../src/integrations/framework/delivery';
+import {
+  applyInboundRows, collectInboundPages, mapInboundRow,
+} from '../src/integrations/framework/inbound';
 
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
@@ -184,5 +187,98 @@ describe('settings screen: one place, nine tabs, five sections', () => {
     expect(m365).toContain('ext_test_record');
     expect(external).toContain("ext_test_record('slack'");
     expect(service).not.toContain('ext_test_record(${key}::text, ${result.status}::text,\n        ${result.detail}::text, ${b.reason}::text) AS j`).catch');
+  });
+});
+
+describe('central inbound engine: field map, FK, conflict, pagination (point 6)', () => {
+  const fieldMap = [
+    { source: 'fields.summary', target: 'title', required: true, transform: 'trim' as const },
+    { source: 'fields.status.name', target: 'status', transform: 'lower' as const },
+    { source: 'fields.project.id', target: 'project_id', required: true, fk_entity: 'project' },
+    { source: 'fields.assignee.id', target: 'assignee_id', fk_entity: 'user' },
+    { source: 'fields.points', target: 'points', transform: 'number' as const, default_value: 0 },
+  ];
+  const resolve = (entity: string, id: string) =>
+    entity === 'project' && id === 'P-9' ? 'local-project-9' : null;
+  it('maps custom dot paths, transforms and FK external -> local ids', () => {
+    const r = mapInboundRow(fieldMap, {
+      fields: { summary: '  Fix site  ', status: { name: 'OPEN' },
+        project: { id: 'P-9' }, assignee: { id: 'U-1' } },
+    }, resolve);
+    expect(r.error).toBeUndefined();
+    expect(r.mapped).toEqual({ title: 'Fix site', status: 'open',
+      project_id: 'local-project-9', assignee_id: null, points: 0 });
+    expect(r.warnings).toHaveLength(1);
+  });
+  it('unresolved required FK and missing required source reject the row', () => {
+    expect(mapInboundRow(fieldMap, { fields: { summary: 'x', project: { id: 'nope' } } }, resolve).error)
+      .toContain('unresolved project');
+    expect(mapInboundRow(fieldMap, { fields: { project: { id: 'P-9' } } }, resolve).error)
+      .toContain('required source');
+  });
+  it('conflict policies: manual queues, external/local/newest decide, unchanged skips', () => {
+    const row = { entity_type: 'task', external_id: 'T-1', local_id: 'l1',
+      row: { fields: { summary: 'New', project: { id: 'P-9' } } },
+      local: { title: 'Old', project_id: 'local-project-9', points: 0 } };
+    const run = (policy: 'manual' | 'external_wins' | 'local_wins' | 'newest_wins', extra = {}) =>
+      applyInboundRows(fieldMap, policy, [{ ...row, ...extra }], resolve)[0]!.status;
+    expect(run('manual')).toBe('conflict');
+    expect(run('external_wins')).toBe('applied');
+    expect(run('local_wins')).toBe('skipped');
+    expect(run('newest_wins', { provider_updated_at: '2026-12-27T10:00:00Z',
+      local_updated_at: '2026-12-27T09:00:00Z' })).toBe('applied');
+    expect(run('newest_wins', { provider_updated_at: '2026-12-27T08:00:00Z',
+      local_updated_at: '2026-12-27T09:00:00Z' })).toBe('skipped');
+    expect(run('newest_wins')).toBe('conflict');
+    const same = applyInboundRows(fieldMap, 'manual',
+      [{ ...row, local: { title: 'New', project_id: 'local-project-9', points: 0 } }], resolve);
+    expect(same[0]!.status).toBe('skipped');
+  });
+  it('pagination follows next tokens past 100 rows with no total cap; repeat fails closed', async () => {
+    const total = 250;
+    const { items, pages } = await collectInboundPages<number>(async (token) => {
+      const start = typeof token === 'number' ? token : 0;
+      const slice = Array.from({ length: Math.min(100, total - start) }, (_, i) => start + i);
+      return { items: slice, total, next: start + slice.length < total ? start + slice.length : null };
+    });
+    expect(items).toHaveLength(250);
+    expect(pages).toBe(3);
+    await expect(collectInboundPages(async () => ({ items: [1], next: 'same' })))
+      .rejects.toThrow('repeated token');
+  });
+  it('inbound door, links table and surfaces are wired (points 6 and 9)', () => {
+    for (const s of ['intfw_inbound_links', 'intfw_inbound_apply', 'intfw_inbound_links_json',
+      'FORCE ROW LEVEL SECURITY', 'connector_inbound_applied']) {
+      expect(migration, s).toContain(s);
+    }
+    expect(migration).not.toContain("VALUES ('connector_framework_central_applied'");
+    expect(service).toContain('inboundApply');
+    expect(service).toContain('applyInboundRows');
+    expect(service).toContain('mobileSummary');
+    expect(service).toContain('reportCenter');
+    expect(service).toContain('relationsMap');
+    const controller = readFileSync(join(__dirname, '..', 'src', 'settings',
+      'integration-framework.controller.ts'), 'utf8');
+    for (const s of ['mobile-summary', 'report-center', 'relations', 'inbound/apply']) {
+      expect(controller, s).toContain(s);
+    }
+    const openapi = readFileSync(join(root, 'contracts', 'openapi.yaml'), 'utf8');
+    for (const s of ['/settings/integrations/connections/mobile-summary',
+      '/settings/integrations/connections/report-center',
+      '/settings/integrations/connections/relations',
+      '/settings/integrations/connections/{key}/inbound/apply']) {
+      expect(openapi, s).toContain(s);
+    }
+  });
+  it('no bare fetch and no env secret remain on the framework paths (points 3 and 7)', () => {
+    const m365 = readFileSync(join(__dirname, '..', 'src', 'integrations', 'm365-files.service.ts'), 'utf8');
+    expect(m365).not.toMatch(/[^a-zA-Z]fetch\(/);
+    expect(m365).toContain('requestPinnedHttpsBody');
+    expect(external).not.toMatch(/[^a-zA-Z]fetch\(/);
+    expect(external).toContain('collectInboundPages');
+    const acceptance = readFileSync(join(root, 'tools', 'quality', 'acceptance',
+      'connector-acceptance.mjs'), 'utf8');
+    expect(acceptance).not.toContain('process.env');
+    expect(acceptance).toContain('--key-stdin');
   });
 });

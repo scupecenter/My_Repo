@@ -24,6 +24,27 @@ export class IntegrationFrameworkController {
     return this.svc.save(body);
   }
 
+  /** Connect mobile summary: per-tab connector counts/health, no secrets. */
+  @Get('mobile-summary')
+  @Header('Cache-Control', 'no-store')
+  mobileSummary() {
+    return this.svc.mobileSummary();
+  }
+
+  /** Report Center rows: one row per catalog connector, live state. */
+  @Get('report-center')
+  @Header('Cache-Control', 'no-store')
+  reportCenter() {
+    return this.svc.reportCenter();
+  }
+
+  /** Relations map: connector -> tab/package/ext kind/inbound/outbox. */
+  @Get('relations')
+  @Header('Cache-Control', 'no-store')
+  relations() {
+    return this.svc.relationsMap();
+  }
+
   @Get('templates')
   @Header('Cache-Control', 'no-store')
   templates() {
@@ -98,6 +119,14 @@ export class IntegrationFrameworkController {
   @HttpCode(200)
   enqueueDelivery(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.enqueueDelivery(key, body);
+  }
+
+  /** Apply provider rows through the central inbound engine (field map,
+   *  FK resolution, conflict policy) onto automation_event_outbox. */
+  @Post(':key/inbound/apply')
+  @HttpCode(200)
+  inboundApply(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.inboundApply(key, body);
   }
 
   @Post(':key/preview')

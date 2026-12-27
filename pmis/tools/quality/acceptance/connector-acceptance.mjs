@@ -20,9 +20,9 @@
 //
 // Usage:
 //   node connector-acceptance.mjs [--check] [repoRoot]
-//   node connector-acceptance.mjs --live <id> --url <https-url> --key-env <ENV>
+//   node connector-acceptance.mjs --live <id> --url <https-url> --key-stdin
 //        Live probe with the provider protocol path from the registry: the
-//        key is read from the named environment variable, sent once, never
+//        key is read from stdin (never the environment, never argv), sent once, never
 //        printed; 2xx = accepted, 401/403 = rejected (wrong key), anything
 //        else = provider_error. Run it twice (wrong key, then correct key)
 //        and record both outcomes in the evidence file.
@@ -78,7 +78,7 @@ export function validateEvidence(evidence, corpus) {
 
 export async function liveProbe({ url, key, fetchFn = fetch }) {
   if (!url.startsWith('https://')) return { status: 'not_configured', detail: 'Only an https provider URL can be tested.' };
-  if (!key) return { status: 'not_configured', detail: 'No key in the named environment variable.' };
+  if (!key) return { status: 'not_configured', detail: 'No key was provided on stdin.' };
   try {
     const r = await fetchFn(url, { method: 'GET', headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
     if (r.status >= 200 && r.status < 300) return { status: 'ok', httpStatus: r.status, detail: 'Provider accepted the key.' };
@@ -97,9 +97,11 @@ function corpusOf(root) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (args[0] === '--live') {
-    const id = args[1]; const url = args[args.indexOf('--url') + 1]; const keyEnv = args[args.indexOf('--key-env') + 1];
+    const id = args[1]; const url = args[args.indexOf('--url') + 1];
+    if (!args.includes('--key-stdin')) { console.error('live probe requires --key-stdin (secrets never come from the environment)'); process.exit(1); }
     if (!CONNECTORS.some((c) => c.id === id)) { console.error(`unknown connector ${id}`); process.exit(1); }
-    const r = await liveProbe({ url: url ?? '', key: process.env[keyEnv] ?? '' });
+    const key = readFileSync(0, 'utf8').trim();
+    const r = await liveProbe({ url: url ?? '', key });
     console.log(JSON.stringify({ connector: id, ...r }));
     process.exit(r.status === 'ok' || r.status === 'auth_failed' ? 0 : 1);
   }

@@ -25,6 +25,7 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { collectInboundPages } from './framework/inbound';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -2465,12 +2466,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
       });
       return res.ok ? null : `provider answered ${res.status}`;
     } catch {
@@ -3432,7 +3431,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  stale success can never activate a connection that has just failed. Best effort: the
    *  failure result is returned either way and activation still fails closed without a proof. */
   private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, reason: string): Promise<void> {
-    try {
       const fresh = await this.setting('jira');
       const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
       if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken)) return;
@@ -3440,7 +3438,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         ${'Jira connection test failed.'}::text, ${reason}::text) AS r`);
       await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
-    } catch (e) { throw e; }
   }
 
   /** Native Jira webhook delivery (public): X-Hub-Signature verified against the
@@ -3795,28 +3792,36 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const projectKey = s.config.project_key as string;
     const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : 60;
     const jql = `project = ${projectKey} AND updated >= -${interval}m ORDER BY updated ASC`;
-    const url = `${baseUrl}/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=100&fields=key,issuetype,status,updated`;
-    const resolved = await resolveWebhookUrl(url);
-    if ('error' in resolved) {
-      counts.pull_error = (counts.pull_error ?? 0) + 1;
-      return;
-    }
-    let data: Json;
+    // Native Jira pagination (startAt/maxResults/total) followed to
+    // exhaustion through the central inbound engine: maxResults is the
+    // page size only, never a 100-issue total cap on the pull.
+    let issuesAll: Record<string, unknown>[];
     try {
-      const res = await requestPinnedHttpsBody(resolved.target, {
-        method: 'GET',
-        headers: { Authorization: jiraAuthHeader(s.config, s.secret), Accept: 'application/json' },
-        timeoutMs: 15_000, maxResponseBytes: 1_000_000,
+      const collected = await collectInboundPages<Record<string, unknown>>(async (token) => {
+        const startAt = typeof token === 'number' ? token : 0;
+        const url = `${baseUrl}/rest/api/3/search?jql=${encodeURIComponent(jql)}&startAt=${startAt}&maxResults=100&fields=key,issuetype,status,updated`;
+        const resolved = await resolveWebhookUrl(url);
+        if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: 'GET',
+          headers: { Authorization: jiraAuthHeader(s.config, s.secret), Accept: 'application/json' },
+          timeoutMs: 15_000, maxResponseBytes: 5_000_000,
+        });
+        if (res.status < 200 || res.status >= 300) throw new Error(`provider answered ${res.status}`);
+        let page: Json;
+        try { page = JSON.parse(res.body.toString('utf8')) as Json; } catch { page = {}; }
+        const pageIssues = ((page.issues as Json[]) ?? []) as Record<string, unknown>[];
+        const total = typeof page.total === 'number' ? page.total : undefined;
+        const nextStart = startAt + pageIssues.length;
+        return { items: pageIssues, total,
+          next: pageIssues.length > 0 && (total === undefined || nextStart < total) ? nextStart : null };
       });
-      if (res.status < 200 || res.status >= 300) {
-        counts.pull_error = (counts.pull_error ?? 0) + 1;
-        return;
-      }
-      try { data = JSON.parse(res.body.toString('utf8')) as Json; } catch { data = {}; }
+      issuesAll = collected.items;
     } catch {
       counts.pull_error = (counts.pull_error ?? 0) + 1;
       return;
     }
+    const data: Json = { issues: issuesAll };
     const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
     const byExternal = new Map<string, Record<string, unknown>>();
     for (const l of (((links.items as Json[]) ?? []) as Record<string, unknown>[])) {

@@ -22,6 +22,7 @@ import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState,
 import { CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, pinnedHostError } from './catalog';
 import { configFingerprint, evaluateTestGate } from './fingerprint';
 import { outboxEvent, retryPolicyOf } from './delivery';
+import { applyInboundRows, inboundGetPath, type InboundConflictPolicy } from './inbound';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
@@ -40,7 +41,7 @@ export const adoptedConfigShape = {
   company_code: z.string().trim().min(1).max(60).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins', 'newest_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -58,6 +59,9 @@ const fieldMapEntry = z.object({
   target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/)
     .refine((v) => !forbiddenPropertyNames.has(v), 'A field name must not be __proto__, constructor or prototype.'),
   required: z.boolean().default(false),
+  transform: z.enum(['trim', 'lower', 'upper', 'number', 'boolean', 'iso_date']).optional(),
+  fk_entity: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+  default_value: z.unknown().optional(),
 }).strict();
 export type ConnectorFieldMapEntry = z.infer<typeof fieldMapEntry>;
 
@@ -90,7 +94,7 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
     }
     const entries = new Map<string, unknown>(); let missing = '';
     for (const e of fieldMap) {
-      const v = row[e.source];
+      const v = inboundGetPath(row, e.source);
       if (v === undefined || v === null || v === '') { if (e.required) missing = e.source; continue; }
       // Allowlist: write only a target literally present in the saved map and
       // never a prototype-chain name; the Map keeps the write off any object.
@@ -179,8 +183,11 @@ const configSchema = z.object({
   dead_letter: z.boolean().optional(),
   outbox: z.literal('automation_event_outbox').optional(),
   pagination: z.object({
+    style: z.enum(['cursor', 'next_link', 'offset', 'page']).optional(),
     page_size: z.number().int().min(1).max(1000).optional(),
     cursor_field: z.string().trim().max(120).optional(),
+    items_path: z.string().trim().max(200).optional(),
+    next_link_path: z.string().trim().max(200).optional(),
   }).strict().optional(),
   max_file_mb: z.number().int().min(1).max(10240).optional(),
   retention_days: z.number().int().min(0).max(36500).optional(),
@@ -321,6 +328,117 @@ export class IntegrationFrameworkService {
       ${b.event}::text, ${JSON.stringify(event.subject)}::jsonb,
       ${b.dedupe_key}::text, ${b.reason}::text) AS j`);
     return { ...queued, retry_policy: policy, table: event.table };
+  }
+
+  /**
+   * Central inbound application (point 6): provider rows are mapped
+   * through the connection's custom field_map (dot-path sources,
+   * transforms, defaults), FK values resolve external -> local id
+   * against intfw_inbound_links, and the configured conflict_policy
+   * (manual / external_wins / local_wins / newest_wins) decides each
+   * linked row. Applied rows persist through intfw_inbound_apply and
+   * emit on automation_event_outbox; conflicts/rejections are reported,
+   * never silently written. The connector must be enabled (tested).
+   */
+  async inboundApply(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(z.object({
+      rows: z.array(z.object({
+        entity_type: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/),
+        external_id: z.string().trim().min(1).max(500),
+        local_id: z.string().trim().min(1).max(200).nullable().optional(),
+        external_version: z.string().trim().max(200).nullable().optional(),
+        row: z.record(z.string(), z.unknown()),
+        local: z.record(z.string(), z.unknown()).nullable().optional(),
+        provider_updated_at: z.string().trim().max(64).nullable().optional(),
+        local_updated_at: z.string().trim().max(64).nullable().optional(),
+      }).strict()).min(1).max(1000),
+      reason,
+    }).strict(), raw);
+    const c = await this.connectionFor(key);
+    if (c.enabled !== true) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'The connector is OFF; inbound rows apply only for an enabled, tested connection.',
+      });
+    }
+    const cfg = (c.config as Json | null) ?? {};
+    const fieldMap = parse(z.array(fieldMapEntry).min(1).max(100), cfg.field_map ?? []);
+    const policy = (typeof cfg.conflict_policy === 'string'
+      ? cfg.conflict_policy : 'manual') as InboundConflictPolicy;
+    const links = await this.door(Prisma.sql`SELECT intfw_inbound_links_json(${key}::text) AS j`);
+    const fk = new Map<string, string>();
+    for (const l of ((links.items as Json[] | undefined) ?? [])) {
+      if (typeof l.local_id === 'string' && l.local_id) {
+        fk.set(`${String(l.entity_type)}:${String(l.external_id)}`, l.local_id);
+      }
+    }
+    // Rows in this same batch can satisfy FK references of later rows.
+    for (const r of b.rows) {
+      if (r.local_id) fk.set(`${r.entity_type}:${r.external_id}`, r.local_id);
+    }
+    const results = applyInboundRows(fieldMap, policy, b.rows,
+      (entity, externalId) => fk.get(`${entity}:${externalId}`) ?? null);
+    const persisted = await this.door(Prisma.sql`SELECT intfw_inbound_apply(${key}::text,
+      ${JSON.stringify(results)}::jsonb, ${b.reason}::text) AS j`);
+    return { source: key, conflict_policy: policy, ...persisted, items: results };
+  }
+
+  /** Mobile summary surface (point 9): per-tab connector state for the
+   *  Connect mobile app; counts and health only, never secrets/config. */
+  async mobileSummary(): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const tabs = CONNECTOR_TABS.map((t) => {
+      const entries = CONNECTOR_CATALOG.filter((e) => e.tab === t.id);
+      const keys = new Set(entries.map((e) => e.ext_kind ?? e.key));
+      const mine = items.filter((c) => keys.has(String(c.key)));
+      return { id: t.id, key: t.key, label_en: t.label_en, label_ar: t.label_ar,
+        connectors: entries.length,
+        configured: mine.length,
+        enabled: mine.filter((c) => c.enabled === true).length,
+        failing: mine.filter((c) => c.last_test_status !== undefined
+          && c.last_test_status !== null && c.last_test_status !== 'ok').length };
+    });
+    return { surface: 'connectmobile', tabs,
+      totals: { connectors: CONNECTOR_CATALOG.length, configured: items.length,
+        enabled: items.filter((c) => c.enabled === true).length } };
+  }
+
+  /** Report Center surface (point 9): one report row per catalog
+   *  connector with its live connection state; no secret material. */
+  async reportCenter(): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const byKey = new Map(items.map((c) => [String(c.key), c]));
+    const rows = CONNECTOR_CATALOG.map((e) => {
+      const c = byKey.get(e.ext_kind ?? e.key) ?? byKey.get(e.key);
+      return { connector: e.id, package: e.package, tab: e.tab,
+        display_name: e.display_name, display_name_ar: e.display_name_ar,
+        status: e.status, configured: Boolean(c), enabled: c?.enabled === true,
+        last_test_status: c?.last_test_status ?? null, last_test_at: c?.last_test_at ?? null,
+        last_success_at: c?.last_success_at ?? null, last_error: c?.last_error ?? null };
+    });
+    return { surface: 'report_center', rows,
+      totals: { connectors: rows.length, configured: rows.filter((r) => r.configured).length,
+        enabled: rows.filter((r) => r.enabled).length } };
+  }
+
+  /** Relations surface (point 9): catalog relations connector -> tab /
+   *  package / adopted ext kind, plus inbound-link entity relations. */
+  async relationsMap(): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const configured = new Set(items.map((c) => String(c.key)));
+    return { surface: 'relations',
+      tabs: CONNECTOR_TABS,
+      relations: CONNECTOR_CATALOG.map((e) => ({
+        connector: e.id, tab: e.tab, package: e.package, provider: e.provider,
+        ext_kind: e.ext_kind, configured: configured.has(e.ext_kind ?? e.key),
+        webhook_events: e.webhook_events,
+        inbound: { field_map: 'config.field_map', conflict_policy: 'config.conflict_policy',
+          pagination: 'config.pagination', links: 'intfw_inbound_links' },
+        delivery: { outbox: 'automation_event_outbox', log: 'intfw_events' },
+      })) };
   }
 
   private async listedConnection(key: string): Promise<Json> {

@@ -653,6 +653,105 @@ BEGIN
   END IF;
 END $$;
 
+
+-- ------------------------------------------------ central inbound engine (point 6)
+-- One link register for every connector: external id -> local id per
+-- entity, so a custom field map FK resolves against real local rows and
+-- conflict decisions compare against the last applied snapshot. Rows
+-- cascade away with the connection (complete delete). Applied rows emit
+-- on the ONE outbox (automation_event_outbox), dedupe-key idempotent.
+CREATE TABLE IF NOT EXISTS public.intfw_inbound_links (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  connection_id uuid NOT NULL REFERENCES public.intfw_connections(id) ON DELETE CASCADE,
+  entity_type text NOT NULL CHECK (entity_type ~ '^[a-z][a-z0-9_]{0,60}$'),
+  external_id text NOT NULL CHECK (char_length(external_id) BETWEEN 1 AND 500),
+  local_id text,
+  external_version text,
+  mapped jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (connection_id, entity_type, external_id)
+);
+ALTER TABLE public.intfw_inbound_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.intfw_inbound_links FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.intfw_inbound_links FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.intfw_inbound_apply(p_key text, p_rows jsonb,
+  p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.intfw_connections%ROWTYPE; r jsonb;
+  v_applied int := 0; v_conflict int := 0; v_skipped int := 0; v_rejected int := 0;
+  v_inserted int := 0; v_status text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(COALESCE(p_rows, '[]'::jsonb)) <> 'array'
+     OR jsonb_array_length(COALESCE(p_rows, '[]'::jsonb)) > 1000 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail',
+      'rows must be an array of at most 1000 mapped inbound rows per call; paginate larger pulls.'));
+  END IF;
+  SELECT * INTO cur FROM public.intfw_connections WHERE key = p_key;
+  IF cur.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF NOT cur.enabled THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail',
+      'The connector is OFF; inbound rows apply only for an enabled, tested connection.'));
+  END IF;
+  FOR r IN SELECT value FROM jsonb_array_elements(COALESCE(p_rows, '[]'::jsonb)) LOOP
+    v_status := COALESCE(r->>'status', 'rejected');
+    IF v_status = 'applied' THEN
+      INSERT INTO public.intfw_inbound_links
+        (connection_id, entity_type, external_id, local_id, external_version, mapped)
+      VALUES (cur.id, r->>'entity_type', r->>'external_id', r->>'local_id',
+              r->>'external_version', COALESCE(r->'mapped', '{}'::jsonb))
+      ON CONFLICT (connection_id, entity_type, external_id) DO UPDATE SET
+        local_id = COALESCE(EXCLUDED.local_id, public.intfw_inbound_links.local_id),
+        external_version = EXCLUDED.external_version,
+        mapped = EXCLUDED.mapped, updated_at = now();
+      INSERT INTO public.automation_event_outbox
+        (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+      VALUES ('connector', 'connector_inbound_applied',
+        jsonb_build_object('connection_key', p_key, 'entity_type', r->>'entity_type',
+          'external_id', r->>'external_id', 'local_id', r->>'local_id',
+          'external_version', r->>'external_version', 'mapped', COALESCE(r->'mapped', '{}'::jsonb)),
+        'connector:' || p_key,
+        'connector-inbound:' || p_key || ':' || (r->>'entity_type') || ':' || (r->>'external_id')
+          || ':' || COALESCE(r->>'external_version', ''),
+        'pending', 0, now())
+      ON CONFLICT (dedupe_key) DO NOTHING;
+      GET DIAGNOSTICS v_inserted = ROW_COUNT;
+      v_applied := v_applied + 1;
+    ELSIF v_status = 'conflict' THEN v_conflict := v_conflict + 1;
+    ELSIF v_status = 'skipped' THEN v_skipped := v_skipped + 1;
+    ELSE v_rejected := v_rejected + 1;
+    END IF;
+  END LOOP;
+  INSERT INTO public.intfw_events (connection_id, event_type, status, detail)
+  VALUES (cur.id, 'inbound_applied', 'recorded',
+    jsonb_build_object('key', p_key, 'applied', v_applied, 'conflict', v_conflict,
+      'skipped', v_skipped, 'rejected', v_rejected, 'table', 'automation_event_outbox'));
+  PERFORM public.ext_audit('intfw_inbound_apply', 'intfw_connection', cur.key, NULL,
+    jsonb_build_object('applied', v_applied, 'conflict', v_conflict,
+      'skipped', v_skipped, 'rejected', v_rejected), btrim(p_reason));
+  RETURN jsonb_build_object('key', p_key, 'applied', v_applied, 'conflict', v_conflict,
+    'skipped', v_skipped, 'rejected', v_rejected, 'table', 'automation_event_outbox');
+END $$;
+
+-- FK resolution read for the inbound engine: external id -> local id.
+CREATE OR REPLACE FUNCTION public.intfw_inbound_links_json(p_key text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.intfw_connections%ROWTYPE; v_items jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT * INTO cur FROM public.intfw_connections WHERE key = p_key;
+  IF cur.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'entity_type', entity_type, 'external_id', external_id, 'local_id', local_id,
+      'external_version', external_version, 'mapped', mapped) ORDER BY entity_type, external_id),
+    '[]'::jsonb) INTO v_items
+  FROM public.intfw_inbound_links WHERE connection_id = cur.id;
+  RETURN jsonb_build_object('key', p_key, 'items', v_items);
+END $$;
+
 -- ------------------------------------------------ grants + forced RLS
 DO $$
 DECLARE f text;
@@ -671,7 +770,9 @@ BEGIN
       'intfw_oauth_tokens_save(text,text,text,timestamptz,text,text,timestamptz)',
       'intfw_oauth_state_save(text,text,text,text,text)',
       'intfw_test_record_auto(text,text,text)',
-      'intfw_enable_with_ext(text,text)'] LOOP
+      'intfw_enable_with_ext(text,text)',
+      'intfw_inbound_apply(text,jsonb,text)',
+      'intfw_inbound_links_json(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -788,7 +889,7 @@ UPDATE public.settings_registry SET
 WHERE key = 'integrations.framework' OR key LIKE 'integrations.connector.%';
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('connector_framework_central_applied', 'workflow', NULL,
+SELECT 'connector_framework_central_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'integrations.framework',
           'gate', 'test_fingerprint', 'outbox', 'automation_event_outbox'),
         'Package 1 central connector framework: fingerprint gate in DB doors, complete delete, one outbox (migration 999995).'
