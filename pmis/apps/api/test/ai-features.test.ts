@@ -141,7 +141,7 @@ describe('POST /ai/doc-reading', () => {
     expect(r.status).toBe(200);
     const b = r.body as { text: string; sources: { entity: string; display: string }[] };
     expect(b.text).toBe('generated draft');
-    expect(b.sources).toEqual([{ entity: 'upload', id: 'note.png', display: 'note.png' }]);
+    expect(b.sources).toEqual([{ entity: 'upload', id: 'note.png', display: 'note.png', source_version: null, owner: null, review_due: null, fresh: false }]);
     const badMime = await aiUser.api.call('post', '/ai/doc-reading', { filename: 'x.gif', mime: 'image/gif', content_base64: PNG });
     expect(badMime.status).toBe(422);
     const noRight = await viewer.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG });

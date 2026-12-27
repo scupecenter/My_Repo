@@ -39,6 +39,7 @@ import { MatrixAssigneeDto, TaskViewService, UserRefDto, accountStatus, levelCod
 import { assertSeparationOfDuties } from '../approvals-engine/sod';
 import { DbDoorService } from '../platform/db-door';
 
+
 export type RegisterTransition = 'submit' | 'review' | 'approve' | 'reject';
 
 export interface TransitionInfo {
@@ -170,6 +171,8 @@ interface DefRow {
   site_scoped: boolean;
   multiple_per_site: boolean;
   record_types: string[];
+  site_optional_types?: string[];
+  rules?: { site_link?: string } | null;
   approval_levels: number;
   triage_enabled: boolean;
 }
@@ -190,6 +193,8 @@ interface FieldRow {
   section: string | null;
   section_ar: string | null;
   list_catalogue: string | null;
+  applies_to_types?: string[];
+  deprecated_by?: string | null;
 }
 
 interface ChildColumn { code: string; label_en?: string; label_ar?: string | null; type: string; required?: boolean; list_catalogue?: string }
@@ -236,6 +241,9 @@ export class RegistersService {
   /** GR-7: an invoice saved as Paid is refused while the payment switch is on and the 3-way match flags its order (the save is rolled back with the request). */
   private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
     if (key !== 'invoices') return;
+    // 999997: a payment-milestone/IPC tranche is validated and emitted to the Outbox
+    // while its Settings switch is on (off: inert); a refusal rolls the save back.
+    await this.finance.assertPaymentMilestoneLink(rec);
     const d = (rec.data ?? {}) as Record<string, unknown>;
     if (d.invoice_state !== 'Paid') return;
     await this.finance.assertPaymentAllowed(typeof d.procurement_record_id === 'string' ? d.procurement_record_id : null);
@@ -304,7 +312,7 @@ export class RegistersService {
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
   private async definition(key: string): Promise<DefRow> {
     const rows = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, site_optional_types, rules, approval_levels, triage_enabled
       FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled`);
     const d = rows[0];
     if (!d) throw problems.notFound('This register does not exist.');
@@ -416,7 +424,7 @@ export class RegistersService {
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
     const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, site_optional_types, rules, approval_levels, triage_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
     // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
@@ -443,6 +451,8 @@ export class RegistersService {
         site_scoped: d.site_scoped,
         multiple_per_site: d.multiple_per_site,
         record_types: d.record_types,
+        site_optional_types: d.site_optional_types ?? [],
+        site_link: !d.site_scoped ? 'none' : d.rules?.site_link === 'optional' ? 'optional' : 'required',
         approval_levels: d.approval_levels,
         fields,
         record_count: Number(cnt[0]?.n ?? 0),
@@ -481,7 +491,7 @@ export class RegistersService {
   /** The raw field rows of a register with the catalogues they read (cached for one request). */
   private async fieldRows(key: string): Promise<{ rows: FieldRow[]; cats: Map<string, CatalogueInfo> }> {
     const rows = await this.db.tx.$queryRaw<FieldRow[]>(Prisma.sql`
-      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates
+      SELECT rf.register_key, rf.code, rf.label_en, rf.label_ar, rf.field_type, rf.required, rf.derived, rf.options, rf.in_list, rf.section, rs.name_ar AS section_ar, rf.list_catalogue, rf.default_value, rf.prefill_from_last, rf.warn_duplicates, rf.applies_to_types, rf.deprecated_by
       FROM register_fields rf
       LEFT JOIN register_sections rs ON rs.register_key = rf.register_key AND rs.name_en = rf.section
       WHERE rf.register_key = ${key} AND rf.is_active ORDER BY rf.sort_order, rf.code COLLATE "C"`);
@@ -528,6 +538,8 @@ export class RegistersService {
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),
         ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
         ...(f.warn_duplicates ? { warn_duplicates: true } : {}),
+        ...(f.applies_to_types?.length ? { record_types: f.applies_to_types } : {}),
+        ...(f.deprecated_by ? { deprecated_by: f.deprecated_by } : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -636,12 +648,14 @@ export class RegistersService {
     return { row, def };
   }
 
-  async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
-    const def = await this.definition(key);
-    const regs = await this.access.requireRegions(def.module_key, 'view');
-    const projs = await this.access.projects(def.module_key, 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+  /**
+   * G3-2 (0.15.10183, carried into C3-4 by package I): the WHERE conditions of the register list, shared by the list and the totals endpoint so the two can never disagree about which
+   * rows count: the register scope (register key, region visibility, latest-version-only) plus the caller's filters (site, region, state, record type,
+   * triage, entity, site search, saved-view tree). `conds` is the full filter (the filtered count); `scope` is the base scope (the total count);
+   * `search` is the parsed site search (the list's pasted found/not-found). `latest` false keeps every version (the list's all_versions/entity case);
+   * the totals endpoint always totals the latest version of each record.
+   */
+  private async recordConds(auth: AuthContext, key: string, q: Record<string, unknown>, regs: number[] | null, projs: string[] | null, opts: { latest: boolean }): Promise<{ conds: Prisma.Sql[]; scope: Prisma.Sql[]; search: ReturnType<typeof parseSiteSearch>; perspective: Perspective | null; projectId: string | null }> {
     const perspective = this.perspectiveParam(key, oneParam(q, 'perspective'));
     const projectId = this.projectParam(oneParam(q, 'project_id'));
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs, projs)];
@@ -682,7 +696,7 @@ export class RegistersService {
     const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs, projs)];
     if (perspective) scope.push(this.pmoProjectScope(auth));
     if (projectId) scope.push(this.oneProjectScope(projectId));
-    if (oneParam(q, 'all_versions') !== 'true' && entity === undefined) {
+    if (opts.latest) {
       const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
       conds.push(latest);
       scope.push(latest);
@@ -690,12 +704,22 @@ export class RegistersService {
     // F3 (0.15.31): the AND/OR filter of a saved view, compiled on the server against the register's whitelist; the visibility above stays
     const adv = await this.filters.fromQuery(`register-${key}`, q);
     if (adv) conds.push(adv);
+    return { conds, scope, search, perspective, projectId };
+  }
+
+  async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const { conds, scope, search, perspective, projectId } = await this.recordConds(auth, key, q, regs, projs, { latest: oneParam(q, 'all_versions') !== 'true' && oneParam(q, 'entity_id') === undefined });
     // W8 item 6 (0.15.68): the counts, read with the caller's rights (the visibility above and row security), before the cursor narrows the rows.
     // D62: one pass over the register for both numbers (it used to be two full count(*) queries)
-    const JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
+    const REGISTER_JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
     const cn = (await this.db.tx.$queryRaw<{ total: bigint; filtered: bigint }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE ${Prisma.join(scope, ' AND ')}) AS total, count(*) FILTER (WHERE ${Prisma.join(conds, ' AND ')}) AS filtered
-      ${JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs, projs)}`))[0];
+      ${REGISTER_JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs, projs)}`))[0];
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     // Found/not-found answers under the register's project scope too (12312): a pasted
@@ -707,7 +731,7 @@ export class RegistersService {
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${REGISTER_JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
         this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
@@ -715,6 +739,66 @@ export class RegistersService {
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
     return { items: await this.dtos(auth, page, perspective), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+  }
+
+  /**
+   * G3-2 (0.15.10183, carried into C3-4 by package I): the totals of the numeric columns of a register, computed server-side over the permitted, filtered, latest-version records — the
+   * same rows the list shows (recordConds), so a totals row can never disagree with the page. No new permission: the caller needs `view` on the
+   * register's module (requireRegions); a record in a region the caller cannot see is not counted. All five functions (count/sum/avg/min/max) come from
+   * one SQL pass per column; `count` counts filled numeric values only, an empty or non-numeric cell is skipped, `sum` of no values is 0, avg/min/max
+   * of no values are null. Derived columns are refused (their values are not stored); currency and percentage columns are totalled like numbers (the
+   * total is formatted per type on the web). At most 20 columns; without `columns` every numeric non-derived column is totalled, in field order.
+   */
+  async recordTotals(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{
+    key: string; filtered: number;
+    columns: { code: string; count: number; sum: number; avg: number | null; min: number | null; max: number | null }[];
+  }> {
+    const def = await this.definition(key);
+    const regions = await this.access.requireRegions(def.module_key, 'view');
+    const projs = await this.access.projects(def.module_key, 'view');
+    const { rows: fields } = await this.fieldRows(key);
+    const numeric = fields.filter((f) => !f.derived && (f.field_type === 'number' || f.field_type === 'currency' || f.field_type === 'percentage'));
+    const MAX_TOTALS_COLUMNS = 20;
+    let codes: string[];
+    const raw = oneParam(q, 'columns');
+    if (raw !== undefined) {
+      codes = raw.split(',').map((c) => c.trim()).filter(Boolean);
+      if (codes.length > MAX_TOTALS_COLUMNS) throw problems.validation([{ path: '/columns', code: 'too_many_columns', message: `At most ${MAX_TOTALS_COLUMNS} totals columns.` }]);
+      const seen = new Set<string>();
+      for (const code of codes) {
+        if (seen.has(code)) throw problems.validation([{ path: '/columns', code: 'duplicate_column', message: `Column ${code} is listed twice.` }]);
+        seen.add(code);
+        const field = fields.find((f) => f.code === code);
+        if (!field) throw problems.validation([{ path: '/columns', code: 'unknown_column', message: `Unknown column ${code}.` }]);
+        if (field.derived) throw problems.validation([{ path: '/columns', code: 'derived_column', message: `Column ${code} is derived and has no stored value to total.` }]);
+        if (!numeric.some((f) => f.code === code)) throw problems.validation([{ path: '/columns', code: 'not_numeric', message: `Column ${code} is not numeric.` }]);
+      }
+    } else {
+      codes = numeric.slice(0, MAX_TOTALS_COLUMNS).map((f) => f.code);
+    }
+    const { conds } = await this.recordConds(auth, key, q, regions, projs, { latest: true });
+    const where = Prisma.sql`${Prisma.join(conds, ' AND ')}`;
+    const REGISTER_JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
+    const cnt = await this.db.tx.$queryRaw<{ c: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS c ${REGISTER_JOINS} WHERE ${where}`);
+    const filtered = Number(cnt[0]?.c ?? 0);
+    if (!codes.length) return { key, filtered, columns: [] };
+    const branches = codes.map((code) => Prisma.sql`
+      (SELECT ${code} AS code,
+              count(*) FILTER (WHERE num IS NOT NULL)::int AS "count",
+              COALESCE(sum(num), 0)::text AS sum, avg(num)::text AS avg, min(num)::text AS min, max(num)::text AS max
+         FROM (SELECT CASE WHEN r.data ->> ${code} ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> ${code})::numeric END AS num
+                 ${REGISTER_JOINS} WHERE ${where}) t)`);
+    const rows = await this.db.tx.$queryRaw<{ code: string; count: number; sum: string; avg: string | null; min: string | null; max: string | null }[]>(
+      Prisma.join(branches, ' UNION ALL '));
+    const byCode = new Map(rows.map((r) => [r.code, r]));
+    return {
+      key, filtered,
+      columns: codes.map((code) => {
+        const r = byCode.get(code)!;
+        return { code, count: r.count, sum: Number(r.sum), avg: r.avg === null ? null : Number(r.avg), min: r.min === null ? null : Number(r.min), max: r.max === null ? null : Number(r.max) };
+      }),
+    };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo, perspectiveValue?: unknown, projectValue?: unknown): Promise<Record<string, unknown>> {
@@ -1139,6 +1223,22 @@ export class RegistersService {
     return this.dbCall.call<T>(auth, sql, async (id) => (await this.view.userRefs([id])).get(id));
   }
 
+  /** 999711: a typed record may only carry fields of its record type (legacy untyped records keep every field).
+   * A deprecated duplicate (deprecated_by names its single source) is exempt: its stored
+   * value stays writable/readable for legacy records, the form hides it. */
+  private async assertFieldTypes(key: string, recordType: string | null | undefined, data: Record<string, unknown> | undefined): Promise<void> {
+    if (!recordType || !data) return;
+    const rows = await this.db.tx.$queryRaw<{ code: string; applies_to_types: string[] }[]>(Prisma.sql`
+      SELECT code, applies_to_types FROM register_fields
+       WHERE register_key = ${key} AND is_active AND deprecated_by IS NULL AND cardinality(applies_to_types) > 0
+         AND NOT (${recordType} = ANY (applies_to_types))`);
+    const bad = rows.filter((r) => data[r.code] !== undefined && data[r.code] !== null && data[r.code] !== '');
+    if (bad.length) throw problems.validation(bad.map((r) => ({
+      path: `/data/${r.code}`, code: 'not_applicable',
+      message: `Field ${r.code} belongs to record type(s) ${r.applies_to_types.join(', ')}, not ${recordType}.`,
+    })));
+  }
+
   async create(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
     const def = await this.definition(key);
     const body = parse(createSchema, rawBody);
@@ -1154,6 +1254,7 @@ export class RegistersService {
       }
     }
     const data = await this.workOrderData(key, body.data);
+    await this.assertFieldTypes(key, body.record_type, data);
     const id = await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, NULL::uuid, NULL::int, ${body.site_id ?? null}::uuid, ${body.record_type ?? null}::text, ${JSON.stringify(data)}::jsonb,
@@ -1172,6 +1273,7 @@ export class RegistersService {
     const body = parse(patchSchema, rawBody);
     const { row } = await this.rowFor(auth, key, id, 'edit');
     const data = body.data ? await this.workOrderData(key, body.data, row.data ?? {}) : undefined;
+    await this.assertFieldTypes(key, row.record_type, data);
     await this.call<string>(
       auth,
       Prisma.sql`SELECT reg_save_record(${key}::text, ${id}::uuid, ${version}::int, NULL::uuid, NULL::text, ${data ? JSON.stringify(data) : null}::jsonb,
@@ -1257,6 +1359,15 @@ export class RegistersService {
     }
     // the conditional documents that apply now are slots before the database gate counts the missing ones (Q131)
     if (action === 'submit') await this.documents.syncRecordById(id);
+    // 999695: tolerance/CCB from the register approval path itself. Submit
+    // evaluates the Authority & Tolerance Matrix and opens the linked
+    // steering submission when the change is outside tolerance (the database
+    // trigger enforces the same on every path); approve answers the loop
+    // status after the transition, whose AFTER trigger has applied the
+    // approved change to baseline draft/cost/EVM/risk with one Outbox event.
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      await this.call(auth, Prisma.sql`SELECT cc_ensure_steering(${id}::uuid) AS r`);
+    }
     const info = await this.call<TransitionInfo>(
       auth,
       action === 'reject' && body.rejected_slots && body.rejected_slots.length > 0
@@ -1264,7 +1375,11 @@ export class RegistersService {
         : Prisma.sql`SELECT reg_transition_record(${id}::uuid, ${version}::int, ${action}::text, ${body.note ?? null}::text, ${stepOk}::boolean) AS r`,
     );
     await this.acceptanceRefresh(auth, key, id);
-    return this.get(auth, key, id, info);
+    const out = await this.get(auth, key, id, info);
+    if (key === 'change_control' && (action === 'submit' || action === 'approve')) {
+      out.change_control_loop = await this.call(auth, Prisma.sql`SELECT cc_loop_status(${id}::uuid) AS r`);
+    }
+    return out;
   }
 
   async claim(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, release: boolean): Promise<Record<string, unknown>> {
@@ -1385,7 +1500,6 @@ export class RegistersService {
     return this.create(auth, 'quality', { site_id: row.site_id ?? undefined, record_type: row.record_type, data, external_party_id: row.external_party_id });
   }
 
-
   /** 11990: the quality NCR/CAPA settings (ui.features section quality_capa; the seed fills a missing section). */
   private async qualityCapa(): Promise<QualityCapaSettings> {
     const cfg = await this.db.tx.$queryRaw<{ j: { sections?: { quality_capa?: unknown } } }[]>(Prisma.sql`SELECT ui_features_json() AS j`);
@@ -1469,7 +1583,6 @@ export class RegistersService {
       ${JSON.stringify({ ncr_status: 'Verified', closed_date: new Date().toISOString().slice(0, 10), verification: `Verified by ${auth.user.id}` })}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`);
     return this.get(auth, 'quality', id);
   }
-
 
   /** INIT-05/PMI-02: initiation Quality/Acceptance assessment, role
    * holders and acceptance gate. Preview only under the caller's own

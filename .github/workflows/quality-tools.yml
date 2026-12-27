@@ -2,15 +2,14 @@
 # (architecture model validity and drift), Knip (unused files,
 # exports and dependencies), jscpd (copy-paste clones) and Spectral (OpenAPI
 # contract), ast-grep (structural rules) and hadolint (Dockerfile lint)
-# on every pull request and push to main; SonarQube Community
-# (bugs, vulnerabilities, code smells, complexity, duplication) weekly and on
-# manual dispatch as a temporary server inside the job, with no account and
-# no stored secret. Since 2026-12-16 every tool is a shrink-only ratchet
-# gate, not advisory: counts are compared with the baseline measured on main
-# in pmis/tools/quality/ratchet-baseline.json and any growth fails the job.
-# When a fix lowers a count, lower the baseline in the same pull request;
-# never raise a baseline. SonarQube coverage is measured from lcov generated
-# by the real API and web test suites in the sonar job.
+# on every pull request and push to main. SonarQube Community lives in
+# sonar.yml since 2026-12-23: it starts after CI completes on main and
+# consumes the lcov artifacts CI uploaded for that exact commit instead of
+# re-running both test suites. Since 2026-12-16 every tool is a shrink-only
+# ratchet gate, not advisory: counts are compared with the baseline measured
+# on main in pmis/tools/quality/ratchet-baseline.json and any growth fails
+# the job. When a fix lowers a count, lower the baseline in the same pull
+# request; never raise a baseline.
 name: Code quality tools
 
 on:
@@ -54,7 +53,7 @@ jobs:
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
         with:
           path: ~/.cache/structural-lint-tools
-          key: structural-lint-tools-v1
+          key: structural-lint-tools-ast-grep-0.51.4-hadolint-2.16.1-${{ runner.os }}-${{ runner.arch }}
       # Pinned official release binaries, sha256-verified before use
       # (same pinning discipline as the tool images in tool-pins.json).
       - name: Download pinned ast-grep 0.51.4 and hadolint 2.16.1
@@ -136,7 +135,7 @@ jobs:
             pmis/tools/quality/node_modules
             pmis/apps/api/node_modules
             pmis/apps/web/node_modules
-          key: quality-deps-${{ hashFiles('pmis/tools/quality/package-lock.json', 'pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
+          key: quality-deps-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('pmis/tools/quality/package-lock.json', 'pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
       - name: Install quality tools and app dependencies
         if: steps.quality-deps-cache.outputs.cache-hit != 'true'
         run: |
@@ -225,10 +224,16 @@ jobs:
     name: Structurizr/C4 model and drift check
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Write only so a main push can commit the regenerated C4 exports back
+    # automatically; gate runs commit nothing.
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
         with:
-          persist-credentials: false
+          persist-credentials: ${{ github.event_name == 'push' }}
+          fetch-depth: 0
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
         with:
@@ -265,20 +270,36 @@ jobs:
 
       # The generated diagram files are committed in docs
       # (pmis/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
-      # only in the run artifact: a model change that does not regenerate
-      # them in the same pull request fails here instead of leaving stale
-      # diagrams in the repository.
-      - name: Committed diagram exports in docs match the model
+      # only in the run artifact. On a push to main the fresh export is
+      # committed back automatically (directly on main, or through an
+      # auto-merge pull request when branch protection rejects the bot
+      # push), so a merge never leaves main red on C4 export drift. The
+      # inventory/ratchet drift check below still gates every event: a
+      # structural change that is not registered in the C4 model and
+      # inventory, or a grown ratchet, still fails. On schedule and
+      # manual dispatch stale exports fail here and nothing is committed.
+      - name: Commit regenerated C4 exports on main; fail on drift elsewhere
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
-            echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
-            exit 1
+          if [ "${{ github.event_name }}" = "push" ]; then
+            rm -rf pmis/docs/architecture/c4/diagrams
+            mkdir -p pmis/docs/architecture/c4/diagrams
+            cp -R structurizr-c4-reports/. pmis/docs/architecture/c4/diagrams/
+            diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports
+            (cd pmis/tools/quality && npm run check:c4)
+            bash .github/scripts/commit-generated.sh \
+              automation/c4-diagrams \
+              "chore(architecture): regenerate C4 diagrams after merge" \
+              pmis/docs/architecture/c4/diagrams
+          else
+            if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
+              echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
+              exit 1
+            fi
+            echo "Committed C4 diagram exports match the fresh export."
+            (cd pmis/tools/quality && npm run check:c4)
           fi
-          echo "Committed C4 diagram exports match the fresh export."
-
-      - name: Drift check against the recorded inventory
-        working-directory: pmis/tools/quality
-        run: npm run check:c4
 
       - name: Upload the C4 exports
         if: always()
@@ -289,255 +310,3 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  sonar:
-    name: SonarQube Community (temporary in-job server, ratchet gate)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    # Same throwaway CI-only PostgreSQL test values as ci.yml (never reused
-    # outside CI); the API suite needs PostgreSQL 16 to produce real lcov.
-    env:
-      CI_PG_SUPERUSER_PASSWORD: ci-only-postgres-test-value
-      CI_SHAM_APP_PASSWORD: ci-only-sham-app-test-value
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
-        with:
-          persist-credentials: false
-          fetch-depth: 1
-
-      # lcov as a reusable artifact: keyed by the exact commit, a rerun or
-      # nightly on the same head reuses the measured coverage instead of
-      # re-running both suites; a new head always regenerates it.
-      - name: Cache lcov coverage for this commit
-        id: lcov-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: |
-            pmis/apps/api/coverage/lcov.info
-            pmis/apps/web/coverage/lcov.info
-          key: lcov-${{ github.sha }}
-
-      - name: Restore pinned pgvector image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: .tool-images/pgvector.tar
-          key: tool-image-pgvector-e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30-linux-amd64-v1
-      - name: Restore pinned postgres image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: .tool-images/postgres.tar
-          key: tool-image-postgres-69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67-linux-amd64-v1
-      - name: Restore pinned sonarqube image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: .tool-images/sonarqube.tar
-          key: tool-image-sonarqube-94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6-linux-amd64-v1
-      - name: Restore pinned sonar-scanner image cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
-        with:
-          path: .tool-images/sonar-scanner.tar
-          key: tool-image-sonar-scanner-97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe-linux-amd64-v1
-      - name: Load or pull the pinned Sonar/pgvector images (digest-verified)
-        run: python3 .github/scripts/tool-image.py ensure pgvector postgres sonarqube sonar-scanner && rm -rf .tool-images
-      - name: Start PostgreSQL 16 + pgvector for the coverage suites (pinned image)
-        if: steps.lcov-cache.outputs.cache-hit != 'true'
-        run: |
-          docker run -d --name ci-postgres \
-            -e POSTGRES_USER=postgres \
-            -e POSTGRES_PASSWORD="$CI_PG_SUPERUSER_PASSWORD" \
-            -e POSTGRES_DB=postgres \
-            -p 5432:5432 \
-            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
-          for i in $(seq 1 60); do
-            docker exec ci-postgres pg_isready -U postgres && break
-            sleep 2
-          done
-          docker exec ci-postgres pg_isready -U postgres
-
-      - name: Start a temporary SonarQube Community server
-        run: |
-          sudo sysctl -w vm.max_map_count=524288 fs.file-max=131072
-          db_password="$(openssl rand -hex 24)"
-          admin_password="Aa1!$(openssl rand -hex 16)"
-          echo "::add-mask::$db_password"
-          echo "::add-mask::$admin_password"
-          echo "SONAR_DB_PASSWORD=$db_password" >> "$GITHUB_ENV"
-          echo "SONAR_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
-          docker network create sonar-net
-          docker run -d --name sonar-db --network sonar-net \
-            -e POSTGRES_USER=sonar -e POSTGRES_PASSWORD="$db_password" -e POSTGRES_DB=sonar \
-            postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
-          docker run -d --name sonarqube --network sonar-net -p 9000:9000 \
-            --ulimit nofile=131072:131072 --ulimit nproc=8192 \
-            -e SONAR_JDBC_URL=jdbc:postgresql://sonar-db:5432/sonar \
-            -e SONAR_JDBC_USERNAME=sonar -e SONAR_JDBC_PASSWORD="$db_password" \
-            sonarqube:26.12.0.136340-community@sha256:94ee8e7807f7eabc591eb00000a71d6d4e13327e631a3af0cd9b8abe2d3d6be6
-
-      - name: Wait for SonarQube and create an ephemeral analysis token
-        run: |
-          for i in $(seq 1 60); do
-            status="$(curl -s http://localhost:9000/api/system/status | jq -r '.status // empty' || true)"
-            echo "attempt $i: ${status:-unreachable}"
-            [ "$status" = "UP" ] && break
-            sleep 10
-          done
-          test "$(curl -s http://localhost:9000/api/system/status | jq -r '.status')" = "UP"
-          curl -sf -u admin:admin -X POST http://localhost:9000/api/users/change_password \
-            --data-urlencode login=admin --data-urlencode previousPassword=admin --data-urlencode "password=$SONAR_ADMIN_PASSWORD"
-          token="$(curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" -X POST http://localhost:9000/api/user_tokens/generate \
-            -d name=ci-ephemeral -d type=GLOBAL_ANALYSIS_TOKEN | jq -r '.token')"
-          test -n "$token" && test "$token" != "null"
-          echo "::add-mask::$token"
-          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: |
-            pmis/apps/api/package-lock.json
-            pmis/apps/web/package-lock.json
-
-      # Real coverage for SonarQube (was structural 0.0 with no lcov wired):
-      # run the actual API suite on PostgreSQL 16 and the web unit suite with
-      # the v8 coverage provider matching the locked vitest version, emitting
-      # lcov where sonar-project.properties points. The provider is installed
-      # --no-save in this job only, pinned to the exact locked vitest version.
-      - name: Create the sham_app and pmis_app roles (CI test values)
-        if: steps.lcov-cache.outputs.cache-hit != 'true'
-        env:
-          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
-        run: |
-          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
-            -v app_pw="$CI_SHAM_APP_PASSWORD" <<'SQL'
-          SELECT format('CREATE ROLE sham_app LOGIN PASSWORD %L', :'app_pw')
-          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') \gexec
-          SELECT format('CREATE ROLE pmis_app NOLOGIN')
-          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
-          SQL
-
-      - name: API tests with lcov coverage
-        if: steps.lcov-cache.outputs.cache-hit != 'true'
-        working-directory: pmis/apps/api
-        env:
-          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
-          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
-        run: |
-          npm ci --no-audit --no-fund
-          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
-          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
-          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
-          test -s coverage/lcov.info
-
-      - name: Web unit tests with lcov coverage
-        if: steps.lcov-cache.outputs.cache-hit != 'true'
-        working-directory: pmis/apps/web
-        run: |
-          npm ci --no-audit --no-fund
-          vitest_version="$(node -p "require('./node_modules/vitest/package.json').version")"
-          npm install --no-save --ignore-scripts --no-audit --no-fund "@vitest/coverage-v8@$vitest_version"
-          npx vitest run --coverage --coverage.provider=v8 --coverage.reporter=lcov --coverage.reportsDirectory=coverage
-          test -s coverage/lcov.info
-
-      # The test suites installed both dependency trees; scanning with
-      # node_modules present blew the JS/TS bridge heap (run 49776627160:
-      # bridge unresponsive/OOM at the default 4288 MB). The pre-lcov
-      # measurement scanned without node_modules, so remove them again
-      # after the lcov files exist; coverage paths stay in place.
-      - name: Remove installed dependency trees before scanning
-        run: |
-          test -s pmis/apps/api/coverage/lcov.info
-          test -s pmis/apps/web/coverage/lcov.info
-          wc -l pmis/apps/api/coverage/lcov.info pmis/apps/web/coverage/lcov.info
-          rm -rf pmis/apps/api/node_modules pmis/apps/web/node_modules
-
-      - name: Scan with SonarScanner
-        run: |
-          docker run --rm --network host \
-            -v "$PWD:/usr/src" \
-            -e SONAR_HOST_URL=http://localhost:9000 \
-            -e SONAR_TOKEN="$SONAR_TOKEN" \
-            sonarsource/sonar-scanner-cli:12.0@sha256:97c145e4f8fe1786906c604272d17901e745051bc6c8173582f31aac8d0eb7fe
-
-      - name: Collect measures and issue counts
-        run: |
-          mkdir -p sonar-reports
-          for i in $(seq 1 60); do
-            pending="$(curl -s -u "admin:$SONAR_ADMIN_PASSWORD" 'http://localhost:9000/api/ce/component?component=pmis' | jq '[.queue[]?] | length' || echo 1)"
-            current="$(curl -s -u "admin:$SONAR_ADMIN_PASSWORD" 'http://localhost:9000/api/ce/component?component=pmis' | jq -r '.current.status // empty' || true)"
-            echo "attempt $i: queued=$pending current=${current:-none}"
-            if [ "$pending" = "0" ] && { [ "$current" = "SUCCESS" ] || [ -z "$current" ]; }; then break; fi
-            sleep 10
-          done
-          curl -sf -u "admin:$SONAR_ADMIN_PASSWORD" \
-            'http://localhost:9000/api/measures/component?component=pmis&metricKeys=bugs,vulnerabilities,code_smells,security_hotspots,duplicated_lines_density,coverage,complexity,cognitive_complexity,ncloc' \
-            > sonar-reports/measures.json
-          # Export every issue (paginated, ps=500), not only counts: repair
-          # waves need file/line/rule per issue. ps=1 hid the detail.
-          python3 - <<'PYEOF'
-          import base64, json, os, urllib.request
-          auth = base64.b64encode(("admin:" + os.environ["SONAR_ADMIN_PASSWORD"]).encode()).decode()
-          issues, components, page, total, facets = [], {}, 1, None, []
-          while total is None or len(issues) < total:
-              url = ("http://localhost:9000/api/issues/search?componentKeys=pmis"
-                     f"&ps=500&p={page}&facets=types,severities,rules")
-              req = urllib.request.Request(url, headers={"Authorization": "Basic " + auth})
-              with urllib.request.urlopen(req, timeout=60) as resp:
-                  data = json.load(resp)
-              total = data["total"]
-              if page == 1:
-                  facets = data.get("facets", [])
-              issues.extend(data.get("issues", []))
-              for comp in data.get("components", []):
-                  components[comp["key"]] = comp
-              if not data.get("issues"):
-                  break
-              page += 1
-          assert len(issues) == total, f"exported {len(issues)} of {total} issues"
-          with open("sonar-reports/issues.json", "w") as fh:
-              json.dump({"total": total, "issues": issues,
-                         "components": list(components.values()), "facets": facets}, fh)
-          print(f"exported {len(issues)} SonarQube issues in full")
-          PYEOF
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          measures = {m['metric']: m.get('value', '') for m in json.load(open('sonar-reports/measures.json'))['component'].get('measures', [])}
-          issues = json.load(open('sonar-reports/issues.json'))
-          print('## SonarQube Community (temporary server, whole-tree measurement)')
-          print()
-          print('| Measure | Count |')
-          print('|---|---:|')
-          for key in ['ncloc','bugs','vulnerabilities','code_smells','security_hotspots','duplicated_lines_density','coverage','complexity','cognitive_complexity']:
-              print(f"| {key} | {measures.get(key, 'n/a')} |")
-          print(f"| total issues | {issues.get('total', 0)} |")
-          for facet in issues.get('facets', []):
-              for value in facet.get('values', []):
-                  print(f"| {facet['property']}:{value['val']} | {value['count']} |")
-          PY
-
-      # Shrink-only SonarQube gate: total issues and every severity measure
-      # at the recorded 0 baseline, duplication density not above baseline,
-      # and coverage a real measured value above 0 (lcov wired above).
-      - name: SonarQube ratchet gate
-        run: node pmis/tools/quality/check-ratchet.mjs --sonar sonar-reports
-
-      # Measures (with the coverage value), the full issue export, and the
-      # lcov files the coverage was measured from, so coverage > 0 is
-      # provable from the artifact alone.
-      - name: Upload the SonarQube reports and lcov coverage
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
-        with:
-          name: sonarqube-reports
-          path: |
-            sonar-reports/
-            pmis/apps/api/coverage/lcov.info
-            pmis/apps/web/coverage/lcov.info
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Stop the temporary server
-        if: always()
-        run: |
-          docker logs --tail 50 sonarqube || true
-          docker rm -f sonarqube sonar-db ci-postgres || true
-          docker network rm sonar-net || true

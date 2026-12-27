@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { EtagController } from "./versioned-setting.controller";
+import { EtagController } from "../platform/etag.controller";
 import { GoalsService } from "../dashboard/goals.service";
 
 /** Goals with automatic progress (contract tag `settings`, 0.15.160). */

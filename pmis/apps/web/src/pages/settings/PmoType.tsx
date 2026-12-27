@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { fieldErrors, fieldErrorId } from '@/lib/fields';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Data > PMO type (PMO-13, decision PMO-D01): the PMO type setting. Supportive, Controlling,
@@ -103,10 +104,10 @@ export function PmoType() {
                   onChange={(e) => setLim({ tolerances: { ...lim.tolerances, [k]: num(e.target.value) } })} /></label>
             ))}
             <label className="text-sm">{t('pmoType.escalate_to')}
-              <select className="input ms-1" data-testid="pmo-escalate-to" disabled={!can} value={lim.tolerances.escalate_to}
+              <Select className="input ms-1" data-testid="pmo-escalate-to" disabled={!can} value={lim.tolerances.escalate_to}
                 onChange={(e) => setLim({ tolerances: { ...lim.tolerances, escalate_to: e.target.value as PmoGovernanceLimits['tolerances']['escalate_to'] } })}>
                 {(['programme_manager', 'pmo', 'portfolio_board'] as const).map((r) => <option key={r} value={r}>{t(`pmoType.role_${r}`)}</option>)}
-              </select></label>
+              </Select></label>
           </div>
         </fieldset>
         <fieldset className="space-y-2">
@@ -117,10 +118,10 @@ export function PmoType() {
           </label>
           <div className="flex flex-wrap gap-3">
             <label className="text-sm">{t('pmoType.appetite')}
-              <select className="input ms-1" data-testid="pmo-appetite" disabled={!can} value={lim.risk.appetite}
+              <Select className="input ms-1" data-testid="pmo-appetite" disabled={!can} value={lim.risk.appetite}
                 onChange={(e) => setLim({ risk: { ...lim.risk, appetite: e.target.value as PmoGovernanceLimits['risk']['appetite'] } })}>
                 {(['low', 'moderate', 'high'] as const).map((a) => <option key={a} value={a}>{t(`pmoType.appetite_${a}`)}</option>)}
-              </select></label>
+              </Select></label>
             <label className="text-sm">{t('pmoType.max_exposure')}
               <input type="number" min={0} className="input ms-1 w-32" data-testid="pmo-max-exposure" disabled={!can} value={lim.risk.max_single_exposure}
                 onChange={(e) => setLim({ risk: { ...lim.risk, max_single_exposure: num(e.target.value) } })} /></label>
@@ -128,10 +129,10 @@ export function PmoType() {
               <input type="number" min={0} max={100} className="input ms-1 w-24" data-testid="pmo-reserve-pct" disabled={!can} value={lim.risk.reserve_pct}
                 onChange={(e) => setLim({ risk: { ...lim.risk, reserve_pct: num(e.target.value) } })} /></label>
             <label className="text-sm">{t('pmoType.reserve_release')}
-              <select className="input ms-1" data-testid="pmo-reserve-release" disabled={!can} value={lim.risk.reserve_release_requires}
+              <Select className="input ms-1" data-testid="pmo-reserve-release" disabled={!can} value={lim.risk.reserve_release_requires}
                 onChange={(e) => setLim({ risk: { ...lim.risk, reserve_release_requires: e.target.value as PmoGovernanceLimits['risk']['reserve_release_requires'] } })}>
                 {(['programme_manager', 'pmo', 'portfolio_board'] as const).map((r) => <option key={r} value={r}>{t(`pmoType.role_${r}`)}</option>)}
-              </select></label>
+              </Select></label>
           </div>
         </fieldset>
         <fieldset className="space-y-2">

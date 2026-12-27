@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { api } from '@/api/client';
 import { Pmo, pickPmoFoundation } from '@/pages/Pmo';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 
 function open({ route = '/pmo' }: { route?: string } = {}) {
   return renderApp(
@@ -63,7 +63,7 @@ test('picks a project and drills to its regions and sites', async () => {
   expect(await screen.findByTestId('pmo-project-detail-region-1')).toHaveTextContent('Tripoli');
   expect(await screen.findByTestId('pmo-project-detail-best')).toHaveAttribute('href', '/sites/50000000-0000-4000-8000-000000000001');
   expect(await screen.findByTestId('pmo-project-detail-worst')).toHaveAttribute('href', '/sites/50000000-0000-4000-8000-000000000005');
-  await u.selectOptions(screen.getByTestId('pmo-picker'), 'north');
+  await pickSelect(u, screen.getByTestId('pmo-picker'), 'north');
   expect(await screen.findByTestId('pmo-project-detail-region-1')).toHaveTextContent('41.0%');
 });
 

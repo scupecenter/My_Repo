@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Settings > Connect > Pins (migration 8069, contract 0.15.9864; design docs/spec/connect-pins.md). OFF by default: while off, no pin action shows
@@ -49,10 +50,10 @@ export function ConnectPinsSettings() {
           <input type="number" min={1} max={50} className="input w-24" data-testid="pins-max-threads" value={v.max_pinned_threads_per_user ?? 10}
             onChange={(e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 1) patch({ max_pinned_threads_per_user: Math.min(50, Math.floor(n)) }); }} /></label>
         <label className="flex items-center gap-2 text-sm">{t('pins.channel_pinners')}
-          <select className="input" data-testid="pins-channel-pinners" value={v.channel_pinners ?? 'admins'} onChange={(e) => patch({ channel_pinners: e.target.value as ConnectPins['channel_pinners'] })}>
+          <Select className="input" data-testid="pins-channel-pinners" value={v.channel_pinners ?? 'admins'} onChange={(e) => patch({ channel_pinners: e.target.value as ConnectPins['channel_pinners'] })}>
             <option value="admins">{t('pins.pinners_admins')}</option>
             <option value="everyone">{t('pins.pinners_everyone')}</option>
-          </select></label>
+          </Select></label>
         <p className="text-xs text-mute">{t('pins.channel_pinners_note')}</p>
         {toggle('show_pin_event_in_thread', 'pins-show-event', 'pins.show_event', 'pins.show_event_note')}
       </fieldset>

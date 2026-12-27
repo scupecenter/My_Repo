@@ -26,6 +26,23 @@ export const inboundKeySchema = z.object({ reason, expires_at: z.string().dateti
 export const inboundRevokeSchema = z.object({ reason }).strict();
 export const inboundRetrySchema = z.object({ reason }).strict();
 
+/** PUT of a source's retry policy (migration 9901, A9): off by default (legacy 5 tries, 1 minute x 3^attempt, then dead, no alert); the admin chooses the numbers and activates it. */
+export const inboundRetryPolicySchema = z
+  .object({
+    reason,
+    retry_policy_enabled: z.boolean().default(false),
+    retry_max_attempts: z.number().int().min(1).max(20).default(5),
+    retry_backoff_base_seconds: z.number().int().min(5).max(86400).default(60),
+    retry_backoff_multiplier: z.number().min(1).max(10).default(3),
+    retry_backoff_max_seconds: z.number().int().min(5).max(604800).default(1620),
+    retry_jitter_percent: z.number().int().min(0).max(50).default(0),
+    retry_dead_letter_enabled: z.boolean().default(true),
+    retry_alert_enabled: z.boolean().default(false),
+    retry_alert_on: z.enum(["dead", "retry", "both"]).default("dead"),
+  })
+  .strict()
+  .refine((b) => b.retry_backoff_max_seconds >= b.retry_backoff_base_seconds, { path: ["retry_backoff_max_seconds"], message: "At least the base backoff." });
+
 /** POST /settings/integrations/inbound/sources/:id/mode (migration 4085): create entry drafts, or stage changes to existing records found by a match field. */
 export const inboundModeSchema = z
   .object({ reason, mode: z.enum(["create_draft", "propose_change"]), match_field: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/).nullable().default(null) })
