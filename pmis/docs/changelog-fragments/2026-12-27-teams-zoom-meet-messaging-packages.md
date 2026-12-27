@@ -1,1 +1,1 @@
-- Teams/Zoom/Google Meet/extra messaging (packages 2/3/4/51): unified catalogue OFF by default, native pagination followed inbound, Test Connection fingerprint proof before chat activation, full-delete lifecycle, cursor delivery log, FORCE RLS (12733). Sealed secrets only, no env.
+- Teams/Zoom/Google Meet/extra messaging (packages 2/3/4/51): unified catalogue OFF by default, native pagination followed inbound, Test Connection fingerprint proof before chat activation, full-delete lifecycle, cursor delivery log, FORCE RLS (999989). Sealed secrets only, no env.

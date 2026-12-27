@@ -18783,6 +18783,7 @@
     "direction_inbound": "Inbound only",
     "direction_outbound": "Outbound only",
     "conflict_policy": "Conflict policy",
+    "field_mapping": "Field mapping (local field to provider path)",
     "conflict_manual": "Manual review",
     "conflict_external_wins": "External wins",
     "conflict_local_wins": "This system wins",

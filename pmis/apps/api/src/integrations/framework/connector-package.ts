@@ -202,7 +202,8 @@ export function extraMessagingPage(
   if (provider === 'webex') {
     const items = arr(b.items);
     const m = /<([^>]+)>;\s*rel="next"/.exec(linkHeader ?? '');
-    return { items, next: m && /^https:\/\/webexapis\.com\//.test(m[1]) ? m[1] : null };
+    const next = m?.[1];
+    return { items, next: next && /^https:\/\/webexapis\.com\//.test(next) ? next : null };
   }
   return { items: [], next: null };
 }
@@ -312,6 +313,32 @@ export function literalHostRefused(raw: string): string | null {
     return 'private address refused';
   }
   return null;
+}
+
+/** Field Mapping + conflict policy (packages 2/3/4/51): the admin maps a
+ *  local field to a provider dotted path (custom fields included, e.g.
+ *  summary -> description, email -> user_email); unmapped fields keep the
+ *  provider default. Conflict policy: manual/local_wins never overwrite an
+ *  existing local row, external_wins applies the provider copy. */
+export type ConflictPolicy = 'manual' | 'external_wins' | 'local_wins';
+export const conflictPolicyOf = (config: Json): ConflictPolicy =>
+  config.conflict_policy === 'external_wins' || config.conflict_policy === 'local_wins'
+    ? config.conflict_policy : 'manual';
+export const conflictDecision = (policy: ConflictPolicy, exists: boolean): 'apply' | 'skip' =>
+  !exists || policy === 'external_wins' ? 'apply' : 'skip';
+export function applyFieldMapping(record: Json, mapping: unknown): Json {
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) return record;
+  const out: Json = { ...record };
+  for (const [local, path] of Object.entries(mapping as Json)) {
+    if (typeof path !== 'string' || !path || local.startsWith('_')) continue;
+    let v: unknown = record;
+    for (const part of path.split('.')) {
+      if (!v || typeof v !== 'object' || part === '__proto__' || part === 'constructor') { v = undefined; break; }
+      v = (v as Json)[part];
+    }
+    if (v !== undefined) out[local] = v;
+  }
+  return out;
 }
 
 /** Report Center / export rows (no secret material): one row per package. */

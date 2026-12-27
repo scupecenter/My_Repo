@@ -1,8 +1,8 @@
--- 12733_teams_zoom_meet_messaging_completion (packages 2 Teams / 3 Zoom / 4 Meet / 51 extra messaging): full-delete lifecycle,
+-- 999989_teams_zoom_meet_messaging_completion (packages 2 Teams / 3 Zoom / 4 Meet / 51 extra messaging): full-delete lifecycle,
 -- cursor-paginated delivery log, test-connection target door. OFF by default; sealed secrets
 -- only (never returned, never env); FORCE RLS on the outbound tables; deliveries stay the
 -- outbox/DLQ log (queued -> sent/dead, requeue), dedupe UNIQUE(destination_id, notification_id).
--- Mirror: db/sql/12733_teams_zoom_meet_messaging_completion.sql (kept byte-identical).
+-- Mirror: db/sql/999989_teams_zoom_meet_messaging_completion.sql (kept byte-identical).
 
 -- FORCE RLS with a definer-only policy: these tables are read/written only
 -- through SECURITY DEFINER doors (rls-allowlist reason), so the policy names

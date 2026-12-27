@@ -4,6 +4,7 @@ import {
   connectorPackage, connectorReportRows, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest,
   extraMessagingTestRequest, nextCursorOf, redactForLog, retryDecision, withoutActivationProof,
+  applyFieldMapping, conflictDecision, conflictPolicyOf,
 } from '../src/integrations/framework/connector-package';
 const key = Buffer.alloc(32, 3);
 describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => {
@@ -61,6 +62,17 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
     const rocket = extraMessagingPage('rocket_chat',
       { messages: [{ _id: 'a' }], total: 3, offset: 0 });
     expect(rocket.next).toBe('1');
+  });
+  it('field mapping (custom fields) and conflict policy decide every sync door', () => {
+    expect(applyFieldMapping({ summary: 'S', description: 'D', organizer: { email: 'a@b' } },
+      { summary: 'description', organizer_email: 'organizer.email' }))
+      .toMatchObject({ summary: 'D', organizer_email: 'a@b' });
+    expect(applyFieldMapping({ a: 1 }, { x: '__proto__.polluted' })).toEqual({ a: 1 });
+    expect(conflictPolicyOf({})).toBe('manual');
+    expect(conflictDecision('manual', true)).toBe('skip');
+    expect(conflictDecision('local_wins', true)).toBe('skip');
+    expect(conflictDecision('external_wins', true)).toBe('apply');
+    expect(conflictDecision('manual', false)).toBe('apply');
   });
   it('retry/DLQ classification and log redaction carry no secret', () => {
     expect(retryDecision({ http: 429, attempt: 1, retryAfterSeconds: 7 }))

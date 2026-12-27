@@ -3293,7 +3293,7 @@ export interface paths {
         put?: never;
         /**
          * Test Connection before activation (package 51, fingerprint proof)
-         * @description Packages 2/3/4/51 (migration 12733): Teams Graph, Zoom, Google Meet and
+         * @description Packages 2/3/4/51 (migration 999989): Teams Graph, Zoom, Google Meet and
          *     extra messaging (Discord, Mattermost, Rocket.Chat, Webex, Jitsi, Viber,
          *     Signal) are wired into the main external-integrations service, OFF by
          *     default, sealed secret envelope, native pagination followed inbound
@@ -31862,7 +31862,7 @@ export interface paths {
         };
         /**
          * Deliveries log, cursor-paginated (limit + cursor)
-         * @description 0.15.475 + 12733. `admin.settings` view. Answers items, next_cursor and total.
+         * @description 0.15.475 + 999989. `admin.settings` view. Answers items, next_cursor and total.
          */
         get: operations["listOutboundDeliveries"];
         put?: never;

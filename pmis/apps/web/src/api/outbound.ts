@@ -154,7 +154,7 @@ export function useAddCustomChannel() {
 
 export const useTestOutboundDestination = useTestDestination;
 export const useRequeueOutboundDelivery = () => useRequeueDelivery("outboundChannels");
-export interface OutboundTestConnectionResult {
+interface OutboundTestConnectionResult {
   ok: boolean; detail: string; fingerprint: string | null;
   activation_proof: { v: 1; exp: number; mac: string } | null;
   activation_proof_expires_at?: string;

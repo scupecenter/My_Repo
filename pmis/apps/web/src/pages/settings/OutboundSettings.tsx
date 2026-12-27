@@ -53,7 +53,7 @@ const chatHost = (target: string): string => {
 };
 /** AH-52: a chat destination may listen to any kind; webhook and email keep the kinds that are not chat-only (approval_due, sla_escalation stay chat-only). */
 const CHAT_ONLY_EVENTS = ["approval_due", "sla_escalation"];
-export const eventAllowed = (kind: "webhook" | "email" | "chat", e: string) => kind === "chat" || !CHAT_ONLY_EVENTS.includes(e);
+export const eventAllowed = (kind: OutboundKind, e: string) => kind === "chat" || !CHAT_ONLY_EVENTS.includes(e);
 
 export function OutboundSettings() {
   const { t } = useTranslation();
@@ -313,7 +313,7 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <Select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => eventAllowed(k, x))); }}>
                 {KINDS.map((k) => <option key={k} value={k} data-testid={k === "chat" ? "outbound-kind-chat" : undefined}>{t(`outbound.kind_${k}`)}</option>)}
                 {(chq.data?.channels ?? []).filter((c) => c.channel.startsWith("custom_")).map((c) => { const def = (c.definition ?? {}) as { label_en?: string; label_ar?: string }; return <option key={c.channel} value={c.channel}>{def.label_en || c.channel}</option>; })}
               </Select>

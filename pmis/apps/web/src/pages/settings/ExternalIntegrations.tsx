@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, useExtraMessagingTest, useExtraMessagingMessages, useDeleteConnectorConnection, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, useExtraMessagingTest, useExtraMessagingMessages, useExtraMessagingNotify, useDeleteExtraMessagingConnection, useConnectorPackages, useDeleteConnectorConnection, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -133,6 +133,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'sync_attendance', label: 'extint.sync_attendance', type: 'bool' },
     { key: 'import_window_days', label: 'extint.import_window_days', type: 'number' },
     { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'field_mapping', label: 'extint.field_mapping', type: 'map' },
     { key: 'send_updates', label: 'extint.send_updates', type: 'select', options: [
       { value: 'all', label: 'extint.send_all' },
       { value: 'externalOnly', label: 'extint.send_external' },
@@ -163,6 +165,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'webhook_notification_url', label: 'extint.webhook_notification_url', type: 'text' },
     { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
     { key: 'deployment_mode', label: 'extint.deployment_mode', type: 'select', options: [{ value: 'cloud', label: 'intfw.deployment_cloud' }] },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'field_mapping', label: 'extint.field_mapping', type: 'map' },
     { key: 'lobby_bypass', label: 'extint.lobby_bypass', type: 'select', options: ['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited'].map((v) => ({ value: v, label: `extint.lobby_${v}` })) },
   ],
   sharepoint: m365Fields([
@@ -180,6 +184,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'channel', label: 'extint.channel', type: 'text' },
     { key: 'sender', label: 'extint.sender', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'field_mapping', label: 'extint.field_mapping', type: 'map' },
   ],
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
@@ -216,6 +222,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'mute_upon_entry', label: 'extint.zoom_mute_upon_entry', type: 'boolean' },
     { key: 'registration_required', label: 'extint.zoom_registration', type: 'boolean' },
     { key: 'secret_expires_at', label: 'extint.secret_expires_at', type: 'text' },
+    { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'field_mapping', label: 'extint.field_mapping', type: 'map' },
   ],
 };
 
@@ -1409,6 +1417,9 @@ function ExtraMessagingActivity() {
   const { t } = useTranslation();
   const test = useExtraMessagingTest();
   const messages = useExtraMessagingMessages();
+  const notify = useExtraMessagingNotify();
+  const deleteConnection = useDeleteExtraMessagingConnection();
+  const packages = useConnectorPackages();
   const [result, setResult] = useState('');
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-extra_messaging">
@@ -1426,6 +1437,17 @@ function ExtraMessagingActivity() {
             onSuccess: (r) => setResult(r.detail ?? `${r.provider}: ${r.items.length} · ${r.pages}`),
             onError: (e) => setResult(errText(e, t)),
           })}>{t('extint.messages')}</button>
+        <button type="button" className="btn text-sm" data-testid="extint-extra-notify" disabled={notify.isPending}
+          onClick={() => notify.mutate({ event_type: 'task_created', title: 'Test', text: 'Extra messaging test from settings.', reason: 'Extra messaging notify from settings.' }, {
+            onSuccess: (r) => setResult(`${r.provider}: ${r.external_id ?? r.join_url ?? 'ok'}`),
+            onError: (e) => setResult(errText(e, t)),
+          })}>{t('extint.notify')}</button>
+        <button type="button" className="btn text-sm" data-testid="extint-extra-delete" disabled={deleteConnection.isPending}
+          onClick={() => deleteConnection.mutate({ reason: 'Delete extra messaging connection from settings.' }, {
+            onSuccess: () => setResult(t('extint.deleted')),
+            onError: (e) => setResult(errText(e, t)),
+          })}>{t('extint.delete_config')}</button>
+        {packages.data && <span className="text-sm text-mute" data-testid="extint-packages-count">{packages.data.packages.length}</span>}
         {result && <span className="text-sm text-mute" data-testid="extint-extra-result">{result}</span>}
       </div>
     </div>

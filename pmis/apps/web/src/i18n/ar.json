@@ -18783,6 +18783,7 @@
     "direction_inbound": "وارد فقط",
     "direction_outbound": "صادر فقط",
     "conflict_policy": "سياسة التعارض",
+    "field_mapping": "تعيين الحقول (الحقل المحلي إلى مسار المزود)",
     "conflict_manual": "مراجعة يدوية",
     "conflict_external_wins": "الخارجي يفوز",
     "conflict_local_wins": "هذا النظام يفوز",

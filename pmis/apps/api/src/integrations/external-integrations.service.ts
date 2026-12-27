@@ -30,7 +30,7 @@ import {
   collectPages, connectorMobileStatus, connectorPackage, extraMessagingListRequest,
   extraMessagingMissing, extraMessagingPage, extraMessagingSendRequest, extraMessagingSpec,
   extraMessagingTestRequest, nextCursorOf, proofFingerprint, redactForLog, retryDecision,
-  connectorReportRows, withoutActivationProof,
+  connectorReportRows, withoutActivationProof, applyFieldMapping, conflictDecision, conflictPolicyOf,
 } from './framework/connector-package'; // packages 2/3/4/51
 
 type Json = Record<string, unknown>;
@@ -218,6 +218,10 @@ const configSchema = z.object({
   server_url: httpsUrl.optional(),
   room_id: z.string().trim().min(1).max(500).optional(),
   sender: z.string().trim().min(1).max(320).optional(),
+  // Packages 2/3/4/51 sync: conflict policy + field mapping (local -> provider path).
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  field_mapping: z.record(z.string().trim().min(1).max(80),
+    z.string().trim().min(1).max(200)).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -2107,7 +2111,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private async teamsGraphList(config: Json, env: Json, path: string): Promise<Json[]> {
     const cloud = this.teamsCloud(config);
     const graphBase = cloud.graph.replace(/\/v1\.0$/, '');
-    const { items } = await collectPages(async (cursor) => {
+    const { items, truncated } = await collectPages(async (cursor) => {
       let p = path;
       if (cursor) {
         const u = new URL(cursor);
@@ -2119,7 +2123,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         items: (Array.isArray(body.value) ? body.value : []) as Json[],
         next: nextCursorOf('nextLink', body),
       };
-    }, (i) => String(i.id ?? JSON.stringify(i)));
+    }, (i) => String(i.id ?? JSON.stringify(i)), 500);
+    if (truncated) throw new Error('graph list did not finish paginating');
     return items;
   }
 
@@ -3084,7 +3089,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async zoomSyncAttendance(meetingRowId: string, raw: unknown): Promise<Json> {
     const { b, cfg, zoomMeetingId, token } = await this.zoomSyncContext(meetingRowId, raw);
     // Native next_page_token pagination followed, deduped by participant key.
-    const { items: participants } = await collectPages(async (cursor) => {
+    const { items: participants, truncated: zoomTruncated } = await collectPages(async (cursor) => {
       const res = await this.zoomFetch(
         `${cfg.apiBase}/v2/past_meetings/${encodeURIComponent(zoomMeetingId)}/participants?page_size=300`
           + (cursor ? `&next_page_token=${encodeURIComponent(cursor)}` : ''),
@@ -3095,12 +3100,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         items: (Array.isArray(data.participants) ? data.participants : []) as Json[],
         next: nextCursorOf('next_page_token', data),
       };
-    }, (part) => String(part.id ?? part.user_id ?? `${String(part.user_email ?? '')}:${String(part.join_time ?? '')}`));
-    let synced = 0;
-    for (const part of participants) {
-      const email = typeof part.user_email === 'string' ? part.user_email : '';
+    }, (part) => String(part.id ?? part.user_id ?? `${String(part.user_email ?? '')}:${String(part.join_time ?? '')}`), 500);
+    if (zoomTruncated) {
+      throw new ProblemException(502, 'service_unavailable',
+        { detail: 'The Zoom participant list did not finish paginating; try again.' });
+    }
+    const zoomCfg = (await this.setting('zoom')).config;
+    const zoomPolicy = conflictPolicyOf(zoomCfg);
+    const seenKeys = new Set<string>();
+    let synced = 0; let skipped = 0;
+    for (const rawPart of participants) {
+      const part = applyFieldMapping(rawPart, zoomCfg.field_mapping);
+      const email = typeof part.email === 'string' ? part.email
+        : typeof part.user_email === 'string' ? part.user_email : '';
       const join = typeof part.join_time === 'string' ? part.join_time : '';
       const key = String(part.id ?? part.user_id ?? `${email}:${join}`);
+      if (conflictDecision(zoomPolicy, seenKeys.has(key)) === 'skip') { skipped += 1; continue; }
+      seenKeys.add(key);
       await this.door(Prisma.sql`SELECT zoom_attendance_record(${JSON.stringify({
         zoom_meeting_id: meetingRowId, zoom_meeting_ref: zoomMeetingId,
         participant_key: key, email: email || undefined,
@@ -3113,7 +3129,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       })}::jsonb, ${b.reason}::text) AS r`);
       synced += 1;
     }
-    return { ok: true, synced, meeting_id: meetingRowId };
+    return { ok: true, synced, skipped, conflict_policy: zoomPolicy, meeting_id: meetingRowId };
   }
 
   /**
@@ -3459,7 +3475,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       + `?conferenceDataVersion=1&singleEvents=true&orderBy=startTime&maxResults=250`
       + `&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`;
     // Native nextPageToken pagination followed, deduped by event id.
-    const { items } = await collectPages(async (cursor) => {
+    const { items, truncated: meetTruncated } = await collectPages(async (cursor) => {
       const res = await this.pinnedFetch(
         url + (cursor ? `&pageToken=${encodeURIComponent(cursor)}` : ''),
         { headers: { Authorization: `Bearer ${token}` } });
@@ -3470,11 +3486,21 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         items: (Array.isArray(body.items) ? body.items : []) as Json[],
         next: nextCursorOf('nextPageToken', body),
       };
-    }, (ev) => String(ev.id ?? JSON.stringify(ev)));
-    let imported = 0;
-    for (const ev of items) {
+    }, (ev) => String(ev.id ?? JSON.stringify(ev)), 500);
+    if (meetTruncated) {
+      throw new ProblemException(502, 'service_unavailable',
+        { detail: 'The Google Calendar list did not finish paginating; try again.' });
+    }
+    const meetPolicy = conflictPolicyOf(s.config);
+    const existing = await this.door(Prisma.sql`SELECT google_meet_imported_json() AS r`);
+    const existingIds = new Set((Array.isArray(existing.items) ? existing.items as Json[] : [])
+      .map((i) => String(i.google_event_id ?? i.event_id ?? '')));
+    let imported = 0; let skipped = 0;
+    for (const rawEv of items) {
+      const ev = applyFieldMapping(rawEv, s.config.field_mapping);
       const parsed = parseGoogleMeetEvent(ev);
       if (!parsed || !parsed.event_id) continue;
+      if (conflictDecision(meetPolicy, existingIds.has(parsed.event_id)) === 'skip') { skipped += 1; continue; }
       const attendees = Array.isArray(ev.attendees) ? ev.attendees as Json[] : [];
       const attendance = s.config.sync_attendance === false ? [] : attendees.map((a) => ({
         email: typeof a.email === 'string' ? a.email : null,
@@ -3497,7 +3523,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       imported += 1;
     }
     const list = await this.door(Prisma.sql`SELECT google_meet_imported_json() AS r`);
-    return { ok: true, imported, scanned: items.length, items: list.items ?? [] };
+    return { ok: true, imported, skipped, conflict_policy: meetPolicy, scanned: items.length, items: list.items ?? [] };
   }
 
   async googleMeetImported(): Promise<Json> {
@@ -3629,8 +3655,27 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const body = await res.json().catch(() => ({}));
       pageNo += 1;
       return extraMessagingPage(spec.provider, body, res.headers?.link ?? res.headers?.Link ?? null);
-    }, (i) => String(i.id ?? i._id ?? JSON.stringify(i)));
-    return { ok: true, provider: spec.provider, items, pages, truncated };
+    }, (i) => String(i.id ?? i._id ?? JSON.stringify(i)), 500);
+    // Inbound applied locally through the one automation_event_outbox (no
+    // parallel queue): dedupe per provider message id, field mapping applied,
+    // secret-bearing keys redacted before the subject is stored.
+    let applied = 0;
+    for (const rawItem of items) {
+      const item = applyFieldMapping(rawItem, s.config.field_mapping);
+      const mid = String(item.id ?? item._id ?? '');
+      if (!mid) continue;
+      await this.door(Prisma.sql`SELECT public.automation_emit_event(
+        ${'extra_messaging'}::text, ${'message_received'}::text,
+        ${JSON.stringify(redactForLog({ provider: spec.provider, message_id: mid,
+          channel_id: item.channel_id ?? item.room_id ?? s.config.channel_id ?? null,
+          author: item.author ?? item.user_id ?? item.sender ?? null,
+          text: typeof item.text === 'string' ? item.text.slice(0, 2000)
+            : typeof item.content === 'string' ? item.content.slice(0, 2000) : null,
+          conflict_policy: conflictPolicyOf(s.config) }))}::jsonb,
+        ${`extra_messaging:${spec.provider}:${mid}`}::text) AS r`);
+      applied += 1;
+    }
+    return { ok: true, provider: spec.provider, items, pages, truncated, applied };
   }
 
   /** Tests the Jira connection for real before activation: the draft config/secret from the

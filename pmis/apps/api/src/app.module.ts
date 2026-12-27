@@ -563,7 +563,6 @@ GuestAccessController,
       SigninBlockController, // sign-in block (own line)
       // 0.15.206 (own line: the restricted financial summary)
       VideoLinkController, // 0.15.8031 video meeting link
-      DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
       ...PMO_RISK_CONTROLLERS, // PMO risk + predictive (pmo-area.providers)
       TaskChecklistController, // 0.15.887 (own line)
