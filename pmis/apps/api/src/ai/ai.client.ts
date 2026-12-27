@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
+import { parseTranscription, speechEndpoint, transcriptionForm, ttsBody } from "./ai-speech";
 import {
   aiProviderStyleOf, bedrockRegion, chatReplyText, chatRequest, discoveryModels, discoverySupported,
   embeddingsVector, resolveChatRequest, resolveDiscoveryRequest, resolveEmbeddingsRequest,
@@ -31,6 +32,10 @@ export interface AiProviderCfg {
    * Secrets never live here: they stay in the encrypted write-only key slot. */
   style?: string; region?: string; access_key_id?: string;
   vertex_project?: string; vertex_location?: string; embeddings_endpoint_url?: string; embeddings_key_fallback?: boolean;
+  /** Package 43 speech models of this provider (empty = not configured). */
+  speech_model?: string; tts_model?: string; tts_voice?: string;
+  /** Package 13: extra local provider endpoints tried in order after the main local one. */
+  local_fallbacks?: { endpoint_url: string; default_model: string }[];
 }
 export interface AiConfig {
   access: "off" | "read" | "read_write";
@@ -130,7 +135,7 @@ export async function withAiRetry<T>(
  * the connection, so no caller can reach a forbidden address by skipping checkAiEndpoint.
  */
 async function requestPinned(kind: AiProviderKind, method: string, urlText: string,
-  headers: Record<string, string>, body: string | undefined, timeoutMs: number): Promise<Readable> {
+  headers: Record<string, string>, body: string | Buffer | undefined, timeoutMs: number): Promise<Readable> {
   const resolved = await resolvePinnedUrl(urlText, pinnedRule(kind), { timeoutMs });
   if ("error" in resolved) throw new Error(resolved.error);
   // The body is the AI request the admin configured this provider to receive (prompt/embeddings
@@ -396,4 +401,53 @@ export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: s
     if (Date.now() - started >= p.timeout_ms && !(e instanceof AiHttpError)) throw new Error("timeout", { cause: e });
     throw e;
   }
+}
+
+/** Package 43: one Whisper transcription/translation call (pinned, retry, dedupe). */
+export async function callTranscribe(kind: AiProviderKind, p: AiProviderCfg, model: string,
+  apiKey: string | null, input: { bytes: Buffer; fileName: string; contentType: string; language?: string; translate?: boolean },
+): Promise<{ text: string; language: string | null; attempts: number; dedupeKey: string }> {
+  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  if (bad) throw new Error(`endpoint: ${bad}`);
+  const form = transcriptionForm({ model, language: input.language, fileName: input.fileName, contentType: input.contentType, bytes: input.bytes });
+  const dedupeKey = randomUUID();
+  const headers: Record<string, string> = { "content-type": form.contentType, ...dedupeHeaders("openai_compatible", dedupeKey) };
+  if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+  const url = speechEndpoint(p.endpoint_url, input.translate ? "translations" : "transcriptions");
+  const { value, attempts } = await withAiRetry(p.timeout_ms, async (_a, remainingMs) => {
+    const stream = await requestPinned(kind, "POST", url, headers, form.body, remainingMs);
+    try {
+      const parsed = parseTranscription(await readPinnedText(stream));
+      if (!parsed) throw new Error("empty reply");
+      return parsed;
+    } finally { stream.destroy(); }
+  });
+  return { ...value, attempts, dedupeKey };
+}
+
+/** Package 43: one TTS call; returns the audio bytes (mp3), capped at 16 MB. */
+export async function callSpeech(kind: AiProviderKind, p: AiProviderCfg, model: string,
+  apiKey: string | null, input: { text: string; voice?: string },
+): Promise<{ audio: Buffer; contentType: string; attempts: number; dedupeKey: string }> {
+  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  if (bad) throw new Error(`endpoint: ${bad}`);
+  const dedupeKey = randomUUID();
+  const headers: Record<string, string> = { "content-type": "application/json", ...dedupeHeaders("openai_compatible", dedupeKey) };
+  if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+  const body = JSON.stringify(ttsBody({ model, voice: input.voice || p.tts_voice || "alloy", text: input.text }));
+  const { value, attempts } = await withAiRetry(p.timeout_ms, async (_a, remainingMs) => {
+    const stream = await requestPinned(kind, "POST", speechEndpoint(p.endpoint_url, "speech"), headers, body, remainingMs);
+    try {
+      const chunks: Buffer[] = []; let total = 0;
+      for await (const chunk of stream) {
+        total += (chunk as Buffer).byteLength;
+        if (total > 16 * 1024 * 1024) throw new Error("reply too large");
+        chunks.push(chunk as Buffer);
+      }
+      const audio = Buffer.concat(chunks);
+      if (!audio.length) throw new Error("empty reply");
+      return audio;
+    } finally { stream.destroy(); }
+  });
+  return { audio: value, contentType: "audio/mpeg", attempts, dedupeKey };
 }

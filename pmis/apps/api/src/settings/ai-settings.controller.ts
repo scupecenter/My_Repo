@@ -89,6 +89,35 @@ export class AiSettingsController {
     return this.svc.discoverModels(auth, body);
   }
 
+  /** Package 43: POST /settings/ai/speech/transcribe (Whisper STT / translate). */
+  @ExternalCall()
+  @Post("settings/ai/speech/transcribe")
+  @HttpCode(200)
+  async transcribe(@Body() body: unknown) { return this.svc.transcribe(body); }
+
+  /** Package 43: POST /settings/ai/speech/synthesize (TTS). */
+  @ExternalCall()
+  @Post("settings/ai/speech/synthesize")
+  @HttpCode(200)
+  async synthesize(@Body() body: unknown) { return this.svc.synthesize(body); }
+
+  /** Package 43: POST /settings/ai/translate (live translation). */
+  @ExternalCall()
+  @Post("settings/ai/translate")
+  @HttpCode(200)
+  async translateLive(@Body() body: unknown) { return this.svc.translateLive(body); }
+
+  /** Package 43: POST /settings/ai/speech/test (admin + step-up). */
+  @ExternalCall()
+  @Post("settings/ai/speech/test")
+  @HttpCode(200)
+  async testSpeech(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.testSpeech(auth, body); }
+
+  /** Packages 13/38: POST /settings/ai/delete-config (complete delete, audited). */
+  @Post("settings/ai/delete-config")
+  @HttpCode(200)
+  async deleteConfig(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.deleteConfig(auth, body); }
+
   @Get("settings/ai/analytics")
   async analytics(@Query("day") day: string | undefined) {
     return this.svc.analytics(day);

@@ -1494,6 +1494,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
+  ['post', '/settings/ai/delete-config'],
+  ['post', '/settings/ai/speech/test'],
+  ['post', '/settings/ai/translate'],
+  ['post', '/settings/ai/speech/synthesize'],
+  ['post', '/settings/ai/speech/transcribe'],
   ['post', '/settings/ai/discover-models'], // 0.15.12411: the saved provider's model list (admin + step-up)
   ['put', '/settings/ai/embeddings-key'], ['post', '/settings/ai/embeddings-key/clear'], ['post', '/settings/ai/embeddings/test'], // 0.15.12411: independent embeddings key slot
   ['get', '/settings/ai/analytics'],

@@ -30808,6 +30808,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/speech/transcribe:
+    post:
+      tags: [settings]
+      operationId: aiSpeechTranscribe
+      summary: Transcribe audio with the configured speech model (package 43)
+      description: Feature speech OFF by default, ai.view, external lock, pinned-https, retry/dedupe. Optional meeting_id/voice_note_id link.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: Transcript., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /settings/ai/speech/synthesize:
+    post:
+      tags: [settings]
+      operationId: aiSpeechSynthesize
+      summary: Synthesize speech with the configured TTS model (package 43)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: Audio base64., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /settings/ai/translate:
+    post:
+      tags: [settings]
+      operationId: aiTranslateLive
+      summary: Live translation through the configured model (package 43)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: Translation., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /settings/ai/speech/test:
+    post:
+      tags: [settings]
+      operationId: aiSpeechTest
+      summary: Test the speech configuration (package 43)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '403': {$ref: '#/components/responses/Forbidden'}}
+  /settings/ai/delete-config:
+    post:
+      tags: [settings]
+      operationId: aiDeleteConfig
+      summary: Delete the complete AI configuration (packages 13, 38)
+      description: Admin + step-up + reason, audited. Config and sealed keys removed, access OFF.
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/WithReason'}}}}
+      responses: {'200': {description: State after delete., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '403': {$ref: '#/components/responses/Forbidden'}}
   /settings/ai/analytics:
     get:
       operationId: getAiAnalytics

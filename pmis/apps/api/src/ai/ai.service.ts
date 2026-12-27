@@ -11,7 +11,8 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { callEmbeddings, callModel, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { callEmbeddings, callModel, callSpeech, callTranscribe, checkAiEndpoint, discoverProviderModels, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { translatePrompt } from "./ai-speech";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -32,7 +33,7 @@ import { candidateGate81 } from "./ai-registry81.rules";
 
 // One feature list for the whole AI system (union of the ask, memory/semantic and report carriers):
 // every switch lives in ai.config.features, off by default, and no carrier's save may drop another's.
-const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query"] as const;
+const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "doc_pdf", "ask", "ask_memory", "semantic_index", "visual_inspection", "report_summary", "report_anomaly", "report_variance", "report_nl_query", "speech", "live_translation"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 const AI_ASK_DEFAULTS = {
@@ -76,6 +77,13 @@ const providerBody = z.object({
   vertex_location: z.string().max(40).regex(/^[a-z0-9-]*$/).optional(),
   embeddings_endpoint_url: z.string().max(200).regex(/^(https?:\/\/\S+)?$/).optional(),
   embeddings_key_fallback: z.boolean().optional(),
+  speech_model: z.string().max(120).optional(),
+  tts_model: z.string().max(120).optional(),
+  tts_voice: z.string().max(60).optional(),
+  local_fallbacks: z.array(z.object({
+    endpoint_url: z.string().max(200).regex(/^https?:\/\/\S+$/),
+    default_model: z.string().max(120),
+  }).strict()).max(5).optional(),
 }).strict();
 const configBody = z.object({
   access: z.enum(["off", "read", "read_write"]),
@@ -376,6 +384,10 @@ export class AiService {
         vertex_location: p.vertex_location ?? c?.vertex_location ?? "",
         embeddings_endpoint_url: p.embeddings_endpoint_url ?? c?.embeddings_endpoint_url ?? "",
         embeddings_key_fallback: p.embeddings_key_fallback ?? c?.embeddings_key_fallback ?? true,
+        speech_model: p.speech_model ?? c?.speech_model ?? "",
+        tts_model: p.tts_model ?? c?.tts_model ?? "",
+        tts_voice: p.tts_voice ?? c?.tts_voice ?? "",
+        local_fallbacks: p.local_fallbacks ?? c?.local_fallbacks ?? [],
       };
     };
     const providers = { local: keepAdapter("local"), external: keepAdapter("external") };
@@ -497,6 +509,100 @@ export class AiService {
     const started = Date.now();
     await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
     return { ok: true, provider: b.provider, style: aiProviderStyleOf(p), model, ms: Date.now() - started };
+  }
+
+
+  /** Package 43 speech gate: feature switch OFF by default, ai.view, external lock. */
+  private async speechContext(feature: "speech" | "live_translation") {
+    const { cfg, keys } = await this.connection();
+    if (cfg.features?.[feature] !== true) throw problems.forbidden("action_forbidden", "This AI feature is switched off.");
+    const can = await this.one<boolean>(Prisma.sql`SELECT app_has_permission(app_actor(), 'ai', 'view') AS r`);
+    if (!can) throw problems.forbidden("action_forbidden", "No right to use AI features.");
+    const kind = cfg.provider;
+    if (kind === "external" && !cfg.external_allowed)
+      throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    return { cfg, keys, kind, p: cfg.providers[kind] };
+  }
+
+  /** Package 43: transcribe (or translate to English) one voice note / meeting audio. */
+  async transcribe(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      audio_base64: z.string().min(1).max(36_000_000),
+      file_name: z.string().max(120).default("audio.webm"),
+      content_type: z.string().max(80).default("audio/webm"),
+      language: z.string().max(10).optional(),
+      translate: z.boolean().default(false),
+      meeting_id: z.string().uuid().optional(),
+      voice_note_id: z.string().max(200).optional(),
+    }).strict(), raw);
+    const { keys, kind, p } = await this.speechContext("speech");
+    const model = p.speech_model || "";
+    if (!p.endpoint_url || !model)
+      throw problems.validation([{ path: `/providers/${kind}/speech_model`, code: "invalid", message: "Save an endpoint and a speech model first." }]);
+    const bytes = Buffer.from(b.audio_base64, "base64");
+    if (!bytes.length || bytes.length > 25 * 1024 * 1024)
+      throw problems.validation([{ path: "/audio_base64", code: "invalid", message: "Audio must be 1 byte to 25 MB." }]);
+    const r = await callTranscribe(kind, p, model, keys[kind], {
+      bytes, fileName: b.file_name, contentType: b.content_type, language: b.language, translate: b.translate,
+    });
+    return { text: r.text, language: r.language, model, provider: kind, attempts: r.attempts,
+      meeting_id: b.meeting_id ?? null, voice_note_id: b.voice_note_id ?? null };
+  }
+
+  /** Package 43: synthesize speech (TTS) for a text. */
+  async synthesize(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      text: z.string().trim().min(1).max(4000), voice: z.string().max(60).optional(),
+    }).strict(), raw);
+    const { keys, kind, p } = await this.speechContext("speech");
+    const model = p.tts_model || "";
+    if (!p.endpoint_url || !model)
+      throw problems.validation([{ path: `/providers/${kind}/tts_model`, code: "invalid", message: "Save an endpoint and a TTS model first." }]);
+    const r = await callSpeech(kind, p, model, keys[kind], { text: b.text, voice: b.voice });
+    return { audio_base64: r.audio.toString("base64"), content_type: r.contentType,
+      model, provider: kind, attempts: r.attempts };
+  }
+
+  /** Package 43: live text translation through the configured chat model. */
+  async translateLive(raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({
+      text: z.string().trim().min(1).max(20000), target_language: z.string().trim().min(2).max(10),
+    }).strict(), raw);
+    await this.speechContext("live_translation");
+    const r = await this.runFeature("live_translation", translatePrompt(b.text, b.target_language), [], []);
+    return { text: r.text.trim(), target_language: b.target_language, ai_call_id: r.id };
+  }
+
+  /** Package 43: speech Test Connection (admin + step-up) on the saved configuration. */
+  async testSpeech(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const { cfg, keys } = await this.connection();
+    const p = cfg.providers[b.provider];
+    if (!p?.endpoint_url || !p.speech_model)
+      throw problems.validation([{ path: `/providers/${b.provider}/speech_model`, code: "invalid", message: "Save an endpoint and a speech model first." }]);
+    if (b.provider === "external" && !cfg.external_allowed)
+      throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    const started = Date.now();
+    // 0.1s of silence (WAV header + samples) proves the real transcription door.
+    const wav = Buffer.concat([Buffer.from("RIFF$\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80>\x00\x00\x00}\x00\x00\x02\x00\x10\x00data\x00\x00\x00\x00", "latin1")]);
+    await callTranscribe(b.provider, p, p.speech_model, keys[b.provider],
+      { bytes: wav, fileName: "probe.wav", contentType: "audio/wav" }).catch((e: Error) => {
+        if (/empty reply/.test(e.message)) return null; // door answered, silence has no text
+        throw e;
+      });
+    return { ok: true, provider: b.provider, model: p.speech_model, ms: Date.now() - started };
+  }
+
+  /** Packages 13/38: delete the complete AI configuration from the screen
+   * (config + provider keys + embeddings keys, access OFF, audited). */
+  async deleteConfig(auth: AuthContext, raw: unknown): Promise<AiState> {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    await this.one(Prisma.sql`SELECT admin_delete_ai_config(${b.reason}::text) AS r`);
+    return this.state();
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {
