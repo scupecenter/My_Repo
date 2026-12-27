@@ -20,8 +20,9 @@ Web:
 - `docs/changelog-fragments/2026-11-29-restore-test-timer-b1.md`
 
 ## Package 28 resolution (with #3898, 999950)
-- Two layers, no scheduler conflict: these systemd timers test the infra
-  restic/pgBackRest copies weekly (Sunday 04:00 database, 05:00 files); the
+- Two layers, no scheduler conflict: these service units (no installer
+  timers; cadence owned by Settings > Backup) test the infra
+  restic/pgBackRest copies weekly; the
   Settings backup connector in #3898 runs its own weekly restore test of the
   newest destination object (local/S3/Drive) from the API scheduler. Each
   tests a different copy; both are lock-guarded one-at-a-time and record

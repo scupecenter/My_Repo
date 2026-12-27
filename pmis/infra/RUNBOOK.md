@@ -289,12 +289,12 @@ sudo bash pmis/infra/backup/test-db-backup.sh
 
 ### 8.7a Automatic weekly restore tests and the monthly drill circuit
 
-When the nightly `pg_dump` copy is set up (`DB_DUMP_RESTIC_REPOSITORY`), the installer also adds the database restore-test timer (Sundays 04:00).
+When the nightly `pg_dump` copy is set up (`DB_DUMP_RESTIC_REPOSITORY`), the installer adds the database restore-test service unit only; the weekly cadence is owned by Settings > Backup (no installer timers).
 `db-restore-test.sh` restores the newest `db-dump` snapshot into a scratch database `drill_*`, checks that the dump is not older than `BACKUP_LATE_HOURS`
 (26), that migrations are recorded, that `users`, `groups` and `audit_log` exist and that the copy has no more migrations than the live database, then
 drops the scratch database. It writes a job run `db_restore_test` (Logs > Job runs). A failure is a System Log error (source `backup`) and the
 `backup_late` alert; a pass is an info row. It never touches the live database.
-The stored files have the same: the files restore-test timer (Sundays 05:00, added by `install-file-backup.sh`) runs `files-restore-test.sh` as the
+The stored files have the same: the files restore-test service (added by `install-file-backup.sh`, scheduled weekly from Settings > Backup) runs `files-restore-test.sh` as the
 service user: the newest restic snapshot must be at most 30 hours old (`FILES_BACKUP_LATE_HOURS`), `restic check --read-data-subset=5%` must pass, and up to
 20 files spread over the snapshot are restored into a scratch folder and compared with the listed size (the folder is removed). It writes a job run
 `files_restore_test`; a failed run raises the failed-job alert.
