@@ -8,6 +8,7 @@ import { resetExcelSecuritySettings } from '../src/imports/excel-security';
 import { resetExcelRateLimit } from '../src/imports/excel-upload-gate';
 import { extractGuardedWorkbook, openWorkbook } from '../src/imports/import-runner';
 import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
+import { ClamdScanner, registerSettingsScanner } from '../src/documents/clamav';
 
 /**
  * Item 3 (Ahmed 2026-12-16): the virus scan runs before the Excel parser on every import path.
@@ -20,21 +21,18 @@ import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
 describe('virus scan before the Excel parser (item 3)', () => {
   let clamd: FakeClamd;
   let sockDir: string;
-  const savedEnv = { MALWARE_SCAN: process.env.MALWARE_SCAN, CLAMD_SOCKET: process.env.CLAMD_SOCKET };
 
   beforeAll(async () => {
     resetExcelSecuritySettings(); // defaults: virus_scan_required, fail_closed, worker on
     sockDir = mkdtempSync(join(tmpdir(), 'sham-item3-clamd-'));
     clamd = await startFakeClamd(join(sockDir, 'clamd.sock'));
-    process.env.MALWARE_SCAN = 'clamd';
-    process.env.CLAMD_SOCKET = clamd.socketPath;
+    // Packages 30/58: zero env activation; the gate uses the one Settings
+    // scanner registered by storage (here the fake clamd over its socket).
+    registerSettingsScanner(new ClamdScanner({ socket: clamd.socketPath, timeoutMs: 10000 }));
   });
 
   afterAll(async () => {
-    if (savedEnv.MALWARE_SCAN === undefined) delete process.env.MALWARE_SCAN;
-    else process.env.MALWARE_SCAN = savedEnv.MALWARE_SCAN;
-    if (savedEnv.CLAMD_SOCKET === undefined) delete process.env.CLAMD_SOCKET;
-    else process.env.CLAMD_SOCKET = savedEnv.CLAMD_SOCKET;
+    registerSettingsScanner(null);
     await clamd.close();
     rmSync(sockDir, { recursive: true, force: true });
   });

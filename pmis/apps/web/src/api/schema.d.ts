@@ -111405,13 +111405,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Config */
+            /** @description Config, secret_set, fingerprint and gate state */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorSave: {
@@ -111436,6 +111438,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorDeliveries: {
@@ -111460,6 +111464,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorDeliveriesRetry: {
@@ -111478,6 +111484,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorDeliveriesRequeue: {
@@ -111502,6 +111510,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorTest: {
@@ -111526,6 +111536,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorVirusTotalLookup: {
@@ -111550,6 +111562,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorIcapScan: {
@@ -111574,6 +111588,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scanConnectorWipe: {
@@ -111591,13 +111607,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Wiped */
+            /** @description Wiped, back to OFF */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listDocuments: {

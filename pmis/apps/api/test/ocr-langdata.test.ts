@@ -19,7 +19,8 @@ describe('OCR language data is vendored', () => {
     try {
       expect(ocrWorkerOptions()).toEqual({ langPath: ocrLangPathDefault(), cacheMethod: 'none', gzip: true });
       process.env.SHAM_OCR_LANG_PATH = ' /opt/ocr ';
-      expect(ocrWorkerOptions().langPath).toBe('/opt/ocr');
+      // Package 30: zero env in the activation/data path; the packaged data always wins.
+      expect(ocrWorkerOptions().langPath).toBe(ocrLangPathDefault());
     } finally {
       if (saved === undefined) delete process.env.SHAM_OCR_LANG_PATH; else process.env.SHAM_OCR_LANG_PATH = saved;
     }

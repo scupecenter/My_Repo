@@ -173,7 +173,7 @@ describe('unified connector activation framework (points 11-12)', () => {
   };
 
   it('ships one template for each of the fourteen connectors with hosting modes and provider probes', () => {
-    expect(CONNECTOR_TEMPLATES).toHaveLength(14);
+    expect(CONNECTOR_TEMPLATES).toHaveLength(16);
     expect(CONNECTOR_TEMPLATES.map((t) => t.id)).toEqual([
       'microsoft-teams', 'zoom', 'google-meet', 'connect', 'livekit', 'e2e-encryption',
       'ai-assistant', 'ai-providers', 'voice-translation', 'sharepoint-onedrive',
@@ -760,8 +760,8 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
-    expect(templates.body.items).toHaveLength(20);
-    expect(templates.body.activation_templates).toHaveLength(14);
+    expect(templates.body.items).toHaveLength(22);
+    expect(templates.body.activation_templates).toHaveLength(16);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
@@ -798,7 +798,7 @@ describe('integration framework doors (9991, database)', () => {
     const mine = (list.body.items as { key: string; config: unknown; activation: { health: { status: string } } }[])
       .find((c) => c.key === akey);
     expect(mine?.activation.health.status).toBe('healthy');
-    expect(list.body.templates).toHaveLength(14);
+    expect(list.body.templates).toHaveLength(16);
     const resaved = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
       auth_type: 'none', config: mine?.config, reason,

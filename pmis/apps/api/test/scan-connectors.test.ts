@@ -5,6 +5,7 @@ import {
   validateClamdEndpoint, validateFieldMapping, validateIcapUrl, validateScanConfig,
   validateVirusTotalBase, virusTotalUploadBody, virusTotalVerdict,
 } from "../src/documents/scan-connectors.rules";
+import { SettingsScanner } from "../src/documents/storage.service";
 
 /** Packages 30/58 acceptance (pure layer; socket/HTTP doors run in CI). */
 describe("scan connectors 30/58", () => {
@@ -111,5 +112,15 @@ describe("scan connectors 30/58", () => {
     const fp = scanConfigFingerprint({ enabled: true, host: "clamd.local" });
     expect(fp).toMatch(/^[0-9a-f]{64}$/);
     expect(scanConfigFingerprint({ host: "clamd.local", enabled: true })).toBe(fp);
+  });
+  it("download quarantine arms only when a scanner is enabled with a passed Test", async () => {
+    const scannerWith = (scan: Record<string, unknown>) => new SettingsScanner({
+      client: { $queryRaw: async () => [{ value: scan }] },
+    } as never);
+    expect(await scannerWith({ enabled: false }).anyEnabled()).toBe(false);
+    const cfg: Record<string, unknown> = { enabled: true, clamav_enabled: true, clamd_host: "127.0.0.1", clamd_port: 3310, test_ok: true };
+    cfg.test_fingerprint = scanConfigFingerprint(cfg);
+    expect(await scannerWith(cfg).anyEnabled()).toBe(true);
+    expect(await scannerWith({ ...cfg, clamd_port: 3311 }).anyEnabled()).toBe(false);
   });
 });

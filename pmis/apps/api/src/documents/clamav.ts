@@ -22,6 +22,8 @@ export interface ScanVerdict {
 export interface Scanner {
   scan(body: Buffer | Readable, storageKey?: string): Promise<ScanVerdict>;
   ping(): Promise<boolean>;
+  /** True when a scanner is enabled in Settings with a passed Test fingerprint (download quarantine applies only then). */
+  anyEnabled?(): Promise<boolean>;
 }
 
 export interface ClamdOptions {

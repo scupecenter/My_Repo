@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { DbService } from '../db/db.service';
+import { DbCallService } from '../db/db-call.service';
 import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../common/job-hours';
@@ -24,6 +25,7 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
     private readonly storage: StorageService,
     private readonly runs: JobRunsService,
     private readonly db: DbService,
+    private readonly call: DbCallService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -84,7 +86,7 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
       // Packages 30/58: due scan deliveries (VirusTotal/ICAP retry ledger)
       // are retried in the same nightly pass; dead letters go to the outbox.
       const deliveries = await new ScanConnectorsService(
-        this.db, null as never, this.storage, this.config,
+        this.call, null as never, this.storage, this.config,
       ).retryDeliveriesSystem().catch(() => ({ claimed: 0, delivered: 0, failed: 0 })) as
         { claimed: number; delivered: number; failed: number };
       await this.runs.finish(id, r.failed > 0 ? 'failed' : 'ok', r.done + r.infected, r.failed > 0 ? `${r.failed} file(s) could not be rescanned` : null,

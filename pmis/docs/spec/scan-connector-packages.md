@@ -21,8 +21,10 @@ config fingerprint durably; enabling and every runtime gate (upload,
 rescan, OCR pass, Excel gate, support attachments, manual lookup/ICAP,
 delivery retry) refuse a config whose fingerprint differs.
 
-Unscanned files stay `pending_rescan` in download quarantine and are never
-clean until every enabled scanner passes. ClamAV scans the real bytes by
+Unscanned files stay `pending_rescan` and are never clean until every
+enabled scanner passes; download quarantine applies while a scanner is
+enabled with a passed Test fingerprint, and with every connector OFF
+(the default) downloads behave exactly as before activation. ClamAV scans the real bytes by
 INSTREAM from the Settings endpoint; OCR reads clean files with the
 Settings languages; VirusTotal is a pinned-https hash lookup to
 VirusTotal itself only, with real-byte upload for analysis only when the

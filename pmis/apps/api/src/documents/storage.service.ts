@@ -37,6 +37,7 @@ export interface ObjectStorage {
   putStream(key: string, body: Readable, size: number, replace?: boolean): Promise<void>;
 }
 
+const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
 const KEY_RE = /^[a-z0-9]+(\/[a-z0-9-]+)+$/;
 
 function checkKey(key: string): void {
@@ -347,8 +348,13 @@ export class ProtectedStorage implements ObjectStorage {
     const row = await this.meta.get(key);
     if (!row) return this.raw.get(key);                     // legacy plaintext object
     if (row.scan_status === 'infected') throw new ProblemException(404, 'not_found', { detail: 'The file does not exist.' });
-    // Q195: a file stored while the scanner was down (fail_open) stays in quarantine until the rescan passes it
-    if (row.scan_status === 'pending_rescan') {
+    // Q195 + packages 30/58: a pending file stays in download quarantine only while a
+    // scanner is actually enabled in Settings (passed Test fingerprint). With every
+    // connector OFF (the default) the file is never marked clean, but downloads keep
+    // working exactly as before activation; enabling a scanner re-arms quarantine
+    // until the rescan passes it.
+    if (row.scan_status === 'pending_rescan' && this.scanner
+      && (this.scanner.anyEnabled ? await this.scanner.anyEnabled() : true)) {
       throw new ProblemException(409, 'file_pending_scan', { detail: 'The file waits for the virus scan and cannot be downloaded yet: try again later.' });
     }
     const master = this.keys.keys.get(row.key_id);
@@ -571,6 +577,16 @@ export class SettingsScanner implements Scanner {
       };
       await this.db.client.$queryRaw(Prisma.sql`SELECT scan_connector_delivery_enqueue(${JSON.stringify(body)}::jsonb)`);
     } catch { /* the verdict stays pending_rescan; the nightly rescan is the backstop */ }
+  }
+
+  /** Download-quarantine gate: any enabled, fingerprint-passed scanner configured. */
+  async anyEnabled(): Promise<boolean> {
+    const s = await this.settings('documents.scan_connectors');
+    if (scanGateVerdict(s).ok && s.clamav_enabled === true) return true;
+    const vt = await this.settings('documents.virustotal_icap');
+    if (!scanGateVerdict(vt).ok) return false;
+    if (typeof vt.icap_url === 'string' && vt.icap_url.length > 0) return true;
+    return (await this.apiKey()).length > 0;
   }
 
   async ping(): Promise<boolean> {

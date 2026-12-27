@@ -19818,7 +19818,10 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Config, secret_set, fingerprint and gate state } }
+      responses:
+        '200': { description: 'Config, secret_set, fingerprint and gate state' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/save:
     post:
       operationId: scanConnectorSave
@@ -19828,7 +19831,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Saved config without secrets } }
+      responses:
+        '200': { description: 'Saved config without secrets' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/deliveries:
     post:
       operationId: scanConnectorDeliveries
@@ -19838,12 +19844,18 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Page of deliveries with next_cursor } }
+      responses:
+        '200': { description: 'Page of deliveries with next_cursor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/deliveries/retry:
     post:
       operationId: scanConnectorDeliveriesRetry
       summary: Retry due scan deliveries once (dead-letter through automation_event_outbox)
-      responses: { '200': { description: Retry outcome counts } }
+      responses:
+        '200': { description: 'Retry outcome counts' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/deliveries/requeue:
     post:
       operationId: scanConnectorDeliveriesRequeue
@@ -19853,7 +19865,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Requeued delivery } }
+      responses:
+        '200': { description: 'Requeued delivery' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/test:
     post:
       operationId: scanConnectorTest
@@ -19863,7 +19878,10 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Test result with config fingerprint } }
+      responses:
+        '200': { description: 'Test result with config fingerprint' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/virustotal/lookup:
     post:
       operationId: scanConnectorVirusTotalLookup
@@ -19873,7 +19891,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Scan verdict } }
+      responses:
+        '200': { description: 'Scan verdict' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/icap/scan:
     post:
       operationId: scanConnectorIcapScan
@@ -19883,7 +19904,10 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Scan verdict } }
+      responses:
+        '200': { description: 'Scan verdict' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents/scan-connectors/wipe:
     post:
       operationId: scanConnectorWipe
@@ -19893,7 +19917,10 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Wiped, back to OFF } }
+      responses:
+        '200': { description: 'Wiped, back to OFF' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /documents:
     get:
       tags: [documents]

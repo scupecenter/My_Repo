@@ -103,7 +103,11 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     const cfgRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ cfg: Record<string, unknown> | null }[]>`
       SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.scan_connectors') AS cfg`);
     const cfg = cfgRows[0]?.cfg ?? {};
-    const boundOn = cfg.ocr_enabled === true && scanGateVerdict(cfg).ok;
+    const legacyRows = await this.asJob('document_text', (tx) => tx.$queryRaw<{ cfg: Record<string, unknown> | null }[]>`
+      SELECT (SELECT s.value FROM public.settings s WHERE s.key = 'documents.ocr_enabled') AS cfg`);
+    const legacyCfg = legacyRows[0]?.cfg as { enabled?: unknown } | boolean | null;
+    const legacyOn = legacyCfg === true || (typeof legacyCfg === 'object' && legacyCfg?.enabled === true);
+    const boundOn = legacyOn && cfg.ocr_enabled === true && scanGateVerdict(cfg).ok;
     if (!boundOn) return { done: 0, failed: 0 };
     const languages = Array.isArray(cfg.languages)
       ? (cfg.languages as string[]).filter((l) => l === 'ara' || l === 'eng') : undefined;
