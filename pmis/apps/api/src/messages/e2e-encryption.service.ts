@@ -89,6 +89,14 @@ export class E2eEncryptionService {
     return { saved: true };
   }
 
+  /** GET /messages/e2e/identity/backup — my own sealed backup for restore; the server cannot open it. */
+  async identityBackupGet(auth: AuthContext): Promise<{ has_recovery_backup: boolean; recovery_backup: string | null }> {
+    void auth;
+    const rows = await this.db.rows<{ j: { has_recovery_backup: boolean; recovery_backup: string | null } }>(
+      Prisma.sql`SELECT e2e_identity_backup_json() AS j`);
+    return rows[0]!.j;
+  }
+
   /** DELETE /messages/e2e/identity — complete delete: identity, sealed backup and every device wiped (999801). Works while E2E is off; reason + step-up, audited, one outbox event. */
   async identityDelete(auth: AuthContext, raw: unknown): Promise<{ deleted: boolean; devices_deleted: number; has_identity: boolean }> {
     const b = parse(deleteIdentitySchema, raw);

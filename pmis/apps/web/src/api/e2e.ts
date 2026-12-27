@@ -60,6 +60,15 @@ export function useSetE2eSettings() {
   });
 }
 
+/** Complete delete of the saved E2E settings row; the off-by-default preset answers again. */
+export function useDeleteE2eSettings() {
+  const qc = useQueryClient();
+  return useMutation<E2eSettingsState, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del('/settings/connect-e2e', { version, body: { reason } }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['e2e-settings'] }); },
+  });
+}
+
 export const useE2eIdentity = (enabled = true) => useQuery({ queryKey: ['e2e-identity'], enabled, queryFn: () => api.get<E2eIdentity>('/messages/e2e/identity') });
 
 export function useCreateIdentity() {
@@ -75,6 +84,13 @@ export function useSaveBackup() {
   return useMutation<{ saved: boolean }, ApiError, { recovery_backup: string }>({
     mutationFn: (body) => api.post('/messages/e2e/identity/backup', { body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['e2e-identity'] }); },
+  });
+}
+
+/** My own sealed recovery backup, fetched on demand for the restore flow; only the recovery code opens it. */
+export function useRecoveryBackup() {
+  return useMutation<{ has_recovery_backup: boolean; recovery_backup: string | null }, ApiError, void>({
+    mutationFn: () => api.get('/messages/e2e/identity/backup'),
   });
 }
 

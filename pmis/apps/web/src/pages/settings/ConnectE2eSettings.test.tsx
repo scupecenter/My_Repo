@@ -36,6 +36,26 @@ describe('Connect E2E settings (9631)', () => {
     expect(screen.getByTestId('eset-no-devices')).toBeInTheDocument();
   });
 
+  it('fetches my sealed recovery backup for restore, and deletes the saved settings back to off', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ enabled: boolean; version: number }>('/settings/connect-e2e');
+    if (!cur.enabled) await api.put('/settings/connect-e2e', { version: cur.version, body: { reason: 'Turn E2E on for the test', value: { enabled: true } } });
+    const identity = await api.get<{ has_identity: boolean }>('/messages/e2e/identity');
+    if (!identity.has_identity) {
+      await api.post('/messages/e2e/identity', { body: { identity_public_key: 'A'.repeat(43) + '=' } });
+    }
+    await api.post('/messages/e2e/identity/backup', { body: { recovery_backup: 'sealed-backup-blob' } });
+    const fetched = await api.get<{ has_recovery_backup: boolean; recovery_backup: string | null }>('/messages/e2e/identity/backup');
+    expect(fetched).toEqual({ has_recovery_backup: true, recovery_backup: 'sealed-backup-blob' });
+    const before = await api.get<{ version: number }>('/settings/connect-e2e');
+    const deleted = await api.del<{ enabled: boolean; recovery_policy: string }>('/settings/connect-e2e',
+      { version: before.version, body: { reason: 'Remove the saved E2E settings' } });
+    expect(deleted.enabled).toBe(false);
+    expect(deleted.recovery_policy).toBe('optional');
+    const after = await api.get<{ enabled: boolean }>('/settings/connect-e2e');
+    expect(after.enabled).toBe(false);
+  });
+
   it('refuses a save without If-Match and a bad value', async () => {
     await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/connect-e2e');

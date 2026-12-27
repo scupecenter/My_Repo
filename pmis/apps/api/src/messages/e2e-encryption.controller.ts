@@ -36,6 +36,12 @@ export class E2eEncryptionController {
     return this.e2e.identityBackup(auth, body);
   }
 
+  /** My own sealed recovery backup, for the restore flow; only the recovery code on the client opens it. */
+  @Get('e2e/identity/backup')
+  getBackup(@Auth() auth: AuthContext): Promise<{ has_recovery_backup: boolean; recovery_backup: string | null }> {
+    return this.e2e.identityBackupGet(auth);
+  }
+
   @Get('e2e/devices')
   devices(@Auth() auth: AuthContext): Promise<E2eDeviceDto[]> {
     return this.e2e.devicesList(auth);

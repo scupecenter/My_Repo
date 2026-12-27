@@ -48762,7 +48762,11 @@ export interface paths {
          */
         put: operations["setConnectE2eSettings"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete the saved Connect E2E settings (System Admin, reason, step-up, If-Match)
+         * @description 999801. Complete delete of the saved connect.features.e2e settings row; the off-by-default preset answers again (enabled false, scope on, recovery optional). Identity keys, devices and encrypted threads are untouched. Audited connect_e2e_settings_delete with one deduped automation_event_outbox event.
+         */
+        delete: operations["deleteConnectE2eSettings"];
         options?: never;
         head?: never;
         patch?: never;
@@ -48843,7 +48847,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Fetch my sealed recovery backup to restore my identity key on a new device
+         * @description 999801. My own sealed recovery backup for the restore flow; the row is chosen by the signed-in actor, never by a parameter, so nobody can fetch another person backup. The blob is opaque and only the recovery code on the client opens it. Refused while connect.features.e2e is off.
+         */
+        get: operations["getE2eRecoveryBackup"];
         put?: never;
         /**
          * Save my recovery backup (an opaque client-encrypted blob the server cannot read)
@@ -170835,6 +170843,39 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    deleteConnectE2eSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The off-by-default door state after the delete */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2eSettingsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getE2eIdentity: {
         parameters: {
             query?: never;
@@ -170925,6 +170966,37 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    getE2eRecoveryBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sealed backup, or null when none is saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        has_recovery_backup: boolean;
+                        recovery_backup: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description The door is off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listE2eDevices: {

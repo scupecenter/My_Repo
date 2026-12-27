@@ -366,7 +366,7 @@ function Bubble({ m, testid, label, decrypted, meId, threadId, features, targets
 }) {
   const { t, i18n } = useTranslation();
   // An encrypted message never renders its ciphertext: the clear text comes from this device's keys, or a locked
-  // placeholder when the key is not here (a new device, or a member added after the message was sent).
+  // locked notice when the key is not here (a new device, or a member added after the message was sent).
   const body = m.e2e ? decrypted ?? null : m.body;
   const edit = useEditMessage(threadId);
   const del = useDeleteMessage(threadId);

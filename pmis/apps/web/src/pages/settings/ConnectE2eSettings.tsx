@@ -2,11 +2,11 @@ import { KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { E2eSettings } from '@/api/e2e';
-import { useApproveDevice, useCreateIdentity, useDeleteIdentity, useE2eDevices, useE2eDirectoryLog, useE2eDirectoryTest, useE2eIdentity, useE2eSettings, useRegisterDevice, useRevokeDevice, useSaveBackup, useSetE2eSettings } from '@/api/e2e';
+import { useApproveDevice, useCreateIdentity, useDeleteE2eSettings, useDeleteIdentity, useE2eDevices, useE2eDirectoryLog, useE2eDirectoryTest, useE2eIdentity, useE2eSettings, useRecoveryBackup, useRegisterDevice, useRevokeDevice, useSaveBackup, useSetE2eSettings } from '@/api/e2e';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { generateDeviceKeys, generateIdentityKey, generateRecoveryCode, createRecoveryBackup, getIdentityKey, storeDeviceKey, storeIdentityKey, supportsE2e } from '@/lib/e2eCrypto';
+import { generateDeviceKeys, generateIdentityKey, generateRecoveryCode, createRecoveryBackup, getIdentityKey, importIdentityKey, openRecoveryBackup, storeDeviceKey, storeIdentityKey, supportsE2e } from '@/lib/e2eCrypto';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -24,6 +24,8 @@ export function ConnectE2eSettings() {
   const [draft, setDraft] = useState<E2eSettings | null>(null);
   const [open, setOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteSettingsOpen, setDeleteSettingsOpen] = useState(false);
+  const [restoreCode, setRestoreCode] = useState('');
   const [testResult, setTestResult] = useState<string | null>(null);
   const [supported, setSupported] = useState<boolean | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function ConnectE2eSettings() {
   const createIdentity = useCreateIdentity(), saveBackup = useSaveBackup();
   const registerDevice = useRegisterDevice(), approveDevice = useApproveDevice(), revokeDevice = useRevokeDevice();
   const deleteIdentity = useDeleteIdentity(), directoryTest = useE2eDirectoryTest();
+  const deleteSettings = useDeleteE2eSettings(), recoveryBackup = useRecoveryBackup();
   const logq = useE2eDirectoryLog(q.data?.can_edit === true);
   if (!q.data) return <QueryFallback queries={[q]} testid="eset-loading" />;
   const cur = q.data;
@@ -90,6 +93,24 @@ export function ConnectE2eSettings() {
     }
   };
 
+  const restoreMyIdentity = async () => {
+    setLocalError(null);
+    setBusy(true);
+    try {
+      const sealed = await new Promise<{ has_recovery_backup: boolean; recovery_backup: string | null }>((ok, bad) =>
+        recoveryBackup.mutate(undefined, { onSuccess: (r) => ok(r), onError: (e) => bad(e) }));
+      if (!sealed.recovery_backup) { setLocalError(t('eset.restore_no_backup')); return; }
+      const pkcs8 = await openRecoveryBackup(sealed.recovery_backup, restoreCode.trim());
+      await storeIdentityKey(await importIdentityKey(pkcs8));
+      setRestoreCode('');
+      toast(t('eset.restored'));
+    } catch {
+      setLocalError(t('eset.restore_failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const identity = idq.data;
   const devices = devq.data ?? [];
   return (
@@ -118,7 +139,10 @@ export function ConnectE2eSettings() {
       </p>
       {ro
         ? <p className="text-sm text-mute" data-testid="eset-readonly">{t('threads.readonly')}</p>
-        : <button className="btn btn-accent" data-testid="eset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
+        : <span className="flex flex-wrap gap-2">
+            <button className="btn btn-accent" data-testid="eset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <button className="btn" data-testid="eset-delete-settings" onClick={() => setDeleteSettingsOpen(true)}>{t('eset.delete_settings')}</button>
+          </span>}
       {!ro && (
         <div className="space-y-2">
           <button className="btn" data-testid="eset-test" disabled={directoryTest.isPending}
@@ -162,6 +186,17 @@ export function ConnectE2eSettings() {
             <p data-testid="eset-fingerprint">{t('eset.fingerprint')}: <code>{identity.identity_fingerprint}</code></p>
             <p data-testid="eset-backup">{identity.has_recovery_backup ? t('eset.backup_saved') : t('eset.backup_missing')}</p>
             <p className="text-xs text-mute">{t('eset.rotation_note')}</p>
+            {identity.has_recovery_backup && (
+              <div className="space-y-2 rounded border border-line p-3">
+                <p className="font-semibold">{t('eset.restore_title')}</p>
+                <p className="text-xs text-mute">{t('eset.restore_note')}</p>
+                <label className="block text-sm font-semibold">{t('eset.restore_code')}
+                  <input className="input mt-1 font-normal" type="password" autoComplete="off" data-testid="eset-restore-code"
+                    value={restoreCode} onChange={(e) => setRestoreCode(e.target.value)} /></label>
+                <button className="btn" data-testid="eset-restore" disabled={busy || supported === false || !restoreCode.trim()}
+                  onClick={() => void restoreMyIdentity()}>{t('eset.restore')}</button>
+              </div>
+            )}
             <p className="text-xs text-mute">{t('eset.delete_identity_note')}</p>
             <button className="btn" data-testid="eset-delete-identity" onClick={() => setDeleteOpen(true)}>{t('eset.delete_identity')}</button>
           </div>
@@ -195,6 +230,13 @@ export function ConnectE2eSettings() {
             ))}
           </ul>
         </div>
+      )}
+      {deleteSettingsOpen && (
+        <FormDialog open onClose={() => setDeleteSettingsOpen(false)} testid="eset-delete-settings-dialog" title={t('eset.delete_settings')} busy={deleteSettings.isPending} error={deleteSettings.isError ? errText(deleteSettings.error, t) : null}
+          onSubmit={(reason) => deleteSettings.mutate({ version: cur.version, reason }, { onSuccess: () => { toast(t('eset.settings_deleted')); setDeleteSettingsOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute" data-testid="eset-delete-settings-confirm">{t('eset.delete_settings_confirm')}</p>
+          <p className="text-xs text-mute">{t('eset.delete_settings_note')}</p>
+        </FormDialog>
       )}
       {deleteOpen && (
         <FormDialog open onClose={() => setDeleteOpen(false)} testid="eset-delete-dialog" title={t('eset.delete_identity')} busy={deleteIdentity.isPending} error={deleteIdentity.isError ? errText(deleteIdentity.error, t) : null}

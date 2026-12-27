@@ -5397,6 +5397,18 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const j = { ...e2eSettings, can_edit: true };
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.delete(`${B}/settings/connect-e2e`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const v = ver(request, e2eSettings.version); if (v) return v;
+    Object.assign(e2eSettings, { enabled: false, default_for_new_threads: false, allow_plain_threads: true,
+      scope_direct: true, scope_channels: true, recovery_policy: 'optional',
+      version: e2eSettings.version + 1, updated_at: null, updated_by: null });
+    const j = { ...e2eSettings, can_edit: true };
+    return HttpResponse.json(j, tag(j.version));
+  }),
   http.post(`${B}/settings/connect-e2e/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ reason?: string }>(request);

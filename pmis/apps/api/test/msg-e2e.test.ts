@@ -94,6 +94,22 @@ describe('the connect.features.e2e door', () => {
     const recoveryOffWhileEnabled = await admin.call('put', '/settings/connect-e2e',
       { reason: 'Disable recovery while enabled', value: { recovery_policy: 'off' } }, { 'If-Match': enabledTag });
     expect(recoveryOffWhileEnabled.status).toBe(422);
+    // complete delete of the saved settings row: plain user refused, If-Match required,
+    // then the off-by-default preset answers again and the row is gone
+    expect((await t.empApi.call('delete', '/settings/connect-e2e', { reason: 'Not mine' }, { 'If-Match': enabledTag })).status).toBe(403);
+    expect((await admin.call('delete', '/settings/connect-e2e', { reason: 'No tag' })).status).toBe(428);
+    const deleted = await admin.call('delete', '/settings/connect-e2e', { reason: 'Remove the saved E2E settings' }, { 'If-Match': enabledTag });
+    expect(deleted.status).toBe(200);
+    expect(deleted.body).toMatchObject({ enabled: false, default_for_new_threads: false, allow_plain_threads: true, recovery_policy: 'optional' });
+    const rows = await db.query(`SELECT count(*)::int AS n FROM settings WHERE key = 'connect.features.e2e'`);
+    expect(rows.rows[0].n).toBe(0);
+    const after = await admin.call('get', '/settings/connect-e2e');
+    expect(after.body).toMatchObject({ enabled: false, updated_by: null });
+    // re-seed the row for the suites below, exactly as migration 9631 does
+    await db.query(`INSERT INTO settings (key, value, description, updated_at)
+      VALUES ('connect.features.e2e', '{"enabled": false, "default_for_new_threads": false, "allow_plain_threads": true}'::jsonb,
+        'Connect end-to-end encryption (9631): the door for E2E threads. Changed only through admin_set_e2e_settings.', now())
+      ON CONFLICT (key) DO NOTHING`);
     await e2eOff();
   });
 });
@@ -131,6 +147,12 @@ describe('identity and devices', () => {
     // the recovery backup is an opaque blob the server stores but cannot read
     expect((await me.call('post', '/messages/e2e/identity/backup', { recovery_backup: key('H') })).status).toBe(200);
     expect((await me.call('get', '/messages/e2e/identity')).body.has_recovery_backup).toBe(true);
+    // the restore read returns my own sealed backup and nobody else's
+    const fetched = await me.call('get', '/messages/e2e/identity/backup');
+    expect(fetched.status).toBe(200);
+    expect(fetched.body).toEqual({ has_recovery_backup: true, recovery_backup: key('H') });
+    const others = await t.bossApi.call('get', '/messages/e2e/identity/backup');
+    expect(others.body).toEqual({ has_recovery_backup: false, recovery_backup: null });
     // directory integrity test + paginated log are admin doors, bound to the settings fingerprint
     const adminUser = await makeAdmin(db); const admin = await loggedIn(app, adminUser); await admin.stepUp(adminUser.password);
     const test = await admin.call('post', '/settings/connect-e2e/test', { reason: 'check the directory' });

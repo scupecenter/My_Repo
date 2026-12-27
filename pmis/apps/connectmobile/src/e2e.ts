@@ -9,8 +9,10 @@
  * are generated and held by the shell's key store and never enter here.
  *
  * Behind the server switch connect.features.e2e (OFF by default) on top of
- * the app enabled/kill switches: settings() is read before every call and a
- * server refusal (403 while off) is never retried. Transient failures
+ * the app enabled/kill switches: the local settings are read before every
+ * call and a server refusal (403 while off) is never retried. The shell
+ * injects the transport (it owns the base URL and the authenticated HTTP
+ * stack); this client never opens a socket itself. Transient failures
  * (network, 408, 429, 5xx) retry with backoff, at most 3 attempts, then the
  * attempt is dead-lettered in the bounded in-memory delivery log
  * (method/path/status/attempt only -- never a key, envelope or ciphertext).
@@ -67,26 +69,16 @@ export function e2eRetryDelayMs(attempt: number): number {
 const LOG_MAX = 100;
 
 export class ConnectE2eClient {
-  private readonly baseUrl: string;
   private readonly log: E2eDeliveryLogEntry[] = [];
   private readonly inFlight = new Map<string, Promise<unknown>>();
 
   constructor(private readonly opts: {
-    baseUrl: string;
     settings: () => ConnectMobileSettings;
     accessToken: () => Promise<string>;
-    transport?: E2eTransport;
+    transport: E2eTransport;
     sleep?: (ms: number) => Promise<void>;
     now?: () => number;
-  }) {
-    const u = new URL(opts.baseUrl);
-    const loopback = u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]';
-    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && loopback)) {
-      throw new E2eClientError('base_url_must_be_https', null);
-    }
-    if (u.username || u.password) throw new E2eClientError('base_url_must_not_carry_credentials', null);
-    this.baseUrl = opts.baseUrl.replace(/\/+$/, '');
-  }
+  }) {}
 
   deliveryLog(): readonly E2eDeliveryLogEntry[] {
     return [...this.log];
@@ -104,18 +96,7 @@ export class ConnectE2eClient {
     if (body !== undefined && payloadCarriesSecret(body)) {
       throw new E2eClientError('secret_in_payload', null);
     }
-    const transport = this.opts.transport ?? (async (req) => {
-      const res = await fetch(`${this.baseUrl}${req.path}`, {
-        method: req.method,
-        headers: req.headers,
-        body: req.body === undefined ? undefined : JSON.stringify(req.body),
-        redirect: 'manual',
-      });
-      const text = await res.text();
-      let parsed: unknown = null;
-      try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
-      return { status: res.status, body: parsed };
-    });
+    const transport = this.opts.transport;
     const sleep = this.opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     for (let attempt = 1; attempt <= E2E_MAX_ATTEMPTS; attempt++) {
       try {
@@ -148,6 +129,11 @@ export class ConnectE2eClient {
     throw new E2eClientError('dead_letter', null);
   }
 
+  /** The server door state (connect.features.e2e); read before offering E2E. */
+  e2eSettings(): Promise<Record<string, unknown>> {
+    return this.request('GET', '/settings/connect-e2e');
+  }
+
   identity(): Promise<Record<string, unknown>> {
     return this.request('GET', '/messages/e2e/identity');
   }
@@ -159,6 +145,11 @@ export class ConnectE2eClient {
   /** The opaque sealed recovery backup only; the recovery code never leaves the device. */
   saveRecoveryBackup(sealedBackup: string): Promise<{ saved: boolean }> {
     return this.request('POST', '/messages/e2e/identity/backup', { recovery_backup: sealedBackup });
+  }
+
+  /** My own sealed recovery backup for the restore flow; only the recovery code on the device opens it. */
+  recoveryBackup(): Promise<{ has_recovery_backup: boolean; recovery_backup: string | null }> {
+    return this.request('GET', '/messages/e2e/identity/backup');
   }
 
   /** Complete delete of my identity, sealed backup and devices; works while E2E is off. */
@@ -208,5 +199,18 @@ export class ConnectE2eClient {
   reply(threadId: string, ciphertext: string, keyVersion: number): Promise<Record<string, unknown>> {
     return this.request('POST', `/messages/threads/${encodeURIComponent(threadId)}/e2e/replies`,
       { ciphertext, key_version: keyVersion });
+  }
+
+  /** Start an encrypted thread; the client picks the thread id so the first message encrypts under it. */
+  startThread(threadId: string, toUserId: string, subject: string, ciphertext: string,
+    envelopes: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.request('POST', '/messages/threads/e2e', {
+      thread_id: threadId, to_user_id: toUserId, subject, ciphertext, key_version: 1, envelopes,
+    });
+  }
+
+  /** Upgrade a plain thread to E2E (one-way; every participant needs an identity and an active device). */
+  upgradeThread(threadId: string): Promise<Record<string, unknown>> {
+    return this.request('POST', `/messages/threads/${encodeURIComponent(threadId)}/e2e/upgrade`);
   }
 }

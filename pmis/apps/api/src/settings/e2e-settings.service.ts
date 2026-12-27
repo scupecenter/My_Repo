@@ -76,6 +76,17 @@ export class E2eSettingsService {
     return r[0]!.j;
   }
 
+  /** DELETE /settings/connect-e2e — complete delete of the saved row; the off-by-default preset answers again. */
+  async settingsDelete(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<E2eSettingsState> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    const version = parseIfMatch(ifMatch);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.rows<{ j: E2eSettingsState }>(Prisma.sql`
+      SELECT admin_delete_e2e_settings(${b.reason}::text, ${version}::int) AS j`);
+    return r[0]!.j;
+  }
+
   /** POST /settings/connect-e2e/test — directory integrity test, bound to the settings fingerprint (999801). */
   async settingsTest(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     await this.access.requireAdmin('admin.settings', 'edit');

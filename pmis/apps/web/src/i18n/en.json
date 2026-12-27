@@ -5500,7 +5500,18 @@
     "identity_deleted": "Your identity key and devices are deleted.",
     "test_directory": "Test the key directory",
     "test_ok": "The key directory is consistent.",
-    "directory_log": "Directory log"
+    "directory_log": "Directory log",
+    "restore_title": "Restore my identity key on this device",
+    "restore_note": "Enter the recovery code you wrote down when the identity was created. The sealed backup is opened on this device only; then register this device below.",
+    "restore_code": "Recovery code",
+    "restore": "Restore my identity key",
+    "restored": "Your identity key is restored on this device. Register this device next.",
+    "restore_failed": "The restore did not go through. Check the recovery code and try again.",
+    "restore_no_backup": "No recovery backup is saved for your identity.",
+    "delete_settings": "Delete these settings",
+    "delete_settings_note": "Complete delete of the saved settings: end-to-end encryption returns to off by default. Identity keys, devices and encrypted conversations are not touched.",
+    "delete_settings_confirm": "Delete the saved end-to-end encryption settings?",
+    "settings_deleted": "The saved settings are deleted; end-to-end encryption is off by default."
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",

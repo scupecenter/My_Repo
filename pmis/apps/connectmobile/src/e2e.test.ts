@@ -12,7 +12,6 @@ function fake(handler: (path: string) => { status: number; body: unknown }, sett
     return handler(req.path);
   };
   const client = new ConnectE2eClient({
-    baseUrl: 'https://pmis.example.com/api',
     settings: () => settings,
     accessToken: async () => 'session-token',
     transport,
@@ -64,6 +63,24 @@ test('e2e client: off/killed gates and a 403 (server switch off) are never retri
   const { client, seen } = fake(() => ({ status: 403, body: {} }));
   await assert.rejects(client.identity(), (e: unknown) => e instanceof E2eClientError && e.status === 403);
   assert.equal(seen.length, 1);
+});
+
+test('e2e client: settings, backup restore, start and upgrade are wired to their endpoints', async () => {
+  const { client, seen } = fake(() => ({ status: 200, body: {} }));
+  await client.e2eSettings();
+  await client.recoveryBackup();
+  await client.startThread('t1', 'u2', 'Secret', 'ciphertext', { d1: { epk: 'e', nonce: 'n', wrapped: 'w' } });
+  await client.upgradeThread('t1');
+  assert.deepEqual(seen.map((s) => `${s.method} ${s.path}`), [
+    'GET /settings/connect-e2e',
+    'GET /messages/e2e/identity/backup',
+    'POST /messages/threads/e2e',
+    'POST /messages/threads/t1/e2e/upgrade',
+  ]);
+  assert.deepEqual(seen[2]!.body, {
+    thread_id: 't1', to_user_id: 'u2', subject: 'Secret', ciphertext: 'ciphertext', key_version: 1,
+    envelopes: { d1: { epk: 'e', nonce: 'n', wrapped: 'w' } },
+  });
 });
 
 test('e2e client: concurrent directory reads dedupe to one request', async () => {

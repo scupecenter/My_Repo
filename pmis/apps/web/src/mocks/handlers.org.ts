@@ -184,6 +184,8 @@ const takeExtras = (b: { attachment_ids?: string[]; links?: MockMsg['links'] }) 
 // ---- 9631: Connect E2E encryption (0.15.9905). In-memory key directory; the mock never holds a private key.
 const e2eFp = (s: string) => { let a = 0, b = 0; for (const c of s) { a = (a * 31 + c.charCodeAt(0)) >>> 0; b = (b * 17 + c.charCodeAt(0)) >>> 0; } const h = a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); return h.repeat(4); };
 let e2eIdentity: { identity_public_key: string; identity_fingerprint: string; has_recovery_backup: boolean; created_at: string } | null = null;
+let e2eBackup: string | null = null;
+const e2eDeviceKeys = new Map<string, { device_public_key: string; device_signing_public_key: string; certificate: string }>();
 const e2eDevices: { id: string; fingerprint: string; state: 'pending' | 'active' | 'revoked'; created_at: string; approved_at: string | null; revoked_at: string | null }[] = [];
 const e2eThreads = new Map<string, { version: number; envelopes: Record<string, unknown>; created_at: string }[]>();
 const e2eMsgs = new Map<string, { e2e: boolean; key_version: number | null }>();
@@ -1235,7 +1237,8 @@ export const orgHandlers = [
   // ---- 9631: Connect E2E encryption (0.15.9905). The key directory and the encrypted message doors.
   http.get(`${B}/messages/e2e/identity`, () => {
     const g = guard(); if (g) return g;
-    return HttpResponse.json(e2eIdentity ?? { has_identity: false, identity_public_key: null, identity_fingerprint: null, has_recovery_backup: false, created_at: null });
+    return HttpResponse.json(e2eIdentity ? { has_identity: true, ...e2eIdentity }
+      : { has_identity: false, identity_public_key: null, identity_fingerprint: null, has_recovery_backup: false, created_at: null });
   }),
   http.post(`${B}/messages/e2e/identity`, async ({ request }) => {
     const g = guard(); if (g) return g;
@@ -1243,22 +1246,27 @@ export const orgHandlers = [
     if (!b.identity_public_key || b.identity_public_key.length < 40) return bad('/identity_public_key', 'required');
     if (e2eIdentity && e2eIdentity.identity_public_key !== b.identity_public_key) return problem(422, 'validation_failed', 'The identity key is already set');
     if (!e2eIdentity) e2eIdentity = { identity_public_key: b.identity_public_key, identity_fingerprint: e2eFp(b.identity_public_key), has_recovery_backup: false, created_at: now() };
-    return HttpResponse.json(e2eIdentity, { status: 201 });
+    return HttpResponse.json({ has_identity: true, ...e2eIdentity }, { status: 201 });
   }),
   http.delete(`${B}/messages/e2e/identity`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return bad('/reason', 'required');
     const devices = e2eDevices.length;
-    e2eIdentity = null; e2eDevices.length = 0;
+    e2eIdentity = null; e2eBackup = null; e2eDevices.length = 0; e2eDeviceKeys.clear();
     return HttpResponse.json({ deleted: true, devices_deleted: devices, has_identity: false });
   }),
   http.post(`${B}/messages/e2e/identity/backup`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const b = (await request.json()) as { recovery_backup?: string };
     if (!e2eIdentity || !b.recovery_backup) return problem(422, 'validation_failed', 'No identity to back up');
+    e2eBackup = b.recovery_backup;
     e2eIdentity = { ...e2eIdentity, has_recovery_backup: true };
     return HttpResponse.json({ saved: true });
+  }),
+  http.get(`${B}/messages/e2e/identity/backup`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ has_recovery_backup: e2eBackup !== null, recovery_backup: e2eBackup });
   }),
   http.get(`${B}/messages/e2e/devices`, () => {
     const g = guard(); if (g) return g;
@@ -1271,6 +1279,7 @@ export const orgHandlers = [
     const first = e2eDevices.length === 0;
     const d = { id: crypto.randomUUID(), fingerprint: e2eFp(b.device_public_key), state: (first ? 'active' : 'pending') as 'active' | 'pending', created_at: now(), approved_at: first ? now() : null, revoked_at: null };
     e2eDevices.push(d);
+    e2eDeviceKeys.set(d.id, { device_public_key: b.device_public_key, device_signing_public_key: b.device_signing_public_key, certificate: b.certificate });
     return HttpResponse.json({ id: d.id }, { status: 201 });
   }),
   http.post(`${B}/messages/e2e/devices/:id/approve`, ({ params }) => {
@@ -1295,7 +1304,7 @@ export const orgHandlers = [
     // The mock carries state only: the directory answers for the signed-in user, with empty key material.
     const users = ids.filter((id) => id === me && e2eIdentity).map((id) => ({
       user_id: id, identity_public_key: e2eIdentity!.identity_public_key, identity_fingerprint: e2eIdentity!.identity_fingerprint,
-      devices: e2eDevices.map((d) => ({ id: d.id, device_public_key: '', device_signing_public_key: '', certificate: '', state: d.state, created_at: d.created_at })),
+      devices: e2eDevices.map((d) => ({ id: d.id, ...(e2eDeviceKeys.get(d.id) ?? { device_public_key: '', device_signing_public_key: '', certificate: '' }), state: d.state, created_at: d.created_at })),
     }));
     return HttpResponse.json({ users });
   }),

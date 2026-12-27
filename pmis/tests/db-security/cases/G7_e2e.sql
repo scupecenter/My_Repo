@@ -102,3 +102,21 @@ SELECT admin_e2e_test();
 -- @expect error 42501
 SELECT e2e_emit('e2e_identity_deleted', '{}'::jsonb, 'forged');
 -- @end
+
+-- @case E2E-12
+-- @title Carol deletes the E2E settings
+-- @category e2e
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT admin_delete_e2e_settings('remove the settings', NULL);
+-- @end
+
+-- @case E2E-13
+-- @title Alice fetches her recovery backup while the door is off
+-- @category e2e
+-- @actor ALICE
+-- @region 1
+-- @expect error 42501 end-to-end encryption is off
+SELECT e2e_identity_backup_json();
+-- @end

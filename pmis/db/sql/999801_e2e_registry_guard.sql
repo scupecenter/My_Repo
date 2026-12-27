@@ -328,10 +328,59 @@ BEGIN
       'directory_log_rows', (SELECT count(*) FROM public.e2e_directory_log)));
 END $$;
 
+-- Recovery restore read (999801 completion): the caller's own sealed recovery
+-- backup, and only the caller's -- the row is chosen by app_actor(), never by
+-- a parameter, so nobody can fetch another person's backup. The blob stays
+-- opaque: only the recovery code on the client opens it. Refused while the
+-- door is off, like the backup save.
+CREATE OR REPLACE FUNCTION public.e2e_identity_backup_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); r public.e2e_identity_keys%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO r FROM public.e2e_identity_keys WHERE user_id = a;
+  RETURN jsonb_build_object('has_recovery_backup', r.recovery_backup IS NOT NULL,
+    'recovery_backup', r.recovery_backup);
+END $$;
+
+-- Complete delete of the E2E settings row (999801 completion): the saved door
+-- state is removed and the off-by-default preset answers again (enabled false,
+-- scope on, recovery optional); identities, devices and encrypted threads are
+-- untouched. System Admin or all-regions admin.settings delegate, a reason,
+-- If-Match, audited connect_e2e_settings_delete, one deduped outbox event.
+-- Deleting when no row is saved answers the preset state again.
+CREATE OR REPLACE FUNCTION public.admin_delete_e2e_settings(p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb; n int;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
+     OR (NOT public.app_actor_is_system_admin() AND public.app_actor_region_filter('admin.settings', 'edit') IS NOT NULL) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings deletes the encryption settings.'));
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_version IS NOT NULL AND p_version <> public.settings_etag('connect.features.e2e') THEN
+    PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The encryption settings changed since they were read.'));
+  END IF;
+  SELECT value INTO before FROM public.settings WHERE key = 'connect.features.e2e';
+  DELETE FROM public.settings WHERE key = 'connect.features.e2e';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n > 0 THEN
+    PERFORM public.log_audit_write('connect_e2e_settings_delete', 'setting', 'connect.features.e2e', before, public.e2e_settings(), btrim(p_reason));
+    PERFORM public.e2e_emit('e2e_settings_changed',
+      jsonb_build_object('setting_key', 'connect.features.e2e', 'enabled', false, 'deleted', true,
+        'settings_fingerprint', public.e2e_fingerprint(public.e2e_settings()::text),
+        'changed_by', public.app_actor()),
+      'e2e-settings-delete:' || extract(epoch FROM clock_timestamp())::text);
+  END IF;
+  RETURN public.e2e_settings_state();
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['e2e_settings()', 'admin_set_e2e_settings(jsonb,text,integer)',
+  FOREACH f IN ARRAY ARRAY['e2e_settings()', 'admin_set_e2e_settings(jsonb,text,integer)', 'admin_delete_e2e_settings(text,integer)', 'e2e_identity_backup_json()',
     'e2e_identity_backup(text)', 'e2e_thread_upgrade(uuid)',
     'e2e_msg_start(uuid,uuid,text,text,integer,jsonb)', 'e2e_identity_delete(text)',
     'admin_e2e_directory_log(integer,text)', 'admin_e2e_test()'] LOOP
