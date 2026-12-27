@@ -429,7 +429,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         Prisma.sql`SELECT sub_id, provider, device_token, newest::text AS newest, n FROM push_device_due(${PUSH_BATCH}::int)`);
     });
     let sent = 0; let failed = 0;
-    const mark = async (id: string, newest: string, outcome: 'ok' | 'gone' | 'retry' | 'dead', reasonCode = outcome, retryAfter: number | null = null) => {
+    const mark = async (id: string, newest: string, outcome: 'ok' | 'gone' | 'retry' | 'dead', reasonCode: string = outcome, retryAfter: number | null = null) => {
       await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext('web_push'));
         await tx.$executeRaw(Prisma.sql`SELECT push_device_mark(${id}::uuid, ${newest}::timestamptz, ${outcome}::text, ${reasonCode}::text, ${retryAfter}::int)`);
