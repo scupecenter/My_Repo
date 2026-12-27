@@ -14,8 +14,15 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(900),
 }).strict();
 
+// Point 33 (BI only): a dataset key is a plain dotted identifier
+// (reports.weekly_status). Spaces, slashes or other characters would be
+// silently renamed by the OData layer, so they are refused here and in the
+// database door; a key appears once.
+export const BI_DATASET_KEY_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/;
 const odataPutBody = z.object({
-  datasets: z.array(z.string().trim().min(1).max(100)).max(200),
+  datasets: z.array(z.string().trim().min(1).max(100).regex(BI_DATASET_KEY_RE, 'A dataset key like reports.weekly_status.'))
+    .max(200)
+    .refine((ds) => new Set(ds).size === ds.length, 'Every dataset key appears once.'),
   reason: z.string().trim().min(3).max(900),
 }).strict();
 

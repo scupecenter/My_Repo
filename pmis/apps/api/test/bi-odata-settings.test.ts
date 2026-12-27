@@ -41,6 +41,10 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok"], reason: "closed body", extra: 1 }, { "if-match": String(cur.body.version) })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok", ""], reason: "an empty key" }, { "if-match": String(cur.body.version) })).status).toBe(422);
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["dup", "dup"], reason: "a duplicate key" }, { "if-match": String(cur.body.version) })).status).toBe(422);
+    // point 33 (BI only): a key that is not a plain dotted identifier is refused, never silently renamed
+    for (const bad of ["Reports Weekly", "reports/weekly", "reports..weekly", ".reports", "9reports"]) {
+      expect((await admin.api.call("put", "/settings/bi-odata", { datasets: [bad], reason: "a malformed key" }, { "if-match": String(cur.body.version) })).status, bad).toBe(422);
+    }
     expect((await admin.api.call("put", "/settings/bi-odata", { datasets: ["ok"], reason: "no" }, { "if-match": String(cur.body.version) })).status).toBe(422);
     // an edit goes through the audited door
     const ok = await admin.api.call("put", "/settings/bi-odata", { datasets: ["reports.weekly_status", "reports.contractor_performance"], reason: "expose two datasets over OData" }, { "if-match": String(cur.body.version) });
@@ -70,5 +74,11 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect(trig.rows.map((r) => r.tgname)).toEqual(['b_settings_bi_odata', 'b_settings_bi_odata_delete', 'b_settings_bi_odata_update']);
     expect(trig.rows.every((r) => r.tgenabled === 'O')).toBe(true);
     expect(trig.rows.every((r) => String(r.def).includes('integrations.bi_odata') && String(r.def).includes('settings_guarded_keys'))).toBe(true);
+  });
+  it("point 33: the key is declared in the central settings registry with its empty default", async () => {
+    const reg = await db.query(`SELECT default_value, owner_door FROM settings_registry WHERE key = 'integrations.bi_odata'`);
+    expect(reg.rows).toHaveLength(1);
+    expect(reg.rows[0].default_value).toEqual({ datasets: [] });
+    expect(reg.rows[0].owner_door).toBe('admin_set_bi_odata');
   });
 });
