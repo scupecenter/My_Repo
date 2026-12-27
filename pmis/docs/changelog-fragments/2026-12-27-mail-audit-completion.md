@@ -1,0 +1,1 @@
+Resend, SendGrid and Mailgun (package 7): central catalogue tab 2 in Settings (Arabic/English, off by default), complete provider delete, and all mail queued on the one automation outbox with retry and dead-letter.

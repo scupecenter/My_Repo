@@ -16,6 +16,8 @@ export interface MailProviderStatus {
 }
 
 export interface MailProviderCard {
+  /** Central catalogue tab 2 (messaging_notifications), package 7. */
+  tab: 2; tab_key: 'messaging_notifications'; catalog_id: string | null;
   provider_label_en: string;
   provider_label_ar: string;
   state_label_en: string;
@@ -50,6 +52,7 @@ export function mailProviderCard(raw: unknown): MailProviderCard {
   const [labelEn, labelAr] = PROVIDER_LABEL[provider ?? ''] ?? ['Mail', 'البريد'];
   const [stateEn, stateAr] = STATE_LABEL[state];
   return {
+    tab: 2, tab_key: 'messaging_notifications', catalog_id: provider,
     provider_label_en: labelEn,
     provider_label_ar: labelAr,
     state_label_en: stateEn,

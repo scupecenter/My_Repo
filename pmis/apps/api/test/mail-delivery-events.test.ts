@@ -156,3 +156,26 @@ describe('package 7 repair gaps', () => {
     expect(mg?.customFields.idempotency_key).toBe('00000000-0000-4000-8000-000000000002');
   });
 });
+
+import { MAIL_PROVIDER_CATALOG } from "../src/mail/mail-api";
+import { readFileSync } from "node:fs";
+describe("package 7 audit completion", () => {
+  it("central catalogue tab 2, OFF, ar/en, pinned hosts", () => {
+    expect(MAIL_PROVIDER_CATALOG.map((e) => e.key)).toEqual(["resend", "sendgrid", "mailgun"]);
+    for (const e of MAIL_PROVIDER_CATALOG) {
+      expect(e.tab).toBe(2); expect(e.tabKey).toBe("messaging_notifications");
+      expect(e.defaultEnabled).toBe(false); expect(e.labelAr.length).toBeGreaterThan(0);
+      expect(e.hosts.length).toBeGreaterThan(0); expect(e.fieldMap.length).toBeGreaterThan(0);
+    }
+  });
+  it("migration: settings_registry tab 2, one automation_event_outbox queue, complete delete", () => {
+    const sql = readFileSync(new URL("../prisma/migrations/9999894_mail_audit_completion/migration.sql", import.meta.url), "utf8");
+    expect(sql).toContain("settings_registry");
+    expect(sql).toContain('"tab": 2');
+    expect(sql).toContain("mail_transport");
+    expect(sql).toContain("automation_event_outbox");
+    expect(sql).toContain("mail_queue_sync");
+    expect(sql).toContain("DELETE FROM public.mail_delivery_events");
+    expect(sql).not.toContain("process.env");
+  });
+});

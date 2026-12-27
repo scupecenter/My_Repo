@@ -10,6 +10,30 @@ import { allowlistPinnedFetch, MAIL_TRANSPORT_ALLOWLIST } from '../integrations/
  * refused and no server environment is read.
  */
 export type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
+/** Central catalogue (package 1) entries, package 7: Settings tab 2
+ * messaging_notifications, ar/en, OFF by default, sealed secret only. */
+export const MAIL_PROVIDER_CATALOG = [
+  { key: 'resend', catalogId: 'resend', packageNo: 7, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Resend', labelAr: 'ريسيند', defaultEnabled: false,
+    secretFields: ['api_key', 'webhook_secret'], hosts: ['api.resend.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'type', target: 'kind', required: true }, { source: 'data.email_id', target: 'message_id', fk_entity: 'mail_outbox' }] },
+  { key: 'sendgrid', catalogId: 'sendgrid', packageNo: 7, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'SendGrid', labelAr: 'سيند جريد', defaultEnabled: false,
+    secretFields: ['api_key', 'webhook_secret'], hosts: ['api.sendgrid.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'event', target: 'kind', required: true }, { source: 'sg_message_id', target: 'message_id', fk_entity: 'mail_outbox' }] },
+  { key: 'mailgun', catalogId: 'mailgun', packageNo: 7, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Mailgun', labelAr: 'ميل جن', defaultEnabled: false,
+    secretFields: ['api_key', 'webhook_secret'], hosts: ['api.mailgun.net', 'api.eu.mailgun.net'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'event-data.event', target: 'kind', required: true }, { source: 'event-data.message.headers.message-id', target: 'message_id', fk_entity: 'mail_outbox' }] },
+] as const;
+export const mailProviderCatalogEntry = (key: string) =>
+  MAIL_PROVIDER_CATALOG.find((e) => e.key === key) ?? null;
 export interface MailApiConfig {
   provider: MailApiProvider;
   apiKey: string;
