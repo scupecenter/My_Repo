@@ -10,7 +10,9 @@ import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { Select } from "@/components/ui/Select";
 import {
-  normaliseRepoLinks, repoLinkAttention, repoLinksSummary,
+  REPO_CATALOG_TAB, normaliseRepoLinks, repoLinkAttention, repoLinksSummary, safeRepoLinkUrl,
+  type MobileRepoLink, type RepoCiStatus, type RepoLinkState, type RepoLinksSummary,
+  type RepoProviderId, type RepoSyncStatus,
 } from "../../../../connectmobile/src/repo-links";
 
 const PROVIDERS: RepoProvider[] = ["github", "gitlab", "bitbucket"];
@@ -241,27 +243,36 @@ export function RepoProvidersSettings() {
             value={linkTaskId} onChange={(e) => setLinkTaskId(e.target.value)} />
         </label>
         {taskLinks.data && (() => {
-          const links = normaliseRepoLinks(taskLinks.data.items);
+          const links: MobileRepoLink[] = normaliseRepoLinks(taskLinks.data.items);
           const attention = repoLinkAttention(links);
-          const summary = repoLinksSummary(links);
+          const summary: RepoLinksSummary = repoLinksSummary(links);
+          const catalogLabel = REPO_CATALOG_TAB.label_en;
           const ordered = [...attention, ...links.filter((l) => !attention.includes(l))];
           return (
             <div className="space-y-1">
+              <p className="text-xs text-mute" data-testid="repo-catalog-tab">{catalogLabel} · {REPO_CATALOG_TAB.tab_key}</p>
               <p className="text-sm text-mute" data-testid="repo-task-links-summary">
                 {summary.total} · {summary.open} · {summary.merged} · {summary.ciFailure} · {summary.conflicts}
               </p>
               <ul className="space-y-1 text-sm" data-testid="repo-task-links">
-                {ordered.map((l) => (
+                {ordered.map((l) => {
+                  const provider: RepoProviderId = l.provider;
+                  const state: RepoLinkState = l.state;
+                  const ci: RepoCiStatus = l.ciStatus;
+                  const sync: RepoSyncStatus = l.syncStatus;
+                  const href = safeRepoLinkUrl(provider, l.url);
+                  return (
                   <li key={l.id} className="flex flex-wrap gap-2">
-                    <span>{t(`repoProviders.p_${l.provider}`)}</span>
+                    <span>{t(`repoProviders.p_${provider}`)}</span>
                     <span dir="ltr">{l.repoFullName}#{l.number}</span>
                     <span>{l.title}</span>
-                    <span>{l.state}</span>
-                    <span>{l.ciStatus}</span>
-                    <span>{l.syncStatus}</span>
-                    {l.url && <a className="underline" href={l.url} target="_blank" rel="noreferrer" dir="ltr">{l.url}</a>}
+                    <span>{state}</span>
+                    <span>{ci}</span>
+                    <span>{sync}</span>
+                    {href && <a className="underline" href={href} target="_blank" rel="noreferrer" dir="ltr">{href}</a>}
                   </li>
-                ))}
+                  );
+                })}
                 {links.length === 0 && <li>{t("repoProviders.links_empty")}</li>}
               </ul>
             </div>
