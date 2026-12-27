@@ -59,6 +59,30 @@ export function callTestRetryDelayMs(attempt: number): number {
   return Math.min(400 * 2 ** Math.max(0, attempt - 1), 2000);
 }
 
+/** How long a successful connection test stays a valid activation proof. */
+export const CALL_ACTIVATION_TEST_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Activation gate: calls may be switched on only after the exact configured
+ * server passed the connection test recently. The recorded health is reset
+ * by the database whenever the mode, URL, API key or secret changes
+ * (99953), so a healthy row can never be proof for a different server.
+ * Returns the refusal message, or null when enabling may proceed.
+ */
+export function callsActivationError(
+  health: { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown } | null | undefined,
+  now: number = Date.now(),
+): string | null {
+  if (!health || health.status !== 'healthy' || health.last_test_ok !== true) {
+    return 'Test the call server connection successfully in Settings > Connect > Calls before enabling calls.';
+  }
+  const at = typeof health.last_test_at === 'string' ? Date.parse(health.last_test_at) : NaN;
+  if (!Number.isFinite(at) || at > now + 5 * 60 * 1000 || now - at > CALL_ACTIVATION_TEST_TTL_MS) {
+    return 'The last successful call server test is too old; test again in Settings > Connect > Calls before enabling calls.';
+  }
+  return null;
+}
+
 /** Seconds a room token stays good. */
 const TOKEN_TTL = 900;
 
@@ -180,6 +204,11 @@ export class CallsService {
         channels: typeof b.value.channels === 'boolean' ? b.value.channels : cur.channels !== false,
         meetings: typeof b.value.meetings === 'boolean' ? b.value.meetings : cur.meetings !== false,
       };
+      if (clean.enabled && !cur.enabled) {
+        const cfg = await this.configState();
+        const gate = callsActivationError(cfg.health as { status?: unknown; last_test_at?: unknown; last_test_ok?: unknown } | null);
+        if (gate) throw problems.validation([{ path: '/value/enabled', code: 'invalid', message: gate }]);
+      }
       await this.door.rawDoorR<Record<string, unknown>>(
         Prisma.sql`SELECT admin_save_setting('calls.features'::text, 'global'::text, NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(clean)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
       return await this.featuresState();

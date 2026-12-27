@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { CALL_TEST_MAX_ATTEMPTS, CallsService, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential } from '../src/calls/calls.service';
+import { CALL_ACTIVATION_TEST_TTL_MS, CALL_TEST_MAX_ATTEMPTS, CallsService, callsActivationError, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential } from '../src/calls/calls.service';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
@@ -136,5 +136,21 @@ describe('cloud endpoint pinning / SSRF (item 27)', () => {
     expect(r.ok).toBe(false);
     expect(String(r.detail)).toContain('redirect');
     expect(calls).toBe(1);
+  });
+});
+
+describe('calls activation gate (point 35/42)', () => {
+  const now = Date.parse('2026-12-27T10:00:00Z');
+  it('refuses enabling without a successful test, after a failed test, and with a stale test (negative)', () => {
+    expect(callsActivationError(null, now)).toContain('before enabling calls');
+    expect(callsActivationError({ status: 'unknown', last_test_at: null, last_test_ok: null }, now)).toContain('before enabling calls');
+    expect(callsActivationError({ status: 'failing', last_test_at: new Date(now).toISOString(), last_test_ok: false }, now)).toContain('before enabling calls');
+    const stale = new Date(now - CALL_ACTIVATION_TEST_TTL_MS - 1000).toISOString();
+    expect(callsActivationError({ status: 'healthy', last_test_at: stale, last_test_ok: true }, now)).toContain('test again');
+    expect(callsActivationError({ status: 'healthy', last_test_at: 'not-a-date', last_test_ok: true }, now)).toContain('test again');
+  });
+  it('allows enabling only with a fresh healthy test (positive)', () => {
+    const fresh = new Date(now - 60_000).toISOString();
+    expect(callsActivationError({ status: 'healthy', last_test_at: fresh, last_test_ok: true }, now)).toBeNull();
   });
 });
