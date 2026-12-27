@@ -78,6 +78,28 @@ export function useSaveBackup() {
   });
 }
 
+/** Complete delete of my identity, sealed backup and devices (999801); works while E2E is off. */
+export function useDeleteIdentity() {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean; devices_deleted: number; has_identity: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.del('/messages/e2e/identity', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['e2e-identity'] }); void qc.invalidateQueries({ queryKey: ['e2e-devices'] }); },
+  });
+}
+
+export interface E2eDirectoryTest { ok: boolean; detail: string; enabled: boolean; fingerprint: string; counts: Record<string, number> }
+export function useE2eDirectoryTest() {
+  return useMutation<E2eDirectoryTest, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/connect-e2e/test', { body }),
+  });
+}
+
+export interface E2eDirectoryLogRow { id: number; action: string; actor_id: string; subject_user_id: string | null; key_fingerprint: string | null; thread_id: string | null; created_at: string }
+export const useE2eDirectoryLog = (enabled = true) => useQuery({
+  queryKey: ['e2e-directory-log'], enabled,
+  queryFn: () => api.get<{ rows: E2eDirectoryLogRow[]; next_cursor: string | null }>('/settings/connect-e2e/log', { query: { limit: 20 } }),
+});
+
 export const useE2eDevices = (enabled = true) => useQuery({ queryKey: ['e2e-devices'], enabled, queryFn: () => api.get<E2eDevice[]>('/messages/e2e/devices') });
 
 export function useRegisterDevice() {

@@ -168,9 +168,9 @@ CREATE TABLE public.e2e_channel_keys (
 CREATE TABLE public.e2e_directory_log (
   id bigint NOT NULL GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   actor_id uuid NOT NULL REFERENCES public.users (id),
-  action text NOT NULL CHECK (action IN ('identity_created','identity_backup_saved','device_registered','device_approved','device_revoked','key_distributed')),
+  action text NOT NULL CHECK (action IN ('identity_created','identity_backup_saved','identity_deleted','device_registered','device_approved','device_revoked','key_distributed','thread_upgraded','settings_changed')),
   subject_user_id uuid REFERENCES public.users (id) ON DELETE SET NULL,
-  key_fingerprint text CHECK (key_fingerprint IS NULL OR key_fingerprint ~ '^[0-9a-f]{16}$'),
+  key_fingerprint text CHECK (key_fingerprint IS NULL OR key_fingerprint ~ '^[0-9a-f]{64}$'),
   thread_id uuid REFERENCES public.message_threads (id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -206,6 +206,29 @@ CREATE POLICY rls_definer ON public.e2e_identity_keys TO pmis_definer, pmis_iden
 CREATE POLICY rls_definer ON public.e2e_devices TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
 CREATE POLICY rls_definer ON public.e2e_channel_keys TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
 CREATE POLICY rls_definer ON public.e2e_directory_log TO pmis_definer, pmis_identity_owner, pmis_reset_owner USING (true) WITH CHECK (true);
+
+-- The pinned fingerprint of a public key: full SHA-256 hex (never a truncated
+-- MD5 -- a 64-bit fingerprint is collision-searchable and the pin is the trust
+-- anchor a client compares before encrypting to a person).
+CREATE OR REPLACE FUNCTION public.e2e_fingerprint(p_key text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT encode(sha256(convert_to(coalesce(p_key, ''), 'UTF8')), 'hex')
+$$;
+
+-- One outbox emit helper for E2E: IDs and fingerprints only, deduped by the
+-- directory-log row that records the write, can_execute always false. Events
+-- travel the one automation_event_outbox; there is no second queue or ledger.
+CREATE OR REPLACE FUNCTION public.e2e_emit(p_event text, p_subject jsonb, p_dedupe text)
+RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF to_regclass('public.automation_event_outbox') IS NULL THEN RETURN; END IF;
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+  VALUES (p_dedupe, 'connect_e2e', p_event,
+          coalesce(p_subject, '{}'::jsonb) || jsonb_build_object('can_execute', false),
+          'connect_e2e:' || p_dedupe)
+  ON CONFLICT (dedupe_key) DO NOTHING;
+END $$;
 
 -- 4. Internal checks (called only from the SECURITY DEFINER doors below; no EXECUTE grant to the app).
 -- Length bounds are length() checks, never regex repetitions: PostgreSQL ARE rejects a repetition count above 255.
@@ -265,7 +288,7 @@ END $$;
 -- client-side warning flow, not a silent server overwrite).
 CREATE OR REPLACE FUNCTION public.e2e_identity_create(p_identity_public_key text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); cur text;
+DECLARE a uuid := public.app_actor(); cur text; log_id bigint;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -279,7 +302,10 @@ BEGIN
   END IF;
   INSERT INTO public.e2e_identity_keys (user_id, identity_public_key) VALUES (a, p_identity_public_key);
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, key_fingerprint)
-  VALUES (a, 'identity_created', a, left(md5(p_identity_public_key), 16));
+  VALUES (a, 'identity_created', a, public.e2e_fingerprint(p_identity_public_key)) RETURNING id INTO log_id;
+  PERFORM public.e2e_emit('e2e_identity_created',
+    jsonb_build_object('user_id', a, 'identity_fingerprint', public.e2e_fingerprint(p_identity_public_key)),
+    'e2e-log:' || log_id::text);
 END $$;
 
 -- Store the recovery backup: the identity private key encrypted on the client with the recovery code. The server cannot read it.
@@ -301,7 +327,7 @@ END $$;
 -- or the first after every device was revoked, self-certifies; any later device is pending until an active device approves it.
 CREATE OR REPLACE FUNCTION public.e2e_device_register(p_device_public_key text, p_device_signing_public_key text, p_certificate text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); did uuid; st text;
+DECLARE a uuid := public.app_actor(); did uuid; st text; log_id bigint;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -320,14 +346,18 @@ BEGIN
   ON CONFLICT (user_id, device_public_key) DO NOTHING RETURNING id INTO did;
   IF did IS NULL THEN RAISE EXCEPTION 'this device is already registered' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, key_fingerprint)
-  VALUES (a, 'device_registered', a, left(md5(p_device_public_key), 16));
+  VALUES (a, 'device_registered', a, public.e2e_fingerprint(p_device_public_key)) RETURNING id INTO log_id;
+  PERFORM public.e2e_emit('e2e_device_registered',
+    jsonb_build_object('user_id', a, 'device_id', did, 'state', st,
+      'device_fingerprint', public.e2e_fingerprint(p_device_public_key)),
+    'e2e-log:' || log_id::text);
   RETURN did;
 END $$;
 
 -- Approve one of my pending devices, from an active device of mine. Approving is idempotent.
 CREATE OR REPLACE FUNCTION public.e2e_device_approve(p_device uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); d public.e2e_devices%ROWTYPE;
+DECLARE a uuid := public.app_actor(); d public.e2e_devices%ROWTYPE; log_id bigint;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -341,14 +371,18 @@ BEGIN
   END IF;
   UPDATE public.e2e_devices SET state = 'active', approved_at = now() WHERE id = p_device;
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, key_fingerprint)
-  VALUES (a, 'device_approved', a, left(md5(d.device_public_key), 16));
+  VALUES (a, 'device_approved', a, public.e2e_fingerprint(d.device_public_key)) RETURNING id INTO log_id;
+  PERFORM public.e2e_emit('e2e_device_approved',
+    jsonb_build_object('user_id', a, 'device_id', d.id,
+      'device_fingerprint', public.e2e_fingerprint(d.device_public_key)),
+    'e2e-log:' || log_id::text);
 END $$;
 
 -- Revoke one of my devices. It stops receiving new envelopes at once; the thread keys rotate next (the client prompts for it).
 -- Revoking is idempotent.
 CREATE OR REPLACE FUNCTION public.e2e_device_revoke(p_device uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); d public.e2e_devices%ROWTYPE;
+DECLARE a uuid := public.app_actor(); d public.e2e_devices%ROWTYPE; log_id bigint;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -358,7 +392,11 @@ BEGIN
   IF d.state = 'revoked' THEN RETURN; END IF;
   UPDATE public.e2e_devices SET state = 'revoked', revoked_at = now() WHERE id = p_device;
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, key_fingerprint)
-  VALUES (a, 'device_revoked', a, left(md5(d.device_public_key), 16));
+  VALUES (a, 'device_revoked', a, public.e2e_fingerprint(d.device_public_key)) RETURNING id INTO log_id;
+  PERFORM public.e2e_emit('e2e_device_revoked',
+    jsonb_build_object('user_id', a, 'device_id', d.id,
+      'device_fingerprint', public.e2e_fingerprint(d.device_public_key)),
+    'e2e-log:' || log_id::text);
 END $$;
 
 -- Upgrade one of my threads to E2E. One-way: there is no downgrade. Every participant needs an identity key and an active device
@@ -392,7 +430,7 @@ END $$;
 -- this same call with a fresh key at the next version; old ciphertext stays under its own version.
 CREATE OR REPLACE FUNCTION public.e2e_key_distribute(p_thread uuid, p_version int, p_envelopes jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor();
+DECLARE a uuid := public.app_actor(); log_id bigint;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.e2e_settings_open() THEN RAISE EXCEPTION 'end-to-end encryption is off' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -406,7 +444,10 @@ BEGIN
   PERFORM public.e2e_check_envelopes(p_thread, p_version, p_envelopes);
   INSERT INTO public.e2e_channel_keys (thread_id, version, envelopes, created_by) VALUES (p_thread, p_version, p_envelopes, a);
   INSERT INTO public.e2e_directory_log (actor_id, action, subject_user_id, thread_id)
-  VALUES (a, 'key_distributed', a, p_thread);
+  VALUES (a, 'key_distributed', a, p_thread) RETURNING id INTO log_id;
+  PERFORM public.e2e_emit('e2e_key_distributed',
+    jsonb_build_object('thread_id', p_thread, 'key_version', p_version, 'distributed_by', a),
+    'e2e-log:' || log_id::text);
 END $$;
 
 -- Start an encrypted thread with someone I may message (the msg_can_start rule): the thread, the first channel key (version 1) and
@@ -494,7 +535,7 @@ BEGIN
     SELECT jsonb_agg(jsonb_build_object(
       'user_id', k.user_id::text,
       'identity_public_key', k.identity_public_key,
-      'identity_fingerprint', left(md5(k.identity_public_key), 16),
+      'identity_fingerprint', public.e2e_fingerprint(k.identity_public_key),
       'devices', coalesce((
         SELECT jsonb_agg(jsonb_build_object(
           'id', dv.id::text, 'device_public_key', dv.device_public_key,
@@ -530,7 +571,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['e2e_key_ok(text)','e2e_ciphertext_ok(text)','e2e_settings()','e2e_settings_open()','e2e_settings_state()',
+  FOREACH f IN ARRAY ARRAY['e2e_fingerprint(text)','e2e_emit(text,jsonb,text)','e2e_key_ok(text)','e2e_ciphertext_ok(text)','e2e_settings()','e2e_settings_open()','e2e_settings_state()',
     'admin_set_e2e_settings(jsonb,text,integer)','e2e_check_envelopes(uuid,integer,jsonb)','e2e_identity_create(text)','e2e_identity_backup(text)',
     'e2e_device_register(text,text,text)','e2e_device_approve(uuid)','e2e_device_revoke(uuid)','e2e_thread_upgrade(uuid)',
     'e2e_key_distribute(uuid,integer,jsonb)','e2e_msg_start(uuid,uuid,text,text,integer,jsonb)','e2e_msg_reply(uuid,text,integer)','e2e_directory_json(uuid[])'] LOOP

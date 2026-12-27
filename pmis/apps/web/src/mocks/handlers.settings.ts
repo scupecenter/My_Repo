@@ -5397,6 +5397,17 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const j = { ...e2eSettings, can_edit: true };
     return HttpResponse.json(j, tag(j.version));
   }),
+  http.post(`${B}/settings/connect-e2e/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    return HttpResponse.json({ ok: true, detail: 'The key directory is consistent.', enabled: e2eSettings.enabled,
+      fingerprint: 'a'.repeat(64), counts: { identities: 0, devices_active: 0, devices_pending: 0, channel_key_versions: 0, directory_log_rows: 0 } });
+  }),
+  http.get(`${B}/settings/connect-e2e/log`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ rows: [], next_cursor: null });
+  }),
   http.get(`${B}/pmo/risks/appetite/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', appetite_statement: '', max_exposure_amount: 0, max_single_risk_amount: 0, max_critical_risks: 0, reserve_method: 'expected_monetary_value', contingency_pct: 10, management_reserve_pct: 5, review_cadence_days: 30 }, version: 1, updated_at: null }); }),
   http.put(`${B}/pmo/risks/appetite/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
   http.get(`${B}/settings/pmo-exports`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoExportView()); }),

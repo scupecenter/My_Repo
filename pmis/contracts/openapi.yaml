@@ -66528,6 +66528,99 @@ paths:
         '201': { description: The identity state }
         '403': { description: The door is off }
         '422': { description: The identity key is already set to a different key }
+    delete:
+      tags: [messages]
+      operationId: deleteE2eIdentity
+      description: '999801. Complete delete of my identity key, sealed recovery backup and every device, in one transaction; audited e2e_identity_delete with one deduped automation_event_outbox event (IDs/fingerprint only). Works while connect.features.e2e is off. Encrypted threads keep their ciphertext; without the identity they can no longer be read by this person.'
+      summary: Completely delete my identity key, recovery backup and devices (reason, step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '200':
+          description: '{ deleted, devices_deleted, has_identity }'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deleted, devices_deleted, has_identity]
+                properties:
+                  deleted: { type: boolean }
+                  devices_deleted: { type: integer }
+                  has_identity: { type: boolean }
+  /settings/connect-e2e/test:
+    post:
+      tags: [settings]
+      operationId: testConnectE2eDirectory
+      description: '999801. Directory integrity test: no device without an identity, no empty envelope set, every recorded fingerprint a full SHA-256; the result is bound to the fingerprint of the exact settings in force and audited e2e_directory_test.'
+      summary: Test the E2E key directory (System Admin, reason, step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              additionalProperties: false
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: The test outcome with directory counts
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, detail, enabled, fingerprint, counts]
+                properties:
+                  ok: { type: boolean }
+                  detail: { type: string }
+                  enabled: { type: boolean }
+                  fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }
+                  counts: { type: object, additionalProperties: { type: integer } }
+  /settings/connect-e2e/log:
+    get:
+      tags: [settings]
+      operationId: getConnectE2eDirectoryLog
+      description: '999801. Paginated key-directory log, newest first, cursor on the log id; IDs and fingerprints only, never a public key, envelope, backup or ciphertext.'
+      summary: The E2E directory log (System Admin only, cursor pagination)
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, required: false, schema: { type: string, pattern: '^[0-9]{1,19}$' } }
+      responses:
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '200':
+          description: One page of directory-log rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows, next_cursor]
+                properties:
+                  next_cursor: { type: ['string', 'null'] }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        action: { type: string }
+                        actor_id: { type: string, format: uuid }
+                        subject_user_id: { type: ['string', 'null'], format: uuid }
+                        key_fingerprint: { type: ['string', 'null'], pattern: '^[0-9a-f]{64}$' }
+                        thread_id: { type: ['string', 'null'], format: uuid }
+                        created_at: { type: string, format: date-time }
   /messages/e2e/identity/backup:
     post:
       tags: [messages]
@@ -66565,7 +66658,7 @@ paths:
                   type: object
                   properties:
                     id: { type: string, format: uuid }
-                    fingerprint: { type: string, pattern: '^[0-9a-f]{16}$' }
+                    fingerprint: { type: string, pattern: '^[0-9a-f]{64}$', description: 'Full SHA-256 fingerprint of the device public key (999801).' }
                     state: { type: string, enum: [pending, active, revoked] }
                     created_at: { type: string, format: date-time }
                     approved_at: { type: [string, 'null'], format: date-time }

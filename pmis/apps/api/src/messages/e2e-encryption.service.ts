@@ -6,6 +6,7 @@ import { problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { DbDoorService } from '../platform/db-door';
+import { StepUpService } from '../auth/step-up.service';
 import { MessagesService, MessageThreadDto } from './messages.service';
 
 const b64url = (min: number, max: number) => z.string().regex(new RegExp(`^[A-Za-z0-9_-]{${min},${max}}={0,2}$`));
@@ -16,6 +17,7 @@ const envelopesSchema = z.record(z.string(), envelopeSchema).refine((v) => Objec
 
 const identitySchema = z.object({ identity_public_key: keySchema }).strict();
 const backupSchema = z.object({ recovery_backup: b64url(1, 4096) }).strict();
+const deleteIdentitySchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 const deviceSchema = z.object({
   device_public_key: keySchema,
   device_signing_public_key: keySchema,
@@ -64,7 +66,7 @@ export interface E2eChannelKeyDto { version: number; envelopes: Record<string, u
  */
 @Injectable()
 export class E2eEncryptionService {
-  constructor(private readonly db: DbCallService, private readonly door: DbDoorService, private readonly messages: MessagesService) {}
+  constructor(private readonly db: DbCallService, private readonly door: DbDoorService, private readonly messages: MessagesService, private readonly stepUp: StepUpService) {}
 
   /** GET /messages/e2e/identity — my identity key (public), its fingerprint, and whether a recovery backup exists. */
   async identityGet(auth: AuthContext): Promise<E2eIdentity> {
@@ -85,6 +87,15 @@ export class E2eEncryptionService {
     const b = parse(backupSchema, raw);
     await this.door.execute(Prisma.sql`SELECT e2e_identity_backup(${b.recovery_backup}::text)`);
     return { saved: true };
+  }
+
+  /** DELETE /messages/e2e/identity — complete delete: identity, sealed backup and every device wiped (999801). Works while E2E is off; reason + step-up, audited, one outbox event. */
+  async identityDelete(auth: AuthContext, raw: unknown): Promise<{ deleted: boolean; devices_deleted: number; has_identity: boolean }> {
+    const b = parse(deleteIdentitySchema, raw);
+    await this.stepUp.require(auth);
+    const rows = await this.db.rows<{ j: { deleted: boolean; devices_deleted: number; has_identity: boolean } }>(
+      Prisma.sql`SELECT e2e_identity_delete(${b.reason}::text) AS j`);
+    return rows[0]!.j;
   }
 
   /** GET /messages/e2e/devices — my devices (fingerprints only; the keys themselves live in the directory read). */

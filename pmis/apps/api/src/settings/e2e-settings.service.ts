@@ -75,4 +75,25 @@ export class E2eSettingsService {
       SELECT admin_set_e2e_settings(${JSON.stringify(b.value)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return r[0]!.j;
   }
+
+  /** POST /settings/connect-e2e/test — directory integrity test, bound to the settings fingerprint (999801). */
+  async settingsTest(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    parse(z.object({ reason: z.string().trim().min(3).max(500) }).strict(), raw);
+    const r = await this.db.rows<{ j: Record<string, unknown> }>(Prisma.sql`SELECT admin_e2e_test() AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/connect-e2e/log — paginated directory log, IDs/fingerprints only (999801). */
+  async directoryLog(auth: AuthContext, limitRaw: string | undefined, cursorRaw: string | undefined): Promise<Record<string, unknown>> {
+    void auth;
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const limit = Math.min(200, Math.max(1, Number(limitRaw ?? 50) || 50));
+    const cursor = cursorRaw && /^\d{1,19}$/.test(cursorRaw) ? cursorRaw : null;
+    if (cursorRaw && !cursor) throw problems.validation([{ path: '/cursor', code: 'invalid', message: 'The directory-log cursor is invalid.' }]);
+    const r = await this.db.rows<{ j: Record<string, unknown> }>(
+      Prisma.sql`SELECT admin_e2e_directory_log(${limit}::int, ${cursor}::text) AS j`);
+    return r[0]!.j;
+  }
 }

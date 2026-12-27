@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -15,6 +15,18 @@ export class E2eSettingsController {
     const r: E2eSettingsState = await this.svc.settingsGet(auth);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  /** Directory integrity test (999801): admin.settings, reason, step-up, audited. */
+  @Post('connect-e2e/test')
+  async test(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.settingsTest(auth, body);
+  }
+
+  /** Paginated directory log (999801): admin.settings only, IDs/fingerprints only. */
+  @Get('connect-e2e/log')
+  async log(@Auth() auth: AuthContext, @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    return this.svc.directoryLog(auth, limit, cursor);
   }
 
   @Put('connect-e2e')

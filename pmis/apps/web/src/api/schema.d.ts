@@ -48786,6 +48786,50 @@ export interface paths {
          * @description 0.15.9905 (migration 9631). Behind connect.features.e2e (off by default); the server stores public keys, certificates and per-device envelopes only and never sees a private key or a plaintext.
          */
         post: operations["createE2eIdentity"];
+        /**
+         * Completely delete my identity key, recovery backup and devices (reason, step-up)
+         * @description 999801. Complete delete of my identity key, sealed recovery backup and every device, in one transaction; audited e2e_identity_delete with one deduped automation_event_outbox event (IDs/fingerprint only). Works while connect.features.e2e is off.
+         */
+        delete: operations["deleteE2eIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-e2e/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test the E2E key directory (System Admin, reason, step-up)
+         * @description 999801. Directory integrity test bound to the fingerprint of the exact settings in force, audited e2e_directory_test.
+         */
+        post: operations["testConnectE2eDirectory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-e2e/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The E2E directory log (System Admin only, cursor pagination)
+         * @description 999801. Paginated key-directory log, newest first; IDs and fingerprints only.
+         */
+        get: operations["getConnectE2eDirectoryLog"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -170597,6 +170641,113 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteE2eIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description { deleted, devices_deleted, has_identity } */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deleted: boolean;
+                        devices_deleted: number;
+                        has_identity: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    testConnectE2eDirectory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The test outcome with directory counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        detail: string;
+                        enabled: boolean;
+                        fingerprint: string;
+                        counts: {
+                            [key: string]: number;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getConnectE2eDirectoryLog: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of directory-log rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        next_cursor: string | null;
+                        rows: {
+                            id?: number;
+                            action?: string;
+                            /** Format: uuid */
+                            actor_id?: string;
+                            /** Format: uuid */
+                            subject_user_id?: string | null;
+                            key_fingerprint?: string | null;
+                            /** Format: uuid */
+                            thread_id?: string | null;
+                            /** Format: date-time */
+                            created_at?: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getConnectE2eSettings: {

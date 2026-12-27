@@ -224,8 +224,11 @@ export const REAL_API_AUTH_USERS = [
   // 9631 (Connect E2E encryption, 0.15.9905): the key directory and the encrypted message doors.
   ['get', '/settings/connect-e2e'],
   ['put', '/settings/connect-e2e'],
+  ['post', '/settings/connect-e2e/test'],
+  ['get', '/settings/connect-e2e/log'],
   ['get', '/messages/e2e/identity'],
   ['post', '/messages/e2e/identity'],
+  ['delete', '/messages/e2e/identity'],
   ['post', '/messages/e2e/identity/backup'],
   ['get', '/messages/e2e/devices'],
   ['post', '/messages/e2e/devices'],

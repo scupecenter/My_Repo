@@ -20,7 +20,7 @@ import type { ConnectMobileSettings } from './settings.js';
 
 export interface E2eTransportResponse { status: number; body: unknown }
 export type E2eTransport = (req: {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   path: string;
   body?: unknown;
   headers: Record<string, string>;
@@ -97,7 +97,7 @@ export class ConnectE2eClient {
     if (this.log.length > LOG_MAX) this.log.splice(0, this.log.length - LOG_MAX);
   }
 
-  private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
     const s = this.opts.settings();
     if (!s.enabled) throw new E2eClientError('disabled', null);
     if (s.killSwitch) throw new E2eClientError('killed', null);
@@ -159,6 +159,11 @@ export class ConnectE2eClient {
   /** The opaque sealed recovery backup only; the recovery code never leaves the device. */
   saveRecoveryBackup(sealedBackup: string): Promise<{ saved: boolean }> {
     return this.request('POST', '/messages/e2e/identity/backup', { recovery_backup: sealedBackup });
+  }
+
+  /** Complete delete of my identity, sealed backup and devices; works while E2E is off. */
+  deleteIdentity(reason: string): Promise<{ deleted: boolean; devices_deleted: number; has_identity: boolean }> {
+    return this.request('DELETE', '/messages/e2e/identity', { reason });
   }
 
   devices(): Promise<unknown[]> {

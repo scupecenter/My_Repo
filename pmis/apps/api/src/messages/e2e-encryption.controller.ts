@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import type { MessageThreadDto } from './messages.service';
@@ -23,6 +23,12 @@ export class E2eEncryptionController {
   @HttpCode(201)
   createIdentity(@Auth() auth: AuthContext, @Body() body: unknown): Promise<E2eIdentity> {
     return this.e2e.identityCreate(auth, body);
+  }
+
+  /** Complete delete of my identity, sealed backup and devices; works while E2E is off. */
+  @Delete('e2e/identity')
+  deleteIdentity(@Auth() auth: AuthContext, @Body() body: unknown): Promise<{ deleted: boolean; devices_deleted: number; has_identity: boolean }> {
+    return this.e2e.identityDelete(auth, body);
   }
 
   @Post('e2e/identity/backup')

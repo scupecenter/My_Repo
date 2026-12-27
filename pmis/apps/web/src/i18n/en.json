@@ -5493,7 +5493,14 @@
     "recovery_policy": "Key-recovery policy",
     "recovery_required": "Recovery backup required",
     "recovery_optional": "Recovery backup optional",
-    "recovery_off": "Recovery backups off"
+    "recovery_off": "Recovery backups off",
+    "delete_identity": "Delete my identity key",
+    "delete_identity_note": "Complete delete: your identity key, recovery backup and every device are wiped from the server. Encrypted conversations stay, but you will no longer be able to read them. This works while end-to-end encryption is off.",
+    "delete_identity_confirm": "Delete your identity key, recovery backup and all devices?",
+    "identity_deleted": "Your identity key and devices are deleted.",
+    "test_directory": "Test the key directory",
+    "test_ok": "The key directory is consistent.",
+    "directory_log": "Directory log"
   },
   "annPopup": {
     "kind": "Announcement. Please answer to continue.",

@@ -107,7 +107,7 @@ describe('identity and devices', () => {
     const created = await me.call('post', '/messages/e2e/identity', { identity_public_key: key('A') });
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ has_identity: true, identity_public_key: key('A'), has_recovery_backup: false });
-    expect(created.body.identity_fingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(created.body.identity_fingerprint).toMatch(/^[0-9a-f]{64}$/);
     // the same key again is a no-op; a different key is refused
     expect((await me.call('post', '/messages/e2e/identity', { identity_public_key: key('A') })).status).toBe(201);
     expect((await me.call('post', '/messages/e2e/identity', { identity_public_key: key('Z') })).status).toBe(422);
@@ -131,6 +131,32 @@ describe('identity and devices', () => {
     // the recovery backup is an opaque blob the server stores but cannot read
     expect((await me.call('post', '/messages/e2e/identity/backup', { recovery_backup: key('H') })).status).toBe(200);
     expect((await me.call('get', '/messages/e2e/identity')).body.has_recovery_backup).toBe(true);
+    // directory integrity test + paginated log are admin doors, bound to the settings fingerprint
+    const adminUser = await makeAdmin(db); const admin = await loggedIn(app, adminUser); await admin.stepUp(adminUser.password);
+    const test = await admin.call('post', '/settings/connect-e2e/test', { reason: 'check the directory' });
+    expect(test.status).toBe(200);
+    expect(test.body.ok).toBe(true);
+    expect(test.body.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    const log = await admin.call('get', '/settings/connect-e2e/log?limit=2');
+    expect(log.status).toBe(200);
+    expect(log.body.rows.length).toBeLessThanOrEqual(2);
+    expect(JSON.stringify(log.body)).not.toContain(key('A')); // IDs/fingerprints only, never key material
+    if (log.body.next_cursor) {
+      const page2 = await admin.call('get', `/settings/connect-e2e/log?limit=2&cursor=${log.body.next_cursor}`);
+      expect(page2.status).toBe(200);
+      expect(page2.body.rows[0]?.id ?? 0).toBeLessThan(log.body.rows[log.body.rows.length - 1].id);
+    }
+    expect((await me.call('get', '/settings/connect-e2e/log')).status).toBe(403);
+    // complete delete wipes identity, backup and devices -- and works after the door is off
+    await e2eOff();
+    await me.stepUp(t.emp.password);
+    const del = await me.call('delete', '/messages/e2e/identity', { reason: 'remove my key material' });
+    expect(del.status).toBe(200);
+    expect(del.body).toMatchObject({ deleted: true, has_identity: false });
+    expect(del.body.devices_deleted).toBeGreaterThanOrEqual(2);
+    await e2eOn();
+    expect((await me.call('get', '/messages/e2e/identity')).body).toMatchObject({ has_identity: false, has_recovery_backup: false });
+    expect((await me.call('get', '/messages/e2e/devices')).body).toEqual([]);
     await e2eOff();
   });
 

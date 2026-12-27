@@ -75,3 +75,30 @@ SELECT count(*) FROM information_schema.columns
 WHERE table_schema = 'public' AND table_name IN ('e2e_identity_keys', 'e2e_devices', 'e2e_channel_keys', 'e2e_directory_log')
   AND column_name ILIKE '%private%';
 -- @end
+
+-- @case E2E-09
+-- @title Carol reads the admin directory log
+-- @category e2e
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT admin_e2e_directory_log(10, NULL);
+-- @end
+
+-- @case E2E-10
+-- @title Carol runs the directory integrity test
+-- @category e2e
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT admin_e2e_test();
+-- @end
+
+-- @case E2E-11
+-- @title Carol emits a forged E2E outbox event directly
+-- @category e2e
+-- @actor CAROL
+-- @region 1
+-- @expect error 42501
+SELECT e2e_emit('e2e_identity_deleted', '{}'::jsonb, 'forged');
+-- @end
