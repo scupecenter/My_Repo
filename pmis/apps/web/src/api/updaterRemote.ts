@@ -3,7 +3,7 @@ import { api } from "./client";
 
 /** Package 34: updater feed (OFF default). Package 41 remote catalog is
  * read/saved/deleted only through its own MarketplaceService door below. */
-export interface UpdaterRemoteConfig {
+interface UpdaterRemoteConfig {
   updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string; fingerprint: string;
     support_link: { url: string | null; usable: boolean; probed: boolean; ok: boolean; detail: string };
     current_version: string; approved_version: string; signing_key_configured: boolean };
@@ -24,7 +24,7 @@ export function useWipeUpdaterRemote() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ["updater-remote-config"] }),
   });
 }
-export interface UpdaterFeedTestResult { ok: boolean; detail: string; fingerprint: string }
+interface UpdaterFeedTestResult { ok: boolean; detail: string; fingerprint: string }
 export const useUpdaterFeedTest = () =>
   useMutation({ mutationFn: (body: Record<string, unknown>) => api.post<UpdaterFeedTestResult>("/settings/updater/feed/test", { body }) });
 export const useUpdaterFeedCheck = () =>
@@ -37,7 +37,7 @@ export function useUpdaterFeedApply() {
   });
 }
 /** Package 41 door (MarketplaceService): sealed secret, presence only. */
-export interface RemoteCatalogConfig { enabled: boolean; catalog_url: string; secret_configured: boolean; version: number; config_fingerprint: string }
+interface RemoteCatalogConfig { enabled: boolean; catalog_url: string; secret_configured: boolean; version: number; config_fingerprint: string }
 export const useRemoteCatalogConfig = () =>
   useQuery({ queryKey: ["marketplace-remote-config"], retry: false, queryFn: () => api.get<RemoteCatalogConfig>("/settings/marketplace/remote") });
 export function useSaveRemoteCatalog() {

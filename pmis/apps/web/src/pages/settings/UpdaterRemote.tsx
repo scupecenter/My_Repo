@@ -33,7 +33,7 @@ export function UpdaterRemote() {
     && f.feed_url === cur.updater_feed.feed_url && f.support_centre_url === cur.updater_feed.support_centre_url;
   const effectiveFingerprint = testedFingerprint ?? (draftMatchesSaved ? cur.updater_feed.fingerprint : null);
   const supportLink = cur.updater_feed.support_link;
-  const err = (e: { problem?: { detail?: string; code?: string } }) => setResult(e.problem?.detail ?? e.problem?.code ?? "error");
+  const err = (e: Error) => { const p = (e as { problem?: { detail?: string; code?: string } }).problem; setResult(p?.detail ?? p?.code ?? e.message ?? "error"); };
   const field = (k: string, label: string) => (
     <label className="block text-sm">{t(label)}
       <input className="input mt-1 w-full font-mono" dir="ltr" data-testid={`updremote-${k}`} value={String(f[k])}

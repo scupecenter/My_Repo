@@ -608,13 +608,6 @@ GuestAccessController,
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
       // 0.15.431 (own line)
       MarketplaceController, UpdaterMarketplaceRemoteController,
-      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
-      TeamsSettingsController, TeamsWebhookController, // teams (own line)
-      ForecastMethodController, // 0.15.474 (own line)
-      CurveSourceController, // 0.15.1190 (own line)
-      DashboardFlowController, DashboardFlowSettingsController,
-      ProgressCurveController, // 0.15.1190 (own line)
-      ForecastWindowController, // 0.15.431 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
@@ -752,7 +745,6 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
       MarketplaceService, UpdaterMarketplaceRemoteService,
-      ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,

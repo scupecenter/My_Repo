@@ -155,7 +155,7 @@ export class UpdaterMarketplaceRemoteService {
     const fingerprint = feedConfigFingerprint({ ...value });
     if (!draft || raw?.fingerprint) {
       const verdict = testFingerprintVerdict(fingerprint, String(raw?.fingerprint ?? ""));
-      if (!verdict.ok) throw new ProblemException(422, "validation_failed", { detail: verdict.error });
+      if (!verdict.ok) throw new ProblemException(422, "validation_failed", { detail: verdict.error ?? "updater feed refused" });
     }
     if (!value.host || !value.feed_url) {
       return { ok: false, detail: "feed host/url not configured in Settings", fingerprint, support: await this.supportState(value, false) };
@@ -212,7 +212,7 @@ export class UpdaterMarketplaceRemoteService {
     const value = normaliseFeedConfig(await this.settings("updater.feed"));
     if (!value.enabled) throw new ProblemException(422, "validation_failed", { detail: "updater.feed is off in Settings; nothing was downloaded." });
     const verdict = testFingerprintVerdict(feedConfigFingerprint({ ...value }), String(raw?.fingerprint ?? ""));
-    if (!verdict.ok) throw new ProblemException(422, "validation_failed", { detail: verdict.error });
+    if (!verdict.ok) throw new ProblemException(422, "validation_failed", { detail: verdict.error ?? "updater feed refused" });
     const probe = await this.probeFeed(value);
     if (!probe.feed) throw new ProblemException(422, "validation_failed", { detail: probe.feed_error ?? "bad feed" });
     const feed = probe.feed;
@@ -225,7 +225,7 @@ export class UpdaterMarketplaceRemoteService {
     if (!signed.ok) {
       await this.record("apply", "refused", current, feed.version, signed.error ?? "unsigned feed refused", reason)
         .catch((e) => { this.log.warn(`updater refused-record failed: ${e instanceof Error ? e.message : "error"}`); return null; });
-      throw new ProblemException(422, "validation_failed", { detail: signed.error });
+      throw new ProblemException(422, "validation_failed", { detail: signed.error ?? "updater feed refused" });
     }
     const approved = await this.scalarSetting("updater.approved_version");
     const mode = await this.scalarSetting("updater.mode");
@@ -248,7 +248,7 @@ export class UpdaterMarketplaceRemoteService {
     const check = downloadVerdict(feed, pkg);
     if (!check.ok) {
       await this.record("apply", "refused", current, feed.version, check.error ?? "download refused", reason).catch((e) => { this.log.warn(`updater failure-record failed: ${e instanceof Error ? e.message : "error"}`); return null; });
-      throw new ProblemException(422, "validation_failed", { detail: check.error });
+      throw new ProblemException(422, "validation_failed", { detail: check.error ?? "updater feed refused" });
     }
     await this.saveSetting("updater.feed_url", value.feed_url, reason);
     await this.saveSetting("updater.require_backup", true, reason);
@@ -306,7 +306,7 @@ export class UpdaterMarketplaceRemoteService {
       const before = normaliseFeedConfig(await this.settings("updater.feed"));
       const value = normaliseFeedConfig(raw.updater_feed);
       if (value.support_centre_url && !supportLinkVerdict(value.support_centre_url).ok) {
-        throw new ProblemException(422, "validation_failed", { detail: supportLinkVerdict(value.support_centre_url).error });
+        throw new ProblemException(422, "validation_failed", { detail: supportLinkVerdict(value.support_centre_url).error ?? "updater feed refused" });
       }
       if (value.enabled) {
         await this.assertNotSuspended();
