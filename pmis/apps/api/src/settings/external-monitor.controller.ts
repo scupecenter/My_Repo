@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { problems } from '../common/problem';
@@ -23,6 +23,20 @@ export class ExternalMonitorController {
   save(@Auth() auth: AuthContext, @Body() body: unknown) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();
     return this.svc.saveSettings(body);
+  }
+
+  @Delete('settings/external-monitoring/providers/:provider')
+  deleteProvider(@Auth() auth: AuthContext, @Param('provider') provider: string, @Body() body: unknown) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    return this.svc.deleteProvider(provider, body);
+  }
+
+  /** Machine-auth inbound incident webhook; the provider secret is the credential. */
+  @Post('integrations/monitoring/:provider/webhook')
+  @HttpCode(200)
+  providerWebhook(@Param('provider') provider: string,
+    @Headers('x-monitoring-secret') secret: string | undefined, @Body() body: unknown) {
+    return this.svc.providerWebhook(provider, secret, body);
   }
 
   @Post('settings/external-monitoring/test')

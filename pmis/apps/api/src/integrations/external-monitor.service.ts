@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { ProblemException, problems } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -20,6 +20,11 @@ import {
   type ExternalMonitorState,
 } from '../health/external-monitor';
 import { HealthChecks } from '../health/health-checks';
+import {
+  buildMonitoringRequest, monitoringFingerprint, normaliseMonitoringProviders,
+  parseMonitoringWebhook, type MonitoringAction, type MonitoringProvider,
+  type MonitoringProviderConfig,
+} from './monitoring-adapters';
 
 type Json = Record<string, unknown>;
 const VAULT_KEY = 'external_monitoring';
@@ -91,6 +96,21 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
+  /** Provider configs from the job cfg, secrets unsealed in memory only. */
+  private providersFrom(cfg: Json): MonitoringProviderConfig[] {
+    const raw = Array.isArray(cfg.providers_enc) ? cfg.providers_enc : [];
+    const decoded = raw.map((e) => {
+      const r = (e && typeof e === 'object' ? e : {}) as Json;
+      let secret = '';
+      if (typeof r.secret_enc === 'string' && r.secret_enc) {
+        try { secret = this.vault().decrypt(VAULT_KEY, r.secret_enc); } catch { secret = ''; }
+      }
+      return { provider: r.provider, enabled: r.enabled, base_url: r.base_url,
+        secret, routing_key: r.routing_key, project_id: r.project_id };
+    });
+    try { return normaliseMonitoringProviders(decoded); } catch { return []; }
+  }
+
   /** Settings for the screen: flags and state only, never a URL. */
   async settings(): Promise<Json> {
     const rows = await this.db.rows<{ j: Json }>(Prisma.sql`SELECT external_monitor_settings_json() AS j`);
@@ -100,7 +120,7 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
   /** Save: URLs arrive in clear over the admin session, are validated public-https, sealed, and never returned. */
   async saveSettings(body: unknown): Promise<Json> {
     const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Json;
-    const { reason, heartbeat_url, alert_url, ...rest } = b;
+    const { reason, heartbeat_url, alert_url, providers, ...rest } = b;
     if (typeof reason !== 'string' || reason.trim().length < 3)
       throw problems.validation([{ path: '/reason', code: 'required', message: 'a reason of at least 3 characters is required.' }]);
     let normalised: ExternalMonitorSettings;
@@ -122,8 +142,112 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
       if (bad) throw problems.validation([{ path: `/${field.replace('_enc', '')}`, code: 'invalid', message: `The URL is refused: ${bad}.` }]);
       patch[field] = this.vault().encrypt(VAULT_KEY, value);
     }
+    if (providers !== undefined) {
+      let normalisedProviders: MonitoringProviderConfig[];
+      try {
+        normalisedProviders = normaliseMonitoringProviders(providers);
+      } catch (e) {
+        throw problems.validation([{ path: '/providers', code: 'invalid', message: e instanceof Error ? e.message : 'invalid providers' }]);
+      }
+      // Keep the stored sealed secret when the screen sends none for a
+      // provider (write-only secret: absent means unchanged, clear_secret wipes).
+      const curRows = await this.db.rows<{ j: Json }>(Prisma.sql`SELECT external_monitor_cfg_for_job() AS j`);
+      const stored = this.providersFrom(curRows[0]?.j ?? {});
+      const rawList = Array.isArray(providers) ? providers as Json[] : [];
+      const sealed = normalisedProviders.map((cfg) => {
+        const rawEntry = rawList.find((e) => e?.provider === cfg.provider) ?? {};
+        const previous = stored.find((e) => e.provider === cfg.provider);
+        const secret = rawEntry.clear_secret === true ? ''
+          : cfg.secret || previous?.secret || '';
+        return {
+          provider: cfg.provider, enabled: cfg.enabled, base_url: cfg.base_url,
+          routing_key: cfg.routing_key, project_id: cfg.project_id,
+          secret_enc: secret ? this.vault().encrypt(VAULT_KEY, secret) : '',
+        };
+      });
+      // Point 4 gate: enabling a provider (or changing its shape) probes it
+      // in this same save; a failed probe refuses the whole save.
+      for (const cfg of normalisedProviders.filter((c) => c.enabled)) {
+        const previous = stored.find((e) => e.provider === cfg.provider);
+        const effective = { ...cfg, secret: cfg.secret || previous?.secret || '' };
+        if (previous?.enabled && monitoringFingerprint(previous) === monitoringFingerprint(effective)) continue;
+        const probe = await this.sendMonitoring(effective, 'test', 0,
+          typeof patch.timeout_ms === 'number' ? patch.timeout_ms : EXTERNAL_MONITOR_DEFAULTS.timeout_ms);
+        if (!probe.ok) {
+          throw problems.validation([{ path: `/providers/${cfg.provider}`, code: 'connection_test_failed',
+            message: `${cfg.provider} was not enabled: its connection test failed (${probe.error ?? probe.status}).` }]);
+        }
+      }
+      patch.providers = sealed;
+    }
     const rows = await this.db.rows<{ j: Json }>(Prisma.sql`
       SELECT admin_set_external_monitor_settings(${JSON.stringify(patch)}::jsonb, ${reason}::text) AS j`);
+    return rows[0]?.j ?? {};
+  }
+
+  /** One provider-native request over the pinned transport, with retry. */
+  private async sendMonitoring(
+    cfg: MonitoringProviderConfig, action: MonitoringAction, failures: number, timeoutMs: number,
+  ): Promise<{ ok: boolean; status: number | null; error: string | null; latency: number }> {
+    const req = buildMonitoringRequest(cfg, action,
+      { dedupe_key: 'sham-external-monitoring', failures });
+    if (!req.url.startsWith('https://')) {
+      return { ok: false, status: null, error: 'url_refused', latency: 0 };
+    }
+    return this.postRaw(req.url, req.method, req.headers, req.body, timeoutMs);
+  }
+
+  private async postRaw(
+    url: string, method: string, headers: Record<string, string>, body: string, timeoutMs: number,
+  ): Promise<{ ok: boolean; status: number | null; error: string | null; latency: number; retryAfterSeconds?: number }> {
+    const started = Date.now();
+    try {
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) return { ok: false, status: null, error: 'url_refused', latency: Date.now() - started };
+      const { status, headers: respHeaders } = await requestPinnedHttpsMeta(resolved.target, {
+        method, headers: { 'User-Agent': 'ExternalMonitor/1', ...headers }, body, timeoutMs,
+      });
+      return { ok: status >= 200 && status < 300, status,
+        error: status >= 200 && status < 300 ? null : 'http_status',
+        latency: Date.now() - started, retryAfterSeconds: retryAfterOf(respHeaders) };
+    } catch {
+      return { ok: false, status: null, error: 'unreachable', latency: Date.now() - started };
+    }
+  }
+
+  /**
+   * Inbound provider webhook (machine auth): the caller proves the sealed
+   * provider secret in x-monitoring-secret; the incident is normalised and
+   * applied to the linked local ticket through the definer door.
+   */
+  async providerWebhook(provider: string, presentedSecret: string | undefined, body: unknown): Promise<Json> {
+    const rows = await this.db.jobRows<{ j: Json }>('external_monitor',
+      Prisma.sql`SELECT external_monitor_cfg_for_job() AS j`);
+    const cfg = this.providersFrom(rows[0]?.j ?? {})
+      .find((c) => c.provider === provider && c.enabled);
+    if (!cfg || !cfg.secret || !presentedSecret) throw problems.forbidden();
+    const a = Buffer.from(presentedSecret);
+    const b = Buffer.from(cfg.secret);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) throw problems.forbidden();
+    const event = parseMonitoringWebhook(cfg.provider, body);
+    if (!event) {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'The webhook names no incident.' }]);
+    }
+    const applied = await this.db.jobRows<{ j: Json }>('external_monitor', Prisma.sql`
+      SELECT external_monitor_link_apply(${event.provider}::text, ${event.external_id}::text,
+        ${event.state}::text, ${event.severity}::text, ${event.summary}::text) AS j`);
+    return applied[0]?.j ?? {};
+  }
+
+  /** Full delete of one provider: config, sealed secret and links (point 5). */
+  async deleteProvider(provider: string, body: unknown): Promise<Json> {
+    const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Json;
+    const reason = typeof b.reason === 'string' ? b.reason : '';
+    if (reason.trim().length < 3) {
+      throw problems.validation([{ path: '/reason', code: 'required', message: 'a reason of at least 3 characters is required.' }]);
+    }
+    const rows = await this.db.rows<{ j: Json }>(Prisma.sql`
+      SELECT external_monitor_provider_delete(${provider}::text, ${reason}::text) AS j`);
     return rows[0]?.j ?? {};
   }
 
@@ -203,6 +327,15 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
       results[name] = { configured: true, ok: r.ok, status_code: r.status, error_code: r.error,
         latency_ms: r.latency, attempts: r.attempts, delivery_state: r.delivery_state };
     }
+    for (const cfg of this.providersFrom(cfg).filter((c) => c.enabled)) {
+      const r = await this.sendMonitoring(cfg, 'test', 0, timeout);
+      await this.record('test', r, 0, 'none', 1,
+        r.ok ? 'delivered' : 'dead_letter',
+        { dedupeKey: `test:${cfg.provider}:${randomUUID()}:1` });
+      results[cfg.provider] = { configured: true, ok: r.ok, status_code: r.status,
+        error_code: r.error, latency_ms: r.latency,
+        config_fingerprint: monitoringFingerprint(cfg) };
+    }
     return { results };
     } finally {
       this.testInflight = false;
@@ -278,6 +411,16 @@ export class ExternalMonitorService implements OnApplicationBootstrap, OnModuleD
             externalMonitorPayload(decision.action, words, decision.consecutive_failures),
             settings.timeout_ms, decision.consecutive_failures, decision.action);
           if (!r.ok) this.log.warn(`external monitor ${decision.action} delivery ${r.delivery_state} after ${r.attempts} attempts (${r.error ?? r.status})`);
+        }
+      }
+      if (decision.action !== 'none') {
+        for (const cfg of this.providersFrom(cfg).filter((c) => c.enabled)) {
+          const r = await this.sendMonitoring(cfg, decision.action,
+            decision.consecutive_failures, settings.timeout_ms);
+          await this.record(decision.action, r, decision.consecutive_failures, 'none', 1,
+            r.ok ? 'delivered' : 'dead_letter',
+            { dedupeKey: `${cfg.provider}:${decision.action}:${Date.now()}:1` });
+          if (!r.ok) this.log.warn(`external monitor ${cfg.provider} ${decision.action} dead-lettered (${r.error ?? r.status})`);
         }
       }
       await this.db.jobRows('external_monitor', Prisma.sql`SELECT external_monitor_purge() AS n`)

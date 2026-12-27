@@ -98,7 +98,16 @@ BEGIN
     'alert_on_recovery', coalesce((v ->> 'alert_on_recovery')::boolean, true),
     'include_health_words', coalesce((v ->> 'include_health_words')::boolean, true),
     'has_heartbeat_url', coalesce(v ->> 'heartbeat_url_enc', '') <> '',
-    'has_alert_url', coalesce(v ->> 'alert_url_enc', '') <> '');
+    'has_alert_url', coalesce(v ->> 'alert_url_enc', '') <> '',
+    'providers', coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'provider', e ->> 'provider',
+      'enabled', coalesce((e ->> 'enabled')::boolean, false),
+      'base_url', coalesce(e ->> 'base_url', ''),
+      'routing_key', coalesce(e ->> 'routing_key', ''),
+      'project_id', coalesce(e ->> 'project_id', ''),
+      'secret_configured', coalesce(e ->> 'secret_enc', '') <> '')
+      ORDER BY e ->> 'provider')
+    FROM jsonb_array_elements(coalesce(v -> 'providers', '[]'::jsonb)) e), '[]'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION external_monitor_settings_json() RETURNS jsonb
@@ -138,14 +147,15 @@ BEGIN
    WHERE key NOT IN ('enabled','heartbeat_interval_minutes','failure_threshold','alert_cooldown_minutes',
                      'escalation_after_minutes','escalation_repeat_minutes','escalation_max_repeats',
                      'retention_days','timeout_ms','alert_on_recovery','include_health_words',
-                     'heartbeat_url_enc','alert_url_enc');
+                     'heartbeat_url_enc','alert_url_enc','providers');
   IF bad IS NOT NULL THEN
     RAISE EXCEPTION 'unknown external monitoring settings: %', bad USING ERRCODE = 'check_violation'; END IF;
   cur := public.external_monitor_cfg();
   SELECT value INTO raw FROM public.settings WHERE key = 'observability.external_monitoring';
-  nxt := (cur - 'has_heartbeat_url' - 'has_alert_url') || jsonb_build_object(
+  nxt := (cur - 'has_heartbeat_url' - 'has_alert_url' - 'providers') || jsonb_build_object(
     'heartbeat_url_enc', raw -> 'heartbeat_url_enc',
-    'alert_url_enc', raw -> 'alert_url_enc');
+    'alert_url_enc', raw -> 'alert_url_enc',
+    'providers', coalesce(raw -> 'providers', '[]'::jsonb));
   FOREACH k IN ARRAY ARRAY['enabled','alert_on_recovery','include_health_words'] LOOP
     IF p ? k THEN
       IF jsonb_typeof(p -> k) <> 'boolean' THEN
@@ -170,6 +180,11 @@ BEGIN
         CASE WHEN coalesce(p ->> k, '') = '' THEN 'null'::jsonb ELSE p -> k END);
     END IF;
   END LOOP;
+  IF p ? 'providers' THEN
+    IF jsonb_typeof(p -> 'providers') <> 'array' OR jsonb_array_length(p -> 'providers') > 7 THEN
+      RAISE EXCEPTION 'invalid external monitoring providers' USING ERRCODE = 'check_violation'; END IF;
+    nxt := jsonb_set(nxt, ARRAY['providers'], p -> 'providers');
+  END IF;
   IF (nxt ->> 'heartbeat_interval_minutes')::int NOT BETWEEN 1 AND 60
      OR (nxt ->> 'failure_threshold')::int NOT BETWEEN 1 AND 100
      OR (nxt ->> 'alert_cooldown_minutes')::int NOT BETWEEN 1 AND 10080
@@ -181,8 +196,10 @@ BEGIN
     RAISE EXCEPTION 'invalid external monitoring settings' USING ERRCODE = 'check_violation'; END IF;
   IF (nxt ->> 'enabled')::boolean
      AND coalesce(nxt ->> 'heartbeat_url_enc', '') = ''
-     AND coalesce(nxt ->> 'alert_url_enc', '') = '' THEN
-    RAISE EXCEPTION 'external monitoring needs a heartbeat or alert URL before it can be enabled'
+     AND coalesce(nxt ->> 'alert_url_enc', '') = ''
+     AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(nxt -> 'providers', '[]'::jsonb)) e
+                      WHERE coalesce((e ->> 'enabled')::boolean, false)) THEN
+    RAISE EXCEPTION 'external monitoring needs a heartbeat or alert URL or an enabled monitoring provider before it can be enabled'
       USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('observability.external_monitoring', nxt,
@@ -192,9 +209,14 @@ BEGIN
     updated_by = EXCLUDED.updated_by, updated_at = now();
   PERFORM public.log_audit_write('external_monitor_settings_update', 'setting',
     'observability.external_monitoring', cur,
-    (nxt - 'heartbeat_url_enc' - 'alert_url_enc') || jsonb_build_object(
+    (nxt - 'heartbeat_url_enc' - 'alert_url_enc' - 'providers') || jsonb_build_object(
       'has_heartbeat_url', coalesce(nxt ->> 'heartbeat_url_enc', '') <> '',
-      'has_alert_url', coalesce(nxt ->> 'alert_url_enc', '') <> ''),
+      'has_alert_url', coalesce(nxt ->> 'alert_url_enc', '') <> '',
+      'providers', coalesce((SELECT jsonb_agg(jsonb_build_object(
+          'provider', e ->> 'provider',
+          'enabled', coalesce((e ->> 'enabled')::boolean, false),
+          'secret_configured', coalesce(e ->> 'secret_enc', '') <> ''))
+        FROM jsonb_array_elements(coalesce(nxt -> 'providers', '[]'::jsonb)) e), '[]'::jsonb)),
     btrim(p_reason));
   RETURN public.external_monitor_settings_json();
 END $$;
@@ -215,6 +237,7 @@ BEGIN
   RETURN public.external_monitor_cfg() || jsonb_build_object(
     'heartbeat_url_enc', v -> 'heartbeat_url_enc',
     'alert_url_enc', v -> 'alert_url_enc',
+    'providers_enc', coalesce(v -> 'providers', '[]'::jsonb),
     'state', coalesce((SELECT to_jsonb(s) FROM public.external_monitor_state s WHERE s.id = 1), '{}'::jsonb));
 END $$;
 
