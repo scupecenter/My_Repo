@@ -105,7 +105,7 @@ export function idleLockAt(settings: ConnectMobileSettings, lastActiveAt: string
  * keys stay in the shell key store and never enter the session.
  */
 
-export interface ConnectE2eSessionDeps {
+interface ConnectE2eSessionDeps {
   /** The shell's authenticated HTTP stack (base URL + session headers). */
   transport: (req: {
     method: 'GET' | 'POST' | 'DELETE';
