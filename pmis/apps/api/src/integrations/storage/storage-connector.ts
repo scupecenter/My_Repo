@@ -536,8 +536,8 @@ export function parseStorageSecret(
 export const STORAGE_SECRET_HINTS: Record<StorageDriver, string> = {
   s3: '{"access_key_id":"...","secret_access_key":"..."}',
   azure: '{"account_key":"..."} or {"sas_token":"sv=...&sig=..."}',
-  gcs: '{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}',
+  gcs: '{"client_email":"...","private_key":"<service-account PEM private key>"}',
   webdav: '{"username":"...","password":"..."} or {"bearer_token":"..."}',
   ftp: '{"password":"..."}',
-  sftp: '{"password":"..."} or {"private_key":"-----BEGIN OPENSSH PRIVATE KEY-----..."}',
+  sftp: '{"password":"..."} or {"private_key":"<PEM or OpenSSH private key>"}',
 };
