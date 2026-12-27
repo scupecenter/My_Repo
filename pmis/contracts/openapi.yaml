@@ -83435,8 +83435,8 @@ components:
         calendar_id: { type: string }
         display_name: { type: string }
         enabled: { type: boolean }
-        last_sync_at: { type: string, format: date-time, nullable: true }
-        last_error: { type: string, nullable: true }
+        last_sync_at: { type: [string, 'null'], format: date-time }
+        last_error: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
     ExternalEvent:
       type: object

@@ -989,6 +989,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['calendar_unified_public_state()', 'calendar_unified_setting()',
+      'calendar_sync_public_state()', 'calendar_due_connections()',
       'calendar_outbox_enqueue(text,text,jsonb)', 'calendar_outbox_mark(text,boolean,text)',
       'calendar_outbox_due(integer)', 'calendar_delete_all(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -997,6 +998,7 @@ BEGIN
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION calendar_unified_public_state(), calendar_unified_setting(),
+      calendar_sync_public_state(), calendar_due_connections(),
       calendar_outbox_enqueue(text, text, jsonb), calendar_outbox_mark(text, boolean, text),
       calendar_outbox_due(integer), calendar_delete_all(text) TO pmis_app;
   END IF;

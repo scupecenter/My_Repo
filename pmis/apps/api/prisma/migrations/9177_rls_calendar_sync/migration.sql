@@ -7,20 +7,23 @@
 -- WHAT THIS CHANGES. Nothing a person can do changes.
 --   1. Row-level security is enabled (not forced) with no policy for pmis_app: whatever grant it holds, it sees and
 --      writes no row. The BYPASSRLS door owners are unaffected.
---   2. REVOKE ALL on the tables from pmis_app is repeated here and stays in app_grants.sql.
+--   2. REVOKE ALL on the tables from both app roles (sham_app and pmis_app) is repeated here and stays in app_grants.sql.
 -- Additive and safe to repeat. Mirror: db/sql/9177_rls_calendar_sync.sql (kept identical to prisma/migrations/9177_rls_calendar_sync/migration.sql).
 
 DO $$
-DECLARE t text;
+DECLARE t text; app_roles text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['calendar_connections', 'calendar_task_links'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
-  END LOOP;
-  FOREACH t IN ARRAY ARRAY['calendar_oauth_states'] LOOP
+  -- Both app roles: app_grants.sql grants sham_app directly and pmis_app by membership,
+  -- so revoking one alone would leave the other grant in place. Only roles that exist
+  -- are named, so the migration also runs before the sham_app rename.
+  SELECT string_agg(quote_ident(rolname), ', ' ORDER BY rolname) INTO app_roles
+    FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
+  FOREACH t IN ARRAY ARRAY['calendar_connections', 'calendar_task_links', 'calendar_oauth_states'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+      IF app_roles IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON public.%I FROM %s', t, app_roles);
+      END IF;
     END IF;
   END LOOP;
 END $$;

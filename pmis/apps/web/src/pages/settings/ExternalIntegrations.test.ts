@@ -6,7 +6,7 @@ describe('External integrations settings fields', () => {
   const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
 
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['calendar', 'erp', 'esign', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
@@ -21,6 +21,11 @@ describe('External integrations settings fields', () => {
       'allow_transcription', 'lobby_bypass', 'notify_on', 'message_format']));
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
     expect(keys('slack')).toContain('channel');
+    // Calendar (9993): provider, shared calendar, per-person OAuth apps, sync rules and field mapping.
+    expect(keys('calendar')).toEqual(expect.arrayContaining(['calendar_provider', 'calendar_id', 'client_id',
+      'tenant_id', 'outlook_user_id', 'timezone', 'direction', 'sync_interval_minutes', 'conflict_policy',
+      'per_user_enabled', 'google_client_id', 'outlook_client_id', 'pull_days',
+      'field_map_title', 'field_map_start', 'field_map_end']));
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
     // SharePoint / OneDrive (99966): tenant/client/auth/cloud plus the site or drive target.
     expect(keys('sharepoint')).toEqual(expect.arrayContaining(['tenant_id', 'client_id', 'auth_mode', 'cloud', 'site_hostname', 'site_path']));
