@@ -25590,7 +25590,7 @@ paths:
       tags: [settings]
       operationId: saveObservabilityExporterSecret
       summary: Seal or clear the OTLP exporter secret (admin.settings edit, reason, audited)
-      description: The screen-entered secret is sealed with the one secret vault behind a definer door and never returned; clear wipes it. Exactly one of secret or clear. Failed export batches retry on the one durable queue and then dead-letter.
+      description: The screen-entered secret is sealed with the one secret vault behind a definer door and never returned; clear wipes it. Exactly one of secret or clear. Failed export batches retry on the one automation_event_outbox and then dead-letter in the same row.
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string}, secret: {type: string}, clear: {type: boolean}}}}}

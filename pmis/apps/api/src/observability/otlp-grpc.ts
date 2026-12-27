@@ -203,7 +203,7 @@ export const OTLP_GRPC_PATHS = {
  * POST one framed OTLP/gRPC message to a pinned target. The socket connects
  * only to a validated address; SNI/certificate hostname remain the
  * configured host. Resolves with the gRPC status (0 = OK); rejects on
- * transport failure so the durable retry/dead-letter path owns the batch.
+ * transport failure so the automation-outbox retry/dead-letter path owns the batch.
  */
 export function exportOtlpGrpc(
   target: ResolvedWebhookUrl,

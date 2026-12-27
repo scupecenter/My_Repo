@@ -1,7 +1,7 @@
 -- 999698_otel_slo (item 79): OpenTelemetry-compatible tracing, RED metrics
 -- and SLO burn-rate alerts as ONE layer over the existing surfaces — health,
 -- logs, ops, api perf (11987), the settings engine (9640), notifications,
--- SLA, the durable queue (99981), connectors and the Automation Control
+-- SLA, connectors and the Automation Control
 -- Tower (99962). No parallel engine: spans are buffered in the API process
 -- and flushed through a signed job door exactly like api perf samples; SLO
 -- observations are read from the tables that already own the facts
@@ -9,7 +9,10 @@
 -- notify through notify_admins and surface in the Automation Tower read
 -- model; slo.burn_warning / slo.breached / slo.recovered enter the ONE
 -- automation intake (automation_emit_event + automation_event_outbox,
--- 4297/4298) with its canonical dedupe, never a second outbox.
+-- 4297/4298) with its canonical dedupe, never a second outbox. A failed
+-- OTLP export batch retries on that same automation_event_outbox
+-- (source 'observability', event 'otlp_export_retry', doors below):
+-- no parallel queue owns the batch.
 --
 -- Feature flag OFF by default: observability.otel_slo.enabled = false.
 -- Until an admin enables it (settings-engine write door, reason + step-up +
@@ -498,7 +501,7 @@ END $$;
 -- Sealed exporter secret doors (item 39): set/clear are admin.settings
 -- edit + reason + audit (the envelope itself is never audited or returned);
 -- the envelope reader serves only an admin edit context (test-connection)
--- or the signed otel_flush / durable_jobs jobs (export + durable retry).
+-- or the signed otel_flush job (export + automation-outbox retry).
 CREATE OR REPLACE FUNCTION otel_exporter_secret_set(p_envelope text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -543,7 +546,7 @@ DECLARE e text;
 BEGIN
   IF NOT public.app_actor_is_admin('settings', 'edit')
      AND NOT (public.app_ctx() ->> 'via' = 'job'
-       AND public.app_ctx_get('job_name') IN ('otel_flush', 'durable_jobs')) THEN
+       AND public.app_ctx_get('job_name') = 'otel_flush') THEN
     RAISE EXCEPTION 'action_forbidden' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT secret_enc INTO e FROM public.secret_store WHERE secret_key = 'observability.otel_exporter';
@@ -669,7 +672,183 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   DELETE FROM public.slo_evaluations WHERE at < now() - make_interval(days => greatest(days, 30));
   GET DIAGNOSTICS m = ROW_COUNT;
+  DELETE FROM public.automation_event_outbox
+   WHERE source = 'observability' AND event = 'otlp_export_retry'
+     AND status = 'done' AND processed_at < now() - make_interval(days => days);
   RETURN n + m;
+END $$;
+
+-- OTLP export retry on the ONE automation_event_outbox (item 79): a failed
+-- batch is an observability/otlp_export_retry occurrence in the same table
+-- the automation flows drain, partitioned by source/event. The partition
+-- trigger pins available_at to infinity while the row is pending, so the
+-- flow drain (which only takes due rows, in every version 4297/4298/99994/
+-- 999998) can never dispatch it to flows and mark it done without an
+-- export; the ObservabilityService consumer claims it by
+-- subject.next_attempt_at instead. Admin/auto dead-letter replay re-queues
+-- the row into that same consumer. Attempts, backoff and the dead letter
+-- live on the row; the payload is scrubbed on completion and kept on the
+-- dead letter for replay. Only the signed otel_flush job may call the doors.
+CREATE OR REPLACE FUNCTION otel_export_retry_partition() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.source = 'observability' AND NEW.event = 'otlp_export_retry'
+     AND NEW.status = 'pending' THEN
+    NEW.available_at := 'infinity'::timestamptz;
+  END IF;
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS automation_event_outbox_otel_retry_partition
+  ON public.automation_event_outbox;
+CREATE TRIGGER automation_event_outbox_otel_retry_partition
+  BEFORE INSERT OR UPDATE OF status, available_at, source, event
+  ON public.automation_event_outbox
+  FOR EACH ROW EXECUTE FUNCTION public.otel_export_retry_partition();
+
+CREATE OR REPLACE FUNCTION otel_export_retry_enqueue(p_dedupe text, p_subject jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE subj jsonb; v_seq bigint; v_status text;
+BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
+     OR public.app_ctx_get('job_name') IS DISTINCT FROM 'otel_flush' THEN
+    RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501',
+      DETAIL = 'OTLP export retry runs only as the otel_flush background job.';
+  END IF;
+  IF coalesce(p_dedupe, '') !~ '^otel-export:[0-9a-f]{64}$'
+     OR p_subject IS NULL OR jsonb_typeof(p_subject) <> 'object'
+     OR jsonb_typeof(p_subject -> 'traces') <> 'string'
+     OR jsonb_typeof(p_subject -> 'metrics') <> 'string' THEN
+    RAISE EXCEPTION 'validation_failed' USING ERRCODE = 'check_violation';
+  END IF;
+  subj := (p_subject - 'claimed_until') || jsonb_build_object(
+    'max_attempts', least(greatest(coalesce((p_subject ->> 'max_attempts')::int, 5), 1), 10),
+    'next_attempt_at', to_jsonb(now() + interval '60 seconds'));
+  INSERT INTO public.automation_event_outbox
+    (dedupe_key, source, event, subject, subject_key, available_at)
+  VALUES (p_dedupe, 'observability', 'otlp_export_retry', subj,
+    public.automation_event_subject_key(subj, p_dedupe), 'infinity'::timestamptz)
+  ON CONFLICT (dedupe_key) DO NOTHING
+  RETURNING seq INTO v_seq;
+  IF v_seq IS NOT NULL THEN
+    v_status := 'queued';
+  ELSE
+    UPDATE public.automation_event_outbox
+       SET status = 'pending', attempts = 0, subject = subj,
+           available_at = 'infinity'::timestamptz, last_error = NULL,
+           result = NULL, processed_at = NULL, updated_at = now()
+     WHERE dedupe_key = p_dedupe AND status <> 'pending'
+    RETURNING seq INTO v_seq;
+    IF v_seq IS NOT NULL THEN
+      v_status := 'requeued';
+    ELSE
+      SELECT seq INTO v_seq FROM public.automation_event_outbox
+       WHERE dedupe_key = p_dedupe;
+      v_status := 'duplicate';
+    END IF;
+  END IF;
+  RETURN jsonb_build_object('status', v_status, 'seq', v_seq,
+    'source', 'observability', 'event', 'otlp_export_retry');
+END $$;
+
+CREATE OR REPLACE FUNCTION otel_export_retry_claim(p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE claimed jsonb;
+BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
+     OR public.app_ctx_get('job_name') IS DISTINCT FROM 'otel_flush' THEN
+    RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501',
+      DETAIL = 'OTLP export retry runs only as the otel_flush background job.';
+  END IF;
+  WITH due AS (
+    SELECT x.id FROM public.automation_event_outbox x
+     WHERE x.source = 'observability' AND x.event = 'otlp_export_retry'
+       AND x.status = 'pending'
+       AND (CASE WHEN x.subject ->> 'next_attempt_at' ~ '^[0-9]{4}-'
+              THEN (x.subject ->> 'next_attempt_at')::timestamptz
+              ELSE x.created_at END) <= now()
+       AND (CASE WHEN x.subject ->> 'claimed_until' ~ '^[0-9]{4}-'
+              THEN (x.subject ->> 'claimed_until')::timestamptz
+              ELSE '-infinity'::timestamptz END) <= now()
+     ORDER BY x.seq
+     LIMIT least(greatest(coalesce(p_limit, 10), 1), 50)
+     FOR UPDATE SKIP LOCKED
+  ), upd AS (
+    UPDATE public.automation_event_outbox x
+       SET attempts = x.attempts + 1,
+           subject = x.subject || jsonb_build_object(
+             'claimed_until', to_jsonb(now() + interval '5 minutes')),
+           updated_at = now()
+      FROM due WHERE x.id = due.id
+    RETURNING x.id, x.attempts, x.subject, x.seq
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'id', id, 'attempts', attempts, 'subject', subject) ORDER BY seq),
+         '[]'::jsonb)
+    INTO claimed FROM upd;
+  RETURN claimed;
+END $$;
+
+CREATE OR REPLACE FUNCTION otel_export_retry_complete(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n integer;
+BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
+     OR public.app_ctx_get('job_name') IS DISTINCT FROM 'otel_flush' THEN
+    RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501',
+      DETAIL = 'OTLP export retry runs only as the otel_flush background job.';
+  END IF;
+  UPDATE public.automation_event_outbox
+     SET status = 'done', processed_at = now(), updated_at = now(),
+         last_error = NULL,
+         result = jsonb_build_object('status', 'exported'),
+         subject = (subject - 'traces' - 'metrics' - 'logs' - 'spans'
+                    - 'claimed_until' - 'next_attempt_at')
+                   || jsonb_build_object('completed', true)
+   WHERE id = p_id AND source = 'observability'
+     AND event = 'otlp_export_retry' AND status = 'pending';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN jsonb_build_object('status', CASE WHEN n = 1 THEN 'done' ELSE 'not_pending' END);
+END $$;
+
+CREATE OR REPLACE FUNCTION otel_export_retry_fail(
+  p_id uuid, p_error text, p_refused boolean, p_backoff_seconds integer)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE o public.automation_event_outbox; max_att integer; err text;
+BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job'
+     OR public.app_ctx_get('job_name') IS DISTINCT FROM 'otel_flush' THEN
+    RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501',
+      DETAIL = 'OTLP export retry runs only as the otel_flush background job.';
+  END IF;
+  SELECT * INTO o FROM public.automation_event_outbox
+   WHERE id = p_id AND source = 'observability'
+     AND event = 'otlp_export_retry' AND status = 'pending'
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('status', 'not_pending');
+  END IF;
+  max_att := least(greatest(coalesce((o.subject ->> 'max_attempts')::int, 5), 1), 10);
+  err := left(coalesce(nullif(btrim(p_error), ''), 'unknown'), 500);
+  IF coalesce(p_refused, false) OR o.attempts >= max_att THEN
+    UPDATE public.automation_event_outbox
+       SET status = 'dead', processed_at = now(), updated_at = now(),
+           last_error = err,
+           result = jsonb_build_object('status', 'dead', 'error', err),
+           subject = subject - 'claimed_until'
+     WHERE id = o.id;
+    RETURN jsonb_build_object('status', 'dead', 'attempts', o.attempts);
+  END IF;
+  UPDATE public.automation_event_outbox
+     SET available_at = 'infinity'::timestamptz, updated_at = now(),
+         last_error = err,
+         subject = (subject - 'claimed_until') || jsonb_build_object(
+           'next_attempt_at', to_jsonb(now() + make_interval(
+             secs => least(greatest(coalesce(p_backoff_seconds, 60), 60), 3600))))
+   WHERE id = o.id;
+  RETURN jsonb_build_object('status', 'retry', 'attempts', o.attempts);
 END $$;
 
 DO $$
@@ -679,7 +858,11 @@ BEGIN
     'slo_observations_json()', 'slo_record_evaluation(jsonb)',
     'otel_dashboard_json()', 'otel_trace_json(text)', 'otel_traces_page(timestamptz,integer)', 'otel_purge()', 'slo_health_word()',
     'otel_exporter_secret_set(text, text)', 'otel_exporter_secret_clear(text)',
-    'otel_exporter_secret_envelope()'] LOOP
+    'otel_exporter_secret_envelope()',
+    'otel_export_retry_enqueue(text,jsonb)', 'otel_export_retry_claim(integer)',
+    'otel_export_retry_complete(uuid)',
+    'otel_export_retry_fail(uuid,text,boolean,integer)',
+    'otel_export_retry_partition()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -690,13 +873,17 @@ BEGIN
       || 'slo_observations_json(), slo_record_evaluation(jsonb), otel_dashboard_json(), '
       || 'otel_trace_json(text), otel_traces_page(timestamptz,integer), otel_purge(), slo_health_word(), '
       || 'otel_exporter_secret_set(text, text), otel_exporter_secret_clear(text), '
-      || 'otel_exporter_secret_envelope() TO sham_app, pmis_app';
+      || 'otel_exporter_secret_envelope(), '
+      || 'otel_export_retry_enqueue(text,jsonb), otel_export_retry_claim(integer), '
+      || 'otel_export_retry_complete(uuid), otel_export_retry_fail(uuid,text,boolean,integer) TO sham_app, pmis_app';
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     EXECUTE 'GRANT EXECUTE ON FUNCTION otel_cfg(), otel_record_batch(jsonb), '
       || 'slo_observations_json(), slo_record_evaluation(jsonb), otel_dashboard_json(), '
       || 'otel_trace_json(text), otel_traces_page(timestamptz,integer), otel_purge(), slo_health_word(), '
       || 'otel_exporter_secret_set(text, text), otel_exporter_secret_clear(text), '
-      || 'otel_exporter_secret_envelope() TO sham_app';
+      || 'otel_exporter_secret_envelope(), '
+      || 'otel_export_retry_enqueue(text,jsonb), otel_export_retry_claim(integer), '
+      || 'otel_export_retry_complete(uuid), otel_export_retry_fail(uuid,text,boolean,integer) TO sham_app';
   END IF;
 END $$;
 

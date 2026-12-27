@@ -41,7 +41,7 @@ export interface OtelSettings {
     allow_private_endpoint: boolean;
     /** Header carrying the sealed exporter secret (never the secret itself). */
     auth_header_name: string;
-    /** Durable retry attempts before the export batch dead-letters. */
+    /** Automation-outbox retry attempts before the export batch dead-letters. */
     max_attempts: number;
   };
   retention_days: number;
@@ -800,4 +800,24 @@ export function evaluateSlo(obs: SloObservation, slo: OtelSettings['slo']): SloE
  */
 export function isSloEcho(source: string, event: string): boolean {
   return source === 'slo' || source === 'slo_evaluator' || event.startsWith('slo.');
+}
+
+/**
+ * OTLP export retry identity and backoff (item 79). A failed batch is one
+ * automation_event_outbox occurrence (source 'observability', event
+ * 'otlp_export_retry'); its dedupe key is the hash of the exact bodies, so
+ * re-enqueueing the same batch is one row, never two exports. Backoff
+ * doubles from one minute and caps at one hour; the settings max_attempts
+ * decides when the row dead-letters in place.
+ */
+export function otlpExportRetryDedupeKey(traces: string, metrics: string, logs?: string): string {
+  const hash = createHash('sha256')
+    .update(traces).update('\0').update(metrics).update('\0').update(logs ?? '')
+    .digest('hex');
+  return `otel-export:${hash}`;
+}
+
+export function otlpExportRetryBackoffSeconds(attempts: number): number {
+  const n = Math.max(1, Math.floor(attempts) || 1);
+  return Math.min(3600, 60 * 2 ** (n - 1));
 }

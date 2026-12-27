@@ -12,12 +12,12 @@ import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { requestPinnedHttpOrHttps, resolvePinnedUrl } from '../common/pinned-https';
 import { makeVault } from '../common/secret-vault';
-import { DurableJobsService, NonRetryableJobError } from '../jobs/durable-jobs.service';
 import { SettingsEngineService } from '../platform/settings-engine.service';
 import {
   OTEL_DEFAULTS, dedupeSpans, evaluateSlo, exporterFingerprint, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
-  normalizeOtelSettings, otelReadiness,
-  otlpLogsPayload, otlpMetricsPayload, otlpTracePayload, red, setOtelRuntime,
+  normalizeOtelSettings, otelReadiness, otlpExportRetryBackoffSeconds,
+  otlpExportRetryDedupeKey, otlpLogsPayload, otlpMetricsPayload, otlpTracePayload,
+  red, setOtelRuntime,
   type OtelSettings, type SloObservation, type SpanRecord,
 } from './otel';
 import { encodeOtlpGrpcLogs, encodeOtlpGrpcMetrics, encodeOtlpGrpcTraces, exportOtlpGrpc } from './otlp-grpc';
@@ -89,7 +89,11 @@ const exporterSecretBody = z.object({
   clear: z.boolean().optional(),
 }).strict().refine((b) => Boolean(b.secret) !== Boolean(b.clear),
   { message: 'Provide exactly one of secret or clear.' });
-export const OTLP_EXPORT_JOB_KIND = 'observability.otlp_export';
+const OTLP_EXPORT_OUTBOX_SOURCE = 'observability';
+const OTLP_EXPORT_OUTBOX_EVENT = 'otlp_export_retry';
+
+/** A retry that can never succeed under current settings; dead-letter at once. */
+class OtlpRetryRefused extends Error {}
 
 /**
  * Item 79 runtime: owns the span buffer + flush (database store through the
@@ -97,7 +101,7 @@ export const OTLP_EXPORT_JOB_KIND = 'observability.otlp_export';
  * snapshot, and the SLO burn-rate evaluator loop. It owns no second store
  * and no second settings door: settings are the one registry key
  * observability.otel_slo written through the settings engine, observations
- * come from api_perf_samples / job_runs / durable_jobs / pmo_connectors,
+ * come from api_perf_samples / job_runs / pmo_connectors,
  * alerts go through notify_admins + the Automation Tower read model, and
  * slo.* events enter the one automation outbox. Feature flag OFF by
  * default; the slo_evaluator loop is seeded OFF and fail-closed, so both
@@ -109,8 +113,11 @@ export const OTLP_EXPORT_JOB_KIND = 'observability.otlp_export';
  * once and connects only to the validated addresses (common/pinned-https):
  * private collectors need the explicit allow_private_endpoint opt-in and
  * metadata/link-local targets are always refused. A failed export batch
- * is enqueued on the one durable queue (retry with backoff, then the
- * dead letter) instead of being dropped.
+ * is enqueued on the one automation_event_outbox (source 'observability',
+ * event 'otlp_export_retry'; retry with backoff, then the dead letter in
+ * the same row) instead of being dropped. No second queue exists: this
+ * service is that partition's only consumer, claiming due rows on the
+ * flush tick through the otel_export_retry_* definer doors.
  */
 @Injectable()
 export class ObservabilityService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -121,6 +128,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
   private timer: NodeJS.Timeout | null = null;
   private evalTimer: NodeJS.Timeout | null = null;
   private flushing = false;
+  private drainingRetries = false;
   private lastEvalAt = 0;
   private lastPurgeAt = 0;
   droppedSpans = 0;
@@ -131,13 +139,12 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     private readonly door: DbCallService,
     private readonly access: AccessService,
     private readonly settingsEngine: SettingsEngineService,
-    private readonly jobs: DurableJobsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   onApplicationBootstrap(): void {
-    this.jobs.register(OTLP_EXPORT_JOB_KIND, (job) => this.retryExport(job.payload));
     setOtelRuntime(this.cfg, (spans) => this.enqueueSpans(spans));
+    void this.drainExportRetries();
     void this.refreshConfig(true);
     this.scheduleFlush();
     if (this.config.jobsEnabled) {
@@ -193,7 +200,9 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     if (this.timer) clearTimeout(this.timer);
     const delay = Math.max(1, this.cfg.exporter.flush_interval_seconds) * 1000;
     this.timer = setTimeout(() => {
-      void this.flush().finally(() => this.scheduleFlush());
+      void this.flush()
+        .then(() => this.drainExportRetries())
+        .finally(() => this.scheduleFlush());
     }, delay);
     this.timer.unref();
   }
@@ -310,8 +319,10 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
   }
 
   /**
-   * Export one batch; on failure the exact bodies enter the one durable
-   * queue (backoff retry, then dead letter) — never silently dropped.
+   * Export one batch; on failure the exact bodies enter the one
+   * automation_event_outbox as an observability/otlp_export_retry
+   * occurrence (dedupe by body hash, backoff retry, then the dead letter
+   * in the same row) — never silently dropped, never a second queue.
    */
   private async exportOtlp(spans: SpanRecord[]): Promise<void> {
     const traces = JSON.stringify(otlpTracePayload(spans, this.cfg));
@@ -322,12 +333,16 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       else await this.exportBodies(this.cfg, traces, metrics, logs);
     } catch (e) {
       try {
-        await this.jobs.enqueue({
-          kind: OTLP_EXPORT_JOB_KIND,
-          payload: { traces, metrics, logs, spans },
-          maxAttempts: this.cfg.exporter.max_attempts,
-        });
-        this.log.warn(`otel export failed, queued for durable retry: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
+        const subject = {
+          subject_id: `${OTLP_EXPORT_OUTBOX_SOURCE}:${OTLP_EXPORT_OUTBOX_EVENT}`,
+          traces, metrics, logs, spans,
+          max_attempts: this.cfg.exporter.max_attempts,
+        };
+        await this.door.jobCall('otel_flush', Prisma.sql`
+          SELECT otel_export_retry_enqueue(
+            ${otlpExportRetryDedupeKey(traces, metrics, logs)}::text,
+            ${JSON.stringify(subject)}::jsonb) AS j`);
+        this.log.warn(`otel export failed, queued on the automation outbox for retry: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
       } catch {
         this.droppedExports += 1;
         this.log.warn('otel export failed and could not be queued; batch dropped, counted');
@@ -335,16 +350,53 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     }
   }
 
-  /** Durable retry handler: re-export the stored bodies under current settings. */
-  async retryExport(payload: Record<string, unknown>): Promise<{ ok: true }> {
+  /**
+   * The automation-outbox consumer for observability/otlp_export_retry:
+   * claim due rows through the definer door (lease + attempt counted
+   * there), re-export under current settings, then complete (payload
+   * scrubbed) or fail (backoff, or dead-letter in the same row) through
+   * the doors. Runs on bootstrap and every flush tick; one drain at a
+   * time in this process, SKIP LOCKED across processes.
+   */
+  async drainExportRetries(): Promise<number> {
+    if (this.drainingRetries) return 0;
+    this.drainingRetries = true;
+    try {
+      const claimed = await this.door.jobCall<Array<{
+        id: string; attempts: number; subject: Record<string, unknown>;
+      }>>('otel_flush', Prisma.sql`SELECT otel_export_retry_claim(${10}::int) AS j`)
+        .catch(() => [] as Array<{ id: string; attempts: number; subject: Record<string, unknown> }>);
+      for (const row of claimed ?? []) {
+        try {
+          await this.retryExport(row.subject);
+          await this.door.jobCall('otel_flush', Prisma.sql`
+            SELECT otel_export_retry_complete(${row.id}::uuid) AS j`);
+        } catch (e) {
+          const refused = e instanceof OtlpRetryRefused;
+          const message = (e instanceof Error ? e.message : 'unknown').slice(0, 500);
+          await this.door.jobCall('otel_flush', Prisma.sql`
+            SELECT otel_export_retry_fail(${row.id}::uuid, ${message}::text,
+              ${refused}::boolean,
+              ${otlpExportRetryBackoffSeconds(row.attempts)}::int) AS j`)
+            .catch(() => undefined);
+        }
+      }
+      return (claimed ?? []).length;
+    } finally {
+      this.drainingRetries = false;
+    }
+  }
+
+  /** Re-export one claimed outbox batch under current settings. */
+  private async retryExport(payload: Record<string, unknown>): Promise<{ ok: true }> {
     const cfg = await this.refreshConfig(true);
     if (!cfg.exporter.enabled || !cfg.exporter.endpoint) {
-      throw new NonRetryableJobError('OTLP exporter disabled or endpoint cleared');
+      throw new OtlpRetryRefused('OTLP exporter disabled or endpoint cleared');
     }
     const traces = typeof payload.traces === 'string' ? payload.traces : '';
     const metrics = typeof payload.metrics === 'string' ? payload.metrics : '';
     const logs = typeof payload.logs === 'string' ? payload.logs : undefined;
-    if (!traces || !metrics) throw new NonRetryableJobError('OTLP export payload incomplete');
+    if (!traces || !metrics) throw new OtlpRetryRefused('OTLP export payload incomplete');
     if (cfg.exporter.protocol === 'grpc' && Array.isArray(payload.spans)) {
       await this.exportGrpc(cfg, payload.spans as SpanRecord[]);
     } else {

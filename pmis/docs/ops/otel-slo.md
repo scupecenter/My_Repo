@@ -1,7 +1,7 @@
 # OpenTelemetry tracing, RED metrics and SLOs (item 79, migration 999698)
 
 One observability layer over the existing health, logs, ops, api-perf,
-settings, notifications, SLA, durable queue, connectors and Automation
+settings, notifications, SLA, connectors and Automation
 Control Tower surfaces. No parallel engine and no new dependency: the API
 speaks the OpenTelemetry wire contracts directly (W3C `traceparent`
 propagation, OTLP/HTTP JSON export, semantic-convention attributes).
@@ -37,7 +37,7 @@ exporter endpoint, spans land only in `otel_spans`.
   existing `x-request-id`, linked to that request id.
 - One child span per database call (`db <fingerprint>`, same safe
   fingerprint api perf uses; never argument values).
-- Durable queue enqueue (producer) carries the context in the payload
+- Background-job enqueue (producer) carries the context in the payload
   under the reserved `__trace` key (stripped before the handler); queue
   processing (consumer) resumes the same trace, linked to the job id, and
   to the dead-letter item when the job dead-letters.
@@ -95,7 +95,11 @@ and runs **Test connection** (`POST /settings/observability/test-connection`).
 Every probe and export resolves once and connects only to the validated
 addresses (`common/pinned-https`); metadata/link-local targets are always
 refused and the secret travels only over TLS or to loopback. A failed
-export batch is enqueued on the one durable queue
-(`observability.otlp_export`, `max_attempts` from settings) and
-dead-letters after exhausting retries, visible with the other dead
-letters. Clearing the secret wipes the sealed envelope.
+export batch is enqueued on the one `automation_event_outbox`
+(source `observability`, event `otlp_export_retry`, dedupe by body hash,
+`max_attempts` from settings, exponential backoff from one minute) and
+dead-letters in the same row after exhausting retries, visible with the
+other dead letters. The observability service is that partition's only
+consumer, claiming due rows on the flush tick; the automation flow drain
+never dispatches these rows. The payload is scrubbed on success and kept
+on the dead letter for replay. Clearing the secret wipes the sealed envelope.

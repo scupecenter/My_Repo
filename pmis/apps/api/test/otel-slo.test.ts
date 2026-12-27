@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   OTEL_DEFAULTS, RedRegistry, currentTrace, evaluateSlo, formatTraceparent,
   exporterMayReceiveSecret, isSloEcho, normalizeOtelSettings,
-  otelReadiness, otlpMetricsPayload,
+  otelReadiness, otlpExportRetryBackoffSeconds, otlpExportRetryDedupeKey, otlpMetricsPayload,
   otlpTracePayload, outgoingTraceparent, parseTraceparent, sampledByRate,
   safeExporterEndpoint, setOtelRuntime,
   withSpan,
@@ -98,7 +98,7 @@ describe('item 79 acceptance: one trace request -> DB -> queue -> connector', ()
     setOtelRuntime(enabled(), (batch) => spans.push(...batch));
 
     // The request: server span, a DB child span, and a queue enqueue that
-    // carries the context to the worker exactly like durable-jobs does.
+    // carries the context to the worker in the job payload.
     let carried: string | null = null;
     await withSpan('HTTP POST /sites/:id/tasks', {
       kind: 'server', requestId: 'req-79',
@@ -231,5 +231,24 @@ describe('item 79 acceptance: SLO burn-rate breach alert', () => {
     expect(isSloEcho('slo', 'slo.breached')).toBe(true);
     expect(isSloEcho('register', 'slo.breached')).toBe(true);
     expect(isSloEcho('register', 'record_changed')).toBe(false);
+  });
+});
+
+describe('item 79 OTLP export retry on the one automation outbox', () => {
+  it('dedupes one failed batch by its exact bodies, within the outbox key bound', () => {
+    const key = otlpExportRetryDedupeKey('traces-a', 'metrics-a', 'logs-a');
+    expect(key).toMatch(/^otel-export:[0-9a-f]{64}$/);
+    expect(key.length).toBeLessThanOrEqual(200);
+    expect(otlpExportRetryDedupeKey('traces-a', 'metrics-a', 'logs-a')).toBe(key);
+    expect(otlpExportRetryDedupeKey('traces-b', 'metrics-a', 'logs-a')).not.toBe(key);
+    expect(otlpExportRetryDedupeKey('traces-a', 'metrics-a')).not.toBe(key);
+  });
+
+  it('backs off exponentially from one minute, capped at one hour', () => {
+    expect(otlpExportRetryBackoffSeconds(1)).toBe(60);
+    expect(otlpExportRetryBackoffSeconds(2)).toBe(120);
+    expect(otlpExportRetryBackoffSeconds(3)).toBe(240);
+    expect(otlpExportRetryBackoffSeconds(20)).toBe(3600);
+    expect(otlpExportRetryBackoffSeconds(0)).toBe(60);
   });
 });

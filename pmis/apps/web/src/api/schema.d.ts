@@ -18744,7 +18744,7 @@ export interface paths {
         put?: never;
         /**
          * Seal or clear the OTLP exporter secret (admin.settings edit, reason, audited)
-         * @description The screen-entered secret is sealed with the one secret vault behind a definer door and never returned; clear wipes it. Exactly one of secret or clear. Failed export batches retry on the one durable queue and then dead-letter.
+         * @description The screen-entered secret is sealed with the one secret vault behind a definer door and never returned; clear wipes it. Exactly one of secret or clear. Failed export batches retry on the one automation_event_outbox and then dead-letter in the same row.
          */
         post: operations["saveObservabilityExporterSecret"];
         delete?: never;
