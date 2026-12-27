@@ -68,6 +68,10 @@ describe('catalogue (packages 50 + 59)', () => {
       expect(a.provider).toBe(provider);
       expect(a.secretFields.length).toBe(1);
       expect(isStorageTemplate(key)).toBe(true);
+      expect(t.tab).toBe(6);
+      expect(t.default_enabled).toBe(false);
+      expect(t.label_ar).toBeTruthy();
+      expect(t.label_en).toBeTruthy();
     }
     expect(storageDriverForTemplate('sftp_storage')).toBe('sftp');
     expect(storageDriverForTemplate('teams')).toBeNull();

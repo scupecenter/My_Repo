@@ -539,6 +539,13 @@ export class IntegrationFrameworkService {
         ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
     }
     if (found.found !== true) return { key, deleted: true };
+    // Storage connectors (packages 27/50/59) delete completely through their
+    // own audited door: mirror objects, webhook subscriptions, inbound
+    // sources and the connection row (config + sealed secret) in one write.
+    const templateKey = ((found.config as Json | null) ?? {}).template_key;
+    if (typeof templateKey === 'string' && templateKey.endsWith('_storage')) {
+      return this.door(Prisma.sql`SELECT storage_connection_delete(${key}::text, ${b.reason}::text) AS j`);
+    }
     return this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
   }
 

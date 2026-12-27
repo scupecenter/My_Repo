@@ -235,7 +235,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     try {
       r = await this.one(Prisma.sql`SELECT admin_data_reset_start(${id}::uuid, ${b.confirm_text}::text, ${v}::int, ${qdir}::text) AS r`);
     } catch (e) {
-      await fs.rmdir(qdir).catch(() => undefined); // the empty directory made a moment ago; nothing was moved into it
+      if (!resolved) await fs.rmdir(qdir).catch(() => undefined); // local only: the empty directory made a moment ago; a connector quarantine prefix is not a local path
       throw e;
     }
     const rc = this.db.requestContext;
