@@ -1,5 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Observable, finalize } from 'rxjs';
+import { Prisma } from '../generated/prisma/client';
+import type { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 interface Entry { at: number; value: Json }
@@ -39,32 +41,43 @@ function cloneJson(value: Json): Json {
 }
 
 /**
- * A short, in-process cache of the heavy part of GET /dashboard (the dash_overview call). It is not a shared store: each API process keeps its own.
+ * A short, in-process cache of the heavy part of GET /dashboard (the dash_overview call) and of the portfolio
+ * rollups. It is not a shared store: each API process keeps its own.
+ *
+ * OFF by default (Master item 249): the dashboard reads live unless an admin turns the cache on from the screen
+ * (Settings > Screens > Dashboard, the typed registry key `dashboard.cache_ttl_seconds`, int seconds, default 0,
+ * range 0 to 300, reason + If-Match, audited through the one settings write door). There is no environment
+ * switch: the TTL is read live from the settings store on every request (dashboardCacheTtlMs), so saving 0
+ * returns to live reads at once and no restart or server file is involved.
  *
  * What makes an entry safe to share: the key is built by the caller from everything the result depends on (the caller's dashboard and issues
  * region scope read live on every request, the filters, the view, the override flag, the resolved site set of the filter tree). So a rights, role or
  * delegation change takes effect on the next request and an entry can never serve another scope. The rights check itself runs on every request,
  * before the cache is asked.
  *
- * Staleness (stated in the docs): an execution write (a task or site write, PMO item 8) and a change to settings, goals, weights,
+ * Staleness while an admin has it on (stated on the settings screen): an execution write (a task or site write, PMO item 8) and a change to settings, goals, weights,
  * calendars, SLA rules, delay periods, imports, portfolios or a data reset clear the cache at once (DashboardCacheInvalidator), so the
- * dashboard and the portfolio rollup return the live execution figure on the next read; other register data shows within the TTL
- * (30 s by default). DASHBOARD_CACHE_TTL_MS=0 turns it off.
+ * dashboard and the portfolio rollup return the live execution figure on the next read; other register data shows within the TTL the admin chose.
+ * `meta.as_of` always names when the figures were read. While off, every read is live and `as_of` is the read time.
  */
 @Injectable()
 export class DashboardCacheService {
-  private readonly ttl = Math.max(0, Number(process.env.DASHBOARD_CACHE_TTL_MS ?? 30_000) || 0);
   private readonly max = 200;
   private readonly entries = new Map<string, Entry>();
   private readonly flying = new Map<string, Promise<Entry>>();
   private generation = 0;
 
-  /** The cached value for `key`, or the one run of `load` that every concurrent caller of the same key shares. `computedAt` is when the figures were read. */
-  async getOrLoad(key: string, load: () => Promise<Json>): Promise<{ value: Json; computedAt: Date }> {
-    if (this.ttl === 0) return { value: await load(), computedAt: new Date() };
+  /**
+   * The cached value for `key`, or the one run of `load` that every concurrent caller of the same key shares.
+   * `ttlMs` is the admin's setting read live by the caller for this request (dashboardCacheTtlMs): 0 (the
+   * default) means no cache at all, a live load on every call. `computedAt` is when the figures were read.
+   */
+  async getOrLoad(key: string, ttlMs: number, load: () => Promise<Json>): Promise<{ value: Json; computedAt: Date }> {
+    const ttl = Number.isFinite(ttlMs) ? Math.min(300_000, Math.max(0, Math.floor(ttlMs))) : 0;
+    if (ttl === 0) return { value: await load(), computedAt: new Date() };
     const now = Date.now();
     const hit = this.entries.get(key);
-    if (hit && now - hit.at < this.ttl) return { value: cloneJson(hit.value), computedAt: new Date(hit.at) };
+    if (hit && now - hit.at < ttl) return { value: cloneJson(hit.value), computedAt: new Date(hit.at) };
     if (hit) this.entries.delete(key);
     let run = this.flying.get(key);
     if (!run) {
@@ -96,6 +109,21 @@ export class DashboardCacheService {
   size(): number {
     return this.entries.size;
   }
+}
+
+/** The typed registry key of the dashboard cache TTL (migration 12731): int seconds, 0 = off (live reads, the default), at most 300. */
+export const DASHBOARD_CACHE_TTL_KEY = 'dashboard.cache_ttl_seconds';
+
+/**
+ * The TTL in force for this request, read live from the settings store through calc_setting (the same reader
+ * the dashboard's other settings use; the registry default 0 applies until an admin saves a value). Any value
+ * outside the declared 0..300 seconds reads as off, so a corrupt row can never turn the cache on by itself.
+ */
+export async function dashboardCacheTtlMs(db: DbService): Promise<number> {
+  const rows = await db.tx.$queryRaw<{ v: number }[]>(Prisma.sql`
+    SELECT coalesce((calc_setting(${DASHBOARD_CACHE_TTL_KEY}::text, '0'::jsonb) #>> '{}')::int, 0) AS v`);
+  const seconds = rows[0]?.v ?? 0;
+  return Number.isInteger(seconds) && seconds > 0 && seconds <= 300 ? seconds * 1000 : 0;
 }
 
 /** The requests whose success changes what the dashboard and the portfolio rollup compute — configuration writes and execution writes

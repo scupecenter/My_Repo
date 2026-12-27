@@ -800,14 +800,14 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       FinanceBudgetService, // 0.15.673 (0673)
       ContractLifecycleService, // PMO-12 (9636)
       PmoFinanceService, // 0.15.9613 (9613)
-      DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      DashboardCacheService, // /dashboard figures cache, OFF by default (live reads); admin-set TTL from Settings (dashboard.cache_ttl_seconds), scope-keyed
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface
       { provide: APP_GUARD, useClass: SessionGuard },
       { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
       { provide: APP_GUARD, useClass: LicenseModuleGuard }, // license module gate (9968): every PMO/Connect feature route is judged through the central route map; refuses only an enforced module missing from a signed license
       { provide: APP_GUARD, useClass: PmoReadOnlyGuard }, // PMO register unification: ?perspective=pmo on the seven procurement-group domains reads only; every write door refuses before the handler
-      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
+      { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache (while an admin has it on) after a configuration/execution write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: BuildGuardInterceptor }, // 99985: build-door rate limit + attempt audit (refusals audited on their own connection)
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction

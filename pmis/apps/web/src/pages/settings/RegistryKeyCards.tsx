@@ -153,6 +153,63 @@ export function NotifyAdminsCooldownCard() {
   );
 }
 
+/**
+ * dashboard.cache_ttl_seconds (12731, Master item 249): the dashboard figures cache, OFF by default so the
+ * dashboard and the portfolio rollups read live. An admin may turn it on for 1 to 300 seconds; configuration
+ * and execution writes still clear it at once, other register data shows within the TTL, and the dashboard
+ * names when its figures were read (meta.as_of). Saving writes 0 (off) or the chosen seconds through the one
+ * audited write door; there is no environment switch.
+ */
+export function DashboardCacheCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const { q, item } = useRegistryKey('dashboard.cache_ttl_seconds');
+  const save = useSaveSettingValue();
+  const [draft, setDraft] = useState<{ on: boolean; seconds: string } | null>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <CardShell testid="dashboard-cache" title={t('registryCards.cache_title')} note={t('registryCards.cache_note')} q={q} item={item}>
+      {(it) => {
+        const cur = typeof it.current_value === 'number' ? it.current_value : 0;
+        const on = draft?.on ?? cur > 0;
+        const text = draft?.seconds ?? String(cur > 0 ? cur : 30);
+        const n = Number(text);
+        const valid = !on || (Number.isInteger(n) && n >= 1 && n <= 300);
+        const value = on ? n : 0;
+        const dirty = valid && value !== cur;
+        return (
+          <>
+            <label aria-label={t('registryCards.cache_enable')} className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" data-testid="dashboard-cache-enabled" checked={on}
+                onChange={(e) => setDraft({ on: e.target.checked, seconds: text })} />
+              <span><span className="font-semibold">{t('registryCards.cache_enable')}</span>
+                <span className="block text-xs text-mute">{t('registryCards.cache_hint')}</span></span>
+            </label>
+            {on && (
+              <label className="block text-sm font-semibold">{t('registryCards.cache_label')}
+                <input type="number" min={1} max={300} step={1} className="input mt-1 w-32 font-normal" data-testid="dashboard-cache-seconds"
+                  value={text} onChange={(e) => setDraft({ on, seconds: e.target.value })} />
+              </label>
+            )}
+            {on && !valid && <p role="alert" className="text-sm text-lateInk" data-testid="dashboard-cache-invalid">{t('registryCards.cache_invalid')}</p>}
+            <p className="text-xs text-mute" data-testid="dashboard-cache-default">{t('registryCards.cache_default')}</p>
+            <button className="btn btn-accent" data-testid="dashboard-cache-save" disabled={!dirty || save.isPending} onClick={() => setOpen(true)}>{t('common.save')}</button>
+            <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ key: it.key, scope: 'global', value, reason, version: it.value_version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); res(true); }, onError: () => res(false) }))} />
+            <SaveDialog testid="dashboard-cache" title={t('registryCards.cache_title')} open={open} onClose={() => setOpen(false)}
+              busy={save.isPending} error={save.isError ? save.error : null}
+              onSubmit={(reason) => save.mutate(
+                { key: it.key, scope: 'global', value, reason, version: it.value_version },
+                { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } },
+              )}>
+              <p className="text-sm text-mute">{t(on ? 'registryCards.cache_confirm_on' : 'registryCards.cache_confirm_off', { n })}</p>
+            </SaveDialog>
+          </>
+        );
+      }}
+    </CardShell>
+  );
+}
+
 interface MasterOrderStatus { open: string; completed: string; completion_field: string | null }
 
 /** imports.master_order_status_derived: the Order Status a Master import derives for a PR-PO row with none. */

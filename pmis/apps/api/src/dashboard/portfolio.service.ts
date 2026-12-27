@@ -8,7 +8,7 @@ import { problems } from "../common/problem";
 import { ragColour } from "../common/rag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { DashboardCacheService, decimalFigureOrNull } from "./dashboard-cache.service";
+import { DashboardCacheService, dashboardCacheTtlMs, decimalFigureOrNull } from "./dashboard-cache.service";
 import { portfolioAssignSchema, portfolioCreateSchema, portfolioPutSchema } from "./portfolio.schema";
 
 interface PortfolioRow {
@@ -157,7 +157,7 @@ export class PortfolioService {
       .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds(),
         contract.refDate, contract.definitionVersion]))
       .digest("hex");
-    const { value } = await this.cache.getOrLoad(key, async () => {
+    const { value } = await this.cache.getOrLoad(key, await dashboardCacheTtlMs(this.db), async () => {
       // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (the application role cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
         Prisma.sql`SELECT portfolio_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
@@ -243,7 +243,7 @@ export class PortfolioService {
       .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds(),
         contract.refDate, contract.definitionVersion]))
       .digest("hex");
-    const { value } = await this.cache.getOrLoad(key, async () => {
+    const { value } = await this.cache.getOrLoad(key, await dashboardCacheTtlMs(this.db), async () => {
       // portfolios_rollup_run builds the dashboard temp tables for the caller's regions (taken in the database, P-L22), then rolls up (pmis_app cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
         Prisma.sql`SELECT portfolios_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
