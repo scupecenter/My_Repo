@@ -40,3 +40,12 @@ is cursor-paginated in the database. Full delete wipes config, sealed
 secret, delivery ledger and verdict cache, turns the legacy OCR switch
 off, removes any generic framework connection for the provider, and
 returns the connector to OFF.
+
+Surfaces (point 9): OpenAPI carries the nine scan-connector doors and the
+generated web client matches the contract (schema parity gate); the Web
+Settings tab is the only configuration surface (admin-only, Arabic/English).
+Mobile has no scan configuration surface: mobile uploads pass through the
+same storage door, so the Settings gate, quarantine and verdicts apply
+unchanged. Report Center carries no scan report: the operational reading is
+the cursor-paginated delivery/quota log in Settings, and verdicts live on
+the attachment scan state every register already reads.
