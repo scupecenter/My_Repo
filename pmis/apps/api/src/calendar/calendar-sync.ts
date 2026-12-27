@@ -74,7 +74,17 @@ export function planCalendarSync(
   for (const i of internal) {
     const e = (i.externalId ? extByExternalId.get(i.externalId) : undefined) ?? extByInternalId.get(i.id);
     if (!e) {
-      if (!i.deleted && canWriteExternal) actions.push({ kind: 'create_external', id: i.id, reason: 'internal event has no external copy' });
+      if (i.deleted) {
+        // Cancelled internally and already absent externally: delete the
+        // external copy/link, never resurrect it.
+        if (i.externalId && canWriteExternal) actions.push({ kind: 'delete_external', id: i.id, reason: 'internal delete has no external copy left' });
+      } else if (i.externalId && canWriteInternal) {
+        // Was linked, now absent from the provider list: the external copy
+        // was deleted, so the delete propagates to the internal meeting.
+        actions.push({ kind: 'delete_internal', id: i.id, reason: 'linked external event was deleted' });
+      } else if (canWriteExternal) {
+        actions.push({ kind: 'create_external', id: i.id, reason: 'internal event has no external copy' });
+      }
       continue;
     }
     matchedExternal.add(e.id);
@@ -94,7 +104,23 @@ export function planCalendarSync(
     }
   }
   for (const e of external) {
-    if (matchedExternal.has(e.id) || e.deleted) continue;
+    if (matchedExternal.has(e.id)) continue;
+    if (e.deleted) {
+      // A deleted external event with no internal copy creates nothing; if it
+      // still carries our internal id, the internal copy is gone too, so the
+      // tombstone itself is cleaned up on the provider.
+      if (e.externalId && e.id !== e.externalId && canWriteExternal) {
+        actions.push({ kind: 'delete_external', id: e.id, reason: 'external tombstone has no internal copy' });
+      }
+      continue;
+    }
+    if (e.externalId && e.id !== e.externalId) {
+      // Carries our internal id but no internal meeting/link exists: the
+      // meeting was hard-deleted internally, so delete the orphan instead of
+      // resurrecting the meeting from the provider copy.
+      if (canWriteExternal) actions.push({ kind: 'delete_external', id: e.id, reason: 'internal meeting was deleted; external copy is an orphan' });
+      continue;
+    }
     if (canWriteInternal) actions.push({ kind: 'create_internal', id: e.id, reason: 'external event has no internal copy' });
   }
   return actions;
@@ -110,7 +136,7 @@ export function toGoogleEvent(e: CanonicalEvent): Record<string, unknown> {
     start: e.allDay ? { date: day(e.startsAt) } : { dateTime: e.startsAt },
     end: e.allDay ? { date: day(e.endsAt) } : { dateTime: e.endsAt },
     attendees: e.attendees.map((email) => ({ email })),
-    extendedProperties: { private: { sham_internal_id: e.id } },
+    extendedProperties: { private: { internal_id: e.id } },
   };
 }
 
@@ -123,7 +149,7 @@ export function fromGoogleEvent(raw: Record<string, unknown>): CanonicalEvent {
     ? raw.attendees.map((a) => String((a as Record<string, unknown>).email ?? '')).filter(Boolean)
     : [];
   return {
-    id: typeof ext.sham_internal_id === 'string' ? ext.sham_internal_id : String(raw.id ?? ''),
+    id: typeof ext.internal_id === 'string' ? ext.internal_id : String(raw.id ?? ''),
     externalId: typeof raw.id === 'string' ? raw.id : null,
     title: typeof raw.summary === 'string' ? raw.summary : '',
     description: typeof raw.description === 'string' ? raw.description : null,
@@ -195,16 +221,6 @@ export function buildTokenRefreshRequest(
       ? 'https://oauth2.googleapis.com/token'
       : `https://login.microsoftonline.com/${encodeURIComponent(input.tenant || 'common')}/oauth2/v2.0/token`;
   return { url, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString() };
-}
-
-/** Provider list endpoint for one calendar, with the stored delta/sync cursor when present. */
-export function calendarListUrl(provider: CalendarProvider, calendarId: string, cursor: string | null): string {
-  if (provider === 'google') {
-    const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`;
-    return cursor ? `${base}?syncToken=${encodeURIComponent(cursor)}&showDeleted=true` : `${base}?showDeleted=true&singleEvents=true`;
-  }
-  const base = `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events/delta`;
-  return cursor && cursor.startsWith('https://graph.microsoft.com/') ? cursor : base;
 }
 
 /** Integration kinds for the two calendar providers (migration 99990). */

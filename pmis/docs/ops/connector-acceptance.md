@@ -4,10 +4,9 @@ Every connector is activation-only: customer IT supplies the data/key, an
 admin enters it on the Settings screen, the secret is sealed and never
 shown, Test Connection runs the provider protocol, and activation needs
 no server environment edit and no code. This runbook proves that for all
-29 connectors after merge, with recorded evidence and a fail-closed
-verdict. The registry and verdict live in
-`apps/api/src/integrations/framework/connector-acceptance.ts`; the runner
-is `tools/acceptance/connector-acceptance.mjs`.
+31 connectors after merge, with recorded evidence and a fail-closed
+verdict. The one registry and verdict live in the runner
+`tools/acceptance/connector-acceptance.mjs`.
 
 ## The three phases (per connector, in order)
 
@@ -45,7 +44,7 @@ BLOCKED until its three phases pass.
 - Customer IT data per connector (provider accounts, keys, OAuth apps,
   sender ids, monitor URL and its alert rule) — entered on the screen at
   activation; until then that connector is correctly NOT ACCEPTED.
-- The external monitor's own alert rule (silence beyond interval + grace)
-  is configured at the monitor; the round-trip phase proves it fires.
+- The external monitor polls `GET /health` (words only); its own silence
+  alert rule is configured at the monitor and the round-trip proves it fires.
 - Backup restore drills are proved separately by the weekly restore
   tests and the monthly drill (RUNBOOK 8.7a), not by this framework.

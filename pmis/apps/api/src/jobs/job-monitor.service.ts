@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { retryDelayMs } from './job-monitor';
+import { circuitState, deadLetterReplayable, retryDelayMs, summarizeJobs, type JobRow, type JobState } from './job-monitor';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(500);
@@ -46,8 +46,31 @@ export class JobMonitorService {
     const j = await this.door(Prisma.sql`SELECT job_monitor_json() AS j`);
     const controls = (j.controls ?? {}) as Json;
     const baseMs = Number(controls.retry_base_minutes ?? 15) * 60_000;
+    const ceiling = Number(controls.retry_max_attempts ?? 5);
+    const stateOf = (outcome: string): JobState => outcome === 'ok' ? 'succeeded'
+      : outcome === 'failed' ? 'failed' : outcome === 'running' ? 'running' : 'skipped';
+    const recent = (Array.isArray(j.recent) ? j.recent : []) as Json[];
+    const rows: JobRow[] = recent.map((r) => ({
+      code: String(r.code ?? ''),
+      state: stateOf(String(r.outcome ?? '')),
+      attempts: 1,
+      maxAttempts: ceiling,
+      queuedAt: String(r.started_at ?? ''),
+      finishedAt: typeof r.finished_at === 'string' ? r.finished_at : null,
+      lastError: typeof r.error === 'string' ? r.error : null,
+    }));
+    const now = new Date();
+    const codes = [...new Set(rows.map((r) => r.code))].sort();
     return {
       ...j,
+      summary: summarizeJobs(rows, now),
+      circuits: codes.map((code) => ({
+        code,
+        state: circuitState(
+          rows.filter((r) => r.code === code && r.state !== 'running' && r.state !== 'skipped')
+            .map((r) => ({ ok: r.state === 'succeeded', at: r.finishedAt ?? r.queuedAt })),
+          { failureThreshold: Math.max(1, ceiling), openMs: baseMs, now }),
+      })),
       retry_preview: [1, 2, 3, 4, 5].map((attempt) => ({
         attempt,
         delay_minutes: Math.round(retryDelayMs('job_monitor', attempt, baseMs) / 60_000),
@@ -85,11 +108,28 @@ export class JobMonitorService {
       // the operator can fire at once, the carriers stay the one queue.
       for (const id of chunk) {
         try {
+          const ceiling = Number(controls.retry_max_attempts ?? 5);
           if (b.action === 'retry_dead_mail') {
             if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/ids', code: 'invalid', message: 'A mail id is a uuid.' }]);
+            const dead = await this.door(Prisma.sql`SELECT job_monitor_dead_mail_json(${id}::uuid) AS j`);
+            const row: JobRow = { code: 'mail_send', state: 'dead', attempts: Number(dead.attempts ?? 0),
+              maxAttempts: ceiling, queuedAt: '', finishedAt: null, lastError: null };
+            if (dead.status !== 'dead' || !deadLetterReplayable(row, ceiling)) {
+              throw new ProblemException(409, 'invalid_transition', {
+                detail: `Mail ${id} is not replayable: status ${String(dead.status ?? 'missing')}, attempts ${row.attempts}, operator ceiling ${ceiling}.`,
+              });
+            }
             await this.db.tx.$queryRaw(Prisma.sql`SELECT mail_retry(${id}::uuid, ${b.reason}::text)`);
           } else {
             if (!/^[0-9]{1,18}$/.test(id)) throw problems.validation([{ path: '/ids', code: 'invalid', message: 'An event sequence is a number.' }]);
+            const dead = await this.door(Prisma.sql`SELECT job_monitor_dead_event_json(${id}::bigint) AS j`);
+            const row: JobRow = { code: 'automation_event_bus', state: 'dead', attempts: Number(dead.attempts ?? 0),
+              maxAttempts: ceiling, queuedAt: '', finishedAt: null, lastError: null };
+            if (dead.status !== 'dead' || !deadLetterReplayable(row, ceiling)) {
+              throw new ProblemException(409, 'invalid_transition', {
+                detail: `Event ${id} is not replayable: status ${String(dead.status ?? 'missing')}, attempts ${row.attempts}, operator ceiling ${ceiling}.`,
+              });
+            }
             await this.db.tx.$queryRaw(Prisma.sql`SELECT admin_automation_event_replay(${id}::bigint, ${b.reason}::text) AS j`);
           }
           results.push({ id, ok: true });

@@ -7,6 +7,7 @@
  * do, at the point of use, with a safe alternative — no silence and no
  * dummy buttons.
  */
+import { mailProviderCard, type MailProviderCard } from './mail-provider.js';
 
 export type MobileAdminAction =
   | 'list_devices'
@@ -130,4 +131,17 @@ export function outOfScopeCoverage(surfaces: string[]): { covered: string[]; mis
   const covered = surfaces.filter((s) => outOfScopeNotice(s) !== null);
   const missing = surfaces.filter((s) => outOfScopeNotice(s) === null);
   return { covered, missing };
+}
+
+/**
+ * Package 7 on the mobile admin surface: the mail provider card (provider,
+ * state and 24h counts only, never a key or recipient) is shown only to a
+ * holder of the notification-policy permission; everyone else gets no card.
+ */
+export function mobileAdminMailCard(
+  raw: unknown,
+  userPermissions: string[],
+): MailProviderCard | null {
+  if (!userPermissions.includes(ADMIN_PERMISSIONS.set_notification_policy)) return null;
+  return mailProviderCard(raw);
 }

@@ -8961,6 +8961,9 @@
     "job_monitor_retention": "الاحتفاظ بسجلات المهام (أيام)",
     "job_monitor_save": "حفظ الضوابط",
     "job_monitor_saved": "حُفظت ضوابط مراقبة المهام.",
+    "job_monitor_loading": "جارٍ تحميل مراقبة المهام…",
+    "job_monitor_summary": "التشغيلات الأخيرة: {{total}}، الصحة {{health}}، الرسائل الميتة {{dead}}.",
+    "job_monitor_circuit": "الدائرة {{code}}: {{state}}",
     "job_monitor_reason": "السبب (مطلوب)"
   },
   "siteIdentity": {

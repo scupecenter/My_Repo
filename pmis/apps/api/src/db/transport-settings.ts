@@ -7,7 +7,7 @@ import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
-import { generateVapidKeys } from '../common/vapid-keys';
+import { generateVapidKeys, vapidKeysUsable } from '../common/vapid-keys';
 import type { MailApiConfig } from '../mail/mail-api';
 
 /**
@@ -102,6 +102,9 @@ export async function saveTransport(
   // below exactly like a typed secret and never returned over HTTP.
   if (channel === 'vapid' && (b.config as { generate_vapid?: boolean }).generate_vapid === true) {
     const keys = generateVapidKeys();
+    if (!vapidKeysUsable(keys)) {
+      throw new ProblemException(500, 'internal_error', { detail: 'The generated VAPID key pair is not usable.' });
+    }
     (b.config as Record<string, unknown>).public_key = keys.publicKey;
     delete (b.config as Record<string, unknown>).generate_vapid;
     b.secret = keys.privateKey;
@@ -195,10 +198,9 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
   const publicKey = str(rt.config.public_key);
   const subject = str(rt.config.subject);
   if (!publicKey || !subject || !rt.secret) return null;
+  if (!vapidKeysUsable({ publicKey, privateKey: rt.secret })) return null;
   return { enabled: true, publicKey, privateKey: rt.secret, subject };
 }
-
-export type MailApiTransportConfig = MailApiConfig;
 
 /** Stored mail-API row -> the provider config, or null when SMTP/not complete. */
 export function mailApiFromTransport(rt: TransportRuntime | null): MailApiConfig | null {

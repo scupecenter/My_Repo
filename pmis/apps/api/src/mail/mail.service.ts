@@ -20,7 +20,7 @@ import { MailApiError, mailApiList, mailApiSend, mailApiTest, type MailApiConfig
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import {
   applyMailFieldMapping, mailActivationVerdict, mailProviderFingerprint,
-  mailSecretHash, parseMailDeliveryEvents, verifyMailDeliverySignature,
+  mailProviderDeletePlan, mailSecretHash, parseMailDeliveryEvents, verifyMailDeliverySignature,
   type MailDeliveryProvider,
 } from './mail-delivery-events';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
@@ -446,7 +446,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     const b = parse(providerBody, raw);
     const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
       Prisma.sql`SELECT mail_provider_delete(${b.provider}::text, ${b.reason}::text) AS j`);
-    return rows[0]!.j;
+    return { ...rows[0]!.j, delete_plan: mailProviderDeletePlan(b.provider) };
   }
 
   /**

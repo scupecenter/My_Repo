@@ -121,6 +121,10 @@ BEGIN
       'started_at', started_at, 'host', host) ORDER BY started_at)
       FROM public.job_runs WHERE outcome = 'running'), '[]'::jsonb),
     'oldest_running_at', (SELECT min(started_at) FROM public.job_runs WHERE outcome = 'running'),
+    'recent', COALESCE((SELECT jsonb_agg(jsonb_build_object('code', name, 'outcome', outcome,
+        'started_at', started_at, 'finished_at', finished_at, 'error', error)
+        ORDER BY started_at DESC)
+      FROM (SELECT * FROM public.job_runs ORDER BY started_at DESC LIMIT 500) r), '[]'::jsonb),
     'codes', COALESCE((SELECT jsonb_agg(c ORDER BY c->>'name') FROM (
       SELECT jsonb_build_object('name', r.name,
         'last_started_at', max(r.started_at),
@@ -189,13 +193,33 @@ BEGIN
   RETURN v_n;
 END $$;
 
+-- Point 26: attempts/status of one dead mail / dead automation event, so the
+-- operator ceiling (retry_max_attempts) gates bulk retry/replay in the API.
+CREATE OR REPLACE FUNCTION public.job_monitor_dead_mail_json(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'job monitor: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN COALESCE((SELECT jsonb_build_object('status', status, 'attempts', attempts)
+    FROM public.mail_outbox WHERE id = p_id), jsonb_build_object('status', 'missing', 'attempts', 0));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.job_monitor_dead_event_json(p_seq bigint) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'job monitor: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN COALESCE((SELECT jsonb_build_object('status', status, 'attempts', attempts)
+    FROM public.automation_event_outbox WHERE id = p_seq), jsonb_build_object('status', 'missing', 'attempts', 0));
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['push_admin_subscriptions_json()',
       'push_admin_subscription_remove(uuid,text)', 'push_test_targets_json(uuid)',
       'job_monitor_json()', 'admin_save_job_monitor_controls(jsonb,text,integer)',
-      'job_monitor_purge()'] LOOP
+      'job_monitor_purge()', 'job_monitor_dead_mail_json(uuid)', 'job_monitor_dead_event_json(bigint)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -204,7 +228,8 @@ BEGIN
     GRANT EXECUTE ON FUNCTION push_admin_subscriptions_json(),
       push_admin_subscription_remove(uuid, text), push_test_targets_json(uuid),
       job_monitor_json(), admin_save_job_monitor_controls(jsonb, text, integer),
-      job_monitor_purge() TO pmis_app;
+      job_monitor_purge(), job_monitor_dead_mail_json(uuid),
+      job_monitor_dead_event_json(bigint) TO pmis_app;
   END IF;
 END $$;
 

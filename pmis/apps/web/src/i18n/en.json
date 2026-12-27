@@ -8961,6 +8961,9 @@
     "job_monitor_retention": "Keep job runs (days)",
     "job_monitor_save": "Save controls",
     "job_monitor_saved": "Job monitor controls saved.",
+    "job_monitor_loading": "Loading the job monitor…",
+    "job_monitor_summary": "Recent runs: {{total}}, health {{health}}, dead letters {{dead}}.",
+    "job_monitor_circuit": "Circuit {{code}}: {{state}}",
     "job_monitor_reason": "Reason (required)"
   },
   "siteIdentity": {

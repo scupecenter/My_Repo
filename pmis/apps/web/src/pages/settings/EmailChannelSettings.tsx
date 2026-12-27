@@ -249,7 +249,7 @@ export function EmailChannelSettings() {
           </div>
           <label className="block text-sm">{t('emailchan.mapping_custom')}
             <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-mapping-custom" value={mappingText} maxLength={500}
-              placeholder="delivered=delivered, opened=opened" onChange={(e) => setMappingText(e.target.value)} />
+              aria-label={t('emailchan.mapping_custom_hint')} onChange={(e) => setMappingText(e.target.value)} />
             <span className="text-xs text-mute">{t('emailchan.mapping_custom_hint')}</span>
           </label>
           <button className="btn" data-testid="emailchan-mapping-save" disabled={reason.trim().length < 3 || saveMapping.isPending}

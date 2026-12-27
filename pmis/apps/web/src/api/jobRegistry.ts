@@ -118,6 +118,9 @@ interface JobMonitor {
   codes: { name: string; last_started_at: string; last_outcome: string; failures_7d: number; runs_7d: number; is_active: boolean }[];
   loops: { code: string; is_active: boolean; last_started_at: string | null; last_outcome: string | null; failures_7d: number }[];
   retry_preview: { attempt: number; delay_minutes: number }[];
+  summary: { total: number; health: string; failureRate: number; deadLetters: number;
+    byState: Record<string, number> };
+  circuits: { code: string; state: string }[];
 }
 export const useJobMonitor = () =>
   useQuery({ queryKey: ['job-monitor'], queryFn: () => api.get<JobMonitor>('/settings/job-monitor') });

@@ -50,10 +50,7 @@ const MAIL_API_DEFAULT_BASE: Record<MailApiProvider, string> = {
   sendgrid: 'https://api.sendgrid.com',
   mailgun: 'https://api.mailgun.net',
 };
-const OFFICIAL_HOSTS: Record<MailApiProvider, string[]> = {
-  resend: ['api.resend.com'], sendgrid: ['api.sendgrid.com'],
-  mailgun: ['api.mailgun.net', 'api.eu.mailgun.net'],
-};
+
 const stripTrailingSlashes = (s: string): string => {
   let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e);
 };
@@ -65,8 +62,9 @@ export function mailApiHostProblem(cfg: MailApiConfig): string | null {
   if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443')) {
     return 'The mail API base must be a plain https origin.';
   }
-  if (!OFFICIAL_HOSTS[cfg.provider].includes(u.hostname.toLowerCase())) {
-    return `The ${cfg.provider} key is only sent to ${OFFICIAL_HOSTS[cfg.provider].join(' or ')}; ${u.hostname} was refused.`;
+  const hosts: readonly string[] = mailProviderCatalogEntry(cfg.provider)?.hosts ?? [];
+  if (!hosts.includes(u.hostname.toLowerCase())) {
+    return `The ${cfg.provider} key is only sent to ${hosts.join(' or ')}; ${u.hostname} was refused.`;
   }
   if (cfg.provider === 'mailgun' && !cfg.domain) return 'Mailgun needs its sending domain.';
   return null;

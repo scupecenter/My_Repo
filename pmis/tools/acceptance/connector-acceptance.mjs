@@ -9,7 +9,7 @@
  * the screens call, and appends evidence JSON. Screen-only steps are
  * attested with --record after the operator performs them on the screen.
  * The verdict is fail-closed: missing, failed, out-of-order or stale
- * (30 days) evidence for any of the 29 connectors exits non-zero and
+ * (30 days) evidence for any of the 31 connectors exits non-zero and
  * names every blocker. Secrets are never printed or stored in evidence.
  *
  * Usage:
@@ -20,12 +20,14 @@
  *   --live-test   run the recorded Test Connection endpoint per connector
  *   --round-trip  run the safe round-trip actions (mail test to the admin,
  *                 push test to own browsers, calendar dry-run then sync,
- *                 heartbeat ping); other round-trips are screen actions
+ *                 health check); other round-trips are screen actions
  *                 attested with --record. Asks for confirmation per action.
  *   --verdict     only evaluate the evidence file (no sign-in)
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { request as httpsRequest } from 'node:https';
+import { request as httpRequest } from 'node:http';
 
 export const CONNECTOR_KEYS = [
   'ext_scim', 'ext_esign', 'ext_erp', 'ext_jira', 'ext_release', 'ext_teams',
@@ -53,7 +55,7 @@ const LIVE_TEST = {
   ext_google_calendar: ['POST', '/settings/integrations/external/google_calendar/calendar/connection-test'],
   ext_outlook_calendar: ['POST', '/settings/integrations/external/outlook_calendar/calendar/connection-test'],
   ai_provider: ['POST', '/settings/ai/test', { provider: 'external' }, true],
-  external_monitor: ['POST', '/settings/external-monitor/ping'],
+  external_monitor: ['GET', '/health'],
 };
 
 /** Safe round-trip actions the script may run after confirmation. */
@@ -64,7 +66,7 @@ const ROUND_TRIP = {
   mail_mailgun: ['POST', '/admin/mail/test', {}, true],
   ext_google_calendar: ['POST', '/settings/integrations/external/google_calendar/calendar/synchronization', { dry_run: false }],
   ext_outlook_calendar: ['POST', '/settings/integrations/external/outlook_calendar/calendar/synchronization', { dry_run: false }],
-  external_monitor: ['POST', '/settings/external-monitor/ping'],
+  external_monitor: ['GET', '/health'],
 };
 
 export function evaluate(evidence, now = new Date()) {
@@ -139,16 +141,30 @@ class Api {
     const headers = { 'content-type': 'application/json', accept: 'application/json' };
     if (this.cookies.size) headers.cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ');
     if (method !== 'GET' && this.csrf) headers['x-csrf-token'] = this.csrf;
-    const res = await fetch(this.base + path, {
-      method, headers, redirect: 'manual',
-      body: body === undefined ? undefined : JSON.stringify(body),
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+    if (payload !== undefined) headers['content-length'] = Buffer.byteLength(payload);
+    const url = new URL(this.base + path);
+    const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
+    const res = await new Promise((resolve, reject) => {
+      const req = send(url, { method, headers }, (r) => {
+        const chunks = [];
+        r.on('data', (c) => chunks.push(c));
+        r.on('end', () => resolve({
+          status: r.statusCode ?? 0,
+          setCookie: r.headers['set-cookie'] ?? [],
+          text: Buffer.concat(chunks).toString('utf8'),
+        }));
+      });
+      req.on('error', reject);
+      if (payload !== undefined) req.write(payload);
+      req.end();
     });
-    for (const setCookie of res.headers.getSetCookie?.() ?? []) {
+    for (const setCookie of res.setCookie) {
       const [pair] = setCookie.split(';');
       const eq = pair.indexOf('=');
       if (eq > 0) this.cookies.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
     }
-    const text = await res.text();
+    const text = res.text;
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { /* words-only answers */ }
     return { status: res.status, json };

@@ -8,7 +8,7 @@
  * loops, the retry back-off the controls apply, and which dead letters may be
  * replayed. Pure and unit-tested.
  */
-export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'dead';
+export type JobState = 'queued' | 'running' | 'succeeded' | 'failed' | 'dead' | 'skipped';
 
 export interface JobRow {
   code: string;
@@ -33,7 +33,7 @@ export interface JobMonitorSummary {
 }
 
 export function summarizeJobs(rows: JobRow[], now: Date): JobMonitorSummary {
-  const byState: Record<JobState, number> = { queued: 0, running: 0, succeeded: 0, failed: 0, dead: 0 };
+  const byState: Record<JobState, number> = { queued: 0, running: 0, succeeded: 0, failed: 0, dead: 0, skipped: 0 };
   let oldestQueued: number | null = null;
   for (const r of rows) {
     byState[r.state] += 1;

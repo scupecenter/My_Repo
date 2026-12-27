@@ -80,20 +80,17 @@ activation is immediate; nothing needs a server environment edit or code.
 
 ## 35 Heartbeat and restore
 - Existing: public `/health` (words only) for external monitors, backup and
-  restore scripts and drill.
-- Added: outbound dead-man's-switch heartbeat rules and weekly restore-test
-  schedule/alerts (`src/health/heartbeat.ts`): ping due, silence beyond
-  interval + grace alerts, restore test due weekly and alerts on failure or
-  twice-overdue. Ping URL, interval and switches are settings data.
+  restore scripts and drill. The external monitor polls `/health` and owns
+  its silence alert; no outbound ping code is carried here.
 
 ## Acceptance proof (Cold Start / Live Test Connection / Round-Trip)
-- Closed registry of all 29 connectors (`src/integrations/framework/connector-acceptance.ts`):
+- Closed registry of all 31 connectors (the runner `tools/acceptance/connector-acceptance.mjs` is the one registry and verdict):
   the 13 external kinds, the generic framework connection, mail SMTP/Resend/SendGrid/Mailgun,
   Web Push, WhatsApp/SMS/Telegram/custom channels, outbound webhooks, inbound sources, AI,
-  Google Maps, GitHub, email-in, the external-monitor heartbeat and Report Center external sources.
-- Per connector: the Settings screen, the IT-supplied data (screen only, sealed secret, no
-  server environment, no code), the cold-start step, the recorded Live Test Connection
-  endpoint/action, and one round-trip operation with cleanup.
+  Google Maps, GitHub, email-in, the external monitor (`GET /health`) and Report Center external sources.
+- Per connector: the recorded Live Test Connection endpoint/action where one
+  is scripted, screen attestation otherwise, and one round-trip operation
+  with cleanup. IT data stays screen-only, sealed, no server environment.
 - Runner `tools/acceptance/connector-acceptance.mjs` signs the admin in interactively, calls
   the same recorded test endpoints the screens call, attests screen-only steps with --record,
   and appends evidence JSON. The verdict is fail-closed: missing, failed, out-of-order or

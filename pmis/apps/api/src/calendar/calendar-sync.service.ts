@@ -492,9 +492,39 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
         internal.updatedAt, viaJob, reasonText);
       return;
     }
-    if (actionKind === 'delete_external' && internal?.externalId) {
-      await this.provider(ctx, 'DELETE',
-        calendarEventUrl(provider, calendarId, internal.externalId, ctx.cfg.send_updates));
+    if (actionKind === 'delete_external') {
+      const externalId = internal?.externalId ?? externalEvent?.externalId;
+      if (!externalId) return;
+      try {
+        await this.provider(ctx, 'DELETE',
+          calendarEventUrl(provider, calendarId, externalId, ctx.cfg.send_updates));
+      } catch (e) {
+        // Already gone on the provider is the desired end state.
+        if (!(e instanceof ProblemException) || !(e.opts.detail ?? '').includes('http_404')) throw e;
+      }
+      const link = (internal ? linkByMeeting.get(internal.id) : undefined)
+        ?? linkByExternal.get(externalId);
+      if (link) {
+        await this.door(viaJob, Prisma.sql`SELECT cal_sync_link_delete(
+          ${ctx.kind}::text, ${link.id}::uuid, ${reasonText}::text) AS r`);
+      }
+      return;
+    }
+    if (actionKind === 'delete_internal' && !externalEvent && internal) {
+      // The linked external copy was deleted on the provider and is absent
+      // from the list: cancel the internal meeting and drop the link.
+      await this.door(viaJob, Prisma.sql`SELECT cal_sync_meeting_apply(
+        ${JSON.stringify({
+          meeting_id: internal.id,
+          title: internal.title,
+          description: internal.description,
+          location: internal.location,
+          starts_at: internal.startsAt,
+          ends_at: internal.endsAt,
+          deleted: true,
+          attendees: internal.attendees,
+          organizer_email: ctx.cfg.account_email ?? null,
+        })}::jsonb, ${reasonText}::text) AS r`);
       const link = linkByMeeting.get(internal.id);
       if (link) {
         await this.door(viaJob, Prisma.sql`SELECT cal_sync_link_delete(
@@ -522,6 +552,14 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
           attendees: externalEvent.attendees,
           organizer_email: ctx.cfg.account_email ?? null,
         })}::jsonb, ${reasonText}::text) AS r`);
+      if (actionKind === 'delete_internal') {
+        const deadLink = link ?? linkByMeeting.get(String(appliedMeeting.id));
+        if (deadLink) {
+          await this.door(viaJob, Prisma.sql`SELECT cal_sync_link_delete(
+            ${ctx.kind}::text, ${deadLink.id}::uuid, ${reasonText}::text) AS r`);
+        }
+        return;
+      }
       await this.saveLink(ctx.kind, calendarId, String(appliedMeeting.id),
         externalEvent, String(appliedMeeting.updated_at ?? ''), viaJob, reasonText);
     }

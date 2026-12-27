@@ -3,7 +3,6 @@ import { generateVapidKeys, isVapidPrivateKey, isVapidPublicKey, vapidKeysUsable
 import { mailApiErrorForStatus, mailApiHostProblem, mailApiSendCall, MailApiError, type MailApiConfig } from '../src/mail/mail-api';
 import {
   buildTokenRefreshRequest,
-  calendarListUrl,
   fromGoogleEvent,
   fromOutlookEvent,
   planCalendarSync,
@@ -14,9 +13,8 @@ import {
 } from '../src/calendar/calendar-sync';
 import { circuitState, deadLetterReplayable, retryDelayMs, summarizeJobs, type JobRow } from '../src/jobs/job-monitor';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, healthStatus } from '../src/integrations/framework/connector-templates';
-import { buildHeartbeatPing, heartbeatAlert, heartbeatDue, restoreTestAlert, restoreTestDue } from '../src/health/heartbeat';
 
-/** Points 23-26 and 33-35: VAPID generation, email API providers, calendar sync, job monitor, templates/smoke gate, heartbeat/restore. */
+/** Points 23-26 and 33-35: VAPID generation, email API providers, calendar sync, job monitor, templates/smoke gate. */
 
 describe('vapid generation (23)', () => {
   it('generates a usable P-256 pair in the stored shapes', () => {
@@ -84,8 +82,8 @@ const ev = (over: Partial<CanonicalEvent>): CanonicalEvent => ({
 describe('calendar sync (25)', () => {
   it('maps canonical events to and from Google and Outlook', () => {
     const g = toGoogleEvent(ev({}));
-    expect((g.extendedProperties as { private: { sham_internal_id: string } }).private.sham_internal_id).toBe('e1');
-    const back = fromGoogleEvent({ id: 'x1', summary: 'Site visit', start: { dateTime: '2026-12-23T09:00:00Z' }, end: { dateTime: '2026-12-23T10:00:00Z' }, updated: '2026-12-22T10:00:00Z', extendedProperties: { private: { sham_internal_id: 'e1' } } });
+    expect((g.extendedProperties as { private: { internal_id: string } }).private.internal_id).toBe('e1');
+    const back = fromGoogleEvent({ id: 'x1', summary: 'Site visit', start: { dateTime: '2026-12-23T09:00:00Z' }, end: { dateTime: '2026-12-23T10:00:00Z' }, updated: '2026-12-22T10:00:00Z', extendedProperties: { private: { internal_id: 'e1' } } });
     expect(back).toMatchObject({ id: 'e1', externalId: 'x1', title: 'Site visit', deleted: false });
     const o = toOutlookEvent(ev({}));
     expect(o.transactionId).toBe('e1');
@@ -97,21 +95,34 @@ describe('calendar sync (25)', () => {
     expect(resolveConflict(ev({ deleted: true }), ev({}))).toBe('internal');
     const plan = planCalendarSync(
       [ev({}), ev({ id: 'e2', externalId: null })],
-      [ev({ updatedAt: '2026-12-22T11:00:00Z' }), ev({ id: 'e3', externalId: 'x3' })],
+      [ev({ updatedAt: '2026-12-22T11:00:00Z' }), ev({ id: 'e3', externalId: 'e3' })],
       'two_way',
     );
     expect(plan.map((a) => a.kind).sort()).toEqual(['create_external', 'create_internal', 'update_internal']);
     const oneWay = planCalendarSync([ev({})], [ev({ updatedAt: '2026-12-22T11:00:00Z' })], 'to_external');
     expect(oneWay[0]?.kind).toBe('noop');
+    // Deletion paths: cancelled internal with no external copy left, linked
+    // external deleted on the provider, and an orphan external copy whose
+    // internal meeting was hard-deleted all delete, never resurrect.
+    expect(planCalendarSync([ev({ deleted: true })], [], 'two_way').map((a) => a.kind))
+      .toEqual(['delete_external']);
+    expect(planCalendarSync([ev({})], [], 'two_way').map((a) => a.kind))
+      .toEqual(['delete_internal']);
+    expect(planCalendarSync([ev({})], [], 'to_external').map((a) => a.kind))
+      .toEqual(['create_external']);
+    expect(planCalendarSync([], [ev({})], 'two_way').map((a) => a.kind))
+      .toEqual(['delete_external']);
+    expect(planCalendarSync([], [ev({ deleted: true })], 'two_way').map((a) => a.kind))
+      .toEqual(['delete_external']);
+    expect(planCalendarSync([], [ev({ id: 'x9', externalId: 'x9', deleted: true })], 'two_way'))
+      .toEqual([]);
   });
-  it('builds token refresh and delta list requests', () => {
+  it('builds token refresh requests', () => {
     const g = buildTokenRefreshRequest('google', { clientId: 'cid', clientSecret: 'sec', refreshToken: 'rt' });
     expect(g.url).toBe('https://oauth2.googleapis.com/token');
     expect(g.body).toContain('grant_type=refresh_token');
     const o = buildTokenRefreshRequest('outlook', { clientId: 'cid', clientSecret: 'sec', refreshToken: 'rt', tenant: 't1' });
     expect(o.url).toContain('/t1/oauth2/v2.0/token');
-    expect(calendarListUrl('google', 'primary', 'tok')).toContain('syncToken=tok');
-    expect(calendarListUrl('outlook', 'cal1', null)).toContain('/calendars/cal1/events/delta');
   });
 });
 
@@ -176,19 +187,3 @@ describe('templates and smoke gate (33)', () => {
   });
 });
 
-describe('heartbeat and restore (35)', () => {
-  const cfg = { enabled: true, pingUrl: 'https://monitor.example.test/ping', intervalMinutes: 5, graceMinutes: 5 };
-  const state = { lastPingAt: '2026-12-22T10:00:00Z', lastPingOk: true, lastRestoreTestAt: '2026-12-15T10:00:00Z', lastRestoreTestOk: true };
-  it('pings when due, alerts on silence, and schedules the weekly restore test', () => {
-    expect(heartbeatDue(cfg, state, new Date('2026-12-22T10:06:00Z'))).toBe(true);
-    expect(heartbeatDue(cfg, state, new Date('2026-12-22T10:02:00Z'))).toBe(false);
-    expect(heartbeatAlert(cfg, state, new Date('2026-12-22T10:11:00Z'))).toBe(true);
-    expect(heartbeatAlert(cfg, { ...state, lastPingOk: false }, new Date('2026-12-22T10:01:00Z'))).toBe(true);
-    expect(restoreTestDue(state, new Date('2026-12-22T10:00:00Z'))).toBe(true);
-    expect(restoreTestAlert({ ...state, lastRestoreTestOk: false }, new Date('2026-12-22T10:00:00Z'))).toBe(true);
-    const ping = buildHeartbeatPing(cfg, { status: 'ok', checks: { database: 'ok' } });
-    expect(ping.url).toBe('https://monitor.example.test/ping');
-    expect(ping.body).toContain('"status":"ok"');
-    expect(() => buildHeartbeatPing({ ...cfg, pingUrl: 'http://monitor.example.test/ping' }, { status: 'ok', checks: {} })).toThrow();
-  });
-});

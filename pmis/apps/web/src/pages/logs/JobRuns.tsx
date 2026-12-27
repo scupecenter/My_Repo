@@ -273,7 +273,8 @@ function JobMonitorPanel() {
   const toast = useToast();
   const [draft, setDraft] = useState<Record<string, string | boolean>>({});
   const [reason, setReason] = useState('');
-  if (q.isLoading || q.isError || !q.data) return null;
+  if (q.isError) return <ErrorState onRetry={() => void q.refetch()} />;
+  if (q.isLoading || !q.data) return <p className="text-sm text-mute">{t('logs.job_monitor_loading')}</p>;
   const d = q.data;
   const c = d.controls;
   const num = (k: 'concurrency' | 'retry_base_minutes' | 'retry_max_attempts' | 'retention_days') =>
@@ -291,6 +292,15 @@ function JobMonitorPanel() {
       <p className="text-sm" data-testid="job-monitor-counts">
         {t('logs.job_monitor_counts', d.counts_24h)}
       </p>
+      <p className="text-sm" data-testid="job-monitor-summary">
+        {t('logs.job_monitor_summary', { health: d.summary.health, total: d.summary.total,
+          dead: d.summary.deadLetters })}
+      </p>
+      {d.circuits.filter((c) => c.state !== 'closed').map((c) => (
+        <p key={c.code} className="text-sm text-lateInk" data-testid={`job-monitor-circuit-${c.code}`}>
+          {t('logs.job_monitor_circuit', { code: c.code, state: c.state })}
+        </p>
+      ))}
       {d.running_now.length === 0
         ? <p className="text-sm text-mute">{t('logs.job_monitor_running_none')}</p>
         : <ul className="text-sm">{d.running_now.map((r) => (
@@ -319,7 +329,7 @@ function JobMonitorPanel() {
         {field('retention_days', 'logs.job_monitor_retention')}
       </div>
       <div className="flex items-center gap-2">
-        <input className="input flex-1" data-testid="job-monitor-reason" placeholder={t('logs.job_monitor_reason')}
+        <input className="input flex-1" data-testid="job-monitor-reason" aria-label={t('logs.job_monitor_reason')}
           value={reason} onChange={(e) => setReason(e.target.value)} />
         <button className="btn" data-testid="job-monitor-save" disabled={reason.trim().length < 3 || save.isPending}
           onClick={() => save.mutate({

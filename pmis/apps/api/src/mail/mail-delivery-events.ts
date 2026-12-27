@@ -57,21 +57,18 @@ function num(v: unknown): number | null {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 }
-const LOCAL_OUTCOME: Record<MailDeliveryKind, string> = {
-  sent: 'sent', delivered: 'delivered', hard_bounce: 'bounced', soft_bounce: 'deferred',
-  complaint: 'complained', dropped: 'bounced', deferred: 'deferred', opened: 'opened',
-  clicked: 'clicked', unsubscribed: 'unsubscribed', unknown: 'recorded',
-};
 function finish(provider: MailDeliveryProvider, kind: MailDeliveryKind,
   messageId: string | null, recipient: string | null, at: number | null,
-  eventId: string | null = null, customFields: Record<string, string> = {}): MailDeliveryEvent {
+  eventId: string | null = null, customFields: Record<string, string> = {},
+  providerEvent = ''): MailDeliveryEvent {
   const dedupeKey = createHash('sha256')
     .update([provider, kind, eventId ?? messageId ?? '', recipient ?? '', at ?? ''].join('|')).digest('hex');
+  const mapped = mailFieldMapping(providerEvent || kind);
   return {
     provider, kind, messageId, recipient, at, dedupeKey,
-    suppress: kind === 'hard_bounce' || kind === 'complaint' || kind === 'unsubscribed' || kind === 'dropped',
+    suppress: mapped.suppress,
     retryable: kind === 'deferred' || kind === 'soft_bounce',
-    localOutcome: LOCAL_OUTCOME[kind], conflict: false, customFields,
+    localOutcome: mapped.local_outcome, conflict: false, customFields,
   };
 }
 
@@ -103,7 +100,8 @@ export function parseMailDeliveryEvents(
       const custom: Record<string, string> = {};
       if (str(o.idempotency_key)) custom.idempotency_key = str(o.idempotency_key)!;
       return finish(provider, KIND[String(o.event ?? '')] ?? 'unknown',
-        str(o.sg_message_id), str(o.email), num(o.timestamp), str(o.sg_event_id), custom);
+        str(o.sg_message_id), str(o.email), num(o.timestamp), str(o.sg_event_id), custom,
+        String(o.event ?? ''));
     });
   }
   const o = (payload ?? {}) as Record<string, unknown>;
@@ -114,7 +112,8 @@ export function parseMailDeliveryEvents(
     const tags = (data.tags ?? {}) as Record<string, unknown>;
     if (str(tags.kind)) custom.kind = str(tags.kind)!;
     return [finish(provider, KIND[String(o.type ?? '')] ?? 'unknown',
-      str(data.email_id), to, num(Date.parse(String(o.created_at ?? '')) / 1000), str(o.id) ?? str(data.id), custom)];
+      str(data.email_id), to, num(Date.parse(String(o.created_at ?? '')) / 1000), str(o.id) ?? str(data.id), custom,
+      String(o.type ?? ''))];
   }
   const ev = (o['event-data'] ?? o) as Record<string, unknown>;
   const msg = (ev.message ?? {}) as Record<string, unknown>;
@@ -126,7 +125,8 @@ export function parseMailDeliveryEvents(
   const custom: Record<string, string> = {};
   if (str(vars.idempotency_key)) custom.idempotency_key = str(vars.idempotency_key)!;
   return [finish(provider, kind, str(headers['message-id']),
-    str(ev.recipient), num(ev.timestamp), str(ev.id), custom)];
+    str(ev.recipient), num(ev.timestamp), str(ev.id), custom,
+    kind === 'hard_bounce' ? 'bounced' : String(ev.event ?? ''))];
 }
 
 function safeEqualHex(a: string, b: string): boolean {
@@ -233,14 +233,35 @@ export function mailProviderDeletePlan(provider: MailDeliveryProvider): string[]
  * Hard bounce, complaint and unsubscribe suppress the recipient before any
  * later provider send; delivered/open/click are recorded only. */
 export const MAIL_FIELD_MAPPING = [
+  { provider_event: 'sent', local_outcome: 'sent', suppress: false },
+  { provider_event: 'accepted', local_outcome: 'sent', suppress: false },
+  { provider_event: 'processed', local_outcome: 'sent', suppress: false },
+  { provider_event: 'email.sent', local_outcome: 'sent', suppress: false },
   { provider_event: 'delivered', local_outcome: 'delivered', suppress: false },
+  { provider_event: 'email.delivered', local_outcome: 'delivered', suppress: false },
   { provider_event: 'bounce', local_outcome: 'bounced', suppress: true },
+  { provider_event: 'bounced', local_outcome: 'bounced', suppress: true },
+  { provider_event: 'hard_bounce', local_outcome: 'bounced', suppress: true },
+  { provider_event: 'email.bounced', local_outcome: 'bounced', suppress: true },
   { provider_event: 'dropped', local_outcome: 'bounced', suppress: true },
   { provider_event: 'complaint', local_outcome: 'complained', suppress: true },
+  { provider_event: 'complained', local_outcome: 'complained', suppress: true },
+  { provider_event: 'email.complained', local_outcome: 'complained', suppress: true },
   { provider_event: 'spamreport', local_outcome: 'complained', suppress: true },
   { provider_event: 'unsubscribe', local_outcome: 'unsubscribed', suppress: true },
+  { provider_event: 'unsubscribed', local_outcome: 'unsubscribed', suppress: true },
+  { provider_event: 'deferred', local_outcome: 'deferred', suppress: false },
+  { provider_event: 'email.delivery_delayed', local_outcome: 'deferred', suppress: false },
+  { provider_event: 'soft_bounce', local_outcome: 'deferred', suppress: false },
+  { provider_event: 'blocked', local_outcome: 'deferred', suppress: false },
+  { provider_event: 'failed', local_outcome: 'deferred', suppress: false },
+  { provider_event: 'email.failed', local_outcome: 'deferred', suppress: false },
   { provider_event: 'open', local_outcome: 'opened', suppress: false },
+  { provider_event: 'opened', local_outcome: 'opened', suppress: false },
+  { provider_event: 'email.opened', local_outcome: 'opened', suppress: false },
   { provider_event: 'click', local_outcome: 'clicked', suppress: false },
+  { provider_event: 'clicked', local_outcome: 'clicked', suppress: false },
+  { provider_event: 'email.clicked', local_outcome: 'clicked', suppress: false },
 ] as const;
 export function mailFieldMapping(providerEvent: string): { local_outcome: string; suppress: boolean } {
   const row = MAIL_FIELD_MAPPING.find((r) => r.provider_event === providerEvent.toLowerCase());
