@@ -53,6 +53,36 @@ export class MessagesController {
     return this.messages.reply(auth, id, body);
   }
 
+  @Post('threads/:id/delivered')
+  @HttpCode(204)
+  async delivered(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {
+    await this.messages.markDelivered(auth, id);
+  }
+
+  @Post('threads/:id/typing')
+  @HttpCode(200)
+  typing(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.messages.setTyping(auth, id, body);
+  }
+
+  @Post('broadcast')
+  @HttpCode(201)
+  startBroadcast(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.messages.startBroadcast(auth, body);
+  }
+
+  @Post('threads/:id/admins')
+  @HttpCode(200)
+  setChannelAdmin(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.messages.setChannelAdmin(auth, id, body);
+  }
+
+  @Post('attachments/:id/forward')
+  @HttpCode(201)
+  forwardAttachment(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.messages.forwardAttachment(auth, id, body);
+  }
+
   @Post('threads/:id/read')
   @HttpCode(204)
   async read(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> {

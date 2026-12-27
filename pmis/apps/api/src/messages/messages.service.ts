@@ -63,9 +63,13 @@ const startSchema = z.object({
   body: z.string().trim().min(1).max(5000),
   ...extrasSchema,
 }).strict();
-const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
+const replySchema = z.object({ body: z.string().trim().min(1).max(5000), quoted_message_id: z.guid().nullable().optional(), client_message_id: z.string().trim().min(1).max(120).optional(), ...extrasSchema }).strict();
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
+const typingSchema = z.object({ typing: z.boolean() }).strict();
+const broadcastStartSchema = z.object({ member_ids: z.array(z.guid()).min(2).max(500), subject: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(5000) }).strict();
+const setAdminSchema = z.object({ user_id: z.guid(), is_admin: z.boolean() }).strict();
+const forwardAttachmentSchema = z.object({ to_thread_id: z.guid() }).strict();
 const channelStartSchema = z.object({
   member_ids: z.array(z.guid()).min(2).max(500),
   subject: z.string().trim().min(1).max(200),
@@ -174,6 +178,11 @@ interface MessageItemDto {
   attachments: MessageAttachmentDto[];
   links: MessageLinkDto[];
   read_by: MessageReadDto[];
+  delivery_status: 'sent' | 'delivered' | 'read';
+  delivered_by: { user: UserRef; delivered_at: Date; read_at: Date | null }[];
+  quoted_message_id: string | null;
+  quoted: { id: string; author: UserRef; body: string } | null;
+  client_message_id: string | null;
   reactions: MessageReactionDto[];
   pinned: boolean;
   system_kind: 'pin' | 'unpin' | null;
@@ -236,6 +245,8 @@ export interface MessageThreadDto {
   root_message_id: string | null;
   my_draft: MessageDraftDto | null;
   is_external: boolean;
+  is_broadcast: boolean;
+  typing: UserRef[];
 }
 export interface MessageThreadSummaryDto {
   id: string;
@@ -254,6 +265,8 @@ export interface MessageThreadSummaryDto {
   pinned: boolean;
   draft: MessageDraftMarkDto | null;
   is_external: boolean;
+  is_broadcast: boolean;
+  participants: UserRef[];
 }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
@@ -285,6 +298,7 @@ interface SummaryRow {
   draft_body: string | null;
   draft_updated_at: Date | null;
   is_external: boolean;
+  is_broadcast: boolean;
 }
 
 export interface MessageTaskProposalDto {
@@ -341,6 +355,7 @@ export class MessagesService extends FeatureSettingsService {
       try { cursor = decodeCursor(rawCursor, 3); } catch { cursor = decodeCursor(rawCursor, 2); }
     }
     const unreadOnly = boolParam(q, 'unread') === true;
+    const searchQ = typeof q.q === 'string' ? q.q.trim().slice(0, 200) : '';
     const me = auth.user.id;
     const unreadSql = Prisma.sql`EXISTS (SELECT 1 FROM messages m WHERE m.thread_id = t.id AND m.author_id <> ${me}::uuid
       AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at))`;
@@ -361,7 +376,7 @@ export class MessagesService extends FeatureSettingsService {
         : Prisma.sql`AND (t.last_message_at, t.id) < (${cursor[cursor.length - 2] as string}::timestamptz, ${cursor[cursor.length - 1] as string}::uuid)`
       : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<SummaryRow[]>(Prisma.sql`
-      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external,
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external, t.is_broadcast,
              (t.created_by = ${me}::uuid) AS started_by_me, t.last_message_at,
              ${Prisma.raw(TS_TEXT('t.last_message_at'))} AS cursor_ts,
              (SELECT count(*) FROM messages m WHERE m.thread_id = t.id AND NOT m.is_original) AS reply_count,
@@ -381,13 +396,19 @@ export class MessagesService extends FeatureSettingsService {
       JOIN LATERAL (SELECT m.body, m.author_id, m.deleted_at FROM messages m WHERE m.thread_id = t.id AND m.system_kind IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
       JOIN users la ON la.id = lm.author_id
       ${draftsOpen ? Prisma.sql`LEFT JOIN message_drafts d ON d.thread_id = t.id AND d.user_id = ${me}::uuid` : Prisma.empty}
-      WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`} ${page}
+      WHERE ${unreadOnly ? unreadSql : Prisma.sql`true`}
+        ${searchQ ? Prisma.sql`AND (t.subject ILIKE ${'%' + searchQ + '%'} OR EXISTS (SELECT 1 FROM message_participants sp JOIN users su ON su.id = sp.user_id WHERE sp.thread_id = t.id AND sp.left_at IS NULL AND su.display_name ILIKE ${'%' + searchQ + '%'}))` : Prisma.empty} ${page}
       ORDER BY ${pinsOpen ? Prisma.sql`(pr.pinned_at IS NOT NULL) DESC, ` : Prisma.empty}t.last_message_at DESC, t.id DESC LIMIT ${limit + 1}`);
     const total = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
       SELECT count(*) AS n FROM message_threads t JOIN message_participants p ON p.thread_id = t.id AND p.user_id = ${me}::uuid
       WHERE ${unreadSql}`);
     // 8072: one door call for every person the page shows (the direct partner on each row).
     const presence = await this.presenceMap(rows.map((r) => r.other_id));
+    const pageIds = rows.slice(0, limit).map((r) => r.id);
+    const partRows = pageIds.length ? await this.db.tx.$queryRaw<{ thread_id: string; uid: string; uname: string; uemp: string | null }[]>(Prisma.sql`
+      SELECT p.thread_id::text, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp
+      FROM message_participants p JOIN users u ON u.id = p.user_id
+      WHERE p.thread_id = ANY (${pageIds}::uuid[]) AND p.left_at IS NULL ORDER BY u.display_name`) : [];
     const items = rows.slice(0, limit).map((r): MessageThreadSummaryDto => ({
       id: r.id,
       kind: r.kind,
@@ -405,6 +426,8 @@ export class MessagesService extends FeatureSettingsService {
       last_deleted: r.last_deleted,
       pinned: r.pinned === true,
       draft: r.draft_body != null && r.draft_updated_at != null ? { body: r.draft_body, updated_at: r.draft_updated_at } : null,
+      is_broadcast: r.is_broadcast === true,
+      participants: partRows.filter((x) => x.thread_id === r.id).map((x) => ref(x.uid, x.uname, x.uemp)),
     }));
     const last = rows[limit - 1];
     return {
@@ -419,8 +442,8 @@ export class MessagesService extends FeatureSettingsService {
     if (!uuidSchema.safeParse(id).success) return null;
     // 8071: a channel thread has no participant rows of its own - participation, last_read and the mute pref come from
     // its parent channel (coalesce). For ordinary threads coalesce(parent, id) is the thread itself: the read is unchanged.
-    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; is_external: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean }[]>`
-      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external, p.last_read_at,
+    const t = await this.db.tx.$queryRaw<{ id: string; subject: string; kind: 'direct' | 'channel'; archived: boolean; is_external: boolean; last_read_at: Date | null; muted: boolean; parent_channel_id: string | null; root_message_id: string | null; following: boolean; is_broadcast: boolean }[]>`
+      SELECT t.id::text AS id, t.subject, t.kind, (t.archived_at IS NOT NULL) AS archived, t.is_external, t.is_broadcast, p.last_read_at,
              coalesce(pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()), false) AS muted,
              t.parent_channel_id::text, t.root_message_id::text,
              coalesce(pr2.followed_at IS NOT NULL, false) AS following
@@ -434,9 +457,9 @@ export class MessagesService extends FeatureSettingsService {
     const people = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT u.id::text AS id, u.display_name, trim(u.employee_id) AS emp FROM message_participants p JOIN users u ON u.id = p.user_id
       WHERE p.thread_id = ${head.parent_channel_id ?? id}::uuid AND p.left_at IS NULL ORDER BY (u.id = ${auth.user.id}::uuid) DESC, u.display_name`;
-    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null; system_kind: string | null; system_message_id: string | null; pinned: boolean; pinned_at: Date | null }[]>`
+    const msgs = await this.db.tx.$queryRaw<{ id: string; body: string; created_at: Date; is_original: boolean; edited_at: Date | null; deleted_at: Date | null; forwarded_from: string | null; aid: string; aname: string; aemp: string | null; system_kind: string | null; system_message_id: string | null; pinned: boolean; pinned_at: Date | null; quoted_message_id: string | null; client_message_id: string | null }[]>`
       SELECT m.id::text AS id, m.body, m.created_at, m.is_original, m.edited_at, m.deleted_at, m.forwarded_from::text, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp,
-             m.system_kind::text, m.system_message_id::text, (pin.message_id IS NOT NULL) AS pinned, pin.created_at AS pinned_at
+             m.system_kind::text, m.system_message_id::text, (pin.message_id IS NOT NULL) AS pinned, pin.created_at AS pinned_at, m.quoted_message_id::text, m.client_message_id
       FROM messages m JOIN users u ON u.id = m.author_id
       LEFT JOIN message_pins pin ON pin.message_id = m.id
       WHERE (m.thread_id = ${id}::uuid ${head.root_message_id ? Prisma.sql`OR m.id = ${head.root_message_id}::uuid` : Prisma.empty})
@@ -474,6 +497,13 @@ export class MessagesService extends FeatureSettingsService {
           SELECT r.message_id::text, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, r.read_at FROM message_reads r
           JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id WHERE m.id = ANY (${mids}::uuid[]) ORDER BY r.read_at, r.user_id::text`
       : [];
+    const deliveries = mids.length ? await this.db.tx.$queryRaw<{ message_id: string; uid: string; uname: string; uemp: string | null; delivered_at: Date | null; read_at: Date | null }[]>(Prisma.sql`
+      SELECT d.message_id::text, u.id::text AS uid, u.display_name AS uname, trim(u.employee_id) AS uemp, d.delivered_at, d.read_at
+      FROM message_deliveries d JOIN users u ON u.id = d.user_id WHERE d.message_id = ANY (${mids}::uuid[]) ORDER BY d.delivered_at NULLS LAST`) : [];
+    const quotedIds = [...new Set(msgs.map((m) => m.quoted_message_id).filter((x): x is string => !!x))];
+    const quotedRows = quotedIds.length ? await this.db.tx.$queryRaw<{ id: string; body: string; deleted_at: Date | null; aid: string; aname: string; aemp: string | null }[]>(Prisma.sql`
+      SELECT m.id::text AS id, m.body, m.deleted_at, u.id::text AS aid, u.display_name AS aname, trim(u.employee_id) AS aemp
+      FROM messages m JOIN users u ON u.id = m.author_id WHERE m.id = ANY (${quotedIds}::uuid[])`) : [];
     // 8071: flow marks on a top channel's messages, and the panel cap on a channel thread's replies. One features read
     // serves both; when the module is off the marks stay empty and the cap does not apply (the doors refuse the panel anyway).
     const cth = await this.channelThreadsFeatures().catch(() => null);
@@ -519,6 +549,12 @@ export class MessagesService extends FeatureSettingsService {
           ? { kind: 'register', label: l.label, register_key: l.register_key ?? undefined }
           : { kind: 'record', label: l.label, register_key: l.register_key ?? undefined, entity_id: l.entity_id ?? undefined })),
       read_by: reads.filter((r) => r.message_id === m.id).map((r) => ({ user: ref(r.uid, r.uname, r.uemp), read_at: r.read_at })),
+      delivered_by: deliveries.filter((d) => d.message_id === m.id && d.delivered_at).map((d) => ({ user: ref(d.uid, d.uname, d.uemp), delivered_at: d.delivered_at!, read_at: d.read_at })),
+      delivery_status: deliveries.some((d) => d.message_id === m.id && d.read_at) || reads.some((r) => r.message_id === m.id)
+        ? 'read' : deliveries.some((d) => d.message_id === m.id && d.delivered_at) ? 'delivered' : 'sent',
+      quoted_message_id: m.quoted_message_id,
+      quoted: (() => { const qr = quotedRows.find((x) => x.id === m.quoted_message_id); return qr ? { id: qr.id, author: ref(qr.aid, qr.aname, qr.aemp), body: qr.deleted_at ? '' : qr.body } : null; })(),
+      client_message_id: m.client_message_id,
       reactions: reactionsOf(m.id, m.deleted_at !== null),
       pinned: m.pinned === true && m.deleted_at === null,
       system_kind: (m.system_kind as 'pin' | 'unpin' | null) ?? null,
@@ -556,6 +592,9 @@ export class MessagesService extends FeatureSettingsService {
       parent_channel_id: head.parent_channel_id,
       root_message_id: head.root_message_id,
       my_draft: draftRows[0] ?? null,
+      is_broadcast: head.is_broadcast === true,
+      typing: ((await this.db.tx.$queryRaw<{ t: { id: string; display_name: string; employee_id: string | null }[] }[]>(Prisma.sql`SELECT msg_typing_now(${id}::uuid) AS t`).catch(() => [{ t: [] }]))[0]?.t ?? [])
+        .map((u) => ref(u.id, u.display_name, u.employee_id)),
     };
   }
 
@@ -568,6 +607,7 @@ export class MessagesService extends FeatureSettingsService {
     if (open[0]?.open === true) {
       try {
         await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
+        await this.db.tx.$executeRaw`SELECT msg_mark_delivered(${id}::uuid, true)`;
       } catch (e) {
         throw mapDbError(e) ?? e;
       }
@@ -595,7 +635,7 @@ export class MessagesService extends FeatureSettingsService {
     const mentions = await resolveMentions(this.db.tx, b.body, b.mention_user_ids);
     try {
       await this.db.tx.$executeRaw(
-        Prisma.sql`SELECT msg_reply(${id}::uuid, ${b.body}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb)`);
+        Prisma.sql`SELECT msg_reply_core(${id}::uuid, ${b.body}::text, ${mentions}::uuid[], ${b.attachment_ids ?? null}::uuid[], ${b.links ? JSON.stringify(b.links) : null}::jsonb, ${b.quoted_message_id ?? null}::uuid, ${b.client_message_id ?? null}::text)`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -604,6 +644,42 @@ export class MessagesService extends FeatureSettingsService {
   }
 
   // ---------------------------------------------------------------- M1 (8056): open messaging
+
+  async markDelivered(auth: AuthContext, id: string): Promise<void> {
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try { await this.db.tx.$executeRaw`SELECT msg_mark_delivered(${id}::uuid, false)`; }
+    catch (e) { throw mapDbError(e) ?? e; }
+  }
+  async setTyping(auth: AuthContext, id: string, raw: unknown): Promise<{ typing: UserRef[] }> {
+    const b = parse(typingSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw`SELECT msg_typing_set(${id}::uuid, ${b.typing})`;
+      const rows = await this.db.tx.$queryRaw<{ t: { id: string; display_name: string; employee_id: string | null }[] }[]>(Prisma.sql`SELECT msg_typing_now(${id}::uuid) AS t`);
+      return { typing: (rows[0]?.t ?? []).map((u) => ref(u.id, u.display_name, u.employee_id)) };
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+  async startBroadcast(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(broadcastStartSchema, raw);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT msg_start_broadcast(${b.member_ids}::uuid[], ${b.subject}::text, ${b.body}::text)::text AS id`);
+      return this.get(auth, rows[0]!.id);
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+  async setChannelAdmin(auth: AuthContext, id: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(setAdminSchema, raw);
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try { await this.db.tx.$executeRaw`SELECT msg_channel_set_admin(${id}::uuid, ${b.user_id}::uuid, ${b.is_admin})`; }
+    catch (e) { throw mapDbError(e) ?? e; }
+    return this.get(auth, id);
+  }
+  async forwardAttachment(auth: AuthContext, attachmentId: string, raw: unknown): Promise<MessageThreadDto> {
+    const b = parse(forwardAttachmentSchema, raw);
+    if (!uuidSchema.safeParse(attachmentId).success) throw problems.notFound();
+    try { await this.db.tx.$executeRaw`SELECT msg_forward_attachment(${attachmentId}::uuid, ${b.to_thread_id}::uuid)`; }
+    catch (e) { throw mapDbError(e) ?? e; }
+    return this.get(auth, b.to_thread_id);
+  }
 
   /** M2 (2110): start a channel. Doors enforce the module switch, the member cap and membership rules. */
   async startChannel(auth: AuthContext, raw: unknown): Promise<MessageThreadDto> {

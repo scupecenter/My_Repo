@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Geolocation } from '@capacitor/geolocation';
 import { Preferences } from '@capacitor/preferences';
@@ -329,4 +329,29 @@ export async function installMobileListeners(
       await Promise.all(handles.map((h) => h.remove().catch(() => undefined)));
     },
   };
+}
+
+interface ConnectFilesPlugin {
+  save(opts: { name: string; base64: string; mime: string; share?: boolean }): Promise<{ uri: string; saved: boolean }>;
+}
+const ConnectFiles = registerPlugin<ConnectFilesPlugin>('ConnectFiles');
+
+/**
+ * Save a downloaded chat attachment natively: on Android/iOS the bytes go
+ * through the ConnectFiles bridge (Downloads/MediaStore + share sheet on
+ * Android, Documents + share sheet on iOS); on web an anchor download.
+ */
+export async function saveNativeFile(name: string, blob: Blob): Promise<{ saved: boolean; uri?: string }> {
+  if (!isNative()) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return { saved: true };
+  }
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  for (let i = 0; i < buf.length; i += 0x8000) binary += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const res = await ConnectFiles.save({ name, base64: btoa(binary), mime: blob.type || 'application/octet-stream', share: true });
+  return { saved: res.saved, uri: res.uri };
 }

@@ -50,6 +50,8 @@
 	<string>Take a photo as evidence for a site snag fix.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Record the location of a site photo for the geofence check.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record voice notes in Connect chat.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save a copy of a site photo to the device photo library.</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
