@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErpDeadLetters, useErpEntities, useErpRecords, useErpRelations, useErpReport, useErpResendDeadLetter, useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
+import { useErpDeadLetters, useErpEntities, useErpRecords, useErpRelations, useErpReport, useErpResendDeadLetter, useErpSyncRun, useErpSyncStatus, useErpMobileSummary, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -1347,6 +1347,7 @@ function ErpActivity() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const status = useErpSyncStatus();
+  const mobileSummary = useErpMobileSummary();
   const test = useErpSyncTest();
   const run = useErpSyncRun();
   const deleteConnection = useDeleteErpConnection();
@@ -1366,6 +1367,12 @@ function ErpActivity() {
       {s && (
         <p className="mt-1 text-sm text-mute">
           {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count} · {t('extint.erp_entities')}: {s.entities?.filter((e) => e.enabled).length ?? 0}/{s.entities?.length ?? 0} · {t('extint.erp_test_gate')}: {s.test_gate?.ok ? t('extint.erp_test_ok', { count: s.mirror.count }) : t('extint.erp_test_fail')}
+        </p>
+      )}
+      {mobileSummary.data?.visible && (
+        <p className="mt-1 text-sm text-mute" data-testid="erp-mobile-summary">
+          {mobileSummary.data.provider} · {mobileSummary.data.items} · {mobileSummary.data.entityRecords}
+          {' · '}{mobileSummary.data.deadLetters} · {mobileSummary.data.outboxPending}
         </p>
       )}
       {s?.health && (
