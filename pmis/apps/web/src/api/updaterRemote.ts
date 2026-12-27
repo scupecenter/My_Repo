@@ -32,9 +32,6 @@ export const useUpdaterFeedCheck = () =>
 export const useUpdaterFeedApply = () =>
   useMutation({ mutationFn: (body: { reason: string; fingerprint: string }) =>
     api.post("/settings/updater/feed/apply", { body }) });
-export const useUpdaterSupportLink = () =>
-  useQuery({ queryKey: ["updater-support-link"], retry: false,
-    queryFn: () => api.get<{ enabled: boolean; usable: boolean; url: string | null }>("/settings/updater/support-link") });
 
 /** Package 41: the one signed remote catalog door in MarketplaceService. */
 export interface RemoteCatalogConfig {
