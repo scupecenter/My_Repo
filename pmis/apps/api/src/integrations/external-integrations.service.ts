@@ -1220,8 +1220,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw problems.validation([{ path: '/secret/api_token', code: 'invalid', message: 'A Jira API token is required to enable this integration; a webhook secret alone cannot sync.' }]);
       }
       if (baseUrl) {
-        let parsedBase: URL | null = null;
-        try { parsedBase = new URL(baseUrl); } catch { parsedBase = null; }
+        const parsedBase: URL | null = (() => {
+          try { return new URL(baseUrl); } catch { return null; }
+        })();
         if (!parsedBase || parsedBase.protocol !== 'https:' || parsedBase.username || parsedBase.password
           || parsedBase.search || parsedBase.hash) {
           throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https Jira base URL without embedded credentials, query or fragment is required.' }]);

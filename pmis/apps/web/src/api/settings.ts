@@ -1135,7 +1135,7 @@ export const usePushJiraLink = () => {
   });
 };
 export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync-runs') });
-export type JiraBackfillStatus = { project_key: string; status: 'pending' | 'done' | 'not_applicable'; completed_at: string | null; total: number | null };
+type JiraBackfillStatus = { project_key: string; status: 'pending' | 'done' | 'not_applicable'; completed_at: string | null; total: number | null };
 export const useJiraStatus = () => useQuery({ queryKey: ['jira-status'], queryFn: () => api.get<{ enabled: boolean; connected: boolean; projects: string[]; backfill: JiraBackfillStatus[] }>('/settings/integrations/external/jira/status') });
 type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string; activation_proof_expires_at?: string };
 export const useJiraTestConnection = () => useMutation<JiraTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({

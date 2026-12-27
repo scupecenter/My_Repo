@@ -4,7 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
-import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { integrationEncKeys, jiraActivationProof, jiraProofIdentity, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
  * direction, conflict_policy and sync_interval_minutes. The tick is due with no runs; a run-now pass
@@ -48,7 +48,7 @@ async function seedJiraProof(config: Record<string, unknown>, secret: string = S
   exp: number = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) {
   const key = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
   if (!key) throw new Error('test enc key');
-  const proof = jiraActivationProof(key, String(config.base_url ?? ''), String(config.project_key ?? ''), secret, exp);
+  const proof = jiraActivationProof(key, String(config.base_url ?? ''), String(config.project_key ?? ''), secret, exp, jiraProofIdentity(config, secret));
   await db.query('SET session_replication_role = replica');
   try {
     await db.query(
