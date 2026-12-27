@@ -1099,6 +1099,14 @@ export const useErpResendDeadLetter = () => {
     onSettled: () => { refresh(qc, 'erp-dead-letters'); refresh(qc, 'erp-sync-status'); },
   });
 };
+export type ErpEntityDoor = { provider: string; entities: ErpEntityConfig[]; entity_mirror: { entities: { entity: string; count: number; last_synced_at: string | null }[] } };
+export const useErpEntities = () => useQuery({ queryKey: ['erp-entities'], retry: false, queryFn: () => api.get<ErpEntityDoor>('/integrations/erp/entities') });
+export type ErpRecordDoor = { entity: string | null; records: { entity: string; external_id: string; name: string; company_code: string | null; amount: number | null; synced_at: string }[]; count: number };
+export const useErpRecords = (entity?: string) => useQuery({ queryKey: ['erp-records', entity ?? 'all'], retry: false, queryFn: () => api.get<ErpRecordDoor>(`/integrations/erp/records${entity ? `?entity=${encodeURIComponent(entity)}` : ''}`) });
+export type ErpReportDoor = { source: { key: string }; data: { entities?: { entity: string; count: number; amount_total: number | null; last_synced_at: string | null }[]; sync_links?: number; open_conflicts?: number } | null };
+export const useErpReport = () => useQuery({ queryKey: ['erp-report'], retry: false, queryFn: () => api.get<ErpReportDoor>('/integrations/erp/report') });
+export type ErpRelationsDoor = { descriptors: { entity: string; local_register: string | null; relation: string; direction: string }[]; live: { relations?: unknown[]; count?: number } | null };
+export const useErpRelations = () => useQuery({ queryKey: ['erp-relations'], retry: false, queryFn: () => api.get<ErpRelationsDoor>('/integrations/erp/relations') });
 export const useDeleteErpConnection = () => {
   const qc = useQueryClient();
   return useMutation<{ kind: string; deleted: boolean }, ApiError, { reason: string }>({

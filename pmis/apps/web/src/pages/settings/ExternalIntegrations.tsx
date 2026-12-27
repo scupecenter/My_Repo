@@ -1,7 +1,7 @@
 import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErpDeadLetters, useErpResendDeadLetter, useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
+import { useErpDeadLetters, useErpEntities, useErpRecords, useErpRelations, useErpReport, useErpResendDeadLetter, useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -1339,6 +1339,10 @@ function ErpActivity() {
   const run = useErpSyncRun();
   const deleteConnection = useDeleteErpConnection();
   const deadLetters = useErpDeadLetters();
+  const erpEntities = useErpEntities();
+  const erpRecords = useErpRecords();
+  const erpReport = useErpReport();
+  const erpRelations = useErpRelations();
   const resend = useErpResendDeadLetter();
   const [resendId, setResendId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -1395,6 +1399,29 @@ function ErpActivity() {
           {s.oauth ? ` · OAuth2 ${s.oauth.grant}` : ''}
         </p>
       )}
+      <div className="mt-3" data-testid="erp-surfaces">
+        <h4 className="font-semibold">{t('extint.erp_surfaces')}</h4>
+        <p className="mt-1 text-sm text-mute">
+          {t('extint.erp_entities')}: {erpEntities.data?.entities.filter((e) => e.enabled).length ?? 0}/{erpEntities.data?.entities.length ?? 0}
+          {' · '}{t('extint.erp_records')}: {erpRecords.data?.count ?? 0}
+          {' · '}{t('extint.erp_report')}: {erpReport.data?.data?.entities?.length ?? 0}
+          {' · '}{t('extint.erp_sync_links')}: {erpReport.data?.data?.sync_links ?? 0}
+          {' · '}{t('extint.erp_open_conflicts')}: {erpReport.data?.data?.open_conflicts ?? 0}
+          {' · '}{t('extint.erp_relations')}: {erpRelations.data?.live?.count ?? 0}
+        </p>
+        <ul className="mt-1 space-y-1 text-sm">
+          {(erpEntities.data?.entities ?? []).filter((e) => e.enabled).map((e) => {
+            const mirror = erpEntities.data?.entity_mirror.entities.find((m) => m.entity === e.entity);
+            const rel = erpRelations.data?.descriptors.find((d) => d.entity === e.entity);
+            return (
+              <li key={e.entity}>
+                {e.entity} · {e.format} · {mirror?.count ?? 0}
+                {rel?.local_register ? ` · ${rel.local_register}` : ''}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
       {(deadLetters.data?.dead_letters.length ?? 0) > 0 && (
         <div className="mt-3" data-testid="erp-dead-letters">
           <h4 className="font-semibold">{t('extint.erp_dead_letters')} ({deadLetters.data!.count})</h4>
