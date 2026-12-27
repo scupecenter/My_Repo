@@ -1,8 +1,7 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from "@nestjs/common";
-import type { Response } from "express";
+import { Body, Controller, Get, HttpCode, Post, Query } from "@nestjs/common";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
-import { EtagController } from "./versioned-setting.controller";
+import { EtagController } from "../platform/etag.controller";
 import { PortfolioService } from "./portfolio.service";
 
 /** The portfolio rollup and its on/off switch (N-133, contract 0.15.2003); the portfolio layer above the project (P-03, contract 0.15.9343). */
@@ -48,16 +47,4 @@ export class PortfolioController extends EtagController<PortfolioService> {
     return this.svc.assignProject(auth, body);
   }
 
-  @Get("settings/dashboard/portfolio")
-  async get(
-    @Auth() auth: AuthContext,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    return this.withEtag(res, this.svc.get(auth));
-  }
-
-  @Put("settings/dashboard/portfolio")
-  async put(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.withEtag(res, this.svc.put(auth, ifMatch, body));
-  }
 }

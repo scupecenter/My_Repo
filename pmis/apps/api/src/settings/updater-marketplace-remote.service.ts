@@ -1,8 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { Prisma } from "../../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { ProblemException } from "../common/problem";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import { DbDoorService } from "../platform/db-door";
 import {
   downloadVerdict, feedConfigFingerprint, normaliseFeedConfig, paginateReleases, parseUpdateFeed,

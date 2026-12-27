@@ -11,7 +11,7 @@ import { MODULES } from '../permissions/catalogue';
 import { canonicalJson, publicKeyFingerprint } from '../sales-readiness/signed-license';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { normaliseRemoteCatalog, remoteCatalogFingerprint } from './marketplace-remote';
 
 type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch' | 'package';

@@ -19,6 +19,7 @@ const GOV52_OUT_OF_SCOPE = ['no silent provider or region failover','no automati
 export class AiGovernance52Service extends Design48SurfaceService {
   constructor(db: DbService, access: AccessService) {
     super(db, access, {
+      governanceLayer: true,
       group: 'governance52', route: 'ai/governance', items: GOV52_ITEMS,
       settingsKey: GOV52_SETTINGS_KEY, defaults: GOV52_DEFAULTS,
       operations: GOV52_OPS, outOfScope: GOV52_OUT_OF_SCOPE, run: runGov52,

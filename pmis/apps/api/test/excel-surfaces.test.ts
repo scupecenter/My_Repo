@@ -94,7 +94,9 @@ describe('excel surface registry (item 9)', () => {
       // Complete isolation (item 6): the only parse of an uploaded workbook runs in the isolated
       // reader process. No other source file may parse, guard, rewrite or explain workbook bytes
       // in the API process; surfaces consume the reader's extraction.
-      const readerOnly = [ENGINE, join('imports', 'xlsx-guard.ts'), join('imports', 'excel-worker.ts')];
+      // excel-model.ts is the workbook model split out of the engine (SKILLS-FIX-20261218-26):
+      // part of the one engine, reached only through the gateway/reader like the engine itself.
+      const readerOnly = [ENGINE, join('excel', 'excel-model.ts'), join('imports', 'xlsx-guard.ts'), join('imports', 'excel-worker.ts')];
       if (!readerOnly.includes(rel)
         && /readExcelWorkbook\(|ExcelWorkbookModel\.fromBuffer|guardXlsx\(|normalizeSpreadsheetPrefixes\(|explainUnreadable/.test(text)) {
         offenders.push(`${rel}: workbook parsed/guarded in the API process instead of the isolated reader`);

@@ -26,6 +26,12 @@ export class RegistersController {
     return this.registers.contractorCompanies(auth);
   }
 
+  /** PMO register unification (procurement group): one register, PMO + PMIS perspectives, view-filtered. PMO writes are refused by PmoReadOnlyGuard. */
+  @Get('perspectives')
+  perspectives(@Auth() auth: AuthContext) {
+    return this.registers.perspectives(auth);
+  }
+
   @Get('corrective_work_orders/summary')
   workOrderSummary(@Auth() auth: AuthContext) {
     return this.registers.workOrderSummary(auth);
@@ -47,6 +53,12 @@ export class RegistersController {
     return this.registers.listRecords(auth, key, q);
   }
 
+  /** G3-2 (0.15.10183): the totals of the numeric columns, over the same filtered rows the list shows. Declared before `:key/records/:id` so `totals` is never read as a record id. */
+  @Get(':key/records/totals')
+  recordTotals(@Auth() auth: AuthContext, @Param('key') key: string, @Query() q: Record<string, unknown>) {
+    return this.registers.recordTotals(auth, key, q);
+  }
+
   @Post(':key/records')
   @HttpCode(201)
   async create(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
@@ -54,8 +66,8 @@ export class RegistersController {
   }
 
   @Get(':key/records/:id')
-  async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.registers.get(auth, key, id));
+  async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.registers.get(auth, key, id, undefined, perspective, projectId));
   }
 
   @Patch(':key/records/:id')
@@ -234,8 +246,8 @@ export class RegistersController {
   }
 
   @Get(':key/records/:id/versions')
-  versions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {
-    return this.registers.versions(auth, key, id);
+  versions(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined) {
+    return this.registers.versions(auth, key, id, perspective, projectId);
   }
 
   @Post(':key/records/:id/versions')
@@ -245,8 +257,8 @@ export class RegistersController {
   }
 
   @Get(':key/records/:id/legacy-conversion')
-  legacy(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string) {
-    return this.registers.legacyProposal(auth, key, id);
+  legacy(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Query('perspective') perspective: string | undefined, @Query('project_id') projectId: string | undefined) {
+    return this.registers.legacyProposal(auth, key, id, perspective, projectId);
   }
 
   @Post(':key/records/:id/legacy-conversion')

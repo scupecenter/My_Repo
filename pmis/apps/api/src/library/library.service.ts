@@ -21,8 +21,37 @@ const STATUSES = ['due', 'generated', 'signed_uploaded', 'in_review', 'approved'
 const MAX_LIMIT = 200;
 
 const siteBody = z.object({ site_id: uuidSchema }).strict();
-const generateBody = z.object({ site_id: uuidSchema, remarks: z.string().max(1000).nullable().optional() }).strict();
-const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
+/** PMO linkage (9492): mandatory as a whole -- project, plan item, unified request, responsible and due date together, or none. */
+const linkageBody = z.object({
+  project_ref: z.string().trim().min(1).max(200),
+  plan_item_ref: z.string().trim().min(1).max(200),
+  pmo_request_ref: z.string().trim().min(1).max(200),
+  responsible_ref: z.string().trim().min(1).max(200),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+}).strict();
+type Linkage = z.infer<typeof linkageBody>;
+const generateBody = z.object({
+  site_id: uuidSchema,
+  remarks: z.string().max(1000).nullable().optional(),
+  linkage: linkageBody.optional(),
+  perspective: z.enum(['pmo', 'pmis']).optional(),
+}).strict();
+const reasonBody = z.object({ reason: z.string().max(2000), perspective: z.enum(['pmo', 'pmis']).optional() }).strict();
+const LINKAGE_KEYS = ['project_ref', 'plan_item_ref', 'pmo_request_ref', 'responsible_ref', 'due_date'] as const;
+
+/**
+ * One register, two perspectives (9492, as the register perspectives of the procurement group):
+ * `pmo` is the read-only portfolio rollup over the same documents, `pmis` is the project/site
+ * record door that already exists. No second register and no PMO write door: a write that
+ * declares the PMO perspective is refused, and every read stays inside the caller's regions,
+ * register modules and row security.
+ */
+export interface DocumentsPerspective {
+  perspective: 'pmo' | 'pmis';
+  scope: 'portfolio' | 'project-site';
+  writes: boolean;
+  project_id: string | null;
+}
 const zipBody = z.object({
   doc_code: z.string().trim().min(1).max(40).optional(),
   site_id: uuidSchema.optional(),
@@ -30,6 +59,8 @@ const zipBody = z.object({
   include_superseded: z.boolean().optional(),
   q: z.string().max(20000).optional(),
   filter: z.string().max(8000).optional(),
+  perspective: z.enum(['pmo', 'pmis']).optional(),
+  project_id: uuidSchema.optional(),
 }).strict();
 
 /** The status of a slot row (W5 lifecycle): an uploaded file wins, then a generated copy, else the document is due (its task opened). */
@@ -43,7 +74,8 @@ const SLOT_STATUS = Prisma.sql`CASE s.status::text WHEN 'approved' THEN 'approve
 const SLOT_ROWS = Prisma.sql`
   SELECT 'S:' || s.id::text AS key, s.id AS slot_id, ${SLOT_STATUS} AS status, s.site_id, si.site_code, si.owner_site_id, si.name, s.region_id, s.is_global, s.register_key,
     rg.name_en AS region_name, rg.name_ar AS region_name_ar, cl.cluster_code AS cluster, dt.id AS doc_type_id, dt.code AS doc_code, dt.name_en AS doc_name_en, dt.name_ar AS doc_name_ar,
-    s.candidate_label, gd.number AS doc_number, gd.id AS generated_id, gd.generated_at, cf.version, s.task_id, td.code AS task_code, td.name_en AS task_name_en, td.name_ar AS task_name_ar,
+    s.candidate_label, gd.number AS doc_number, gd.id AS generated_id, gd.generated_at,
+    gd.project_ref, gd.plan_item_ref, gd.pmo_request_ref, gd.responsible_ref, gd.due_date, cf.version, s.task_id, td.code AS task_code, td.name_en AS task_name_en, td.name_ar AS task_name_ar,
     ti.state::text AS task_state, cf.id AS file_id, cf.file_group_id, cf.original_name AS file_name, cf.mime_type,
     (SELECT count(*) FROM document_files x WHERE x.slot_id = s.id AND x.is_current)::int AS file_count,
     cf.uploaded_by, cf.uploaded_at, ap.acted_by AS approved_by, coalesce(cf.approved_date, (ap.created_at AT TIME ZONE 'Africa/Tripoli')::date) AS approved_at,
@@ -57,7 +89,7 @@ const SLOT_ROWS = Prisma.sql`
   LEFT JOIN task_definitions td ON td.id = ti.task_def_id
   LEFT JOIN LATERAL (SELECT f.id, f.version, f.file_group_id, f.original_name, f.mime_type, f.uploaded_by, f.uploaded_at, f.approved_date FROM document_files f
                      WHERE f.slot_id = s.id AND f.is_current ORDER BY f.uploaded_at DESC, f.id DESC LIMIT 1) cf ON true
-  LEFT JOIN LATERAL (SELECT g.id, g.number, g.generated_at FROM library_generated_docs g
+  LEFT JOIN LATERAL (SELECT g.id, g.number, g.generated_at, g.project_ref, g.plan_item_ref, g.pmo_request_ref, g.responsible_ref, g.due_date FROM library_generated_docs g
                      WHERE s.task_id IS NOT NULL AND g.task_id = s.task_id AND g.doc_type_id = s.doc_type_id AND g.status = 'generated' ORDER BY g.generated_at DESC LIMIT 1) gd ON true
   LEFT JOIN LATERAL (SELECT w.acted_by, w.created_at FROM workflow_steps w
                      WHERE s.status::text = 'approved' AND w.task_id = s.task_id AND w.action::text = 'approve' ORDER BY w.created_at DESC LIMIT 1) ap ON true
@@ -66,7 +98,8 @@ const SLOT_ROWS = Prisma.sql`
 const OLD_ROWS = Prisma.sql`
   SELECT 'F:' || f.id::text AS key, s.id AS slot_id, 'superseded'::text AS status, s.site_id, si.site_code, si.owner_site_id, si.name, s.region_id, s.is_global, s.register_key,
     rg.name_en AS region_name, rg.name_ar AS region_name_ar, cl.cluster_code AS cluster, dt.id AS doc_type_id, dt.code AS doc_code, dt.name_en AS doc_name_en, dt.name_ar AS doc_name_ar,
-    s.candidate_label, NULL::text AS doc_number, NULL::uuid AS generated_id, NULL::timestamptz AS generated_at, f.version, s.task_id, td.code AS task_code, td.name_en AS task_name_en,
+    s.candidate_label, NULL::text AS doc_number, NULL::uuid AS generated_id, NULL::timestamptz AS generated_at,
+    NULL::text AS project_ref, NULL::text AS plan_item_ref, NULL::text AS pmo_request_ref, NULL::text AS responsible_ref, NULL::date AS due_date, f.version, s.task_id, td.code AS task_code, td.name_en AS task_name_en,
     td.name_ar AS task_name_ar, ti.state::text AS task_state, f.id AS file_id, f.file_group_id, f.original_name AS file_name, f.mime_type, 1 AS file_count,
     f.uploaded_by, f.uploaded_at, NULL::uuid AS approved_by, f.approved_date AS approved_at,
     doc_file_marked(f.id, 'signed') AS signed, doc_file_marked(f.id, 'stamped') AS stamped
@@ -101,6 +134,11 @@ interface RowDb {
   doc_number: string | null;
   generated_id: string | null;
   generated_at: Date | null;
+  project_ref: string | null;
+  plan_item_ref: string | null;
+  pmo_request_ref: string | null;
+  responsible_ref: string | null;
+  due_date: string | Date | null;
   version: number | null;
   task_id: string | null;
   task_code: string | null;
@@ -165,31 +203,100 @@ export class LibraryMenuService {
     return r[0]?.ok === true;
   }
 
+  /** The perspective of a read: PMO portfolio (read only) or the project/site records. An explicit project perspective names its project. */
+  private perspective(q: Query): DocumentsPerspective {
+    const p = oneParam(q, 'perspective');
+    const pid = oneParam(q, 'project_id');
+    if (p !== undefined && p !== 'pmo' && p !== 'pmis') {
+      throw problems.validation([{ path: '/perspective', code: 'invalid', message: 'pmo (read-only portfolio) or pmis (project/site records).' }]);
+    }
+    if (pid !== undefined && !uuidSchema.safeParse(pid).success) {
+      throw problems.validation([{ path: '/project_id', code: 'invalid', message: 'Not a uuid.' }]);
+    }
+    if (p === 'pmis' && pid === undefined) {
+      throw problems.validation([{ path: '/project_id', code: 'required', message: 'The project perspective names its project.' }]);
+    }
+    return {
+      perspective: p ?? 'pmis',
+      scope: p === 'pmo' ? 'portfolio' : 'project-site',
+      writes: p !== 'pmo',
+      project_id: pid ?? null,
+    };
+  }
+
+  /** The project filter of a perspective, on the archive rows (alias `s`): only the sites of that one project. */
+  private projectCond(persp: DocumentsPerspective): Prisma.Sql[] {
+    return persp.project_id === null
+      ? []
+      : [Prisma.sql`s.site_id IN (SELECT id FROM sites WHERE project_id = ${persp.project_id}::uuid)`];
+  }
+
+  /** PMO never writes: a write declaring the PMO perspective is refused before any door is called. */
+  private refusePmoWrite(perspective: string | undefined): void {
+    if (perspective === 'pmo') {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'The PMO perspective is read only; documents are written through the project/site (PMIS) doors.',
+      });
+    }
+  }
+
+  /**
+   * Project isolation before a definer door: the doors bypass row security and check regions
+   * only, so the row is first read as the caller (row security applies). A site or generated
+   * document of another project, while isolation is on, is simply not there.
+   */
+  private async requireSiteVisible(siteId: string): Promise<void> {
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE id = ${siteId}::uuid`);
+    if (!r.length) throw problems.notFound('The site does not exist or is not visible to you.');
+  }
+
+  private async requireGeneratedVisible(docId: string): Promise<void> {
+    const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM library_generated_docs WHERE id = ${docId}::uuid`);
+    if (!r.length) throw problems.notFound('The document does not exist or is not visible to you.');
+  }
+
+  /** Set (or clear) the PMO linkage through its one door, with the creating door's rights. */
+  private async setLinkage(kind: 'template' | 'generated', id: string, linkage: Linkage | null): Promise<Record<string, unknown>> {
+    return this.one<Record<string, unknown>>(
+      Prisma.sql`SELECT lib_pmo_linkage_set(${kind}::text, ${id}::uuid, ${linkage === null ? null : JSON.stringify(linkage)}::jsonb) AS j`);
+  }
+
   // ----------------------------------------------------------------------------------------------------------------- Forms
 
   /** GET /library/forms: the approved forms (one per code) and the uploaded blank forms of the Document Library (download only). */
-  async forms() {
+  async forms(q: Query = {}) {
+    const persp = this.perspective(q);
     await this.access.requireRegions(SITE_DOCS, 'view');
-    const tpl = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT lib_form_template_json(t.id) AS j FROM library_form_templates t WHERE t.status = 'approved' ORDER BY t.code`);
+    // A project perspective sees the central forms and its own linked forms, never another
+    // project's; the PMO perspective sees every form it is allowed (row security still applies).
+    const tpl = await this.db.tx.$queryRaw<{ j: Record<string, unknown>; project_ref: string | null; plan_item_ref: string | null;
+      pmo_request_ref: string | null; responsible_ref: string | null; due_date: string | Date | null }[]>(Prisma.sql`
+      SELECT lib_form_template_json(t.id) AS j, t.project_ref, t.plan_item_ref, t.pmo_request_ref, t.responsible_ref, t.due_date
+      FROM library_form_templates t
+      WHERE t.status = 'approved'
+        AND (${persp.project_id}::uuid IS NULL OR t.project_ref IS NULL
+             OR t.project_ref IN (SELECT code FROM projects WHERE id = ${persp.project_id}::uuid)
+             OR t.project_ref = ${persp.project_id})
+      ORDER BY t.code`);
     const blanks = await this.db.tx.$queryRaw<{ id: string; code: string; name_en: string; name_ar: string | null; blank: string; uploaded_at: Date | null }[]>(Prisma.sql`
       SELECT dt.id::text AS id, dt.code, dt.name_en, dt.name_ar, dt.blank_form_file_id::text AS blank,
         (SELECT b.uploaded_at FROM document_blank_forms b WHERE b.id = dt.blank_form_file_id) AS uploaded_at
       FROM document_types dt WHERE dt.is_active AND dt.blank_form_file_id IS NOT NULL ORDER BY dt.code`);
     const items = [
-      ...tpl.map(({ j }) => ({
+      ...tpl.map(({ j, project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date }) => ({
         id: j.id as string, kind: 'html' as const, code: j.code as string, name_en: j.name_en as string, name_ar: (j.name_ar as string | null) ?? null, version: j.version as number,
         doc_type_id: j.doc_type_id as string, doc_code: j.doc_code as string, doc_name_en: j.doc_name_en as string, doc_name_ar: (j.doc_name_ar as string | null) ?? null,
         trigger_task_code: j.trigger_task_code as string, trigger_task_name_en: (j.trigger_task_name_en as string | null) ?? null, trigger_task_name_ar: (j.trigger_task_name_ar as string | null) ?? null,
         numbering_pattern: j.numbering_pattern as string, blank_form_file_id: null, owner: (j.approved_by as UserRefDto | null) ?? null, updated_at: (j.updated_at as string | null) ?? null,
+        linkage: project_ref === null ? null : { project_ref, plan_item_ref, pmo_request_ref, responsible_ref, due_date: dateOnly(due_date) },
       })),
       ...blanks.map((b) => ({
         id: b.id, kind: 'blank_form' as const, code: b.code, name_en: b.name_en, name_ar: b.name_ar, version: null, doc_type_id: b.id, doc_code: b.code, doc_name_en: b.name_en,
         doc_name_ar: b.name_ar, trigger_task_code: null, trigger_task_name_en: null, trigger_task_name_ar: null, numbering_pattern: null, blank_form_file_id: b.blank, owner: null,
-        updated_at: b.uploaded_at ? b.uploaded_at.toISOString() : null,
+        updated_at: b.uploaded_at ? b.uploaded_at.toISOString() : null, linkage: null,
       })),
     ];
-    return { items, can_configure: await this.canConfigure() };
+    return { items, can_configure: await this.canConfigure(), perspective: persp };
   }
 
   private templateId(id: string): string {
@@ -201,6 +308,7 @@ export class LibraryMenuService {
   async preview(templateId: string, raw: unknown) {
     const id = this.templateId(templateId);
     const b = parse(siteBody, raw);
+    await this.requireSiteVisible(b.site_id);
     const r = await this.one<{ data: Record<string, unknown>; html: string; bindings: Record<string, string>; task_id: string | null }>(
       Prisma.sql`SELECT lib_preview(${id}::uuid, ${b.site_id}::uuid) AS j`);
     const out = renderForm(r.html, formData(r.data, r.bindings));
@@ -213,12 +321,17 @@ export class LibraryMenuService {
   async generate(templateId: string, raw: unknown) {
     const id = this.templateId(templateId);
     const b = parse(generateBody, raw);
+    this.refusePmoWrite(b.perspective);
+    await this.requireSiteVisible(b.site_id);
     const g = await this.one<{ id: string; data: Record<string, unknown>; html: string; bindings: Record<string, string> }>(
       Prisma.sql`SELECT lib_generate(${id}::uuid, ${b.site_id}::uuid, ${b.remarks ?? null}::text) AS j`);
     const out = renderForm(g.html, formData(g.data, g.bindings));
     const doc = await this.one<Record<string, unknown>>(Prisma.sql`SELECT lib_generated_attach(${g.id}::uuid, ${sanitizeHtml(out.html).html}::text) AS j`);
+    // The mandatory PMO linkage, set as a whole in the same transaction; a partial or unknown
+    // project linkage refuses the whole generation, never a half-linked document.
+    const linkage = b.linkage === undefined ? null : await this.setLinkage('generated', g.id, b.linkage);
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
-    return { ...doc, warnings: [...out.missing, ...asb] };
+    return { ...doc, linkage, warnings: [...out.missing, ...asb] };
   }
 
   /** GET /library/generated/{id}/download: the stored file (audited with its purpose). */
@@ -226,12 +339,15 @@ export class LibraryMenuService {
     if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
     const p = purpose ?? 'download';
     if (!['download', 'print', 'view'].includes(p)) throw problems.validation([{ path: '/purpose', code: 'invalid', message: 'download, print or view.' }]);
+    await this.requireGeneratedVisible(docId);
     return this.one<{ html: string; download_name: string }>(Prisma.sql`SELECT lib_generated_read(${docId}::uuid, ${p}::text) AS j`);
   }
 
   async voidDoc(auth: AuthContext, docId: string, raw: unknown) {
     if (!uuidSchema.safeParse(docId).success) throw problems.notFound();
     const b = parse(reasonBody, raw);
+    this.refusePmoWrite(b.perspective);
+    await this.requireGeneratedVisible(docId);
     await this.stepUp.require(auth);
     return this.one(Prisma.sql`SELECT lib_generated_void(${docId}::uuid, ${b.reason}::text) AS j`);
   }
@@ -266,7 +382,18 @@ export class LibraryMenuService {
 
   async saveTemplate(raw: unknown) {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw problems.validation([{ path: '/', code: 'invalid', message: 'The body is a JSON object.' }]);
-    const { reason, ...rest } = raw as Record<string, unknown>;
+    const { reason, perspective, ...rest } = raw as Record<string, unknown>;
+    if (perspective !== undefined && perspective !== 'pmo' && perspective !== 'pmis') {
+      throw problems.validation([{ path: '/perspective', code: 'invalid', message: 'pmo (read-only portfolio) or pmis (project/site records).' }]);
+    }
+    this.refusePmoWrite(perspective as string | undefined);
+    // The mandatory PMO linkage rides beside the form fields (multipart text): all five or none.
+    const linkageRaw: Record<string, unknown> = {};
+    for (const k of LINKAGE_KEYS) {
+      if (rest[k] !== undefined && rest[k] !== '') linkageRaw[k] = rest[k];
+      delete rest[k];
+    }
+    const linkage = Object.keys(linkageRaw).length === 0 ? null : parse(linkageBody, linkageRaw);
     if (reason !== undefined && typeof reason !== 'string') throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
     // the allow-list of sanitize.ts first (the database repeats a deny-list as defence in depth): anything it would remove refuses the template
     if (typeof rest.html === 'string') {
@@ -276,7 +403,10 @@ export class LibraryMenuService {
           'The form holds markup outside the allow-list of printable forms (no script, frame, link, event handler, external URL or CSS import).');
       }
     }
-    return this.one(Prisma.sql`SELECT lib_form_template_save(${JSON.stringify(rest)}::jsonb, ${(reason as string | undefined) ?? null}::text) AS j`);
+    const saved = await this.one<Record<string, unknown>>(
+      Prisma.sql`SELECT lib_form_template_save(${JSON.stringify(rest)}::jsonb, ${(reason as string | undefined) ?? null}::text) AS j`);
+    const set = linkage === null ? null : await this.setLinkage('template', saved.id as string, linkage);
+    return { ...saved, linkage: set };
   }
 
   async approveTemplate(auth: AuthContext, templateId: string, raw: unknown) {
@@ -335,9 +465,10 @@ export class LibraryMenuService {
   }
 
   /** GET /library/archive: one card per document type with a file or a generated document, grouped by stream, with the counts of its slots. */
-  async archive() {
+  async archive(q: Query = {}) {
+    const persp = this.perspective(q);
     const regions = await this.access.requireRegions(SITE_DOCS, 'view');
-    const vis = await this.scope(regions);
+    const vis = [...(await this.scope(regions)), ...this.projectCond(persp)];
     const counts = await this.db.tx.$queryRaw<{ doc_type_id: string; doc_code: string; name_en: string; name_ar: string | null; total: number; approved: number; waiting: number; missing: number; generated: number; files: number }[]>(Prisma.sql`
       SELECT s.doc_type_id::text AS doc_type_id, s.doc_code, min(s.doc_name_en) AS name_en, min(s.doc_name_ar) AS name_ar, count(*)::int AS total,
         count(*) FILTER (WHERE s.status = 'approved')::int AS approved,
@@ -349,7 +480,9 @@ export class LibraryMenuService {
       GROUP BY s.doc_type_id, s.doc_code`);
     const gen = await this.db.tx.$queryRaw<{ doc_type_id: string; n: number }[]>(Prisma.sql`
       SELECT g.doc_type_id::text AS doc_type_id, count(*)::int AS n FROM library_generated_docs g
-      WHERE ${regions === null ? Prisma.sql`true` : Prisma.sql`g.region_id = ANY(${regions}::int[])`} GROUP BY g.doc_type_id`);
+      WHERE ${regions === null ? Prisma.sql`true` : Prisma.sql`g.region_id = ANY(${regions}::int[])`}
+        AND (${persp.project_id}::uuid IS NULL OR g.site_id IN (SELECT id FROM sites WHERE project_id = ${persp.project_id}::uuid))
+      GROUP BY g.doc_type_id`);
     const genBy = new Map(gen.map((g) => [g.doc_type_id, g.n]));
     const present = counts.filter((c) => c.files > 0 || (genBy.get(c.doc_type_id) ?? 0) > 0);
     const groups = await this.groupsOf(present.map((c) => c.doc_type_id));
@@ -368,7 +501,7 @@ export class LibraryMenuService {
       byGroup.set(g.key, grp);
     }
     const out = [...byGroup.values()].sort((a, b) => a.rank - b.rank || a.key.localeCompare(b.key)).map((g) => ({ key: g.key, name_en: g.name_en, name_ar: g.name_ar, cards: g.cards }));
-    return { groups: out, can_configure: configure };
+    return { groups: out, can_configure: configure, perspective: persp };
   }
 
   /** The Archive group of each document type: the stream of the task it is placed on (O&M for a task of a work view that is not a stream), Dismantle or Registers. */
@@ -401,8 +534,9 @@ export class LibraryMenuService {
   }
 
   /** The WHERE of the archive rows for a query (list and zip share it). */
-  private async rowsWhere(q: Query, regions: number[] | null): Promise<{ conds: Prisma.Sql[]; superseded: boolean; search: ReturnType<typeof parseSiteSearch> }> {
-    const conds = await this.scope(regions);
+  private async rowsWhere(q: Query, regions: number[] | null): Promise<{ conds: Prisma.Sql[]; superseded: boolean; search: ReturnType<typeof parseSiteSearch>; persp: DocumentsPerspective }> {
+    const persp = this.perspective(q);
+    const conds = [...(await this.scope(regions)), ...this.projectCond(persp)];
     const doc = oneParam(q, 'doc_code');
     if (doc !== undefined) conds.push(Prisma.sql`s.doc_code = ${doc}`);
     const site = oneParam(q, 'site_id');
@@ -421,7 +555,7 @@ export class LibraryMenuService {
     const { where } = await this.filters.compile(ARCHIVE_SCREEN, q);
     if (where) conds.push(where);
     const superseded = boolParam(q, 'include_superseded') || status === 'superseded';
-    return { conds, superseded, search };
+    return { conds, superseded, search, persp };
   }
 
   private fromRows(superseded: boolean): Prisma.Sql {
@@ -434,8 +568,8 @@ export class LibraryMenuService {
     const raw = typeof q.limit === 'string' ? Number(q.limit) : 50;
     const limit = Number.isInteger(raw) && raw >= 1 ? Math.min(raw, MAX_LIMIT) : 50;
     const offset = typeof q.cursor === 'string' && /^[0-9]{1,7}$/.test(q.cursor) ? Number(q.cursor) : 0;
-    const { conds, superseded, search } = await this.rowsWhere(q, regions);
-    const base = await this.scope(regions);
+    const { conds, superseded, search, persp } = await this.rowsWhere(q, regions);
+    const base = [...(await this.scope(regions)), ...this.projectCond(persp)];
     const from = this.fromRows(superseded);
     const rows = await this.db.tx.$queryRaw<RowDb[]>(Prisma.sql`
       SELECT s.* FROM ${from} s WHERE ${Prisma.join(conds, ' AND ')}
@@ -465,9 +599,14 @@ export class LibraryMenuService {
         approved_at: dateOnly(r.approved_at), generated_at: r.generated_at,
         signed: r.file_id ? r.signed === true : null, stamped: r.file_id ? r.stamped === true : null,
         needs_signature: marks[r.doc_code]?.signature === true, needs_stamp: marks[r.doc_code]?.stamp === true, form_id: forms.get(`${r.doc_type_id}|${r.task_code ?? ''}`) ?? null,
+        linkage: r.project_ref === null ? null : {
+          project_ref: r.project_ref, plan_item_ref: r.plan_item_ref, pmo_request_ref: r.pmo_request_ref,
+          responsible_ref: r.responsible_ref, due_date: dateOnly(r.due_date),
+        },
       })),
       page: { limit, next_cursor: rows.length > limit ? String(offset + limit) : null },
       counts: cnt[0] ?? { total: 0, filtered: 0 },
+      perspective: persp,
       ...(pasted ? { search: pasted } : {}),
     };
   }

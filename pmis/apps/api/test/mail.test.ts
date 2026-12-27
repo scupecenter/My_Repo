@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig, type MailConfig } from '../src/config/config';
 import { MailService } from '../src/mail/mail.service';
 import { SmtpError, buildMessage, encodeHeader, smtpSend } from '../src/mail/smtp';
+import { smtpFromTransport, vapidFromTransport } from '../src/db/transport-settings';
 import { FakeSmtp } from './fake-smtp';
 import { TEST_CONTEXT_KEY } from './global-setup';
 import { API, TEST_FILE_ENC_KEY, TEST_TOTP_ENC_KEY, adminApi, loggedIn, makeUser, startApp } from './helpers';
@@ -91,6 +92,21 @@ describe('the SMTP client', () => {
     expect(data).toMatch(/^From: "Sham EPM" <pmis@sham\.test>\r\nTo: <a@example\.test>\r\nSubject: Hello\r\n/);
     expect(data).toContain('Content-Transfer-Encoding: base64');
     expect(() => buildMessage(mailCfg, { to: 'a@example.test\r\nBcc: b@example.test', subject: 'x', text: 'y' })).toThrow(SmtpError);
+  });
+
+  it('builds a multipart/mixed message whose attachment part carries the exact bytes', () => {
+    const contentBase64 = Buffer.from('attachment-bytes').toString('base64');
+    const { data } = buildMessage(mailCfg, {
+      to: 'a@example.test', subject: 'Ticket', text: 'see attached',
+      attachments: [{ name: 'shot.txt', contentType: 'text/plain', contentBase64 }],
+    });
+    expect(data).toContain('Content-Type: multipart/mixed; boundary=');
+    expect(data).toContain('Content-Disposition: attachment; filename="shot.txt"');
+    expect(data).toContain(contentBase64);
+    expect(() => buildMessage(mailCfg, {
+      to: 'a@example.test', subject: 'x', text: 'y',
+      attachments: [{ name: 'a\r\nBcc: b@example.test', contentType: 'text/plain', contentBase64 }],
+    })).toThrow(SmtpError);
   });
 
   it('sends one mail with AUTH PLAIN; the fake reads the body back', async () => {
@@ -476,5 +492,19 @@ describe('the typed record context (0.15.4285, links and relations gap 27)', () 
     expect(byRecord.body.items[0].task_id).toBe(taskId);
     const bad = await api.call('get', '/admin/mail/outbox?task_id=nope');
     expect(bad.status).toBe(422);
+  });
+});
+
+describe('stored transport activation (TEST2-20261218-28 P01)', () => {
+  it('a complete enabled SMTP row becomes the sender config; incomplete stays null (env fallback)', () => {
+    const cfg = smtpFromTransport({ enabled: true, secret: 'pw', config: { host: 'mail.example.ly', port: 587, tls: 'starttls', from: 'pmis@example.ly', username: 'relay' } });
+    expect(cfg).toMatchObject({ enabled: true, host: 'mail.example.ly', port: 587, tls: 'starttls', fromAddress: 'pmis@example.ly', user: 'relay', pass: 'pw' });
+    expect(smtpFromTransport({ enabled: true, secret: null, config: { host: 'h', port: 587, tls: 'starttls', from: 'a@b.ly', username: 'relay' } })).toBeNull();
+    expect(smtpFromTransport(null)).toBeNull();
+  });
+  it('a complete enabled VAPID row becomes the push config; a missing secret stays null', () => {
+    expect(vapidFromTransport({ enabled: true, secret: 'priv', config: { public_key: 'pub', subject: 'mailto:a@b.ly' } }))
+      .toEqual({ enabled: true, publicKey: 'pub', privateKey: 'priv', subject: 'mailto:a@b.ly' });
+    expect(vapidFromTransport({ enabled: true, secret: null, config: { public_key: 'pub', subject: 'mailto:a@b.ly' } })).toBeNull();
   });
 });

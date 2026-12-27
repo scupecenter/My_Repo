@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -12,8 +11,8 @@ import {
   dependencyCycle,
   type ProjectDependencyEdge,
 } from "./pmo-dependency-graph";
-import { DbService } from "../db/db.service";
-import { PmoJsonDoorService } from "../platform/pmo-json-door.service";
+import { DbDoorService } from "../platform/db-door";
+import { PmoInitiationContextService } from "./pmo-initiation-context.service";
 import { withControlledDocumentRefs } from "./pmo-controlled-documents";
 import {
   assessPlcChangeFeasibility,
@@ -24,11 +23,6 @@ import {
   init07LinkSettingsFromStored,
   type Init07Role,
 } from "./init07-governance-links.rules";
-import {
-  assessInitiationContext,
-  planInitiationApply,
-  CHANGE_AUTOMATION_DEFAULTS,
-} from "./initiation-stakeholder-configuration-rules";
 import {
   delegationDecision,
   irr,
@@ -80,7 +74,6 @@ import {
   resourceConflicts as schedulingResourceConflicts,
   validateRiskLink,
 } from "./ai-scheduling-resources.rules";
-import { Ai48Store } from "../ai-design48/persisted";
 import {
   aiAssistLinkSchema,
   aiAssistantSchema,
@@ -111,15 +104,10 @@ import {
   governanceSettingsSchema,
   gateEvidenceSchema,
   lessonCreateSchema,
-  lessonPutSchema,
   lessonSuggestSchema,
   lessonSuggestionStatusSchema,
   monteCarloRunSchema,
   optimizationStoreSchema,
-  initiationCommunicationReleaseSchema,
-  initiationContextApplySchema,
-  initiationContextAssessSchema,
-  initiationContextUndoSchema,
   plcChangeAssessSchema,
   pmoFeaturesSettingsPutSchema,
   portalGrantSchema,
@@ -134,7 +122,6 @@ import {
   scenarioProjectSchema,
   scenarioPutSchema,
   stakeholderCreateSchema,
-  stakeholderPutSchema,
 } from "./pmo-features.schema";
 
 /** Signed 32-bit wrap (the mulberry32 state transition), via Math.trunc. */
@@ -196,39 +183,26 @@ type MonteCarloInput = {
  * happens only in the isolated test environment, later.
  */
 @Injectable()
-export class PmoFeaturesService extends PmoJsonDoorService {
-  constructor(db: DbService, access: AccessService) {
-    super(db, access);
-  }
-
-  private async admin(): Promise<void> {
-    await this.access.requireAdmin("admin.settings", "edit");
+export class PmoFeaturesService extends PmoInitiationContextService {
+  constructor(door: DbDoorService, access: AccessService) {
+    super(door, access);
   }
 
   /** GET /pmo-features/refs: the explicit dependency record (which carriers are present yet). */
   async refs(auth: AuthContext) {
     void auth;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_features_refs_json() AS j`,
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_features_refs_json() AS j`,
     );
   }
 
-  /** GET /settings/pmo-features */
-  async settings(auth: AuthContext) {
-    await this.access.requireModuleView(auth, "dashboard");
-    return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_features_settings_json() AS j`,
-    );
-  }
-
-  /** PUT /settings/pmo-features */
   async saveSettings(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.admin();
     const version = parseIfMatch(ifMatch);
     const b = parse(pmoFeaturesSettingsPutSchema, raw);
     const { reason, ...config } = b;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT admin_save_pmo_features_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`,
     );
   }
@@ -315,500 +289,10 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     }
   }
 
-  /**
-   * POST /pmo-features/initiation/context-assess: compute-only
-   * initiation stakeholder/communications + configuration/change
-   * context check. The stored plc_* settings alone gate it (the body
-   * cannot supply or widen them); nothing is written and nothing is
-   * sent, and a disabled block or the kill switch refuses closed.
-   */
-  async assessInitiationContext(auth: AuthContext, raw: unknown) {
-    const b = parse(initiationContextAssessSchema, raw);
-    const doc = await this.settings(auth);
-    const stored = (doc.change_control ?? {}) as Record<string, unknown>;
-    const settings = plcChangeSettingsFromStored(stored);
-    try {
-      if (!settings.plc_change_enabled || settings.plc_kill_switch) {
-        throw new Error("initiation context assessment is disabled in the stored settings");
-      }
-      const grants = await this.initiationGrants(auth);
-      const bool = (v: unknown, fallback: boolean) =>
-        (typeof v === "boolean" ? v : fallback);
-      return assessInitiationContext({
-        actor: {
-          userId: this.userId(auth),
-          grants,
-          proposedByAi: b.proposed_by_ai === true,
-        },
-        settings: {
-          notifyStakeholdersOnDecision: bool(
-            stored.notify_stakeholders_on_decision,
-            CHANGE_AUTOMATION_DEFAULTS.notifyStakeholdersOnDecision),
-          refreezeBaselineOnApproval: bool(
-            stored.refreeze_baseline_on_approval,
-            CHANGE_AUTOMATION_DEFAULTS.refreezeBaselineOnApproval),
-          updateCommunicationPlanOnApproval: bool(
-            stored.update_communication_plan_on_approval,
-            CHANGE_AUTOMATION_DEFAULTS.updateCommunicationPlanOnApproval),
-          automationNeedsApprovedChange: true,
-          requesterCannotApprove: true,
-        },
-        decision: b.change?.decision
-          ? {
-              decision: b.change.decision,
-              decidedBy: this.userId(auth),
-              reason: b.change.decision_reason ?? "",
-            }
-          : null,
-        stakeholders: b.stakeholders.map((x) => ({
-          id: x.id, projectCode: x.project_code, phaseCode: x.phase_code,
-          name: x.name, role: x.role, influence: x.influence, interest: x.interest,
-          ownerId: x.owner_id, channel: x.channel, cadence: x.cadence,
-          decisionRights: x.decision_rights,
-        })),
-        communications: b.communications.map((x) => ({
-          id: x.id, projectCode: x.project_code, stakeholderIds: x.stakeholder_ids,
-          subject: x.subject, channel: x.channel, state: x.state,
-          releasedBy: x.released_by,
-        })),
-        configurationItems: b.configuration_items.map((x) => ({
-          id: x.id, projectCode: x.project_code, name: x.name, kind: x.kind,
-          version: x.version, state: x.state, ownerId: x.owner_id,
-          baselineVersion: x.baseline_version, relations: x.relations,
-          approvedBy: x.approved_by,
-        })),
-        change: this.initiationChange(b.change),
-      });
-    } catch (e) {
-      throw problems.validation([
-        { path: "/initiation", code: "invalid", message: e instanceof Error ? e.message : String(e) },
-      ]);
-    }
-  }
-
-
-  /** The one initiation change mapping (snake_case body to the rules shape). */
-  private initiationChange(change: z.infer<typeof initiationContextAssessSchema>["change"]) {
-    return change
-      ? {
-          id: change.id, projectCode: change.project_code, title: change.title,
-          justification: change.justification, scopeIn: change.scope_in,
-          scopeOut: change.scope_out, impacts: change.impacts,
-          configurationItemIds: change.configuration_item_ids,
-          notifyStakeholderIds: change.notify_stakeholder_ids,
-          requestedBy: change.requested_by,
-          currentBaselineVersion: change.current_baseline_version,
-        }
-      : null;
-  }
-
-  private initiationStore(): Ai48Store {
-    return new Ai48Store(this.db, this.access);
-  }
-
-  private async initiationGrants(auth: AuthContext): Promise<string[]> {
-    const grants: string[] = [];
-    for (const [module_, action] of [
-      ["approvals", "approve"], ["change_control", "approve"],
-      ["change_control", "view"], ["change_control", "edit"],
-      ["dashboard", "view"],
-    ] as const) {
-      if (await this.access.hasGrant(auth, module_, action)) {
-        grants.push(`${module_}.${action}`);
-      }
-    }
-    return grants;
-  }
-
-  /**
-   * POST /pmo-features/initiation/context-apply: live writing of an
-   * assessed initiation context through the existing doors only —
-   * stakeholders and communication plans/items (9697), change
-   * requests/decisions and baseline re-freeze (9692), configuration
-   * items and the context receipt as ai48 records (PLC-072), notices
-   * through the ai48 outbox into the unified notification centre.
-   * The stored settings gate it; an AI proposal applies as drafts
-   * only (no decision, no release, no notice); a decision needs a
-   * real approve grant and never comes from the requester. The
-   * idempotency key replays the stored receipt; a different payload
-   * under the same key conflicts.
-   */
-  async applyInitiationContext(auth: AuthContext, raw: unknown) {
-    await this.admin();
-    const b = parse(initiationContextApplySchema, raw);
-    const assessed = await this.assessInitiationContext(auth, {
-      proposed_by_ai: b.proposed_by_ai,
-      stakeholders: b.stakeholders,
-      communications: b.communications,
-      configuration_items: b.configuration_items,
-      change: b.change,
-    });
-    const doc = await this.settings(auth);
-    const stored = (doc.change_control ?? {}) as Record<string, unknown>;
-    const bool = (v: unknown, fallback: boolean) =>
-      (typeof v === "boolean" ? v : fallback);
-    const automation = {
-      notifyStakeholdersOnDecision: bool(
-        stored.notify_stakeholders_on_decision,
-        CHANGE_AUTOMATION_DEFAULTS.notifyStakeholdersOnDecision),
-      refreezeBaselineOnApproval: bool(
-        stored.refreeze_baseline_on_approval,
-        CHANGE_AUTOMATION_DEFAULTS.refreezeBaselineOnApproval),
-      updateCommunicationPlanOnApproval: bool(
-        stored.update_communication_plan_on_approval,
-        CHANGE_AUTOMATION_DEFAULTS.updateCommunicationPlanOnApproval),
-      automationNeedsApprovedChange: true as const,
-      requesterCannotApprove: true as const,
-    };
-    const grants = await this.initiationGrants(auth);
-    const actor = this.userId(auth);
-    let plan;
-    try {
-      plan = planInitiationApply({
-        proposedByAi: b.proposed_by_ai === true,
-        actorId: actor,
-        grants,
-        change: this.initiationChange(b.change),
-        decision: b.change?.decision ?? null,
-        releaseCommunicationIds: b.release_communication_ids ?? [],
-        hasBaselineVersion: Boolean(b.baseline_version_id),
-        settings: automation,
-      });
-    } catch (e) {
-      throw problems.validation([
-        { path: "/initiation", code: "invalid", message: e instanceof Error ? e.message : String(e) },
-      ]);
-    }
-    const store = this.initiationStore();
-    const payloadHash = createHash("sha256").update(JSON.stringify(b)).digest("hex");
-    const existing = (await store.listRecords("PLC-072", "initiation-context", null, 50))
-      .find((r) => (r.payload as Record<string, unknown>).idempotency_key === b.idempotency_key);
-    if (existing) {
-      const payload = existing.payload as Record<string, unknown>;
-      if (payload.payload_hash !== payloadHash) {
-        throw problems.validation([
-          { path: "/idempotency_key", code: "conflict", message: "idempotency key was already used with a different initiation payload" },
-        ]);
-      }
-      return { ...(payload.receipt as Record<string, unknown>), replayed: true };
-    }
-    const projectCode = assessed.dashboard.projectCode ?? b.change?.project_code ?? "PMIS";
-    const stakeholderIds: Record<string, string> = {};
-    for (const s of b.stakeholders) {
-      const saved = await this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-          SELECT pmo_stakeholder_save(${s.existing_id ?? null}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${s.name}::text, ${s.role}::text, ${s.influence}::integer, ${s.interest}::integer, ${`initiation ${s.phase_code}; owner ${s.owner_id}; ${s.channel}/${s.cadence}; rights ${s.decision_rights.join(", ")}`}::text, ${b.reason}::text, ${s.row_version ?? null}::int) AS j`,
-      );
-      stakeholderIds[s.id] = String(saved.id);
-    }
-    const planSaved = await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_communication_plan_save(NULL::uuid, ${b.portfolio_id}::uuid, ${`Initiation ${projectCode}`}::text, ${null}::text, ${"draft"}::text, ${b.reason}::text, NULL::int) AS j`,
-    );
-    const communicationPlanId = String(planSaved.id);
-    const communicationItemIds: Record<string, string> = {};
-    for (const c of b.communications) {
-      const stakeholderCadence = c.stakeholder_ids
-        .map((id) => b.stakeholders.find((s) => s.id === id)?.cadence)
-        .find((x) => x && ["daily", "weekly", "monthly", "on_event"].includes(x));
-      const cadence = c.cadence ?? stakeholderCadence ?? "weekly";
-      const audience = c.stakeholder_ids
-        .map((id) => b.stakeholders.find((s) => s.id === id)?.name ?? id).join(", ");
-      const item = await this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-          SELECT pmo_communication_item_save(${communicationPlanId}::uuid, ${audience}::text, ${c.channel === "in-app" ? "in_app" : c.channel}::text, ${cadence}::text, ${c.subject}::text, ${null}::date, ${b.reason}::text) AS j`,
-      );
-      communicationItemIds[c.id] = String(item.id);
-    }
-    const configurationRecordIds: Record<string, string> = {};
-    for (const item of b.configuration_items) {
-      const record = await store.saveRecord({
-        item: "PLC-072", kind: "initiation-configuration-item",
-        id: item.record_id ?? null,
-        title: `Configuration ${item.name} v${item.version}`,
-        payload: { configuration_item: item as unknown as Record<string, unknown> },
-        links: [
-          { type: "project", id: item.project_code },
-          ...item.relations.map((r) => ({ type: "configuration_item", id: r })),
-        ],
-        status: item.state === "approved" ? "approved"
-          : item.state === "superseded" ? "closed" : "open",
-        project: item.project_code,
-      });
-      configurationRecordIds[item.id] = record.id;
-    }
-    let changeId: string | null = null;
-    let decisionResult: Record<string, unknown> | null = null;
-    let refreezeResult: Record<string, unknown> | null = null;
-    const supersededRecordIds: string[] = [];
-    if (b.change) {
-      if (!b.change.existing_id && !b.board_id) {
-        throw problems.validation([
-          { path: "/board_id", code: "required", message: "creating an initiation change needs its change board" },
-        ]);
-      }
-      const impact = [
-        ...Object.entries(b.change.impacts).map(([dimension, text]) => ({ dimension, text })),
-        {
-          scope_in: b.change.scope_in, scope_out: b.change.scope_out,
-          configuration_item_ids: b.change.configuration_item_ids,
-          notify_stakeholder_ids: b.change.notify_stakeholder_ids,
-          current_baseline_version: b.change.current_baseline_version,
-        },
-      ];
-      const status = plan.draftOnly ? "draft" : "submitted";
-      const savedChange = await this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-          SELECT pmo_change_request_save(${b.change.existing_id ?? null}::uuid, ${b.board_id ?? null}::uuid, ${b.portfolio_id}::uuid, ${b.programme_id ?? null}::uuid, ${b.project_id ?? null}::uuid, ${null}::text, ${b.baseline_version_id ?? null}::uuid, ${b.change.title}::text, ${b.change_kind ?? "scope"}::text, ${b.change.justification}::text, ${JSON.stringify(impact)}::jsonb, ${status}::text, ${b.reason}::text, ${b.change.row_version ?? null}::int) AS j`,
-      );
-      changeId = String(savedChange.id);
-      if (b.change.decision) {
-        decisionResult = await this.one<Record<string, unknown>>(
-          this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-            SELECT pmo_change_decide(${changeId}::uuid, ${b.change.decision === "approved" ? "approve" : "reject"}::text, ${b.change.decision_reason ?? b.reason}::text) AS j`,
-        );
-        if (b.change.decision === "approved") {
-          for (const itemId of b.change.configuration_item_ids) {
-            const item = b.configuration_items.find((x) => x.id === itemId);
-            const recordId = configurationRecordIds[itemId];
-            if (!item || !recordId) continue;
-            await store.saveRecord({
-              item: "PLC-072", kind: "initiation-configuration-item", id: recordId,
-              title: `Configuration ${item.name} v${item.version}`,
-              payload: { configuration_item: { ...item, state: "superseded" } as unknown as Record<string, unknown> },
-              links: [{ type: "project", id: item.project_code },
-                ...item.relations.map((r) => ({ type: "configuration_item", id: r }))],
-              status: "closed", project: item.project_code,
-            });
-            const next = await store.saveRecord({
-              item: "PLC-072", kind: "initiation-configuration-item",
-              title: `Configuration ${item.name} v${item.version + 1}`,
-              payload: {
-                configuration_item: {
-                  ...item, version: item.version + 1, state: "approved",
-                  baseline_version: b.change.current_baseline_version + 1,
-                  approved_by: actor,
-                } as unknown as Record<string, unknown>,
-              },
-              links: [{ type: "project", id: item.project_code },
-                { type: "supersedes", id: recordId },
-                { type: "change", id: changeId },
-                ...item.relations.map((r) => ({ type: "configuration_item", id: r }))],
-              status: "approved", project: item.project_code,
-            });
-            supersededRecordIds.push(recordId);
-            configurationRecordIds[itemId] = next.id;
-          }
-          if (automation.refreezeBaselineOnApproval && b.baseline_version_id) {
-            refreezeResult = await this.one<Record<string, unknown>>(
-              this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-                SELECT pmo_baseline_refreeze(${b.baseline_version_id}::uuid, ${changeId}::uuid, ${b.reason}::text) AS j`,
-            );
-          }
-          if (automation.updateCommunicationPlanOnApproval) {
-            await this.one<Record<string, unknown>>(
-              this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-                SELECT pmo_communication_plan_save(${communicationPlanId}::uuid, ${b.portfolio_id}::uuid, ${`Initiation ${projectCode}`}::text, ${null}::text, ${"active"}::text, ${b.reason}::text, NULL::int) AS j`,
-            );
-          }
-        }
-      }
-    }
-    const receipt: Record<string, unknown> = {
-      assessed,
-      plan,
-      stakeholder_ids: stakeholderIds,
-      communication_plan_id: communicationPlanId,
-      communication_item_ids: communicationItemIds,
-      configuration_record_ids: configurationRecordIds,
-      superseded_record_ids: supersededRecordIds,
-      change_id: changeId,
-      decision: decisionResult,
-      refreeze: refreezeResult,
-      released_communication_ids: [] as string[],
-      undoable: plan.undoable,
-      writes: true,
-      sends: false,
-    };
-    const contextRecord = await store.saveRecord({
-      item: "PLC-072", kind: "initiation-context",
-      title: `Initiation context ${projectCode}`,
-      payload: {
-        idempotency_key: b.idempotency_key,
-        payload_hash: payloadHash,
-        context: {
-          portfolio_id: b.portfolio_id, project_id: b.project_id ?? null,
-          project_code: projectCode,
-          stakeholders: b.stakeholders, communications: b.communications,
-          configuration_items: b.configuration_items, change: b.change,
-        } as unknown as Record<string, unknown>,
-        receipt,
-      },
-      links: [
-        { type: "portfolio", id: b.portfolio_id },
-        ...(changeId ? [{ type: "change", id: changeId }] : []),
-        { type: "communication_plan", id: communicationPlanId },
-        ...Object.values(configurationRecordIds).map((id) => ({ type: "configuration_item", id })),
-      ],
-      status: b.change?.decision === "approved" ? "approved"
-        : b.change?.decision === "rejected" ? "rejected" : "open",
-      idempotencyKey: b.idempotency_key,
-      project: projectCode,
-    });
-    receipt.context_record_id = contextRecord.id;
-    receipt.version = contextRecord.version;
-    // Release + decision notices ride the ai48 outbox (unified
-    // notification centre); planning alone sent nothing.
-    const releaseIds = b.release_communication_ids ?? [];
-    if (releaseIds.length) {
-      await this.releaseInitiationCommunications(auth, contextRecord.id, releaseIds, b.reason);
-      receipt.released_communication_ids = releaseIds;
-      receipt.sends = true;
-    }
-    if (plan.writes.includes("notify-stakeholders") && b.change?.decision) {
-      const recipients = [...new Set(b.change.notify_stakeholder_ids
-        .map((id) => b.stakeholders.find((s) => s.id === id)?.user_id)
-        .filter((x): x is string => Boolean(x)))];
-      for (const recipient of recipients) {
-        await store.notify(contextRecord.id, recipient,
-          `Initiation change ${b.change.decision}: ${b.change.title}`,
-          b.change.decision_reason ?? b.reason, "/pmo/initiation").catch(() => undefined);
-      }
-      receipt.sends = recipients.length > 0;
-    }
-    const saved = await store.saveRecord({
-      item: "PLC-072", kind: "initiation-context", id: contextRecord.id,
-      title: `Initiation context ${projectCode}`,
-      payload: {
-        idempotency_key: b.idempotency_key, payload_hash: payloadHash,
-        context: (contextRecord.payload as Record<string, unknown>).context as Record<string, unknown>,
-        receipt,
-      },
-      links: contextRecord.links as Array<Record<string, unknown>>,
-      status: contextRecord.status, project: projectCode,
-    });
-    receipt.version = saved.version;
-    return { ...receipt, replayed: false };
-  }
-
-  /** Release planned initiation communications: approver grant only,
-   * plan goes active, stakeholder users are notified through the
-   * ai48 outbox. Idempotent per communication. */
-  private async releaseInitiationCommunications(
-    auth: AuthContext,
-    contextRecordId: string,
-    communicationIds: string[],
-    reason: string,
-  ): Promise<Record<string, unknown>> {
-    const grants = await this.initiationGrants(auth);
-    if (!grants.includes("approvals.approve") && !grants.includes("change_control.approve")) {
-      throw problems.validation([
-        { path: "/release", code: "forbidden", message: "releasing an initiation communication needs approvals.approve" },
-      ]);
-    }
-    const store = this.initiationStore();
-    const record = await store.getRecord(contextRecordId);
-    if (record.kind !== "initiation-context") {
-      throw problems.validation([
-        { path: "/context_record_id", code: "invalid", message: "that record is not an initiation context" },
-      ]);
-    }
-    const payload = record.payload as Record<string, unknown>;
-    const context = payload.context as Record<string, unknown>;
-    const receipt = payload.receipt as Record<string, unknown>;
-    const released: string[] = [...((receipt.released_communication_ids as string[] | undefined) ?? [])];
-    const fresh = communicationIds.filter((id) => !released.includes(id));
-    for (const id of fresh) {
-      const comm = (context.communications as Array<Record<string, unknown>>)
-        .find((c) => c.id === id);
-      if (!comm) {
-        throw problems.validation([
-          { path: "/communication_id", code: "invalid", message: `unknown initiation communication ${id}` },
-        ]);
-      }
-      const recipients = [...new Set((comm.stakeholder_ids as string[])
-        .map((sid) => (context.stakeholders as Array<Record<string, unknown>>)
-          .find((s) => s.id === sid)?.user_id)
-        .filter((x): x is string => Boolean(x)))];
-      for (const recipient of recipients) {
-        await store.notify(record.id, recipient, String(comm.subject),
-          `Initiation communication released: ${String(comm.subject)}`,
-          "/pmo/initiation").catch(() => undefined);
-      }
-      released.push(id);
-    }
-    if (fresh.length) {
-      await this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-          SELECT pmo_communication_plan_save(${String(receipt.communication_plan_id)}::uuid, ${String(context.portfolio_id)}::uuid, ${`Initiation ${String(context.project_code)}`}::text, ${null}::text, ${"active"}::text, ${reason}::text, NULL::int) AS j`,
-      );
-      receipt.released_communication_ids = released;
-      receipt.sends = true;
-      const saved = await store.saveRecord({
-        item: "PLC-072", kind: "initiation-context", id: record.id,
-        title: record.title,
-        payload: { ...payload, receipt },
-        links: record.links as Array<Record<string, unknown>>,
-        status: record.status, project: record.project_code,
-      });
-      return { context_record_id: record.id, version: saved.version,
-        released_communication_ids: released, replayed: false };
-    }
-    return { context_record_id: record.id, version: record.version,
-      released_communication_ids: released, replayed: true };
-  }
-
-  /** POST /pmo-features/initiation/communications/release */
-  async releaseInitiationCommunication(auth: AuthContext, raw: unknown) {
-    await this.admin();
-    const b = parse(initiationCommunicationReleaseSchema, raw);
-    return this.releaseInitiationCommunications(
-      auth, b.context_record_id, [b.communication_id], b.reason);
-  }
-
-  /**
-   * POST /pmo-features/initiation/context/:id/undo: undo a live
-   * apply before any change decision — configuration drafts close,
-   * the communication plan returns to draft and the context record
-   * stops. A decided change is never undone here; reversing it is a
-   * new change request.
-   */
-  async undoInitiationContext(auth: AuthContext, id: string, raw: unknown) {
-    await this.admin();
-    const b = parse(initiationContextUndoSchema, raw);
-    const store = this.initiationStore();
-    const record = await store.getRecord(parse(uuidSchema, id));
-    if (record.kind !== "initiation-context") {
-      throw problems.validation([
-        { path: "/id", code: "invalid", message: "that record is not an initiation context" },
-      ]);
-    }
-    const payload = record.payload as Record<string, unknown>;
-    const receipt = payload.receipt as Record<string, unknown>;
-    if (receipt.decision || receipt.undoable === false) {
-      throw problems.validation([
-        { path: "/undo", code: "invalid", message: "a decided initiation change cannot be undone; raise a new change request" },
-      ]);
-    }
-    for (const recordId of Object.values((receipt.configuration_record_ids as Record<string, string> | undefined) ?? {})) {
-      const item = await store.getRecord(recordId).catch(() => null);
-      if (item && item.status === "open") {
-        await store.transition(recordId, "closed", b.reason, { undone: true });
-      }
-    }
-    const context = payload.context as Record<string, unknown>;
-    await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_communication_plan_save(${String(receipt.communication_plan_id)}::uuid, ${String(context.portfolio_id)}::uuid, ${`Initiation ${String(context.project_code)}`}::text, ${null}::text, ${"draft"}::text, ${b.reason}::text, NULL::int) AS j`,
-    );
-    const saved = await store.transition(record.id, "stopped", b.reason, { undone: true });
-    return { context_record_id: record.id, version: saved.version, undone: true };
-  }
-
   /** GET /pmo-features/programmes */
   async programmes(auth: AuthContext) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_programmes_json(${this.userId(auth)}::uuid) AS j`,
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_programmes_json(${this.userId(auth)}::uuid) AS j`,
     );
   }
 
@@ -817,7 +301,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(programmeCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.manager_id ?? null}::uuid, ${b.status ?? "draft"}::text, ${b.lifecycle_stage ?? "initiating"}::text, ${b.reason}::text, NULL::int, ${b.sponsor_id ?? null}::uuid, ${b.benefits_owner_id ?? null}::uuid, ${b.description_en ?? null}::text, ${b.description_ar ?? null}::text, ${b.planned_start ?? null}::date, ${b.planned_end ?? null}::date, ${b.budget_amount ?? null}::numeric, ${b.budget_currency ?? null}::text) AS j`,
     );
   }
@@ -825,7 +309,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/programmes/:id */
   async programme(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -836,7 +320,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(programmePutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.manager_id ?? null}::uuid, ${b.status}::text, ${b.lifecycle_stage}::text, ${b.reason}::text, ${version}::int, ${b.sponsor_id ?? null}::uuid, ${b.benefits_owner_id ?? null}::uuid, ${b.description_en ?? null}::text, ${b.description_ar ?? null}::text, ${b.planned_start ?? null}::date, ${b.planned_end ?? null}::date, ${b.budget_amount ?? null}::numeric, ${b.budget_currency ?? null}::text) AS j`,
     );
   }
@@ -846,7 +330,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(programmeProjectSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_project_add(${parse(uuidSchema, id)}::uuid, ${b.project_id}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -856,7 +340,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(programmeProjectSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_project_remove(${parse(uuidSchema, id)}::uuid, ${b.project_id}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -864,7 +348,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/programmes/:id/rollup */
   async programmeRollup(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_programme_rollup(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -873,7 +357,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async dependencies(auth: AuthContext, project: unknown) {
     const pid = project === undefined || project === null || project === "" ? null : parse(uuidSchema, project);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_project_dependencies_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -881,7 +365,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** The permission-filtered active edges, the input to the one graph engine (#4028). */
   private async dependencyEdges(auth: AuthContext): Promise<ProjectDependencyEdge[]> {
     const r = await this.one<{ edges: ProjectDependencyEdge[] }>(
-      this.db.tx.$queryRaw<{ j: { edges: ProjectDependencyEdge[] } }[]>`
+      this.door.queryRows<{ j: { edges: ProjectDependencyEdge[] } }[]>`
         SELECT pmo_dependency_edges_json(${this.userId(auth)}::uuid) AS j`,
     );
     return r.edges;
@@ -907,7 +391,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
       link_type: b.link_type, lag_days: b.lag_days ?? 0, status: b.status ?? "active",
     });
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_project_dependency_save(NULL::uuid, ${b.source_project_id}::uuid, ${b.target_project_id}::uuid, ${b.link_type}::text, ${b.lag_days ?? 0}::integer, ${b.status ?? "active"}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -915,7 +399,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/dependencies/:id */
   async dependency(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_project_dependency_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -931,7 +415,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
       link_type: b.link_type, lag_days: b.lag_days, status: b.status,
     });
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_project_dependency_save(${parse(uuidSchema, id)}::uuid, ${b.source_project_id}::uuid, ${b.target_project_id}::uuid, ${b.link_type}::text, ${b.lag_days}::integer, ${b.status}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -944,7 +428,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const dep = await this.one<{ source_project_id: string; target_project_id: string }>(
-      this.db.tx.$queryRaw<{ j: { source_project_id: string; target_project_id: string } }[]>`
+      this.door.queryRows<{ j: { source_project_id: string; target_project_id: string } }[]>`
         SELECT pmo_project_dependency_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
     const edges = await this.dependencyEdges(auth);
@@ -953,7 +437,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
       .map((x) => ({ project_id: x.project_id, depth: x.depth + 1 }));
     const impacts = [{ project_id: dep.target_project_id, depth: 1 }, ...downstream];
     const recorded = await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_dependency_impacts_record(${parse(uuidSchema, id)}::uuid, ${JSON.stringify(impacts)}::jsonb, ${b.reason}::text) AS j`,
     );
     const graph = analyseDependencies(edges);
@@ -964,7 +448,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async dependencyBoard(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_dependency_board_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -972,7 +456,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/dependencies/:id/closure: the closure of the dependency's source project. */
   async dependencyClosure(auth: AuthContext, id: string) {
     const dep = await this.one<{ source_project_id: string }>(
-      this.db.tx.$queryRaw<{ j: { source_project_id: string } }[]>`
+      this.door.queryRows<{ j: { source_project_id: string } }[]>`
         SELECT pmo_project_dependency_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
     const edges = await this.dependencyEdges(auth);
@@ -990,7 +474,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async changeBoards(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_boards_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -1000,7 +484,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(boardCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_board_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.status ?? "active"}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1010,7 +494,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(ccbMemberSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ccb_member_save(${parse(uuidSchema, id)}::uuid, ${b.user_id}::uuid, ${b.role}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1020,7 +504,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const status = typeof q.status === "string" && q.status !== "" ? q.status : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_requests_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${opt(q.board)}::uuid, ${opt(q.project)}::uuid, ${status}::text) AS j`,
     );
   }
@@ -1030,7 +514,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(changeCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_request_save(NULL::uuid, ${b.board_id}::uuid, ${b.portfolio_id}::uuid, ${b.programme_id ?? null}::uuid, ${b.project_id ?? null}::uuid, ${b.gate_code ?? null}::text, ${b.baseline_version_id ?? null}::uuid, ${b.title}::text, ${b.kind}::text, ${b.description}::text, ${JSON.stringify(b.impact_jsonb ?? [])}::jsonb, ${b.status ?? "draft"}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1038,7 +522,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/changes/:id */
   async change(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_request_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -1049,7 +533,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(changePutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_request_save(${parse(uuidSchema, id)}::uuid, ${b.board_id}::uuid, ${b.portfolio_id}::uuid, ${b.programme_id ?? null}::uuid, ${b.project_id ?? null}::uuid, ${b.gate_code ?? null}::text, ${b.baseline_version_id ?? null}::uuid, ${b.title}::text, ${b.kind}::text, ${b.description}::text, ${JSON.stringify(b.impact_jsonb ?? [])}::jsonb, ${b.status}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1059,7 +543,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(changeDecideSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_change_decide(${parse(uuidSchema, id)}::uuid, ${b.decision}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1069,7 +553,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(gateEnforceSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_enforce(${b.project_id}::uuid, ${b.gate_code}::text, ${b.decision}::text, ${b.change_id}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -1079,7 +563,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(baselineRefreezeSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_baseline_refreeze(${b.baseline_version_id}::uuid, ${b.change_id}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -1087,7 +571,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/change-log?portfolio= */
   async changeLog(auth: AuthContext, portfolio: unknown) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_change_log_json(${this.userId(auth)}::uuid, ${parse(uuidSchema, portfolio)}::uuid) AS j`,
     );
   }
@@ -1100,7 +584,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(monteCarloRunSchema, raw);
     const created = await this.one<{ id: string; seed: number }>(
-      this.db.tx.$queryRaw<{ j: { id: string; seed: number } }[]>`
+      this.door.queryRows<{ j: { id: string; seed: number } }[]>`
         SELECT pmo_monte_carlo_run_create(${b.portfolio_id}::uuid, ${b.iterations ?? 2000}::integer, ${b.confidence_pct ?? 80}::integer, ${b.seed ?? 1}::bigint, ${JSON.stringify(b.correlation ?? {})}::jsonb, ${JSON.stringify(b.inputs)}::jsonb, ${b.reason}::text) AS j`,
     );
     const rand = mulberry32(Number(created.seed));
@@ -1142,7 +626,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
       basis: "seeded_simulation",
     };
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_monte_carlo_store(${created.id}::uuid, ${JSON.stringify(results)}::jsonb, ${b.reason}::text) AS j`,
     );
   }
@@ -1151,7 +635,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async monteCarloRuns(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_monte_carlo_runs_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -1159,7 +643,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/monte-carlo/runs/:id */
   async monteCarloRun(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_monte_carlo_run_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -1168,7 +652,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async scenarios(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_scenarios_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -1178,7 +662,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(scenarioCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_scenario_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.status ?? "draft"}::text, ${b.what_if_scenario_id ?? null}::uuid, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1186,7 +670,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/scenarios/:id */
   async scenario(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_scenario_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -1197,7 +681,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(scenarioPutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portfolio_scenario_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.status}::text, ${b.what_if_scenario_id ?? null}::uuid, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1207,7 +691,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(scenarioProjectSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_scenario_project_save(${parse(uuidSchema, id)}::uuid, ${b.project_id}::uuid, ${b.funded ?? true}::boolean, ${b.funding_amount}::numeric, ${b.value_score}::numeric, ${b.note ?? null}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1222,7 +706,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const s = await this.one<{
       projects: { project_id: string; funded: boolean; funding_amount: number; value_score: number }[];
     }>(
-      this.db.tx.$queryRaw<{ j: { projects: { project_id: string; funded: boolean; funding_amount: number; value_score: number }[] } }[]>`
+      this.door.queryRows<{ j: { projects: { project_id: string; funded: boolean; funding_amount: number; value_score: number }[] } }[]>`
         SELECT pmo_portfolio_scenario_json(${parse(uuidSchema, id)}::uuid, ${this.userId(_auth)}::uuid) AS j`,
     );
     const cap = b.budget_cap ?? null;
@@ -1250,7 +734,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
       excluded: candidates.filter((p) => !chosen.includes(p.project_id)).map((p) => p.project_id),
     };
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_optimization_run_store(${parse(uuidSchema, id)}::uuid, ${b.method}::text, ${cap}::numeric, ${JSON.stringify(result)}::jsonb, ${b.reason}::text) AS j`,
     );
   }
@@ -1258,7 +742,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/optimization-runs/:id */
   async optimizationRun(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_optimization_run_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -1268,7 +752,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(capacityAllocationSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_capacity_allocation_save(${b.portfolio_id}::uuid, ${b.project_id}::uuid, ${b.user_id}::uuid, ${b.week_start}::date, ${b.hours}::numeric, ${b.reason}::text) AS j`,
     );
   }
@@ -1277,7 +761,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async capacityHeatmaps(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_capacity_heatmaps_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -1287,7 +771,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), portfolio_id: uuidSchema, ref_date: dateStringSchema.optional() }).strict(), raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_capacity_heatmap_compute(${b.portfolio_id}::uuid, ${this.refDate(b.ref_date)}::date, ${b.reason}::text) AS j`,
     );
   }
@@ -1298,7 +782,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const b = parse(capacityForecastSchema, raw);
     const horizon = b.horizon_weeks ?? 8;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_resource_forecast_create(${b.portfolio_id}::uuid, ${horizon}::integer, ${b.reason}::text) AS j`,
     );
   }
@@ -1307,7 +791,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async capacityForecasts(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_resource_forecasts_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -1322,7 +806,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const b = parse(aiForecastComputeSchema, raw);
     if (b.forecast_kind === "cost") {
       return this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        this.door.queryRows<{ j: Record<string, unknown> }[]>`
           SELECT pmo_ai_forecast_save(${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, 'cost'::text, ${b.horizon_date}::date, NULL::numeric, 0::integer, 'unavailable_until_3872'::text, 'rules'::text, ${b.reason}::text) AS j`,
       );
     }
@@ -1331,7 +815,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const planned = b.planned_duration_days ?? null;
     if (progress === null || progress <= 0 || elapsed === null || planned === null) {
       return this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        this.door.queryRows<{ j: Record<string, unknown> }[]>`
           SELECT pmo_ai_forecast_save(${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, 'delay'::text, ${b.horizon_date}::date, NULL::numeric, 0::integer, 'unavailable_no_progress'::text, 'rules'::text, ${b.reason}::text) AS j`,
       );
     }
@@ -1339,7 +823,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const delay = Math.round((total - planned) * 100) / 100;
     const confidence = Math.min(90, Math.round(30 + progress * 0.6));
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_forecast_save(${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, 'delay'::text, ${b.horizon_date}::date, ${delay}::numeric, ${confidence}::integer, 'progress_extrapolation'::text, 'rules'::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1349,7 +833,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(aiForecastSaveSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_forecast_save(${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.forecast_kind}::text, ${b.horizon_date}::date, ${b.predicted_value}::numeric, ${b.confidence_pct}::integer, ${b.basis}::text, ${b.method ?? "rules"}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1359,7 +843,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const kind = typeof q.kind === "string" && q.kind !== "" ? q.kind : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_forecasts_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${opt(q.project)}::uuid, ${kind}::text) AS j`,
     );
   }
@@ -1369,7 +853,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(aiNextActionCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_next_action_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.action}::text, ${b.priority}::text, ${b.rationale}::text, 'open'::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1379,7 +863,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const status = typeof q.status === "string" && q.status !== "" ? q.status : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_next_actions_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${status}::text) AS j`,
     );
   }
@@ -1390,7 +874,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(aiNextActionPutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_next_action_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.action}::text, ${b.priority}::text, ${b.rationale}::text, ${b.status}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1406,18 +890,18 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const b = parse(aiAssistantSchema, raw);
     const [programmes, actions, forecasts] = await Promise.all([
       this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_programmes_json(${this.userId(_auth)}::uuid) AS j`,
+        this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_programmes_json(${this.userId(_auth)}::uuid) AS j`,
       ),
       this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_ai_next_actions_json(${this.userId(_auth)}::uuid, ${b.portfolio_id}::uuid, 'open'::text) AS j`,
+        this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_ai_next_actions_json(${this.userId(_auth)}::uuid, ${b.portfolio_id}::uuid, 'open'::text) AS j`,
       ),
       this.one<Record<string, unknown>>(
-        this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_ai_forecasts_json(${this.userId(_auth)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, NULL::text) AS j`,
+        this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_ai_forecasts_json(${this.userId(_auth)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, NULL::text) AS j`,
       ),
     ]);
     const promptRef = `pmo-assistant:${b.portfolio_id.slice(0, 8)}:${b.question.slice(0, 40)}`;
     const link = await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_assist_link(${b.ask_call_id ?? null}::uuid, 'assistant'::text, ${promptRef}::text, ${b.reason}::text) AS j`,
     );
     const summary = [
@@ -1435,7 +919,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(aiAssistLinkSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_ai_assist_link(${b.ask_call_id ?? null}::uuid, ${b.feature}::text, ${b.prompt_ref}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1444,7 +928,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async stakeholders(auth: AuthContext, q: Record<string, unknown>) {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_stakeholders_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${opt(q.project)}::uuid) AS j`,
     );
   }
@@ -1454,7 +938,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(stakeholderCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_stakeholder_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.name}::text, ${b.role}::text, ${b.influence}::integer, ${b.interest}::integer, ${b.contact_note ?? null}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1463,9 +947,9 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async updateStakeholder(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
     await this.admin();
     const version = parseIfMatch(ifMatch);
-    const b = parse(stakeholderPutSchema, raw);
+    const b = parse(stakeholderCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_stakeholder_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.name}::text, ${b.role}::text, ${b.influence}::integer, ${b.interest}::integer, ${b.contact_note ?? null}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1473,7 +957,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/stakeholder-map?portfolio= */
   async stakeholderMap(auth: AuthContext, portfolio: unknown) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_stakeholder_map_json(${this.userId(auth)}::uuid, ${parse(uuidSchema, portfolio)}::uuid) AS j`,
     );
   }
@@ -1482,7 +966,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async commsPlans(auth: AuthContext, portfolio: unknown) {
     const pid = portfolio === undefined || portfolio === null || portfolio === "" ? null : parse(uuidSchema, portfolio);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_communication_plans_json(${this.userId(auth)}::uuid, ${pid}::uuid) AS j`,
     );
   }
@@ -1492,7 +976,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(commsPlanCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_communication_plan_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.status ?? "draft"}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1503,7 +987,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(commsPlanPutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_communication_plan_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.status}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1513,7 +997,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(commsItemSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_communication_item_save(${parse(uuidSchema, id)}::uuid, ${b.audience}::text, ${b.channel}::text, ${b.cadence}::text, ${b.report_ref ?? null}::text, ${b.next_due ?? null}::date, ${b.reason}::text) AS j`,
     );
   }
@@ -1523,7 +1007,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const kind = typeof q.kind === "string" && q.kind !== "" ? q.kind : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_audit_packages_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${kind}::text) AS j`,
     );
   }
@@ -1533,7 +1017,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(auditPackageBuildSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_audit_package_build(${b.portfolio_id}::uuid, ${b.kind}::text, ${b.period_start}::date, ${b.period_end}::date, ${b.reason}::text) AS j`,
     );
   }
@@ -1541,7 +1025,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/audit-packages/:id */
   async auditPackage(auth: AuthContext, id: string) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_audit_package_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
   }
@@ -1551,7 +1035,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_audit_package_seal(${parse(uuidSchema, id)}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -1561,7 +1045,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const gate = typeof q.gate_code === "string" && q.gate_code !== "" ? q.gate_code : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_evidence_json(${this.userId(auth)}::uuid, ${gate}::text, ${opt(q.project)}::uuid, ${opt(q.site)}::uuid) AS j`,
     );
   }
@@ -1571,7 +1055,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(gateEvidenceSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_gate_evidence_save(${b.gate_code}::text, ${b.site_id ?? null}::uuid, ${b.project_id ?? null}::uuid, ${b.document_file_id}::uuid, ${b.kind ?? "evidence"}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1582,7 +1066,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const gate = typeof q.gate_code === "string" && q.gate_code !== "" ? q.gate_code : null;
     const status = typeof q.status === "string" && q.status !== "" ? q.status : null;
     const payload = await this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_controlled_documents_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${gate}::text, ${status}::text) AS j`,
     );
     // One documents / e-sign vocabulary (#4028): each controlled document is
@@ -1595,7 +1079,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(controlledDocumentCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_controlled_document_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.document_file_id}::uuid, ${b.control_status ?? "draft"}::text, ${b.gate_code ?? null}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1606,7 +1090,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(controlledDocumentPutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_controlled_document_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.document_file_id}::uuid, ${b.control_status}::text, ${b.gate_code ?? null}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1614,7 +1098,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/roadmap?portfolio= */
   async roadmap(auth: AuthContext, portfolio: unknown) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_roadmap_json(${this.userId(auth)}::uuid, ${parse(uuidSchema, portfolio)}::uuid) AS j`,
     );
   }
@@ -1624,7 +1108,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(roadmapItemCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_roadmap_item_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.milestone}::text, ${b.planned_date}::date, ${b.kind ?? "milestone"}::text, ${b.sort_order ?? 0}::integer, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1635,7 +1119,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const version = parseIfMatch(ifMatch);
     const b = parse(roadmapItemPutSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_roadmap_item_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.milestone}::text, ${b.planned_date}::date, ${b.kind}::text, ${b.sort_order ?? 0}::integer, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1645,7 +1129,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(roadmapScenarioSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_roadmap_scenario_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.name_en}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1655,7 +1139,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(roadmapMoveSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_roadmap_move_save(${parse(uuidSchema, id)}::uuid, ${b.roadmap_item_id}::uuid, ${b.new_date}::date, ${b.move_reason}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1665,7 +1149,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_roadmap_scenario_apply(${parse(uuidSchema, id)}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -1675,7 +1159,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     const kind = typeof q.source_kind === "string" && q.source_kind !== "" ? q.source_kind : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lessons_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${opt(q.project)}::uuid, ${kind}::text) AS j`,
     );
   }
@@ -1685,7 +1169,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(lessonCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lesson_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.source_kind}::text, ${b.source_ref}::text, ${b.title}::text, ${b.body}::text, ${b.category ?? "general"}::text, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1694,9 +1178,9 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async updateLesson(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
     await this.admin();
     const version = parseIfMatch(ifMatch);
-    const b = parse(lessonPutSchema, raw);
+    const b = parse(lessonCreateSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lesson_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.project_id ?? null}::uuid, ${b.source_kind}::text, ${b.source_ref}::text, ${b.title}::text, ${b.body}::text, ${b.category ?? "general"}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
@@ -1706,7 +1190,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(lessonSuggestSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lesson_suggest(${parse(uuidSchema, id)}::uuid, ${b.project_id}::uuid, ${b.suggestion}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1716,7 +1200,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(lessonSuggestionStatusSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lesson_suggestion_set_status(${parse(uuidSchema, id)}::uuid, ${b.status}::text, ${b.reason}::text) AS j`,
     );
   }
@@ -1726,7 +1210,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     const kind = typeof q.kind === "string" && q.kind !== "" ? q.kind : "gate";
     const gate = typeof q.gate_code === "string" && q.gate_code !== "" ? q.gate_code : null;
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_lesson_required(${parse(uuidSchema, q.project)}::uuid, ${gate}::text, ${kind}::text) AS j`,
     );
   }
@@ -1736,7 +1220,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(benefitsRollupComputeSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_benefits_rollup_compute(${b.portfolio_id}::uuid, ${b.goal_id ?? null}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -1745,7 +1229,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async benefitsRollup(auth: AuthContext, q: Record<string, unknown>) {
     const opt = (v: unknown) => (v === undefined || v === null || v === "" ? null : parse(uuidSchema, v));
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_benefits_rollup_json(${this.userId(auth)}::uuid, ${opt(q.portfolio)}::uuid, ${opt(q.goal)}::uuid) AS j`,
     );
   }
@@ -1755,7 +1239,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(commentLinkSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_comment_link_save(${b.comment_id}::uuid, ${b.record_type}::text, ${b.record_id}::uuid, ${b.reason}::text) AS j`,
     );
   }
@@ -1764,7 +1248,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   async comments(auth: AuthContext, q: Record<string, unknown>) {
     const recordType = typeof q.record_type === "string" ? q.record_type : "";
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_comments_json(${this.userId(auth)}::uuid, ${recordType}::text, ${parse(uuidSchema, q.record_id)}::uuid) AS j`,
     );
   }
@@ -1774,7 +1258,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
     await this.admin();
     const b = parse(portalGrantSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portal_grant_save(${b.portfolio_id}::uuid, ${b.user_id}::uuid, ${b.role}::text, ${JSON.stringify(b.scope_jsonb ?? {})}::jsonb, ${b.expires_at ?? null}::timestamptz, ${b.reason}::text, NULL::int) AS j`,
     );
   }
@@ -1782,7 +1266,7 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   /** GET /pmo-features/portal/view?portfolio= (read-only; a grant admits reads only) */
   async portalView(auth: AuthContext, portfolio: unknown) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_portal_view_json(${this.userId(auth)}::uuid, ${parse(uuidSchema, portfolio)}::uuid) AS j`,
     );
   }
@@ -1790,35 +1274,35 @@ export class PmoFeaturesService extends PmoJsonDoorService {
   // --- PMO governance (9922): delegation limits, tolerances, NPV/IRR, red narrative ---
   async governanceSettings() {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_governance_settings_state() AS j`);
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_governance_settings_state() AS j`);
   }
   async saveGovernanceSettings(_auth: AuthContext, raw: unknown) {
     await this.admin();
     const b = parse(governanceSettingsSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT admin_set_pmo_governance_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
   }
   async governance() {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_governance_json() AS j`);
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`SELECT pmo_governance_json() AS j`);
   }
   async saveGovernance(_auth: AuthContext, kind: string, raw: unknown) {
     await this.admin();
     const b = parse(governanceSaveSchema, raw);
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_governance_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
   async delegationCheck(q: Record<string, unknown>) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_delegation_check(${String(q.role ?? '')}::text, ${typeof q.holder_id === 'string' ? q.holder_id : null}::uuid,
           ${String(q.category ?? 'expenditure')}::text, ${Number(q.amount ?? 0)}::numeric, ${String(q.currency ?? 'USD')}::text) AS j`);
   }
   async toleranceCheck(q: Record<string, unknown>) {
     return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_tolerance_check(${String(q.scope_kind ?? 'project')}::text, ${String(q.scope_ref ?? '')}::text,
           ${String(q.dimension ?? 'cost')}::text,
           ${q.variance_pct === undefined ? null : Number(q.variance_pct)}::numeric,
