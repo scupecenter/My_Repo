@@ -37,20 +37,20 @@ export interface CalendarSyncState {
   items: { id: string; provider: 'google' | 'outlook'; calendar_id: string; enabled: boolean }[];
 }
 
-export interface CalendarSyncRequest {
+interface CalendarSyncRequest {
   method: 'GET' | 'POST' | 'DELETE';
   path: string;
   body?: Record<string, unknown>;
 }
 
-export type CalendarSyncRefusal = 'calendar_off' | 'provider_not_configured' | 'reason_required';
+type CalendarSyncRefusal = 'calendar_off' | 'provider_not_configured' | 'reason_required';
 
 /** True only when the server kind is enabled; unknown state is OFF. */
-export function calendarSyncEnabled(state: CalendarSyncState | null): boolean {
+function calendarSyncEnabled(state: CalendarSyncState | null): boolean {
   return state?.enabled === true;
 }
 
-export function evaluateCalendarConnect(
+function evaluateCalendarConnect(
   state: CalendarSyncState | null, provider: 'google' | 'outlook',
 ): { allowed: boolean; refusal?: CalendarSyncRefusal } {
   if (!calendarSyncEnabled(state)) return { allowed: false, refusal: 'calendar_off' };

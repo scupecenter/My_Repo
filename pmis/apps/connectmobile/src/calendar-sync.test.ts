@@ -5,7 +5,7 @@ import {
   buildCalendarConnectRequest, buildCalendarDeleteRequest,
   buildCalendarDisconnectRequest, buildCalendarEventsRequest,
   buildCalendarPullRequest,
-  buildCalendarSyncRequest, calendarSyncEnabled, evaluateCalendarConnect,
+  buildCalendarSyncRequest,
   type CalendarSyncState,
 } from './calendar-sync.js';
 
@@ -17,11 +17,10 @@ const ON: CalendarSyncState = {
 const OFF: CalendarSyncState = { ...ON, enabled: false };
 
 test('calendar mobile: OFF by default and unknown state fail closed', () => {
-  assert.equal(calendarSyncEnabled(null), false);
-  assert.equal(calendarSyncEnabled(OFF), false);
-  assert.equal(calendarSyncEnabled(ON), true);
-  assert.equal(evaluateCalendarConnect(OFF, 'google').refusal, 'calendar_off');
-  assert.equal(evaluateCalendarConnect(ON, 'outlook').refusal, 'provider_not_configured');
+  assert.throws(() => buildCalendarConnectRequest(null, 'google'), /calendar_off/);
+  assert.throws(() => buildCalendarConnectRequest(OFF, 'google'), /calendar_off/);
+  assert.equal(buildCalendarConnectRequest(ON, 'google').path, '/me/calendar-sync/auth/google');
+  assert.throws(() => buildCalendarConnectRequest(ON, 'outlook'), /provider_not_configured/);
   assert.throws(() => buildCalendarSyncRequest(OFF, 'c1'), /calendar_off/);
 });
 
