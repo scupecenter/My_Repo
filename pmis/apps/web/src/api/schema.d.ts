@@ -11303,8 +11303,8 @@ export interface paths {
         put: operations["setCallsConfig"];
         post?: never;
         /**
-         * Delete the typed call server configuration (back to embedded)
-         * @description 99990. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Clears URL, API key and sealed secret and returns to embedded mode.
+         * Completely delete the call server configuration
+         * @description 999569. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_delete. Complete delete: URL, API key, sealed secret, TURN address, sealed TURN secret and the test proof are wiped, calls are switched off and pending invitations expire. Zero env/installer: there is no embedded server to return to.
          */
         delete: operations["clearCallsConfig"];
         options?: never;
@@ -11323,7 +11323,7 @@ export interface paths {
         put?: never;
         /**
          * Test the call server connection live (LiveKit RoomService)
-         * @description 99990. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the configured server (embedded internal address or cloud URL); a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.
+         * @description 999569. System Admin or an all-regions delegate of admin.settings; a reason and step-up are required. Calls LiveKit RoomService/ListRooms with an admin token on the entered server (draft values from the screen when given, else the stored configuration); the recorded proof is bound to the exact fingerprint of what was tested and enabling calls requires it fresh and matching; a wrong key/secret is refused by LiveKit and reported. The outcome is recorded as connector health and audited calls_config_test. Cloud mode resolves the typed host once per attempt, refuses any non-public answer (internal/DNS-rebinding), pins the connection to the validated addresses over verified TLS and never follows redirects, so the admin token is only presented to the validated public endpoint. Transient failures (network, 408, 429, 5xx) are retried with backoff, at most 3 attempts; a refused key pair (401/403) is reported at once and never retried. The health/audit row is written once, for the final outcome.
          */
         post: operations["testCallsConfig"];
         delete?: never;
@@ -64440,7 +64440,7 @@ export interface components {
             url: string;
             room: string;
             ttl_seconds: number;
-            /** @description 99990. Time-limited coturn TURN credentials in embedded mode; empty in cloud mode. */
+            /** @description 999569. Time-limited coturn TURN credentials from the TURN address and sealed secret entered in Settings; empty when no TURN relay is configured. */
             ice_servers: {
                 urls: string;
                 username: string;
@@ -64494,12 +64494,13 @@ export interface components {
             updated_by: components["schemas"]["UserRef"] | null;
             version: number;
         };
-        /** @description 99990. One live LiveKit connection-test outcome; config carries the recorded health. */
+        /** @description 999569. One live LiveKit connection-test outcome; config carries the recorded health. fingerprint is the exact configuration the successful test proved, null after a failure. */
         CallsConfigTest: {
             ok: boolean;
             detail: string;
             latency_ms: number;
-            fingerprint?: string | null;
+            /** @description Fingerprint of the tested configuration (url, API key, secret hash, TURN URL, TURN secret hash); enabling calls requires the stored fingerprint to match it fresh. */
+            fingerprint: string | null;
             config: components["schemas"]["CallsConfig"];
         };
         /** @description 99956. Call-invitation delivery counts and newest rows; IDs-only payloads. */
@@ -105888,17 +105889,17 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
-                    /**
-                     * @description 99990. embedded: the shipped LiveKit + coturn with installer keys, activation only. cloud: the typed URL/key/secret (LiveKit Cloud or external).
-                     * @enum {string}
-                     */
-                    mode?: "embedded" | "cloud";
                     /** Format: uri */
                     url?: string;
                     api_key?: string;
                     /** @description Write-only. */
                     secret?: string;
                     clear_secret?: boolean;
+                    /** @description 999569. TURN address (turn:/turns:) entered in Settings; empty clears it. */
+                    turn_url?: string;
+                    /** @description Write-only. */
+                    turn_secret?: string;
+                    clear_turn_secret?: boolean;
                 };
             };
         };
@@ -105936,7 +105937,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The embedded configuration in force after the delete. */
+            /** @description The unconfigured state after the complete delete. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -105962,6 +105963,17 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /**
+                     * Format: uri
+                     * @description 999569. Draft server address to test before saving; omit to test the stored configuration.
+                     */
+                    url?: string;
+                    api_key?: string;
+                    /** @description Write-only. */
+                    secret?: string;
+                    turn_url?: string;
+                    /** @description Write-only. */
+                    turn_secret?: string;
                 };
             };
         };

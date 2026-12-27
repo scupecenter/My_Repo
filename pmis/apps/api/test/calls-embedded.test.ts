@@ -170,7 +170,17 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
     expect(callsActivationError(health, now, 'different')).toContain('changed since the last successful test');
     expect(turnUrlError('turn:turn.example.com:3478')).toBeNull();
     expect(turnUrlError('turns:turn.example.com:5349')).toBeNull();
+    expect(turnUrlError('turn:turn.example.com:3478?transport=udp')).toBeNull();
+    expect(turnUrlError('turns:turn.example.com:5349?transport=tcp')).toBeNull();
+    expect(turnUrlError('turn:[2606:4700:4700::1111]:3478')).toBeNull();
     expect(turnUrlError('turn:127.0.0.1:3478')).not.toBeNull();
+    expect(turnUrlError('turn:10.0.0.5:3478')).not.toBeNull();
+    expect(turnUrlError('turn:[::1]:3478')).not.toBeNull();
+    expect(turnUrlError('turn:localhost:3478')).not.toBeNull();
+    expect(turnUrlError('turn:user:pass@turn.example.com:3478')).not.toBeNull();
+    expect(turnUrlError('turn:turn.example.com:99999')).not.toBeNull();
+    expect(turnUrlError('turn:turn.example.com:3478?transport=sctp')).not.toBeNull();
+    expect(turnUrlError('turn:turn.example.com:3478#frag')).not.toBeNull();
     expect(turnUrlError('https://turn.example.com')).not.toBeNull();
     expect(turnUrlError('')).toBeNull();
   });

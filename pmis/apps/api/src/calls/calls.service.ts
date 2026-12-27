@@ -68,20 +68,53 @@ export function callsConfigFingerprint(c: {
     .digest('hex');
 }
 
-/** Syntax gate for a typed TURN address (turn:/turns: host[:port], no credentials/query). */
+/** Syntax gate for a typed TURN address (turn:/turns: host[:port][?transport=udp|tcp], no credentials/fragment).
+ * Parsed by hand: turn:/turns: are non-special URL schemes, so `new URL()` leaves hostname/port empty
+ * and puts the authority in pathname -- a URL-based gate refuses every real TURN address. */
 export function turnUrlError(raw: string): string | null {
   if (!raw) return null;
-  let u: URL;
-  try { u = new URL(raw); } catch { return 'The TURN address is not a URL.'; }
-  if (u.protocol !== 'turn:' && u.protocol !== 'turns:') return 'The TURN address must start with turn: or turns:.';
-  if (u.username || u.password) return 'The TURN address must not carry credentials.';
-  if (u.search || u.hash) return 'The TURN address must not carry a query or fragment.';
-  const host = u.hostname.toLowerCase();
+  const m = /^(turns?):(.+)$/i.exec(raw.trim());
+  if (!m) return 'The TURN address must start with turn: or turns:.';
+  let rest = m[2]!;
+  if (rest.includes('#')) return 'The TURN address must not carry a fragment.';
+  const q = rest.indexOf('?');
+  if (q >= 0) {
+    const query = rest.slice(q + 1);
+    rest = rest.slice(0, q);
+    if (!/^transport=(udp|tcp)$/i.test(query)) return 'The TURN address may only carry ?transport=udp or ?transport=tcp.';
+  }
+  if (rest.includes('@')) return 'The TURN address must not carry credentials.';
+  if (rest.includes('/') || rest.includes('\\') || /\s/.test(rest)) return 'The TURN address is not allowed.';
+  let host = rest;
+  let port = '';
+  if (rest.startsWith('[')) {
+    const close = rest.indexOf(']');
+    if (close < 0) return 'The TURN address is not allowed.';
+    host = rest.slice(1, close);
+    const tail = rest.slice(close + 1);
+    if (tail) {
+      if (!tail.startsWith(':')) return 'The TURN address is not allowed.';
+      port = tail.slice(1);
+    }
+  } else if (rest.includes(':')) {
+    const i = rest.lastIndexOf(':');
+    host = rest.slice(0, i);
+    port = rest.slice(i + 1);
+    if (host.includes(':')) return 'The TURN address is not allowed.';
+  }
+  if (port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)) {
+    return 'The TURN address port is not allowed.';
+  }
+  host = host.replace(/\.$/, '').toLowerCase();
   if (!host || host.includes('%')) return 'The TURN address is not allowed.';
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     return 'The TURN address must be a public address, not an internal name.';
   }
-  if (isIP(host) && isBlockedAddress(host)) return 'The TURN address must be a public address, not a private or internal one.';
+  if (isIP(host)) {
+    if (isBlockedAddress(host)) return 'The TURN address must be a public address, not a private or internal one.';
+  } else if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host)) {
+    return 'The TURN address host is not allowed.';
+  }
   return null;
 }
 

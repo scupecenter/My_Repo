@@ -84089,12 +84089,13 @@ components:
     CallsConfigTest:
       type: object
       additionalProperties: false
-      description: '99990. One live LiveKit connection-test outcome; config carries the recorded health.'
-      required: [ok, detail, latency_ms, config]
+      description: '999569. One live LiveKit connection-test outcome; config carries the recorded health. fingerprint is the exact configuration the successful test proved, null after a failure.'
+      required: [ok, detail, latency_ms, fingerprint, config]
       properties:
         ok: { type: boolean }
         detail: { type: string }
         latency_ms: { type: integer }
+        fingerprint: { type: ['string', 'null'], description: 'Fingerprint of the tested configuration (url, API key, secret hash, TURN URL, TURN secret hash); enabling calls requires the stored fingerprint to match it fresh.' }
         config: { $ref: '#/components/schemas/CallsConfig' }
     CallsDeliveryLog:
       type: object

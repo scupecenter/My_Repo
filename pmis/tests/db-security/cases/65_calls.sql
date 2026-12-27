@@ -119,3 +119,21 @@ SELECT calls_delivery_log(10);
 -- @expect error 42501
 SELECT call_delivery_drain(10);
 -- @end
+
+-- @case CA-14
+-- @title Carol deletes the call server configuration through the admin door
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT admin_clear_calls_config('carol must not delete this', NULL);
+-- @end
+
+-- @case CA-15
+-- @title Carol records a fake successful connection test through the admin door
+-- @category calls
+-- @actor CAROL
+-- @region 1
+-- @expect error P0001
+SELECT admin_record_calls_test(true, 'fake proof', repeat('a', 64));
+-- @end
