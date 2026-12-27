@@ -334,7 +334,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
           <label key={f.key} className="block text-sm">
             <span className="mb-1 block font-medium">{t(f.label)}</span>
             {f.type === 'text' && (
-              <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : ''} onChange={(e) => setField(f.key, e.target.value)} />
+              <input className="input w-full" data-testid={`extint-field-${item.kind}-${f.key}`} value={typeof config[f.key] === 'string' ? (config[f.key] as string) : Array.isArray(config[f.key]) ? (config[f.key] as string[]).join(', ') : ''} onChange={(e) => setField(f.key, e.target.value)} />
             )}
             {f.type === 'json' && (
               <textarea className="input w-full font-mono text-xs" rows={6} spellCheck={false}
