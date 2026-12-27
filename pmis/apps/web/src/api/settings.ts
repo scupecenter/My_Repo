@@ -1557,7 +1557,7 @@ export const useSetPmiCommunications = () => {
 
 /** E-signature provider auth + test-send (migration 12314): the test-send run and its hooks. */
 type EsignTrustCheck = { service: string; ok: boolean; detail: string };
-export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string; enabled?: boolean; provider_check?: { ok: boolean | null; detail: string }; trust_checks?: EsignTrustCheck[] };
+export type EsignTestRun = { id: string; provider: string; auth_mode: string; account_id: string | null; endpoint_host: string; ok: boolean; error: string | null; tested_by: string | null; created_at: string; enabled?: boolean; provider_check?: { ok: boolean | null; detail: string }; trust_checks?: EsignTrustCheck[]; activation_proof_expires_at?: string | null };
 export const useEsignTests = () => useQuery({ queryKey: ['esign-tests'], queryFn: () => api.get<{ items: EsignTestRun[] }>('/integrations/esign/tests') });
 /** E-sign envelope lifecycle (migration 12314): adapters, policies, verify, void/supersede. */
 export type EsignAdapter = { id: string; scope_kind: string; scope_id: string; provider: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string };
@@ -1576,6 +1576,22 @@ export const useSaveEsignPolicy = () => {
   return useMutation<EsignPolicy, ApiError, Record<string, unknown>>({
     mutationFn: (body) => api.put('/integrations/esign/policies', { body }),
     onSettled: () => refresh(qc, 'esign-policies'),
+  });
+};
+export type EsignDeliveryRow = { id: string; envelope_id: string | null; provider: string; operation: string; attempt: number; status: string; http_status: number | null; error_class: string | null; next_retry_at: string | null; created_at: string };
+export const useEsignDelivery = () => useQuery({ queryKey: ['esign-delivery'], queryFn: () => api.get<{ items: EsignDeliveryRow[] }>('/integrations/esign/delivery') });
+export const useEsignSync = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/integrations/esign/sync', { body }),
+    onSettled: () => refresh(qc, 'esign-delivery'),
+  });
+};
+export const useRequeueEsignDelivery = () => {
+  const qc = useQueryClient();
+  return useMutation<EsignDeliveryRow, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/integrations/esign/delivery/${id}/requeue`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'esign-delivery'),
   });
 };
 export const useEsignTestSend = () => {

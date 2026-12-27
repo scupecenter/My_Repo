@@ -8511,6 +8511,96 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/sync:
+    post:
+      tags: [integrations]
+      operationId: syncEsign
+      summary: Paginated inbound pull applied through field mapping and conflict policy
+      description: |
+        0.15.999948. Walks every provider page (Adobe cursor pagination), applies each
+        agreement to its local envelope, stores cursor and counts. Needs a recent
+        successful connection test for the exact saved configuration.
+      x-db-path: esign_apply_inbound
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string}}}
+      responses:
+        '200': {description: Synced., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/delivery:
+    get:
+      tags: [integrations]
+      operationId: listEsignDelivery
+      summary: Provider operation delivery log with retry and dead-letter state
+      description: |
+        0.15.999948. Payloads are hashes only; no secret is ever stored or returned.
+      responses:
+        '200': {description: Delivery rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/esign/delivery/{delivery_id}/requeue:
+    post:
+      tags: [integrations]
+      operationId: requeueEsignDelivery
+      summary: Requeue a dead-lettered provider operation (reason, audited)
+      description: |
+        0.15.999948.
+      x-db-path: esign_delivery_requeue
+      parameters:
+        - {name: delivery_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string}}}
+      responses:
+        '200': {description: Requeued., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/esign/envelopes/{envelope_id}/signing-urls:
+    get:
+      tags: [integrations]
+      operationId: esignSigningUrls
+      summary: Adobe Acrobat Sign signing URLs for a sent envelope
+      description: |
+        0.15.999948.
+      parameters:
+        - {name: envelope_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Signing URLs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /integrations/esign/adobe/webhook-register:
+    post:
+      tags: [integrations]
+      operationId: registerAdobeWebhook
+      summary: Register the Adobe Acrobat Sign webhook subscription
+      description: |
+        0.15.999948. Needs a recent successful connection test for the exact configuration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [webhook_url, reason], additionalProperties: false, properties: {webhook_url: {type: string}, reason: {type: string}}}
+      responses:
+        '200': {description: Registered., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/esign/adobe/webhook:
+    get:
+      tags: [integrations]
+      operationId: verifyAdobeWebhook
+      summary: Adobe Acrobat Sign webhook verification (client-id echo)
+      description: |
+        0.15.999948. Public. Echoes the configured client id in X-AdobeSign-ClientId;
+        event authenticity still comes from the signed callback door.
+      responses:
+        '200': {description: Verified., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /integrations/sync/{kind}/webhook:
     post:
       tags: [integrations]

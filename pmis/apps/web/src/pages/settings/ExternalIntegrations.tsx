@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
 import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
-import { useDeleteExternalIntegration, useEsignAdapters, useEsignPolicies, useEsignTestSend, useEsignTests, useSaveEsignAdapter, useSaveEsignPolicy, type EsignAdapter, type EsignPolicy, type EsignTestRun } from '@/api/settings';
+import { useDeleteExternalIntegration, useEsignAdapters, useEsignDelivery, useEsignPolicies, useEsignSync, useEsignTestSend, useEsignTests, useRequeueEsignDelivery, useSaveEsignAdapter, useSaveEsignPolicy, type EsignAdapter, type EsignPolicy, type EsignTestRun } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -66,16 +66,6 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   scim: [
     { key: 'issuer', label: 'extint.issuer', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
-  ],
-  esign: [
-    { key: 'base_url', label: 'extint.base_url', type: 'text' },
-    { key: 'provider', label: 'extint.provider', type: 'select', options: [
-      { value: 'docusign', label: 'extint.provider_docusign' },
-      { value: 'dropbox_sign', label: 'extint.provider_dropbox_sign' },
-      { value: 'generic', label: 'extint.provider_generic' },
-    ] },
-    { key: 'system_name', label: 'extint.system_name', type: 'text' },
-    { key: 'push_path', label: 'extint.push_path', type: 'text' },
   ],
   erp: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
@@ -170,9 +160,12 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'provider', label: 'extint.provider', type: 'select', options: [
       { value: 'docusign', label: 'extint.provider_docusign' },
       { value: 'dropbox_sign', label: 'extint.provider_dropbox_sign' },
+      { value: 'adobe_sign', label: 'extint.provider_adobe_sign' },
       { value: 'generic', label: 'extint.provider_generic' },
     ] },
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
+    { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    { key: 'push_path', label: 'extint.push_path', type: 'text' },
     { key: 'esign_account_id', label: 'extint.esign_account_id', type: 'text' },
     { key: 'esign_auth_mode', label: 'extint.esign_auth_mode', type: 'select', options: [
       { value: 'bearer', label: 'extint.auth_bearer' },
@@ -188,6 +181,22 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'esign_void_path', label: 'extint.esign_void_path', type: 'text' },
     { key: 'esign_reminder_path', label: 'extint.esign_reminder_path', type: 'text' },
     { key: 'esign_webhook_tolerance_seconds', label: 'extint.esign_webhook_tolerance_seconds', type: 'number' },
+    { key: 'esign_field_mapping', label: 'extint.esign_field_mapping', type: 'map' },
+    { key: 'esign_conflict_policy', label: 'extint.esign_conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'esign_page_size', label: 'extint.esign_page_size', type: 'number' },
+    { key: 'esign_max_pages', label: 'extint.esign_max_pages', type: 'number' },
+    { key: 'esign_retry_max', label: 'extint.esign_retry_max', type: 'number' },
+    { key: 'esign_retry_base_seconds', label: 'extint.esign_retry_base_seconds', type: 'number' },
+    { key: 'esign_adobe_api_user', label: 'extint.esign_adobe_api_user', type: 'text' },
+    { key: 'esign_adobe_client_id', label: 'extint.esign_adobe_client_id', type: 'text' },
+    { key: 'esign_adobe_group_id', label: 'extint.esign_adobe_group_id', type: 'text' },
+    { key: 'esign_adobe_library_document_id', label: 'extint.esign_adobe_library_document_id', type: 'text' },
+    { key: 'esign_adobe_workflow_id', label: 'extint.esign_adobe_workflow_id', type: 'text' },
+    { key: 'esign_adobe_signature_type', label: 'extint.esign_adobe_signature_type', type: 'select', options: [
+      { value: 'ESIGN', label: 'extint.esign_adobe_signature_esign' },
+      { value: 'WRITTEN', label: 'extint.esign_adobe_signature_written' },
+    ] },
+    { key: 'esign_adobe_locale', label: 'extint.esign_adobe_locale', type: 'text' },
     { key: 'trust_ca_pem', label: 'extint.trust_ca_pem', type: 'textarea' },
     { key: 'trust_intermediate_pem', label: 'extint.trust_intermediate_pem', type: 'textarea' },
     { key: 'trust_require_chain', label: 'extint.trust_require_chain', type: 'bool' },
@@ -256,6 +265,7 @@ const SECRET_PARTS: Record<string, string[]> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
+  esign: ['api_key', 'oauth_client_secret', 'webhook_secret', 'tsa_username', 'tsa_password', 'ocsp_username', 'ocsp_password'],
 };
 
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
@@ -867,6 +877,9 @@ function EsignActivity({ ar }: { ar: boolean }) {
   const testSend = useEsignTestSend();
   const saveAdapter = useSaveEsignAdapter();
   const savePolicy = useSaveEsignPolicy();
+  const delivery = useEsignDelivery();
+  const esignSync = useEsignSync();
+  const requeue = useRequeueEsignDelivery();
   const [pending, setPending] = useState<null | { title: string; run: (reason: string) => Promise<unknown> }>(null);
   const [lastTest, setLastTest] = useState<EsignTestRun | null>(null);
   if (!tests.data || !adapters.data || !policies.data) {
@@ -927,6 +940,39 @@ function EsignActivity({ ar }: { ar: boolean }) {
           ))}
         </ul>
       )}
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <h4 className="font-semibold">{t('extint.esign_delivery')}</h4>
+        <button className="btn" disabled={esignSync.isPending}
+          onClick={() => ask(t('extint.esign_sync'), (reason) => esignSync.mutateAsync({ reason }))}>
+          {t('extint.esign_sync')}
+        </button>
+      </div>
+      <p className="text-sm text-mute">{t('extint.esign_test_gate_hint')}</p>
+      {(delivery.data?.items ?? []).length === 0
+        ? <p className="text-sm text-mute">{t('extint.esign_delivery_empty')}</p>
+        : (
+          <ul className="mt-2 divide-y divide-border">
+            {(delivery.data?.items ?? []).map((d) => (
+              <li key={d.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <span>
+                  <span className="font-medium">{t(`extint.provider_${d.provider}`)}</span>
+                  <span className="text-mute">
+                    {' · '}{d.operation}{' · '}{d.status}{' · '}{t('extint.esign_attempt')} {d.attempt}
+                    {d.error_class ? ` · ${d.error_class}` : ''}
+                    {' · '}{fmtDateTime(d.created_at, ar ? 'ar' : 'en')}
+                  </span>
+                </span>
+                {(d.status === 'dead_letter' || d.status === 'failed') && (
+                  <button className="btn" disabled={requeue.isPending}
+                    onClick={() => ask(t('extint.esign_requeue'),
+                      (reason) => requeue.mutateAsync({ id: d.id, reason }))}>
+                    {t('extint.esign_requeue')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       <h4 className="mt-4 font-semibold">{t('extint.tests')}</h4>
       {runs.length === 0 ? <p className="text-sm text-mute">{t('extint.empty_tests')}</p> : (
         <ul className="mt-2 divide-y divide-border">

@@ -29,6 +29,17 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import { erpNativeConfig, isNativeErpProvider, type ErpNativeConfig } from '../common/erp-native-adapters';
 import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
+import {
+  ADOBE_SIGN_DEFAULT_BASE, ADOBE_STATUS_MAP, adobeAgreementPayload, adobePage,
+  applyFieldMapping, esignActivationProof, esignActivationProofValid,
+  esignConflictDecision, esignOperationKey, esignRetryDecision,
+  normalizeAdobeWebhook, redactEsignPayload, reverseFieldMapping,
+  withoutEsignActivationProof, ESIGN_ACTIVATION_PROOF_KEY,
+  ESIGN_ACTIVATION_PROOF_TTL_MS,
+} from './esign-provider';
+export {
+  esignActivationProof, ESIGN_ACTIVATION_PROOF_KEY, ESIGN_ACTIVATION_PROOF_TTL_MS,
+} from './esign-provider';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
@@ -73,7 +84,7 @@ const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'adobe_sign', 'generic']).optional(),
   // E-sign provider auth (migration 12314): the DocuSign account ID / Dropbox Sign account ID, the
   // sign-in mode, and the OAuth fields (client id, token URL, scope, JWT user id, validation URL).
   esign_account_id: z.string().trim().min(1).max(200).optional(),
@@ -89,6 +100,28 @@ const configSchema = z.object({
   esign_void_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
   esign_reminder_path: z.string().trim().regex(/^\/[A-Za-z0-9/_{}-]{0,200}$/).optional(),
   esign_webhook_tolerance_seconds: z.number().int().min(30).max(3600).optional(),
+  // Adobe Acrobat Sign native (package 48) + the shared connector contract:
+  // field mapping (local -> provider, custom_* first-class), conflict policy,
+  // cursor pagination bounds and retry/backoff/dead-letter bounds. All data
+  // entered in Settings; the OAuth client secret / access token stays sealed.
+  esign_field_mapping: z.record(
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/)
+      .refine((v) => !['__proto__', 'constructor', 'prototype'].includes(v)),
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.-]{0,119}$/)
+      .refine((v) => !['__proto__', 'constructor', 'prototype'].includes(v)),
+  ).refine((m) => Object.keys(m).length <= 100).optional(),
+  esign_conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  esign_page_size: z.number().int().min(1).max(100).optional(),
+  esign_max_pages: z.number().int().min(1).max(100).optional(),
+  esign_retry_max: z.number().int().min(1).max(10).optional(),
+  esign_retry_base_seconds: z.number().int().min(1).max(3600).optional(),
+  esign_adobe_api_user: z.string().trim().email().max(320).optional(),
+  esign_adobe_group_id: z.string().trim().min(1).max(200).optional(),
+  esign_adobe_library_document_id: z.string().trim().min(1).max(512).optional(),
+  esign_adobe_workflow_id: z.string().trim().min(1).max(512).optional(),
+  esign_adobe_signature_type: z.enum(['ESIGN', 'WRITTEN']).optional(),
+  esign_adobe_locale: z.string().trim().regex(/^[a-z]{2}(_[A-Z]{2})?$/).max(10).optional(),
+  esign_adobe_client_id: z.string().trim().min(1).max(200).optional(),
   // Trust activation (quota 3): certificates / RFC 3161 TSA / PAdES / CAdES / OCSP / CRL.
   // The admin enters these in Settings; TSA/responder credentials ride the one sealed
   // secret envelope (tsa_username/tsa_password, ocsp_username/ocsp_password), never env.
@@ -331,7 +364,7 @@ const supersedeBody = envelopeBody.partial().extend({ reason }).strict();
 const adapterBody = z.object({
   scope_kind: z.enum(['global', 'party', 'project', 'document_type', 'role']).default('global'),
   scope_id: z.string().trim().max(200).optional(),
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']),
+  provider: z.enum(['docusign', 'dropbox_sign', 'adobe_sign', 'generic']),
   enabled: z.boolean().default(false),
   config: configSchema.default({}),
   secret: z.string().min(8).max(4000).optional(),
@@ -1017,7 +1050,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
-      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) }
+      : i.kind === 'esign'
+        ? { ...i, config: withoutEsignActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
     return { ...r, items };
   }
 
@@ -1134,6 +1169,44 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
       }
     }
+    if (kind === 'esign' && b.secret && !b.clear_secret) {
+      // Partial credential rotation: a JSON envelope merges over the stored
+      // sealed envelope so rotating one part never drops the others; a plain
+      // secret keeps the legacy single-key contract.
+      try {
+        const incoming: unknown = JSON.parse(b.secret);
+        if (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) {
+          const keys = ['api_key', 'oauth_client_secret', 'webhook_secret',
+            'tsa_username', 'tsa_password', 'ocsp_username', 'ocsp_password'];
+          const bad = Object.keys(incoming as Json).filter((k) => !keys.includes(k));
+          if (bad.length) {
+            throw problems.validation(bad.map((k) => ({
+              path: `/secret/${k}`, code: 'invalid',
+              message: `Unknown e-sign credential: ${k}.`,
+            })));
+          }
+          const cur = await this.setting('esign');
+          const merged: Json = {};
+          if (cur.secret) {
+            try {
+              const stored: unknown = JSON.parse(cur.secret);
+              if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+                Object.assign(merged, stored as Json);
+              } else merged.api_key = cur.secret;
+            } catch { merged.api_key = cur.secret; }
+          }
+          for (const k of keys) {
+            const v = (incoming as Json)[k];
+            if (typeof v !== 'string') continue;
+            if (v.trim()) merged[k] = v.trim(); else delete merged[k];
+          }
+          secretText = JSON.stringify(merged);
+        }
+      } catch (e) {
+        if (e instanceof ProblemException) throw e;
+        /* plain secret, not an envelope */
+      }
+    }
     if (kind === 'esign') this.validateTrustConfig(b.config as Json, b.enabled);
     // E-sign may be enabled trust-only (PAdES/CAdES/chain/TSA/OCSP/CRL entered in
     // Settings, no provider): sending still needs a provider base URL + secret.
@@ -1233,6 +1306,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (provider === 'docusign' && mode !== 'bearer' && !b.config.esign_account_id) {
         throw need('/config/esign_account_id', 'An account ID is required for this provider and sign-in mode.');
       }
+    }
+    if (kind === 'esign' && b.config.provider === 'adobe_sign' && b.enabled) {
+      // Adobe Acrobat Sign native: OAuth2 access token (bearer) or the
+      // client-credentials exchange; the JWT grant is DocuSign-only, and the
+      // REST v6 base URL defaults to the Adobe shard when not entered.
+      const need = (path: string, message: string) => problems.validation([{ path, code: 'invalid', message }]);
+      if ((b.config.esign_auth_mode ?? 'bearer') === 'oauth_jwt') {
+        throw need('/config/esign_auth_mode', 'The JWT sign-in mode is only available for DocuSign.');
+      }
+      if (!b.config.base_url) b.config.base_url = ADOBE_SIGN_DEFAULT_BASE;
     }
     if (b.enabled && kind === 'esign' && b.config.base_url && !b.secret) {
       // A provider link without its sealed secret can never send or test green:
@@ -1352,6 +1435,28 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
     }
+    if (kind === 'esign') {
+      // Fresh-test gate (point 4): enabling e-sign with a provider, or changing
+      // any config/secret value while it is on, needs a recent successful test
+      // bound to the exact configuration fingerprint being saved. Saving a
+      // disabled draft never needs a test; any edit invalidates the proof by
+      // construction (the fingerprint covers the whole canonical config and a
+      // hash of the sealed secret). Trust-only enable (no provider) is exempt:
+      // its test is the trust activation test, recorded the same way.
+      const stored = await this.setting('esign');
+      const effectiveSecret = b.clear_secret ? null : (secretToStore ?? stored.secret);
+      const proof = stored.config[ESIGN_ACTIVATION_PROOF_KEY];
+      const proofValid = esignActivationProofValid(
+        this.encKey(), proof, b.config as Json, effectiveSecret);
+      const providerConfigured = typeof b.config.base_url === 'string' && !!b.config.base_url;
+      if (b.enabled && providerConfigured && !proofValid) {
+        throw problems.validation([{ path: '/enabled', code: 'invalid',
+          message: 'Test the e-signature connection successfully before enabling it. Save the draft first, run the test, then enable within 10 minutes without changing any field or the secret.' }]);
+      }
+      if (proofValid && b.enabled) {
+        configToSave = { ...configToSave, [ESIGN_ACTIVATION_PROOF_KEY]: proof };
+      }
+    }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
@@ -1364,7 +1469,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    if (kind === 'jira') return { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) };
+    if (kind === 'esign') return { ...saved, config: withoutEsignActivationProof((saved.config as Json) ?? {}) };
+    return saved;
   }
 
   /**
@@ -1391,6 +1498,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         adaptersCleared++;
       }
     }
+    let deliveryCleared: Json | null = null;
+    if (kind === 'esign') {
+      deliveryCleared = await this.door(
+        Prisma.sql`SELECT esign_delivery_clear(${b.reason}::text) AS r`);
+    }
     const list = await this.listSettings();
     const item = ((list.items as Json[]) ?? []).find((i) => i.kind === kind);
     const config = (item?.config as Json) ?? {};
@@ -1414,6 +1526,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return {
       kind, deleted: true, enabled: false, config: {}, has_secret: false,
       adapters_cleared: adaptersCleared,
+      ...(deliveryCleared ? { delivery_cleared: deliveryCleared } : {}),
     };
   }
 
@@ -1650,6 +1763,59 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return { apiKey: raw, oauthClientSecret: null, webhookSecret: null, tsaUsername: null, tsaPassword: null, ocspUsername: null, ocspPassword: null };
   }
 
+
+  /** Record one provider operation in the delivery log (dedupe/retry/dead-letter
+   *  state, payload hash only, never a secret). Best-effort: a log failure never
+   *  masks the provider outcome itself. */
+  private async recordEsignDelivery(input: {
+    envelopeId?: string | null; provider: string; operation: string;
+    idempotencyKey: string; attempt: number; ok: boolean;
+    httpStatus?: number | null; error?: string | null; config: Json;
+    payload?: unknown; job?: string;
+  }): Promise<void> {
+    const decision = input.ok
+      ? { retry: false, deadLetter: false, delaySeconds: 0 }
+      : esignRetryDecision(input.attempt, input.httpStatus ?? null, input.config);
+    const status = input.ok ? 'succeeded' : decision.deadLetter ? 'dead_letter' : 'failed';
+    const payloadHash = input.payload === undefined ? null
+      : createHash('sha256')
+        .update(JSON.stringify(redactEsignPayload(input.payload))).digest('hex');
+    const q = Prisma.sql`SELECT esign_delivery_record(${JSON.stringify({
+      envelope_id: input.envelopeId ?? null, provider: input.provider,
+      operation: input.operation, idempotency_key: input.idempotencyKey,
+      attempt: input.attempt, status, http_status: input.httpStatus ?? null,
+      error_class: input.error ?? null, payload_hash: payloadHash,
+      next_retry_at: decision.retry
+        ? new Date(Date.now() + decision.delaySeconds * 1000).toISOString() : null,
+    })}::jsonb) AS r`;
+    try {
+      if (input.job) await this.doorJob(q, input.job); else await this.door(q);
+    } catch { /* delivery log is evidence, never the operation itself */ }
+  }
+
+  /** Fresh-test gate at an operational door (send/sync/adapter): the stored
+   *  proof must still match the exact current config+secret fingerprint. */
+  private requireEsignProof(config: Json, secret: string | null): void {
+    if (!esignActivationProofValid(this.encKey(), config[ESIGN_ACTIVATION_PROOF_KEY],
+      withoutEsignActivationProof(config), secret)) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'E-signature needs a recent successful connection test for the exact saved configuration before this operation. Run the test in Settings, then retry within 10 minutes.',
+      });
+    }
+  }
+
+  private esignFieldMapping(config: Json): Record<string, string> {
+    const raw = config.esign_field_mapping;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw as Json)
+      .filter(([, v]) => typeof v === 'string')) as Record<string, string>;
+  }
+
+  private esignConflictPolicy(config: Json): 'manual' | 'external_wins' | 'local_wins' {
+    const v = config.esign_conflict_policy;
+    return v === 'external_wins' || v === 'local_wins' ? v : 'manual';
+  }
+
   /**
    * Provider-specific auth for e-sign (migration 12314). Bearer mode keeps the current behaviour for
    * generic providers (Authorization: Bearer); Dropbox Sign takes HTTP Basic with the API key as the
@@ -1755,13 +1921,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
+  private esignExtraHeaders(config: Json): Record<string, string> {
+    const headers: Record<string, string> = {};
+    if (config.provider === 'adobe_sign'
+      && typeof config.esign_adobe_api_user === 'string' && config.esign_adobe_api_user) {
+      headers['X-API-User'] = `email:${config.esign_adobe_api_user}`;
+    }
+    return headers;
+  }
+
   private esignPath(template: string, externalId: string): string {
     return template.replace('{external_id}', encodeURIComponent(externalId));
   }
 
   /** One authenticated provider call for void/reminder/download; returns an error class, never a secret. */
   private async esignProviderCall(config: Json, secret: string | null, method: string,
-      path: string, body?: Json): Promise<{ ok: boolean; error: string | null; bytes?: Buffer; contentType?: string }> {
+      path: string, body?: Json, rawBody?: Buffer, contentType?: string):
+      Promise<{ ok: boolean; error: string | null; bytes?: Buffer; contentType?: string;
+        json?: Json; httpStatus?: number | null }> {
     if (typeof config.base_url !== 'string') return { ok: false, error: 'integration is not fully configured' };
     const url = `${config.base_url.replace(/\/$/, '')}${path}`;
     const bad = await checkWebhookUrl(url);
@@ -1771,20 +1948,26 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try {
       const res = await this.pinnedFetch(url, {
         method,
-        headers: { Authorization: auth.header, ...(body ? { 'Content-Type': 'application/json' } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        headers: {
+          Authorization: auth.header, ...this.esignExtraHeaders(config),
+          ...(body || rawBody ? { 'Content-Type': contentType ?? 'application/json' } : {}),
+        },
+        ...(rawBody ? { body: rawBody } : body ? { body: JSON.stringify(body) } : {}),
         signal: AbortSignal.timeout(15_000),
         redirect: 'error',
       });
-      if (!res.ok) return { ok: false, error: `provider answered ${res.status}` };
-      if (method === 'GET') {
+      if (!res.ok) return { ok: false, error: `provider answered ${res.status}`, httpStatus: res.status };
+      const responseType = res.headers.get('content-type') ?? '';
+      if (method === 'GET' && !responseType.includes('json')) {
         const bytes = Buffer.from(await res.arrayBuffer());
         if (bytes.length === 0 || bytes.length > 25 * 1024 * 1024) {
-          return { ok: false, error: 'signed document size is not acceptable' };
+          return { ok: false, error: 'signed document size is not acceptable', httpStatus: res.status };
         }
-        return { ok: true, error: null, bytes, contentType: res.headers.get('content-type') ?? 'application/pdf' };
+        return { ok: true, error: null, bytes, httpStatus: res.status,
+          contentType: responseType || 'application/pdf' };
       }
-      return { ok: true, error: null };
+      const json = (await res.json().catch(() => ({}))) as Json;
+      return { ok: true, error: null, json, httpStatus: res.status };
     } catch {
       return { ok: false, error: 'provider request failed' };
     }
@@ -1805,6 +1988,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         || typeof adapter.config.base_url !== 'string') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'E-signature is off for this scope. A System Admin enables it in Settings first.' });
     }
+    this.requireEsignProof(s.config, s.secret);
     const { externalId, error } = await this.esignPush(id, env, adapter);
     return this.door(Prisma.sql`SELECT esign_mark_sent(${id}::uuid, ${externalId}::text, ${error}::text) AS r`);
   }
@@ -1816,7 +2000,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * records the outcome through its own door (person or signed job).
    */
   private async esignPush(id: string, env: Json,
-      adapter: { config: Json; secret: string | null }): Promise<{ externalId: string | null; error: string | null }> {
+      adapter: { config: Json; secret: string | null }, job?: string):
+      Promise<{ externalId: string | null; error: string | null }> {
+    if (adapter.config.provider === 'adobe_sign') {
+      return this.adobePush(id, env, adapter, job);
+    }
     const url = `${(adapter.config.base_url as string).replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
     const bad = await checkWebhookUrl(url);
     if (bad) return { externalId: null, error: `provider URL refused: ${bad}` };
@@ -1830,6 +2018,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         headers: { 'Content-Type': 'application/json', Authorization: auth.header, 'Idempotency-Key': id },
         body: JSON.stringify({
           envelope_id: id, idempotency_key: id,
+          provider_fields: applyFieldMapping(this.esignFieldMapping(adapter.config), {
+            subject: env.subject, document_ref: env.document_ref,
+            record_register: env.record_register, record_id: env.record_id,
+            routing_mode: env.routing_mode, quorum: env.quorum,
+            requirement: env.requirement, assurance_level: env.assurance_level,
+            approval_level: env.approval_level, document_sha256: env.document_sha256,
+            ...((env.custom_fields as Json) ?? {}),
+          }).providerFields,
           provider: env.provider ?? (adapter.config.provider as string) ?? 'generic',
           account_id: (adapter.config.esign_account_id as string) ?? null,
           subject: env.subject, document_ref: env.document_ref, signers: env.signers,
@@ -1846,13 +2042,120 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         redirect: 'error',
       });
       const body = (await res.json().catch(() => ({}))) as Json;
-      if (!res.ok) return { externalId: null, error: `provider answered ${res.status}` };
       const externalId = typeof body.id === 'string' ? body.id
         : typeof body.envelope_id === 'string' ? body.envelope_id : null;
-      return { externalId, error: externalId ? null : 'provider returned no envelope id' };
+      const error = !res.ok ? `provider answered ${res.status}`
+        : externalId ? null : 'provider returned no envelope id';
+      await this.recordEsignDelivery({
+        envelopeId: id, provider: (adapter.config.provider as string) ?? 'generic',
+        operation: 'send', idempotencyKey: esignOperationKey(
+          (adapter.config.provider as string) ?? 'generic', 'send', id),
+        attempt: 1, ok: error === null, httpStatus: res.status, error,
+        config: adapter.config, payload: { envelope_id: id },
+      });
+      return { externalId: error === null ? externalId : null, error };
     } catch {
+      await this.recordEsignDelivery({
+        envelopeId: id, provider: (adapter.config.provider as string) ?? 'generic',
+        operation: 'send', idempotencyKey: esignOperationKey(
+          (adapter.config.provider as string) ?? 'generic', 'send', id),
+        attempt: 1, ok: false, httpStatus: null, error: 'provider request failed',
+        config: adapter.config, payload: { envelope_id: id },
+      });
       return { externalId: null, error: 'provider request failed' };
     }
+  }
+
+  /**
+   * Adobe Acrobat Sign native send (package 48): upload the document as a
+   * transient document (or reference the configured library document), create
+   * the agreement with participant sets + merge fields from the field mapping,
+   * and record the operation in the delivery log. The document bytes come from
+   * the envelope slot when document_ref is slot:<uuid>; a library document id
+   * in Settings is the alternative. No secret leaves the sealed slot.
+   */
+  private async adobePush(id: string, env: Json,
+      adapter: { config: Json; secret: string | null }, job?: string):
+      Promise<{ externalId: string | null; error: string | null }> {
+    const config = adapter.config;
+    const fail = async (error: string, httpStatus: number | null = null) => {
+      await this.recordEsignDelivery({
+        envelopeId: id, provider: 'adobe_sign', operation: 'send',
+        idempotencyKey: esignOperationKey('adobe_sign', 'send', id),
+        attempt: 1, ok: false, httpStatus, error, config, payload: { envelope_id: id },
+      });
+      return { externalId: null, error };
+    };
+    let transientDocumentId: string | undefined;
+    const libraryDocumentId = typeof config.esign_adobe_library_document_id === 'string'
+      ? config.esign_adobe_library_document_id : undefined;
+    if (!libraryDocumentId) {
+      const sourceQ = Prisma.sql`SELECT esign_source_file(${id}::uuid) AS r`;
+      const source = await (job ? this.doorJob(sourceQ, job) : this.door(sourceQ))
+        .catch(() => null);
+      if (!source || source.found !== true || typeof source.storage_key !== 'string') {
+        return fail('Adobe Sign needs a slot document or a library document id in Settings');
+      }
+      let bytes: Buffer;
+      try {
+        const stream = await this.storage.store.get(source.storage_key);
+        const chunks: Buffer[] = [];
+        for await (const chunk of stream) chunks.push(Buffer.from(chunk as Buffer));
+        bytes = Buffer.concat(chunks);
+      } catch {
+        return fail('the envelope document cannot be read from storage');
+      }
+      if (bytes.length === 0 || bytes.length > 25 * 1024 * 1024) {
+        return fail('the envelope document size is not acceptable');
+      }
+      const boundary = `esign-${createHash('sha256').update(id).digest('hex').slice(0, 24)}`;
+      const multipart = Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="File"; filename="document.pdf"\r\nContent-Type: application/pdf\r\n\r\n`, 'utf8'),
+        bytes,
+        Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8'),
+      ]);
+      const up = await this.esignProviderCall(config, adapter.secret, 'POST',
+        '/transientDocuments', undefined, multipart,
+        `multipart/form-data; boundary=${boundary}`);
+      if (!up.ok || typeof up.json?.transientDocumentId !== 'string') {
+        return fail(up.error ?? 'Adobe Sign returned no transient document id', up.httpStatus ?? null);
+      }
+      transientDocumentId = up.json.transientDocumentId;
+    }
+    const signers = Array.isArray(env.signers) ? env.signers as Json[] : [];
+    const { providerFields } = applyFieldMapping(this.esignFieldMapping(config), {
+      subject: env.subject, document_ref: env.document_ref,
+      record_register: env.record_register, record_id: env.record_id,
+      routing_mode: env.routing_mode, quorum: env.quorum,
+      requirement: env.requirement, assurance_level: env.assurance_level,
+      approval_level: env.approval_level, document_sha256: env.document_sha256,
+      ...((env.custom_fields as Json) ?? {}),
+    });
+    const payload = adobeAgreementPayload({
+      envelopeId: id, subject: String(env.subject ?? 'Signature request'),
+      signers: signers.map((x) => ({
+        name: typeof x.name === 'string' ? x.name : undefined,
+        email: String(x.email ?? ''),
+        role: typeof x.role === 'string' ? x.role : undefined,
+      })),
+      routingMode: String(env.routing_mode ?? 'parallel'),
+      transientDocumentId, libraryDocumentId, providerFields, config,
+      expiryDays: typeof env.expiry_days === 'number' ? env.expiry_days : null,
+    });
+    const created = await this.esignProviderCall(
+      config, adapter.secret, 'POST', '/agreements', payload);
+    const externalId = typeof created.json?.id === 'string' ? created.json.id : null;
+    if (!created.ok || !externalId) {
+      return fail(created.error ?? 'Adobe Sign returned no agreement id',
+        created.httpStatus ?? null);
+    }
+    await this.recordEsignDelivery({
+      envelopeId: id, provider: 'adobe_sign', operation: 'send',
+      idempotencyKey: esignOperationKey('adobe_sign', 'send', id),
+      attempt: 1, ok: true, httpStatus: created.httpStatus ?? null, error: null,
+      config, payload: { envelope_id: id, external_id: externalId },
+    });
+    return { externalId, error: null };
   }
 
   /** The endpoint test-send validates against: the admin-configured URL, or the provider default. */
@@ -1860,6 +2163,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (typeof config.esign_userinfo_url === 'string' && config.esign_userinfo_url) return config.esign_userinfo_url;
     const provider = (config.provider as string) ?? 'generic';
     if (provider === 'dropbox_sign') return 'https://api.hellosign.com/v3/account';
+    if (provider === 'adobe_sign') {
+      const base = typeof config.base_url === 'string' && config.base_url
+        ? config.base_url.replace(/\/$/, '') : ADOBE_SIGN_DEFAULT_BASE;
+      return `${base}/users/me`;
+    }
     if (provider === 'docusign') {
       const tokenUrl = config.esign_oauth_token_url as string | undefined;
       if (typeof tokenUrl === 'string' && tokenUrl) {
@@ -1891,6 +2199,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         return typeof id === 'string' ? id : null;
       }
       return null;
+    }
+    if (provider === 'adobe_sign') {
+      return typeof body.id === 'string' ? body.id
+        : typeof body.email === 'string' ? body.email : null;
     }
     if (provider === 'dropbox_sign') {
       const account = body.account;
@@ -2084,7 +2396,46 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       provider, auth_mode: mode, account_id: providerAccountId ?? accountId,
       endpoint_host: host, ok, error,
     })}::jsonb, ${b.reason}::text) AS r`);
-    return { ...recorded, enabled: s.enabled, provider_check: providerCheck, trust_checks: trust.checks };
+    await this.recordEsignDelivery({
+      provider, operation: 'test',
+      idempotencyKey: esignOperationKey(provider, 'test', host),
+      attempt: 1, ok, httpStatus: null, error, config: s.config,
+      payload: { provider, endpoint_host: host },
+    });
+    let proofExpiresAt: string | null = null;
+    if (ok && providerConfigured) {
+      // Leave the fresh-test proof bound to this exact config+secret
+      // fingerprint in the stored config (server-only, stripped from every
+      // response). Enabling or sending with any changed field is refused
+      // until a new successful test replaces it.
+      const exp = Date.now() + ESIGN_ACTIVATION_PROOF_TTL_MS;
+      const configWithProof = {
+        ...withoutEsignActivationProof(s.config),
+        [ESIGN_ACTIVATION_PROOF_KEY]: esignActivationProof(
+          this.encKey(), withoutEsignActivationProof(s.config), s.secret, exp),
+      };
+      await this.door(Prisma.sql`SELECT ext_setting_save(${'esign'}::text,
+        ${s.enabled}::boolean, ${JSON.stringify(configWithProof)}::jsonb,
+        ${null}::text, ${false}::boolean, ${b.reason}::text) AS r`);
+      proofExpiresAt = new Date(exp).toISOString();
+    }
+    return { ...recorded, enabled: s.enabled, provider_check: providerCheck,
+      trust_checks: trust.checks, activation_proof_expires_at: proofExpiresAt };
+  }
+
+  /** Adobe Sign webhook verification: echo the configured client id. The
+   *  client id is public identification, not a signature; event authenticity
+   *  still comes from the signed callback door above. */
+  async adobeWebhookVerify(clientId: string | undefined): Promise<{ clientId: string }> {
+    const s = await this.setting('esign', true);
+    const configured = typeof s.config.esign_adobe_client_id === 'string'
+      ? s.config.esign_adobe_client_id
+      : typeof s.config.esign_oauth_client_id === 'string'
+        ? s.config.esign_oauth_client_id : null;
+    if (!configured || !clientId || clientId !== configured) {
+      throw problems.unauthenticated('Adobe Sign client id does not match Settings.');
+    }
+    return { clientId: configured };
   }
 
   async listEsignTests(): Promise<Json> {
@@ -2128,11 +2479,41 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       && timingSafeEqual(Buffer.from(given, 'hex'), Buffer.from(expected, 'hex'));
     if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
     const payloadHash = createHash('sha256').update(raw).digest('hex');
+    const provider = typeof body.provider === 'string' ? body.provider
+      : (s.config.provider as string) ?? 'generic';
+    let normalized: Json = { ...body };
+    if (provider === 'adobe_sign' && typeof body.event === 'string') {
+      const adobe = normalizeAdobeWebhook(body);
+      if (!adobe.status || !adobe.externalId) {
+        throw problems.validation([{ path: '/event', code: 'invalid',
+          message: 'Unknown Adobe Sign event or missing agreement id.' }]);
+      }
+      normalized = {
+        status: adobe.status, external_id: adobe.externalId,
+        signer_email: adobe.signerEmail,
+        provider_fields: reverseFieldMapping(
+          this.esignFieldMapping(s.config), adobe.providerFields),
+      };
+      // Conflict policy + field mapping applied to the local entity first:
+      // a held/dropped backward move never reaches the lifecycle door.
+      const applied = await this.doorJob(Prisma.sql`SELECT esign_apply_inbound(
+        ${JSON.stringify({
+          external_id: adobe.externalId, status: adobe.status,
+          conflict_policy: this.esignConflictPolicy(s.config),
+          provider_fields: normalized.provider_fields,
+        })}::jsonb) AS r`, 'esign_callback');
+      if (applied.applied === false
+        && (applied.outcome === 'held_manual' || applied.outcome === 'drop_local_wins'
+          || applied.outcome === 'terminal_local')) {
+        return { ...applied, duplicate: false };
+      }
+    }
     const payload = {
-      ...body,
-      _provider: typeof body.provider === 'string' ? body.provider
-        : (s.config.provider as string) ?? 'generic',
-      _idempotency_key: delivery && delivery.trim() ? delivery.trim() : payloadHash,
+      ...normalized,
+      _provider: provider,
+      _idempotency_key: delivery && delivery.trim() ? delivery.trim()
+        : provider === 'adobe_sign' && typeof body.webhookNotificationId === 'string'
+          ? body.webhookNotificationId : payloadHash,
       _payload_hash: payloadHash,
     };
     const env = await this.doorJob(
@@ -2234,7 +2615,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Downloads the signed copy through the envelope adapter and lands it once (12314). */
   private async landSignedCopy(envelopeId: string, externalId: string): Promise<Json> {
     const adapter = await this.esignAdapterConfig(envelopeId, 'esign_callback');
-    const template = adapter.config.esign_download_path as string | undefined;
+    const template = (adapter.config.esign_download_path as string | undefined)
+      ?? (adapter.config.provider === 'adobe_sign'
+        ? '/agreements/{external_id}/combinedDocument' : undefined);
     if (!template) return { landing_status: 'pending', landing_error: 'no download path configured' };
     const got = await this.esignProviderCall(adapter.config, adapter.secret, 'GET',
       this.esignPath(template, externalId));
@@ -2326,7 +2709,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (typeof env.external_id === 'string' && env.external_id) {
       const adapter = await this.esignAdapterConfig(id);
       const template = adapter.config.esign_void_path as string | undefined;
-      if (template) {
+      if (adapter.config.provider === 'adobe_sign' && !template) {
+        const r = await this.esignProviderCall(adapter.config, adapter.secret, 'PUT',
+          `/agreements/${encodeURIComponent(env.external_id)}/state`,
+          { state: 'CANCELLED', cancellationInfo: { comment: b.reason } });
+        providerVoid = r.ok ? 'ok' : r.error;
+        await this.recordEsignDelivery({
+          envelopeId: id, provider: 'adobe_sign', operation: 'void',
+          idempotencyKey: esignOperationKey('adobe_sign', 'void', id),
+          attempt: 1, ok: r.ok, httpStatus: r.httpStatus ?? null,
+          error: r.error, config: adapter.config, payload: { envelope_id: id },
+        });
+      } else if (template) {
         const r = await this.esignProviderCall(adapter.config, adapter.secret, 'POST',
           this.esignPath(template, env.external_id), { reason: b.reason });
         providerVoid = r.ok ? 'ok' : r.error;
@@ -2366,7 +2760,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     for (const item of reminders) {
       if (typeof item.id !== 'string' || typeof item.external_id !== 'string') continue;
       const adapter = await this.esignAdapterConfig(item.id);
-      const template = adapter.config.esign_reminder_path as string | undefined;
+      const template = (adapter.config.esign_reminder_path as string | undefined)
+        ?? (adapter.config.provider === 'adobe_sign'
+          ? '/agreements/{external_id}/reminders' : undefined);
       if (!template) { item.provider_reminder = 'not_configured'; continue; }
       const sent = await this.esignProviderCall(adapter.config, adapter.secret, 'POST',
         this.esignPath(template, item.external_id), { reminder_count: item.reminder_count });
@@ -2401,9 +2797,167 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         || typeof adapter.config.base_url !== 'string') {
       return { status: typeof env?.status === 'string' ? env.status : 'draft' };
     }
-    const { externalId, error } = await this.esignPush(id, env, adapter);
+    const { externalId, error } = await this.esignPush(id, env, adapter, 'esign_sweep');
     return this.doorJob(Prisma.sql`SELECT esign_mark_sent(${id}::uuid,
       ${externalId}::text, ${error}::text) AS r`, 'esign_sweep');
+  }
+
+
+  async listEsignDelivery(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT esign_delivery_list(${100}::integer) AS r`);
+  }
+
+  async requeueEsignDelivery(id: string, raw: unknown): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const b = parse(testSendBody, raw);
+    return this.door(Prisma.sql`SELECT esign_delivery_requeue(
+      ${id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** Adobe signing URLs for the current participant set (native feature). */
+  async esignSigningUrls(id: string): Promise<Json> {
+    parse(z.string().uuid(), id);
+    const env = await this.getEnvelope(id);
+    const adapter = await this.esignAdapterConfig(id);
+    if (adapter.config.provider !== 'adobe_sign'
+      || typeof env.external_id !== 'string' || !env.external_id) {
+      throw new ProblemException(409, 'conflict', {
+        detail: 'Signing URLs are available for a sent Adobe Sign envelope.',
+      });
+    }
+    const r = await this.esignProviderCall(adapter.config, adapter.secret, 'GET',
+      `/agreements/${encodeURIComponent(env.external_id)}/signingUrls`);
+    await this.recordEsignDelivery({
+      envelopeId: id, provider: 'adobe_sign', operation: 'signing_urls',
+      idempotencyKey: esignOperationKey('adobe_sign', 'signing_urls', id),
+      attempt: 1, ok: r.ok, httpStatus: r.httpStatus ?? null, error: r.error,
+      config: adapter.config, payload: { envelope_id: id },
+    });
+    if (!r.ok) {
+      throw new ProblemException(502, 'service_unavailable', { detail: r.error ?? 'provider request failed' });
+    }
+    return r.json ?? {};
+  }
+
+  /** Register the Adobe webhook subscription for the configured events. */
+  async registerAdobeWebhook(raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      webhook_url: httpsUrl, reason,
+    }).strict(), raw);
+    const s = await this.setting('esign');
+    if (!s.enabled || s.config.provider !== 'adobe_sign' || !s.secret) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'Adobe Sign is off. A System Admin enables it in Settings first.',
+      });
+    }
+    this.requireEsignProof(s.config, s.secret);
+    const r = await this.esignProviderCall(s.config, s.secret, 'POST', '/webhooks', {
+      name: 'E-signature connector',
+      scope: 'ACCOUNT',
+      state: 'ACTIVE',
+      webhookSubscriptionEvents: [
+        'AGREEMENT_CREATED', 'AGREEMENT_ACTION_REQUESTED', 'AGREEMENT_ACTION_COMPLETED',
+        'AGREEMENT_WORKFLOW_COMPLETED', 'AGREEMENT_REJECTED', 'AGREEMENT_RECALLED',
+        'AGREEMENT_EXPIRED',
+      ],
+      webhookUrlInfo: { url: b.webhook_url },
+    });
+    await this.recordEsignDelivery({
+      provider: 'adobe_sign', operation: 'webhook_register',
+      idempotencyKey: esignOperationKey('adobe_sign', 'webhook_register', b.webhook_url),
+      attempt: 1, ok: r.ok, httpStatus: r.httpStatus ?? null, error: r.error,
+      config: s.config, payload: { webhook_host: this.hostOf(b.webhook_url) },
+    });
+    if (!r.ok) {
+      throw new ProblemException(502, 'service_unavailable', { detail: r.error ?? 'provider request failed' });
+    }
+    return { registered: true, id: r.json?.id ?? null, reason: b.reason };
+  }
+
+  /**
+   * Paginated inbound pull (point 6): walk every page of the provider list
+   * (Adobe cursor pagination; generic page cursor), apply each agreement to
+   * its local envelope through the field mapping + conflict policy, and store
+   * the cursor + counts. Bounded by the Settings page size / max pages; a
+   * provider failure is recorded in the delivery log with retry state.
+   */
+  async syncEsign(raw: unknown): Promise<Json> {
+    const b = parse(testSendBody, raw);
+    const s = await this.setting('esign');
+    if (!s.enabled || !s.secret || typeof s.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'E-signature is off. A System Admin enables it in Settings first.',
+      });
+    }
+    this.requireEsignProof(s.config, s.secret);
+    const provider = (s.config.provider as string) ?? 'generic';
+    const pageSize = typeof s.config.esign_page_size === 'number' ? s.config.esign_page_size : 50;
+    const maxPages = typeof s.config.esign_max_pages === 'number' ? s.config.esign_max_pages : 20;
+    const counts = { pages: 0, seen: 0, applied: 0, held_manual: 0,
+      drop_local_wins: 0, terminal_local: 0, unknown_external_id: 0 };
+    let cursor: string | null = null;
+    for (let page = 0; page < maxPages; page += 1) {
+      const path = provider === 'adobe_sign'
+        ? `/agreements?pageSize=${pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+        : `/envelopes?page_size=${pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const r = await this.esignProviderCall(s.config, s.secret, 'GET', path);
+      if (!r.ok || !r.json) {
+        await this.recordEsignDelivery({
+          provider, operation: 'sync_pull',
+          idempotencyKey: esignOperationKey(provider, 'sync_pull', cursor ?? 'start'),
+          attempt: 1, ok: false, httpStatus: r.httpStatus ?? null,
+          error: r.error, config: s.config, payload: { page },
+        });
+        throw new ProblemException(502, 'service_unavailable', {
+          detail: r.error ?? 'provider request failed',
+        });
+      }
+      const { items, nextCursor } = provider === 'adobe_sign'
+        ? adobePage(r.json, 'userAgreementList')
+        : adobePage(r.json, 'items');
+      counts.pages += 1;
+      for (const item of items) {
+        counts.seen += 1;
+        const externalId = typeof item.id === 'string' ? item.id
+          : typeof item.external_id === 'string' ? item.external_id : null;
+        if (!externalId) { counts.unknown_external_id += 1; continue; }
+        const rawStatus = typeof item.status === 'string' ? item.status : '';
+        const status = provider === 'adobe_sign'
+          ? (ADOBE_STATUS_MAP[rawStatus] ?? rawStatus.toLowerCase())
+          : rawStatus.toLowerCase();
+        const decision = esignConflictDecision(
+          this.esignConflictPolicy(s.config), 'sent', status);
+        void decision;
+        const fields = Array.isArray(item.formFields) ? item.formFields : [];
+        const providerFields = reverseFieldMapping(this.esignFieldMapping(s.config),
+          Object.fromEntries(fields
+            .filter((f): f is Json => !!f && typeof f === 'object')
+            .filter((f) => typeof f.name === 'string')
+            .map((f) => [f.name as string, f.value ?? null])));
+        const applied = await this.door(Prisma.sql`SELECT esign_apply_inbound(
+          ${JSON.stringify({
+            external_id: externalId, status,
+            conflict_policy: this.esignConflictPolicy(s.config),
+            provider_fields: providerFields,
+            provider_updated_at: typeof item.modifiedDate === 'string'
+              ? item.modifiedDate : null,
+          })}::jsonb) AS r`);
+        const outcome = String(applied.outcome ?? 'unknown_external_id');
+        if (outcome in counts) counts[outcome as keyof typeof counts] += 1;
+      }
+      cursor = nextCursor;
+      if (!cursor) break;
+    }
+    await this.door(Prisma.sql`SELECT esign_sync_state_save(${JSON.stringify({
+      provider, cursor, counts,
+    })}::jsonb) AS r`);
+    await this.recordEsignDelivery({
+      provider, operation: 'sync_pull',
+      idempotencyKey: esignOperationKey(provider, 'sync_pull', 'complete'),
+      attempt: 1, ok: true, httpStatus: 200, error: null,
+      config: s.config, payload: counts,
+    });
+    return { provider, ...counts, cursor, reason: b.reason };
   }
 
   async listEsignAdapters(): Promise<Json> {
@@ -2416,6 +2970,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // will actually run with (adapter values over the global setting).
     const global = await this.setting('esign');
     this.validateTrustConfig({ ...global.config, ...(b.config as Json) }, b.enabled);
+    if (b.enabled) this.requireEsignProof(global.config, global.secret);
     const enc = b.secret
       ? encryptSecret(this.encKey(), 'ext:esign:adapter', Buffer.from(b.secret, 'utf8')) : null;
     const payload = {

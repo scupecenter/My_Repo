@@ -32,7 +32,7 @@ const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/);
  * config preserved verbatim by adoption round-trips through both schemas.
  */
 export const adoptedConfigShape = {
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'adobe_sign', 'generic']).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),

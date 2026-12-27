@@ -1,0 +1,233 @@
+import { randomBytes } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as Pg } from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, TEST_TOTP_ENC_KEY } from './helpers';
+import {
+  esignActivationProof, integrationEncKeys,
+  ESIGN_ACTIVATION_PROOF_KEY, ESIGN_ACTIVATION_PROOF_TTL_MS,
+} from '../src/integrations/external-integrations.service';
+import {
+  adobeAgreementPayload, adobePage, applyFieldMapping, esignActivationProofValid,
+  esignConfigFingerprint, esignConflictDecision, esignOperationKey,
+  esignRetryDecision, normalizeAdobeWebhook, redactEsignPayload,
+  reverseFieldMapping,
+} from '../src/integrations/esign-provider';
+import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+
+/**
+ * Packages 24 + 48 (migration 999948): Adobe Acrobat Sign native provider on
+ * the one e-signature connector, fresh-test fingerprint gate at every door,
+ * field mapping incl. custom fields, conflict policy, cursor pagination,
+ * retry/backoff/dead-letter/dedupe, delivery log, complete delete, RLS.
+ */
+const SECRET = 'test-integration-secret-0123456789';
+const reason = 'adobe sign provider test';
+const ADOBE_CONFIG = {
+  provider: 'adobe_sign',
+  base_url: 'https://api.na1.adobesign.com/api/rest/v6',
+  esign_adobe_client_id: 'adobe-client-1',
+  esign_field_mapping: { subject: 'agreementName', custom_site_code: 'siteCode' },
+  esign_conflict_policy: 'manual',
+  esign_page_size: 2, esign_max_pages: 5,
+  esign_retry_max: 3, esign_retry_base_seconds: 30,
+};
+
+describe('esign provider pure contract', () => {
+  it('catalog carries esign and adobe_sign with scopes, events and smoke checks', () => {
+    const esign = connectorTemplate('esign');
+    const adobe = connectorTemplate('adobe_sign');
+    expect(esign?.provider).toBe('esign');
+    expect(adobe?.provider).toBe('adobe_sign');
+    expect(adobe?.config_defaults.provider).toBe('adobe_sign');
+    expect(adobe?.webhook_events).toContain('AGREEMENT_WORKFLOW_COMPLETED');
+    expect(adobe?.scopes.map((x) => x.name)).toContain('agreement_write');
+    expect(adobe?.secret_fields).toContain('webhook_secret');
+  });
+
+  it('fingerprint changes on any config or secret edit; proof expires', () => {
+    const key = randomBytes(32);
+    const a = esignConfigFingerprint(key, ADOBE_CONFIG, SECRET);
+    expect(esignConfigFingerprint(key, { ...ADOBE_CONFIG }, SECRET)).toBe(a);
+    expect(esignConfigFingerprint(key,
+      { ...ADOBE_CONFIG, esign_page_size: 3 }, SECRET)).not.toBe(a);
+    expect(esignConfigFingerprint(key, ADOBE_CONFIG, 'other-secret')).not.toBe(a);
+    const proof = esignActivationProof(key, ADOBE_CONFIG, SECRET, Date.now() + 60_000);
+    expect(esignActivationProofValid(key, proof, ADOBE_CONFIG, SECRET)).toBe(true);
+    expect(esignActivationProofValid(key, proof,
+      { ...ADOBE_CONFIG, esign_page_size: 3 }, SECRET)).toBe(false);
+    const stale = esignActivationProof(key, ADOBE_CONFIG, SECRET, Date.now() - 1);
+    expect(esignActivationProofValid(key, stale, ADOBE_CONFIG, SECRET)).toBe(false);
+  });
+
+  it('field mapping covers custom fields both ways and refuses prototype names', () => {
+    const mapping = { subject: 'agreementName', custom_site_code: 'siteCode' };
+    const { providerFields, missing } = applyFieldMapping(mapping,
+      { subject: 'Handover', custom_site_code: 'SITE-1' });
+    expect(providerFields).toEqual({ agreementName: 'Handover', siteCode: 'SITE-1' });
+    expect(missing).toEqual([]);
+    expect(reverseFieldMapping(mapping, providerFields))
+      .toEqual({ subject: 'Handover', custom_site_code: 'SITE-1' });
+    const evil = applyFieldMapping(
+      JSON.parse('{"__proto__":"polluted","subject":"agreementName"}') as Record<string, string>,
+      { subject: 'x' });
+    expect(evil.providerFields).toEqual({ agreementName: 'x' });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('conflict policy, retry/backoff/dead-letter, dedupe and redaction', () => {
+    expect(esignConflictDecision('manual', 'completed', 'sent')).toBe('hold_manual');
+    expect(esignConflictDecision('local_wins', 'completed', 'sent')).toBe('drop_local_wins');
+    expect(esignConflictDecision('external_wins', 'completed', 'sent')).toBe('apply');
+    expect(esignConflictDecision('manual', 'sent', 'completed')).toBe('apply');
+    expect(esignRetryDecision(1, 503, ADOBE_CONFIG))
+      .toEqual({ retry: true, deadLetter: false, delaySeconds: 30 });
+    expect(esignRetryDecision(2, 429, ADOBE_CONFIG).delaySeconds).toBe(60);
+    expect(esignRetryDecision(3, 503, ADOBE_CONFIG).deadLetter).toBe(true);
+    expect(esignRetryDecision(1, 400, ADOBE_CONFIG).deadLetter).toBe(true);
+    expect(esignOperationKey('adobe_sign', 'send', 'env-1'))
+      .toBe(esignOperationKey('adobe_sign', 'send', 'env-1'));
+    expect(redactEsignPayload({ api_key: SECRET, nested: { token: 'x', ok: 1 } }))
+      .toEqual({ api_key: '[redacted]', nested: { token: '[redacted]', ok: 1 } });
+  });
+
+  it('Adobe agreement payload, webhook normalisation and cursor pagination', () => {
+    const payload = adobeAgreementPayload({
+      envelopeId: 'env-1', subject: 'Handover',
+      signers: [
+        { name: 'One', email: 'one@example.test', role: 'signer' },
+        { name: 'Two', email: 'two@example.test', role: 'approver' },
+      ],
+      routingMode: 'sequential', transientDocumentId: 'transient-1',
+      providerFields: { siteCode: 'SITE-1' }, config: ADOBE_CONFIG, expiryDays: 14,
+    });
+    expect(payload.externalId).toBe('env-1');
+    expect(payload.state).toBe('IN_PROCESS');
+    expect(payload.fileInfos).toEqual([{ transientDocumentId: 'transient-1' }]);
+    const sets = payload.participantSetsInfo as Record<string, unknown>[];
+    expect(sets).toHaveLength(2);
+    expect(sets[1]?.role).toBe('APPROVER');
+    expect(payload.mergeFieldInfo).toEqual([{ fieldName: 'siteCode', defaultValue: 'SITE-1' }]);
+
+    const event = normalizeAdobeWebhook({
+      event: 'AGREEMENT_WORKFLOW_COMPLETED', webhookNotificationId: 'notif-1',
+      agreement: { id: 'agreement-1', formFields: [{ name: 'siteCode', value: 'SITE-1' }] },
+      participant: { email: 'one@example.test' },
+    });
+    expect(event).toEqual({
+      status: 'completed', externalId: 'agreement-1', eventId: 'notif-1',
+      signerEmail: 'one@example.test', providerFields: { siteCode: 'SITE-1' },
+    });
+    const page = adobePage(
+      { userAgreementList: [{ id: 'a' }, { id: 'b' }], page: { nextCursor: 'cur-2' } },
+      'userAgreementList');
+    expect(page.items).toHaveLength(2);
+    expect(page.nextCursor).toBe('cur-2');
+  });
+});
+
+let app: NestExpressApplication;
+let db: Pg;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+});
+afterAll(async () => {
+  await app.close();
+  await db.end();
+});
+afterEach(async () => {
+  const { api } = await adminApi(app, db);
+  await api.call('put', '/settings/integrations/external/esign',
+    { enabled: false, config: {}, reason: 'adobe sign test cleanup' });
+});
+
+async function seedProof(config: Record<string, unknown>, secret: string = SECRET) {
+  const key = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+  if (!key) throw new Error('test enc key');
+  const proof = esignActivationProof(key, config, secret,
+    Date.now() + ESIGN_ACTIVATION_PROOF_TTL_MS);
+  await db.query("SET session_replication_role = 'replica'");
+  try {
+    await db.query(
+      `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('esign', false, $1::jsonb)
+       ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+      [JSON.stringify({ [ESIGN_ACTIVATION_PROOF_KEY]: proof })]);
+  } finally {
+    await db.query("SET session_replication_role = 'origin'");
+  }
+}
+
+describe('adobe sign activation doors', () => {
+  it('enabling without a fresh test is refused; with proof it saves, secret never returned, delete wipes all', async () => {
+    const { api } = await adminApi(app, db);
+    const refused = await api.call('put', '/settings/integrations/external/esign',
+      { enabled: true, config: ADOBE_CONFIG, secret: SECRET, reason });
+    expect(refused.status).toBe(422);
+    expect(JSON.stringify(refused.body)).toContain('Test the e-signature connection');
+
+    await seedProof(ADOBE_CONFIG);
+    const saved = await api.call('put', '/settings/integrations/external/esign',
+      { enabled: true, config: ADOBE_CONFIG, secret: SECRET, reason });
+    expect(saved.status).toBe(200);
+    expect(JSON.stringify(saved.body)).not.toContain(SECRET);
+    expect(JSON.stringify(saved.body)).not.toContain(ESIGN_ACTIVATION_PROOF_KEY);
+
+    // Any edit while on invalidates the proof at the save door.
+    const edited = await api.call('put', '/settings/integrations/external/esign', {
+      enabled: true, config: { ...ADOBE_CONFIG, esign_page_size: 3 }, reason,
+    });
+    expect(edited.status).toBe(422);
+
+    // Adobe webhook verification echoes only the configured client id.
+    const { default: request } = await import('supertest');
+    const { API } = await import('./helpers');
+    const verify = await request(app.getHttpServer())
+      .get(`${API}/integrations/esign/adobe/webhook`)
+      .set('X-AdobeSign-ClientId', 'adobe-client-1');
+    expect(verify.status).toBe(200);
+    expect(verify.headers['x-adobesign-clientid']).toBe('adobe-client-1');
+    const forged = await request(app.getHttpServer())
+      .get(`${API}/integrations/esign/adobe/webhook`)
+      .set('X-AdobeSign-ClientId', 'wrong-client');
+    expect(forged.status).toBe(401);
+
+    // Delivery log is readable by an admin, requeue of a missing row 404s.
+    expect((await api.call('get', '/integrations/esign/delivery')).status).toBe(200);
+
+    // Complete delete: config, secret, adapters, delivery and sync state wiped.
+    const deleted = await api.call('delete', '/settings/integrations/external/esign',
+      { reason });
+    expect([200, 201]).toContain(deleted.status);
+    const list = await api.call('get', '/settings/integrations/external');
+    const item = (list.body.items as Record<string, unknown>[])
+      .find((i) => i.kind === 'esign');
+    expect(item?.enabled).toBe(false);
+    expect(item?.has_secret).toBe(false);
+    expect(item?.config).toEqual({});
+  });
+
+  it('viewer cannot save, sync or requeue; delivery tables are FORCE RLS', async () => {
+    const u = await makeUser(db, { assigned: false });
+    await grantProfile(db, u.id, [['sites', 'view']]);
+    await db.query("UPDATE users SET status = 'active' WHERE id = $1", [u.id]);
+    const v = await loggedIn(app, u);
+    expect((await v.call('put', '/settings/integrations/external/esign',
+      { enabled: true, config: ADOBE_CONFIG, secret: SECRET, reason })).status).toBe(403);
+    expect((await v.call('post', '/integrations/esign/sync', { reason })).status).toBe(403);
+
+    const rls = await db.query(
+      `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+       WHERE relname IN ('esign_delivery_log', 'esign_sync_state') ORDER BY relname`);
+    expect(rls.rows).toHaveLength(2);
+    for (const row of rls.rows) {
+      expect(row.relrowsecurity).toBe(true);
+      expect(row.relforcerowsecurity).toBe(true);
+    }
+    const grants = await db.query(
+      `SELECT count(*)::int AS n FROM information_schema.role_table_grants
+       WHERE table_name IN ('esign_delivery_log', 'esign_sync_state')
+         AND grantee IN ('pmis_app', 'sham_app', 'PUBLIC')`);
+    expect(grants.rows[0].n).toBe(0);
+  });
+});

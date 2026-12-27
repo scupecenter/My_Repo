@@ -194,6 +194,43 @@ export class EsignController {
     return this.svc.listEsignTests();
   }
 
+  @Post('sync')
+  sync(@Body() body: unknown) {
+    return this.svc.syncEsign(body);
+  }
+
+  @Get('delivery')
+  @Header('Cache-Control', 'no-store')
+  delivery() {
+    return this.svc.listEsignDelivery();
+  }
+
+  @Post('delivery/:id/requeue')
+  requeueDelivery(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.requeueEsignDelivery(id, body);
+  }
+
+  @Get('envelopes/:id/signing-urls')
+  @Header('Cache-Control', 'no-store')
+  signingUrls(@Param('id') id: string) {
+    return this.svc.esignSigningUrls(id);
+  }
+
+  @Post('adobe/webhook-register')
+  registerAdobeWebhook(@Body() body: unknown) {
+    return this.svc.registerAdobeWebhook(body);
+  }
+
+  @Public()
+  @Get('adobe/webhook')
+  adobeWebhookVerify(@Headers('x-adobesign-clientid') clientId: string | undefined,
+    @Res() res: Response) {
+    return this.svc.adobeWebhookVerify(clientId).then((r) => {
+      res.setHeader('X-AdobeSign-ClientId', r.clientId);
+      res.status(200).json({ xAdobeSignClientId: r.clientId });
+    });
+  }
+
   @Public()
   @Post('callback')
   @HttpCode(200)

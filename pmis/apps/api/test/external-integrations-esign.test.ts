@@ -1,7 +1,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api } from './helpers';
+import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { esignActivationProof, integrationEncKeys, ESIGN_ACTIVATION_PROOF_KEY, ESIGN_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /**
  * E-signature provider auth + test-send (migration 12314): provider fields, OAuth modes, test runs.
@@ -36,7 +37,27 @@ async function viewer(): Promise<Api> {
   return loggedIn(app, u);
 }
 
+
+/** Seeds the fresh-test proof a successful connection test would have left for
+ *  the exact config+secret (the test provider URL is refused by SSRF checks). */
+async function seedEsignProof(config: Record<string, unknown>, secret: string = SECRET) {
+  const key = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
+  if (!key) throw new Error('test enc key');
+  const proof = esignActivationProof(key, config, secret,
+    Date.now() + ESIGN_ACTIVATION_PROOF_TTL_MS);
+  await db.query("SET session_replication_role = 'replica'");
+  try {
+    await db.query(
+      `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('esign', false, $1::jsonb)
+       ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+      [JSON.stringify({ [ESIGN_ACTIVATION_PROOF_KEY]: proof })]);
+  } finally {
+    await db.query("SET session_replication_role = 'origin'");
+  }
+}
+
 async function saveEsign(api: Api, config: Record<string, unknown>, secret: string | undefined = SECRET) {
+  await seedEsignProof(config, secret ?? SECRET);
   return api.call('put', '/settings/integrations/external/esign', {
     enabled: true, config, ...(secret === undefined ? {} : { secret }), reason,
   });
