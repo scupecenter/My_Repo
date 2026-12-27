@@ -29,7 +29,8 @@ export function parseMeetingSummary(text: string): MeetingSummary | null {
   const jsonText = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   try {
     const parsed = JSON.parse(jsonText) as Record<string, unknown>;
-    if (parsed && typeof parsed.summary === 'string' && parsed.summary.trim()) {
+    if (parsed && typeof parsed === 'object' && ('summary' in parsed || 'decisions' in parsed || 'actions' in parsed)) {
+      if (typeof parsed.summary !== 'string' || !parsed.summary.trim()) return null;
       return {
         summary: parsed.summary.trim().slice(0, 20000),
         decisions: cleanList(parsed.decisions),

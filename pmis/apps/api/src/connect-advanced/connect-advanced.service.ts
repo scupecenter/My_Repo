@@ -271,11 +271,12 @@ export class ConnectAdvancedService {
     if (!src) return this.door(Prisma.sql`SELECT meeting_artifact_add(${this.id(meetingId)}::uuid,
       'summary'::text, ''::text, NULL::text, ''::text, '{}'::jsonb) AS r`)
       .then(() => ({ written: false, reason: 'unknown_artifact' }));
+    if (!src.body?.trim()) return { written: false, reason: 'empty_artifact', ai_written: false };
     let aiSummary: ReturnType<typeof parseMeetingSummary> = null;
     let aiCallId: string | null = null;
     let aiReason = 'ai_unavailable';
     try {
-      const r = await this.ai.runFeature('summarize', meetingSummaryPrompt(src.body), [], ['meeting']);
+      const r = await this.ai.runFeature('summarize', meetingSummaryPrompt(src.body), [], ['meeting'], { sensitivity: 'sensitive' });
       aiSummary = parseMeetingSummary(r.text);
       aiCallId = r.id;
       if (!aiSummary) aiReason = 'ai_empty_answer';

@@ -14,5 +14,6 @@ describe('real AI meeting summary (package 25)', () => {
   it('plain text becomes the summary, never a fake structure', () => {
     expect(parseMeetingSummary('Just a summary.')).toEqual({ summary: 'Just a summary.', decisions: [], actions: [] });
     expect(parseMeetingSummary('   ')).toBeNull();
+    expect(parseMeetingSummary('{"summary":"","decisions":["D"],"actions":[]}')).toBeNull();
   });
 });
