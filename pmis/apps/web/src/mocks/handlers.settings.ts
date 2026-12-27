@@ -602,14 +602,6 @@ export const settingsHandlers = [
     if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
     return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap, daily_budget: BI().daily_calls, daily_used: 0 });
   }),
-  http.get(`${B}/settings/payment`, () => { const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ enabled: false, provider: null, secret_configured: false, fingerprint: null, version: 0 }); }),
-  http.put(`${B}/settings/payment`, async ({ request }) => { const g = needAdmin(); if (g) return g;
-    const b = await body<{ reason?: string }>(request);
-    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
-    return HttpResponse.json({ enabled: false, provider: null, secret_configured: false, fingerprint: null, version: 1 }); }),
-  http.post(`${B}/settings/payment/test`, () => { const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ ok: false, detail: 'payment gateway is off', fingerprint: 'mockfingerprint0' }); }),
   http.get(`${B}/settings/license-key`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ enabled: false, key_configured: false, fingerprint: null, version: 0 }); }),
   http.put(`${B}/settings/license-key`, async ({ request }) => { const g = needAdmin(); if (g) return g;

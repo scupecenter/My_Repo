@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Sham code-integrity manifest tool (all code files, SHA-256 + Ed25519 signature).
+// Code-integrity manifest tool (all code files, SHA-256 + Ed25519 signature).
 //
 //   Vendor / packaging side (private key stays offline, never ships to a client):
 //     node code-integrity.mjs keygen --private vendor-private.pem --public integrity-public-key.pub

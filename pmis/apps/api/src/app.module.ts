@@ -630,7 +630,7 @@ GuestAccessController,
       Perf57MeasureController, // PERF-05/PERF-07 measurement at scale + N+1 limits
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
       DuplicateRowsSettingsController,
-      ActivationController, // activation: payment, license key, languages (own line)
+      ActivationController, // activation: license key, voice, languages (own line)
       SiteApplicabilityController, // P1 (0052)
       PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       PmoBusinessCasesController, Pmo14BenefitsController, // business case/economics/PIR (11624)

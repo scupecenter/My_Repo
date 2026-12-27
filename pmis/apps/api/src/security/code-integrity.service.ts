@@ -76,18 +76,18 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     const rows = await this.db.client.$queryRaw<{ a: unknown; b: unknown }[]>`
       SELECT calc_setting('security.code_integrity', '{}'::jsonb) AS a,
              calc_setting('security.integrity_alerts', '{}'::jsonb) AS b`;
-    const rawIntegrity = (rows[0]?.a ?? {}) as { public_key_pem?: string };
+    const rawIntegrity = (rows[0]?.a ?? {}) as { public_key_pem?: string; update_descriptor_path?: string };
     return {
       integrity: { ...parseCodeIntegritySettings(rows[0]?.a),
-        public_key_pem: rawIntegrity.public_key_pem } as CodeIntegritySettings,
+        public_key_pem: rawIntegrity.public_key_pem,
+        update_descriptor_path: rawIntegrity.update_descriptor_path } as CodeIntegritySettings,
       alerts: parseIntegrityAlertSettings(rows[0]?.b),
     };
   }
 
-  /** The installed code root: setting, then SHAM_CODE_ROOT, then the first ancestor holding pmis/tools/install. */
+  /** The installed code root: the setting, then the first ancestor holding pmis/tools/install. */
   private codeRoot(settings: CodeIntegritySettings): string {
     if (settings.code_root) return resolve(settings.code_root);
-    if (process.env.SHAM_CODE_ROOT) return resolve(process.env.SHAM_CODE_ROOT);
     let dir = resolve(process.cwd());
     for (let i = 0; i < 8; i++) {
       if (existsSync(join(dir, 'pmis', 'tools', 'install'))) return dir;
@@ -126,12 +126,13 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       if (!integrity.enabled) return [];
       const root = this.codeRoot(integrity);
       const manifestPath =
-        integrity.manifest_path || process.env.SHAM_INTEGRITY_MANIFEST || join(root, 'pmis', 'integrity-manifest.json');
+        integrity.manifest_path || join(root, 'pmis', 'integrity-manifest.json');
       const manifest = readManifest(manifestPath);
       const publicKey = await this.publicKey(integrity);
       const findings = verifyIntegrity(root, manifest, publicKey, integrity.exclusions);
       // An update descriptor left by an update attempt must carry the vendor signature.
-      const descriptorPath = process.env.SHAM_UPDATE_DESCRIPTOR;
+      const descriptorPath = (integrity as CodeIntegritySettings & { update_descriptor_path?: string })
+        .update_descriptor_path || join(root, 'pmis', 'update-descriptor.json');
       if (descriptorPath && existsSync(descriptorPath)) {
         let descriptor: { signature?: string; payload?: string } | null = null;
         try {
@@ -173,7 +174,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       if (!integrity.enabled) return { status: 'unknown', detail: 'Code integrity checks are off in Settings.', checked_at, source: 'live', findings: 0 };
       const root = this.codeRoot(integrity);
       const manifestPath =
-        integrity.manifest_path || process.env.SHAM_INTEGRITY_MANIFEST || join(root, 'pmis', 'integrity-manifest.json');
+        integrity.manifest_path || join(root, 'pmis', 'integrity-manifest.json');
       const findings = verifyIntegrity(root, readManifest(manifestPath), await this.publicKey(integrity), integrity.exclusions);
       if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0 };
       return {

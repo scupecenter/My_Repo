@@ -181,11 +181,8 @@ const MANIFEST_CANDIDATES = [
  * caller falls back to the integrity status field in the protection settings.
  */
 export function integrityManifestStatus(
-  env: NodeJS.ProcessEnv = process.env,
 ): { status: string; detail: string; checked_at: string | null; source: string } | null {
-  const paths = env.SHAM_INTEGRITY_MANIFEST_PATH
-    ? [env.SHAM_INTEGRITY_MANIFEST_PATH]
-    : MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
+  const paths = MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;
     try {
