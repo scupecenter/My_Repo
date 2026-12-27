@@ -12,7 +12,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { aiConnectionFingerprint, aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -377,7 +377,8 @@ export class AiService {
         || (candP.embeddings_model ?? curP.embeddings_model ?? "") !== (curP.embeddings_model ?? "");
       const becomingLive = !wasLive.includes(kind);
       if (!becomingLive && !(kind === "external" && candidateChanged)) continue;
-      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${kind}::text) AS r`);
+      const fingerprint = aiConnectionFingerprint(kind, { ...candP, embeddings_model: candP.embeddings_model ?? curP?.embeddings_model ?? "" });
+      const state = await this.one<string>(Prisma.sql`SELECT ai_connection_test_state(${kind}::text, ${fingerprint}::text) AS r`);
       if (state === "failed")
         throw new ProblemException(422, "validation_failed", { detail: `The last connection test of the ${kind} provider failed; fix the endpoint, model or key, test again, and only then activate.` });
       if (kind === "external" && (state !== "ok" || candidateChanged))
@@ -470,15 +471,15 @@ export class AiService {
   /** 999712: the audit row of a refused/failed connection test must survive the request transaction
    * rolling back when the refusal is rethrown, so it is written in a side transaction that begins
    * the same verified request context; the success row rides the request transaction as before. */
-  private async auditTestFailure(provider: AiProviderKind, code: string, ms: number): Promise<void> {
+  private async auditTestFailure(provider: AiProviderKind, code: string, ms: number, fingerprint: string): Promise<void> {
     const ctx = this.db.requestContext;
     if (!ctx) {
-      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
       return;
     }
     await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, ctx);
-      await tx.$queryRaw(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer) AS r`);
+      await tx.$queryRaw(Prisma.sql`SELECT admin_ai_test_audit(${provider}::text, ${false}::boolean, ${code}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
     });
   }
 
@@ -487,11 +488,12 @@ export class AiService {
    * 999712: every outcome (ok, refused, failed) is audited through admin_ai_test_audit with a short error code only —
    * never the provider text and never the key — and no ai_calls row is written. A failed audit write fails the test
    * closed rather than reporting an unaudited success. */
-  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
+  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number; fingerprint: string; embeddings_tested: boolean }> {
     const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
     await this.access.requireAdmin("ai", "edit");
     await this.stepUp.require(auth);
     const started = Date.now();
+    let fingerprint = "";
     try {
       const { cfg, keys } = await this.connection();
       const p = cfg.providers[b.provider];
@@ -502,16 +504,25 @@ export class AiService {
       // bypassed by testing, and an external ping with a cap but no price is refused like any
       // call. The refusal is audited like every other outcome, so the gate sits inside the try.
       await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
+      fingerprint = aiConnectionFingerprint(b.provider, p);
       const bounded = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
       if (!bounded) throw new Error("timeout budget spent");
       await callModel(b.provider, bounded, model, keys[b.provider], "Reply with the single word: OK");
+      // Package 25: a configured embeddings model is tested too, through the same pinned
+      // endpoint and sealed key; chat-only success never activates an untested embeddings model.
+      const embeddingsModel = (p.embeddings_model ?? "").trim();
+      if (embeddingsModel) {
+        const boundedEmb = boundedProvider(p, Date.now() + AI_CALL_BUDGET_MS);
+        if (!boundedEmb) throw new Error("timeout budget spent");
+        await callEmbeddings(b.provider, boundedEmb, embeddingsModel, keys[b.provider], "OK");
+      }
       const ms = Date.now() - started;
-      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer) AS r`);
-      return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms };
+      await this.one(Prisma.sql`SELECT admin_ai_test_audit(${b.provider}::text, ${true}::boolean, ${""}::text, ${ms}::integer, ${fingerprint}::text) AS r`);
+      return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms, fingerprint, embeddings_tested: !!embeddingsModel };
     } catch (e) {
       const ms = Date.now() - started;
       const code = testAuditCode(e);
-      await this.auditTestFailure(b.provider, code, ms);
+      await this.auditTestFailure(b.provider, code, ms, fingerprint);
       throw e;
     }
   }
@@ -875,7 +886,12 @@ export class AiService {
   }
 
   async runEmbeddings(text: string, opts: { portfolio_id?: string | null } = {}): Promise<number[]> {
-    await this.assertInternalCaller();
+    const caller = await this.assertInternalCaller();
+    // Package 25: embeddings ride the same doors as chat — capability registry, AI access,
+    // the semantic_index switch (OFF by default) and ai.view — before any key is read.
+    const embRefusal = capabilityRegistryRefusal("project", "project_draft", caller.roles);
+    if (embRefusal) throw new ProblemException(403, "action_forbidden", { detail: embRefusal });
+    await this.assertFeatureOn("semantic_index");
     const { cfg, keys } = await this.connection();
     const clean = redactText(text, cfg.redact ?? []);
     const primary = cfg.provider;

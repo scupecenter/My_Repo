@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
+import { aiConnectionFingerprint, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, withAiRetry, AiHttpError, type AiProviderCfg } from '../src/ai/ai.client';
 import { resolvePinnedUrl } from '../src/integrations/pinned-https';
 import { q } from './calc-helpers';
 import { beginAs, delegate, startApp } from './helpers';
@@ -64,6 +64,17 @@ describe('the endpoint rule and redaction (unit)', () => {
     await expect(checkAiEndpoint('local', 'http://192.168.1.10:11434/v1')).resolves.toBeNull();
     await expect(checkAiEndpoint('local', 'http://8.8.8.8:8080/v1')).resolves.toBe('not a private address');
     await expect(checkAiEndpoint('local', 'not a url')).resolves.toBe('not a URL');
+  });
+  it('the connection-test fingerprint binds kind, endpoint, chat model and embeddings model (package 25)', () => {
+    const base: AiProviderCfg = { endpoint_url: 'https://api.example.com/v1', models: ['m'], default_model: 'm', timeout_ms: 3000, embeddings_model: 'e' };
+    const fp = aiConnectionFingerprint('external', base);
+    expect(fp).toMatch(/^[0-9a-f]{64}$/);
+    expect(aiConnectionFingerprint('external', { ...base })).toBe(fp);
+    expect(aiConnectionFingerprint('local', base)).not.toBe(fp);
+    expect(aiConnectionFingerprint('external', { ...base, endpoint_url: 'https://other.example.com/v1' })).not.toBe(fp);
+    expect(aiConnectionFingerprint('external', { ...base, default_model: 'm2', models: ['m2'] })).not.toBe(fp);
+    expect(aiConnectionFingerprint('external', { ...base, embeddings_model: 'e2' })).not.toBe(fp);
+    expect(aiConnectionFingerprint('external', { ...base, embeddings_model: '' })).not.toBe(fp);
   });
   it('redactText replaces the listed substrings; providerModel picks the default, then the first', () => {
     expect(redactText('call 091-2345 or 092-9999 now', ['091-2345', '092-9999'])).toBe('call … or … now');
@@ -182,30 +193,41 @@ describe('clear key and audited connection test (999712)', () => {
     expect((await admin.api.call('post', '/settings/ai/test', { provider: 'external' })).status).toBe(422);
     expect((await viewer.api.call('post', '/settings/ai/test', { provider: 'local' })).status).toBe(403);
     // A fake local model server: the fixed ping succeeds and is audited ok.
+    const seen: string[] = [];
     const fake = createServer((req, res) => {
       req.resume();
-      req.on('end', () => { res.setHeader('content-type', 'text/event-stream'); res.end('data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n'); });
+      req.on('end', () => {
+        seen.push(req.url ?? '');
+        if ((req.url ?? '').endsWith('/embeddings')) { res.setHeader('content-type', 'application/json'); res.end('{"data":[{"embedding":[0.1,0.2]}]}'); return; }
+        res.setHeader('content-type', 'text/event-stream'); res.end('data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n');
+      });
     });
     await new Promise<void>((r) => fake.listen(0, '127.0.0.1', r));
     const url = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
-    const saved = await put(admin, { ...CFG, providers: { local: { ...PROV, endpoint_url: url }, external: CFG.providers.external }, reason: REASON }, etag(await read(admin)));
+    const saved = await put(admin, { ...CFG, providers: { local: { ...PROV, endpoint_url: url, embeddings_model: 'embed-model' }, external: CFG.providers.external }, reason: REASON }, etag(await read(admin)));
     expect(saved.status).toBe(200);
     const ok = await admin.api.call('post', '/settings/ai/test', { provider: 'local' });
     expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ ok: true, provider: 'local', model: 'test-model' });
+    // Package 25: chat AND the configured embeddings model are tested, and the success is
+    // bound to the forced fingerprint of exactly that endpoint/model/embeddings model.
+    expect(seen.some((u) => u.endsWith('/embeddings'))).toBe(true);
+    expect(ok.body).toMatchObject({ ok: true, provider: 'local', model: 'test-model', embeddings_tested: true,
+      fingerprint: aiConnectionFingerprint('local', { ...PROV, endpoint_url: url, embeddings_model: 'embed-model' }) });
     await new Promise((r) => fake.close(r));
     // The same endpoint now refuses the connection: the failure is audited too, never a silent success.
     const bad = await admin.api.call('post', '/settings/ai/test', { provider: 'local' });
     expect(bad.status).not.toBe(200);
-    const rows = await q<{ after: { provider: string; ok: boolean; error: string } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' ORDER BY id DESC LIMIT 3`);
+    const rows = await q<{ after: { provider: string; ok: boolean; error: string; fingerprint: string } }>(db, `SELECT after FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' ORDER BY id DESC LIMIT 3`);
     expect(rows.map((r) => r.after.ok).reverse()).toEqual([false, true, false]);
     expect(rows.every((r) => typeof r.after.error === 'string' && r.after.error.length <= 200)).toBe(true);
+    expect(rows.map((r) => r.after.fingerprint).reverse()[1]).toMatch(/^[0-9a-f]{64}$/);
     // The audit carries a short code only: no endpoint address, no provider text, no key.
     expect(rows.map((r) => r.after.error).reverse()).toEqual(['not_configured', '', expect.stringMatching(/^[A-Z][A-Z0-9_]+$/)]);
     expect(await auditCount()).toBe(before + 3);
     expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM ai_calls`))[0]?.n).toBe(callsBefore);
-    // Restore the plain CFG endpoint for the suites below.
-    expect((await put(admin, { ...CFG, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    // Restore the plain CFG endpoint for the suites below (embeddings model cleared explicitly:
+    // an omitted one is preserved by the no-wipe save).
+    expect((await put(admin, { ...CFG, providers: { local: { ...PROV, embeddings_model: '' }, external: CFG.providers.external }, reason: REASON }, etag(await read(admin)))).status).toBe(200);
   });
 
   it('PLAN14-10: a failed connection test never activates, and the external provider needs a current successful test', async () => {
@@ -237,7 +259,7 @@ describe('clear key and audited connection test (999712)', () => {
     // the restore above), so it can no longer carry an external activation.
     await db.query('BEGIN');
     await beginAs(db, admin.user.id);
-    const stale = await db.query(`SELECT ai_connection_test_state('local') AS s`);
+    const stale = await db.query(`SELECT ai_connection_test_state('local', $1) AS s`, [aiConnectionFingerprint('local', { ...PROV, embeddings_model: '' })]);
     await db.query('ROLLBACK');
     expect(stale.rows[0]?.s).toBe('none');
   });
@@ -267,7 +289,7 @@ describe('clear key and audited connection test (999712)', () => {
     // (seeded as the audit row a passing test writes; no real external call in the suite).
     expect((await admin.api.call('put', '/settings/ai/key', { provider: 'external', key: 'sk-live-external-1', reason: REASON })).status).toBe(200);
     await db.query(`INSERT INTO audit_log (action, entity_type, entity_id, after, reason) VALUES ('ai_connection_test', 'setting', 'ai.config', $1::jsonb, 'AI connection test')`,
-      [JSON.stringify({ provider: 'external', ok: true, error: '', ms: 1 })]);
+      [JSON.stringify({ provider: 'external', ok: true, error: '', ms: 1, fingerprint: aiConnectionFingerprint('external', { ...ext, embeddings_model: '' }) })]);
     expect((await put(admin, { ...configured, fallback: true, reason: REASON }, etag(await read(admin)))).status).toBe(200);
     // Live through the fallback slot: a replacement key would enter service untested.
     const refused = await admin.api.call('put', '/settings/ai/key', { provider: 'external', key: 'sk-live-external-2', reason: REASON });

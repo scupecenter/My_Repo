@@ -19,7 +19,12 @@ or a rebound DNS answer could receive the key at an address that was never check
   to the provider as saved, before the mode is switched on, under the endpoint rules and the external lock. Every
   outcome — ok, refused (unconfigured/locked), failed — is recorded through `admin_ai_test_audit` as audit
   `ai_connection_test` with a short error code only (never provider text, never the key); no `ai_calls` row is
-  written. A failed audit write fails the test closed instead of reporting an unaudited success.
+  written. A failed audit write fails the test closed instead of reporting an unaudited success. Package 25: a
+  configured embeddings model is pinged too through the same pinned endpoint and sealed key (chat-only success
+  never activates an untested embeddings model), and every outcome carries the forced fingerprint
+  (`aiConnectionFingerprint`: SHA-256 of kind, endpoint, chat model, embeddings model — no secret in it).
+  `ai_connection_test_state(provider, fingerprint)` returns `ok` only for that exact fingerprint; a legacy test
+  row without one, or any other endpoint/model, is `none`.
 - **Activation gate** (PLAN14-10): a provider is live when a call may reach it — the configured provider, the
   fallback other provider, and any provider governance routing may order or fall back to (external only while
   unlocked). Becoming live (switching AI on, switching provider, enabling fallback/routing to it, unlocking the
@@ -55,8 +60,8 @@ through `useClearAiKey`, the mock handler and the real-API route list. EN + AR s
 Migration `999712_ai_key_clear_test_audit` (prisma + `pmis/db/sql` mirror, byte-identical; number reserved in
 `pmis/docs/reference/migration-reservations.md`). 999712 sorts after 1661 (`ai_provider`, `ai_state`) and after 9970
 (the last `ai_state` definition) in lexicographic order, so every referenced object exists on a fresh database.
-Functions `admin_clear_ai_key(text,text)`, `admin_ai_test_audit(text,boolean,text,integer)` and
-`ai_connection_test_state(text)`, owner
+Functions `admin_clear_ai_key(text,text)`, `admin_ai_test_audit(text,boolean,text,integer,text)` and
+`ai_connection_test_state(text,text)`, owner
 `pmis_definer`, EXECUTE to `pmis_definer` and `pmis_app`. No permission key, no role, no schema change.
 
 ## Tests

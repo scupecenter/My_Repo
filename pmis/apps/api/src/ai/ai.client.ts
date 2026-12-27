@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Readable } from "node:stream";
 import { requestPinnedUrlStream, resolvePinnedUrl, retryAfterOf } from "../integrations/pinned-https";
 
@@ -29,6 +30,16 @@ export interface AiConfig {
 }
 
 /** The model a provider serves: its default, else the first of its list, else nothing configured. */
+/** Package 25: the forced connection-test fingerprint. A successful test is bound to exactly
+ * this provider kind, endpoint, chat model and embeddings model; activation refuses any other
+ * fingerprint, so a test of one endpoint/model can never carry another into service. No secret
+ * rides in it (key replacement/clearing stales the test through the audit trail instead). */
+export function aiConnectionFingerprint(kind: AiProviderKind, p: AiProviderCfg): string {
+  return createHash("sha256")
+    .update([kind, p.endpoint_url.trim(), providerModel(p), (p.embeddings_model ?? "").trim()].join("\n"))
+    .digest("hex");
+}
+
 export function providerModel(p: AiProviderCfg): string {
   return p.default_model || p.models[0] || "";
 }

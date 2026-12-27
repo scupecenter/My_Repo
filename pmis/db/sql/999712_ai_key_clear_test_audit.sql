@@ -27,7 +27,8 @@ BEGIN
   RETURN public.ai_state();
 END $$;
 
-CREATE OR REPLACE FUNCTION admin_ai_test_audit(p_provider text, p_ok boolean, p_error text, p_ms integer) RETURNS jsonb
+DROP FUNCTION IF EXISTS admin_ai_test_audit(text, boolean, text, integer);
+CREATE OR REPLACE FUNCTION admin_ai_test_audit(p_provider text, p_ok boolean, p_error text, p_ms integer, p_fingerprint text DEFAULT '') RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -36,7 +37,7 @@ BEGIN
     PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
   END IF;
   PERFORM public.log_audit_write('ai_connection_test', 'setting', 'ai.config', NULL,
-    jsonb_build_object('provider', p_provider, 'ok', coalesce(p_ok, false), 'error', left(coalesce(p_error, ''), 200), 'ms', greatest(coalesce(p_ms, 0), 0)), 'AI connection test');
+    jsonb_build_object('provider', p_provider, 'ok', coalesce(p_ok, false), 'error', left(coalesce(p_error, ''), 200), 'ms', greatest(coalesce(p_ms, 0), 0), 'fingerprint', left(coalesce(p_fingerprint, ''), 64)), 'AI connection test');
   RETURN jsonb_build_object('ok', coalesce(p_ok, false));
 END $$;
 
@@ -46,21 +47,26 @@ END $$;
 -- provider activates only on a current successful test of the saved endpoint, model and sealed
 -- key. A failed test stays 'failed' through key and config changes until a fresh test passes,
 -- so a failure can never be laundered into an activation (API side enforces).
-CREATE OR REPLACE FUNCTION ai_connection_test_state(p_provider text) RETURNS text
+DROP FUNCTION IF EXISTS ai_connection_test_state(text);
+CREATE OR REPLACE FUNCTION ai_connection_test_state(p_provider text, p_fingerprint text DEFAULT NULL) RETURNS text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE v_test_id bigint; v_ok boolean; v_key_id bigint;
+DECLARE v_test_id bigint; v_ok boolean; v_key_id bigint; v_fingerprint text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('ai', true);
   IF p_provider IS NULL OR p_provider NOT IN ('local', 'external') THEN
     PERFORM public.wfe_err1('/provider', 'invalid', 'The provider is local or external.');
   END IF;
-  SELECT id, coalesce((after->>'ok')::boolean, false) INTO v_test_id, v_ok
+  SELECT id, coalesce((after->>'ok')::boolean, false), coalesce(after->>'fingerprint', '') INTO v_test_id, v_ok, v_fingerprint
     FROM public.audit_log
    WHERE entity_id = 'ai.config' AND action = 'ai_connection_test' AND after->>'provider' = p_provider
    ORDER BY id DESC LIMIT 1;
   IF v_test_id IS NULL THEN RETURN 'none'; END IF;
   IF NOT v_ok THEN RETURN 'failed'; END IF;
+  -- Package 25: the fingerprint is forced. A successful test carries only the exact
+  -- endpoint/chat-model/embeddings-model fingerprint it tested; any other (or a legacy
+  -- test row with no fingerprint) is 'none', never an activation.
+  IF p_fingerprint IS NULL OR p_fingerprint = '' OR v_fingerprint <> p_fingerprint THEN RETURN 'none'; END IF;
   SELECT max(id) INTO v_key_id FROM public.audit_log
    WHERE entity_id = 'ai.config'
      AND (action = 'ai_config_update'
@@ -72,15 +78,15 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['admin_clear_ai_key(text,text)', 'admin_ai_test_audit(text,boolean,text,integer)', 'ai_connection_test_state(text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['admin_clear_ai_key(text,text)', 'admin_ai_test_audit(text,boolean,text,integer,text)', 'ai_connection_test_state(text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION admin_clear_ai_key(text, text) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION admin_ai_test_audit(text, boolean, text, integer) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION ai_connection_test_state(text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION admin_ai_test_audit(text, boolean, text, integer, text) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION ai_connection_test_state(text, text) TO pmis_app;
   END IF;
 END $$;
 
