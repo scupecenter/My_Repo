@@ -10,6 +10,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { AiWriteSettings } from './AiWriteSettings';
 import { AiActionsGovernanceSettings } from '../ai/AiActionsGovernanceSettings';
 import { Select } from '@/components/ui/Select';
+import { AiProvidersMobilePanel } from '@/components/mobile/AiProvidersMobilePanel';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'doc_pdf', 'ask', 'ask_memory', 'semantic_index', 'visual_inspection', 'report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'] as const;
 /** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
@@ -610,6 +611,7 @@ export function AiSettings() {
         <p className="text-xs text-mute">{t('aiset.key_vertex_note')}</p>
         <p className="text-sm text-mute">{t('aiset.key_note')}</p>
       </FormDialog>
+      <AiProvidersMobilePanel />
       <AiWriteSettings />
       <AiActionsGovernanceSettings />
       {calls.data && (
