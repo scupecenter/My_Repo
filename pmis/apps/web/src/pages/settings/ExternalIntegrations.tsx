@@ -11,6 +11,7 @@ import { IntegrationFramework } from './IntegrationFramework';
 import { useUsers } from '@/api/admin';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { PbxMobilePanel } from '@/components/mobile/PbxMobilePanel';
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
@@ -1474,6 +1475,7 @@ function PbxActivity({ enabled }: { enabled: boolean }) {
     <div className="rounded border border-border p-3" data-testid="extint-activity-pbx">
       <h3 className="font-semibold">{t('extint.kind_pbx')} <span className="text-mute">{enabled ? t('extint.on') : t('extint.off')}</span></h3>
       <p className="text-sm text-mute">{t('extint.desc_pbx')}</p>
+      <PbxMobilePanel />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input className="input" data-testid="extint-pbx-destination" value={destination}
           onChange={(e) => setDestination(e.target.value)} placeholder={t('extint.pbx_destination')} aria-label={t('extint.pbx_destination')} />
