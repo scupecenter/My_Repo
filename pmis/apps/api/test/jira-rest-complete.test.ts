@@ -79,4 +79,22 @@ describe('jira complete REST (260-265)', () => {
   it('supports multiple projects', () => {
     expect(jiraProjects(config).map((p) => p.project_key)).toEqual(['OPS', 'NET']);
   });
+
+  it('reads project_keys and merges per-project maps over the globals', () => {
+    const projects = jiraProjects({
+      project_keys: ['OPS', 'NET'],
+      status_map: { open: 'To Do' },
+      field_mapping: { severity: 'customfield_10001' },
+      projects: [{ project_key: 'NET', status_map: { open: 'Backlog' },
+        field_mapping: { site_code: 'customfield_10010:date' }, direction: 'inbound' }],
+    });
+    expect(projects.map((p) => p.project_key)).toEqual(['NET', 'OPS']);
+    expect(projects[0]?.status_map?.open).toBe('Backlog');
+    expect(projects[0]?.field_mapping?.severity).toBe('customfield_10001');
+    expect(projects[0]?.direction).toBe('inbound');
+    const f = buildJiraFields({ summary: 'S', site_code: '2026-12-31' },
+      { projects: [{ project_key: 'NET', field_mapping: { site_code: 'customfield_10010:date' } }] },
+      'NET', 'Task', true);
+    expect(f.customfield_10010).toBe('2026-12-31');
+  });
 });

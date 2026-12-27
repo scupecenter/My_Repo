@@ -3016,7 +3016,7 @@ export interface paths {
          * Enable and configure one external integration (reason, audited)
          * @description 0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
          *     otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
+         *     stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, config also carries `projects` (up to 50 entries, each with `project_key` and optional per-project `issue_type_map`, `status_map`, `field_mapping`, `direction` and `conflict_policy`, all entered on the Settings screen), `project_keys`, a global `field_mapping` (local field to Jira field id with an optional `:number|boolean|user|option|array|date|adf` kind), `retry_max_attempts` (1-20, default 5), `retry_base_seconds` (5-3600, default 60), `dead_letter_enabled` and `delete_propagation` (both off by default); enabling (or changing base_url, the configured project keys or the
          *     secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
          *     earlier; otherwise 422 and nothing is saved.
          */
@@ -3092,6 +3092,50 @@ export interface paths {
          * @description 0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
          */
         post: operations["jiraSyncNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mirrored Jira project issues
+         * @description 0.15.9999992. System Admin. The legacy issue-mirror read, inside the one external-integrations engine (no env, no parallel engine). `Cache-Control: no-store`.
+         */
+        get: operations["listJiraIssues"];
+        put?: never;
+        /**
+         * Create the Jira issue for a local entity (idempotent, reason, audited)
+         * @description 0.15.9999992 (items 260-265). System Admin. Claims the sync link first as the idempotency anchor, creates the issue through the real Jira REST API v3 executor shared with manual push and scheduled sync (full fields, ADF description, field mapping), binds the returned Jira key on the link even on partial failure, and records the delivery. A retry updates the same issue and never creates a second one. A missing matching transition fails visibly in the delivery record.
+         */
+        post: operations["jiraCreateIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/jira/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jira connection and mirror status
+         * @description 0.15.9999992. System Admin. Enabled/connected state, configured projects, direction, conflict policy and mirror count; the secret is never returned. `Cache-Control: no-store`.
+         */
+        get: operations["jiraStatus"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -91890,6 +91934,91 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listJiraIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mirrored issues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    jiraCreateIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    entity_type: "task" | "record" | "site" | "contractor" | "invoice" | "document" | "decision" | "meeting";
+                    local_id: string;
+                    project_key?: string;
+                    payload?: {
+                        [key: string]: unknown;
+                    };
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The delivery result with the bound external key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    jiraStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Jira status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     jiraTestConnection: {

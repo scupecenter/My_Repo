@@ -10,4 +10,7 @@ read inside the same engine. Local changes derive the outbound payload via
 triggers into automation_event_outbox. Multiple projects, a general field
 mapping from Settings, a connection test proving project/issue read, create,
 transition and webhook, and retry/backoff/dead-letter with a delivery record
-complete the activation-only surface. Jira stays off by default.
+complete the activation-only surface. Multiple projects are edited on the
+Settings screen itself (add/edit/remove, per-project mapping, direction
+and conflict policy). Migration 9999992 (renumbered from 9999991, which
+belongs to #3451). Jira stays off by default.

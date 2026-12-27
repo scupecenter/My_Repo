@@ -96,14 +96,19 @@ const configSchema = z.object({
     project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
     issue_type_map: z.record(z.string().trim().min(1).max(60), z.string().trim().min(1).max(100)).optional(),
     status_map: z.record(z.string().trim().min(1).max(100), z.string().trim().min(1).max(100)).optional(),
-    project_keys: z.array(z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/)).max(50).optional(),
-  field_mapping: z.record(z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}$/),
-      z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}(:[a-z]+)?$/)).optional(),
+    field_mapping: z.record(z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}$/),
+      z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}(:(number|boolean|user|option|array|date|adf))?$/))
+      .refine((m) => Object.keys(m).length <= 100).optional(),
     direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
     conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
-  }).strict()).max(50).optional(),
+  }).strict()).max(50)
+    .refine((list) => new Set(list.map((pr) => pr.project_key)).size === list.length,
+      'Each Jira project key may appear once.').optional(),
+  project_keys: z.array(z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/)).max(50)
+    .refine((list) => new Set(list).size === list.length,
+      'Each Jira project key may appear once.').optional(),
   field_mapping: z.record(z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}$/),
-    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}(:[a-z]+)?$/))
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}(:(number|boolean|user|option|array|date|adf))?$/))
     .refine((m) => Object.keys(m).length <= 100).optional(),
   retry_max_attempts: z.number().int().min(1).max(20).optional(),
   retry_base_seconds: z.number().int().min(5).max(3600).optional(),
@@ -501,7 +506,9 @@ function parseJiraWebhook(body: Json, config: Json): Json | null {
   const externalId = typeof issue.id === 'string' || typeof issue.id === 'number' ? String(issue.id) : externalKey;
   if (!externalId && !externalKey) return null;
   const parsed = parseJiraIssue(issue, config);
-  const typeMap = (config.issue_type_map as Json) ?? {};
+  const typeMap = (jiraProjects(config)
+    .find((pr) => pr.project_key === parsed.project_key)?.issue_type_map
+    ?? (config.issue_type_map as Json) ?? {}) as Json;
   const entityType = parsed.issue_type
     ? Object.entries(typeMap).find(([, v]) => v === parsed.issue_type)?.[0] : undefined;
   const comment = (body.comment as Json) ?? undefined;
@@ -563,7 +570,13 @@ function jiraTransport(config: Json, secret: string | null): JiraCall {
  *  attachments/delete/archive. Returns the bound external id/key even on
  *  partial failure so the caller persists it and never re-creates. */
 async function jiraRestPush(config: Json, secret: string | null, body: Json): Promise<JiraPushResult> {
-  const payload = (body.payload as Json) ?? {};
+  const payload: Json = { ...((body.payload as Json) ?? {}) };
+  // Delete/archive propagation is its own Settings switch, off by default:
+  // while it is off a local delete never deletes or archives the Jira issue.
+  if (config.delete_propagation !== true) {
+    delete payload.deleted; delete payload.delete;
+    delete payload.archived; delete payload.archive;
+  }
   return executeJiraPush(jiraTransport(config, secret), config, {
     entity_type: String(body.entity_type ?? 'task'),
     local_id: String(body.local_id ?? ''),
@@ -1009,7 +1022,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw problems.validation([{ path: '/config/oracle_organization_code', code: 'invalid', message: 'An Oracle organization code is required to enable the Oracle Fusion adapter.' }]);
       }
     }
-    if (b.enabled && kind === 'jira' && !b.config.project_key && !(b.config.projects?.length)) {
+    if (b.enabled && kind === 'jira' && !b.config.project_key && !(b.config.projects?.length) && !(b.config.project_keys?.length)) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'erp' && !b.config.company_code) {
@@ -1433,30 +1446,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map
   // means the provider default; an unmapped value passes through unchanged. ----
-  private jiraIssueType(entityType: string, config: Json): string | undefined {
-    const map = config.issue_type_map as Record<string, string> | undefined;
-    return map && typeof map === 'object' ? map[entityType] : undefined;
+  /** The configured project for a key (per-project maps already merged over
+   *  the globals by jiraProjects), or the first configured project. */
+  private jiraProject(config: Json, projectKey?: string) {
+    const projects = jiraProjects(config);
+    return projects.find((pr) => pr.project_key === projectKey) ?? projects[0];
   }
 
-  private jiraStatus(localStatus: string, config: Json): string {
-    const map = config.status_map as Record<string, string> | undefined;
-    return map && typeof map === 'object' && typeof map[localStatus] === 'string'
-      ? (map[localStatus] as string) : localStatus;
+  private jiraIssueType(entityType: string, config: Json, projectKey?: string): string | undefined {
+    return this.jiraProject(config, projectKey)?.issue_type_map?.[entityType];
   }
 
-  private jiraLocalStatus(jiraStatus: string, config: Json): string {
-    const map = config.status_map as Record<string, string> | undefined;
-    if (map && typeof map === 'object') {
-      for (const [local, remote] of Object.entries(map)) if (remote === jiraStatus) return local;
-    }
+  private jiraStatus(localStatus: string, config: Json, projectKey?: string): string {
+    return this.jiraProject(config, projectKey)?.status_map?.[localStatus] ?? localStatus;
+  }
+
+  private jiraLocalStatus(jiraStatus: string, config: Json, projectKey?: string): string {
+    const map = this.jiraProject(config, projectKey)?.status_map ?? {};
+    for (const [local, remote] of Object.entries(map)) if (remote === jiraStatus) return local;
     return jiraStatus;
   }
 
-  private jiraEntityType(issueType: string, config: Json): string | undefined {
-    const map = config.issue_type_map as Record<string, string> | undefined;
-    if (map && typeof map === 'object') {
-      for (const [entity, remote] of Object.entries(map)) if (remote === issueType) return entity;
-    }
+  private jiraEntityType(issueType: string, config: Json, projectKey?: string): string | undefined {
+    const map = this.jiraProject(config, projectKey)?.issue_type_map ?? {};
+    for (const [entity, remote] of Object.entries(map)) if (remote === issueType) return entity;
     return undefined;
   }
 
@@ -1496,11 +1509,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!link) throw problems.notFound();
     const storedPayload: Json = { ...((link.payload as Json) ?? {}), ...b.payload };
     if (system === 'jira') {
-      const issueType = this.jiraIssueType(link.entity_type as string, cfg.config);
+      const linkProject = (link.project_key as string) ?? undefined;
+      if (this.jiraProject(cfg.config, linkProject)?.direction === 'inbound') {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'This Jira project is inbound only. Change its direction in Settings to push.' });
+      }
+      const issueType = this.jiraIssueType(link.entity_type as string, cfg.config, linkProject);
       if (issueType && !storedPayload.issue_type) storedPayload.issue_type = issueType;
       const localStatus = storedPayload.status;
       if (typeof localStatus === 'string' && localStatus) {
-        storedPayload.status = this.jiraStatus(localStatus, cfg.config);
+        storedPayload.status = this.jiraStatus(localStatus, cfg.config, linkProject);
       }
       storedPayload.idempotency_key = storedPayload.idempotency_key
         ?? `${link.entity_type as string}:${link.local_id as string}`;
@@ -1553,12 +1570,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (cfg.config.direction === 'inbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to create.' });
     }
+    if (this.jiraProject(cfg.config, b.project_key)?.direction === 'inbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This Jira project is inbound only. Change its direction in Settings to create.' });
+    }
     const payload: Json = { ...b.payload,
       idempotency_key: (b.payload.idempotency_key as string) ?? `${b.entity_type}:${b.local_id}` };
-    const issueType = this.jiraIssueType(b.entity_type, cfg.config);
+    const issueType = this.jiraIssueType(b.entity_type, cfg.config, b.project_key);
     if (issueType && !payload.issue_type) payload.issue_type = issueType;
     if (typeof payload.status === 'string' && payload.status) {
-      payload.status = this.jiraStatus(payload.status, cfg.config);
+      payload.status = this.jiraStatus(payload.status, cfg.config, b.project_key);
     }
     const link = await this.door(Prisma.sql`SELECT jira_link_claim(
       ${JSON.stringify({ entity_type: b.entity_type, local_id: b.local_id,
@@ -3837,7 +3857,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         && (link.updated_at as string) > (link.last_synced_at as string);
       const retryDue = !link.next_retry_at
         || (typeof link.next_retry_at === 'string' && link.next_retry_at <= new Date().toISOString());
-      if (linkDir === 'inbound' || linkStatus === 'paused' || linkStatus === 'conflict'
+      const linkProject = (link.project_key as string) ?? undefined;
+      if (linkDir === 'inbound' || this.jiraProject(s.config, linkProject)?.direction === 'inbound'
+        || linkStatus === 'paused' || linkStatus === 'conflict'
         || link.dead_letter_at || !retryDue
         || (linkStatus !== 'linked' && linkStatus !== 'error' && !(linkStatus === 'synced' && changed))) {
         counts.push_skipped = (counts.push_skipped ?? 0) + 1;
@@ -3846,10 +3868,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       try {
         // 264: the derived payload the trigger stamped on the link.
         const mapped: Json = { ...((link.payload as Json) ?? {}) };
-        const issueType = this.jiraIssueType(link.entity_type as string, s.config);
+        const issueType = this.jiraIssueType(link.entity_type as string, s.config, linkProject);
         if (issueType && !mapped.issue_type) mapped.issue_type = issueType;
         if (typeof mapped.status === 'string' && mapped.status) {
-          mapped.status = this.jiraStatus(mapped.status as string, s.config);
+          mapped.status = this.jiraStatus(mapped.status as string, s.config, linkProject);
         }
         mapped.idempotency_key = mapped.idempotency_key
           ?? `${link.entity_type as string}:${link.local_id as string}`;
@@ -3954,7 +3976,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             external_id: issueId, external_key: parsed.external_key,
             project_key: project.project_key,
             entity_type: typeof parsed.issue_type === 'string'
-              ? this.jiraEntityType(parsed.issue_type, s.config) : undefined,
+              ? this.jiraEntityType(parsed.issue_type, s.config, project.project_key) : undefined,
             local_id: stored ? (stored.local_id as string) : undefined,
             external_version: updated,
             base_version: stored ? (stored.external_version as string | undefined) : undefined,

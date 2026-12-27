@@ -1,12 +1,16 @@
--- 9999991_jira_complete_sync (items 260-265): complete Jira inside the one
+-- 9999992_jira_complete_sync (items 260-265): complete Jira inside the one
 -- external-integrations engine. No new table, engine, register or queue:
 -- sync_links/sync_events (4296), jira_sync_runs (9625), jira_issues mirror
 -- (7230) and automation_event_outbox (4297/4298) are extended in place.
--- Mirror: db/sql/9999991_jira_complete_sync.sql (kept byte-identical).
+-- Mirror: db/sql/9999992_jira_complete_sync.sql (kept byte-identical).
 -- Sorts after 999998 and before 999999_register_effects_outbox in
 -- lexicographic order, hence after 4296/7230/9625/9639 and the 9997/9998
--- sweeps; number verified free on main, in migration-reservations.md and
--- in the #4449 file list (999996) on 2026-12-27. Jira stays OFF by default
+-- sweeps; renumbered 9999991 -> 9999992 on 2026-12-27 because 9999991 is
+-- definer_doors_close in the older open #3451 (one number one owner);
+-- 9999992 verified free on main, in migration-reservations.md, in code
+-- search and in the open carriers #3451/#4448/#4449/#4483/#4484/#4487/
+-- #4497/#4498/#4500/#4503-#4513 file lists; sorts after 9999991 and
+-- before 999999_register_effects_outbox in lexicographic order. Jira stays OFF by default
 -- (ext_integration_settings has no enabled row until an admin activates it
 -- from Settings after a successful connection test); every door below
 -- refuses while it is off. Tables keep their guarded triggers and FORCE
@@ -37,11 +41,11 @@ ALTER TABLE public.sync_events ADD CONSTRAINT sync_events_status_check
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('jira.retry_max_attempts', 'jira', 'int', '5'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Most delivery attempts for one Jira push before it is dead-lettered (items 260-265); Jira itself stays off until activated in Settings.',
-   'settings registry (9999991): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":1,"max":20}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry attempts","label_ar":"محاولات إعادة إرسال Jira","order":3}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
+   'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":1,"max":20}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry attempts","label_ar":"محاولات إعادة إرسال Jira","order":3}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
   ('jira.retry_base_seconds', 'jira', 'int', '60'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Base delay in seconds for exponential Jira delivery backoff (items 260-265).',
-   'settings registry (9999991): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":5,"max":3600}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry base (seconds)","label_ar":"أساس إعادة إرسال Jira (ثوانٍ)","order":4}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
+   'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":5,"max":3600}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry base (seconds)","label_ar":"أساس إعادة إرسال Jira (ثوانٍ)","order":4}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
   ('jira.dead_letter_enabled', 'jira', 'bool', 'false'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Dead-letter a Jira delivery after the retry budget is exhausted; off by default, the failure stays visible on the link either way (items 260-265).',
-   'settings registry (9999991): complete Jira sync retry policy', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"integrations","label_en":"Jira dead-letter on","label_ar":"تشغيل الرسائل الميتة لـ Jira","order":5}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb)
+   'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"integrations","label_en":"Jira dead-letter on","label_ar":"تشغيل الرسائل الميتة لـ Jira","order":5}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.sync_link_json(p public.sync_links) RETURNS jsonb
@@ -123,7 +127,12 @@ BEGIN
   v_max := LEAST(20, GREATEST(1, COALESCE((cfg->>'retry_max_attempts')::int, 5)));
   v_base := LEAST(3600, GREATEST(5, COALESCE((cfg->>'retry_base_seconds')::int, 60)));
   v_dead := COALESCE((cfg->>'dead_letter_enabled')::boolean, false);
-  SELECT attempt_count + 1 INTO v_attempt FROM public.sync_events WHERE id = p_event;
+  -- The attempt budget lives on the link: every push writes a fresh event,
+  -- so counting from the event alone would restart at 1 forever and the
+  -- dead-letter budget would never be reached.
+  SELECT COALESCE(l.attempt_count, 0) + 1 INTO v_attempt
+    FROM public.sync_events e LEFT JOIN public.sync_links l ON l.id = e.link_id
+   WHERE e.id = p_event;
   IF v_attempt IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_status = 'failed' THEN
     v_next := now() + make_interval(secs => LEAST(86400, v_base * power(2, v_attempt - 1)::int));
@@ -158,6 +167,12 @@ RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_data jsonb; v_applied boolean := false;
 BEGIN
+  -- Definer door, never a free write: only the signed inbound/sync jobs
+  -- (jira_sync_inbound) or a signed-in admin with write rights may apply.
+  IF public.app_ctx_get('job_name') NOT IN ('sync_inbound', 'jira_sync') THEN
+    PERFORM public.ext_require_write();
+  END IF;
+  PERFORM public.ext_require_enabled('jira');
   PERFORM set_config('app.jira_inbound', '1', true);
   v_data := jsonb_strip_nulls(jsonb_build_object(
     'summary', p_payload->'summary', 'title', p_payload->'title',
@@ -415,7 +430,7 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('jira_complete_sync_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9999991, 'items', jsonb_build_array(260, 261, 262, 263, 264, 265),
+        jsonb_build_object('migration', 9999992, 'items', jsonb_build_array(260, 261, 262, 263, 264, 265),
           'tables', jsonb_build_array('sync_links', 'sync_events', 'jira_issues', 'automation_event_outbox')),
         'Complete Jira sync inside the one external-integrations engine (items 260-265), off by default.');
 

@@ -100,6 +100,8 @@ function mappedValue(spec: string, value: unknown): { field: string; value: unkn
     case 'user': return { field, value: { accountId: str(value) } };
     case 'option': return { field, value: { value: str(value) } };
     case 'array': return { field, value: arr(value).length ? arr(value) : [value] };
+    case 'date': { const d = str(value).slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(d) ? { field, value: d } : null; }
     case 'adf': { const d = adf(value); return d ? { field, value: d } : null; }
     default: return { field, value };
   }
@@ -415,11 +417,3 @@ export const JIRA_PULL_FIELDS = [
   'issuelinks', 'attachment', 'timetracking',
 ].join(',');
 
-/** Exponential backoff with a cap, honouring a provider Retry-After. */
-export function jiraRetryDelaySeconds(attempt: number, baseSeconds: number,
-  maxSeconds: number, retryAfterSeconds?: number): number {
-  if (retryAfterSeconds && retryAfterSeconds > 0) {
-    return Math.min(retryAfterSeconds, Math.max(maxSeconds, retryAfterSeconds));
-  }
-  return Math.min(maxSeconds, baseSeconds * 2 ** Math.max(0, attempt - 1));
-}
