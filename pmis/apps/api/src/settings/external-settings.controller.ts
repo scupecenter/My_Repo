@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
@@ -14,12 +14,14 @@ export class ExternalSettingsController {
   }
 
   @ExternalCall()
+  @HttpCode(200)
   @Post('pbx/test-connection')
   pbxTest(@Body() body: unknown) {
     return this.svc.pbxTestConnection(body);
   }
 
   @ExternalCall()
+  @HttpCode(200)
   @Post('pbx/calls')
   pbxCall(@Body() body: unknown) {
     return this.svc.pbxOriginate(body);
@@ -37,6 +39,7 @@ export class ExternalSettingsController {
     return this.svc.pbxExtensions(limit, offset);
   }
 
+  @HttpCode(200)
   @Post('pbx/extensions/:id/link-user')
   pbxExtensionLinkUser(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.pbxExtensionLinkUser(id, body);
@@ -61,11 +64,13 @@ export class ExternalSettingsController {
   }
 
   @ExternalCall()
+  @HttpCode(200)
   @Post('pbx/sync')
   pbxSync(@Body() body: unknown) {
     return this.svc.pbxSync(body);
   }
 
+  @HttpCode(200)
   @Post('pbx/delete')
   pbxDelete(@Body() body: unknown) {
     return this.svc.pbxDelete(body);

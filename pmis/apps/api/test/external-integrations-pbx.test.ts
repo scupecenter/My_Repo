@@ -2,7 +2,10 @@ import { createHmac } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import {
+  adminApi, externalIntegrationsLock, grantProfile, loggedIn, makeUser,
+  releaseExternalIntegrationsLock, resetExternalIntegrations, startApp, superDb, Api, TEST_TOTP_ENC_KEY,
+} from './helpers';
 import {
   extActivationProof, extActivationProofMatches, extActivationProofValid, integrationEncKeys, pbxFingerprint, pbxMapEvent, pbxSyncHasMore,
   EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS,
@@ -19,13 +22,23 @@ import { reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
  *  the real door is exercised below. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
 beforeAll(async () => {
+  lock = await externalIntegrationsLock();
   app = await startApp();
   db = await superDb();
-});
+  const { api } = await adminApi(app, db);
+  await resetExternalIntegrations(api, 'pbx integration test');
+}, 600_000);
 afterAll(async () => {
-  await app.close();
-  await db.end();
+  try {
+    const { api } = await adminApi(app, db);
+    await resetExternalIntegrations(api, 'pbx integration test');
+  } finally {
+    await app.close();
+    await db.end();
+    await releaseExternalIntegrationsLock(lock);
+  }
 });
 
 const reason = 'pbx integration test';
@@ -174,6 +187,7 @@ describe('pbx integration (999989)', () => {
 
   it('click-to-call dedupes and records provider failure; signed webhook dedupes; unsigned is refused', async () => {
     const { api } = await adminApi(app, db);
+    const v = await viewer();
     const first = await api.call('post', '/settings/integrations/external/pbx/calls',
       { destination: '+218910000000', dedup_key: 'pbx-test-call-1', reason });
     expect(first.status).toBe(200);

@@ -760,8 +760,8 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
-    expect(templates.body.items).toHaveLength(20);
-    expect(templates.body.activation_templates).toHaveLength(14);
+    expect(templates.body.items).toHaveLength(21);
+    expect(templates.body.activation_templates).toHaveLength(21);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
       key: akey, provider: 'connect', display_name: 'Connect', enabled: true,
